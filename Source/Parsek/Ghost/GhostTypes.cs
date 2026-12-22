@@ -7,6 +7,26 @@ namespace Parsek
     {
         public uint partPersistentId;
         public List<Transform> jettisonTransforms;
+        // The subset stock hides when the part starts in flight (ModuleJettison.SetupJettisonState:
+        // an empty bottom node with ignoreNodes off, or a jettisoned / hide-override shroud), read
+        // from the snapshot. The build hides them, and a loop cycle restarts with them hidden, so
+        // playback events layer over the same look the real part had. Null or empty when none.
+        public List<Transform> spawnHiddenTransforms;
+        public string partName;
+        // Stock ModuleJettison.SetupJettisonState (flight) re-parents an isFairing +
+        // decoupleEnabled shroud onto the part on its bottom node, so the shroud leaves with that
+        // part. carrierAttachIndex is that part's index in the snapshot PART list (build-time,
+        // -1 for none); carrierPartPersistentId its pid (0 for none); carriedTransforms the
+        // shroud transforms it carries. Playback hides them when the carrier leaves the ghost
+        // (a Decoupled or Destroyed event), which covers recordings that carry no
+        // ShroudJettisoned event for it.
+        public int carrierAttachIndex = -1;
+        public uint carrierPartPersistentId;
+        public List<Transform> carriedTransforms;
+        public string carriedShroudNames;
+        // True while the panels are hidden by a ShroudJettisoned event or the carry-off; cleared
+        // when the loop reset re-attaches them.
+        public bool shroudHidden;
     }
 
     internal class ParachuteGhostInfo
@@ -30,15 +50,182 @@ namespace Parsek
         public Vector3 stowedCanopyScale;
         public Vector3 stowedCanopyPos;
         public Quaternion stowedCanopyRot;
+        // Animated bones BELOW the canopy transform (a rigged canopy such as ReStock's, whose
+        // deploy clips move child bones, not just the canopy root). Null when the deploy clips
+        // animate nothing under the canopy (stock canopies), so those chutes keep the
+        // root-only pose. Each entry carries the bone's own local pose per stage.
+        public List<CanopyBonePose> canopyBones;
+
+        // Stock aims an open canopy along the airflow every physics tick
+        // (ModuleParachute.FixedUpdate: canopy.rotation = LookRotation(+-dragVectorDir, up),
+        // then a spread tilt for a symmetry group), so the sampled clip rotation is never what
+        // the player sees. These are that rule's inputs, read from the prefab module at build.
+        // partTransform is the ghost stand-in for the part's own transform (stock base.transform).
+        // aimCanopy is false for an EVA chute (ModuleEvaChute poses its canopy kerbal-relative)
+        // and for a module that sets dontRotateParachute.
+        public Transform partTransform;
+        public bool aimCanopy;
+        public bool invertCanopy = true;
+        public float rotationSpeedDegPerSec = 90f;
+        public float spreadAngleDeg;
+        public int symmetryCount;
+        // Runtime aim state: the stage being aimed (Stowed = not aiming), whether the world
+        // rotation below holds a real aim, and the UT of that aim (NaN = snap on the next aim).
+        public CanopyPoseStage canopyAimStage;
+        public bool canopyAimSeeded;
+        public Quaternion canopyAimWorldRot;
+        public double canopyAimUT = double.NaN;
+        public CanopyAimSource canopyAimLastSource;
+
+        // Stock plays each stage's clip from its event at the module's speed
+        // (ModuleParachute.PlayDeployAnimation: semiDeploymentSpeed, deploymentSpeed), so a
+        // canopy grows over seconds. These are the two clips sampled along their length, the
+        // root pose in the canopy's parent frame (bones carry their own curves). Null: the
+        // stage was not sampled, so its event snaps to the end pose as before.
+        public CanopyGrowthCurve semiGrowth;
+        public CanopyGrowthCurve deployedGrowth;
+        // Runtime growth state: the stage growing (Stowed = none) and the recorded event UT it
+        // started at; the pose is a pure function of (UT - start) (GhostPlaybackLogic.CanopyGrowth.cs).
+        public CanopyPoseStage growthStage;
+        public double growthStartUT = double.NaN;
+        // The last progress the growth wrote (0..1), read by the aim's spread ease; 1 when settled.
+        public float growthProgress = 1f;
+
+        // RealChute: one info per canopy of a RealChuteModule, keyed (pid, canopyIndex) on the
+        // playback state, the canopy index being the recorded events' moduleIndex. A stock chute
+        // is canopy 0 with isRealChute false.
+        public int canopyIndex;
+        public bool isRealChute;
+        // The part's canopy count (RealChute's ManyDeployed tilt needs more than one) and the
+        // canopy's forcedOrientation (deg).
+        public int realChuteCanopiesOnPart;
+        public float forcedOrientationDeg;
+        // The stage the canopy shows now (Stowed after a cut, repack or re-stow): a RealChute
+        // deploy reads it to play the pre-deployment clip first when the canopy was packed.
+        public CanopyPoseStage shownStage;
+        // RealChute plays the full clip only once the pre-deployment clip has finished
+        // (Parachute.UpdateParachute), so a deploy during, or straight from packed, chains the
+        // Deployed stage after the SemiDeployed one: the UT it starts (NaN when none pending).
+        public double chainedDeployedStartUT = double.NaN;
+    }
+
+    /// <summary>
+    /// One parachute stage's clip, sampled at evenly spaced normalized times from 0 to 1, and
+    /// stock's time for it (clip length over the module's speed). Root pose arrays are
+    /// index-parallel; empty position / rotation arrays mean the root keeps its end pose.
+    /// </summary>
+    internal sealed class CanopyGrowthCurve
+    {
+        public float durationSeconds;
+        public Vector3[] scale;
+        public Vector3[] pos;
+        public Quaternion[] rot;
+    }
+
+    /// <summary>Where a ghost canopy's aim direction came from (see GhostPlaybackLogic.ResolveCanopyAimForward).</summary>
+    internal enum CanopyAimSource
+    {
+        /// <summary>The ghost's own surface-relative velocity (stock's dragVectorDir).</summary>
+        Airflow,
+        /// <summary>No usable velocity: the part is taken to fall straight down the body's gravity.</summary>
+        Gravity,
+        /// <summary>No velocity and no body: the part is taken to fall along its own -Y.</summary>
+        PartUp
+    }
+
+    internal enum CanopyPoseStage
+    {
+        Stowed,
+        SemiDeployed,
+        Deployed
+    }
+
+    /// <summary>
+    /// One animated canopy bone's local pose (relative to its parent) at each parachute stage.
+    /// Stowed is the ghost bone's build-time pose; the two deploy stages are sampled from the
+    /// part's deploy animations at their end.
+    /// </summary>
+    internal class CanopyBonePose
+    {
+        public Transform bone;
+        public Vector3 stowedPos;
+        public Quaternion stowedRot;
+        public Vector3 stowedScale;
+        public bool semiDeployedSampled;
+        public Vector3 semiPos;
+        public Quaternion semiRot;
+        public Vector3 semiScale;
+        public Vector3 deployedPos;
+        public Quaternion deployedRot;
+        public Vector3 deployedScale;
+        // The bone's local pose along each stage's clip (CanopyGrowthCurve sampling); null
+        // when that stage was not sampled.
+        public CanopyBoneCurve semiCurve;
+        public CanopyBoneCurve deployedCurve;
+    }
+
+    /// <summary>A canopy bone's local pose at each sample of one stage's clip (index-parallel).</summary>
+    internal sealed class CanopyBoneCurve
+    {
+        public Vector3[] pos;
+        public Quaternion[] rot;
+        public Vector3[] scale;
+    }
+
+    /// <summary>
+    /// A canopy bone sampled from a prefab clone: the child-index path from the canopy
+    /// transform to the bone, and its local pose at the end of each deploy animation.
+    /// </summary>
+    internal class CanopyBoneSample
+    {
+        public int[] childIndexPath;
+        public bool semiDeployedSampled;
+        public Vector3 semiPos;
+        public Quaternion semiRot;
+        public Vector3 semiScale;
+        public Vector3 deployedPos;
+        public Quaternion deployedRot;
+        public Vector3 deployedScale;
+        public CanopyBoneCurve semiCurve;
+        public CanopyBoneCurve deployedCurve;
+    }
+
+    /// <summary>
+    /// Per-part-type result of sampling a parachute's canopy deploy animations.
+    /// </summary>
+    internal class CanopySample
+    {
+        public Vector3 sdScale;
+        public Vector3 sdPos;
+        public Quaternion sdRot;
+        public bool semiDeployedSampled;
+        public Vector3 dScale;
+        public Vector3 dPos;
+        public Quaternion dRot;
+        // True when dPos / dRot are the clip's end pose read in the sampled model's frame (the
+        // sdPos / sdRot pair is in that frame whenever semiDeployedSampled). The builder moves
+        // them into the ghost canopy's parent frame, which is what localPosition reads.
+        public bool deployedInModelFrame;
+        public List<CanopyBoneSample> bones;
+        // Each stage's clip along its length (root pose in the sampled model's frame, like
+        // sdPos / dPos when deployedInModelFrame); null when the stage was not sampled.
+        public CanopyGrowthCurve semiCurve;
+        public CanopyGrowthCurve deployedCurve;
+        // The canopy root's local scale on the unplayed clone (its rest scale), read to tell a
+        // clip that animates the root's scale from one that leaves it (RealChute's rescale).
+        public Vector3 restScale;
     }
 
     internal struct KspEmitterRef
     {
         public MonoBehaviour emitter;
         public System.Reflection.FieldInfo emitField;
+        // Stock's private accumulator, seeded when the emitter starts so the emitters of one
+        // ghost do not pulse in step; null (no seed) when the field cannot be resolved.
+        public System.Reflection.FieldInfo phaseField;
         // S1 (plume magnitude): the emitter's own particle-rate / velocity fields at BUILD time,
         // captured once by GhostVisualBuilder.CaptureFxMagnitudeBaselines AFTER every build-time
-        // mutation has run (the #383 size boost, the world-space velocity floor, the per-part
+        // mutation has run (the #383 size boost, the per-part
         // overrides). Runtime throttle scaling writes `baseline * ratio` into these same fields,
         // so it composes with those fixes instead of fighting them and never drifts across
         // repeated events. FieldInfos are resolved once at capture: KSPParticleEmitter is
@@ -53,13 +240,8 @@ namespace Parsek
         public float baselineMaxEmission;
         public Vector3 baselineLocalVelocity;
         public bool magnitudeBaselineCaptured;
-        // Whether this emitter simulates in WORLD space. Captured with the baseline because the
-        // baseline VALUE may be the world-space minimum-flow floor
-        // (GhostVisualBuilder.ApplyWorldSpaceEmitterVelocityFloor), and a low throttle ratio applied
-        // to it would scale the flow back under the pooling threshold the floor exists to clear.
-        // Only ReStock's world-space SRB smoke rigs are affected; every stock FX asset is
-        // local-space and this flag stays false.
-        public bool baselineUseWorldSpace;
+        // A GhostEngineFxRule writes this emitter; the S1 ratio leaves it alone.
+        public bool stockRuled;
     }
 
     /// <summary>
@@ -74,6 +256,8 @@ namespace Parsek
         public float startSpeedMultiplier;
         public float startSizeMultiplier;
         public bool captured;
+        // A GhostEngineFxRule writes this system; the S1 ratio leaves it alone.
+        public bool stockRuled;
     }
 
     /// <summary>
@@ -109,9 +293,50 @@ namespace Parsek
         public List<KspEmitterRef> kspEmitters = new List<KspEmitterRef>();
         /// <summary>S1 baselines, index-parallel to <see cref="particleSystems"/>. Empty until captured.</summary>
         public List<GhostFxMagnitudeBaseline> particleBaselines = new List<GhostFxMagnitudeBaseline>();
+        // S1 fallback curves, of sources with no entry in fxRules.
         public FloatCurve emissionCurve;
         public FloatCurve speedCurve;
         public float currentPower;
+        /// <summary>The sources stock's own power rules size (<see cref="GhostPlaybackLogic.ApplyEngineFxRules"/>).</summary>
+        public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
+        /// <summary>The part PREFAB's engine module, read for its thrust curves only.</summary>
+        public ModuleEngines engine;
+        public bool usesThrustFraction;
+        /// <summary><c>finalThrust / maxThrust</c> at full throttle in the ghost's air; 1 until known.</summary>
+        public float thrustFraction = 1f;
+        // The inputs thrustFraction was last computed from.
+        public int thrustAirSerial;
+        public float thrustThrottle = -1f;
+        /// <summary>The stock <c>SmokeTrailControl</c> and <c>FXFadeByPressure</c> fades of this
+        /// engine's cloned FX, captured before the component is stripped (todo
+        /// GHOST-SMOKE-IN-VACUUM). Empty for an engine whose FX carry none.</summary>
+        public List<GhostSmokeTrailFade> smokeTrailFades = new List<GhostSmokeTrailFade>();
+        /// <summary>The stock <c>ModuleSurfaceFX</c> this engine drives (launch dust); null when none.</summary>
+        public GhostSurfaceFxSource surfaceFx;
+    }
+
+    /// <summary>
+    /// One stock <c>SmokeTrailControl</c> transcribed onto a ghost renderer. Stock fades a smoke
+    /// trail by air density every frame (decompiled <c>SmokeTrailControl.Update</c>, KSP 1.12.5):
+    /// <c>airDensity = InverseLerp(fadeEndDns, fadeStartDns, ship_dns)</c>; above 0.001 it tints
+    /// the material and enables the renderer, otherwise it disables the renderer, which is why no
+    /// smoke draws in vacuum. The ghost keeps the component's own serialized values and drives the
+    /// same rule from its playback altitude (<see cref="GhostPlaybackLogic.UpdateEngineSmokeTrailFades"/>).
+    /// </summary>
+    internal sealed class GhostSmokeTrailFade
+    {
+        public Renderer renderer;
+        public float maxAlpha;
+        public float fadeStartDns;
+        public float fadeEndDns;
+        public string shaderColorName;
+        public Color fadedColor;
+        public bool fadeToColor;
+        /// <summary>The renderer's own material instance, made on the first tint write.</summary>
+        public Material material;
+        /// <summary>The quantized fade level last written (<see cref="GhostPlaybackLogic.QuantizeSmokeTrailAirDensity"/>):
+        /// -1 never written, 0 hidden, 1..N drawn.</summary>
+        public int appliedLevel = -1;
     }
 
     internal struct DeployableTransformState
@@ -123,6 +348,26 @@ namespace Parsek
         public Vector3 deployedPos;
         public Quaternion deployedRot;
         public Vector3 deployedScale;
+        /// <summary>
+        /// The clip's shape between the two ends, or null (the in-between pose is then the
+        /// straight blend of the ends). Fraction keys along stowed(0) -&gt; deployed(1), shared by
+        /// every transform of one clip and by every ghost of the part (read-only after build).
+        /// The first and last keys are 0 and 1; the ends themselves always write the stowed /
+        /// deployed fields above.
+        /// </summary>
+        public float[] curveFractions;
+        public Vector3[] curvePos;
+        public Quaternion[] curveRot;
+        public Vector3[] curveScale;
+    }
+
+    /// <summary>One material colour a deploy clip animates, at its stowed and deployed ends.</summary>
+    internal struct DeployableColorState
+    {
+        public Material material;
+        public string property;
+        public Color stowed;
+        public Color deployed;
     }
 
     internal class DeployableGhostInfo
@@ -146,6 +391,14 @@ namespace Parsek
         public float transitionStartFraction;
         /// <summary>The fraction the in-flight transition is heading to (0 or 1).</summary>
         public float transitionTargetFraction;
+        /// <summary>The part's FXModuleLookAtConstraint pairs, re-aimed after every pose write.</summary>
+        public List<LookAtConstraintGhostInfo> lookAtConstraints;
+        /// <summary>
+        /// Material colours the deploy clip animates (ReStock's SurfaceScanner 'screenon' turns
+        /// the screen on and moves nothing), written at the same fraction as the transforms.
+        /// Null when the clip animates no colour.
+        /// </summary>
+        public List<DeployableColorState> colors;
 
         /// <summary>
         /// S6: the ghost-side clone of the part's <c>panelBreakTransform</c> subtree — what stock
@@ -164,7 +417,56 @@ namespace Parsek
         /// reads, and so a null transform still carries a truthful "this part is broken" answer.
         /// </summary>
         public bool breakSubtreeHidden;
+
+        /// <summary>
+        /// Stock's full stowed -&gt; deployed motion time in seconds, set only for a family whose
+        /// recorder poller emits its event when stock's motion ENDS (ModuleDeployablePart, gear,
+        /// RetractableLadder, cargo bay, standalone ModuleAnimateGeneric): the clip at the
+        /// module's own speed over the travel it plays. NaN for every other family, whose event
+        /// marks the START and which keeps the clip-from-the-event transition.
+        /// </summary>
+        public double extendMotionSeconds = double.NaN;
+        /// <summary>The same for deployed -&gt; stowed (gear retracts at its own factor).</summary>
+        public double retractMotionSeconds = double.NaN;
+        /// <summary>
+        /// The in-flight transition's own length when it ENDS at its event UT (an end-marked
+        /// family); NaN for a transition that starts at its event and runs the clip.
+        /// </summary>
+        public double transitionDurationSeconds = double.NaN;
+        /// <summary>The recorded event UT an end-marked transition ends at; NaN otherwise.</summary>
+        public double transitionEventUT = double.NaN;
+
+        /// <summary>
+        /// How stock turns this part's control-surface transform (ModuleControlSurface /
+        /// ModuleAeroSurface); None for every other family. A deploy event carrying a recorded
+        /// signed deflection re-poses the deployed end through it
+        /// (GhostPlaybackLogic.ApplyRecordedSurfaceDeflection).
+        /// </summary>
+        public SurfaceDeflectionComposition surfaceComposition;
+        /// <summary>The deflection (degrees, unsigned) the current clip length was sized for.</summary>
+        public float surfaceClipAngleDeg;
+        // The three values above and below a recorded deflection rewrites, as built (null = none did).
+        public Quaternion[] builtSurfaceDeployedRots;
+        public float builtSurfaceClipLengthSeconds;
+        public float builtSurfaceClipAngleDeg;
+        /// <summary>
+        /// True for a stock surface that reaches its deploy pose in one physics frame (a
+        /// displaceVelocity prop / rotor blade, whose deploy angle is added straight onto the
+        /// deflection): every deploy event of the part snaps.
+        /// </summary>
+        public bool snapsOnEvent;
     }
+
+    /// <summary>How stock composes a control surface's deflection onto its neutral rotation.</summary>
+    internal enum SurfaceDeflectionComposition
+    {
+        None = 0,
+        /// <summary>A fixed surface or an airbrake: <c>AngleAxis(d, right) * neutral</c>.</summary>
+        Fixed = 1,
+        /// <summary>A displaceVelocity blade: <c>neutral * AngleAxis(-d, right)</c>.</summary>
+        Blade = 2,
+    }
+
 
     /// <summary>
     /// The ghost side of a stock <c>ModuleWheelDamage</c> wheel: the cloned transforms stock
@@ -198,6 +500,43 @@ namespace Parsek
         public float gimbalRangeDegrees;
         /// <summary>Smoothed applied deflection, degrees, about the two gimbal axes. Eased, not snapped.</summary>
         public Vector2 currentDeflection;
+        /// <summary>The part's FXModuleLookAtConstraint pairs, re-aimed when the deflection changes.</summary>
+        public List<LookAtConstraintGhostInfo> lookAtConstraints;
+        /// <summary>The deflection the constraints were last aimed at; NaN = never.</summary>
+        public Vector2 lookAtDeflection = new Vector2(float.NaN, float.NaN);
+    }
+
+    /// <summary>How one transform constraint moves its movers (see <see cref="LookAtConstraintGhostInfo"/>).</summary>
+    internal enum GhostTransformConstraintKind
+    {
+        /// <summary>Stock FXModuleLookAtConstraint: LookAt(target, part.transform.up).</summary>
+        LookAtPartUp = 0,
+        /// <summary>ReStock LookAtConstraint: rotation = LookRotation(target - mover, mover.up).</summary>
+        LookAtSelfUp = 1,
+        /// <summary>ReStock CopyRotationConstraint: the mover takes the target's rotation.</summary>
+        CopyRotation = 2,
+        /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
+        CopyPosition = 3,
+    }
+
+    /// <summary>
+    /// One transform constraint on a ghost, re-applied in part-config order after every pose
+    /// write on its part. Stock FXModuleLookAtConstraint CONSTRAINLOOKFX: every mover (the clones
+    /// of <c>FindModelTransforms(rotatorsName)</c>) LookAt the target clone with the ghost part
+    /// root's up. ReStock ModuleRestockConstraints (Restock.dll, decompiled): one mover (the
+    /// first <c>FindModelTransform</c>) per LOOKATCONSTRAINT / CONSTRAINLOOKFX (aimed with its
+    /// own current up), COPYROTATIONCONSTRAINT or COPYPOSITIONCONSTRAINT (world, or local when
+    /// <c>isLocal</c>).
+    /// </summary>
+    internal class LookAtConstraintGhostInfo
+    {
+        public GhostTransformConstraintKind kind = GhostTransformConstraintKind.LookAtPartUp;
+        /// <summary>Copy kinds only: copy the local value rather than the world one.</summary>
+        public bool isLocal;
+        public List<Transform> movers = new List<Transform>();
+        public Transform target;
+        /// <summary>LookAtPartUp only: the transform whose up is the aim's up hint.</summary>
+        public Transform upReference;
     }
 
     /// <summary>
@@ -235,16 +574,72 @@ namespace Parsek
     }
 
     /// <summary>
-    /// S3 launch dust: ONE Parsek-owned particle system per ghost (the reentry <c>fireParticles</c>
-    /// template — Parsek authored it, so its emission/size multipliers are driven directly).
+    /// What stock's <c>ModuleSurfaceFX</c> raycast reports, in its own <c>SurfaceType</c> order
+    /// (decompiled KSP 1.12.5): nothing, terrain, water, the launch pad.
+    /// </summary>
+    internal enum LaunchDustSurface
+    {
+        None = 0,
+        Terrain = 1,
+        Water = 2,
+        Launchpad = 3,
+    }
+
+    /// <summary>
+    /// Part parity P9 Y3: one engine's stock <c>ModuleSurfaceFX</c>, read off the part prefab at
+    /// ghost build: the ghost's copy of the thrust transform it raycasts along and the module's
+    /// reach, falloff and <c>fxMax</c> (stock defaults 50 m, 2 and 1).
+    /// </summary>
+    internal sealed class GhostSurfaceFxSource
+    {
+        public Transform thrustTransform;
+        public string thrustTransformName;
+        public float fxMax = 1f;
+        public float maxDistance = 50f;
+        public float falloff = 2f;
+    }
+
+    /// <summary>
+    /// One built launch dust emitter: either a copy of stock's own <c>SurfaceFX</c> / <c>WaterFX</c>
+    /// prefab with the stock component removed (its cloud, dust and wake systems kept), or the
+    /// Parsek-built faint fallback disc in <see cref="dust"/> alone. Parsek owns every system, so
+    /// the driver writes their colour and emission directly.
+    /// </summary>
+    internal sealed class LaunchDustEmitter
+    {
+        public GameObject root;
+        public ParticleSystem cloud;
+        public ParticleSystem dust;
+        public ParticleSystem wake;
+        /// <summary>The systems' own start colours, whose alpha the driver replaces (stock keeps the RGB).</summary>
+        public Color cloudColor = Color.white;
+        public Color dustColor = Color.white;
+        public Color wakeColor = Color.white;
+        /// <summary>Scratch for the per-particle push, grown on demand.</summary>
+        public ParticleSystem.Particle[] buffer;
+        /// <summary>True for a copy of stock's prefab, false for the Parsek-built fallback.</summary>
+        public bool stockPrefab;
+        /// <summary>Where it came from, for the logs ("SurfaceFX", "WaterFX", "built").</summary>
+        public string source;
+        /// <summary>The strength last driven (stock's clamped sum of ScaledFX); 0 while stopped.</summary>
+        public float fxScale;
+        /// <summary>Whether the systems are emitting, so a stopped emitter is not stopped again every frame.</summary>
+        public bool emitting;
+    }
+
+    /// <summary>
+    /// S3 launch dust: at most one terrain and one water emitter per ghost, built lazily on the
+    /// first frame that draws that surface. A build that fails is never retried.
     /// </summary>
     internal class LaunchDustInfo
     {
-        public GameObject dustObject;
-        public ParticleSystem particles;
-        public Material material;
-        public Texture2D generatedTexture;
+        public LaunchDustEmitter terrain;
+        public LaunchDustEmitter water;
+        public bool terrainUnavailable;
+        public bool waterUnavailable;
         public float lastIntensity;
+        /// <summary>The terrain emitter's root, the object the dust cases and the visibility pass name.</summary>
+        public GameObject dustObject => terrain?.root;
     }
 
     /// <summary>
@@ -262,8 +657,6 @@ namespace Parsek
     {
         public GameObject plumeObject;
         public ParticleSystem particles;
-        public Material material;
-        public Texture2D generatedTexture;
     }
 
     /// <summary>
@@ -334,6 +727,16 @@ namespace Parsek
         public List<ConverterLoopTransformState> transforms;
         /// <summary>The running clip's own length, clamped by ClampDeployableClipSeconds.</summary>
         public float clipLengthSeconds = 3f;
+        /// <summary>
+        /// True when the loop runs while the ModuleAnimationGroup is DEPLOYED rather than while a
+        /// converter runs: stock's <c>CheckForActivity</c> plays the active clip whenever the
+        /// group is deployed and any <c>IAnimatedModule</c> on the part reports active, and every
+        /// non-converter one (ModuleResourceScanner, ModuleGPS, ModuleOrbitalSurveyor) reports
+        /// active as soon as the deploy enables it; <c>alwaysActive</c> does the same. Driven by
+        /// the DeployableExtended / Retracted events and the snapshot's isDeployed instead of the
+        /// converter edges (the M4435 orbital scanner's 'miniscanner' / ReStock 'Spin').
+        /// </summary>
+        public bool followsDeploy;
         /// <summary>True while the part's converter is running and the loop should advance.</summary>
         public bool active;
         /// <summary>
@@ -369,12 +772,53 @@ namespace Parsek
         public uint partPersistentId;
         public List<HeatTransformState> transforms;
         public List<HeatMaterialState> materialStates;
+        // Engine / RCS nozzle glow clips of the part (driven by recorded power, not by heat events).
+        public List<NozzleGlowInfo> nozzleGlows;
+        // Created for glows on materials of their own (NozzleGlowInfo.isColorChanger) or clips that
+        // only move transforms: no heat visual, so the part keeps the reentry glow (which leaves those materials' property to them).
+        public bool throttleGlowsOnly;
+        // The part's ModuleAnimateHeat names a clip its model lacks: stock drives nothing, so a
+        // heat event draws nothing here and the part counts as any other for the reentry glow.
+        public bool heatClipMissing;
     }
 
     internal class LightGhostInfo
     {
         public uint partPersistentId;
         public List<Light> lights;
+        // Stock ModuleLight drives its lens renderer's _EmissiveColor (lightColor on, black off)
+        // and its flare renderer's _TintColor (white on, black off); per-ghost material clones.
+        public List<Material> lensMaterials;
+        public Color lensOnColor;
+        public List<Material> flareMaterials;
+        // Last lens / flare write, so the every-frame light driver skips unchanged writes.
+        public bool lensFlareWritten;
+        public bool lensFlareWrittenOn;
+        // Stock ModuleLight's fade (decompiled FixedUpdate): its own lights (stockDriven) move
+        // toward their on intensity at brightenSpeed and toward 0 at dimSpeed, and an
+        // animationDim lamp stays lit while it dims. onIntensities is each light's level-1 value.
+        public List<bool> stockDriven;
+        public List<float> onIntensities;
+        public float brightenSpeed;
+        public float dimSpeed;
+        public bool animationDim;
+        // The fade level last written to the module's lights (0 off, 1 on).
+        public float level;
+        // The Waterfall light effects (flare, beam) built on the ghost from the part's
+        // ModuleWaterfallFX config; null on a part without them (every stock install).
+        public WaterfallLightFxSet waterfallFx;
+    }
+
+    /// <summary>One frame of a ghost lamp's stock fade (<see cref="GhostPlaybackLogic.ResolveLightFade"/>).</summary>
+    internal struct LightFadeFrame
+    {
+        // Fraction of each module light's on intensity.
+        public float level;
+        // Whether the module's lights draw.
+        public bool lightsEnabled;
+        // How far the lens / flare colour has gone from the old state to the new, 0 to 1.
+        public float lensFraction;
+        public bool settled;
     }
 
     internal struct ColorChangerMaterialState
@@ -389,11 +833,32 @@ namespace Parsek
         public uint partPersistentId;
         public string shaderProperty;      // "_EmissiveColor" or "_BurnColor"
         public bool isCabinLight;          // true = Pattern A (toggle), false = Pattern B (reentry)
+        // True only for a colour changer a ModuleAblator drives (the reentry char); a
+        // rest-state colour changer (isCabinLight and isAblationChar both false) is written
+        // once at build and never again.
+        public bool isAblationChar;
         // Pattern B: highest char fraction reached (permanent, never decreases).
         // NOTE: Rewind past reentry won't reset this value — a reset mechanism
         // will be needed when rewind/scrub support is added.
         public float peakCharIntensity;
         public List<ColorChangerMaterialState> materials;
+        // Set on a colour changer an FXModuleThrottleEffects drives (ReStock's nozzle glow): the
+        // colours BuildNozzleGlows plays by the recorded engine power.
+        public ThrottleGlowCurve throttleGlow;
+        // The throttle-driven colour changers that write the same property of these materials
+        // before throttleGlow in a frame, in frame order; null when it is the only one.
+        public List<ThrottleGlowCurve> throttleGlowUnder;
+    }
+
+    /// <summary>What BuildNozzleGlows needs of a throttle-driven ModuleColorChanger.</summary>
+    internal class ThrottleGlowCurve
+    {
+        public string moduleId;
+        public float animRate;
+        public bool useRate;
+        public bool animState;
+        // The module's colour curves, evenly sampled from 0 to 1.
+        public Color[] samples;
     }
 
     internal class RcsGhostInfo
@@ -409,6 +874,68 @@ namespace Parsek
         public float emissionScale = 1f;
         public float speedScale = 1f;
         public float currentPower;
+        /// <summary>The emitters stock's <c>ModelMultiParticleFX</c> rule sizes
+        /// (<see cref="GhostPlaybackLogic.ApplyRcsFxRules"/>).</summary>
+        public List<GhostEngineFxRule> fxRules = new List<GhostEngineFxRule>();
+        /// <summary>The thruster transforms the recorded power is the mean over.</summary>
+        public int recordedNozzles = 1;
+        /// <summary>Those of them the recorded part variant leaves active: the ones that can fire.</summary>
+        public int activeNozzles = 1;
+        /// <summary>
+        /// The lit-nozzle mask the recording last gave this module (<see cref="PartEventType.RCSNozzles"/>);
+        /// -1 = unknown: every nozzle draws at the mean, as before the mask was recorded. Back to
+        /// -1 whenever the module's power goes to 0.
+        /// </summary>
+        public int nozzleMask = -1;
+        /// <summary>
+        /// Whether this module's FX map one to one onto the recorded nozzles: every FX transform
+        /// is the module's <c>thrusterTransformName</c> and the walk finds as many as stock's
+        /// thruster list holds. False: the module ignores the mask (every nozzle at the mean).
+        /// </summary>
+        public bool maskUsable;
+        /// <summary>The nozzle indices that carry FX on this ghost, as a bit mask.</summary>
+        public int mappedNozzleMask;
+        /// <summary>The nozzle index of each <see cref="kspEmitters"/> entry, index-parallel; -1 unknown.</summary>
+        public List<int> kspEmitterNozzles = new List<int>();
+        /// <summary>The nozzle index of each <see cref="fxRules"/> entry, index-parallel; -1 unknown.</summary>
+        public List<int> fxRuleNozzles = new List<int>();
+        /// <summary>
+        /// Index-parallel to <see cref="particleSystems"/> as built: the FX transform each system
+        /// was built under. Playback reads it to draw only the recorded lit nozzles
+        /// (<see cref="nozzleMask"/>); the part parity FX sweep hides the systems of the nozzles
+        /// stock did not fire. Teardown clears <see cref="particleSystems"/> but not this list, so
+        /// read it only through <see cref="TryGetParticleThruster"/>.
+        /// </summary>
+        public List<RcsParticleThruster> particleThrusters = new List<RcsParticleThruster>();
+
+        /// <summary>
+        /// The FX transform particle system <paramref name="particleIndex"/> was built under;
+        /// false when the index is out of range or the two lists no longer line up (teardown).
+        /// </summary>
+        internal bool TryGetParticleThruster(int particleIndex, out RcsParticleThruster thruster)
+        {
+            thruster = default(RcsParticleThruster);
+            if (particleSystems == null || particleThrusters == null) return false;
+            if (particleThrusters.Count != particleSystems.Count) return false;
+            if (particleIndex < 0 || particleIndex >= particleThrusters.Count) return false;
+            thruster = particleThrusters[particleIndex];
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Where one ghost RCS particle system came from: the EFFECTS model node's transform name
+    /// and the transform's position among every transform of that name under the part prefab,
+    /// in depth-first pre-order and before the variant filter. Stock builds
+    /// <c>ModuleRCS.thrusterTransforms</c> with the same walk (<c>Part.FindHeirarchyTransforms</c>
+    /// from the part's <c>model</c> child), so when the FX transform name is the module's
+    /// <c>thrusterTransformName</c> and every match sits under <c>model</c>, the index is stock's
+    /// thruster index i (the one <c>thrustForces[i]</c> is read for).
+    /// </summary>
+    internal struct RcsParticleThruster
+    {
+        public string transformName;
+        public int thrusterIndex;
     }
 
     internal enum GhostAudioPriorityClass
@@ -461,15 +988,26 @@ namespace Parsek
         public Quaternion stowedRot;
         public RoboticVisualMode visualMode;
         public float currentValue;
+        /// <summary>The number the part prefab's module held at build, which
+        /// <see cref="currentValue"/> starts from when the snapshot names no pose. The mesh does not
+        /// stand at it (<see cref="spawnValue"/> says where that stands); a seam hand-over reads it.</summary>
+        public float builtValue;
         public bool active;
         public double lastUpdateUT = double.NaN;
         /// <summary>
+        /// Rotational servos: the displayed angle of the prefab rest (the hinge's
+        /// <c>modelInitialAngle</c>, else 0), taken off every recorded angle before posing
+        /// (<see cref="GhostPlaybackLogic.ComputeRoboticPoseAngleDegrees"/>).
+        /// </summary>
+        public float poseAngleOffsetDegrees;
+        /// <summary>
         /// The pose this servo starts every playback cycle from: the M1 snapshot value
-        /// when one was read, else 0f — which by construction IS the prefab pose, because
-        /// <c>stowedPos</c>/<c>stowedRot</c> are captured from the prefab-mirrored ghost
-        /// transform and <c>ApplyRoboticPose(info, 0f)</c> is the identity offset. Never
-        /// seeded from the prefab's own scalar field: the transform already embodies it,
-        /// so applying it again would double-count.
+        /// when one was read, else the prefab pose, which the builder sets to
+        /// <see cref="poseAngleOffsetDegrees"/> for a Rotational servo and 0 otherwise
+        /// (<c>stowedPos</c>/<c>stowedRot</c> are captured from the prefab-mirrored ghost
+        /// transform, so that value poses the identity offset). Never seeded from the
+        /// prefab's own scalar field: the transform already embodies it, so applying it
+        /// again would double-count.
         /// </summary>
         public float spawnValue;
         /// <summary>True when <see cref="spawnValue"/> came from the snapshot rather than defaulting to the prefab pose.</summary>
@@ -483,6 +1021,81 @@ namespace Parsek
         // about axisLocal from stowedRot. Eased rather than snapped so a noisy heading derivative
         // cannot make the calipers judder. Reset to 0 on a loop cycle alongside currentValue.
         public float steeringAngleDegrees;
+        /// <summary>
+        /// Breaking Ground servos only: the moving-side attach config read from the prefab
+        /// module (null for every other robotic family). Feeds ServoFollowerPlanner.
+        /// </summary>
+        public ServoAttachConfig servoAttachConfig;
+        /// <summary>
+        /// The moving transform's local pose the snapshot was saved at (stock persists
+        /// BaseServo.servoTransformPosition / servoTransformRotation in the same OnSave that
+        /// refreshes the attached parts' positions), so the followers' snapshot poses are
+        /// captured against it. False when the snapshot carries no usable pose.
+        /// </summary>
+        public bool hasSnapshotGeometryPose;
+        public Vector3 snapshotGeometryPos;
+        public Quaternion snapshotGeometryRot;
+        /// <summary>
+        /// Ghost parts riding this servo's moving half; re-posed by
+        /// GhostPlaybackLogic.PropagateServoFollowers whenever the servo transform is written.
+        /// Null when nothing rides it.
+        /// </summary>
+        public List<ServoFollower> followers;
+        /// <summary>
+        /// The part's transform constraints (ReStock wheel linkages follow the steering caliper
+        /// and the spinning wheel), re-applied after every write of this servo's transform.
+        /// Shared by every robotic info of the part; null when the part has none.
+        /// </summary>
+        public List<LookAtConstraintGhostInfo> transformConstraints;
+        /// <summary>
+        /// Servos whose part rides this servo (they are among <see cref="followers"/>); their
+        /// own followers are re-posed after this servo's followers move. Null when none.
+        /// </summary>
+        public List<RoboticGhostInfo> nestedServos;
+        /// <summary>
+        /// False from each bind until the first time playback re-poses this servo's followers;
+        /// that first re-pose writes one Verbose line (GhostPlaybackLogic.ConsumeFirstFollowerRepose).
+        /// </summary>
+        public bool followerReposeLogged;
+        /// <summary>
+        /// RotorRpm mode only: false from each ghost build until playback first turns this
+        /// rotor; that first spin writes one Verbose line (GhostPlaybackLogic.ConsumeFirstRotorSpin).
+        /// </summary>
+        public bool rotorSpinLogged;
+        /// <summary>
+        /// Linear / Rotational servos: the recorded motion segment the pose is interpolated over,
+        /// from the last consumed Started / Sample event to the next event of the same module
+        /// (GhostPlaybackLogic.ArmRoboticInterpolation). False holds the last applied value.
+        /// </summary>
+        public bool hasSegment;
+        public double segStartUT;
+        public float segStartValue;
+        public double segEndUT;
+        public float segEndValue;
+        /// <summary>False from each build until the first interpolated pose writes one Verbose line.</summary>
+        public bool interpolationLogged;
+        /// <summary>
+        /// Telescoping pistons only: the sleeves stock's <c>ModuleRoboticServoPiston.LateUpdate</c>
+        /// spreads evenly between the moving and the base transform (<c>slaveTransformNames</c>),
+        /// siblings of <see cref="servoTransform"/>. Null for every other servo.
+        /// </summary>
+        public Transform[] pistonSlaves;
+        /// <summary>The base transform's local position (<c>baseTransformName</c>), the far end of the sleeve spread.</summary>
+        public Vector3 pistonBaseLocalPos;
+    }
+
+    /// <summary>
+    /// One ghost part that follows a servo's moving transform. The part stays a direct child
+    /// of the ghost part container (every pid lookup, visibility walk and pivot pass keeps
+    /// working); only its local pose is recomputed from the servo chain.
+    /// </summary>
+    internal class ServoFollower
+    {
+        public uint partPersistentId;
+        public Transform part;
+        /// <summary>The part's pose in the servo transform's frame, taken at the snapshot geometry pose.</summary>
+        public Vector3 relPos;
+        public Quaternion relRot;
     }
 
     internal struct FxModelDefinition
@@ -492,6 +1105,10 @@ namespace Parsek
         public Vector3 localOffset;
         public Quaternion localRotation;
         public Vector3 localScale;
+        // A stock MODEL_MULTI_PARTICLE node, whose instances take stock's nested scale.
+        public bool stockNested;
+        // The stock node's emission / energy / speed curves; null for another node type.
+        public GhostEngineFxCurves curves;
     }
 
     internal class FairingGhostInfo
@@ -503,8 +1120,6 @@ namespace Parsek
         // Null when the snapshot already shows the fairing deployed.
         public GameObject fairingMeshObject;
         public bool shellBuiltByStockPanels;
-        // Meshes the shell created (stock panels or the generated cone); destroyed with the ghost.
-        public List<Mesh> shellMeshes;
         // Stock ModuleStructuralNode objects of this part (the interstage truss and cap
         // plates), driven by the stock visibility rule. Null when the part has none.
         public List<FairingStructureNodeGhostInfo> structureNodes;
@@ -533,23 +1148,67 @@ namespace Parsek
         public bool? recordedShown;
     }
 
+    /// <summary>One ghost mesh the reentry sheath redraws through stock's FX shaders.</summary>
     internal struct FireShellMesh
     {
         public Mesh mesh;
         public Transform transform;
+        // The mesh's renderer: its materials pick the replacement subshader, as stock's do.
+        public Renderer renderer;
     }
 
     internal class ReentryFxInfo
     {
-        public ParticleSystem fireParticles;
-        public Mesh combinedEmissionMesh; // combined ghost meshes for surface emission, needs Destroy
-        public Texture2D generatedTexture; // runtime soft-circle, needs Destroy on cleanup
-        public List<FireShellMesh> fireShellMeshes; // mesh+transform pairs for DrawMesh flame overlay
-        public Material fireShellMaterial; // additive material for flame shell passes
+        public List<FireShellMesh> fireShellMeshes; // the ghost meshes GhostAeroFxRenderer redraws
         public List<HeatMaterialState> glowMaterials = new List<HeatMaterialState>();
-        public List<Material> allClonedMaterials = new List<Material>();
+        // Smoothed stock FxScalar, clamped to 0..1 (0 = no effect).
         public float lastIntensity;
+        // Stock's thermal blend for the drive: 0 = condensation, 1 = reentry heat.
+        public float aeroState;
+        // What the last drive computed the scalar from (logged on the rig's shot frames).
+        public AeroFxInputs lastInputs;
         public float vesselLength;
+        // The last sheath decision GhostAeroFxRenderer logged for this ghost.
+        public GhostAeroSheathDecision? lastSheathDecision;
+        // The renderer frame this ghost last won a full-sheath slot (the cap's hysteresis reads
+        // it); int.MinValue until it first does.
+        public int fullFireFrame = int.MinValue;
+        // GhostAeroFxRenderer logged this build's sheath materials (once per info, so the
+        // renderer holds no reference that would keep a destroyed ghost's info alive).
+        public bool sheathMaterialsLogged;
+        // Per-ghost rate-limit keys of the two per-frame log lines, composed once per recording
+        // index (GhostAeroFxLogKeys.CachedLogKey), so a suppressed line builds no string.
+        public string sheathLogKey;
+        public int sheathLogKeyIdx = -1;
+        public string intensityLogKey;
+        public int intensityLogKeyIdx = -1;
+        // The aero regime (none / condensation / mixed / flames) of the last drive, the one last
+        // written to the log, the changes since that line and the line's cached key
+        // (GhostAeroFx.NoteRegime).
+        public GhostAeroRegime lastSeenAeroRegime;
+        public GhostAeroRegime lastLoggedAeroRegime;
+        public int aeroRegimeChangesUnlogged;
+        public string regimeLogKey;
+        public int regimeLogKeyIdx = -1;
+        // Test-only isolation frame (GhostPlaybackEngine.ArmReentryIsolationForOneFrame): the
+        // mode the next DriveReentryLayers of this ghost applies, consumed by that drive; None
+        // unless a test or the parity rig armed it.
+        public ReentryIsolation isolationArmed;
+        // True while an isolation frame keeps the sheath off; the next drive that does not
+        // isolate offers it again.
+        public bool fireHiddenForIsolation;
+    }
+
+    /// <summary>
+    /// What a test-only reentry isolation frame leaves out of one ghost's reentry drive: the sheath
+    /// (and its light; the member names keep the earlier fire-and-shell wording the rig arms), or
+    /// that and Layer A's glow (the char stays: it is the body).
+    /// </summary>
+    internal enum ReentryIsolation
+    {
+        None = 0,
+        FireAndShell = 1,
+        FireShellAndGlow = 2,
     }
 
     internal enum VariantPropertyType { Texture, Color, Float, Skip }
@@ -570,6 +1229,10 @@ namespace Parsek
         public string lineObjName;
         public string targetAnchorName;
         public string targetCapName;
+        // ReStock's ModuleRestockLinkedMesh texture stretch: the shader texture properties it
+        // rescales (null when the module is not ReStock's) and the stretched axis (0 = x, 1 = y).
+        public string[] stretchTextures;
+        public int stretchAxisIndex;
     }
 
     internal class CompoundPartGhostInfo
@@ -621,11 +1284,16 @@ namespace Parsek
         public List<FairingGhostInfo> fairingInfos = new List<FairingGhostInfo>();
         public List<RcsGhostInfo> rcsInfos = new List<RcsGhostInfo>();
         public List<RoboticGhostInfo> roboticInfos = new List<RoboticGhostInfo>();
+        /// <summary>Breaking Ground servo parts by PART index, for ServoFollowerPlanner.</summary>
+        public Dictionary<int, ServoAttachConfig> servoAttachConfigsByPartIndex =
+            new Dictionary<int, ServoAttachConfig>();
         /// <summary>S3: accumulated across parts, merged into one container at CompleteTimelineGhostBuild.</summary>
         public SynthesizedMotionGhostInfos synthesizedMotionInfos = new SynthesizedMotionGhostInfos();
         public List<ColorChangerGhostInfo> colorChangerInfos = new List<ColorChangerGhostInfo>();
         public List<CompoundPartGhostInfo> compoundPartInfos = new List<CompoundPartGhostInfo>();
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
+        /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
+        public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>
         /// Per-part module state read out of the snapshot PART nodes as the build walks
         /// them (M1). Keyed by persistentId; only parts with something readable get an
@@ -634,6 +1302,8 @@ namespace Parsek
         /// </summary>
         public Dictionary<uint, SnapshotPartBaseline> snapshotBaselines =
             new Dictionary<uint, SnapshotPartBaseline>();
+        /// <summary>Engine push / command up sums for the aligned-attitude nose axis.</summary>
+        public GhostAttitudeAxisAccumulator attitudeAxes = new GhostAttitudeAxisAccumulator();
     }
 
     /// <summary>
@@ -664,5 +1334,62 @@ namespace Parsek
         /// snapshot carried nothing readable — which is also the pre-M1 behaviour.
         /// </summary>
         public Dictionary<uint, SnapshotPartBaseline> snapshotBaselines;
+        /// <summary>Which ghost parts ride which servo's moving half. Null when the ghost has no servo.</summary>
+        public ServoFollowerPlan servoFollowerPlan;
+        /// <summary>
+        /// The skin the builder applied to each part that has a <c>ModulePartVariants</c> or a
+        /// <c>ModuleB9PartSwitch</c>, keyed by persistentId. A read-only record of what
+        /// <c>AddPartVisuals</c> resolved; nothing in the build or in playback reads it. Null when
+        /// no part of the snapshot has a variant or B9 module.
+        /// Read it through <see cref="TryGetAppliedSkin"/>.
+        /// </summary>
+        public Dictionary<uint, GhostAppliedSkin> appliedSkins;
+
+        /// <summary>The skin the builder applied to part <paramref name="persistentId"/>; false
+        /// when the part has neither a variant module nor a B9PartSwitch module, or the build drew
+        /// no visuals for it. The builder models no other part switcher, so a false here for such
+        /// a part is the answer, not a missing record.</summary>
+        internal bool TryGetAppliedSkin(uint persistentId, out GhostAppliedSkin skin)
+        {
+            skin = null;
+            return appliedSkins != null && appliedSkins.TryGetValue(persistentId, out skin) && skin != null;
+        }
+    }
+
+    /// <summary>
+    /// What <c>GhostVisualBuilder.AddPartVisuals</c> resolved for one part's
+    /// <c>ModulePartVariants</c> skin: the VARIANT whose GAMEOBJECTS and TEXTURE rules it used and
+    /// how it found it (<c>GhostVisualBuilder.MatchVariantNode</c>'s resolution path).
+    /// </summary>
+    internal sealed class GhostAppliedSkin
+    {
+        /// <summary>The variant name; on the <c>base-implicit</c> path the snapshot's name, for
+        /// which the builder keeps the prefab's default look. Null when the part config has no
+        /// variant module node or no VARIANT.</summary>
+        public string variantName;
+
+        /// <summary><c>snapshot</c>, <c>runtime</c>, <c>base</c>, <c>first-fallback</c>,
+        /// <c>snapshot-unknown-first</c>,
+        /// <c>base-implicit</c>, or null when no variant was resolved.</summary>
+        public string variantResolutionPath;
+
+        /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
+        /// part, in config order; null when the part has no B9 module.</summary>
+        public List<GhostAppliedB9Subtype> b9Subtypes;
+    }
+
+    /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it
+    /// (<see cref="GhostB9Subtypes.Resolve"/>).</summary>
+    internal sealed class GhostAppliedB9Subtype
+    {
+        /// <summary>The module's <c>moduleID</c>; null for a lone unnamed module.</summary>
+        public string moduleId;
+        /// <summary>The subtype shown; null when the module has no SUBTYPE.</summary>
+        public string subtype;
+        /// <summary><c>snapshot</c>, <c>default</c> or <c>snapshot-unknown</c>.</summary>
+        public string resolutionPath;
+        /// <summary>False when the subtype also carries texture, material or module rules the
+        /// ghost does not model, so the ghost shows it only in part.</summary>
+        public bool modelled;
     }
 }

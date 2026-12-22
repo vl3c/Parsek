@@ -1,0 +1,170 @@
+schema = 1
+id = "LSD-1-looped-dock-live-station"
+tier = "operator"
+# =====================================================================================
+# LSD-1: A LOOPED SHIP MEETS AND DOCKS WITH THE LIVE STATION (STATION-RELATIVE APPROACH).
+# Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION, plan sections 2.4 / 4.1 / 4.3).
+#
+# WHY. Step 4 records the approach to a station outside the tree station-relative (a
+# foreign-anchored Relative section: anchor-local offsets against the live station plus a
+# body-fixed shadow, and a FOREIGN_ANCHOR entry carrying the station's launch guid). Step 5
+# replays it against the LIVE station: the docking member (the carrier) is drawn from its
+# own recorded track at a skewed clock (lead), then blended onto the live station over at
+# least 20 s (hand-over: lerp / slerp from the body-fixed sample to the live station pose
+# applied to the recorded offset), then held on it to the port with the skew returned to
+# zero (final). It docks and disappears; the recordings after the dock stay undrawn while
+# the live station exists.
+#
+# THE HOST is `bdock-relative-recorded` (the produced save of a green BDOCK-1 flight on a
+# step-4 build), read from the committed bytes: tree 2 is 55111233ca554938af70def7a82db7a5
+# ("Kerbal X", 13 recordings; tree 1 f8090c31... is the station's). The chaser's chain is
+# 0f8785cf88b243c19926960b837600e3 (launch, UT 390.05..567.19) -> 96a48691 (..691.35) ->
+# be48cb1e00854ae99cb77045cd996d56 (691.35..8851.55), and be48cb1e is the CARRIER: it
+# carries FOREIGN_ANCHOR pid 3620499050, guid 97813bb6fd9b462288d98258fcff0bbd, firstUT
+# 8486.43, four foreign-anchored Relative sections (8486.43..8638.75, ..8646.95,
+# ..8648.61, 8648.61..8851.55), and is the one parent of the Dock branch point 97898b82
+# at UT 8851.545 (target pid 3620499050). The four sections are one approach run (the
+# recorder closed the section at a braking burn and its seams) and the last reaches the
+# dock, so the plan is LiveApproach with the meeting at the run's start, 8486.43 (plan line
+# `section=14..17`; fable review R1, 2026-12-12: it met at the last piece's 8648.61 before).
+# After the dock: 9e845284 (the merged
+# ship, 8851.55..8854.71), the undock db62fb9f and its pieces 7f40e4ac (the chaser) and
+# de0a6f3a (the station); those are the after-dock members.
+#
+# THE RE-KEYED STATION: the fixture's live station no longer has pid 3620499050.
+# BDOCK-1 undocks after the dock, and the station piece came back as pid 3221171894,
+# guid 85ee72ccb9e04e6cb39113fd6f1b5bac, tied to the recorded station only by the
+# VESSEL_NAMES link row (85ee72cc -> 97813bb6, kind UndockReturn). The step 3 lock and the
+# step 5 live lookup find the station through that link (LiveStationIdentity: the recorded
+# guid, else a guid linked to it, else the pid with an unknown guid; xUnit
+# DockBranchStationConstraintTests.BdockRelativeRecorded_UndockReturnedStation_LocksThroughTheLink
+# locks on this fixture's bytes), and the first flight should log
+# `Live station identity: rule=Link recordedPid=3620499050 ... livePid=3221171894`. A plan
+# line missing on the first flight is then a defect to file, not this gap.
+# WHAT IS GATED (pre-registered, never flown):
+#   - the plan line: mode=LiveApproach for station 3620499050 with the recorded guid, the
+#     carrier be48cb1e and the dock at 8851.55;
+#   - the three stretches in order (None->Lead, Lead->HandOver, HandOver->Final);
+#   - the dock line with the ghost on the live station at the port (ghostToStation under
+#     100 m: the recorded offset at the dock is the port-to-port distance) and the cycle's
+#     largest seam jump under 5000 m (`maxSeamJump=`, added 2026-12-11, not yet flown; see
+#     SEAM below);
+#   - the after-dock hide of a member after the dock;
+#   - no `station lost mid-cycle` (the station is the live, loaded vessel).
+# The per-stretch `seamJump=`, the final stretch's step excess and every other number are
+# read from the flight, never gated here.
+#
+# FLOWN GREEN WITH THE SEAM GATE 2026-12-11_2348 (PASS attempt 1, 412 s, DLL sha256 prefix
+# 69262ee1 built from 5877d7de6, PR 3164): lead->hand-over seamJump=0.11m distance=349.12m,
+# hand-over->final seamJump=0.23m distance=85.49m, `dock reached ... ghostToStation=2.97m
+# recorded=2.97m delta=0.00m maxSeamJump=0.23m`; the lead closed 132358 m -> 297 m.
+#
+# SEAM (2026-12-11, branch `looped-dock-seamjump`). The first green flight logged
+# `maxSeamJump=1064971.78m`: in the lead the carrier's foreign-anchored sections (14 to 16)
+# were drawn from their body-fixed shadow without the knob's frame shift (5753.35 s, 96 deg
+# of Kerbin's turn), so the lead drifted to about 1064 km from the station and the hand-over
+# jumped onto it. Since the meeting moved to 8486.43 (2026-12-12) the lead is all Absolute
+# points and the foreign sections are the hand-over's base pose; the headless walk over this
+# fixture (LoopedDockLeadDerotationTests) closes the lead from about 149 km at the ramp to
+# about 2.1 km at the meeting (the recorded 2.25 km range there), keeps the derotated shadow
+# within 3 km of the station through the hand-over, with a hand-over seam under 20 m; the
+# 5000 m bar leaves room for the flight's frame steps.
+#
+# TIMING (re-pinned 2026-12-11 from the first flight of 874219eba, which stopped one parking
+# rev short, and the headless walk LoopedDockLoiterExtensionTests over this fixture). The
+# station-locked launch keeps extra parking revs: launch#0 is k=4 d=3, so the phasing knob
+# plays the chaser's last parking rev (recorded [5662.38, 7578.25), T_park 1915.87 s) three
+# more times (extension 3 x 1915.87 = 5747.62 s). That wait is intended: the lock's
+# leftover (-5.73 s) counts it, and the ghost meets the live station on time. From the
+# wrapped rev on, the loop clock runs whole revs behind relaunchUt + (recorded UT -
+# 390.05): the flight's stop at +8480 read loopUT 6952.55, one rev into the extension. The
+# lead ramp (rampStart 6487.49) lies inside the wrapped rev and runs once, on the last pass.
+# On the launch's timeline (relaunchUt = the `slp` launch; leftover -5.73 s, the ghost is
+# drawn behind its recorded clock; re-derived 2026-12-12 for the meeting at the approach
+# run's start, LoopedDockLoiterExtensionTests):
+#   None->Lead       rampStart 6487.49                 +11845.06
+#   Lead->HandOver   meeting 8486.43 + 5.73            +13849.72
+#   HandOver->Final  handOverEnd 8632.09 + 5.73        +13995.38
+#   dock reached     dock 8851.55 (window end)         +14209.11
+#   after-dock members (8851.55 .. span end 8855.65)   +14209.11 .. +14213.22
+# Warps: up to 100x (ghosts hidden) to +13820, 29.7 s before the hand-over, then 10x (ghosts
+# drawn) through the hand-over, the final and the dock to +14220, 6.8 s past the last
+# after-dock member. Not flown with these numbers yet (the 2026-12-11 flights met at
+# 8648.61 and warped to +13980 at 100x).
+#
+# READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy and no
+# fixture is harvested from it.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: LSD-2 flies the same machine on the old recording; this lane needs the new one.
+#   2 waits: explicit-UT WarpToUT only. 3 dwells: none. 4 burns: none. 5 coasts: none.
+#   6 fail fast: `[retry] policy = "none"` until the first green flight.
+#   7 count: a floor only (the lane records nothing of its own).
+#   8 tier: operator by the calibration discipline until the first green flight.
+#   9 run tools/flight_efficiency.py on the first green flight.
+# =====================================================================================
+description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the recordings after the dock stay undrawn."
+instanceProfile = "stock-minimal"
+tags = ["LSD1", "missions", "loop", "docking", "station", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-relative-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "StopRecording", expect = "OK" },
+
+  { cmd = "MissionConfig", args = { tree = "55111233ca554938af70def7a82db7a5", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
+
+  # The coast through the three extra parking revs at up to 100x (ghosts hidden), then the
+  # hand-over (+13849.72), the final (+13995.38), the dock (+14209.11) and the after-dock
+  # members (to +14213.22) at 10x.
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+13820}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+14220}", maxRate = "10" }, expect = "OK", budget = 120 },
+
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: rides the boot, the loop configuration and one cycle in FLIGHT.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] MissionLoopUnit: mission='[^']*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach station=3620499050 guid=97813bb6fd9b462288d98258fcff0bbd carrier=#[0-9]+ carrierId=be48cb1e00854ae99cb77045cd996d56 rampStart=[0-9.]+ meeting=[0-9.]+ handOverEnd=[0-9.]+ dock=8851\\.55 ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch None->Lead member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch Lead->HandOver member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] stretch HandOver->Final member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach ",
+  "\\[Parsek\\]\\[INFO\\]\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ mode=LiveApproach origin=(skewed-clock|window-end) [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=(?:[0-9]{1,3}|[1-4][0-9]{3})\\.[0-9]{2}m ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[StationApproach\\] after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
+]
+forbidden = [
+  "missionconfig rejected", "missionconfig error",
+  "startloopplayback rejected", "startloopplayback error",
+  "StationApproach\\] MissionLoopUnit: [^\\r\\n]* no station approach",
+  "StationApproach\\] station lost mid-cycle",
+]
+
+[runtime]
+# A 300 s cold load, the loop fast-forward and two warps (about 14,200 s of game time, up to
+# about 300 s of wall time at 50x).
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

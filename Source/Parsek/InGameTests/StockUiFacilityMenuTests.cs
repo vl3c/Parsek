@@ -10,8 +10,12 @@ namespace Parsek.InGameTests
     /// <summary>
     /// The KSC facility context menu annotation on stock mechanisms
     /// (docs/dev/research/stock-ui-reservation-overlays-2026-09-25.md, section 10 step 8):
-    /// a facility the committed timeline upgrades later gets a non-interactable Upgrade
-    /// button with the explanation in a stock tooltip. The cell opens the menu with its
+    /// a facility the committed timeline upgrades later through a row that holds the Upgrade
+    /// (here an upgrade row with no capture number, an older save's) gets a non-interactable
+    /// Upgrade button with the explanation in a stock tooltip, while a facility whose only
+    /// committed future upgrade is an ordinary numbered row keeps a stock Upgrade (owner
+    /// ruling 2026-12-06: buying it earlier is left to the purchase state rule). The cell
+    /// opens the menu with its
     /// own no-op dismiss callback, so no dismissal can upgrade, repair or demolish
     /// anything: SPACECENTER batches restore <c>persistent.sfs</c> on disk only, so a cell
     /// here must never change career state. The committed upgrade is an in-memory ledger
@@ -20,7 +24,7 @@ namespace Parsek.InGameTests
     public partial class FlightIntegrationTests
     {
         [InGameTest(Category = "StockUiOverlay", Scene = GameScenes.SPACECENTER,
-            Description = "Stock-UI annotation: the KSC facility menu of a facility the committed timeline upgrades later shows a non-interactable Upgrade button with the explanation in a stock tooltip, through a stock refresh; another facility's menu stays stock; Upgrade comes back when the committed row goes.")]
+            Description = "Stock-UI annotation: the KSC facility menu of a facility the committed timeline upgrades later through an unnumbered row (an older save's) shows a non-interactable Upgrade button with the explanation in a stock tooltip, through a stock refresh; another facility whose committed future upgrade is an ordinary numbered row keeps a clickable Upgrade carrying only the allowed-earlier note (owner ruling 2026-12-06); Upgrade comes back when the committed row goes.")]
         public IEnumerator FacilityMenuUpgradeDisabledWithReasonAndRestored()
         {
             yield return WaitForLoadedScene(GameScenes.SPACECENTER, 15f);
@@ -51,7 +55,12 @@ namespace Parsek.InGameTests
             try
             {
                 recordingId = "stockui-facility-" + System.Guid.NewGuid().ToString("N");
-                recording = AddCommittedFacilityUpgradeFixture(recordingId, facilityId, toLevel);
+                // The target's row has no capture number, so it holds the Upgrade; the other
+                // facility's ordinary numbered row (same recording, removed with it) does not.
+                recording = AddCommittedFacilityUpgradeFixture(recordingId, facilityId, toLevel,
+                    CaptureSequence.Unsequenced);
+                AddCommittedFacilityUpgradeRow(recordingId, other.Facility.id,
+                    other.Facility.FacilityLevel + 2, 0);
                 NotifyTimelineDataChangedForOverlayTest();
 
                 menu = KSCFacilityContextMenu.Create(target, OnFacilityMenuTestDismiss);
@@ -103,7 +112,10 @@ namespace Parsek.InGameTests
                 InGameAssert.AreEqual(expectedCount, CountOccurrences(FacilityMenuReasonText(menu), ReservationExplanation.BlockedByTimeline),
                     "The reason should appear once per surface after a stock refresh");
 
-                // Menus are per facility: another facility's menu carries none of it.
+                // Menus are per facility: another facility's menu carries none of it. Its own
+                // ordinary numbered committed upgrade leaves its Upgrade clickable, with the
+                // allowed-earlier note (text only) in the reason's slot (owner ruling
+                // 2026-12-06, design "The note").
                 otherMenu = KSCFacilityContextMenu.Create(other, OnFacilityMenuTestDismiss);
                 KSCFacilityContextMenu openOther = otherMenu;
                 // Start (and with it the stock button fill) runs on the next frame; the
@@ -115,10 +127,11 @@ namespace Parsek.InGameTests
                 Button otherUpgrade = StockUiFacilityDecoration.UpgradeButtonOf(otherMenu);
                 InGameAssert.IsTrue(otherUpgrade != null && otherUpgrade.interactable,
                     $"Upgrade on the other facility '{other.Facility.id}' should stay interactable");
-                InGameAssert.IsNull(StockUiFacilityDecoration.StateOf(otherMenu),
-                    "Parsek should not have touched the other facility's menu");
-                InGameAssert.IsFalse(FacilityMenuReasonText(otherMenu).Contains(ReservationExplanation.BlockedByTimeline),
-                    "The other facility's menu should carry no explanation");
+                string otherShown = FacilityMenuReasonText(otherMenu).Replace('\n', ' ');
+                InGameAssert.IsFalse(otherShown.Contains(ReservationExplanation.BlockedByTimeline),
+                    "The other facility's menu should carry no block explanation");
+                InGameAssert.IsTrue(otherShown.Contains(ReservationExplanation.EarlierNoteMarker + "upgrade earlier"),
+                    $"The other facility's menu should carry the allowed-earlier note; got '{otherShown}'");
                 DismissFacilityMenuForTest(otherMenu);
                 otherMenu = null;
 
@@ -185,7 +198,12 @@ namespace Parsek.InGameTests
             return false;
         }
 
-        private static Recording AddCommittedFacilityUpgradeFixture(string recordingId, string facilityId, int toLevel)
+        /// <summary>A committed recording carrying one future FacilityUpgrade row of the
+        /// facility. <paramref name="captureSequence"/> 0 lets the ledger stamp the row (an
+        /// ordinary numbered upgrade); <see cref="CaptureSequence.Unsequenced"/> keeps it
+        /// unnumbered, as an older save's row is.</summary>
+        private static Recording AddCommittedFacilityUpgradeFixture(string recordingId, string facilityId, int toLevel,
+            long captureSequence = 0)
         {
             double now = Planetarium.GetUniversalTime();
             var recording = new Recording
@@ -199,16 +217,23 @@ namespace Parsek.InGameTests
             // Intentional no-tree fixture: the menu only needs a committed ledger row of a
             // recording in the effective set.
             RecordingStore.AddCommittedInternal(recording);
+            AddCommittedFacilityUpgradeRow(recordingId, facilityId, toLevel, captureSequence);
+            return recording;
+        }
+
+        private static void AddCommittedFacilityUpgradeRow(string recordingId, string facilityId, int toLevel,
+            long captureSequence)
+        {
             Ledger.AddAction(new GameAction
             {
-                UT = now + 3600.0,
+                UT = Planetarium.GetUniversalTime() + 3600.0,
                 Type = GameActionType.FacilityUpgrade,
                 RecordingId = recordingId,
                 FacilityId = facilityId,
                 ToLevel = toLevel,
-                FacilityCost = 0f
+                FacilityCost = 0f,
+                CaptureSequence = captureSequence
             }, LedgerRowWriter.StockApplied);
-            return recording;
         }
 
         private static void OnFacilityMenuTestDismiss(KSCFacilityContextMenu.DismissAction action)

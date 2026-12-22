@@ -254,9 +254,15 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ log lines
 
-        [Fact]
-        public void FlatPathDrop_LogsPreDropPostPointsThenTheWarn()
+        // The trajectory layout WritePrec writes: the build's current one unless a test sets it.
+        private int layout = RecordingStore.CurrentRecordingFormatVersion;
+
+        [Theory]
+        [InlineData(TrajectorySidecarBinary.V1FormatVersion)]
+        [InlineData(TrajectorySidecarV2.FormatVersion)]
+        public void FlatPathDrop_LogsPreDropPostPointsThenTheWarn(int formatVersion)
         {
+            layout = formatVersion;
             string path = WriteFlatDropPrec();
             TrajectorySidecarProbe probe = Probe(path);
 
@@ -266,15 +272,20 @@ namespace Parsek.Tests
 
             Assert.Equal(2, rec.Points.Count);
             AssertLogSequence(
-                "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-flat-drop version=1 used flat fallback path " +
-                "healed=false prePoints=3 postPoints=3 preOrbitSegments=0 postOrbitSegments=0 trackSections=0",
+                layout == TrajectorySidecarV2.FormatVersion
+                    ? "prePoints=3 points=3 orbitSegments=0 trackSections=0 healed=false"
+                    : "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-flat-drop version=1 used flat fallback path " +
+                      "healed=false prePoints=3 postPoints=3 preOrbitSegments=0 postOrbitSegments=0 trackSections=0",
                 "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-flat-drop dropped 1 non-monotonic flat " +
                 "trajectory point(s) on load (#419-class)");
         }
 
-        [Fact]
-        public void SectionAuthoritativeDrop_LogsPreDropRebuiltPointsThenTheWarn()
+        [Theory]
+        [InlineData(TrajectorySidecarBinary.V1FormatVersion)]
+        [InlineData(TrajectorySidecarV2.FormatVersion)]
+        public void SectionAuthoritativeDrop_LogsPreDropRebuiltPointsThenTheWarn(int formatVersion)
         {
+            layout = formatVersion;
             string path = WriteSectionDropPrec();
             TrajectorySidecarProbe probe = Probe(path);
 
@@ -284,8 +295,10 @@ namespace Parsek.Tests
 
             Assert.Equal(2, rec.Points.Count);
             AssertLogSequence(
-                "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-section-drop version=1 using " +
-                "section-authoritative path sections=2 rebuiltPoints=3 dedupedPointCopies=0 rebuiltOrbitSegments=0",
+                layout == TrajectorySidecarV2.FormatVersion
+                    ? "prePoints=0 points=3 orbitSegments=0 trackSections=2 healed=false"
+                    : "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-section-drop version=1 using " +
+                      "section-authoritative path sections=2 rebuiltPoints=3 dedupedPointCopies=0 rebuiltOrbitSegments=0",
                 "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-section-drop dropped 1 non-monotonic flat " +
                 "trajectory point(s) on load (#419-class)");
         }
@@ -293,9 +306,12 @@ namespace Parsek.Tests
         // An orbit-only heal over non-monotonic flat points: the heal line and the read line
         // report the point count after the heal and before the drop, then the Warn follows.
         // No committed fixture carries this shape, so the manifest cannot see it.
-        [Fact]
-        public void OrbitOnlyHealWithDrop_LogsHealThenReadThenWarn_WithPreDropCounts()
+        [Theory]
+        [InlineData(TrajectorySidecarBinary.V1FormatVersion)]
+        [InlineData(TrajectorySidecarV2.FormatVersion)]
+        public void OrbitOnlyHealWithDrop_LogsHealThenReadThenWarn_WithPreDropCounts(int formatVersion)
         {
+            layout = formatVersion;
             string path = WriteHealDropPrec();
             TrajectorySidecarProbe probe = Probe(path);
 
@@ -313,8 +329,10 @@ namespace Parsek.Tests
             AssertLogSequence(
                 "[RecordingStore] TryHealMalformedFlatFallbackTrajectory: recording=payload-heal-drop healed in memory " +
                 "only, sidecar left byte-identical (loadTimeHealKeepsSidecarEpoch) points=3 orbitSegments=1 sidecarEpoch=4",
-                "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-heal-drop version=1 used flat fallback path " +
-                "healed=true prePoints=3 postPoints=3 preOrbitSegments=2 postOrbitSegments=1 trackSections=2",
+                layout == TrajectorySidecarV2.FormatVersion
+                    ? "prePoints=3 points=3 orbitSegments=1 trackSections=2 healed=true"
+                    : "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-heal-drop version=1 used flat fallback path " +
+                      "healed=true prePoints=3 postPoints=3 preOrbitSegments=2 postOrbitSegments=1 trackSections=2",
                 "[RecordingStore] ReadBinaryTrajectoryFile: recording=payload-heal-drop dropped 1 non-monotonic flat " +
                 "trajectory point(s) on load (#419-class)");
 
@@ -504,6 +522,7 @@ namespace Parsek.Tests
         private string WritePrec(Recording rec, int sidecarEpoch)
         {
             string path = Path.Combine(tempDir, rec.RecordingId + ".prec");
+            rec.RecordingFormatVersion = layout;
             TrajectorySidecarBinary.Write(path, rec, sidecarEpoch);
             return path;
         }

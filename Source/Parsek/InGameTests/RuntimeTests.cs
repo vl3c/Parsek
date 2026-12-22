@@ -1007,7 +1007,9 @@ namespace Parsek.InGameTests
                 atmosphereDepth: kerbin.atmosphereDepth,
                 safetyMargin: TerminalOrbitSpawnSafety.DefaultSafetyMarginMeters,
                 periapsisAltitude: periAlt,
-                apoapsisAltitude: apoAlt);
+                apoapsisAltitude: apoAlt,
+                maxTerrainAltitude: OrbitClearance.ResolveMaxTerrainAltitude(kerbin),
+                deletionAltitude: OrbitClearance.ResolveDeletionAltitude(kerbin));
 
             // The whole point of the fix: the recording's stale segment alone would
             // produce decision=CannotSpawnSafely with reason=periapsis-below-safe-altitude.
@@ -1142,7 +1144,9 @@ namespace Parsek.InGameTests
                 atmosphereDepth: kerbin.atmosphereDepth,
                 safetyMargin: TerminalOrbitSpawnSafety.DefaultSafetyMarginMeters,
                 periapsisAltitude: periAlt,
-                apoapsisAltitude: apoAlt);
+                apoapsisAltitude: apoAlt,
+                maxTerrainAltitude: OrbitClearance.ResolveMaxTerrainAltitude(kerbin),
+                deletionAltitude: OrbitClearance.ResolveDeletionAltitude(kerbin));
             InGameAssert.AreEqual(
                 TerminalOrbitSpawnSafetyAction.SpawnNow,
                 decision.Action,
@@ -3718,6 +3722,9 @@ namespace Parsek.InGameTests
                         && vessel.altitude < body.atmosphereDepth;
                 }
             }
+            public bool IsBelowDeletionAltitude =>
+                IsInAtmosphere
+                && vessel.altitude < OrbitClearance.ResolveDeletionAltitude(vessel.mainBody ?? vessel.orbit?.referenceBody);
             public bool IsPacked => vessel.packed;
             public bool IsLoaded => vessel.loaded;
             public double Latitude => vessel.latitude;
@@ -3742,6 +3749,7 @@ namespace Parsek.InGameTests
                     ReferenceBodyName = body.name,
                     ReferenceBodyHasAtmosphere = body.atmosphere,
                     ReferenceBodyAtmosphereDepth = body.atmosphereDepth,
+                    ReferenceBodyPeriapsisFloorAltitude = OrbitClearance.ResolvePeriapsisFloorAltitude(body),
                     Inclination = source?.inclination ?? 0.0,
                     Eccentricity = 1.0,
                     SemiMajorAxis = source?.semiMajorAxis ?? body.Radius + System.Math.Max(0.0, vessel.altitude),
@@ -4361,18 +4369,25 @@ namespace Parsek.InGameTests
                         continue;
 
                     bool originalEnabled = rcs.rcsEnabled;
-                    bool originalActive = rcs.rcs_active;
+                    bool originalRcsGroup = vessel.ActionGroups[KSPActionGroup.RCS];
                     float originalPower = rcs.thrusterPower;
 
+                    // The recorder records thrusters that FIRE, not the RCS toggle
+                    // (FlightRecorder.IsRcsFiring), and stock's FixedUpdate rewrites rcs_active
+                    // from the RCS action group every frame: turn the group on and hold a
+                    // translation + roll input so the thrusters produce force.
+                    FlightInputCallback rcsInput = st => { st.X = 1f; st.Y = 1f; st.Z = 1f; st.roll = 1f; };
                     rcs.rcsEnabled = true;
-                    rcs.rcs_active = true;
                     if (rcs.thrusterPower <= 0f)
                         rcs.thrusterPower = 1f;
+                    vessel.ActionGroups.SetGroup(KSPActionGroup.RCS, true);
+                    vessel.OnPreAutopilotUpdate += rcsInput;
 
                     cleanup = () =>
                     {
+                        vessel.OnPreAutopilotUpdate -= rcsInput;
+                        vessel.ActionGroups.SetGroup(KSPActionGroup.RCS, originalRcsGroup);
                         rcs.rcsEnabled = originalEnabled;
-                        rcs.rcs_active = originalActive;
                         rcs.thrusterPower = originalPower;
                         if (originalMainThrottle.HasValue && FlightInputHandler.state != null)
                             FlightInputHandler.state.mainThrottle = originalMainThrottle.Value;
@@ -6100,6 +6115,372 @@ namespace Parsek.InGameTests
             }
         }
 
+        private const int GhostPopupWaitFrames = 120;
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 4: an orbiting ghost's 'Ghost: <name>' list row click (twice) and its icon click open the ghost popup")]
+        public IEnumerator TrackingStationGhostRowAndIconClick_OpenPopup()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope("popup-click"))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var host = Object.FindObjectOfType<ParsekTrackingStation>();
+                InGameAssert.IsNotNull(host, "ParsekTrackingStation host should exist");
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-start");
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0, "Synthetic orbital TS recording should have a ghost PID");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "Synthetic TS ghost PID should resolve to a live Vessel");
+                InGameAssert.AreEqual(Vessel.Situations.ORBITING, ghost.situation,
+                    "The synthetic 700 km circular ghost should read ORBITING");
+                InGameAssert.IsTrue(
+                    Parsek.Patches.GhostTrackingSetVesselPatch.BuildGhostSelectedMessage(ghost.vesselName, ghost.situation)
+                        .Contains(Parsek.Patches.GhostTrackingSetVesselPatch.OrbitingMessageTail),
+                    "An orbiting ghost's selection message should name its orbit");
+
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                // Row click: the row's own click handler (stock binds it to RequestVessel).
+                TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+                if (row == null)
+                {
+                    AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                    yield return null;
+                    row = FindTrackingStationRow(tracking, ghost);
+                }
+                InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
+                    "The ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
+                InGameAssert.IsTrue(ghost.vesselName.StartsWith(GhostMapPresence.GhostVesselNamePrefix,
+                        System.StringComparison.Ordinal),
+                    "The ghost row should carry the 'Ghost: ' name");
+                InGameAssert.IsNotNull(
+                    AccessTools.Field(typeof(TrackingStationWidget), "onClickEventHandler").GetValue(row),
+                    "The ghost row should have a click handler");
+                ClickTrackingStationRow(row);
+
+                int rowFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
+                {
+                    rowFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A list row click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-row-done");
+                int closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
+                    "The ghost popup should close when the selection is cleared");
+
+                // Second click on the same row: stock's widget keeps its `selected` flag after
+                // the first click (SetVessel never runs for a ghost), so only the re-click
+                // patch lets a single click reach the handler again.
+                ClickTrackingStationRow(row);
+                int reclickFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && reclickFrames < GhostPopupWaitFrames)
+                {
+                    reclickFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A second click on the same row should open the ghost popup again within {0} frames",
+                    GhostPopupWaitFrames));
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-reclick-done");
+                closeFrames = 0;
+                while (host.IsGhostPopupOpenForGhost(ghostPid) && closeFrames < GhostPopupWaitFrames)
+                {
+                    closeFrames++;
+                    yield return null;
+                }
+
+                // Icon click: stock's own icon click handler.
+                AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
+                    .Invoke(tracking, new object[] { ghost });
+                int iconFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && iconFrames < GhostPopupWaitFrames)
+                {
+                    iconFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-done");
+                yield return null;
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS ghost row and icon click popup");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3}",
+                        ghostPid, rowFrames, reclickFrames, iconFrames));
+            }
+        }
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 9: a landed ghost has a 'Ghost: <name>' Tracking Station row (a Placed map vessel, never a surface situation) whose click opens the ghost popup")]
+        public IEnumerator TrackingStationLandedGhostRowClick_OpensPopup()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope(
+                "landed-row", BuildSyntheticTrackingStationLandedRecording))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var host = Object.FindObjectOfType<ParsekTrackingStation>();
+                InGameAssert.IsNotNull(host, "ParsekTrackingStation host should exist");
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-landed-row-test-start");
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0,
+                    "a landed recording inside its life must have a Tracking Station ghost (map icons step 9)");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "the landed ghost PID should resolve to a live Vessel");
+                InGameAssert.IsTrue(GhostMapPresence.IsPlacedCarrierGhostPid(ghostPid),
+                    "a landed ghost rides a Placed carrier orbit");
+                InGameAssert.IsFalse(GhostMapSituationPolicy.IsSurfaceSituation(ghost.situation),
+                    "a ghost map vessel never holds a surface situation, was " + ghost.situation);
+                InGameAssert.IsTrue(ghost.vesselName.StartsWith(GhostMapPresence.GhostVesselNamePrefix,
+                        System.StringComparison.Ordinal),
+                    "the landed ghost row should carry the 'Ghost: ' name");
+
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                TrackingStationWidget row = FindTrackingStationRow(tracking, ghost);
+                if (row == null)
+                {
+                    AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                    yield return null;
+                    row = FindTrackingStationRow(tracking, ghost);
+                }
+                InGameAssert.IsNotNull(row, string.Format(CultureInfo.InvariantCulture,
+                    "The landed ghost '{0}' should have a Tracking Station list row", ghost.vesselName));
+                ClickTrackingStationRow(row);
+
+                int rowFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && rowFrames < GhostPopupWaitFrames)
+                {
+                    rowFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "A landed ghost's list row click should open the ghost popup within {0} frames",
+                    GhostPopupWaitFrames));
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-landed-row-test-done");
+                yield return null;
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS landed ghost row click popup");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid={0} name='{1}' situation={2} rowFrames={3}",
+                        ghostPid, ghost.vesselName, ghost.situation, rowFrames));
+            }
+        }
+
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "Map icons step 10: a looped ghost has its Tracking Station row while its loop replays and none in the pause between runs; its map vessel is kept Hidden through the pause, not torn down")]
+        public IEnumerator TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow()
+        {
+            using (var scope = new SyntheticTrackingStationRecordingScope(
+                "loop-row", BuildSyntheticTrackingStationShortLoopRecording))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                // The loop must cross its window on the game's own clock: the placement pass, which
+                // decides the list-hidden state, reads the live UT, so the lifecycle does too here.
+                GhostMapPresence.CurrentUTNow = () => Planetarium.GetUniversalTime();
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle();
+                yield return null;
+                yield return null;
+
+                double windowEndUT = scope.Recording.EndUT;
+                double liveUT = Planetarium.GetUniversalTime();
+                if (liveUT >= windowEndUT)
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the live clock {0:F1} already passed the first run's end {1:F1} before the ghost was built",
+                        liveUT, windowEndUT));
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0,
+                    "a looped recording inside its window must have a Tracking Station ghost");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "the looped ghost PID should resolve to a live Vessel");
+                if (!MapViewFiltering.CheckAgainstFilter(ghost))
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station filter hides vessel type {0}, so the ghost has no list row",
+                        ghost.vesselType));
+
+                AccessTools.Method(typeof(SpaceTracking), "buildVesselsList").Invoke(tracking, null);
+                yield return null;
+                InGameAssert.IsFalse(GhostIconPlacement.IsListHidden(ghostPid),
+                    "a looped ghost inside its window must not be list-hidden");
+                int rowsInWindow = FindTrackingStationRow(tracking, ghost) != null ? 1 : 0;
+                InGameAssert.AreEqual(1, rowsInWindow,
+                    "a looped ghost inside its window should have exactly one Tracking Station row");
+
+                // Wait for the run to end (the pause lasts LoopIntervalSeconds); the Tracking
+                // Station clock runs at 1x.
+                int waitFrames = 0;
+                while (Planetarium.GetUniversalTime() < windowEndUT + 1.0 && waitFrames < LoopRowWaitFrames)
+                {
+                    waitFrames++;
+                    yield return null;
+                }
+                if (Planetarium.GetUniversalTime() < windowEndUT + 1.0)
+                    InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                        "the Tracking Station clock did not reach the pause within {0} frames (UT {1:F1}, end {2:F1})",
+                        LoopRowWaitFrames, Planetarium.GetUniversalTime(), windowEndUT));
+                yield return null;
+                yield return null;
+
+                uint keptPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.AreEqual(ghostPid, keptPid,
+                    "the looped ghost's map vessel must be kept through the pause, not torn down or rebuilt");
+                InGameAssert.IsTrue(GhostIconPlacement.IsListHidden(ghostPid),
+                    "a looped ghost in the pause between runs must be list-hidden");
+                InGameAssert.IsTrue(GhostIconPlacement.TryGetLatest(ghostPid, out GhostIconPlacement placement)
+                        && placement.Mode == GhostIconMode.Hidden,
+                    "a looped ghost in the pause between runs must be Hidden");
+                int rowsOutside = FindTrackingStationRow(tracking, ghost) != null ? 1 : 0;
+                InGameAssert.AreEqual(0, rowsOutside,
+                    "a looped ghost in the pause between runs must have no Tracking Station row");
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS loop ghost row across its window");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid={0} rowsInWindow={1} rowsOutside={2} kept={3} waitFrames={4}",
+                        ghostPid, rowsInWindow, rowsOutside, keptPid == ghostPid, waitFrames));
+            }
+        }
+
+        // Frames the loop-row test waits for an 8 s run to end at 1x (about 30 s at 30 fps).
+        private const int LoopRowWaitFrames = 900;
+
+        // A Recordings-tab loop of a short orbit: an 8 s run from the live UT, repeated every
+        // 600 s, so the run ends a few seconds into the test and the pause outlasts it.
+        private static Recording BuildSyntheticTrackingStationShortLoopRecording(double currentUT, string label)
+        {
+            Recording rec = BuildSyntheticTrackingStationOrbitRecording(currentUT, label);
+            double endUT = currentUT + 8.0;
+            rec.ExplicitEndUT = endUT;
+            if (rec.Points.Count > 1)
+            {
+                TrajectoryPoint last = rec.Points[rec.Points.Count - 1];
+                last.ut = endUT;
+                rec.Points[rec.Points.Count - 1] = last;
+            }
+            for (int i = 0; i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment seg = rec.OrbitSegments[i];
+                seg.endUT = endUT;
+                rec.OrbitSegments[i] = seg;
+            }
+            rec.LoopPlayback = true;
+            rec.LoopTimeUnit = LoopTimeUnit.Sec;
+            rec.LoopIntervalSeconds = 600.0;
+            rec.MarkFilesDirty();
+            return rec;
+        }
+
+        // A landing: three samples down onto the ground west of the KSC, then a surface hold to
+        // its end. The window starts AT the live UT (the BUG-B historical guard, see
+        // BuildSyntheticTrackingStationOrbitRecording).
+        private static Recording BuildSyntheticTrackingStationLandedRecording(double currentUT, string label)
+        {
+            double startUT = currentUT;
+            var rec = new Recording
+            {
+                RecordingId = "ts-runtime-landed-" + System.Guid.NewGuid().ToString("N"),
+                VesselName = SyntheticVesselNamePrefix + " " + (string.IsNullOrEmpty(label) ? "landed" : label),
+                TerminalStateValue = TerminalState.Landed,
+                ExplicitStartUT = startUT,
+                ExplicitEndUT = startUT + 600.0,
+                PlaybackEnabled = true,
+            };
+            double[] alts = { 400.0, 150.0, 70.0 };
+            for (int i = 0; i < alts.Length; i++)
+            {
+                rec.Points.Add(new TrajectoryPoint
+                {
+                    ut = startUT + 30.0 * i,
+                    latitude = -0.0972,
+                    longitude = -74.70 + 0.01 * i,
+                    altitude = alts[i],
+                    rotation = Quaternion.identity,
+                    velocity = new Vector3(0f, i < alts.Length - 1 ? -8f : 0f, 0f),
+                    bodyName = KerbinBodyName,
+                });
+            }
+            rec.MarkFilesDirty();
+            return rec;
+        }
+
+        /// <summary>
+        /// A player's click on a list row as stock's widget sees it: the mouse is over the row
+        /// and its Toggle reports on. Calls the (Harmony-patched) <c>onToggle</c>, so the row's
+        /// <c>selected</c> / <c>hover</c> gates run as in a real click.
+        /// </summary>
+        private static void ClickTrackingStationRow(TrackingStationWidget row)
+        {
+            FieldInfo hover = AccessTools.Field(typeof(TrackingStationWidget), "hover");
+            hover.SetValue(row, true);
+            try
+            {
+                AccessTools.Method(typeof(TrackingStationWidget), "onToggle", new[] { typeof(bool) })
+                    .Invoke(row, new object[] { true });
+            }
+            finally
+            {
+                hover.SetValue(row, false);
+            }
+        }
+
+        private static TrackingStationWidget FindTrackingStationRow(SpaceTracking tracking, Vessel vessel)
+        {
+            var widgets = AccessTools.Field(typeof(SpaceTracking), "vesselWidgets")
+                .GetValue(tracking) as List<TrackingStationWidget>;
+            if (widgets == null)
+                return null;
+            for (int i = 0; i < widgets.Count; i++)
+            {
+                TrackingStationWidget widget = widgets[i];
+                if (widget != null && widget.vessel == vessel)
+                    return widget;
+            }
+            return null;
+        }
+
         [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
             Description = "#1005: MapRenderProbe reads a real orbit-line active truth (True/False) via OrbitRendererBase.OrbitLine, not a broken reflection sentinel")]
         public IEnumerator MapRenderProbe_ReadsRealLineActiveTruth()
@@ -6684,6 +7065,12 @@ namespace Parsek.InGameTests
             internal double CurrentUT { get; private set; }
 
             internal SyntheticTrackingStationRecordingScope(string label)
+                : this(label, null)
+            {
+            }
+
+            internal SyntheticTrackingStationRecordingScope(
+                string label, System.Func<double, string, Recording> build)
             {
                 EnsureTrackingStationScene();
 
@@ -6701,7 +7088,9 @@ namespace Parsek.InGameTests
                     : new List<RecordingTree>();
 
                 CurrentUT = Planetarium.GetUniversalTime();
-                Recording = BuildSyntheticTrackingStationOrbitRecording(CurrentUT, label);
+                Recording = build != null
+                    ? build(CurrentUT, label)
+                    : BuildSyntheticTrackingStationOrbitRecording(CurrentUT, label);
                 RecordingStore.ClearCommittedInternal();
                 RecordingStore.ClearCommittedTreesInternal();
                 RecordingStore.AddCommittedInternal(Recording);
@@ -8489,7 +8878,11 @@ namespace Parsek.InGameTests
 
             foreach (var rec in RecordingStore.CommittedRecordings)
             {
-                if (rec == null || rec.RecordingFormatVersion != RecordingStore.CurrentRecordingFormatVersion || string.IsNullOrEmpty(rec.RecordingId))
+                // Each recording keeps its own layout (design-recorder-format-step.md 4.1), so
+                // the cell checks every recording in a layout this build reads, not only the
+                // current one.
+                if (rec == null || !TrajectorySidecarBinary.IsSupportedBinaryVersion(rec.RecordingFormatVersion)
+                    || string.IsNullOrEmpty(rec.RecordingId))
                     continue;
 
                 // Recordings with no trajectory points have no .prec sidecar on disk — structural
@@ -8517,7 +8910,7 @@ namespace Parsek.InGameTests
                     RecordingSidecarStore.IsAcceptableSidecarVersionLag(probe.FormatVersion, rec.RecordingFormatVersion),
                     $"Current-format recording '{rec.RecordingId}' fails the probe/recording " +
                     $"version contract: on-disk binary version {probe.FormatVersion} vs " +
-                    $"in-memory recording format version {rec.RecordingFormatVersion}. Current v0 files must match exactly.");
+                    $"in-memory recording format version {rec.RecordingFormatVersion}. A file must name its recording's own layout.");
                 InGameAssert.IsTrue(probe.FormatVersion <= RecordingStore.CurrentRecordingFormatVersion,
                     $"Current-format recording '{rec.RecordingId}' has on-disk binary version " +
                     $"{probe.FormatVersion}; latest known schema is " +
@@ -10342,6 +10735,83 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "MapPresence", Scene = GameScenes.FLIGHT,
+            Description = "A ghost map vessel's situation is owned by Parsek: birth and a forced change raise zero onVesselSituationChange events")]
+        public IEnumerator GhostMapVesselSituation_RaisesNoSituationChangeEvents()
+        {
+            if (FlightGlobals.fetch == null || FlightGlobals.ActiveVessel == null)
+            {
+                InGameAssert.Skip("FlightGlobals or active vessel is unavailable");
+                yield break;
+            }
+
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (active.mainBody == null)
+            {
+                InGameAssert.Skip("Active vessel main body is unavailable");
+                yield break;
+            }
+
+            var lastSituation = AccessTools.FieldRefAccess<Vessel, Vessel.Situations>("lastSituation");
+            int recordingIndex = 587000 + Time.frameCount;
+            Recording rec = BuildSyntheticFlightTargetRecording(active, Planetarium.GetUniversalTime());
+            Vessel ghost = null;
+            uint ghostPid = 0u;
+            int ghostEvents = 0;
+            string lastEvent = "(none)";
+            EventData<GameEvents.HostedFromToAction<Vessel, Vessel.Situations>>.OnEvent handler = ev =>
+            {
+                if (ev.host != null && ghostPid != 0u && ev.host.persistentId == ghostPid)
+                {
+                    ghostEvents++;
+                    lastEvent = ev.from + "->" + ev.to;
+                }
+            };
+            GameEvents.onVesselSituationChange.Add(handler);
+            try
+            {
+                ghost = GhostMapPresence.CreateGhostVesselForRecording(recordingIndex, rec);
+                InGameAssert.IsNotNull(ghost, "Synthetic flight ghost should be created for the situation canary");
+                ghostPid = ghost.persistentId;
+                InGameAssert.IsTrue(GhostMapPresence.IsGhostMapVessel(ghostPid),
+                    "Synthetic ghost pid should be registered as a ghost map vessel");
+                InGameAssert.AreEqual(ghost.situation, lastSituation(ghost),
+                    "Ghost creation must seed lastSituation equal to situation");
+
+                for (int i = 0; i < 5; i++)
+                    yield return null;
+                Vessel.Situations settled = ghost.situation;
+
+                // A stale situation the stock body would announce (FLYING -> ORBITING would pay
+                // the orbit milestone): the owned update must rewrite both without an event.
+                Vessel.Situations forced = settled == Vessel.Situations.FLYING
+                    ? Vessel.Situations.SUB_ORBITAL
+                    : Vessel.Situations.FLYING;
+                ghost.situation = forced;
+                lastSituation(ghost) = forced;
+                for (int i = 0; i < 5; i++)
+                    yield return null;
+
+                InGameAssert.AreEqual(0, ghostEvents,
+                    "onVesselSituationChange fired for a ghost map vessel (last " + lastEvent + ")");
+                InGameAssert.AreEqual(settled, ghost.situation,
+                    "The owned update should restore the orbit-derived situation after a forced stale value");
+                InGameAssert.AreEqual(ghost.situation, lastSituation(ghost),
+                    "situation and lastSituation must stay equal for a ghost map vessel");
+                InGameAssert.IsFalse(GhostMapSituationPolicy.IsSurfaceSituation(ghost.situation),
+                    "A ghost map vessel must never hold a surface situation");
+
+                ParsekLog.Info("TestRunner", string.Format(CultureInfo.InvariantCulture,
+                    "GhostMapVesselSituation_RaisesNoSituationChangeEvents: ghostPid={0} settled={1} forced={2} events={3}",
+                    ghostPid, settled, forced, ghostEvents));
+            }
+            finally
+            {
+                GameEvents.onVesselSituationChange.Remove(handler);
+                GhostMapPresence.RemoveGhostVesselForRecording(recordingIndex, "ingame-situation-canary-cleanup");
+            }
+        }
+
+        [InGameTest(Category = "MapPresence", Scene = GameScenes.FLIGHT,
             Description = "Chain ghost create writes the pid -> recordingId reverse map; RemoveGhostVessel clears it")]
         public IEnumerator ChainGhost_ReverseMap_WrittenOnCreate_ClearedOnRemove()
         {
@@ -11685,9 +12155,11 @@ namespace Parsek.InGameTests
 
             // #309 new semantics: the safety floor is against CURRENT PQS terrain
             // (not recorded terrain). Place the recorded altitude clearly below
-            // the current floor so the clamp fires.
+            // the current floor so the clamp fires. The ghost stood 0.3 m above the
+            // recorded surface, so the floor is that recorded clearance, not the
+            // 0.5 m floor (a ghost recorded on the ground is drawn where it stood).
             double recordedTerrain = currentTerrain - 5.0; // arbitrary "recorded surface"
-            double recordedAlt = currentTerrain - 5.0;     // 5m below current floor
+            double recordedAlt = recordedTerrain + 0.3;    // 4.7m below current terrain
 
             var point = new Parsek.TrajectoryPoint
             {
@@ -11703,10 +12175,13 @@ namespace Parsek.InGameTests
             var clamped = ParsekFlight.ApplyLandedGhostClearance(
                 point, index: 309, vesselName: "Bug309BelowFloor", recordedTerrainHeight: recordedTerrain);
 
-            double floor = currentTerrain + 0.5;
+            double floor = currentTerrain + 0.3;
             InGameAssert.IsGreaterThan(clamped.altitude, floor - 0.001,
                 $"Recorded altitude below PQS floor must be pushed up to floor: " +
                 $"expected >= {floor:F2} (got {clamped.altitude:F2})");
+            InGameAssert.IsLessThan(clamped.altitude, floor + 0.001,
+                $"The floor of a ghost recorded 0.3 m above the ground is its recorded " +
+                $"clearance, not 0.5 m: expected {floor:F2} (got {clamped.altitude:F2})");
         }
 
         /// <summary>
@@ -13013,8 +13488,8 @@ namespace Parsek.InGameTests
         // ─────────────────────────────────────────────────────────────
 
         [InGameTest(Category = "RecordingFinalization", Scene = GameScenes.FLIGHT,
-            Description = "Destroyed background cache trims predicted tail to the stock deletion UT")]
-        public void RecordingFinalization_BackgroundDestroyedCache_TrimsAtDeletionUT()
+            Description = "Destroyed background cache keeps the predicted fall past the stock deletion UT")]
+        public void RecordingFinalization_BackgroundDestroyedCache_KeepsFallPastDeletionUT()
         {
             uint vesselPid = 910001u;
             var tree = MakeRuntimeFinalizationTree(
@@ -13049,11 +13524,11 @@ namespace Parsek.InGameTests
 
                 InGameAssert.IsTrue(applied, $"cache should apply, status={result.Status}");
                 InGameAssert.AreEqual(TerminalState.Destroyed, rec.TerminalStateValue.Value);
-                InGameAssert.ApproxEqual(130.0, rec.ExplicitEndUT);
+                InGameAssert.ApproxEqual(180.0, rec.ExplicitEndUT);
                 InGameAssert.AreEqual(1, rec.OrbitSegments.Count);
                 InGameAssert.IsTrue(rec.OrbitSegments[0].isPredicted,
                     "Appended cache tail must stay marked predicted");
-                InGameAssert.ApproxEqual(130.0, rec.OrbitSegments[0].endUT);
+                InGameAssert.ApproxEqual(180.0, rec.OrbitSegments[0].endUT);
                 AssertRuntimeFinalizationLog(
                     logLines,
                     "[Parsek][INFO][BgRecorder]",
@@ -15655,6 +16130,89 @@ namespace Parsek.InGameTests
 
             ParsekLog.Verbose("TestRunner",
                 "TerminalOrbitBody stale-cache heal verified: body Mun -> Kerbin");
+        }
+
+        [InGameTest(Category = "FinalizeBackfill", Scene = GameScenes.FLIGHT,
+            Description = "TERMINAL-ORBIT-OLDER-THAN-LAST-BURN: an Orbiting leaf whose last orbit segment precedes a burn keeps no pre-burn terminal orbit")]
+        public void TerminalOrbitBackfill_BurnAfterLastSegment_LeftUnknown()
+        {
+            // ike-orbit-recorded's shape: an on-rails Ike hyperbola, then a capture burn and a
+            // park flown in points, ending Orbiting with no live vessel to capture.
+            var rec = new Recording
+            {
+                RecordingId = "runtime-burn-after-last-segment",
+                VesselName = "TestBurnAfterLastSegment",
+                VesselPersistentId = 0,
+                TerminalStateValue = TerminalState.Orbiting,
+                ExplicitStartUT = 1000,
+                ExplicitEndUT = 2200,
+            };
+            var seg = new OrbitSegment
+            {
+                startUT = 1000,
+                endUT = 2000,
+                bodyName = "Ike",
+                eccentricity = 1.138,
+                semiMajorAxis = -1230685,
+                epoch = 1000
+            };
+            rec.OrbitSegments.Add(seg);
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                startUT = 1000,
+                endUT = 2000,
+                checkpoints = new List<OrbitSegment> { seg }
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoPropulsive,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 2000,
+                endUT = 2020
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                environment = SegmentEnvironment.ExoBallistic,
+                referenceFrame = ReferenceFrame.Absolute,
+                startUT = 2020,
+                endUT = 2200
+            });
+            rec.Points.Add(new TrajectoryPoint { ut = 2000, bodyName = "Ike", altitude = 40000 });
+            rec.Points.Add(new TrajectoryPoint { ut = 2200, bodyName = "Ike", altitude = 40000 });
+
+            var captured = new List<string>();
+            var priorSink = ParsekLog.TestSinkForTesting;
+            try
+            {
+                ParsekLog.TestSinkForTesting = line =>
+                {
+                    captured.Add(line);
+                    priorSink?.Invoke(line);
+                };
+
+                ParsekFlight.FinalizeIndividualRecording(rec, 2200, isSceneExit: false);
+            }
+            finally
+            {
+                ParsekLog.TestSinkForTesting = priorSink;
+            }
+
+            InGameAssert.IsTrue(string.IsNullOrEmpty(rec.TerminalOrbitBody),
+                $"A segment a burn follows must not become the terminal orbit, got body={rec.TerminalOrbitBody ?? "(null)"} sma={rec.TerminalOrbitSemiMajorAxis}");
+            InGameAssert.IsTrue(captured.Any(line => line.Contains("[INFO][TerminalOrbit]")
+                    && line.Contains("runtime-burn-after-last-segment")
+                    && line.Contains("lastBurnEndUT=2020.00")
+                    && line.Contains("left unknown")),
+                "Expected the TerminalOrbit decline line");
+            InGameAssert.IsFalse(captured.Any(line => line.Contains("[WARN]")
+                    && line.Contains("terminal orbit refresh declined")
+                    && line.Contains("runtime-burn-after-last-segment")),
+                "A designed unknown end orbit must not Warn");
+
+            ParsekLog.Verbose("TestRunner",
+                "TerminalOrbit burn-after-last-segment decline verified");
         }
 
         // ======================= BackgroundRecorderSeedSkip (#265) =======================
@@ -22520,12 +23078,23 @@ namespace Parsek.InGameTests
                 "A build attempt must consume one per-frame slot regardless of result");
         }
 
-        [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
-            Description = "#538: live UpdateReentryFx drives the reentry fire particle system past the old 2000-rate ceiling while keeping the tuned max-particle cap on the built Unity particle system. Waits on elapsed realtime instead of a fixed frame count so the smoothing assertion is not framerate-dependent.")]
-        public IEnumerator Bug538_ReentryFireDensity_UsesDoubledEmissionRange()
+        /// <summary>
+        /// The live sheath scaffold both Y1 cells share: a one-cube ghost root at the active
+        /// vessel, driven by the production UpdateReentryFx at a speed that saturates stock's
+        /// FxScalar in live Kerbin air until GhostAeroFxRenderer's LateUpdate decided the sheath.
+        /// Skips off an atmospheric body; asserts the scalar and the thermal blend.
+        /// </summary>
+        private sealed class LiveSheathRun
         {
-            const int ghostIndex = 538;
-            const string vesselName = "Test538";
+            public ReentryFxInfo info;
+            public CelestialBody body;
+            public float speed;
+            public GhostPlaybackEngine engine;
+            public GhostPlaybackState state;
+        }
+
+        private IEnumerator DriveLiveSheath(int ghostIndex, string vesselName, LiveSheathRun run)
+        {
             const float minimumUsableAtmosphereDepthMeters = 1000f;
             const double targetAltitudeMarginMeters = 500.0;
             const double targetAltitudeAtmosphereFraction = 0.25;
@@ -22534,9 +23103,8 @@ namespace Parsek.InGameTests
             const float sweepStepMetersPerSecond = 500f;
             const float rawIntensitySaturationTarget = 0.999f;
             const float requiredNearMaxRawIntensity = 0.99f;
-            const float legacyEmissionRateCeiling = 2000f;
-            const float emissionSettleTimeoutSeconds = 1.5f;
-            const float expectedEmissionRateTolerance = 0.5f;
+            const float requiredSmoothedIntensity = 0.5f;
+            const float settleTimeoutSeconds = 1.5f;
             const float warpRate = 1f;
 
             Vessel activeVessel = FlightGlobals.ActiveVessel;
@@ -22573,7 +23141,8 @@ namespace Parsek.InGameTests
                 lastComputedSurfaceSpeed = targetSurfaceSpeed;
                 machNumber = (float)(targetSurfaceSpeed / speedOfSound);
                 rawIntensity = GhostVisualBuilder.ComputeReentryIntensity(
-                    targetSurfaceSpeed, (float)density, machNumber);
+                    targetSurfaceSpeed, (float)density, machNumber,
+                    GhostAeroFxRenderer.Constants, out _);
                 if (rawIntensity >= rawIntensitySaturationTarget)
                 {
                     rawIntensitySaturated = true;
@@ -22599,17 +23168,21 @@ namespace Parsek.InGameTests
             if (!rawIntensitySaturated && rawIntensity <= requiredNearMaxRawIntensity)
             {
                 InGameAssert.Fail(
-                    "Reentry intensity speed sweep exhausted before reaching the near-max raw-intensity floor. " +
+                    "Stock FxScalar speed sweep exhausted before reaching the near-max raw-intensity floor. " +
                     rawIntensitySweepSummary);
             }
 
             InGameAssert.IsGreaterThan(rawIntensity, requiredNearMaxRawIntensity,
-                "Expected near-max raw intensity inside atmosphere before the live emission assertion. " +
+                "Expected a near-full stock FxScalar inside atmosphere before the live sheath assertion. " +
                 rawIntensitySweepSummary);
 
-            var ghostRoot = new GameObject("ParsekTestGhost_538");
+            var ghostRoot = new GameObject("ParsekTestGhost_" + ghostIndex.ToString(CultureInfo.InvariantCulture));
             runner.TrackForCleanup(ghostRoot);
             ghostRoot.transform.position = activeVessel.transform.position;
+            var hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Collider hullCollider = hull.GetComponent<Collider>();
+            if (hullCollider != null) UnityEngine.Object.Destroy(hullCollider);
+            hull.transform.SetParent(ghostRoot.transform, false);
 
             ReentryFxInfo info = GhostVisualBuilder.TryBuildReentryFx(
                 ghostRoot,
@@ -22617,10 +23190,12 @@ namespace Parsek.InGameTests
                 ghostIndex: ghostIndex,
                 vesselName: vesselName);
 
-            InGameAssert.IsNotNull(info, "TryBuildReentryFx should return info for the live reentry density test");
-            InGameAssert.IsNotNull(info.fireParticles, "Reentry fire particle system should be created in live KSP");
-            InGameAssert.AreEqual(GhostVisualBuilder.ReentryFireMaxParticles, info.fireParticles.main.maxParticles,
-                "Built reentry fire particle system should use the tuned max-particle cap");
+            InGameAssert.IsNotNull(info, "TryBuildReentryFx should return info for the live reentry sheath test");
+            InGameAssert.IsNotNull(info.fireShellMeshes, "TryBuildReentryFx should collect the sheath meshes");
+            InGameAssert.AreEqual(1, info.fireShellMeshes.Count,
+                "The one-cube ghost root should give exactly one sheath mesh");
+            InGameAssert.IsNotNull(info.fireShellMeshes[0].renderer,
+                "A sheath mesh should carry its renderer (its materials pick the stock subshader)");
 
             Vector3 desiredSurfaceVelocity = ghostRoot.transform.right * targetSurfaceSpeed;
             var state = new GhostPlaybackState
@@ -22635,49 +23210,121 @@ namespace Parsek.InGameTests
             };
 
             var engine = new GhostPlaybackEngine(positioner: null);
-            float deadline = Time.realtimeSinceStartup + emissionSettleTimeoutSeconds;
-            float actualRate = 0f;
+            float deadline = Time.realtimeSinceStartup + settleTimeoutSeconds;
             while (Time.realtimeSinceStartup < deadline)
             {
                 engine.UpdateReentryFx(recIdx: ghostIndex, state, vesselName: vesselName, warpRate: warpRate);
-                actualRate = info.fireParticles.emission.rateOverTimeMultiplier;
-                if (actualRate > legacyEmissionRateCeiling)
+                if (info.lastIntensity > requiredSmoothedIntensity && info.lastSheathDecision.HasValue)
                     break;
                 yield return null;
             }
 
-            InGameAssert.IsGreaterThan(info.lastIntensity, GhostVisualBuilder.ReentryFireThreshold,
-                "Smoothed reentry intensity should cross the fire threshold before we assert the live emission rate");
-            InGameAssert.IsTrue(info.fireParticles.isPlaying,
-                "Reentry fire particles should be playing once the live intensity crosses the fire threshold");
-
-            float expectedRate = Mathf.Lerp(
-                GhostVisualBuilder.ReentryFireEmissionMin,
-                GhostVisualBuilder.ReentryFireEmissionMax,
-                Mathf.InverseLerp(GhostVisualBuilder.ReentryFireThreshold, 1f, info.lastIntensity));
-            InGameAssert.ApproxEqual(expectedRate, actualRate, expectedEmissionRateTolerance,
-                "UpdateReentryFx should drive the live particle emission rate from the shared tuned range");
-            InGameAssert.IsGreaterThan(actualRate, legacyEmissionRateCeiling,
-                $"Bug #538 regression: tuned live emission rate should rise past the old {legacyEmissionRateCeiling.ToString("F0", CultureInfo.InvariantCulture)} particles/sec ceiling within {emissionSettleTimeoutSeconds:F1}s of realtime");
-
-            // The cell's own summary line, written ONLY after every assertion above has
-            // passed, so a skipped or failed run of this cell never prints it. The harness
-            // lane H52-reentry-fx pins it as the D6 `reentry-fx` claim token: the numeric
-            // it carries is the one the cell decided on (a live Unity particle system
-            // driven past the legacy 2000/s ceiling by the production UpdateReentryFx path
-            // against live atmospheric parameters). Invariant formatting because a harness
-            // regex reads the digits.
-            ParsekLog.Info("ReentryFx", string.Format(CultureInfo.InvariantCulture,
-                "Bug538_ReentryFireDensity: live reentry fire particle system driven on {0}: " +
-                "emissionRate={1:F0}/s expectedRate={2:F0}/s legacyCeiling={3:F0}/s " +
-                "lastIntensity={4:F3} fireThreshold={5:F3} playing={6}",
-                body.name, actualRate, expectedRate, legacyEmissionRateCeiling,
-                info.lastIntensity, GhostVisualBuilder.ReentryFireThreshold,
-                info.fireParticles.isPlaying ? "true" : "false"));
+            InGameAssert.IsGreaterThan(info.lastIntensity, requiredSmoothedIntensity,
+                "The smoothed stock FxScalar should climb past half within the settle window");
+            InGameAssert.ApproxEqual(1f, info.aeroState, 0.0001f,
+                "Above Mach 3.75 stock's thermal blend is full reentry heat");
+            run.info = info;
+            run.body = body;
+            run.speed = targetSurfaceSpeed;
+            run.engine = engine;
+            run.state = state;
         }
 
         [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
-            Description = "Bug #450 B3: the speed gate in ShouldBuildLazyReentryFx matches the shared ReentryPotentialSpeedFloor constant, confirming the value we gate on in production is the documented 400 m/s floor.")]
+            Description = "Part parity P9 Y1: live UpdateReentryFx computes stock's FxScalar and thermal blend on live atmospheric parameters, collects the ghost meshes for the sheath, and offers the sheath to GhostAeroFxRenderer, whose LateUpdate decides it against stock's gates. Waits on elapsed realtime instead of a fixed frame count so the smoothing assertion is not framerate-dependent.")]
+        public IEnumerator Y1_ReentrySheath_StockScalarDrivesTheGhostSheath()
+        {
+            var run = new LiveSheathRun();
+            IEnumerator drive = DriveLiveSheath(538, "Test538", run);
+            while (drive.MoveNext()) yield return drive.Current;
+            ReentryFxInfo info = run.info;
+            CelestialBody body = run.body;
+            float targetSurfaceSpeed = run.speed;
+
+            InGameAssert.IsTrue(info.lastSheathDecision.HasValue,
+                "GhostAeroFxRenderer's LateUpdate should have decided the offered sheath");
+            GhostAeroSheathDecision decision = info.lastSheathDecision.Value;
+            // The ghost sits at the active vessel with its scalar above 0 and one mesh, so only
+            // stock's own gates can refuse it: a detail level of 0 (the harness default
+            // AERO_FX_QUALITY) or a stock piece missing on this install. Stock's own fire being
+            // on is no reason: the ghost always draws its own (owner ruling 2026-11-28 01:06).
+            InGameAssert.IsTrue(decision == GhostAeroSheathDecision.Draw
+                    || decision == GhostAeroSheathDecision.DetailOff
+                    || decision == GhostAeroSheathDecision.NoStockAssets,
+                $"Unexpected sheath decision {decision} for an in-reach ghost with one mesh and a full scalar");
+
+            // The cell's own summary line, written ONLY after every assertion above has
+            // passed, so a skipped or failed run of this cell never prints it. The harness
+            // lane H52-reentry-fx pins it as the D6 `reentry-fx` claim token. Invariant
+            // formatting because a harness regex reads the digits.
+            ParsekLog.Info("ReentryFx", string.Format(CultureInfo.InvariantCulture,
+                "Y1_ReentrySheath: stock scalar drove the ghost sheath on {0}: fx={1:F3} state={2:F2} " +
+                "decision={3} meshes={4} speed={5:F0}m/s",
+                body.name, info.lastIntensity, info.aeroState, decision, info.fireShellMeshes.Count,
+                targetSurfaceSpeed));
+        }
+
+        [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
+            Description = "Ghost reentry flames with Firefly: a mod that replaces stock's aero FX (Firefly) zeroes AERO_FX_QUALITY and draws on real vessels only, so ghosts then draw stock's sheath at detail 3 (owner ruling 2026-12-02). With the replacement forced on and stock's detail at 0, the live renderer decides Draw, submits the sheath meshes and its FX camera copy renders them.")]
+        public IEnumerator Y1_ReentrySheath_DrawsWhenAModReplacedStockFire()
+        {
+            const int ghostIndex = 539;
+            const string vesselName = "Test539";
+            const int drawFrames = 5;
+
+            AerodynamicsFX stockFx = UnityEngine.Object.FindObjectOfType<AerodynamicsFX>();
+            if (stockFx == null)
+                InGameAssert.Skip("No stock AerodynamicsFX in this flight scene");
+            int stockDetailBefore = stockFx.detailLevel;
+            bool? overrideBefore = GhostAeroFxRenderer.StockFxReplacedOverrideForTesting;
+            GhostAeroFxRenderer.StockFxReplacedOverrideForTesting = true;
+            // What Firefly leaves behind: stock's aero FX quality at 0, stock's own fire off.
+            stockFx.detailLevel = 0;
+            try
+            {
+                var run = new LiveSheathRun();
+                IEnumerator drive = DriveLiveSheath(ghostIndex, vesselName, run);
+                while (drive.MoveNext()) yield return drive.Current;
+                ReentryFxInfo info = run.info;
+
+                InGameAssert.IsTrue(info.lastSheathDecision.HasValue,
+                    "GhostAeroFxRenderer's LateUpdate should have decided the offered sheath");
+                InGameAssert.AreEqual(GhostAeroSheathDecision.Draw, info.lastSheathDecision.Value,
+                    "With a stock-FX replacement mod and stock's detail at 0 the ghost must draw its sheath");
+
+                int rendersBefore = GhostAeroFxRenderer.FxCopyRendersForTesting;
+                int maxSubmitted = 0;
+                for (int f = 0; f < drawFrames; f++)
+                {
+                    run.engine.UpdateReentryFx(recIdx: ghostIndex, run.state, vesselName: vesselName, warpRate: 1f);
+                    yield return null;
+                    maxSubmitted = System.Math.Max(maxSubmitted, GhostAeroFxRenderer.LastSubmittedForTesting);
+                }
+                int renders = GhostAeroFxRenderer.FxCopyRendersForTesting - rendersBefore;
+                InGameAssert.AreEqual(0, stockFx.detailLevel,
+                    "Stock's own detail level must stay 0 (the ghost raises only its own)");
+                InGameAssert.AreEqual(GhostAeroSheathDecision.Draw, info.lastSheathDecision.Value,
+                    "The sheath must keep drawing while the ghost burns");
+                InGameAssert.IsGreaterThan(maxSubmitted, 0,
+                    "The renderer must submit the ghost's sheath meshes to its FX camera copy");
+                InGameAssert.IsGreaterThan(renders, 0,
+                    "The FX camera copy must render while the ghost sheath draws");
+
+                // Written only after every assertion passed; lane H52-reentry-fx pins it.
+                ParsekLog.Info("ReentryFx", string.Format(CultureInfo.InvariantCulture,
+                    "Y1_ReentrySheath: replaced stock fire still draws the ghost sheath on {0}: stockDetail=0 " +
+                    "decision={1} submitted={2} fxCopyRenders={3} frames={4}",
+                    run.body.name, info.lastSheathDecision.Value, maxSubmitted, renders, drawFrames));
+            }
+            finally
+            {
+                GhostAeroFxRenderer.StockFxReplacedOverrideForTesting = overrideBefore;
+                if (stockFx != null) stockFx.detailLevel = stockDetailBefore;
+            }
+        }
+
+        [InGameTest(Category = "ReentryFx", Scene = GameScenes.FLIGHT,
+            Description = "Bug #450 B3: the speed gate in ShouldBuildLazyReentryFx matches the shared ReentryPotentialSpeedFloor constant, confirming the value we gate on in production is the floor derived from stock's FxScalar in Eve's sea-level air (about 76 m/s).")]
         public void Bug450B3_SpeedGate_MatchesReentryPotentialFloor()
         {
             // Pin the cross-file contract between the B3 helper's speed floor and
@@ -22686,8 +23333,8 @@ namespace Parsek.InGameTests
             // pending-forever state at spawn, or vice versa. The constant lives in
             // TrajectoryMath so the floor is a single source of truth.
             float floor = TrajectoryMath.ReentryPotentialSpeedFloor;
-            InGameAssert.IsTrue(floor >= 100f && floor <= 1000f,
-                $"ReentryPotentialSpeedFloor={floor} is outside the expected 100-1000 m/s sanity range; B3 speed gate may be miscalibrated");
+            InGameAssert.IsTrue(floor >= 50f && floor <= 198f,
+                $"ReentryPotentialSpeedFloor={floor} is outside the expected 50-198 m/s range (below stock's Kerbin sea-level start); B3 speed gate may be miscalibrated");
 
             // Just at the floor → build fires.
             InGameAssert.IsTrue(
@@ -22883,7 +23530,6 @@ namespace Parsek.InGameTests
                 {
                     recordingId = traj.RecordingId,
                     chainEndUT = traj.EndUT,
-                    segmentLabel = traj.VesselName,
                 },
             };
             engine.ghostStates[0] = state;
@@ -22899,7 +23545,6 @@ namespace Parsek.InGameTests
                 {
                     recordingId = traj.RecordingId,
                     chainEndUT = traj.EndUT,
-                    segmentLabel = traj.VesselName,
                 }
             };
             var ctx = new FrameContext
@@ -23086,7 +23731,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = traj.EndUT,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -23736,7 +24380,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = rec.EndUT,
                     recordingId = rec.RecordingId,
-                    segmentLabel = rec.VesselName,
                 },
             };
             var ctx = new FrameContext
@@ -24045,7 +24688,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = traj.EndUT,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24154,7 +24796,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24616,7 +25257,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = traj.EndUT,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24721,7 +25361,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24848,7 +25487,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -24941,7 +25579,6 @@ namespace Parsek.InGameTests
                 {
                     chainEndUT = double.PositiveInfinity,
                     recordingId = traj.RecordingId,
-                    segmentLabel = traj.VesselName,
                 }
             };
 
@@ -27245,6 +27882,7 @@ namespace Parsek.InGameTests
         public uint LoopAnchorVesselId => 0;
         public double LoopStartUT => double.NaN;
         public double LoopEndUT => double.NaN;
+        public bool QuietDestroyedEnd => false;
         public TerminalState? TerminalStateValue => null;
         public SurfacePosition? SurfacePos => null;
         public double TerrainHeightAtEnd => double.NaN;
@@ -27342,6 +27980,7 @@ namespace Parsek.InGameTests
         public uint LoopAnchorVesselId => 0;
         public double LoopStartUT => double.NaN;
         public double LoopEndUT => double.NaN;
+        public bool QuietDestroyedEnd => false;
         public TerminalState? TerminalStateValue => TerminalState.Destroyed;
         public SurfacePosition? SurfacePos => null;
         public double TerrainHeightAtEnd => double.NaN;
@@ -27442,6 +28081,7 @@ namespace Parsek.InGameTests
         public uint LoopAnchorVesselId => 0;
         public double LoopStartUT => double.NaN;
         public double LoopEndUT => double.NaN;
+        public bool QuietDestroyedEnd => false;
         public TerminalState? TerminalStateValue =>
             _terminalDestroyed ? TerminalState.Destroyed : (TerminalState?)null;
         public SurfacePosition? SurfacePos => null;
@@ -27493,6 +28133,7 @@ namespace Parsek.InGameTests
         public uint LoopAnchorVesselId => 0;
         public double LoopStartUT => double.NaN;
         public double LoopEndUT => double.NaN;
+        public bool QuietDestroyedEnd => false;
         public TerminalState? TerminalStateValue => null;
         public SurfacePosition? SurfacePos => null;
         public double TerrainHeightAtEnd => double.NaN;
@@ -27576,6 +28217,7 @@ namespace Parsek.InGameTests
         public uint LoopAnchorVesselId => 0;
         public double LoopStartUT => double.NaN;
         public double LoopEndUT => double.NaN;
+        public bool QuietDestroyedEnd => false;
         public TerminalState? TerminalStateValue => null;
         public SurfacePosition? SurfacePos => null;
         public double TerrainHeightAtEnd => double.NaN;
@@ -27644,6 +28286,7 @@ namespace Parsek.InGameTests
         public uint LoopAnchorVesselId => 0;
         public double LoopStartUT => double.NaN;
         public double LoopEndUT => double.NaN;
+        public bool QuietDestroyedEnd => false;
         public TerminalState? TerminalStateValue => null;
         public SurfacePosition? SurfacePos => null;
         public double TerrainHeightAtEnd => double.NaN;

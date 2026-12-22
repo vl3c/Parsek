@@ -48,6 +48,10 @@ namespace Parsek
 
             internal override string AnimateHeatEventSuffix(float normalizedHeat, string sourceField) =>
                 $" heat={normalizedHeat.ToString("F2", CultureInfo.InvariantCulture)} src={sourceField ?? "<unknown>"}";
+
+            internal override bool ShouldPollCachedModule(
+                Part part, PartModule module, Vessel recordedVessel, ulong key, string family) =>
+                owner.ShouldPollCachedModule(part, module, recordedVessel, key, family);
         }
 
         private ActivePartPollSink activePollSink;
@@ -147,10 +151,53 @@ namespace Parsek
             return PartEventType.ParachuteCut;
         }
 
+        /// <summary>
+        /// The per-canopy twin of <see cref="CheckParachuteTransition"/> for a RealChute module,
+        /// whose part can carry several canopies that open and cut independently (RealChute's
+        /// RC_cone_double: a main and a drogue). The map is keyed
+        /// <see cref="EncodeEngineKey"/>(pid, canopy index) and holds only non-Stowed canopies;
+        /// the transition table is the stock one (<see cref="ClassifyParachuteTransitionEvent"/>).
+        /// The event carries the canopy index as <c>moduleIndex</c>, which playback routes to that
+        /// canopy. An unknown state (<see cref="ParachuteStateUnknown"/>) changes nothing.
+        /// </summary>
+        internal static PartEvent? CheckRealChuteCanopyTransition(
+            uint partPersistentId, int canopyIndex, string partName, int newState,
+            Dictionary<ulong, int> stateMap, double ut)
+        {
+            if (stateMap == null || newState == ParachuteStateUnknown || canopyIndex < 0 || canopyIndex > 255)
+                return null;
+            ulong key = EncodeEngineKey(partPersistentId, canopyIndex);
+            int oldState;
+            if (!stateMap.TryGetValue(key, out oldState))
+                oldState = ParachuteStateStowed;
+            if (newState == oldState)
+                return null;
+
+            if (newState != ParachuteStateStowed)
+                stateMap[key] = newState;
+            else
+                stateMap.Remove(key);
+
+            PartEventType? eventType = ClassifyParachuteTransitionEvent(oldState, newState);
+            if (!eventType.HasValue)
+                return null;
+
+            return new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = eventType.Value,
+                partName = partName,
+                moduleIndex = canopyIndex
+            };
+        }
+
         private void CheckParachuteState(Vessel v)
         {
             if (v == null || v.parts == null) return;
-            PartStatePoller.PollParachutes(v, parachuteStates, Planetarium.GetUniversalTime(), ActivePollSink);
+            double ut = Planetarium.GetUniversalTime();
+            PartStatePoller.PollParachutes(v, parachuteStates, ut, ActivePollSink);
+            PartStatePoller.PollRealChuteCanopies(v, realChuteCanopyStates, ut, ActivePollSink);
         }
 
         internal static PartEvent? CheckJettisonTransition(
@@ -686,8 +733,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// S4: the EVA jetpack THRUST edge, debounced on the same frame threshold as RCS
-        /// (<see cref="RcsDebounceFrameThreshold"/>).
+        /// S4: the EVA jetpack THRUST edge, debounced by run LENGTH in game time: a run is
+        /// recorded only once it has lasted <see cref="EvaThrustMinRunSeconds"/> (0.2 s, owner
+        /// ruling 2026-12-20).
         ///
         /// WHY THIS ONE NEEDS A DEBOUNCE WHILE THE OTHER TWO DO NOT.
         /// <c>KerbalEVA.JetpackIsThrusting</c> is not a state a player sets — it is RECOMPUTED every
@@ -695,18 +743,36 @@ namespace Parsek
         /// (decompiled, KSP 1.12.5). A single tap of a translation key, or fuel flow hovering at the
         /// comparison boundary, flips it on and off across consecutive frames. Recorded raw, one
         /// kerbal nudging himself into a hatch would write dozens of start/stop pairs, which is
-        /// exactly the noise the RCS debounce exists to filter — so it reuses that threshold rather
-        /// than inventing a second number to keep in step.
+        /// exactly the noise the RCS debounce exists to filter. It used the RCS frame threshold (8
+        /// frames, about 0.16 s at 50 Hz) until the owner set the limit at 0.2 s of game time
+        /// instead, so it no longer depends on the physics step.
+        ///
+        /// A run counts on the thrusting frame whose UT is at least the minimum past the run's
+        /// first frame (the start is emitted then), or, for a run that ends first, at its idle frame
+        /// when the idle frame's UT is at least the minimum past the first frame (start and stop are
+        /// emitted together). So a run of exactly 0.2 s is kept and a shorter one is dropped whole.
         ///
         /// Binary rather than power-valued: a jetpack has no throttle a player can set, so
         /// <c>value = 1.0</c> on the start event says "full", and the plume needs no magnitude.
         ///
         /// Budget: 2 events per sustained thrust burst.
+        ///
+        /// THE START IS STAMPED AT THE RUN'S FIRST THRUSTING FRAME, not at the frame the debounce
+        /// confirms it (todo GHOST-EVA-JETPACK-PUFFS-INVISIBLE). The debounce decides WHETHER a run
+        /// is a burst; it must not move WHEN the burst began. Stamping the confirming frame cut the
+        /// first ~0.16 s off every burst, so a player's 0.2 to 0.3 s tap replayed as a 16 to 108 ms
+        /// burst the ghost could not show. <paramref name="thrustRunStartUTs"/> holds the first
+        /// frame's UT from the 0 -> 1 count edge until the run ends (or is filtered);
+        /// <paramref name="thrustFrameCounts"/> marks the run as open. The backdated
+        /// event lands before events appended during the run's first frames, which is safe: every
+        /// stop, flush and append sorts the list stably by UT (<c>StableSortPartEventsByUT</c>), and
+        /// the run cannot predate the recording, because the counts and run starts are cleared at
+        /// every recording start, promotion and rails transition.
         /// </summary>
         internal static void ProcessEvaThrustDebounce(
             uint partPersistentId, string partName, bool thrusting, double ut,
-            Dictionary<uint, int> thrustFrameCounts, HashSet<uint> thrustingParts,
-            List<PartEvent> events)
+            Dictionary<uint, int> thrustFrameCounts, Dictionary<uint, double> thrustRunStartUTs,
+            HashSet<uint> thrustingParts, List<PartEvent> events)
         {
             if (thrusting)
             {
@@ -715,14 +781,23 @@ namespace Parsek
                 count++;
                 thrustFrameCounts[partPersistentId] = count;
 
-                // Only the frame that EXACTLY reaches the threshold emits. Past it there is nothing
-                // to say: unlike RCS there is no continuous power to re-report.
-                if (ShouldStartRcsRecording(count, RcsDebounceFrameThreshold)
+                double runStartUT;
+                if (count == 1 || !thrustRunStartUTs.TryGetValue(partPersistentId, out runStartUT))
+                {
+                    // The run's first frame (or a run whose start was never seen, which then starts
+                    // here rather than nowhere).
+                    runStartUT = ut;
+                    thrustRunStartUTs[partPersistentId] = ut;
+                }
+
+                // Only the first frame past the minimum emits (the set Add fails after it). Past it
+                // there is nothing to say: unlike RCS there is no continuous power to re-report.
+                if (IsEvaThrustRunLongEnough(runStartUT, ut)
                     && thrustingParts.Add(partPersistentId))
                 {
                     events.Add(new PartEvent
                     {
-                        ut = ut,
+                        ut = runStartUT,
                         partPersistentId = partPersistentId,
                         eventType = PartEventType.EvaJetpackThrustStarted,
                         partName = partName,
@@ -732,30 +807,52 @@ namespace Parsek
                 return;
             }
 
-            int held;
-            if (!thrustFrameCounts.TryGetValue(partPersistentId, out held))
+            if (!thrustFrameCounts.ContainsKey(partPersistentId))
                 return;
 
+            double startUT;
+            bool hasStart = thrustRunStartUTs.TryGetValue(partPersistentId, out startUT);
             thrustFrameCounts.Remove(partPersistentId);
-            if (IsRcsRecordingSustained(held, RcsDebounceFrameThreshold))
+            // The run is over either way (a burst's end or a filtered micro-tap), so the next run
+            // is stamped at ITS first frame, never at this one's.
+            thrustRunStartUTs.Remove(partPersistentId);
+
+            if (thrustingParts.Remove(partPersistentId))
             {
-                if (thrustingParts.Remove(partPersistentId))
-                {
-                    events.Add(new PartEvent
-                    {
-                        ut = ut,
-                        partPersistentId = partPersistentId,
-                        eventType = PartEventType.EvaJetpackThrustStopped,
-                        partName = partName
-                    });
-                }
+                events.Add(EvaThrustStopEvent(partPersistentId, partName, ut));
                 return;
             }
 
-            // A filtered micro-tap: nothing was ever emitted, so clear any stale membership
-            // rather than emitting an unpaired stop.
-            thrustingParts.Remove(partPersistentId);
+            // A run that reached the minimum only at its idle frame (exactly 0.2 s, or a frame
+            // stretched past it): its start was never emitted, so both edges go in now.
+            if (hasStart && IsEvaThrustRunLongEnough(startUT, ut))
+            {
+                events.Add(new PartEvent
+                {
+                    ut = startUT,
+                    partPersistentId = partPersistentId,
+                    eventType = PartEventType.EvaJetpackThrustStarted,
+                    partName = partName,
+                    value = 1f
+                });
+                events.Add(EvaThrustStopEvent(partPersistentId, partName, ut));
+            }
+            // Otherwise a filtered micro-tap: nothing is emitted.
         }
+
+        /// <summary>True when a thrust run from <paramref name="runStartUT"/> has lasted at least
+        /// <see cref="EvaThrustMinRunSeconds"/> of game time by <paramref name="ut"/>.</summary>
+        internal static bool IsEvaThrustRunLongEnough(double runStartUT, double ut)
+            => ut - runStartUT >= EvaThrustMinRunSeconds - EvaThrustMinRunToleranceSeconds;
+
+        private static PartEvent EvaThrustStopEvent(uint partPersistentId, string partName, double ut)
+            => new PartEvent
+            {
+                ut = ut,
+                partPersistentId = partPersistentId,
+                eventType = PartEventType.EvaJetpackThrustStopped,
+                partName = partName
+            };
 
         /// <summary>
         /// S4 flight-side poll for the three KerbalEVA signals.
@@ -803,15 +900,18 @@ namespace Parsek
                     ParsekLog.Verbose("Recorder", $"Part event: {ragdollEvt.Value.eventType} '{partName}' pid={pid} (eva)");
                 }
 
+                CheckHeldPart(v, p, eva, ut);
+
                 reusableEventBuffer.Clear();
                 ProcessEvaThrustDebounce(
                     pid, partName, eva.JetpackIsThrusting, ut,
-                    evaThrustFrameCounts, thrustingJetpackParts, reusableEventBuffer);
+                    evaThrustFrameCounts, evaThrustRunStartUTs, thrustingJetpackParts,
+                    reusableEventBuffer);
                 for (int e = 0; e < reusableEventBuffer.Count; e++)
                 {
                     PartEvents.Add(reusableEventBuffer[e]);
                     ParsekLog.Verbose("Recorder", $"Part event: {reusableEventBuffer[e].eventType} '{partName}' " +
-                        $"pid={pid} (eva thrust, debounce={RcsDebounceFrameThreshold} frames)");
+                        $"pid={pid} ut={reusableEventBuffer[e].ut:F3} (eva thrust, minRun={EvaThrustMinRunSeconds:F1}s)");
                 }
             }
         }
@@ -1043,71 +1143,8 @@ namespace Parsek
 
         private void CheckLightState(Vessel v)
         {
-            if (v == null || v.parts == null) return;
-
-            double ut = Planetarium.GetUniversalTime();
-            for (int i = 0; i < v.parts.Count; i++)
-            {
-                Part p = v.parts[i];
-                if (p == null) continue;
-
-                bool hasModuleLight = false;
-                var light = p.FindModuleImplementing<ModuleLight>();
-                if (light != null)
-                {
-                    hasModuleLight = true;
-                    var evt = CheckLightTransition(
-                        p.persistentId, p.partInfo?.name ?? "unknown", light.isOn, lightsOn, ut);
-                    if (evt.HasValue)
-                    {
-                        PartEvents.Add(evt.Value);
-                        ParsekLog.Verbose("Recorder", $"Part event: {evt.Value.eventType} '{evt.Value.partName}' pid={evt.Value.partPersistentId}");
-                    }
-
-                    reusableEventBuffer.Clear();
-                    CheckLightBlinkTransition(
-                        p.persistentId, p.partInfo?.name ?? "unknown",
-                        light.isBlinking, light.blinkRate,
-                        blinkingLights, lightBlinkRates, ut, reusableEventBuffer);
-                    for (int e = 0; e < reusableEventBuffer.Count; e++)
-                    {
-                        PartEvents.Add(reusableEventBuffer[e]);
-                        ParsekLog.Verbose("Recorder", $"Part event: {reusableEventBuffer[e].eventType} '{reusableEventBuffer[e].partName}' " +
-                            $"pid={reusableEventBuffer[e].partPersistentId} val={reusableEventBuffer[e].value:F2}");
-                    }
-                }
-
-                // Also check ModuleColorChanger with toggleInFlight=true (cabin lights).
-                // Parts with both ModuleLight and ModuleColorChanger toggle together via the
-                // Light action group, so the lightsOn HashSet deduplicates via partPersistentId.
-                // For parts with ONLY ModuleColorChanger, this produces the LightOn/LightOff events.
-                if (!hasModuleLight)
-                {
-                    bool foundToggleableColorChanger = false;
-                    var modules = p.Modules;
-                    for (int mi = 0; mi < modules.Count; mi++)
-                    {
-                        var cc = modules[mi] as ModuleColorChanger;
-                        if (cc == null) continue;
-                        if (!cc.toggleInFlight) continue;
-
-                        foundToggleableColorChanger = true;
-                        var ccEvt = CheckLightTransition(
-                            p.persistentId, p.partInfo?.name ?? "unknown", cc.animState, lightsOn, ut);
-                        if (ccEvt.HasValue)
-                        {
-                            PartEvents.Add(ccEvt.Value);
-                            ParsekLog.Verbose("Recorder",
-                                $"ColorChanger state change: pid={p.persistentId} animState={cc.animState} " +
-                                $"event={ccEvt.Value.eventType} '{ccEvt.Value.partName}'");
-                        }
-                        break; // Only one toggleable ColorChanger per part matters
-                    }
-
-                    if (!foundToggleableColorChanger)
-                        continue;
-                }
-            }
+            PartStatePoller.PollLights(v, lightsOn, blinkingLights, lightBlinkRates, reusableEventBuffer,
+                Planetarium.GetUniversalTime(), ActivePollSink);
         }
 
         /// <summary>
@@ -1398,8 +1435,13 @@ namespace Parsek
 
         /// <summary>
         /// Returns true if the part has a dedicated animation handler module (deployable, gear,
-        /// cargo bay, ladder, animation group, aero/control surface, robot arm, or animate heat).
+        /// cargo bay, ladder, animation group, aero/control surface, or robot arm).
         /// Parts with dedicated handlers are skipped by CheckAnimateGenericState to avoid duplicate events.
+        /// ModuleAnimateHeat is deliberately NOT one: it is a ModuleAnimationSetter that drives its
+        /// own heat clip (animName, set from ThermalAnim) and owns no ModuleAnimateGeneric, so a
+        /// standalone ModuleAnimateGeneric beside it (the jet engines' thrust reversers,
+        /// TF1ThrustReverser / TF2ThrustReverser next to TF1Heat / TF2Heat) is polled here while
+        /// CheckAnimateHeatState keeps the heat clip (todo THRUST-REVERSER-NOT-RECORDED).
         /// </summary>
         internal static bool HasDedicatedAnimateHandler(Part p)
         {
@@ -1416,7 +1458,6 @@ namespace Parsek
                 if (string.Equals(module.moduleName, "ModuleAeroSurface", StringComparison.Ordinal)) return true;
                 if (string.Equals(module.moduleName, "ModuleControlSurface", StringComparison.Ordinal)) return true;
                 if (string.Equals(module.moduleName, "ModuleRobotArmScanner", StringComparison.Ordinal)) return true;
-                if (string.Equals(module.moduleName, "ModuleAnimateHeat", StringComparison.Ordinal)) return true;
             }
             return false;
         }

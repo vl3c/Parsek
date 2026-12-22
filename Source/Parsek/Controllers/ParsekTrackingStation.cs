@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using KSP.UI.Screens.Mapview;
 using Parsek.Patches;
@@ -38,6 +39,8 @@ namespace Parsek
         // already-tracked ghost orbits; the expensive create/destroy + stock vessel-list
         // rebuild fire only at actual boundaries regardless of cadence.
         private const float LifecycleCheckIntervalSec = 0.25f;
+        // The UT the lifecycle gate last read, for the head-crossed-a-conic-edge signal.
+        private double lastLifecycleGateUT = double.NaN;
         private const float GhostPopupWidth = 180f;
         private const float MaterializedFocusRetryDurationSec = 20.0f;
         private const float MaterializedFocusRetryIntervalSec = 0.1f;
@@ -53,9 +56,9 @@ namespace Parsek
         private readonly List<double> ghostCommNetClaimScratch = new List<double>();
         private readonly List<KeyValuePair<double, double>> ghostCommNetCarrierScratch =
             new List<KeyValuePair<double, double>>();
-        private PopupDialog currentGhostPopup;
+        private readonly GhostMarkerPopup ghostPopup =
+            new GhostMarkerPopup(Tag, "Tracking Station ghost popup");
         private string currentGhostPopupKey;
-        private int ghostPopupOpenFrame;
         private MapObject atmosphericFocusTarget;
         private string atmosphericFocusRecordingId;
         private int atmosphericFocusCachedIndex = -1;
@@ -77,6 +80,14 @@ namespace Parsek
 
         /// <summary>Cached interpolation indices for atmospheric ghost icon rendering (per recording index).</summary>
         private readonly Dictionary<int, int> atmosCachedIndices = new Dictionary<int, int>();
+
+        // The plain-icon position: the one resolver the flight map marker reads too.
+        private readonly GhostMapPlacementResolver placementResolver =
+            new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
+
+        // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
+            new LoopTurnBackBodiesCache();
 
         // Slice (iii) TS port: reusable per-recording head-UT buffer for the per-instance overlap marker
         // branch (mirror of ParsekFlightMapMarkers.overlapHeadUtBuffer). Cleared (not reallocated) per overlap recording inside
@@ -118,6 +129,34 @@ namespace Parsek
         /// </summary>
         internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;
 
+        // The map group lookup over this controller's own recording-to-sections cache
+        // (docs/dev/design-map-lines-by-section.md 2.2, 2.7): the Recordings table's tree
+        // builder (the whole committed tree as the mission, ERS-effective ids, live body
+        // facts), read by the polyline Driver through IRecordingSectionSource to decide each
+        // run's forward window (3.1). Instance state, built on the first question.
+        private RecordingSectionCache mapSectionCache;
+        private MapGroupLookup mapGroupLookup;
+
+        /// <summary>
+        /// The map group lookup, synced to the current section cache key (the committed list,
+        /// the supersede rows, the display names): when the key moved the cache drops its
+        /// trees and the lookup its groups. A steady frame reads three integers.
+        /// </summary>
+        internal MapGroupLookup CurrentMapGroupLookup
+        {
+            get
+            {
+                if (mapSectionCache == null)
+                {
+                    mapSectionCache = new RecordingSectionCache(RecordingsTableUI.BuildSectionMap);
+                    mapGroupLookup = new MapGroupLookup(mapSectionCache, RecordingOptimizer.ResolveBodyFacts);
+                }
+                if (mapSectionCache.Sync(RecordingsTableUI.CurrentSectionCacheKey()))
+                    mapGroupLookup.Invalidate();
+                return mapGroupLookup;
+            }
+        }
+
         // Phase 7a decision-only shadow (design §6.7): the TS scene adapter the ShadowRenderDriver runs
         // the new pipeline against. The shadow is always enabled (ShadowRenderDriver.Enabled is always
         // true now that 8e S4 dropped the director-drive gate; the Director pipeline is unconditional).
@@ -136,7 +175,11 @@ namespace Parsek
             // GUI-P1: the player unticked this recording's playback box, so it has no
             // presence anywhere - including this non-proto marker, which is the only TS
             // surface that survives the proto being retired.
-            PlaybackDisabled
+            PlaybackDisabled,
+            // MAP-FORWARD-LINE-OF-LIVE-VESSEL: the recording plays no ghost the player could see
+            // (historical, its real vessel is its own visual, or its predicted tail while the
+            // vessel is live), the same decision the polyline walk hides its line by.
+            GhostNotVisible
         }
 
         internal struct AtmosphericMarkerSummary
@@ -158,6 +201,7 @@ namespace Parsek
             public int LoopMemberHidden; // Phase F: member outside its loop window this cycle
             // GUI-P1: recordings hidden by the per-recording playback tick box.
             public int PlaybackDisabled;
+            public int GhostNotVisible;
 
             internal bool HasSignal =>
                 Candidates > 0
@@ -174,14 +218,15 @@ namespace Parsek
                 || BracketMiss > 0
                 || MissingBody > 0
                 || LoopMemberHidden > 0
-                || PlaybackDisabled > 0;
+                || PlaybackDisabled > 0
+                || GhostNotVisible > 0;
         }
 
         internal static string FormatAtmosphericMarkerSummary(AtmosphericMarkerSummary summary)
         {
             return string.Format(
                 CultureInfo.InvariantCulture,
-                "Atmospheric marker summary: event={0} candidates={1} drawn={2} cameraUnavailable={3} noCommitted={4} nativeIcon={5} nullRecording={6} debris={7} noPoints={8} outsideTimeRange={9} chainSuppressed={10} orbitSegment={11} bracketMiss={12} missingBody={13} loopMemberHidden={14} playbackDisabled={15}",
+                "Atmospheric marker summary: event={0} candidates={1} drawn={2} cameraUnavailable={3} noCommitted={4} nativeIcon={5} nullRecording={6} debris={7} noPoints={8} outsideTimeRange={9} chainSuppressed={10} orbitSegment={11} bracketMiss={12} missingBody={13} loopMemberHidden={14} playbackDisabled={15} ghostNotVisible={16}",
                 string.IsNullOrEmpty(summary.EventTypeName) ? "(unknown)" : summary.EventTypeName,
                 summary.Candidates,
                 summary.Drawn,
@@ -197,7 +242,8 @@ namespace Parsek
                 summary.BracketMiss,
                 summary.MissingBody,
                 summary.LoopMemberHidden,
-                summary.PlaybackDisabled);
+                summary.PlaybackDisabled,
+                summary.GhostNotVisible);
         }
 
         private static void LogAtmosphericMarkerSummary(AtmosphericMarkerSummary summary)
@@ -241,6 +287,9 @@ namespace Parsek
                 case AtmosphericMarkerSkipReason.PlaybackDisabled:
                     summary.PlaybackDisabled++;
                     break;
+                case AtmosphericMarkerSkipReason.GhostNotVisible:
+                    summary.GhostNotVisible++;
+                    break;
             }
         }
 
@@ -281,6 +330,8 @@ namespace Parsek
                 $"fixed {renderersFixed} orbit renderer(s), " +
                 $"trackingStationSuppressed={suppressedForGhosts}, " +
                 "orbitSourceDiagnostics=aggregated");
+            // Owner default Q2a: no ghost water splash here (no ghost meshes); the reason, once per scene.
+            GhostPlaybackLogic.LogGhostSplashSceneSkip(GhostSplashScene.TrackingStation);
         }
 
         void Update()
@@ -345,7 +396,9 @@ namespace Parsek
                 try
                 {
                     shadowScene.SetFrameInputs(cachedLoopUnits, Planetarium.GetUniversalTime());
+                    long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(shadowScene);
+                    FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
                 }
                 catch (System.Exception ex)
                 {
@@ -354,7 +407,22 @@ namespace Parsek
                 }
             }
 
-            if (Time.time < nextLifecycleCheckTime) return;
+            // A ghost's head crossed the edge of its applied conic this frame: the visible bounds
+            // already moved to the next conic, so run the lifecycle now (it applies that conic)
+            // instead of drawing a piece of the old orbit until the next tick (todo
+            // MAP-GHOST-ORBIT-APPLIED-ON-A-TICK). An edge, so once per crossing.
+            double previousLifecycleGateUT = lastLifecycleGateUT;
+            lastLifecycleGateUT = tsNowUT;
+            bool timerElapsed = Time.time >= nextLifecycleCheckTime;
+            bool headCrossedEdge = !timerElapsed
+                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleGateUT, tsNowUT);
+            if (!timerElapsed && !headCrossedEdge) return;
+            if (headCrossedEdge)
+                ParsekLog.VerboseRateLimited(Tag, "ts-lifecycle-edge",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Lifecycle tick forced by a head crossing its applied conic: {0:F2} -> {1:F2}",
+                        previousLifecycleGateUT, tsNowUT),
+                    5.0);
             nextLifecycleCheckTime = Time.time + LifecycleCheckIntervalSec;
 
             GhostMapPresence.UpdateTrackingStationGhostLifecycle(cachedLoopUnits);
@@ -430,7 +498,7 @@ namespace Parsek
                             && GhostPlaybackLogic.RealVesselRelaysForRecording(rec);
                         input.HistoricalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
                             loopingLike,
-                            reFlyActive,
+                            GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec),
                             PlaybackScopeTracker.IsHistoricalNeverReplayed(
                                 rec.RecordingId, currentUT, activationStartUT),
                             forSpawn: true);
@@ -465,7 +533,7 @@ namespace Parsek
                             ref input, rec, committed, chains,
                             spawn.reason == GhostMapPresence.TrackingStationSpawnSkipIntermediateGhostChainLink,
                             GhostPlaybackLogic.RealVesselExistsForRecording,
-                            "TRACKSTATION", ghostCommNetClaimScratch, ghostCommNetCarrierScratch);
+                            "TRACKSTATION", ghostCommNetClaimScratch, ghostCommNetCarrierScratch, inactive);
                         eligibility = GhostCommNetMath.EvaluateEligibility(input, currentUT);
                         if (eligibility.Reason == GhostCommNetMath.ReasonChainGapHold)
                         {
@@ -547,14 +615,18 @@ namespace Parsek
                 }
             }
 
-            if (TrySelectTrackingStationFocusFrames(rec, ut, out List<TrajectoryPoint> frames, out _)
-                && frames != null && frames.Count > 0
-                && ut >= frames[0].ut && ut <= frames[frames.Count - 1].ut)
+            // The plain icon's own placement, from recorded samples only (the resolver never
+            // clamps to a sample it does not bracket); a tail answer is left to the orbit branch.
+            int cachedIndex = -1;
+            if (placementResolver.TryResolve(
+                    rec, index, ut, 0.0, ref cachedIndex,
+                    out GhostMapPlacementResolver.GhostMapPlacement placement)
+                && placement.Source == GhostMapPlacementResolver.PlacementSource.Samples)
             {
-                int cachedIndex = 0;
-                return TryResolveRecordingWorldPosition(
-                    rec, ut, ref cachedIndex, out worldPos, out _, out _, out _);
+                worldPos = placement.WorldPos;
+                return true;
             }
+            worldPos = Vector3d.zero;
             return false;
         }
 
@@ -635,16 +707,18 @@ namespace Parsek
                 forceFaithful);
             if (!string.Equals(signature, lastLoopUnitSignature, System.StringComparison.Ordinal))
             {
+                // A looped fall is drawn one map vessel / marker per launch, as on the flight map
+                // (LoopUnitSet.DrawsFallCopies, read only by the per-instance overlap path).
                 builtLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful);
+                    forceFaithful).WithFallCopies();
                 lastLoopUnitSignature = signature;
-                // Drop cached per-window re-aim adapters so a stale window transfer can't survive a
-                // recording / mission edit made from the Tracking Station (mirrors ParsekFlight).
-                Parsek.Reaim.ReaimPlaybackResolver.Shared.Clear();
+                // Re-aim window entries are keyed by a digest of their inputs, so an edit made from the
+                // Tracking Station gets new entries and an unchanged window keeps its answer (mirrors ParsekFlight).
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.OnLoopUnitsRebuilt();
                 ParsekLog.Verbose("Mission",
                     $"TS Mission loop units rebuilt (signature changed): committed={committed?.Count ?? 0} " +
-                    $"routeMissions={routeMissions.Count}");
+                    $"routeMissions={routeMissions.Count} fallCopies={builtLoopUnits.DrawsFallCopies}");
             }
             // M-A7 render-composition PLAN capture (mirrors ParsekFlight / ParsekKSC). Every frame so
             // the recorder holds the live unit set; the plan RECORD is signature-deduped inside
@@ -684,9 +758,9 @@ namespace Parsek
                 EventTypeName = etype.ToString()
             };
             bool pointerOverGhostPopup =
-                IsAtmosphericMarkerClickEvent(etype)
-                && IsMouseOverCurrentGhostPopup();
-            if (ShouldBlockAtmosphericMarkerClickForGhostPopup(
+                GhostMarkerPopup.IsMarkerClickEvent(etype)
+                && ghostPopup.IsMouseOver();
+            if (GhostMarkerPopup.ShouldBlockMarkerClick(
                     etype,
                     pointerOverGhostPopup))
             {
@@ -722,6 +796,7 @@ namespace Parsek
             // Phase F: the per-frame cached Mission loop-unit set (built by DriveMissionLoopUnits in
             // Update, never rebuilt here). Empty => the substitution below is inert.
             var loopUnits = cachedLoopUnits;
+            markerLoopTurnBackCache.BeginFrame();
 
             bool traceOn = MapRenderTrace.IsEnabled;
             for (int i = 0; i < committed.Count; i++)
@@ -801,7 +876,7 @@ namespace Parsek
                     for (int hi = 0; hi < tsOverlapHeadUtBuffer.Count; hi++)
                     {
                         var (cycle, headUT) = tsOverlapHeadUtBuffer[hi];
-                        if (DrawOneTsOverlapInstanceMarker(i, committed, rec, headUT, cycle))
+                        if (DrawOneTsOverlapInstanceMarker(i, committed, rec, headUT, cycle, currentUT))
                             instancesDrawn++;
                     }
                     summary.Candidates += instancesDrawn > 1 ? instancesDrawn - 1 : 0;
@@ -836,7 +911,7 @@ namespace Parsek
                         true, rec, i, currentUT, loopUnits,
                         out double tsBoundarySecondaryUT, out long tsBoundarySecondaryCycle)
                     && DrawOneTsOverlapInstanceMarker(
-                        i, committed, rec, tsBoundarySecondaryUT, tsBoundarySecondaryCycle))
+                        i, committed, rec, tsBoundarySecondaryUT, tsBoundarySecondaryCycle, currentUT))
                 {
                     summary.Drawn++;
                 }
@@ -868,8 +943,10 @@ namespace Parsek
                             out decPolylineOwning, out decIconSuppressed);
                 }
 
+                MapLineGhostHideReason ghostHide = GhostMapPresence.ResolveMapLineGhostHideReasonNow(
+                    rec, i, committed, loopUnits, currentUT);
                 AtmosphericMarkerSkipReason skipReason =
-                    ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed);
+                    ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)
                 {
                     CountAtmosphericMarkerSkip(ref summary, skipReason);
@@ -940,18 +1017,24 @@ namespace Parsek
                 {
                     resolved = TryResolveRecordingWorldPosition(
                         rec,
+                        i,
                         effUT,
                         ref cached,
                         out worldPos,
                         out _,
                         out sampledPoint,
                         out resolveReason,
-                        tsBodyFixedShift);
+                        out GhostMapPlacementResolver.PlacementRefusal tsRefusal,
+                        tsBodyFixedShift,
+                        GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                            i, currentUT, effUT, committed, loopUnits, markerLoopTurnBackCache));
                     if (resolved)
                     {
                         atmosCachedIndices[i] = cached;
                     }
-                    else if (Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
+                    else if (GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(
+                            tsRefusal, polylineOwnsPhase: true)
+                        && Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
                             rec.RecordingId, effUT, out Vector3 riddenWorldPos))
                     {
                         // Playtest-12 follow-up (icon vanished on the gap-filled landing chord): the
@@ -1048,20 +1131,6 @@ namespace Parsek
             return true;
         }
 
-        internal static bool IsAtmosphericMarkerClickEvent(EventType eventType)
-        {
-            return eventType == EventType.MouseDown
-                || eventType == EventType.MouseUp;
-        }
-
-        internal static bool ShouldBlockAtmosphericMarkerClickForGhostPopup(
-            EventType eventType,
-            bool pointerOverGhostPopup)
-        {
-            return pointerOverGhostPopup
-                && IsAtmosphericMarkerClickEvent(eventType);
-        }
-
         /// <summary>
         /// Resolve VesselType for a recording. If the recording has no VesselSnapshot,
         /// searches other recordings of the same vessel (by VesselPersistentId) for a snapshot.
@@ -1070,6 +1139,9 @@ namespace Parsek
         /// </summary>
         private static VesselType ResolveVesselTypeWithFallback(IReadOnlyList<Recording> committed, Recording rec)
         {
+            // The ship's chosen type first (ruling 11).
+            if (VesselNameStore.TryGetDisplayType(rec.RecordingId, out VesselType chosen))
+                return chosen;
             if (rec.VesselSnapshot != null)
                 return GhostMapPresence.ResolveVesselType(rec.VesselSnapshot);
 
@@ -1152,13 +1224,19 @@ namespace Parsek
                 case AtmosphericMarkerSkipReason.OrbitSegmentActive: return "orbit-segment-active";
                 case AtmosphericMarkerSkipReason.PlaybackDisabled:
                     return GhostMapPresence.TrackingStationGhostSkipPlaybackDisabled;
+                case AtmosphericMarkerSkipReason.GhostNotVisible: return "ghost-not-visible";
                 default: return "unknown";
             }
         }
 
+        /// <remarks><paramref name="ghostHide"/> is the recording's ghost-visibility answer (todo
+        /// MAP-FORWARD-LINE-OF-LIVE-VESSEL, <see cref="GhostMapPresence.ResolveMapLineGhostHideReasonNow"/>):
+        /// a ghost the player cannot see draws no marker, as it draws no line. Read after the proto
+        /// gate, so a ghost map vessel's own icon keeps its decision (ShouldDrawNonProtoMarkerForGhost
+        /// stays a superset of its line hide).</remarks>
         internal static AtmosphericMarkerSkipReason ClassifyAtmosphericMarkerSkip(
             Recording rec, int recordingIndex, double currentUT,
-            HashSet<string> suppressedIds)
+            HashSet<string> suppressedIds, MapLineGhostHideReason ghostHide = MapLineGhostHideReason.None)
         {
             // A ProtoVessel exists but its icon may be suppressed (below atmosphere).
             // When suppressed, the atmospheric marker should still draw. The pid is hoisted so the
@@ -1186,10 +1264,15 @@ namespace Parsek
             // still painted its labelled marker over the TS map.
             if (GhostMapPresence.IsMapPresenceHiddenByPlaybackToggle(rec))
                 return AtmosphericMarkerSkipReason.PlaybackDisabled;
+            if (ghostHide != MapLineGhostHideReason.None)
+                return AtmosphericMarkerSkipReason.GhostNotVisible;
             if (rec.IsDebris) return AtmosphericMarkerSkipReason.Debris;
             if (rec.Points == null || rec.Points.Count == 0)
                 return AtmosphericMarkerSkipReason.NoTrajectoryPoints;
-            if (currentUT < rec.Points[0].ut || currentUT > rec.Points[rec.Points.Count - 1].ut)
+            // Past the last recorded point the ghost rides its orbit tail (the marker draws there
+            // whenever the ghost has no stock icon this frame): inside the tail the marker draws,
+            // past the recording's end it does not.
+            if (!GhostMapPlacementResolver.IsInsidePlacementSpan(rec, currentUT))
                 return AtmosphericMarkerSkipReason.OutsideTimeRange;
             if (suppressedIds != null && suppressedIds.Contains(rec.RecordingId))
                 return AtmosphericMarkerSkipReason.SuppressedByChainFilter;
@@ -1216,11 +1299,12 @@ namespace Parsek
                     polylineOwnsPhase: Parsek.Display.GhostTrajectoryPolylineRenderer
                         .IsRenderingNonOrbitalLeg(rec.RecordingId),
                     iconSuppressed: ghostPid != 0 && GhostMapPresence.IsIconSuppressed(ghostPid),
-                    // Only read when a conic covers: a recording the terminal gate refuses (a
-                    // crash, a landing) never gets a proto icon, so the marker is its only one.
+                    // Only read when a conic covers: a recording the presence gate refuses (a
+                    // recovery, a boarding) never gets a proto icon, so the marker is its only
+                    // one. Since map icons step 9 a crash or a landing has one for its life.
                     protoIconPossible: !hasCoveringOrbitSegment
-                        || GhostMapPresence.IsTerminalStateEligibleForMapPresence(
-                            GhostMapPresence.ResolveMapPresenceEligibilityTerminal(rec, out _))))
+                        || GhostMapPresence.IsTerminalStateEligibleForGhostProtoPresence(
+                            GhostMapPresence.ResolveGhostProtoPresenceTerminal(rec))))
                 return AtmosphericMarkerSkipReason.OrbitSegmentActive;
             return AtmosphericMarkerSkipReason.None;
         }
@@ -1234,8 +1318,8 @@ namespace Parsek
         /// member-handoff gap where the next member's conic covers the new effUT a few frames before
         /// the icon-drive un-suppresses) AND the recording can have a proto icon at all
         /// (<paramref name="protoIconPossible"/> false for a recording the map-presence terminal
-        /// gate refuses, e.g. a flight ending in a crash: vetoing its marker left the Tracking
-        /// Station showing no icon for the whole recorded coast). internal + pure for the xUnit
+        /// gate refuses, e.g. a flight ending in a recovery: vetoing its marker would leave the
+        /// Tracking Station showing no icon for the whole recorded coast). internal + pure for the xUnit
         /// truth table.
         /// </summary>
         internal static bool ShouldVetoMarkerForActiveOrbitSegment(
@@ -1361,7 +1445,7 @@ namespace Parsek
         /// </summary>
         private bool DrawOneTsOverlapInstanceMarker(
             int recordingIndex, IReadOnlyList<Recording> committed, Recording rec,
-            double headUT, long cycle)
+            double headUT, long cycle, double currentUT)
         {
             if (rec == null || committed == null
                 || recordingIndex < 0 || recordingIndex >= committed.Count)
@@ -1382,7 +1466,13 @@ namespace Parsek
             // between legs). A fresh local cache index per call is fine (N <= 20 cycles).
             int cached = -1;
             if (!TryResolveRecordingWorldPosition(
-                    rec, headUT, ref cached, out Vector3d worldPos, out _, out _, out _))
+                    rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
+                    out GhostMapPlacementResolver.PlacementRefusal refusal,
+                    0.0,
+                    GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                        recordingIndex, currentUT, headUT, committed,
+                        cachedLoopUnits, markerLoopTurnBackCache))
+                && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(refusal, polylineOwnsPhase: true))
                 return false;
 
             // Ride the SINGLE shared polyline at this instance's head; never draw off-line. GAP-1: use
@@ -1543,7 +1633,7 @@ namespace Parsek
             }
 
             string key = BuildGhostPopupKey(selection, currentUT);
-            if (currentGhostPopup == null || currentGhostPopupKey != key)
+            if (!ghostPopup.IsOpen || currentGhostPopupKey != key)
             {
                 DismissCurrentGhostPopup("opening-new-ghost-popup");
                 OpenSelectedGhostPopup(selection, key);
@@ -1555,6 +1645,21 @@ namespace Parsek
         internal static bool ShouldOpenSelectedGhostPopup(TrackingStationGhostSelectionInfo selection)
         {
             return selection.ShowPopup;
+        }
+
+        /// <summary>True while the ghost popup is open for the ghost vessel <paramref name="ghostPid"/>.</summary>
+        internal bool IsGhostPopupOpenForGhost(uint ghostPid)
+        {
+            return ghostPopup.IsOpen && IsGhostPopupKeyForGhost(currentGhostPopupKey, ghostPid);
+        }
+
+        /// <summary>Pure: whether a popup key (<c>ghost:&lt;pid&gt;:&lt;phase&gt;</c>) names <paramref name="ghostPid"/>.</summary>
+        internal static bool IsGhostPopupKeyForGhost(string key, uint ghostPid)
+        {
+            if (string.IsNullOrEmpty(key) || ghostPid == 0)
+                return false;
+            string prefix = "ghost:" + ghostPid.ToString(CultureInfo.InvariantCulture) + ":";
+            return key.StartsWith(prefix, System.StringComparison.Ordinal);
         }
 
         private static string BuildGhostPopupKey(
@@ -1620,7 +1725,7 @@ namespace Parsek
                         Planetarium.GetUniversalTime()),
                     () =>
                     {
-                        currentGhostPopup = null;
+                        ghostPopup.ForgetDismissedByButton();
                         currentGhostPopupKey = null;
                         MaterializeSelectedGhost(selection, Planetarium.GetUniversalTime());
                     },
@@ -1631,21 +1736,15 @@ namespace Parsek
                     (DialogGUIBase[])null)
             };
 
-            currentGhostPopup = PopupDialog.SpawnPopupDialog(
-                Vector2.zero,
-                Vector2.zero,
+            ghostPopup.Show(
                 new MultiOptionDialog(
                     "ParsekTrackingStationGhostMenu",
                     BuildGhostPopupText(selection, currentUT),
                     "Ghost",
                     HighLogic.UISkin,
                     GhostPopupWidth,
-                    options),
-                persistAcrossScenes: false,
-                skin: HighLogic.UISkin);
+                    options));
             currentGhostPopupKey = key;
-            ghostPopupOpenFrame = Time.frameCount;
-            PositionPopupAtCursor(currentGhostPopup);
             ParsekLog.Verbose(Tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
@@ -1658,10 +1757,8 @@ namespace Parsek
 
         private void DismissCurrentGhostPopup(string reason, bool clearSelection = false)
         {
-            if (currentGhostPopup != null)
+            if (ghostPopup.Dismiss())
             {
-                currentGhostPopup.Dismiss();
-                currentGhostPopup = null;
                 ParsekLog.Verbose(Tag,
                     "Tracking Station ghost popup dismissed: reason=" + (reason ?? "(none)"));
             }
@@ -1671,122 +1768,18 @@ namespace Parsek
                 GhostTrackingStationSelection.ClearSelectedGhost(reason);
         }
 
-        // Frames to ignore after the popup opens before an outside press can
-        // dismiss it. The opening click's press fires the frame before the
-        // popup exists, so this is belt-and-suspenders against event-order
-        // edge cases.
-        private const int GhostPopupOutsideClickArmFrames = 5;
-
         private void CheckGhostPopupOutsideClick()
         {
-            if (currentGhostPopup == null)
-                return;
-
-            // Dismiss on a fresh outside PRESS, not a release. Releasing the
-            // very click that opened the popup used to close it: the popup
-            // anchors just below the cursor, so the cursor sits at/above its
-            // top edge (outside the rect), and the opening click's release was
-            // treated as an outside click. That is why the menu only stayed
-            // visible while the button was held down. A press starts a new
-            // interaction, so the opening click no longer closes the menu it
-            // just opened.
-            int framesSinceOpen = Time.frameCount - ghostPopupOpenFrame;
-            bool freshClick = Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1);
-            bool mouseOverPopup = IsMouseOverCurrentGhostPopup();
-
-            if (framesSinceOpen >= GhostPopupOutsideClickArmFrames
-                && freshClick
-                && mouseOverPopup)
+            switch (ghostPopup.PollOutsideClick())
             {
-                ParsekLog.Verbose(Tag,
-                    "Tracking Station ghost popup click ignored: inside-popup");
-                return;
+                case GhostMarkerPopup.OutsideClickResult.InsideIgnored:
+                    ParsekLog.Verbose(Tag,
+                        "Tracking Station ghost popup click ignored: inside-popup");
+                    return;
+                case GhostMarkerPopup.OutsideClickResult.Dismiss:
+                    DismissCurrentGhostPopup("outside-click", clearSelection: true);
+                    return;
             }
-
-            if (!ShouldDismissGhostPopupOnOutsideClick(
-                    framesSinceOpen, freshClick, mouseOverPopup))
-                return;
-
-            DismissCurrentGhostPopup("outside-click", clearSelection: true);
-        }
-
-        /// <summary>
-        /// Pure: should an open ghost popup be dismissed this frame? Dismiss
-        /// only on a fresh outside press once the arm window has elapsed, so
-        /// neither the press nor the release of the click that opened the popup
-        /// can close it. Extracted so the decision is unit-testable without a
-        /// Unity Input context — callers pass the frame delta, whether a mouse
-        /// button went down this frame, and whether the cursor is over the popup.
-        /// </summary>
-        internal static bool ShouldDismissGhostPopupOnOutsideClick(
-            int framesSinceOpen, bool freshClickThisFrame, bool mouseOverPopup)
-        {
-            if (framesSinceOpen < GhostPopupOutsideClickArmFrames)
-                return false;
-            if (!freshClickThisFrame)
-                return false;
-            if (mouseOverPopup)
-                return false;
-            return true;
-        }
-
-        private bool IsMouseOverCurrentGhostPopup()
-        {
-            if (currentGhostPopup == null)
-                return false;
-
-            RectTransform rt = currentGhostPopup.GetComponent<RectTransform>();
-            Vector3 mouse = Input.mousePosition;
-            return IsScreenPointInsideRect(rt, new Vector2(mouse.x, mouse.y));
-        }
-
-        private static bool IsScreenPointInsideRect(
-            RectTransform rectTransform,
-            Vector2 screenPoint)
-        {
-            if ((object)rectTransform == null)
-                return false;
-
-            Canvas canvas = rectTransform.GetComponentInParent<Canvas>();
-            Camera camera = null;
-            if ((object)canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-                camera = canvas.worldCamera;
-
-            return RectTransformUtility.RectangleContainsScreenPoint(
-                rectTransform,
-                screenPoint,
-                camera);
-        }
-
-        private static void PositionPopupAtCursor(PopupDialog popup)
-        {
-            if (popup == null)
-                return;
-
-            popup.SetDraggable(false);
-            RectTransform rt = popup.GetComponent<RectTransform>();
-            if (rt == null)
-                return;
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
-            RectTransform canvasRect = MapViewCanvasUtil.MapViewCanvasRect;
-            if (canvasRect == null)
-                return;
-
-            Vector3 uiPos = CanvasUtil.ScreenToUISpacePos(
-                Input.mousePosition,
-                canvasRect,
-                out bool _);
-            uiPos = CanvasUtil.AnchorOffset(uiPos, rt, Vector2.down);
-            rt.localPosition = uiPos;
-            ParsekLog.Verbose(Tag,
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Tracking Station ghost popup positioned: screen=({0:F0},{1:F0}) canvas=({2:F0},{3:F0})",
-                    Input.mousePosition.x,
-                    Input.mousePosition.y,
-                    uiPos.x,
-                    uiPos.y));
         }
 
         private static TrackingStationGhostActionState FindAction(
@@ -1809,7 +1802,7 @@ namespace Parsek
             TrackingStationGhostSelectionInfo selection,
             double currentUT)
         {
-            string vesselName = FormatGhostPopupVesselName(selection.VesselName);
+            string vesselName = GhostMarkerPopup.FormatVesselName(selection.VesselName);
             string recordingStatus = BuildGhostPopupRecordingStatus(selection, currentUT);
             string endState = selection.TerminalState.HasValue
                 ? selection.TerminalState.Value.ToString()
@@ -1821,19 +1814,6 @@ namespace Parsek
                 vesselName,
                 recordingStatus,
                 endState);
-        }
-
-        internal static string FormatGhostPopupVesselName(string vesselName)
-        {
-            string name = string.IsNullOrEmpty(vesselName)
-                ? "(ghost)"
-                : vesselName.Trim();
-            const string stockGhostPrefix = "Ghost:";
-
-            while (name.StartsWith(stockGhostPrefix, System.StringComparison.OrdinalIgnoreCase))
-                name = name.Substring(stockGhostPrefix.Length).TrimStart();
-
-            return string.IsNullOrEmpty(name) ? "(ghost)" : name;
         }
 
         internal static string BuildMaterializeButtonLabel(
@@ -2008,6 +1988,7 @@ namespace Parsek
             int cached = atmosphericFocusCachedIndex;
             if (TryResolveRecordingWorldPosition(
                     recording,
+                    -1,
                     Planetarium.GetUniversalTime(),
                     ref cached,
                     out Vector3d worldPos,
@@ -2055,6 +2036,7 @@ namespace Parsek
 
             return TryResolveRecordingWorldPosition(
                 recording,
+                -1,
                 currentUT,
                 ref cachedIndex,
                 out worldPos,
@@ -2063,219 +2045,54 @@ namespace Parsek
                 out reason);
         }
 
-        internal static bool TryResolveRecordingWorldPosition(
+        /// <summary>
+        /// The plain icon's world position for <paramref name="recording"/> at
+        /// <paramref name="currentUT"/>, read from <see cref="GhostMapPlacementResolver"/> (the
+        /// rules the flight map marker reads too). <paramref name="reason"/> carries the
+        /// refusal (<see cref="GhostMapPlacementResolver.DescribeRefusal"/>) on false.
+        /// </summary>
+        private bool TryResolveRecordingWorldPosition(
             Recording recording,
+            int recordingIndex,
+            double currentUT,
+            ref int cachedIndex,
+            out Vector3d worldPos,
+            out CelestialBody body,
+            out TrajectoryPoint sampledPoint,
+            out string reason)
+        {
+            return TryResolveRecordingWorldPosition(
+                recording, recordingIndex, currentUT, ref cachedIndex,
+                out worldPos, out body, out sampledPoint, out reason, out _);
+        }
+
+        /// <summary>
+        /// <see cref="TryResolveRecordingWorldPosition(Recording,int,double,ref int,out Vector3d,out CelestialBody,out TrajectoryPoint,out string)"/>
+        /// with the refusal itself, for the callers that ride the polyline on a refusal
+        /// (<see cref="GhostMapPlacementResolver.ShouldRidePolylineOnRefusal"/>).
+        /// </summary>
+        private bool TryResolveRecordingWorldPosition(
+            Recording recording,
+            int recordingIndex,
             double currentUT,
             ref int cachedIndex,
             out Vector3d worldPos,
             out CelestialBody body,
             out TrajectoryPoint sampledPoint,
             out string reason,
-            double bodyFixedShiftSeconds = 0.0)
+            out GhostMapPlacementResolver.PlacementRefusal refusal,
+            double bodyFixedShiftSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
-            worldPos = default(Vector3d);
-            body = null;
-            sampledPoint = default(TrajectoryPoint);
-            reason = null;
-
-            if (recording == null)
-            {
-                reason = "recording-null";
-                return false;
-            }
-            if (!TrySelectTrackingStationFocusFrames(
-                    recording,
-                    currentUT,
-                    out List<TrajectoryPoint> frames,
-                    out reason))
-            {
-                return false;
-            }
-
-            double sampleUT = currentUT;
-            double firstUT = frames[0].ut;
-            double lastUT = frames[frames.Count - 1].ut;
-            if (sampleUT < firstUT)
-                sampleUT = firstUT;
-            else if (sampleUT > lastUT)
-                sampleUT = lastUT;
-
-            TrajectoryPoint? pt = TrajectoryMath.BracketPointAtUT(
-                frames,
-                sampleUT,
-                ref cachedIndex);
-            if (!pt.HasValue)
-            {
-                reason = "bracket-miss";
-                return false;
-            }
-
-            sampledPoint = pt.Value;
-            body = FlightGlobals.Bodies?.Find(b => b.name == pt.Value.bodyName);
-            if (body == null)
-            {
-                reason = "body-missing";
-                return false;
-            }
-
-            // M4b phasing-knob body-fixed derotation (identity at shift 0): see the flight-map
-            // marker resolver.
-            worldPos = body.GetWorldSurfacePosition(
-                pt.Value.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    pt.Value.longitude, bodyFixedShiftSeconds, body),
-                pt.Value.altitude);
-            return true;
-        }
-
-        internal static bool TrySelectTrackingStationFocusFrames(
-            Recording recording,
-            double sampleUT,
-            out List<TrajectoryPoint> frames,
-            out string reason)
-        {
-            frames = null;
-            reason = null;
-            if (recording == null)
-            {
-                reason = "recording-null";
-                return false;
-            }
-
-            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(
-                recording.TrackSections,
-                sampleUT);
-            if (sectionIdx >= 0
-                && recording.TrackSections != null
-                && sectionIdx < recording.TrackSections.Count)
-            {
-                if (TrySelectTrackingStationFocusFramesFromSection(
-                        recording,
-                        recording.TrackSections[sectionIdx],
-                        sampleUT,
-                        out frames,
-                        out reason,
-                        out bool blockedBySection))
-                {
-                    return true;
-                }
-
-                if (blockedBySection)
-                    return false;
-            }
-            else if (TryFindNearestTrackSectionForUT(
-                recording.TrackSections,
-                sampleUT,
-                out TrackSection nearestSection))
-            {
-                if (TrySelectTrackingStationFocusFramesFromSection(
-                        recording,
-                        nearestSection,
-                        sampleUT,
-                        out frames,
-                        out reason,
-                        out bool blockedByNearestSection))
-                {
-                    return true;
-                }
-
-                if (blockedByNearestSection)
-                    return false;
-            }
-
-            if (recording.Points == null || recording.Points.Count == 0)
-            {
-                reason = "no-points";
-                return false;
-            }
-
-            frames = recording.Points;
-            return true;
-        }
-
-        private static bool TrySelectTrackingStationFocusFramesFromSection(
-            Recording recording,
-            TrackSection section,
-            double sampleUT,
-            out List<TrajectoryPoint> frames,
-            out string reason,
-            out bool blocked)
-        {
-            frames = null;
-            reason = null;
-            blocked = false;
-
-            if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-            {
-                reason = "checkpoint-section";
-                blocked = true;
-                return false;
-            }
-
-            if (section.referenceFrame == ReferenceFrame.Relative)
-            {
-                // TryResolveRecordingWorldPosition consumes the selected list as
-                // body-fixed lat/lon/alt. Relative frames are anchor-local
-                // metre offsets, so Tracking Station focus/icon positioning must
-                // use the body-fixed primary surface unless this path grows a
-                // real relative world-pose resolver.
-                if (!ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
-                        section, sampleUT, out _, out _))
-                {
-                    reason = "relative-body-fixed-primary-out-of-range";
-                    blocked = true;
-                    return false;
-                }
-
-                frames = section.bodyFixedFrames;
-                return true;
-            }
-
-            if (section.frames != null && section.frames.Count > 0)
-            {
-                frames = section.frames;
-                return true;
-            }
-
-            // Empty absolute sections are not a safety block; let callers try
-            // the nearest section or the legacy flat Points list.
-            return false;
-        }
-
-        private static bool TryFindNearestTrackSectionForUT(
-            List<TrackSection> sections,
-            double sampleUT,
-            out TrackSection nearestSection)
-        {
-            nearestSection = default(TrackSection);
-            if (sections == null || sections.Count == 0)
-                return false;
-            if (double.IsNaN(sampleUT) || double.IsInfinity(sampleUT))
-                return false;
-
-            double bestDistance = double.PositiveInfinity;
-            bool hasNearest = false;
-            for (int i = 0; i < sections.Count; i++)
-            {
-                TrackSection section = sections[i];
-
-                double distance;
-                if (sampleUT < section.startUT)
-                    distance = section.startUT - sampleUT;
-                else if (sampleUT > section.endUT)
-                    distance = sampleUT - section.endUT;
-                else
-                    distance = 0.0;
-
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    nearestSection = section;
-                    hasNearest = true;
-                }
-            }
-
-            return hasNearest;
+            bool placed = placementResolver.TryResolve(
+                recording, recordingIndex, currentUT, bodyFixedShiftSeconds, ref cachedIndex,
+                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
+            worldPos = placement.WorldPos;
+            body = placement.Body;
+            sampledPoint = placement.Sampled;
+            refusal = placement.Refusal;
+            reason = placed ? null : GhostMapPlacementResolver.DescribeRefusal(placement.Refusal);
+            return placed;
         }
 
         private static void UpdateAtmosphericFocusTransform(
@@ -2385,9 +2202,9 @@ namespace Parsek
                 ParsekLog.ScreenMessage(
                     string.Format(
                         CultureInfo.InvariantCulture,
-                        "Warped to spawn \"{0}\" ({1:F0}s)",
+                        "Warped to spawn \"{0}\" ({1})",
                         recording.VesselName ?? "ghost",
-                        jumpDelta),
+                        ParsekTimeFormat.FormatSpanShort(jumpDelta)),
                     3f);
                 currentUT = Planetarium.GetUniversalTime();
             }

@@ -16,10 +16,13 @@ namespace Parsek.Patches
     /// so no funds are deducted, nothing is repaired and the facility level is unchanged.
     ///
     /// <para>The block reads the facility's buildings as stock holds them now: besides a
-    /// committed later level change, a committed later repair that covers the current
-    /// destruction holds the upgrade, because its free <c>ResetStructures</c> would repair
-    /// that destruction now and rewrite the recorded repair (owner principle, 2026-10-07,
-    /// FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR). The <c>SetLevel</c> backstop
+    /// committed later level change that holds the Upgrade (a Rebuild, or an upgrade row
+    /// with no capture number; an ordinary numbered upgrade ahead is left to the purchase
+    /// state rule, owner ruling 2026-12-06), a paid committed later repair that covers the
+    /// current destruction holds the upgrade, because its free <c>ResetStructures</c> would
+    /// repair that destruction now and rewrite the recorded repair (owner principle, 2026-10-07,
+    /// FACILITY-UPGRADE-FREE-REPAIR-REWRITES-COMMITTED-REPAIR); a free one holds nothing and
+    /// is left to the walk's intact rule (owner ruling 2026-12-08). The <c>SetLevel</c> backstop
     /// (<see cref="FacilityUpgradePatch"/>) runs no structure reset, so it reads level
     /// changes only.</para>
     ///

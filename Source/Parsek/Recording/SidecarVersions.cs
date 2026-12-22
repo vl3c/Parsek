@@ -520,7 +520,12 @@ namespace Parsek
                     SidecarResolution r = versions[i];
                     string versionPath = r.VersionPath;
                     SidecarFileCommitBatch.StagedChange change = SidecarFileCommitBatch.StageRetainedWrite(
-                        staged => File.Copy(versionPath, staged), r.HeadPath, recordingId, r.Kind);
+                        staged =>
+                        {
+                            File.Copy(versionPath, staged);
+                            // The copy becomes the head by a rename: make its bytes durable first.
+                            FileIOUtils.TryFlushFileToDisk(staged, "RecordingStore");
+                        }, r.HeadPath, recordingId, r.Kind);
                     change.StagedHash = r.NamedHash;
                     changes.Add(change);
                 }

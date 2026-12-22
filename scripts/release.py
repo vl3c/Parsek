@@ -1,6 +1,7 @@
 """Parsek release packaging script.
 
-Builds Release, runs the tests in Debug and Release, and packages the mod zip for distribution.
+Builds Release, runs the tests in Debug and Release (both passes at the same time), and packages
+the mod zip for distribution.
 
 Usage: python scripts/release.py
 """
@@ -12,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import zipfile
 from pathlib import Path
 
@@ -60,6 +62,86 @@ def run(args, label):
     if result.returncode != 0:
         sys.exit(f"ERROR: {label} failed (exit code {result.returncode})")
     print()
+
+
+TEST_PROJECT = "Source/Parsek.Tests/Parsek.Tests.csproj"
+
+# The one test class that writes a path outside the temp folder: its injectors write the shared
+# dev save (skipped where that save is absent). Two processes must never run it at once, so the
+# Release pass runs it alone after both concurrent passes (see test_passes).
+DEV_SAVE_WRITERS = "Parsek.Tests.SyntheticRecordingTests"
+
+
+def test_passes():
+    """The test runs, as (label, configuration, extra dotnet test args), split into the passes
+    that run at the same time and the ones that run after them. Together the Release runs cover
+    exactly the Release suite: the second filter is the first one's complement."""
+    concurrent = [
+        ("Debug", "Debug", []),
+        ("Release", "Release", ["--filter", f"FullyQualifiedName!~{DEV_SAVE_WRITERS}"]),
+    ]
+    after = [
+        ("Release dev-save writers", "Release", ["--filter", f"FullyQualifiedName~{DEV_SAVE_WRITERS}"]),
+    ]
+    return concurrent, after
+
+
+def test_command(configuration, extra):
+    return ["dotnet", "test", TEST_PROJECT, "-c", configuration, "--no-build", *extra]
+
+
+def run_concurrently(jobs):
+    """Runs every (label, args) job at once, each with a temp folder of its own (TEMP / TMP /
+    TMPDIR: the tests' temp files and the runner's shadow copies must not meet the other pass's),
+    printing each output line with its label. Returns the failed labels."""
+    lock = threading.Lock()
+    failed = []
+    procs = []
+
+    def pump(label, proc):
+        for line in proc.stdout:
+            with lock:
+                sys.stdout.write(f"[{label}] {line}")
+                sys.stdout.flush()
+
+    temp_dirs = []
+    try:
+        for label, args in jobs:
+            temp_dir = tempfile.mkdtemp(prefix="parsek-tests-" + label.lower().replace(" ", "-") + "-")
+            temp_dirs.append(temp_dir)
+            env = dict(os.environ, TEMP=temp_dir, TMP=temp_dir, TMPDIR=temp_dir)
+            print(f"--- Running Tests ({label}): {' '.join(args)} ---")
+            proc = subprocess.Popen(args, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace", bufsize=1)
+            thread = threading.Thread(target=pump, args=(label, proc), daemon=True)
+            thread.start()
+            procs.append((label, proc, thread))
+        for label, proc, thread in procs:
+            code = proc.wait()
+            thread.join()
+            if code != 0:
+                failed.append(f"{label} (exit code {code})")
+    finally:
+        for _label, proc, _thread in procs:
+            if proc.poll() is None:
+                proc.kill()
+        for temp_dir in temp_dirs:
+            shutil.rmtree(temp_dir, ignore_errors=True)
+    print()
+    return failed
+
+
+def run_tests():
+    # Build both configurations first, one after the other: the two `dotnet test --no-build` runs
+    # below would otherwise each restore and build the same projects at once.
+    run(["dotnet", "build", TEST_PROJECT, "-c", "Debug"], "Building Tests (Debug)")
+    run(["dotnet", "build", TEST_PROJECT, "-c", "Release"], "Building Tests (Release)")
+    concurrent, after = test_passes()
+    failed = run_concurrently([(label, test_command(cfg, extra)) for label, cfg, extra in concurrent])
+    for label, cfg, extra in after:
+        failed += run_concurrently([(label, test_command(cfg, extra))])
+    if failed:
+        sys.exit("ERROR: tests failed: " + ", ".join(failed))
 
 
 def find_dll():
@@ -111,11 +193,10 @@ def main():
 
     check_assembly_version(version)
     run(["dotnet", "build", "Source/Parsek/Parsek.csproj", "-c", "Release"], "Building Release")
-    run(["dotnet", "test", "Source/Parsek.Tests/Parsek.Tests.csproj"], "Running Tests (Debug)")
-    # Release too: it is the configuration the zip ships, and its JIT inlining is what pulls a
-    # Unity ECall back into a tested method when an isolating helper lacks NoInlining.
-    run(["dotnet", "test", "Source/Parsek.Tests/Parsek.Tests.csproj", "-c", "Release"],
-        "Running Tests (Release)")
+    # Debug and Release, at the same time. Release because it is the configuration the zip
+    # ships, and its JIT inlining is what pulls a Unity ECall back into a tested method when an
+    # isolating helper lacks NoInlining.
+    run_tests()
     package(version)
 
     # The release carries TWO assets: the zip, and the version file on its own, which the URL

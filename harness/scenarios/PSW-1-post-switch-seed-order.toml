@@ -1,0 +1,145 @@
+schema = 1
+id = "PSW-1-post-switch-seed-order"
+tier = "daily"
+# =====================================================================================
+# THE BUG (todo POST-SWITCH-BASELINE-SEED-BACKDATED, PR 3126). After a switch to a loaded
+# vessel that is a TRACKED background member of the live tree, the post-switch watch
+# (`ParsekFlightPostSwitchAutoRecord`) captures a baseline point at the switch, while the
+# background recorder keeps sampling that same vessel. When the attitude trigger promotes
+# it (`TryStartPostSwitchAutoRecord` -> `PromoteRecordingFromBackground`),
+# `SeedPostSwitchAlignmentWindow` seeds the switch-time baseline point through
+# `FlightRecorder.SeedTrajectoryPoint` into the new Active section, AFTER the newer
+# background tail, so the recording's time runs backwards: a load-time
+# `dropped N non-monotonic flat trajectory point(s)` warn and, at commit, a
+# `MergeTree: unable to heal unrecorded-gap ... dt=-N` warn. The fix skips such a seed
+# with one Verbose `[Recorder] Seed point skipped: reason=... rec=... seedUT=...
+# lastRecordedUT=...` line.
+#
+# THE SHAPE, on CI-1's host (eva2-lko-crewed: the crewed Kerbal X ORBITING ~101.8 km):
+#   StartRecording on the ship, then EvaExit (release, 10 s settle). The EVA branch parks
+#   the kerbal's recording in the BackgroundMap and the switch to the kerbal arms the
+#   watch on it as a TRACKED member (`Post-switch auto-record armed: vessel='Valentina
+#   Kerman' ... tracked=True`), baseline captured on its first frame (UT ~424). For the
+#   settle the background recorder samples the kerbal (RELATIVE to the ship, about every
+#   0.2 s: measured on CI-1 `2026-11-24_1741`, where nothing promotes the kerbal for 11 s).
+#   SpinVessel then rolls the kerbal: a tracked member's attitude is measured from the
+#   baseline, so the 3 deg threshold plus its 0.2 s debounce promotes it on
+#   `trigger=AttitudeChange decision=PromoteTrackedRecording`, about 10 s after the
+#   baseline, with the background tail newer than the baseline point. That is the bug's
+#   exact path (the owner's play test: 5 to 16 s between switch and promotion).
+#   Then StopRecording, CommitTree, StopRecording (the in-flight commit resumes the
+#   kerbal live), SaveGame and a Cold save-file reload
+#   (`playerLoad=true`), so the loader re-reads every sidecar and would report the
+#   non-monotonic point.
+#
+# WHY THIS LANE REDS WITHOUT THE FIX (reasoned from the code). The seed runs in the same
+# call as the promotion, right after `StartRecording` opened the promoted recorder's
+# first section as ABSOLUTE (`InitializeEnvironmentAndAnchorTracking`; RELATIVE entry
+# waits for the first physics frame's `UpdateAnchorDetection`), so the old
+# `ShouldSkipSeedDueToRelativeSection` guard does not catch it and the old code logs
+# `Seed point committed: reason=post-switch attitude baseline UT=<baseline>` (the same
+# line GS-11 logs on every archived run). The committed point is ~10 s older than the
+# background tail, so the reload's rebuilt flat points run backwards. Three gates read
+# that: the REQUIRED skip line is missing, the FORBIDDEN `Seed point committed: reason=
+# post-switch attitude baseline` is present, and the FORBIDDEN `non-monotonic flat
+# trajectory point` / `unable to heal unrecorded-gap` lines appear.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse a flight: CI-1 flies the same prefix (LoadGame .. EvaExit) but its subject is
+#     the switch BACK to the ship, whose bg-member route disarms the kerbal's watch, so
+#     the two subjects cannot share one flight; a new spec.
+#   2 waits: explicit-UT WarpToUT at 1x only (the kerbal must stay unpacked and in physics
+#     for the attitude trigger and the background sampler).
+#   3 dwell: 442 is the EvaExit settle end (~435 measured on CI-1) plus a few seconds for
+#     the debounce and the promoted recorder's first samples.
+#   4, 5 no burns, no coasts.  6 deterministic: `[retry] policy = "none"`.
+#   7 count windows pinned after the reading flight.  8, 9 measured after the first green.
+# =====================================================================================
+description = "Post-switch seed order (todo POST-SWITCH-BASELINE-SEED-BACKDATED): StartRecording on the orbiting Kerbal X, EvaExit so the kerbal becomes a tracked background member watched by the post-switch watch while the background recorder keeps sampling it, SpinVessel on the kerbal ~10 s later so the attitude trigger promotes it, then commit, save and a Cold save-file reload. Gates the Verbose `Seed point skipped` line for the post-switch attitude baseline and forbids a committed backdated seed, load-time non-monotonic flat points and failed unrecorded-gap heals."
+instanceProfile = "stock-minimal"
+tags = ["PSW-1", "post-switch", "auto-record-first-mod-switch", "bg-member", "eva",
+        "seed-order", "cold-reload", "kerbin", "sandbox"]
+
+[fixture]
+# CI-1's host: crewed 28-part Kerbal X (pid 3620499050, ORBITING ~101.8 km) and the
+# outsider Kerbal X Probe ~16 m away; zero committed trees.
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  # The skip line and the seed lines are Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # CI-1's LoadGame race wait: past onFlightReady and the unpack before recording starts.
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                      expect = "OK" },
+  # The EVA split parks the kerbal in the BackgroundMap; the switch to it arms the watch
+  # as a tracked member. The 10 s settle is the background tail the baseline falls behind.
+  { cmd = "EvaExit",    args = { release = "true", settleSeconds = "10" },        expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "psw1-spin" },                          expect = "OK" },
+  # THE SUBJECT: roll the watched kerbal past the 3 deg attitude threshold.
+  { cmd = "SpinVessel", args = { rate = "0.5" },                                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "442", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                      expect = "OK" },
+  { cmd = "StopRecording",                                                        expect = "OK" },
+  { cmd = "CommitTree",                                                           expect = "OK", budget = 120 },
+  # The in-flight commit resumes the committed tree on the live kerbal (a new live
+  # recorder); LoadGame refuses `recording-active` until it stops (FLG-2 / PADX-2 shape).
+  { cmd = "StopRecording",                                                        expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "persistent" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "psw1-reload" },                        expect = "OK" },
+  # A Cold save-file load: every sidecar is re-read, where the backdated point would warn.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                         expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: D1 `auto-record-first-mod-switch` <- the REQUIRED arm -> AttitudeChange
+# PromoteTrackedRecording chain on the kerbal's pid.
+D1  = ["auto-record-first-mod-switch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Measured 3 (2026-12-09_2326): the ship, the ship after the EVA, the promoted kerbal.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # The watch armed on the kerbal as a tracked member, and the attitude trigger promoted it.
+  "Post-switch auto-record armed: vessel='Valentina Kerman' pid=([0-9]+) tracked=True reason=vessel switch to tracked background member while idle[\\s\\S]*?MISSIONMARK label=psw1-spin[\\s\\S]*?spinvessel applied: vessel=Valentina Kerman pid=\\1 [\\s\\S]*?Post-switch trigger accepted: vessel='Valentina Kerman' pid=\\1 trigger=AttitudeChange decision=PromoteTrackedRecording[\\s\\S]*?Promoted recording '[0-9a-f]{32}' from background \\(pid=\\1\\)",
+  # THE FIX: the switch-time baseline seed is skipped because the background tail is newer,
+  # and the Cold reload reads the promoted recording's sidecar back with nothing healed.
+  "Promoted recording '([0-9a-f]{32})' from background[\\s\\S]*?\\[Recorder\\] Seed point skipped: reason=post-switch attitude baseline rec=\\1 seedUT=[0-9]+\\.[0-9]{2} lastRecordedUT=[0-9]+\\.[0-9]{2}[\\s\\S]*?MISSIONMARK label=psw1-reload[\\s\\S]*?ReadBinaryTrajectoryFile: recording=\\1 [^\\r\\n]*healed=false",
+  "Committed tree '.+' \\([1-9][0-9]* recordings\\)",
+  # The reload is a Cold save-file load, so the sidecars are re-read.
+  "MISSIONMARK label=psw1-reload[\\s\\S]*?Load classified: early=Cold refined=Cold [^\\r\\n]*coldReason=save-file",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The pre-fix path: the backdated baseline committed into the promoted recording.
+  "Seed point committed: reason=post-switch attitude baseline",
+  "non-monotonic flat trajectory point",
+  "unable to heal unrecorded-gap",
+  "spinvessel rejected",
+]
+
+[runtime]
+# LoadGame x2 660 each, SetSetting x4 480, WarpToUT x2 660 each, StartRecording 240,
+# EvaExit 180, MissionMark x2 240, SpinVessel 120, RecordingState 120, StopRecording x2 240,
+# CommitTree 180, SaveGame 180, FlushAndQuit 120 -> 4620. The ceiling clears it.
+budgetSeconds = 4680
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -125,7 +125,7 @@ Fifty-three traps across eleven areas: 19 sound, 30 sound with caveat, 4 risky, 
 | **H. Numerics and frames** | | | |
 | H1 | Floating origin and Krakensbane offsets | Corrected velocity at every sample site. | Sound |
 | H2 | Caching a rotating-frame angle | Zup is computed per pass and never cached. | Sound |
-| H3 | Interpolating between samples in different frames or bodies | Relative and checkpoint sections dispatch to their own resolvers. | Sound with caveat: cross-body sample pairs lerp in world space (R3); Hermite is off and mixes frames |
+| H3 | Interpolating between samples in different frames or bodies | Relative and checkpoint sections dispatch to their own resolvers. | Sound with caveat: cross-body sample pairs lerp in world space (R3); Hermite on recorded velocities is off and mixes frames (since 1.0.6 a coast pair uses the Hermite with gravity-made velocities, `CoastArc`) |
 | **I. Host lifecycle** | | | |
 | I1 | Handlers running after teardown; static state leaking across saves | `OnDestroy` unsubscribes everything. A save-folder change resets 13 named classes under a test gate. | Sound with caveat: a new static outside those 13 is not caught |
 | I2 | Index-keyed observers not told about shifts | Every insert and remove goes through the notification primitive. | Sound with caveat: R12 |

@@ -344,6 +344,7 @@ namespace Parsek
             int skippedSelfLink = 0;
             int skippedExtraSelfLink = 0;
             int skippedPreRewindCarveOut = 0;
+            var supersededNow = new List<Recording>();
             if (subtree != null)
             {
                 foreach (string oldId in subtree)
@@ -446,6 +447,7 @@ namespace Parsek
                     };
                     scenario.RecordingSupersedes.Add(rel);
                     added++;
+                    if (rec != null) supersededNow.Add(rec);
                     ParsekLog.Info(Tag,
                         $"rel={rel.RelationId} old={rel.OldRecordingId} new={rel.NewRecordingId}");
                 }
@@ -458,6 +460,13 @@ namespace Parsek
                 $"skippedSelfLink={skippedSelfLink.ToString(ic)} " +
                 $"skippedExtraSelfLink={skippedExtraSelfLink.ToString(ic)} " +
                 $"skippedPreRewindCarveOut={skippedPreRewindCarveOut.ToString(ic)})");
+
+            // Version 4 (design 5.3): no pass judges a superseded row again, so its pending flag
+            // and commit marker are cleared here.
+            int v4Cleared = SplitRuleV4.ClearOnSupersede(supersededNow);
+            if (v4Cleared > 0)
+                ParsekLog.Verbose(Tag,
+                    $"Split rules v4: cleared pending on {v4Cleared.ToString(ic)} superseded row(s)");
 
             // Filter pre-rewind carve-out ids out of the returned subtree so
             // the downstream tombstone scope (CommitTombstones) leaves ledger
@@ -1004,6 +1013,7 @@ namespace Parsek
             if (preserveMarker) return;
 
             string sessionId = marker.SessionId;
+            CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:merged");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             // The prune's hand-over slot is session-scoped state, so it dies with
             // the marker (dropped by ClearActiveReFlySessionMarker above - the
@@ -1218,15 +1228,14 @@ namespace Parsek
             // REFLY-QUALIFY-AND-TIP-WALKS-DISAGREE: the fallback kind reads the same
             // walked terminal as the slot-aware path below (an EVA / switch during the
             // session leaves the provisional itself without a terminal).
-            TerminalKind kind = TerminalKindClassifier.Classify(
+            Recording walkedTerminal =
                 EffectiveState.ResolveTerminalRecordingAcrossSwitchContinuations(provisional, null)
-                ?? provisional);
+                ?? provisional;
+            TerminalKind kind = TerminalKindClassifier.Classify(walkedTerminal);
             var result = new MergeStateClassification
             {
                 Kind = kind,
-                NewState = (kind == TerminalKind.Crashed)
-                    ? MergeState.CommittedProvisional
-                    : MergeState.Immutable,
+                NewState = FallbackMergeStateForTerminal(walkedTerminal?.TerminalStateValue),
                 ClassifierReason = "fallback:" + kind,
                 SlotListIndex = -1,
                 FocusSlotIndex = -1,
@@ -1323,6 +1332,29 @@ namespace Parsek
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// The merge state the slot-less fallback gives a Re-Fly outcome. It agrees
+        /// with the slot-aware path's verdict for the same terminal when no seal trigger
+        /// fires (design section 4.9): a crash, and a suborbital arc that is still in
+        /// flight, keep the slot open (CommittedProvisional); a stable conclusion
+        /// (Orbiting, Landed, Splashed and the hard-safety set) and a recording with no
+        /// terminal commit Immutable. The fallback cannot read the slot, so the slot-aware
+        /// seal triggers (a sealing row in the retire set, a structural mutation) do not
+        /// apply here.
+        /// </summary>
+        internal static MergeState FallbackMergeStateForTerminal(TerminalState? terminal)
+        {
+            if (!terminal.HasValue) return MergeState.Immutable;
+            switch (terminal.Value)
+            {
+                case TerminalState.Destroyed:
+                case TerminalState.SubOrbital:
+                    return MergeState.CommittedProvisional;
+                default:
+                    return MergeState.Immutable;
+            }
         }
 
         internal static bool IsTerminalFailureReFlyOutcome(Recording rec)
@@ -1854,6 +1886,8 @@ namespace Parsek
             return string.Equals(classifierReason, "stableLeafUnconcluded",
                     StringComparison.Ordinal)
                 || string.Equals(classifierReason, "stashedStableLeaf",
+                    StringComparison.Ordinal)
+                || string.Equals(classifierReason, UnfinishedFlightClassifier.PredictedTouchdownReason,
                     StringComparison.Ordinal);
         }
 
@@ -2215,7 +2249,9 @@ namespace Parsek
                 // (spawn evidence only, no pool moves); the merge retires it through
                 // IsSupersedeTombstoneEligible. A NEW type falls through to `return true`,
                 // which would strict-block every supersede over a recovered recording.
+                // VesselTerminated is the same record for a terminated vessel.
                 case GameActionType.VesselRecovered:
+                case GameActionType.VesselTerminated:
                 // VesselEnded: a RECORD that the owner's vessel ended outside a recording (a
                 // race fact, no pool moves); the merge retires it through
                 // IsSupersedeTombstoneEligible, as it does the recovery above.
@@ -2238,6 +2274,14 @@ namespace Parsek
                 // IsSupersedeTombstoneEligible, and the rewind quicksave predates the scan,
                 // so a strict block would protect nothing.
                 case GameActionType.ResourceScanUnlocked:
+                // MilestoneKindAchieved: a record of a crew kind stock already set; the merge
+                // retires it through IsSupersedeTombstoneEligible, so a strict block would
+                // protect nothing.
+                case GameActionType.MilestoneKindAchieved:
+                // MilestoneRecordReached: an unpaid world record stock already holds; the merge
+                // retires it through IsSupersedeTombstoneEligible, so a strict block would
+                // protect nothing.
+                case GameActionType.MilestoneRecordReached:
                 // ScienceLabEarning: the lab's subject-less science credit. The merge
                 // retires it through IsSupersedeTombstoneEligible exactly like the
                 // StrategyScienceCredit above, so a strict block would only refuse a merge
@@ -3269,6 +3313,7 @@ namespace Parsek
             int tagsCleared = Ledger.ClearRecordingTagForRecording(retired.RecordingId);
 
             ClearPreReFlyAnchorSnapshotsForSession(marker.SessionId);
+            CommitSkippedRecoveriesOnMerge(marker, "SupersedeCommit:concluded-no-supersede");
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.BumpSupersedeStateVersion();
             ReFlyRevertButtonGate.Apply("SupersedeCommit:concluded-no-supersede");
@@ -3349,6 +3394,48 @@ namespace Parsek
                 // Unit tests outside Unity: Planetarium is unavailable.
                 return 0.0;
             }
+        }
+
+        /// <summary>
+        /// Called on every path that ends a Re-Fly session as MERGED, before its marker is
+        /// cleared: the recoveries the session skipped
+        /// (<see cref="ReFlySessionMarker.SkippedRecoveries"/>) happened in the timeline the
+        /// merge keeps, so each becomes a <see cref="GameActionType.VesselRecovered"/> row on the
+        /// committed predicted endings of its launch
+        /// (<see cref="LedgerOrchestrator.RecordMergedSessionRecovery"/>), which the
+        /// predicted-crash pass converts (todo ABANDONED-STAGE-CRASH-PASS-SKIPPED-RECOVERY).
+        /// A Discard never calls it. Idempotent (the rows dedup per recording). Returns rows written.
+        /// </summary>
+        internal static int CommitSkippedRecoveriesOnMerge(ReFlySessionMarker marker, string context)
+        {
+            List<ReFlySkippedRecovery> skipped = marker?.SkippedRecoveries;
+            if (skipped == null || skipped.Count == 0)
+                return 0;
+            string sess = marker.SessionId ?? "<no-id>";
+            int written = 0;
+            for (int i = 0; i < skipped.Count; i++)
+            {
+                ReFlySkippedRecovery r = skipped[i];
+                if (r == null) continue;
+                try
+                {
+                    written += LedgerOrchestrator.RecordMergedSessionRecovery(
+                        r.LaunchGuid, r.RecoveryUT, r.VesselName, r.VesselPersistentId,
+                        (context ?? "merge") + ":sess=" + sess);
+                }
+                catch (Exception ex)
+                {
+                    // A merge must never fail on this bookkeeping.
+                    ParsekLog.Warn("Supersede",
+                        $"Skipped recovery not recorded on merge: sess={sess} " +
+                        $"guid={r.LaunchGuid} {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+            ParsekLog.Info("Supersede",
+                $"Skipped recoveries recorded on merge: sess={sess} " +
+                $"entries={skipped.Count.ToString(CultureInfo.InvariantCulture)} " +
+                $"rowsWritten={written.ToString(CultureInfo.InvariantCulture)} context={context ?? "(none)"}");
+            return written;
         }
     }
 }

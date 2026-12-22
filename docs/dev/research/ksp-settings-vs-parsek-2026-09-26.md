@@ -99,11 +99,11 @@ saves. Cheats are process-static, never saved.
 
 | Cheat | Parsek interaction | Verdict |
 |---|---|---|
-| Career cheats (+/- funds, science, rep; reason `Cheating`), Max Tech, Max Facilities, Max XP, Max Progression | Cheat currency arrives as FundsChanged/Reputation/Science events that are never converted to ledger actions: held by the UP clamp ("Kept your earned funds") until a rewind recalc wipes it. Max Tech / Facilities / Progression go through the ordinary stock events Parsek does capture (not traced individually). | RULING (Q6) |
+| Career cheats (+/- funds, science, rep; reason `Cheating`), Max Tech, Max Facilities, Max XP, Max Progression | Cheat currency arrives as FundsChanged/Reputation/Science events that are never converted to ledger actions: held by the UP clamp ("Kept your earned funds") until a rewind recalc wipes it. Max Tech / Facilities / Progression go through the ordinary stock events Parsek does capture (not traced individually). | RULING (Q6). 2026-12-07 (owner): every cheat change to funds, science or reputation, up or down, is its own live-only ledger row and a rewind undoes it; Max Tech / Facilities / Progression keep their captures (`docs/dev/design-cheat-menu-compatibility.md`) |
 | Infinite Propellant / Infinite Electricity | recordings show no consumption; route cost manifests derived from snapshots may under-state cost (not traced) | CHECK (low) |
 | No Crash Damage, Unbreakable Joints, Ignore Max Temperature | recordings lack destruction events; replay is faithful | OK |
 | Set Orbit / Set Position / middle-click teleport | trajectory discontinuity inside a live recording; no guard | CHECK (low): at least log it; a teleport mid-recording could be split into a new section. 2026-09-27: FIXED, logged + section seam / body split (todo KSP-SETTINGS-FOLLOWUPS-RECORDING-2026-09-27) |
-| Hack Gravity | changes `GeeASL` of every body live; recorded orbit segments captured under hacked gravity are replayed with real mu (whether gravParameter is recomputed not traced) | accepted (cheat), unless you want it logged. 2026-09-27: one Warn per recording (owner ruling) |
+| Hack Gravity | changes `GeeASL` of every body live; recorded orbit segments captured under hacked gravity are replayed with real mu (whether gravParameter is recomputed not traced) | accepted (cheat), unless you want it logged. 2026-09-27: one Warn per recording (owner ruling). Replaced 2026-12-07 (owner ruling): refused in a Parsek game, a load restores hacked gravity (`Patches/HackGravityPatch.cs`) |
 | Pause on vessel unpack, part clipping, non-strict attachment, EVA/inventory limits | N/A |
 
 ## 5. Per-save setting-like state
@@ -153,6 +153,8 @@ the harness; Q5 UI_SCALE; Q6 cheat currency.
   propose which lanes fly player defaults (250 / DECLUTTER_KSC true).
 - Q5 UI_SCALE and Q6 cheat currency: defaults stand unless overridden (scale Parsek windows
   as separate work; leave cheat currency clamp-held, log it).
+  Superseded 2026-12-07 for Q6 (owner): every cheat change is a live-only ledger row, undone by
+  a rewind (`docs/dev/design-cheat-menu-compatibility.md`).
 
 ## 9. Debris budget trace result (detail: ksp-settings-debris-budget-trace-2026-09-26.md)
 

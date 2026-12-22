@@ -6,6 +6,10 @@ namespace Parsek
 {
     internal static class RecordingTreeRecordCodec
     {
+        // The recovered vessel's crew (Recording.RecoveredCrewNames): one value per kerbal.
+        internal const string RecoveredCrewNodeName = "RECOVERED_CREW";
+        internal const string RecoveredCrewValueName = "kerbal";
+
         // --- Recording serialization helpers ---
 
         internal static void SaveRecordingInto(ConfigNode recNode, Recording rec)
@@ -13,7 +17,10 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
 
             recNode.AddValue("recordingId", rec.RecordingId ?? "");
-            recNode.AddValue("vesselName", rec.VesselName ?? "");
+            // The name the leg was recorded with, never the display name a vessel name
+            // decision put over it (owner rule 2026-12-07: a recording never changes after it
+            // is made; the display name is looked up from the name store when shown).
+            recNode.AddValue("vesselName", rec.RecordedName ?? "");
             if (rec.TreeId != null)
                 recNode.AddValue("treeId", rec.TreeId);
             if (rec.TreeOrder >= 0)
@@ -29,6 +36,36 @@ namespace Parsek
 
             if (rec.TerminalStateValue.HasValue)
                 recNode.AddValue("terminalState", ((int)rec.TerminalStateValue.Value).ToString(ic));
+            // Sparse: only a predicted crash or touchdown carries it, so every other recording
+            // stays byte-identical and an older save reads as confirmed (its crew stay Dead).
+            if (rec.TerminalPredicted)
+                recNode.AddValue("terminalPredicted", "True");
+            // Sparse too: only an identity-loss Destroyed over a surviving remnant carries it.
+            if (rec.TerminalRemnantSurvives)
+                recNode.AddValue("terminalRemnantSurvives", "True");
+            // Sparse too: only a quiet Destroyed end (a chuted craft stock deleted) carries it.
+            if (rec.QuietDestroyedEnd)
+                recNode.AddValue("quietEnd", "True");
+            // Sparse too: only a predicted Orbiting ending at the ground scan's end carries it.
+            if (rec.GroundScanEndOrbit)
+                recNode.AddValue("groundScanEnd", "True");
+            // Sparse too: only a recovery stamped with the recovered vessel's crew carries it
+            // (an empty node = stock recovered nobody aboard; StampTerminalState keeps the list
+            // only with a Recovered ending, and the crew answer reads it only there).
+            if (rec.RecoveredCrewNames != null)
+            {
+                ConfigNode recoveredCrewNode = recNode.AddNode(RecoveredCrewNodeName);
+                for (int i = 0; i < rec.RecoveredCrewNames.Count; i++)
+                    recoveredCrewNode.AddValue(RecoveredCrewValueName, rec.RecoveredCrewNames[i]);
+            }
+            // Sparse too: only a ground-science controller's recording carries the stock cluster
+            // copy taken at its commit (GroundScienceClusterCopy).
+            if (rec.GroundScienceClusterNode != null)
+                recNode.AddNode(GroundScienceClusterCopy.RecordingNodeName)
+                    .AddNode(rec.GroundScienceClusterNode.CreateCopy());
+            // Sparse too: only a predicted touchdown whose vessel stock held carries it.
+            if (!double.IsNaN(rec.StockHeldVesselUT) && !double.IsInfinity(rec.StockHeldVesselUT))
+                recNode.AddValue("stockHeldUT", rec.StockHeldVesselUT.ToString("R", ic));
             if (rec.EndpointPhase != RecordingEndpointPhase.Unknown)
                 recNode.AddValue("endpointPhase", ((int)rec.EndpointPhase).ToString(ic));
             if (!string.IsNullOrEmpty(rec.EndpointBodyName))
@@ -91,8 +128,10 @@ namespace Parsek
 
         private static void SaveExistingRecordingMetadata(ConfigNode recNode, Recording rec)
         {
-            // Existing recording metadata
-            rec.RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion;
+            // Existing recording metadata. The format number is the recording's own layout
+            // (design-recorder-format-step.md 4.1): written as it is, never relabelled to the
+            // build's current number, so the metadata keeps naming the layout its .prec is in.
+            TrajectorySidecarBinary.EnsureWritableLayout(rec, "SaveRecordingMetadata");
             rec.RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration;
             recNode.AddValue("recordingFormatVersion", rec.RecordingFormatVersion);
             recNode.AddValue("recordingSchemaGeneration", rec.RecordingSchemaGeneration);
@@ -192,6 +231,15 @@ namespace Parsek
             // Logistics route proof metadata (additive; missing node = no proof data)
             RouteProofCodec.SerializeRouteProofMetadata(recNode, rec);
 
+            // Delta-v snapshots (additive; no node when the list is empty)
+            DeltaVSnapshotCodec.Serialize(recNode, rec.DeltaVSnapshots);
+
+            // Science data moves (additive; no node when the list is empty)
+            ScienceDataMoveCodec.Serialize(recNode, rec.ScienceDataMoves);
+
+            // Foreign anchors (additive; no node when the list is empty)
+            ForeignAnchorList.Serialize(recNode, rec.ForeignAnchors);
+
             SaveRewindToStagingMergeState(recNode, rec);
 
             // Pre-Re-Fly anchor trajectory snapshot (#688 follow-up). Captured
@@ -261,6 +309,20 @@ namespace Parsek
                 recNode.AddValue("segmentPhase", rec.SegmentPhase);
             if (!string.IsNullOrEmpty(rec.SegmentBodyName))
                 recNode.AddValue("segmentBodyName", rec.SegmentBodyName);
+            // Sparse: a recording without the key loads as version 1, so only a later version is
+            // written; old recordings stay byte-identical. An unset (0) recording is stamped
+            // before an in-flight tree is saved (RecordingOptimizer.StampSplitRulesForSave).
+            if (rec.SplitRuleVersion > RecordingOptimizer.SplitRuleVersionLegacy)
+                recNode.AddValue("splitRuleVersion",
+                    rec.SplitRuleVersion.ToString(CultureInfo.InvariantCulture));
+            if (!string.IsNullOrEmpty(rec.SegmentRole))
+                recNode.AddValue("segmentRole", rec.SegmentRole);
+            // Split rule version 4 state (design-split-rule-v4.md 6.1): sparse, written only
+            // while true, so a row without them stays byte-identical.
+            if (rec.SplitPending)
+                recNode.AddValue("splitPending", "True");
+            if (rec.SplitCommitEnd)
+                recNode.AddValue("splitCommitEnd", "True");
         }
 
         private static void SaveLocationContext(ConfigNode recNode, Recording rec)
@@ -312,6 +374,12 @@ namespace Parsek
             // Mutable playback state (parallels ParsekScenario.OnSave standalone fields)
             if (rec.SpawnedVesselPersistentId != 0)
                 recNode.AddValue("spawnedPid", rec.SpawnedVesselPersistentId);
+            // Spawn-then-die cycles of the spawned end vessel. Persisted (additive, sparse) so
+            // VesselSpawner.MaxSpawnDeathCycles binds across scene changes and loads: a
+            // transient count restarted at 0 on every load, so a vessel that kept dying on
+            // arrival was respawned forever.
+            if (rec.SpawnDeathCount > 0)
+                recNode.AddValue("spawnDeathCount", rec.SpawnDeathCount.ToString(ic));
             if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
                 recNode.AddValue("terminalSpawnSupersededBy", rec.TerminalSpawnSupersededByRecordingId);
             // BUG-C (2026-06-07 career playtest): persist the terminal-orbit
@@ -327,6 +395,10 @@ namespace Parsek
             // decision must be durable. The soft, altitude-deferred hold
             // (TerminalSpawnSafetyDeferred) is deliberately left transient so it
             // re-evaluates fresh against the propagated orbit on reload.
+            // A spawned debris end vessel that has since left the world stays gone across
+            // scene changes and loads (additive, sparse; todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED).
+            if (rec.SpawnedDebrisGone)
+                recNode.AddValue("spawnedDebrisGone", rec.SpawnedDebrisGone.ToString());
             if (rec.TerminalSpawnCannotSpawnSafely)
             {
                 recNode.AddValue("terminalSpawnCannotSpawnSafely", rec.TerminalSpawnCannotSpawnSafely.ToString());
@@ -357,12 +429,15 @@ namespace Parsek
 
         private static void SaveUiGroupingTags(ConfigNode recNode, Recording rec)
         {
-            // UI grouping tags (multi-group membership)
-            if (rec.RecordingGroups != null)
-                for (int g = 0; g < rec.RecordingGroups.Count; g++)
-                    recNode.AddValue("recordingGroup", rec.RecordingGroups[g]);
+            // Folder membership is not written here: the scenario's FOLDERS node lists each
+            // folder's recording ids (GroupHierarchyStore.SaveInto), so a folder rename never
+            // edits a recording entry. The legacy standalone-adoption marker stays as written.
             if (!string.IsNullOrEmpty(rec.AutoAssignedStandaloneGroupName))
                 recNode.AddValue("autoAssignedStandaloneGroup", rec.AutoAssignedStandaloneGroupName);
+            if (rec.FolderMergeHold)
+                recNode.AddValue("folderMergeHold", rec.FolderMergeHold.ToString());
+            if (rec.SettingsHold != 0)
+                recNode.AddValue("settingsHold", rec.SettingsHold.ToString(CultureInfo.InvariantCulture));
         }
 
         private static void SaveControllerInfo(ConfigNode recNode, Recording rec)
@@ -515,8 +590,11 @@ namespace Parsek
         /// <summary>
         /// The upgrade lane of the recording gate: runs the registered generation and format steps
         /// on a copy of <paramref name="recNode"/> (the save's own node is never rewritten), then
-        /// stamps <paramref name="rec"/> with the current values so the rest of the read and every
-        /// later write use the current shape. False, with the reason, when a step refuses.
+        /// stamps <paramref name="rec"/> with the current generation so the rest of the read and
+        /// every later write use the current node shape. The format number is left as stored: it is
+        /// the recording's own trajectory layout, which an older layout keeps (a format step is a
+        /// decode branch, design-recorder-format-step.md 4.1, 6.2). False, with the reason, when a
+        /// step refuses.
         /// </summary>
         internal static bool TryUpgradeRecordingNode(ref ConfigNode recNode, Recording rec, out string reason)
         {
@@ -539,7 +617,6 @@ namespace Parsek
             }
             recNode = copy;
             rec.RecordingSchemaGeneration = SaveFormat.RecordingSchemaGeneration.Current;
-            rec.RecordingFormatVersion = SaveFormat.RecordingFormat.Current;
             return true;
         }
 
@@ -606,7 +683,7 @@ namespace Parsek
                 return;
             }
 
-            rec.VesselName = Recording.ResolveLocalizedName(recNode.GetValue("vesselName") ?? "");
+            rec.SetRecordedVesselName(Recording.ResolveLocalizedName(recNode.GetValue("vesselName") ?? ""));
             rec.TreeId = recNode.GetValue("treeId");
             int treeOrder;
             if (int.TryParse(recNode.GetValue("treeOrder"), NumberStyles.Integer, ic, out treeOrder))
@@ -639,10 +716,46 @@ namespace Parsek
             if (terminalStateStr != null)
             {
                 int terminalInt;
-                if (int.TryParse(terminalStateStr, NumberStyles.Integer, ic, out terminalInt)
-                    && Enum.IsDefined(typeof(TerminalState), terminalInt))
+                if (int.TryParse(terminalStateStr, NumberStyles.Integer, ic, out terminalInt))
+                {
+                    // An ending this build does not know (a newer build's new kind) is held
+                    // verbatim as its number and written back by the writer above, never
+                    // dropped: a dropped ending is gone for good once the save is written, and
+                    // a null ending reads as never-terminated, which lets the tail trim cut the
+                    // trajectory. Every consumer treats an undefined value as a non-spawnable
+                    // final ending (GhostPlaybackLogic.IsSpawnableTerminal's default,
+                    // ParsekScenario.CanOverwriteTerminalState).
                     rec.TerminalStateValue = (TerminalState)terminalInt;
+                    if (!Enum.IsDefined(typeof(TerminalState), terminalInt))
+                        ParsekLog.Warn("Codec",
+                            $"Recording {rec.RecordingId ?? "(no id)"}: terminalState={terminalInt.ToString(ic)} " +
+                            "is unknown to this build (a newer ending kind); held verbatim and written back");
+                }
             }
+            // Read with the terminal it qualifies: kept only beside a Destroyed, Landed or
+            // Splashed ending (an absent key, or any other ending, reads false).
+            rec.TerminalPredicted = Recording.IsPredictableTerminal(rec.TerminalStateValue)
+                && ParseBoolOr(recNode, "terminalPredicted", false);
+            rec.TerminalRemnantSurvives = rec.TerminalStateValue == TerminalState.Destroyed
+                && ParseBoolOr(recNode, "terminalRemnantSurvives", false);
+            rec.QuietDestroyedEnd = rec.TerminalStateValue == TerminalState.Destroyed
+                && ParseBoolOr(recNode, "quietEnd", false);
+            rec.GroundScanEndOrbit = rec.TerminalStateValue == TerminalState.Orbiting
+                && rec.TerminalPredicted
+                && ParseBoolOr(recNode, "groundScanEnd", false);
+            ConfigNode recoveredCrewNode = recNode.GetNode(RecoveredCrewNodeName);
+            rec.RecoveredCrewNames = recoveredCrewNode != null
+                ? Recording.CopyRecoveredCrew(recoveredCrewNode.GetValues(RecoveredCrewValueName))
+                : null;
+            rec.GroundScienceClusterNode = GroundScienceClusterCopy.ReadRecordingNode(
+                recNode.GetNode(GroundScienceClusterCopy.RecordingNodeName));
+            double stockHeldUT;
+            string stockHeldText = recNode.GetValue("stockHeldUT");
+            rec.StockHeldVesselUT = stockHeldText != null
+                && double.TryParse(stockHeldText, NumberStyles.Float, ic, out stockHeldUT)
+                && !double.IsNaN(stockHeldUT) && !double.IsInfinity(stockHeldUT)
+                ? stockHeldUT
+                : double.NaN;
 
             string endpointPhaseStr = recNode.GetValue("endpointPhase");
             if (endpointPhaseStr != null)
@@ -841,6 +954,11 @@ namespace Parsek
             // Atmosphere segment metadata
             rec.SegmentPhase = recNode.GetValue("segmentPhase");
             rec.SegmentBodyName = recNode.GetValue("segmentBodyName");
+            rec.SplitRuleVersion = ParseIntOr(recNode, "splitRuleVersion",
+                RecordingOptimizer.SplitRuleVersionLegacy);
+            rec.SegmentRole = recNode.GetValue("segmentRole");
+            rec.SplitPending = ParseBoolOr(recNode, "splitPending", false);
+            rec.SplitCommitEnd = ParseBoolOr(recNode, "splitCommitEnd", false);
 
             // Location context (Phase 10)
             rec.StartBodyName = recNode.GetValue("startBodyName");
@@ -877,7 +995,9 @@ namespace Parsek
                     rec.VesselSpawned = spawnedPid != 0;
                 }
             }
+            rec.SpawnDeathCount = Math.Max(0, ParseIntOr(recNode, "spawnDeathCount", rec.SpawnDeathCount));
             rec.VesselDestroyed = ParseBoolOr(recNode, "vesselDestroyed", rec.VesselDestroyed);
+            rec.SpawnedDebrisGone = ParseBoolOr(recNode, "spawnedDebrisGone", rec.SpawnedDebrisGone);
             rec.VesselSituation = recNode.GetValue("vesselSituation");
             rec.TerminalSpawnSupersededByRecordingId = recNode.GetValue("terminalSpawnSupersededBy");
             // BUG-C: restore the durable terminal-orbit cannot-spawn-safely abandon
@@ -915,7 +1035,8 @@ namespace Parsek
             rec.LastAppliedResourceIndex = ParseIntOr(recNode, "lastResIdx", rec.LastAppliedResourceIndex);
             // pointCount is informational — Points list is loaded from sidecar file
 
-            // UI grouping tags (multi-group membership, backward compat with single value)
+            // Folder tags of the older save shape (a save the 1->2 upgrade did not reach); the
+            // current shape keeps membership in FOLDERS, applied by RecordingGroupStore.ApplyFolderMembershipFromSave.
             string[] recGroups = recNode.GetValues("recordingGroup");
             if (recGroups != null && recGroups.Length > 0)
             {
@@ -924,6 +1045,8 @@ namespace Parsek
                 rec.RecordingGroups = new List<string>(recGroups);
             }
             rec.AutoAssignedStandaloneGroupName = recNode.GetValue("autoAssignedStandaloneGroup");
+            rec.FolderMergeHold = ParseBoolOr(recNode, "folderMergeHold", false);
+            rec.SettingsHold = ParseIntOr(recNode, "settingsHold", 0);
 
             // Controller info
             ConfigNode[] ctrlNodes = recNode.GetNodes("CONTROLLER");
@@ -987,6 +1110,13 @@ namespace Parsek
 
             // Logistics route proof metadata (additive; missing node = no proof data)
             RouteProofCodec.DeserializeRouteProofMetadata(recNode, rec);
+
+            // Delta-v snapshots (additive; missing node = no snapshots)
+            rec.DeltaVSnapshots = DeltaVSnapshotCodec.Deserialize(recNode, rec.RecordingId);
+
+            // Science data moves (additive; missing node = none)
+            rec.ScienceDataMoves = ScienceDataMoveCodec.Deserialize(recNode, rec.RecordingId);
+            rec.ForeignAnchors = ForeignAnchorList.Deserialize(recNode, rec.RecordingId);
 
             // Rewind-to-Staging (design section 5.5 + 9). Recordings without `mergeState`
             // default to Immutable. Stray transient SupersedeTargetId on committed

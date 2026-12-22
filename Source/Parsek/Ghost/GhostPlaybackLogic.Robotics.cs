@@ -21,6 +21,28 @@ namespace Parsek
             return rpm * 6f * (float)deltaSeconds;
         }
 
+        /// <summary>
+        /// True exactly once per ghost build: the first time playback turns a RotorRpm rotor
+        /// (<see cref="RoboticGhostInfo.rotorSpinLogged"/> starts false on every freshly built
+        /// info). One line per rotor per build, so the per-frame spin stays silent after it.
+        /// </summary>
+        internal static bool ConsumeFirstRotorSpin(RoboticGhostInfo rotor)
+        {
+            if (rotor == null || rotor.rotorSpinLogged) return false;
+            rotor.rotorSpinLogged = true;
+            return true;
+        }
+
+        /// <summary>The first-playback-spin line of a rotor (invariant culture).</summary>
+        internal static string FormatRotorSpinLine(uint pid, string moduleName, float rpm,
+            float deltaDegrees, int followers)
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "Rotor spin applied in playback: pid={0} module={1} rpm={2:F2} deltaDeg={3:F3} " +
+                "followers={4} (first since build)",
+                pid, moduleName ?? "unknown", rpm, deltaDegrees, followers);
+        }
+
         #region Wheel spin derived from ground speed
 
         /// <summary>
@@ -206,6 +228,22 @@ namespace Parsek
 
         #endregion
 
+        /// <summary>
+        /// Pure: the angle a Rotational servo's moving transform turns from its prefab rest
+        /// (<see cref="RoboticGhostInfo.stowedRot"/>) for a recorded value. Every recorded angle is
+        /// in stock's DISPLAYED convention (the live read, the part menu's <c>currentAngle</c> and
+        /// the snapshot's <c>targetAngle</c>), and the hinge displays its transform angle plus its
+        /// <c>modelInitialAngle</c>: stock poses the moving transform at
+        /// <c>AngleAxis(targetAngle - modelInitialAngle, mainAxis)</c>
+        /// (<c>ModuleRoboticServoHinge.JointTargetAngle</c>, decompiled KSP 1.12.5), so the prefab
+        /// rest is the displayed <c>modelInitialAngle</c>. Taking the offset back off poses a
+        /// hinge_03 / hinge_04 (offset 90) right; every offset-0 servo poses the value as before.
+        /// </summary>
+        internal static float ComputeRoboticPoseAngleDegrees(float recordedValue, float poseAngleOffsetDegrees)
+        {
+            return recordedValue - poseAngleOffsetDegrees;
+        }
+
         private static void ApplyRoboticPose(RoboticGhostInfo info, float value)
         {
             if (info == null || info.servoTransform == null)
@@ -218,15 +256,21 @@ namespace Parsek
             if (info.visualMode == RoboticVisualMode.Linear)
             {
                 info.servoTransform.localPosition = info.stowedPos + (axis * value);
+                if (info.pistonSlaves != null)
+                    ApplyPistonSlaves(info);
             }
             else if (info.visualMode == RoboticVisualMode.Rotational)
             {
-                info.servoTransform.localRotation =
-                    info.stowedRot * Quaternion.AngleAxis(value, axis);
+                info.servoTransform.localRotation = info.stowedRot * Quaternion.AngleAxis(
+                    ComputeRoboticPoseAngleDegrees(value, info.poseAngleOffsetDegrees), axis);
             }
+
+            if (info.followers != null)
+                PropagateServoFollowers(info);
+            ApplyLookAtConstraints(info.transformConstraints);
         }
 
-        private static GhostPartEventOutcome ApplyRoboticEvent(
+        internal static GhostPartEventOutcome ApplyRoboticEvent(
             GhostPlaybackState state, PartEvent evt, double currentUT)
         {
             if (state == null || state.roboticInfos == null)
@@ -236,7 +280,17 @@ namespace Parsek
             if (!state.roboticInfos.TryGetValue(key, out RoboticGhostInfo info) || info == null)
                 return GhostPartEventOutcome.NoInfoForPart;
 
+            // Wheel suspension is no longer recorded, and the events legacy recordings carry hold
+            // the MAGNITUDE of the suspension transform's absolute local position, not a travel:
+            // posing the Linear servo from it lifted the ghost's wheel by its own position length.
+            // The ghost keeps the rest pose. See FlightRecorder.IsWheelSuspensionModuleName.
+            if (FlightRecorder.IsWheelSuspensionModuleName(info.moduleName))
+                return GhostPartEventOutcome.IgnoredRecordedSignal;
+
             info.currentValue = evt.value;
+            // The walk re-arms the segment to this module's next event right after this call
+            // (ArmRoboticInterpolation); any other caller poses and holds.
+            info.hasSegment = false;
 
             if (info.visualMode == RoboticVisualMode.RotorRpm)
             {
@@ -279,11 +333,31 @@ namespace Parsek
             // them is also once-per-ghost (every steered wheel on a craft turns off one heading).
             bool steeringRateResolved = false;
             float steeringHeadingRate = 0f;
+            // A part's transform constraints are re-applied once after the LAST write of its
+            // servos (a steered, driven wheel writes two); its infos sit next to each other in
+            // the map (one key range per part), so a pending list flushes when the part changes.
+            List<LookAtConstraintGhostInfo> pendingConstraints = null;
 
             foreach (var kv in state.roboticInfos)
             {
                 RoboticGhostInfo info = kv.Value;
-                if (info == null || info.servoTransform == null)
+                if (pendingConstraints != null
+                    && !ReferenceEquals(pendingConstraints, info?.transformConstraints))
+                {
+                    ApplyLookAtConstraints(pendingConstraints);
+                    pendingConstraints = null;
+                }
+                if (info == null)
+                    continue;
+
+                // A hinge / rotation servo / piston between two recorded samples: the pose is a
+                // pure function of the playback UT, so it runs before the frame-delta guards
+                // (a scrub or a re-walk at an earlier UT poses too). ApplyRoboticPose applies the
+                // part's transform constraints itself.
+                if (info.hasSegment)
+                    TryApplyRoboticSegmentPose(info, currentUT);
+
+                if (info.servoTransform == null)
                     continue;
 
                 if (double.IsNaN(info.lastUpdateUT) || double.IsInfinity(info.lastUpdateUT))
@@ -312,6 +386,14 @@ namespace Parsek
                             : Vector3.up;
                         info.servoTransform.localRotation =
                             info.servoTransform.localRotation * Quaternion.AngleAxis(deltaDegrees, axis);
+                        if (info.followers != null)
+                            PropagateServoFollowers(info);
+                        if (info.transformConstraints != null)
+                            pendingConstraints = info.transformConstraints;
+                        if (ConsumeFirstRotorSpin(info))
+                            ParsekLog.Verbose("GhostVisual", FormatRotorSpinLine(
+                                info.partPersistentId, info.moduleName, info.currentValue,
+                                deltaDegrees, info.followers?.Count ?? 0));
                     }
                 }
                 else if (info.visualMode == RoboticVisualMode.WheelGroundSpeed)
@@ -351,6 +433,8 @@ namespace Parsek
                                 : Vector3.right;
                             info.servoTransform.localRotation =
                                 info.servoTransform.localRotation * Quaternion.AngleAxis(deltaDegrees, axis);
+                            if (info.transformConstraints != null)
+                                pendingConstraints = info.transformConstraints;
                         }
                     }
                 }
@@ -383,9 +467,13 @@ namespace Parsek
                     // point INTO the turn — so the two negations cancel. Shared clamp/deadband/NaN
                     // handling is worth the one confusing sign.
                     float targetSteering = ComputeTargetWheelSteeringDegrees(steeringHeadingRate);
+                    float previousSteering = info.steeringAngleDegrees;
                     info.steeringAngleDegrees = SlewTowardDegrees(
                         info.steeringAngleDegrees, targetSteering,
                         WheelSteeringSlewDegPerSec, deltaSeconds);
+                    if (info.transformConstraints != null
+                        && info.steeringAngleDegrees != previousSteering)
+                        pendingConstraints = info.transformConstraints;
 
                     Vector3 steerAxis = info.axisLocal.sqrMagnitude > 0.0001f
                         ? info.axisLocal.normalized
@@ -396,6 +484,8 @@ namespace Parsek
 
                 info.lastUpdateUT = currentUT;
             }
+
+            ApplyLookAtConstraints(pendingConstraints);
         }
 
         /// <summary>

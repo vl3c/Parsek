@@ -221,6 +221,9 @@ class ChuteUnobservableVerdictClassTests(unittest.TestCase):
 class _ArgsRuntime(run.Runtime):
     """Captures the argv every verifier subprocess would run; runs nothing."""
 
+    def disk_free_bytes(self, path):
+        return None  # never read the real disk in a test
+
     def __init__(self, build_exit=0, build_timed_out=False, assembly=True):
         self.calls = []
         self.build_exit = build_exit

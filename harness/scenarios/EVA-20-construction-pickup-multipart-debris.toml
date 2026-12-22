@@ -1,0 +1,200 @@
+schema = 1
+id = "EVA-20-construction-pickup-multipart-debris"
+# NIGHTLY (seam lane on a derived fixture). LIVE-PROVEN on its first flight: `2026-12-09_1847`
+# PASS attempt 1 (106 s, stock-minimal copy lease). Authored 2026-12-09 (branch
+# `claude/project-thread-sgp9wu-eva-pickup-lane`) as the end-to-end proof of PR #3082 (todo
+# EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE). The reading flight met every authored window (the
+# WarpToUT target, the recording count, the hold-ghost lines), so nothing was re-pinned.
+#
+# WHAT IT PROVES. In EVA construction a kerbal HOLDING a part who clicks a leaf of a
+# multi-part loose (Debris / DroppedPart) vessel drops what he holds and picks the leaf up,
+# and stock's `PickupPart` then calls `Die()` on the leaf's WHOLE vessel (decompiled KSP
+# 1.12.5 `EVAConstructionModeEditor.Update`, Place mode: `DetachInput` returns while a part
+# is held, `AttachInput` does nothing with no attachment, `DropPartInput` drops the held part
+# as a DroppedPart vessel and `PickupPartInput` -> `PickupPart` picks the hovered leaf up in
+# the same frame). Before #3082 the classifier read that death as Destroyed: a foreign vessel
+# was never adopted and stayed real after a rewind (and a member of the kerbal's own tree
+# ended Destroyed, with an explosion in the replay). Now `EvaConstructionPickupScopePatch`
+# opens a scope around `PickupPart`, the death classifies `Disassembled`
+# (`Pick-up death classified: ... -> Disassembled`), the rover joins Bill's tree as an
+# InventoryTransfer member carrying the `PartRemoved ... action=pickup` and ending
+# `Disassembled` (`reason=foreign-part-picked-up`), and the Rewind-to-Launch holds the real
+# rover back and draws it as a hold ghost until the pick-up. Nothing ever explodes and the
+# rover is never spawned back.
+#
+# HOST: `eva-construct-pad`, EVA-11's derived fixture: Bill Kerman (Engineer) aboard the pad
+# Kerbal X, the crewless 16-part `rover fuel 0` (pid 1871615455, six OX-STAT panels
+# `solarPanels5`, which take no surface attach) LANDED ~153 m from the pad, zero recordings.
+# Two staging patches: `[[fixture.liveState]] vesselType = "Debris"` retypes the rover Debris
+# (savepatch.py, logged `vesselType=Probe->Debris`; the state stock's own vessel-type dialog
+# gives a player), because `PickupPart` picks up only off a Debris or DroppedPart vessel; and
+# `[[fixture.crewInventory]]` gives Bill the Z-200 battery he holds (EVA-11's).
+#
+# THE SEAM. EvaGroundScience `swap part=batteryBankMini target=solarPanels5`
+# (design-autotest-command-seam.md, EvaGroundScience "Swap"): Bill opens the construction
+# panel and takes the battery out of his inventory (a slot click, stock builds and holds it);
+# a runtime-only postfix on `UpdatePartPlacementPosition` poses the held battery 2 m beside
+# him away from the rover with stock's own `CheckAttach` finding no attachment; then one
+# armed frame answers the mouse-up / pointer / pane / panel-hover reads of `DropPartInput`
+# and `PickupPartInput` and writes `Mouse.HoveredPart` with the nearest pickable panel, so
+# stock's own drop and pick-up run (`swap press armed` / `swap swapped` / `swap dropped`).
+# The picked panel is stowed in a free slot and the panel closed (`swap stowed` /
+# `swap complete ... vesselParts=16 dropped=batteryBankMini`).
+#
+# ACT 3 IS A FLIGHT RELOAD (EVA-11's reason): the rewind lands at the Space Center, so a Space
+# Center SaveGame + LoadGame lands in FLIGHT on the pad Kerbal X, where the hold ghost, the
+# ghoster and the end spawns run. 1x FLIGHT time then crosses every member's EndUT.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) EVA-16 is the nearest
+# host flight, but its rover must survive for its chain-tip spawn assertions and the pick-up
+# kills it, so it is not a prefix; (2) the one time wait is an explicit-UT WarpToUT at
+# maxRate=1; (3) no dwells beyond the verbs' settle frames; (4) / (5) no coast; (6) the swap
+# fails fast on its own refusal, retry `once`; (7) the recording count is pinned 3..3 (Bill,
+# the rover member, the dropped battery); (8) tier nightly until the reading run measures its
+# p50; (9) flight_efficiency.py after the first green flight.
+tier = "nightly"
+description = "A leaf picked off a multi-part loose vessel in EVA construction ends that vessel as a disassembly, not a destruction: on eva-construct-pad (the 16-part rover retyped Debris) Bill Kerman (Engineer) holds a Z-200 battery from his inventory and clicks an OX-STAT panel of the rover through stock's own construction input, stock drops the battery and picks the panel up, killing the whole rover; the rover joins his tree as an InventoryTransfer member ending Disassembled with no explosion, and after commit, Rewind-to-Launch and a flight reload the real rover is held back with a hold ghost and never spawned, while the dropped battery spawns at its own end."
+instanceProfile = "stock-minimal"
+tags = ["eva", "construction", "foreign-vessel", "ground-part", "disassembled", "rewind-to-launch", "EVA-20"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva-construct-pad"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid        = 1871615455
+vesselType = "Debris"
+
+[[fixture.crewInventory]]
+kerbal    = "Bill Kerman"
+inventory = "batteryBankMini"
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene, EVA-11's.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva20-boot" },                    expect = "OK" },
+  # ACT 1: Bill out (unrecorded) and 4 m from the rover's root (every rover part inside
+  # stock's 7 m construction range, EVA-11's measurement).
+  { cmd = "EvaExit",    args = { kerbal = "Bill Kerman", release = "true" },  expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "1871615455", distance = "4" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  # ACT 2: the held-part pick-up of one panel off the loose rover.
+  { cmd = "EvaGroundScience", args = { action = "swap", part = "batteryBankMini", target = "solarPanels5" }, expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva20-commit-count-${c0.count}" }, expect = "OK" },
+  # ACT 3: Rewind-to-Launch (15 s before the recording started), then a flight reload.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "eva20-rewound" },                   expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "eva20-rewound" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva20-reloaded-a-${c1.rec0}-${c1.rec0spawned}-b-${c1.rec1}-${c1.rec1spawned}-c-${c1.rec2}-${c1.rec2spawned}-end" }, expect = "OK" },
+  # 1x FLIGHT time past every member's EndUT (a guess off EVA-16's: one construction change).
+  { cmd = "WarpToUT",   args = { ut = "45", maxRate = "1" },                 expect = "OK", budget = 200 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "eva20-spawned-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-c-${c2.rec2}-${c2.rec2spawned}-${c2.rec2spawnedPid}-end" }, expect = "OK" },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+D18 = ["background-event-claims"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  # ACT 1
+  "evaexit complete kerbal=Bill Kerman ",
+  "evagroundscience step complete kerbal=Bill Kerman anchor=rover fuel 0 ",
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # ACT 2, the seam: the rover is a 16-part Debris vessel, Bill holds the battery, and one
+  # armed frame runs stock's drop and pick-up.
+  "evagroundscience swap start kerbal=Bill Kerman part=batteryBankMini slot=0 inventory=0:batteryBankMini target=solarPanels5 partPid=[0-9]+ vessel='rover fuel 0' vesselPid=1871615455 vesselType=Debris vesselParts=16 ",
+  "evagroundscience swap held part=batteryBankMini heldPid=[0-9]+ [^\\r\\n]*target=solarPanels5 targetAllowsSrfAttach=false",
+  "evagroundscience construction injection installed id=com\\.parsek\\.testseam\\.evaconstruction method=DropPartInput\\+PickupPartInput sites=GetKeyUp:1,IsPointerOverGameObject:1;GetKeyUp:1,IsCursorOverAnyPAWOrCargoPane:1,Hover:1,IsPointerOverGameObject:1 prefix=hoveredPart postfix=true",
+  "evagroundscience swap check n=[0-9]+ verdict=Ready attachPossible=false potentialParent=<none> placementValid=true blockers=0 ",
+  "evagroundscience swap press armed n=1 ",
+  "evagroundscience swap swapped part=solarPanels5 partPid=[0-9]+ heldPid=[0-9]+ vessel='rover fuel 0' vesselPid=1871615455 vesselAlive=false vesselPartsBefore=16 ",
+  "evagroundscience swap dropped part=batteryBankMini droppedVesselPid=[0-9]+ type=DroppedPart ",
+  "evagroundscience swap stowed part=solarPanels5 slot=[0-9]+ ",
+  "evagroundscience swap complete part=solarPanels5 partPid=[0-9]+ vessel='rover fuel 0' vesselPid=1871615455 vesselPartsBefore=16 dropped=batteryBankMini droppedVesselPid=[0-9]+ ",
+  # THE FIX (#3082), in stock's order: the scope opens around PickupPart on the hovered
+  # panel, the whole rover's death reads Disassembled, and it joins Bill's tree with the
+  # pick-up of THAT panel and ends Disassembled.
+  "evagroundscience swap start [^\\r\\n]*target=solarPanels5 partPid=([0-9]+) [\\s\\S]*Pick-up scope opened: part='solarPanels5' partPid=\\1 vesselPid=1871615455",
+  "Pick-up scope opened: part='solarPanels5' partPid=[0-9]+ vesselPid=1871615455[\\s\\S]*Pick-up death classified: pid=1871615455 vessel='rover fuel 0' parts=16 pickedIndex=[0-9]+ panelOpen=True crew=0 -> Disassembled[\\s\\S]*Pick-up scope closed: part='solarPanels5' partPid=[0-9]+ vesselPid=1871615455",
+  "startrecording recordingId=([0-9a-f]+) already=false[\\s\\S]*Foreign inventory transfer: vessel joined the tree vesselPid=1871615455 name='rover fuel 0' rec=[0-9a-f]+ parentRec=\\1 bp=[0-9a-f]+ ut=[0-9.]+ event=PartRemoved details='construction part=solarPanels5 action=pickup pid=[0-9]+' snapshot=True",
+  "evagroundscience swap start [^\\r\\n]*target=solarPanels5 partPid=([0-9]+) [\\s\\S]*Foreign inventory transfer: vessel joined the tree vesselPid=1871615455 [^\\r\\n]*details='construction part=solarPanels5 action=pickup pid=\\1'",
+  "Foreign inventory transfer: vessel joined the tree vesselPid=1871615455 name='rover fuel 0' rec=([0-9a-f]+) [\\s\\S]*Recording terminal: kind=Disassembled reason=foreign-part-picked-up vessel='rover fuel 0' pid=1871615455 parts=16 rec=\\1 ut=[0-9.]+",
+  # The dropped battery: stock's own drop builds a DroppedPart vessel, and it becomes Bill's
+  # GroundPartPlaced member, tied to Bill's recording and the dropped vessel's pid.
+  "startrecording recordingId=([0-9a-f]+) already=false[\\s\\S]*Ground part placement detected: part='batteryBankMini' vesselPid=([0-9]+) kerbalRec=\\1 ut=[0-9.]+ source=construction-drop;[\\s\\S]*evagroundscience swap complete [^\\r\\n]*droppedVesselPid=\\2 ",
+  # Commit: three recordings.
+  "MISSIONMARK label=eva20-commit-count-3 ",
+  "committree committed=true",
+  # ACT 3: the rewind holds the real rover back and flight draws its hold ghost.
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "Rewind-to-Launch initiated to UT [\\s\\S]*\\[RewindHold\\] Rewind held vessel for its committed future: pid=1871615455 name='rover fuel 0' ",
+  "invokerewindtolaunch complete [\\s\\S]*Claimed vessel hold ghost shown: pid=1871615455 name='rover fuel 0' ",
+  # The rover member reads not spawned before and after its end (a Disassembled ending has
+  # no vessel to spawn); the dropped battery's member spawns at its end.
+  "Foreign inventory transfer: vessel joined the tree vesselPid=1871615455 name='rover fuel 0' rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva20-spawned-[^\\r\\n]*-\\1-false-",
+  "Ground part placement detected: part='batteryBankMini' [\\s\\S]*Ground part placed: tree member created part='batteryBankMini' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva20-spawned-[^\\r\\n]*-\\1-true-[1-9][0-9]*-",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evagroundscience construction injection refused",
+  "evagroundscience swap pose threw",
+  # The defect #3082 fixed: the pick-up read as a destruction, or not adopted at all.
+  "Pick-up death classified: pid=1871615455 [^\\r\\n]*-> Destroyed",
+  "Pick-up scope not opened",
+  "Foreign construction pick-up not recorded",
+  "Background vessel destroyed: pid=1871615455",
+  "Applied terminal destruction to recording",
+  # No explosion anywhere for the rover, and the rover never comes back as a vessel.
+  "Stock FXMonger\\.Explode for ghost #[0-9]+ \"rover fuel 0\"",
+  "Chain tip spawn: pid=1871615455 ",
+  "Claimed vessel hold ghost not drawn",
+  "Ground part placement not recorded",
+  "Ground part placement dropped",
+  "lost its member recording",
+  "invokerewindtolaunch refused",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -28,17 +28,12 @@ namespace Parsek.TestCommands
     }
 
     /// <summary>Which popup an <c>op=picker</c> call opens, and therefore which production
-    /// opener it calls.</summary>
+    /// opener it calls. One today: the Recordings tab's folder picker went with the manual
+    /// folders (owner ruling 2026-12-09).</summary>
     internal enum UiPickerMode
     {
-        /// <summary><c>GroupPickerUI.OpenForGroup</c>, titled "Set Parent Group".</summary>
-        SetParent = 0,
-
-        /// <summary><c>GroupPickerUI.OpenForRecording</c>, titled "Manage Groups".</summary>
-        Manage = 1,
-
         /// <summary><c>LogisticsWindowUI</c>'s round-trip link picker.</summary>
-        Link = 2,
+        Link = 0,
     }
 
     /// <summary>
@@ -155,12 +150,6 @@ namespace Parsek.TestCommands
             return false;
         }
 
-        /// <summary>The <c>recording=</c> convenience value: the first committed recording.
-        /// A census cannot name a recording id that is save-specific, and the Manage Groups
-        /// popup looks the same over any row, so "the first one" is the honest
-        /// selector.</summary>
-        internal const string RecordingFirstToken = "first";
-
         // ----- expand: key vocabulary -----
 
         internal const string ExpandAllToken = "all";
@@ -267,8 +256,9 @@ namespace Parsek.TestCommands
         /// </summary>
         internal const string ExpandStateWithBulkKeyReason = "expand-state-with-bulk-key";
 
-        /// <summary><c>op=target</c> against a window with no targeted opener. Only
-        /// <c>structure</c> has one today.</summary>
+        /// <summary><c>op=target</c> against a window with no targeted opener. The ones
+        /// that have one: <c>structure</c>, <c>routehistory</c>, <c>profile</c> and
+        /// <c>routetrim</c>.</summary>
         internal const string TargetUnsupportedWindowReason = "target-unsupported-window";
 
         /// <summary>No <c>mission=</c>.</summary>
@@ -284,6 +274,20 @@ namespace Parsek.TestCommands
         /// <summary>The named mission does not exist. The message lists what
         /// does.</summary>
         internal const string TargetNotFoundReason = "target-not-found";
+
+        /// <summary><c>op=target window=routetrim</c> with both <c>route=</c> and
+        /// <c>mission=</c>: the trim form and the create form are different targets.</summary>
+        internal const string TargetRouteAndMissionReason = "target-route-and-mission";
+
+        /// <summary><c>op=target window=routetrim mission=</c> named a mission that is not a
+        /// route candidate the Logistics window is drawing (open it first: the candidate
+        /// list is read off its cache, as the raise resolver reads it).</summary>
+        internal const string TargetNotACandidateReason = "target-not-a-candidate";
+
+        /// <summary>The Route Trim window refused to open on the target; the message
+        /// carries the window's own refusal token (a route that is not Paused, a run under
+        /// way, a dormant route, its mission gone, no sections).</summary>
+        internal const string TargetOpenRefusedReason = "target-open-refused";
 
         // ----- run: reject reasons -----
         //
@@ -427,15 +431,39 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Parses <c>op=target</c>'s selector, which is per-window: the Mission
-        /// Log (<c>structure</c>) takes <c>mission=</c> (a <c>route=</c> there is refused:
+        /// Log (<c>structure</c>) and the Mission Profile (<c>profile</c>) take
+        /// <c>mission=</c> (a <c>route=</c> there is refused:
         /// a route's history is its own window), the Route History (<c>routehistory</c>)
-        /// takes <c>route=</c>.</summary>
+        /// takes <c>route=</c>, and the Route Trim window (<c>routetrim</c>) takes exactly
+        /// one of the two: <c>route=</c> for the trim form, <c>mission=</c> for a drawn
+        /// candidate's create form.</summary>
         internal static bool TryParseTarget(string window, string rawMission, string rawRoute,
                                             out UiTargetKind kind, out string value,
                                             out string rejectReason)
         {
             kind = UiTargetKind.Mission;
             value = null;
+            if (window == TestCommandUiAction.RouteTrimWindow)
+            {
+                // The Route Trim window takes either selector: route= opens a stored route's
+                // trim form, mission= a drawn candidate's create form. Exactly one.
+                bool hasRoute = !string.IsNullOrEmpty(rawRoute);
+                bool hasMission = !string.IsNullOrEmpty(rawMission);
+                if (hasRoute && hasMission)
+                {
+                    rejectReason = TargetRouteAndMissionReason;
+                    return false;
+                }
+                if (!hasRoute && !hasMission)
+                {
+                    rejectReason = TargetArgMissingReason;
+                    return false;
+                }
+                kind = hasRoute ? UiTargetKind.Route : UiTargetKind.Mission;
+                value = hasRoute ? rawRoute : rawMission;
+                rejectReason = null;
+                return true;
+            }
             if (window == TestCommandUiAction.RouteHistoryWindow)
             {
                 kind = UiTargetKind.Route;
@@ -448,7 +476,8 @@ namespace Parsek.TestCommands
                 rejectReason = null;
                 return true;
             }
-            if (window != TestCommandUiAction.StructureWindow)
+            if (window != TestCommandUiAction.StructureWindow
+                && window != TestCommandUiAction.ProfileWindow)
             {
                 rejectReason = TargetUnsupportedWindowReason;
                 return false;
@@ -473,38 +502,23 @@ namespace Parsek.TestCommands
             kind == UiTargetKind.Route ? "route" : "mission";
 
         /// <summary>
-        /// Parses <c>op=picker</c>'s selector, which is per-window: the Missions window
-        /// takes <c>group=</c> (Set Parent Group) or <c>recording=</c> (Manage Groups), and
-        /// the Logistics window takes <c>route=</c> (the round-trip link picker).
+        /// Parses <c>op=picker</c>'s selector: only the Logistics window has a row-armed
+        /// popup, and it takes <c>route=</c> (the round-trip link picker). A <c>group=</c>
+        /// or <c>recording=</c> there is a conflict; every other window, the Missions
+        /// window included (its folder picker went with the manual folders), is
+        /// unsupported.
         /// </summary>
         internal static bool TryParsePicker(string window, string rawGroup,
                                             string rawRecording, string rawRoute,
                                             out UiPickerMode mode, out string value,
                                             out string rejectReason)
         {
-            mode = UiPickerMode.SetParent;
+            mode = UiPickerMode.Link;
             value = null;
             bool hasGroup = !string.IsNullOrEmpty(rawGroup);
             bool hasRecording = !string.IsNullOrEmpty(rawRecording);
             bool hasRoute = !string.IsNullOrEmpty(rawRoute);
 
-            if (window == TestCommandUiAction.MissionsWindow)
-            {
-                if (hasRoute || (hasGroup && hasRecording))
-                {
-                    rejectReason = PickerArgConflictReason;
-                    return false;
-                }
-                if (!hasGroup && !hasRecording)
-                {
-                    rejectReason = PickerArgMissingReason;
-                    return false;
-                }
-                mode = hasGroup ? UiPickerMode.SetParent : UiPickerMode.Manage;
-                value = hasGroup ? rawGroup : rawRecording;
-                rejectReason = null;
-                return true;
-            }
             if (window == TestCommandUiAction.LogisticsWindow)
             {
                 if (hasGroup || hasRecording)
@@ -528,18 +542,12 @@ namespace Parsek.TestCommands
 
         /// <summary>The windows with a row-armed popup, comma-joined for the reject
         /// message.</summary>
-        internal static string PickerWindowNames =>
-            TestCommandUiAction.MissionsWindow + "," + TestCommandUiAction.LogisticsWindow;
+        internal static string PickerWindowNames => TestCommandUiAction.LogisticsWindow;
 
         /// <summary>The wire token for a picker mode.</summary>
         internal static string PickerModeToken(UiPickerMode mode)
         {
-            switch (mode)
-            {
-                case UiPickerMode.SetParent: return "setparent";
-                case UiPickerMode.Manage: return "manage";
-                default: return "link";
-            }
+            return "link";
         }
 
         // ----- candidate lists for the reject messages -----

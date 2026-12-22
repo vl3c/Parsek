@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Text;
 using UnityEngine;
 
@@ -135,15 +136,8 @@ namespace Parsek
         /// </summary>
         internal static void ClearSpawnState(Recording rec)
         {
-            rec.VesselSpawned = false;
+            rec.ClearTransientSpawnState();
             rec.VesselDestroyed = false;
-            rec.SpawnAttempts = 0;
-            rec.SpawnDeathCount = 0;
-            rec.SpawnedVesselPersistentId = 0;
-            rec.CollisionBlockCount = 0;
-            rec.SpawnAbandoned = false;
-            rec.WalkbackExhausted = false;
-            rec.DuplicateBlockerRecovered = false;
             TerminalOrbitSpawnSafety.Clear(rec);
         }
 
@@ -238,14 +232,63 @@ namespace Parsek
         /// </summary>
         internal static bool CanRewind(Recording rec, out string reason, bool isRecording)
         {
+            return CanRewind(rec, out reason, isRecording, allowBeforeReinstall: false);
+        }
+
+        /// <summary>
+        /// <see cref="CanRewind(Recording, out string, bool)"/>; <paramref name="allowBeforeReinstall"/>
+        /// is true only for a Mission Rewatch, a visit that puts the save back afterwards, so it
+        /// may show a launch from before a reinstall (owner ruling 7, 2026-12-18).
+        /// </summary>
+        internal static bool CanRewind(Recording rec, out string reason, bool isRecording, bool allowBeforeReinstall)
+        {
             string resolvedSave = RecordingStore.GetRewindSaveFileName(rec);
-            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording))
+            // Read only when no save resolves: the table calls this per frame for rows that have one.
+            bool flewBeforeRecording = string.IsNullOrEmpty(resolvedSave)
+                && LineStartedWithoutLaunch(rec, RecordingStore.CommittedTrees);
+            bool beforeReinstall = !allowBeforeReinstall && !string.IsNullOrEmpty(resolvedSave)
+                && IsLaunchRewindBeforeReinstall(rec);
+            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, flewBeforeRecording, beforeReinstall))
                 return false;
 
-            string savePath = RecordingPaths.ResolveSaveScopedPath(
-                RecordingPaths.BuildRewindSaveRelativePath(resolvedSave));
-            bool saveExists = !string.IsNullOrEmpty(savePath) && File.Exists(savePath);
-            return CanRewindWithResolvedSaveState(resolvedSave, saveExists, out reason, isRecording);
+            // The stored save is <name>.sfs.gz or, written before compression or by the plain
+            // fallback, <name>.sfs.
+            bool saveExists = RecordingPaths.ResolveRewindSavePath(resolvedSave) != null;
+            return CanRewindWithResolvedSaveState(resolvedSave, saveExists, out reason, isRecording, beforeReinstall);
+        }
+
+        /// <summary>
+        /// <see cref="UninstallGapTakeover.IsBeforeReinstall"/> against the loaded save's latest
+        /// reinstall (<see cref="Ledger.LatestReinstallUT"/>). Logs the refusal rate-limited per
+        /// <paramref name="what"/>, because the UI gates read it every frame. Every way back in
+        /// time (Rewind to Launch, Re-Fly, its Retry, the career start) asks this.
+        /// </summary>
+        internal static bool IsBeforeLatestReinstall(double targetUT, string what)
+        {
+            double latest = Ledger.LatestReinstallUT;
+            bool before = UninstallGapTakeover.IsBeforeReinstall(targetUT, latest);
+            if (before)
+                ParsekLog.InfoRateLimited(UninstallGapTakeover.Tag, "before-reinstall|" + (what ?? "(none)"),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "refused going back to ut={0} ({1}): before the latest reinstall at ut={2}",
+                        targetUT.ToString("R", CultureInfo.InvariantCulture), what ?? "(none)",
+                        latest.ToString("R", CultureInfo.InvariantCulture)));
+            return before;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="rec"/>'s launch save (its rewind owner's, dated at the owner's
+        /// start) lies before the save's latest reinstall: going back there is refused like going
+        /// back to before a first install (owner ruling 7, 2026-12-18;
+        /// <see cref="UninstallGapTakeover.BeforeReinstallReason"/>). False with no gap.
+        /// </summary>
+        internal static bool IsLaunchRewindBeforeReinstall(Recording rec)
+        {
+            Recording owner = RecordingStore.GetRewindRecording(rec);
+            if (owner == null)
+                return false;
+            return IsBeforeLatestReinstall(owner.StartUT,
+                "rewind-to-launch rec=" + (owner.RecordingId ?? "(none)"));
         }
 
         /// <summary>
@@ -253,9 +296,10 @@ namespace Parsek
         /// existence have already been computed by the caller.
         /// </summary>
         internal static bool CanRewindWithResolvedSaveState(
-            string resolvedSave, bool saveExists, out string reason, bool isRecording)
+            string resolvedSave, bool saveExists, out string reason, bool isRecording,
+            bool beforeReinstall = false)
         {
-            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording))
+            if (!CanRewindPreFileCheck(resolvedSave, out reason, isRecording, false, beforeReinstall))
                 return false;
 
             if (!saveExists)
@@ -270,8 +314,97 @@ namespace Parsek
             return true;
         }
 
-        internal static bool CanRewindPreFileCheck(string resolvedSave, out string reason, bool isRecording)
+        /// <summary>The refusal when no rewind save resolves for a recording.</summary>
+        internal const string NoRewindSaveReason = "No rewind save available";
+
+        /// <summary>
+        /// The refusal when no rewind save resolves because the vessel's recorded line began
+        /// in flight, not at a launch: the vessel was already flying (or landed somewhere)
+        /// when Parsek started recording it, typically a vessel from before Parsek was
+        /// installed, first recorded on a Tracking Station Fly or a map switch. Its start is
+        /// recorded with no rewind save by design (owner ruling 2026-12-18).
+        /// </summary>
+        internal const string FlewBeforeRecordingReason =
+            "This ship was already flying before Parsek recorded it, so there is no launch to go back to";
+
+        /// <summary>
+        /// The recording that starts <paramref name="rec"/>'s recorded line: its tree's root
+        /// when the tree is found among <paramref name="trees"/>, else the recording itself.
+        /// Pure.
+        /// </summary>
+        internal static Recording ResolveLineStartRecording(Recording rec, IList<RecordingTree> trees)
         {
+            if (rec == null) return null;
+            if (string.IsNullOrEmpty(rec.TreeId) || trees == null) return rec;
+            for (int i = 0; i < trees.Count; i++)
+            {
+                RecordingTree tree = trees[i];
+                if (tree == null || !string.Equals(tree.Id, rec.TreeId, StringComparison.Ordinal))
+                    continue;
+                Recording root;
+                if (!string.IsNullOrEmpty(tree.RootRecordingId)
+                    && tree.Recordings != null
+                    && tree.Recordings.TryGetValue(tree.RootRecordingId, out root)
+                    && root != null)
+                    return root;
+                break;
+            }
+            return rec;
+        }
+
+        /// <summary>
+        /// Whether a recording's start shows no launch: no launch site was captured, and the
+        /// start situation is known and is not Prelaunch. A launch start always carries its
+        /// site (<c>FlightRecorder.ShouldCaptureLaunchSite</c>), so a launch whose save was lost
+        /// or pruned keeps the plain "no rewind save" wording. An unknown situation (a recording
+        /// written before start locations were captured) and an EVA start are not claimed.
+        /// Pure.
+        /// </summary>
+        internal static bool IsStartWithoutLaunch(Recording start)
+        {
+            if (start == null) return false;
+            if (!string.IsNullOrEmpty(start.LaunchSiteName)) return false;
+            if (string.IsNullOrEmpty(start.StartSituation)) return false;
+            if (string.Equals(start.StartSituation, "Prelaunch", StringComparison.Ordinal)) return false;
+            if (string.Equals(start.StartSituation, "EVA", StringComparison.Ordinal)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="rec"/>'s recorded line began without a launch (see
+        /// <see cref="IsStartWithoutLaunch"/> on <see cref="ResolveLineStartRecording"/>), so
+        /// a missing rewind save is explained by <see cref="FlewBeforeRecordingReason"/>.
+        /// Logs the decision rate-limited per line start, since UI gates read it every frame.
+        /// </summary>
+        internal static bool LineStartedWithoutLaunch(Recording rec, IList<RecordingTree> trees)
+        {
+            Recording start = ResolveLineStartRecording(rec, trees);
+            bool result = IsStartWithoutLaunch(start);
+            if (start != null)
+            {
+                ParsekLog.VerboseRateLimited("Rewind",
+                    "no-launch-save-" + (start.RecordingId ?? "<none>"),
+                    () => string.Format(CultureInfo.InvariantCulture,
+                        "No rewind save for rec={0} lineStart={1} vessel=\"{2}\" startSituation={3} launchSite={4}: {5}",
+                        rec.RecordingId ?? "<none>",
+                        start.RecordingId ?? "<none>",
+                        start.VesselName ?? "",
+                        start.StartSituation ?? "(null)",
+                        start.LaunchSiteName ?? "(null)",
+                        result ? "line began in flight, no launch to rewind to" : "launch line, save missing"));
+            }
+            return result;
+        }
+
+        internal static bool CanRewindPreFileCheck(string resolvedSave, out string reason, bool isRecording,
+            bool flewBeforeRecording = false, bool beforeReinstall = false)
+        {
+            if (CameraDroneIdentity.Exists)
+            {
+                reason = CameraDroneIdentity.BlockedHoverText;
+                return false;
+            }
+
             if (RewindContext.IsRewinding)
             {
                 reason = "Rewind already in progress";
@@ -281,8 +414,16 @@ namespace Parsek
 
             if (string.IsNullOrEmpty(resolvedSave))
             {
-                reason = "No rewind save available";
+                reason = flewBeforeRecording ? FlewBeforeRecordingReason : NoRewindSaveReason;
                 // Per-frame logging removed (was 3.7% of all log output); reason returned to caller
+                return false;
+            }
+
+            // A launch save dated before the latest reinstall: going back there is refused for
+            // good (owner ruling 7), so it comes before the reasons the player can clear.
+            if (beforeReinstall)
+            {
+                reason = UninstallGapTakeover.BeforeReinstallReason;
                 return false;
             }
 
@@ -339,6 +480,12 @@ namespace Parsek
 
         internal static bool CanFastForwardPreRuntime(Recording rec, out string reason, bool isRecording)
         {
+            if (CameraDroneIdentity.Exists)
+            {
+                reason = CameraDroneIdentity.BlockedHoverText;
+                return false;
+            }
+
             if (RewindContext.IsRewinding)
             {
                 reason = "Rewind already in progress";
@@ -418,6 +565,36 @@ namespace Parsek
         /// </summary>
         internal static bool InitiateRewind(Recording rec)
         {
+            return InitiateRewind(rec, out _);
+        }
+
+        /// <summary>
+        /// <see cref="InitiateRewind(Recording)"/>, also telling the caller whether a failure
+        /// already posted the damaged-save screen message (<see cref="RewindSaveDamagedMessage"/>),
+        /// so a caller with its own failure message shows one message per click (ruling R9).
+        /// </summary>
+        internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced)
+        {
+            return InitiateRewind(rec, out damagedSaveAnnounced, allowBeforeReinstall: false);
+        }
+
+        /// <summary>
+        /// <see cref="InitiateRewind(Recording, out bool)"/>; <paramref name="allowBeforeReinstall"/>
+        /// is true only for a Mission Rewatch (a visit that puts the save back afterwards). Any
+        /// other rewind to a launch save dated before the latest reinstall is refused here too,
+        /// whatever gate the caller read (owner ruling 7).
+        /// </summary>
+        internal static bool InitiateRewind(Recording rec, out bool damagedSaveAnnounced, bool allowBeforeReinstall)
+        {
+            damagedSaveAnnounced = false;
+            if (!allowBeforeReinstall && rec != null && IsLaunchRewindBeforeReinstall(rec))
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("Rewind",
+                        $"InitiateRewind refused for '{rec.VesselName}' (id={rec.RecordingId}): " +
+                        "its launch save is dated before the latest reinstall");
+                return false;
+            }
             // Resolve the rewind save owner — may be the tree root for branch recordings.
             // All save-related fields (filename, resources, UT) come from the owner,
             // since the quicksave was captured at the owner's launch.
@@ -468,7 +645,8 @@ namespace Parsek
                 owner.RewindSaveFileName,
                 preProcessOwner: owner,
                 supersedeAuditOwner: owner,
-                messageLabel: "Rewind");
+                messageLabel: "Rewind",
+                damagedSaveAnnounced: out damagedSaveAnnounced);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Rewind");
             return loaded;
@@ -554,12 +732,16 @@ namespace Parsek
         /// relation exists).</param>
         /// <param name="messageLabel">Message-text prefix for the adjusted-UT / failure logs
         /// ("Rewind" vs "Warp-to-game-start"); the subsystem tag stays "Rewind" either way.</param>
+        /// <param name="damagedSaveAnnounced">True only when the load failed on a damaged
+        /// compressed save and <see cref="RewindSaveDamagedMessage"/> was posted.</param>
         private static bool ExecuteRewindSaveLoad(
             string saveFileName,
             Recording preProcessOwner,
             Recording supersedeAuditOwner,
-            string messageLabel)
+            string messageLabel,
+            out bool damagedSaveAnnounced)
         {
+            damagedSaveAnnounced = false;
             string tempCopyName = null;
             double rewindSaveOwnUT = double.NaN;
             // The OnLoad this load leads to does NOT read the rewind save's scenario node:
@@ -569,15 +751,23 @@ namespace Parsek
             RewindCarry.CaptureRewindPointsForRewind(ParsekScenario.Instance, messageLabel);
             try
             {
-                string savesDir = BuildRewindSavesDir(KSPUtil.ApplicationRootPath, HighLogic.SaveFolder);
+                string savesDir = ResolveRewindSavesDir();
 
-                string sourcePath = Path.Combine(savesDir,
-                    RecordingPaths.BuildRewindSaveRelativePath(saveFileName));
+                // The stored save is <name>.sfs.gz (compressed) or <name>.sfs; a missing one
+                // falls back to the plain path, whose copy then throws as it always did.
+                string sourcePath = RecordingPaths.ResolveRewindSavePath(saveFileName)
+                    ?? Path.Combine(savesDir, RecordingPaths.BuildRewindSaveRelativePath(saveFileName));
                 tempCopyName = saveFileName;
                 string tempPath = BuildRewindTempSavePath(savesDir, tempCopyName);
 
-                // Copy from Parsek/Saves/ to the root saves dir so LoadGame can find it.
-                File.Copy(sourcePath, tempPath, true);
+                // Expand (or copy) from Parsek/Saves/ to the root saves dir so LoadGame can find
+                // it. A damaged compressed save throws RewindFileDamagedException before the
+                // temp is written.
+                RewindFileStats expanded = RewindFileContainer.ExpandTo(sourcePath, tempPath);
+                if (expanded.Compressed && !RecordingStore.SuppressLogging)
+                    ParsekLog.Info("Rewind",
+                        $"Rewind save expanded: name={saveFileName} stored={expanded.StoredBytes.ToString(CultureInfo.InvariantCulture)} " +
+                        $"raw={expanded.RawBytes.ToString(CultureInfo.InvariantCulture)} crc=ok");
 
                 if (preProcessOwner != null)
                 {
@@ -595,6 +785,8 @@ namespace Parsek
                     // committed history the rewind keeps (an earlier tree's spawned vessel)
                     // stays in the save and therefore in the quicksave whitelist.
                     RewindContext.SetHistoricalSpawnKeepRecordingIds(null);
+                    RewindContext.SetRewindMaterializeRecordingIds(null);
+                    RewindContext.SetRewindSaveInventory(null);
                     rewindSaveOwnUT = PreProcessRewindSave(
                         tempPath, ownerStrip, RewindSpawnScope.ResolveRewindStripSpawnedPids,
                         RecordingStore.RewindToLaunchLeadTimeSeconds, RewindSpawnScope.ResolveRewindClaimedVesselPids);
@@ -603,6 +795,10 @@ namespace Parsek
                 // Parsek's time travel keeps the current difficulty settings (owner ruling Q1):
                 // captured before the load, installed before the game is written or started.
                 ConfigNode liveParameters = DifficultySettingsCarry.CaptureLive(messageLabel);
+                // The pre-rewind world's ground-science clusters and crew, for the restored
+                // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
+                PreRewindWorldCapture.CaptureLive(messageLabel, ReadPreRewindSpawnLineage,
+                    GhostMapPresence.IsGhostOrDroneVessel, ReadPreRewindParsekSpawnPids());
                 Game game = GamePersistence.LoadGame(tempCopyName, HighLogic.SaveFolder, true, false);
 
                 // Delete the temp copy (file already parsed into Game object)
@@ -610,6 +806,7 @@ namespace Parsek
 
                 if (game == null)
                 {
+                    PreRewindWorldCapture.Drop("rewind load failed");
                     ResetRewindFlags();
                     if (!RecordingStore.SuppressLogging)
                         ParsekLog.Error("Rewind",
@@ -674,8 +871,30 @@ namespace Parsek
                         $"{messageLabel}: loading save '{saveFileName}' into SpaceCenter");
                 return true;
             }
+            catch (RewindFileDamagedException damaged)
+            {
+                // Only a compressed save raises this, before any temp file is written. One
+                // message per click: this method runs once per click and nothing retries it.
+                // No load follows: a capture held now would reach the next restored-world load.
+                PreRewindWorldCapture.Drop("rewind save damaged");
+                ResetRewindFlags();
+
+                DeleteTemporaryRewindSaveCopy(tempCopyName);
+
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Error("Rewind",
+                        $"Rewind save damaged: name={saveFileName} reason={damaged.Reason}. {messageLabel} not started; " +
+                        $"the file is kept. Flags reset: IsRewinding={RewindContext.IsRewinding}");
+                ParsekLog.ScreenMessage(RewindSaveDamagedMessage, 5f);
+                damagedSaveAnnounced = true;
+                return false;
+            }
             catch (Exception ex)
             {
+                // The capture taken before LoadGame belongs to a load that will not happen; left
+                // held, a later Discard Re-fly would add its vessels to it and keep these stale
+                // clusters and crew (PreRewindWorldCapture.InstallVessels keeps an unconsumed one).
+                PreRewindWorldCapture.Drop("rewind load threw");
                 ResetRewindFlags();
 
                 DeleteTemporaryRewindSaveCopy(tempCopyName);
@@ -721,6 +940,15 @@ namespace Parsek
                 return false;
             }
 
+            // The career start lies before every reinstall (owner ruling 7).
+            if (IsBeforeLatestReinstall(0.0, "warp-to-game-start"))
+            {
+                if (!RecordingStore.SuppressLogging)
+                    ParsekLog.Warn("Rewind",
+                        "InitiateRewindToCareerStart refused: the career start lies before the latest reinstall");
+                return false;
+            }
+
             int supersedeCount = scenario?.RecordingSupersedes?.Count ?? 0;
             if (supersedeCount > 0)
             {
@@ -753,7 +981,8 @@ namespace Parsek
                 saveFileName,
                 preProcessOwner: null,
                 supersedeAuditOwner: null,
-                messageLabel: "Warp-to-game-start");
+                messageLabel: "Warp-to-game-start",
+                damagedSaveAnnounced: out _);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Warp-to-game-start");
             return loaded;
@@ -767,10 +996,29 @@ namespace Parsek
 
             try
             {
-                string savesDir = BuildRewindSavesDir(KSPUtil.ApplicationRootPath, HighLogic.SaveFolder);
-                DeleteFileIfPresent(BuildRewindTempSavePath(savesDir, tempCopyName));
+                DeleteFileIfPresent(BuildRewindTempSavePath(ResolveRewindSavesDir(), tempCopyName));
             }
             catch { }
+        }
+
+        /// <summary>
+        /// The on-screen message of a Rewind-to-Launch click whose compressed save is damaged
+        /// (design-recorder-format-step.md 8.5, ruling R9).
+        /// </summary>
+        internal const string RewindSaveDamagedMessage = "Cannot rewind: the saved game for this launch is damaged";
+
+        /// <summary>
+        /// The save folder LoadGame reads: the test save root when one is set
+        /// (<see cref="RecordingPaths.SaveRootOverrideForTesting"/>, null in the game), else
+        /// the install's <c>saves/&lt;folder&gt;</c>.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static string ResolveRewindSavesDir()
+        {
+            string overrideRoot = RecordingPaths.SaveRootOverrideForTesting;
+            if (!string.IsNullOrEmpty(overrideRoot))
+                return overrideRoot;
+            return BuildRewindSavesDir(KSPUtil.ApplicationRootPath, HighLogic.SaveFolder);
         }
 
         /// <summary>
@@ -876,12 +1124,17 @@ namespace Parsek
                 if (!RecordingStore.SuppressLogging)
                     ParsekLog.Warn("Rewind",
                         $"PreProcessRewindSave: no FLIGHTSTATE node in save '{sfsPath}'");
-                root.Save(sfsPath);
+                FileIOUtils.SaveConfigNodeInPlace(root, sfsPath, "Rewind");
                 return double.NaN;
             }
 
             double saveOwnUT;
             double adjustedUT = WindBackFlightStateUT(flightState, leadTime, out saveOwnUT);
+            SavedAtUTStamp.Restamp(SavedAtUTStamp.FindParsekScenarioNode(gameNode), adjustedUT, "rewind-wind-back");
+
+            // What the save holds before anything is stripped from it: the strip resolver keeps
+            // committed history only where the save really holds it, and brings back the rest.
+            RewindContext.SetRewindSaveInventory(RewindSpawnScope.RewindSaveInventory.Read(gameNode, flightState));
 
             // Remove vessels matching name OR persistentId
             HashSet<uint> vesselPids = resolveVesselPids != null
@@ -898,9 +1151,10 @@ namespace Parsek
                 ParsekLog.Info("Rewind",
                     $"Captured {survivingPids.Count} surviving vessel PID(s) from quicksave");
 
-            // The landing scene reloads persistent.sfs, so a vessel a committed future claims
-            // lands in its latest (post-claim) form; keep the rewind save's own copy of each
-            // claimed vessel for the ghost that stands in for it until the claim.
+            // Keep the rewind save's own (pre-claim) copy of each vessel a committed future
+            // claims for the ghost that stands in for it until the claim: the landing scene
+            // reloads persistent.sfs, which holds the latest (post-claim) form whenever the
+            // rewind game's own write there was refused or failed.
             if (resolveClaimedVesselPids != null)
             {
                 HashSet<uint> claimedPids = resolveClaimedVesselPids(adjustedUT);
@@ -911,7 +1165,7 @@ namespace Parsek
                         "vessel(s) a committed future claims");
             }
 
-            root.Save(sfsPath);
+            FileIOUtils.SaveConfigNodeInPlace(root, sfsPath, "Rewind");
             return saveOwnUT;
         }
 
@@ -932,6 +1186,15 @@ namespace Parsek
             {
                 saveOwnUT = ut;
                 double newUT = Math.Max(0, ut - leadTime);
+                // A launch save written after a reinstall never winds back to before it (owner
+                // ruling 7); an older save (a Mission Rewatch's) keeps the plain wind-back.
+                double clamped = UninstallGapTakeover.ClampWindBackToReinstall(
+                    newUT, ut, Ledger.LatestReinstallUT);
+                if (clamped != newUT && !RecordingStore.SuppressLogging)
+                    ParsekLog.Info("Rewind",
+                        $"UT wind-back held at the latest reinstall: {newUT.ToString("R", CultureInfo.InvariantCulture)} -> " +
+                        $"{clamped.ToString("R", CultureInfo.InvariantCulture)}");
+                newUT = clamped;
                 adjustedUT = newUT;
                 flightState.SetValue("UT", newUT.ToString("R", CultureInfo.InvariantCulture));
                 if (!RecordingStore.SuppressLogging)

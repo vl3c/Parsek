@@ -193,8 +193,9 @@ namespace Parsek.Tests
             Assert.Contains(
                 "GameEvents.onVesselRecoveryProcessingComplete.Add(OnVesselRecoveryProcessingComplete);",
                 source);
-            // Subscribed once, removed on both the re-subscribe path and OnDestroy.
-            Assert.Equal(2, CountOccurrences(source,
+            // Subscribed once, removed on the re-subscribe path, OnDestroy and the load-fault
+            // hold's release (ReleaseLoadEventSubscriptionsForHold).
+            Assert.Equal(3, CountOccurrences(source,
                 "GameEvents.onVesselRecoveryProcessingComplete.Remove(OnVesselRecoveryProcessingComplete);"));
         }
 

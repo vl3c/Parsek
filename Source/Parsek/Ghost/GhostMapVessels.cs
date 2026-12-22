@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -83,6 +84,29 @@ namespace Parsek
         {
             Pids.Remove(pid);
             foreignOwners.Remove(pid);
+        }
+
+        /// <summary>
+        /// Drops the log rate-limit and on-change keys that name a removed ghost map vessel's
+        /// pid. Every ghost ProtoVessel gets a fresh pid, so pid-keyed log state would grow by a
+        /// few keys per ghost created for the rest of the process (todo
+        /// LOG-RATE-KEYS-GROW-PER-REWIND-CYCLE).
+        /// </summary>
+        internal static int ForgetGhostPidLogKeys(uint ghostPid, string reason)
+        {
+            if (ghostPid == 0)
+                return 0;
+            return ForgetGhostPidLogKeys(new[] { ghostPid }, reason);
+        }
+
+        internal static int ForgetGhostPidLogKeys(ICollection<uint> ghostPids, string reason)
+        {
+            // Silent on purpose: this is bookkeeping of the log tables themselves, it runs on
+            // every ghost removal, and the removal line beside it already names the pid. The
+            // table sizes are observable through the MemoryProbe seam verb. The per-pid key
+            // caches of the per-frame log lines drop the same pids (not counted here).
+            LogKeyCache<uint>.ForgetAll(ghostPids);
+            return ParsekLog.ForgetKeysNamingNumbers(ghostPids);
         }
 
         /// <summary>
@@ -183,12 +207,15 @@ namespace Parsek
         /// renderer and restores its vessel type. On success <paramref name="load"/> carries
         /// the vessel and what the caller's creation line reports. On failure (a null
         /// <c>vesselRef</c> or an exception) the ProtoVessel is unregistered and removed, the
-        /// Error line is written here, and false is returned.
+        /// Error line is written here, and false is returned. The caller resolves
+        /// <paramref name="vtype"/>: the player's chosen type is an own-timeline decision this
+        /// class does not read, so a foreign lane passes the snapshot's type
+        /// (<see cref="ResolveVesselType(ConfigNode)"/>).
         /// </summary>
         internal static bool TryLoadGhostProtoVessel(
-            IPlaybackTrajectory traj,
             Orbit orbit,
             string vesselName,
+            VesselType vtype,
             GhostMapVesselOwner owner,
             string logContext,
             out GhostMapVesselLoad load)
@@ -198,10 +225,9 @@ namespace Parsek
             try
             {
                 ConfigNode vesselNode = BuildGhostProtoVesselNode(
-                    traj,
                     orbit,
                     vesselName,
-                    out VesselType vtype);
+                    vtype);
 
                 pv = new ProtoVessel(vesselNode, HighLogic.CurrentGame);
 
@@ -236,6 +262,13 @@ namespace Parsek
                 // booster-explosion, log line 18:44:50.128).
                 HardenGhostVesselPartPhysics(v, logContext);
                 NormalizeGhostOrbitDriverTargetIdentity(v, logContext);
+                // ProtoVessel.Load leaves Vessel.lastSituation at its default, so the first
+                // stock updateSituation would announce (none) -> ORBITING and pay the orbit
+                // milestone. Seed both from the orbit; GhostMapSituationPatch keeps them equal.
+                GhostMapSituationPolicy.SeedOnCreate(v, logContext);
+                // Stock loads an unloaded vessel only from Vessel.Update's own-ranges test
+                // (and MakeActive, refused for a ghost): a zero load range keeps it unloaded.
+                GhostMapLoadPolicy.ApplyNeverLoadRanges(v, logContext);
                 string driverState = "no-orbitDriver";
                 if (v.orbitDriver != null)
                 {
@@ -258,7 +291,7 @@ namespace Parsek
                 if (v.orbitRenderer != null)
                 {
                     v.orbitRenderer.drawMode = OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE;
-                    v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.ALL;
+                    v.orbitRenderer.drawIcons = GhostMapPresence.GhostConicDrawIcons;
                     if (!v.orbitRenderer.enabled)
                     {
                         rendererForceEnabled = true;
@@ -290,16 +323,15 @@ namespace Parsek
                 ParsekLog.Error(Tag,
                     string.Format(ic,
                         "BuildAndLoadGhostProtoVessel failed for {0}: {1}",
-                        logContext, ex.Message));
+                        logContext, ParsekLog.DescribeException(ex)));
                 return false;
             }
         }
 
         private static ConfigNode BuildGhostProtoVesselNode(
-            IPlaybackTrajectory traj,
             Orbit orbit,
             string vesselName,
-            out VesselType vtype)
+            VesselType vtype)
         {
             // Single antenna-free part: the ghost's CommNet node is GhostCommNetManager's, not this marker's.
             // Aero/thermal tolerances are hardened post-load in HardenGhostVesselPartPhysics:
@@ -312,8 +344,6 @@ namespace Parsek
             ConfigNode discovery = ProtoVessel.CreateDiscoveryNode(
                 DiscoveryLevels.Owned, UntrackedObjectClass.C,
                 double.PositiveInfinity, double.PositiveInfinity);
-
-            vtype = ResolveVesselType(traj.VesselSnapshot);
 
             ConfigNode vesselNode = ProtoVessel.CreateVesselNode(
                 vesselName, vtype, orbit, 0,
@@ -390,6 +420,9 @@ namespace Parsek
                 p.skinMaxTemp = double.PositiveInfinity;
                 p.crashTolerance = float.PositiveInfinity;
                 p.gTolerance = double.PositiveInfinity;
+                // FlightIntegrator._CheckPartPressure explodes a part whose static pressure
+                // exceeds maxPressure (deep in an ocean or a dense atmosphere).
+                p.maxPressure = double.PositiveInfinity;
                 p.breakingForce = float.PositiveInfinity;
                 p.breakingTorque = float.PositiveInfinity;
                 count++;
@@ -402,39 +435,76 @@ namespace Parsek
 
         /// <summary>
         /// Called when KSP loads a ghost map vessel's parts (<c>Vessel.Load</c> postfix):
-        /// hardens the now-real parts and disables every collider under them, so the
-        /// render-only marker can neither explode nor collide with a real vessel that
-        /// shares its position inside physics range.
+        /// hardens the now-real parts and disables every collider and every renderer under
+        /// them, so the marker can neither explode nor collide with a real vessel that shares
+        /// its position inside physics range, and its placeholder part is never drawn: the
+        /// ghost's visible mesh is the playback ghost, and a drawn marker showed as a stray
+        /// barometer beside it (far watch puts the camera drone, the active vessel, on the
+        /// ghost, so the marker loads; todo GHOST-MARKER-PART-DRAWN).
         /// </summary>
         internal static void MakeLoadedGhostVesselPhysicsInert(Vessel v, string logContext)
         {
             if (v == null) return;
             int parts = HardenGhostVesselPartPhysics(v, logContext);
-            int colliders = 0;
-            if (v.parts != null)
+            int colliders, renderers, cameraKept;
+            DisableOwnCollidersAndRenderers(v, out colliders, out renderers, out cameraKept);
+            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, renderers, logContext);
+        }
+
+        /// <summary>
+        /// Disables every enabled collider and renderer under the vessel's parts, except what hangs
+        /// under the flight camera: stock parents the camera to the vessel (or ghost) it looks at,
+        /// and mods parent helper renderers to the camera (Deferred's forward quad, without which
+        /// Scatterer paints the ocean over the whole screen; todo REWATCH-CLOSE-ZOOM-SCREEN-BREAKS).
+        /// <paramref name="cameraKept"/> counts the enabled ones left alone.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void DisableOwnCollidersAndRenderers(
+            Vessel v, out int colliders, out int renderers, out int cameraKept)
+        {
+            colliders = 0;
+            renderers = 0;
+            cameraKept = 0;
+            if (v == null || v.parts == null) return;
+            for (int i = 0; i < v.parts.Count; i++)
             {
-                for (int i = 0; i < v.parts.Count; i++)
+                Part p = v.parts[i];
+                if (p == null) continue;
+                Collider[] cs = p.GetComponentsInChildren<Collider>(true);
+                for (int c = 0; c < cs.Length; c++)
                 {
-                    Part p = v.parts[i];
-                    if (p == null) continue;
-                    Collider[] cs = p.GetComponentsInChildren<Collider>(true);
-                    for (int c = 0; c < cs.Length; c++)
-                    {
-                        if (cs[c] == null || !cs[c].enabled) continue;
-                        cs[c].enabled = false;
-                        colliders++;
-                    }
+                    if (cs[c] == null || !cs[c].enabled) continue;
+                    if (IsUnderFlightCamera(cs[c].transform)) { cameraKept++; continue; }
+                    cs[c].enabled = false;
+                    colliders++;
+                }
+                Renderer[] rs = p.GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < rs.Length; r++)
+                {
+                    if (rs[r] == null || !rs[r].enabled) continue;
+                    if (IsUnderFlightCamera(rs[r].transform)) { cameraKept++; continue; }
+                    rs[r].enabled = false;
+                    renderers++;
                 }
             }
-            LogGhostVesselMadeInert(v.persistentId, v.vesselName, parts, colliders, logContext);
+        }
+
+        /// <summary>True for an object on the flight camera's own rig (its pivot and below).</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool IsUnderFlightCamera(Transform t)
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            if (t == null || cam == null) return false;
+            Transform pivot = cam.GetPivot();
+            return t.IsChildOf(pivot != null ? pivot : cam.transform);
         }
 
         internal static void LogGhostVesselMadeInert(
-            uint pid, string vesselName, int parts, int colliders, string logContext)
+            uint pid, string vesselName, int parts, int colliders, int renderers, string logContext)
         {
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "Ghost vessel made physics-inert on load: vessel='{0}' pid={1} parts={2} collidersDisabled={3} for {4}",
-                vesselName ?? "(null)", pid, parts, colliders, logContext));
+                "Ghost vessel made physics-inert on load: vessel='{0}' pid={1} parts={2} collidersDisabled={3} renderersDisabled={4} for {5}",
+                vesselName ?? "(null)", pid, parts, colliders, renderers, logContext));
         }
 
         internal static void NormalizeGhostOrbitDriverTargetIdentity(
@@ -535,6 +605,7 @@ namespace Parsek
         internal static void RemoveGhostProtoVessel(ProtoVessel pv, bool nullSafeFlightState)
         {
             Unregister(pv.persistentId);
+            ForgetGhostPidLogKeys(pv.persistentId, "proto-vessel-removed");
             if (nullSafeFlightState)
                 HighLogic.CurrentGame?.flightState?.protoVessels?.Remove(pv);
             else
@@ -592,10 +663,10 @@ namespace Parsek
         /// <paramref name="alt"/> on <paramref name="body"/>: the same one-part
         /// <c>sensorBarometer</c> marker as <see cref="TryLoadGhostProtoVessel"/>, registered
         /// under <paramref name="owner"/> before <c>ProtoVessel.Load</c>, hardened, with its
-        /// orbit driver identity normalized. It relies on the same guards as the orbit build:
-        /// <c>GhostVesselLoadPatch</c> refuses <c>GoOffRails</c>, so a landed marker inside
-        /// physics range stays packed, and <c>GhostVesselLoadedInertPatch</c> disables its
-        /// colliders when KSP loads its part. Invalid input is refused before anything is built
+        /// orbit driver identity normalized and its load ranges zeroed. It relies on the same guards
+        /// as the orbit build: <see cref="GhostMapLoadPolicy"/> keeps it unloaded inside physics
+        /// range, <c>GhostVesselLoadPatch</c> refuses <c>GoOffRails</c>, and
+        /// <c>GhostVesselLoadedInertPatch</c> disables its colliders if a load gets past both. Invalid input is refused before anything is built
         /// (one Warn line). On success <paramref name="load"/> carries the vessel and one Info
         /// line is written; on failure the ProtoVessel is unregistered and removed.
         /// </summary>
@@ -645,8 +716,7 @@ namespace Parsek
 
         // The live half of BuildLanded. Kept out of line so a headless caller of the refusal
         // path never JITs the game types it names (the Release JIT would inline it back).
-        [System.Runtime.CompilerServices.MethodImpl(
-            System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool BuildLandedCore(
             CelestialBody body,
             double lat,
@@ -712,6 +782,8 @@ namespace Parsek
                 Vessel v = pv.vesselRef;
                 HardenGhostVesselPartPhysics(v, context);
                 NormalizeGhostOrbitDriverTargetIdentity(v, context);
+                // Zero load ranges, as the orbit build: a ghost map vessel is never loaded.
+                GhostMapLoadPolicy.ApplyNeverLoadRanges(v, context);
 
                 // The vessel's own map icon only: a landed vessel has no orbit to draw, and
                 // apsis markers of the surface placeholder orbit would be meaningless.
@@ -754,7 +826,7 @@ namespace Parsek
                     RemoveGhostProtoVessel(pv, nullSafeFlightState: true);
                 ParsekLog.Error(Tag, string.Format(ic,
                     "BuildLanded failed for name='{0}' body={1} for {2}: {3}",
-                    vesselName, bodyLabel, context, ex.Message));
+                    vesselName, bodyLabel, context, ParsekLog.DescribeException(ex)));
                 return false;
             }
         }

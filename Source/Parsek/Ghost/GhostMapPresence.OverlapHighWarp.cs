@@ -304,7 +304,7 @@ namespace Parsek
             // The icon-drive propagate record belongs to the old cycle's phase; drop it so the probe
             // does not trust it for the re-seeded orbit (the same drop the state-vector reseed does).
             ghostIconDrivePropagation.Remove(pid);
-            ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds);
+            ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds, rec);
 
             overlapInstanceVessels.Remove((recIdx, fromCycle));
             overlapInstanceVessels[(recIdx, toCycle)] = vessel;

@@ -283,6 +283,33 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Mission]") && l.Contains("continuedEndsSkipped=1"));
         }
 
+        // catches: a Fly / Switch-To continuation drawing "End: Orbiting" where the player
+        // left the vessel and a "Launch" where they came back (P1 #2, 2026-11-29 Steam
+        // career). The vessel kept going: the gap is an on-rails coast, so only the
+        // continuation's own end is an End row and the mission has one Launch.
+        [Fact]
+        public void Mission_SwitchContinuation_IsOneContinuousFlight()
+        {
+            var flight = Rec("flight", 0, 500, vessel: "P1", terminal: TerminalState.Orbiting,
+                body: "Mun", launchSite: "LaunchPad");
+            var resumed = Rec("resumed", 1400, 1420, vessel: "P1", terminal: TerminalState.Orbiting,
+                body: "Mun");
+            var bp = BP("switch", BranchPointType.VesselSwitchContinuation,
+                new[] { "flight" }, new[] { "resumed" }, 1400);
+            flight.ChildBranchPointId = bp.Id;
+            resumed.ParentBranchPointId = bp.Id;
+            var steps = BuildMission(Tree(new[] { flight, resumed }, new[] { bp }));
+
+            var launches = steps.Where(x => x.Kind == StructureStepKind.Launch).ToList();
+            Assert.Single(launches);
+            Assert.Equal("flight", launches[0].RecordingId);
+            var ends = steps.Where(x => x.Kind == StructureStepKind.Terminal).ToList();
+            Assert.Single(ends);
+            Assert.Equal("resumed", ends[0].RecordingId);
+            Assert.Equal(1420, ends[0].UT);
+            Assert.Contains(logLines, l => l.Contains("[Mission]") && l.Contains("continuedEndsSkipped=1"));
+        }
+
         // --- Location formatter tests ---
 
         [Fact]

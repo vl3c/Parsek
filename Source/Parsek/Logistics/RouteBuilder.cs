@@ -58,6 +58,10 @@ namespace Parsek.Logistics
         /// defaults to <see cref="Guid.NewGuid()"/> and exists so tests can seed
         /// a deterministic id (e.g. to exercise duplicate-id rejection paths in
         /// <see cref="RouteStore.AddRoute"/>).
+        /// <paramref name="trim"/> names the loop start the analysis was made for
+        /// (plan-route-loop-start-choice.md 2.1); null builds whatever start the
+        /// analysis carries (Default for every untrimmed analysis), and a choice
+        /// that disagrees with the analysis rejects <c>trim-choice-mismatch</c>.
         /// </summary>
         internal static RouteBuildOutcome BuildRoute(
             RouteAnalysisResult analysis,
@@ -66,7 +70,8 @@ namespace Parsek.Logistics
             Game.Modes mode,
             Func<string> idFactory = null,
             RouteStatus initialStatus = RouteStatus.Active,
-            bool allowIntervalBelowTransit = false)
+            bool allowIntervalBelowTransit = false,
+            RouteTrimChoice trim = null)
         {
             if (analysis == null || !analysis.IsEligible)
             {
@@ -109,6 +114,30 @@ namespace Parsek.Logistics
             }
 
             var ic = CultureInfo.InvariantCulture;
+
+            if (trim != null && !TrimChoiceMatchesAnalysis(trim, analysis))
+            {
+                ParsekLog.Info(Tag,
+                    $"BuildRoute rejected: trim-choice-mismatch source={source.RecordingId ?? "<none>"} " +
+                    $"asked {RouteTrimChoice.Describe(trim)} analysis startKind={analysis.StartKind} " +
+                    $"startWindow={analysis.StartWindowId ?? "<none>"} " +
+                    $"endWindow={analysis.EndWindowId ?? "<none>"}");
+                return new RouteBuildOutcome { RejectReason = "trim-choice-mismatch" };
+            }
+            bool isStopStart = analysis.StartKind == RouteStartKind.Stop;
+            // A mining-site start (plan 2.4) begins at T, the first contributing
+            // harvest window's open, which lies inside a recording: the backing
+            // mission's span floor clips the carrier there.
+            bool isHarvestStart = analysis.StartKind == RouteStartKind.Harvest;
+            if (isHarvestStart && (committedTree == null || !analysis.IsHarvestOrigin
+                || analysis.FirstHarvestWindow == null || !(analysis.HarvestStartUT > 0.0)))
+            {
+                ParsekLog.Info(Tag,
+                    $"BuildRoute rejected: harvest-start-unresolvable source={source.RecordingId ?? "<none>"} " +
+                    $"tree={(committedTree != null ? committedTree.Id ?? "<none>" : "<null>")} " +
+                    $"harvestStartUT={analysis.HarvestStartUT.ToString("R", CultureInfo.InvariantCulture)}");
+                return new RouteBuildOutcome { RejectReason = "harvest-start-unresolvable" };
+            }
 
             // (CRE-4) Root-unresolvable reject. The route span is [root.StartUT ..
             // undockUT] and the loop clock's anchor / epoch is rootLaunchUT. When a
@@ -163,7 +192,7 @@ namespace Parsek.Logistics
             }
             double spanStartUT = isMidTreeOrigin
                 ? analysis.OriginConnectionWindow.UndockUT
-                : rootLaunchUT;
+                : isHarvestStart ? analysis.HarvestStartUT : rootLaunchUT;
 
             // M4a (plan D4): resolve the ordered per-stop collection. A1 fills
             // analysis.Stops ascending by DockUT (single entry on a single-window
@@ -304,8 +333,22 @@ namespace Parsek.Logistics
             // here instead of building a wrong-span route.
             if (isMidTreeOrigin)
             {
+                // The transport's leg out of the origin undock is drawn and the depot's
+                // own leg is cut, whichever vessel kept the docked recording's name. A
+                // stop start, and a Default start whose transport left as the peeled
+                // child, also drop what separated from the carrier before the start and
+                // the depot side of every undock before the last dock, read from the
+                // tree, so a stop the clamp dropped is cut too (plan 2.5). Every other
+                // Default start takes the plain rule. The auto-exclude re-derivation
+                // reads the same helper.
                 excludedIntervalKeys.UnionWith(
-                    RouteBackingMission.ComputeStartExcludedIntervalKeys(committedTree, spanStartUT));
+                    RouteBackingMission.ComputeOriginStartExcludedIntervalKeys(
+                        committedTree, spanStartUT, recordedDockUT, isStopStart,
+                        out string startUnresolved, out bool peeledTransport));
+                if (startUnresolved != null)
+                    return RejectStartTrimUnresolved(source, committedTree,
+                        isStopStart ? "stop" : "origin-peeled-transport", startUnresolved,
+                        excludedIntervalKeys.Count);
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -319,12 +362,46 @@ namespace Parsek.Logistics
                         $"expectedStart={spanStartUT.ToString("R", ic)} expectedEnd={recordedDockUT.ToString("R", ic)} " +
                         $"derivedStart={(spanResolved ? selectionStartUT.ToString("R", ic) : "<none>")} " +
                         $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
-                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
+                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
+                        $"peeledTransport={(peeledTransport ? "1" : "0")}");
                     return new RouteBuildOutcome { RejectReason = "origin-span-mismatch" };
                 }
             }
 
-            if (TryResolveRouteOrigin(analysis, source, originRec,
+            if (isHarvestStart)
+            {
+                excludedIntervalKeys.UnionWith(
+                    RouteBackingMission.ComputeHarvestStartExcludedIntervalKeys(
+                        committedTree, spanStartUT,
+                        new List<string> { (lastAnalysisStop.SourceRecording ?? source).RecordingId },
+                        recordedDockUT, out string harvestUnresolved));
+                // The span check below is one-sided on the start, so a set the trim
+                // cannot vouch for (no carrier, an undock whose depot side cannot be
+                // told apart) would build and draw a depot on top of the live one.
+                if (harvestUnresolved != null)
+                    return RejectStartTrimUnresolved(source, committedTree, "harvest", harvestUnresolved,
+                        excludedIntervalKeys.Count);
+                // The carrier interval that straddles T starts before it (the
+                // floor clips it), so the derived start may only be earlier.
+                bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
+                    committedTree, excludedIntervalKeys,
+                    out double selectionStartUT, out double selectionEndUT);
+                if (!spanResolved
+                    || selectionStartUT > spanStartUT + OriginSpanMatchToleranceSeconds
+                    || Math.Abs(selectionEndUT - recordedDockUT) > OriginSpanMatchToleranceSeconds)
+                {
+                    ParsekLog.Info(Tag,
+                        $"BuildRoute rejected: harvest-span-mismatch source={source.RecordingId ?? "<none>"} " +
+                        $"tree={committedTree.Id ?? "<none>"} " +
+                        $"expectedStart<={spanStartUT.ToString("R", ic)} expectedEnd={recordedDockUT.ToString("R", ic)} " +
+                        $"derivedStart={(spanResolved ? selectionStartUT.ToString("R", ic) : "<none>")} " +
+                        $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
+                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
+                    return new RouteBuildOutcome { RejectReason = "harvest-span-mismatch" };
+                }
+            }
+
+            if (TryResolveRouteOrigin(analysis, source, originRec, isStopStart || isHarvestStart,
                     out RouteEndpoint origin, out string originLabel,
                     out bool isKscOrigin, out bool isHarvestOrigin,
                     out bool isPickupOrigin) is { } originReject)
@@ -418,7 +495,7 @@ namespace Parsek.Logistics
                 ? inputs.Name
                 : RouteCreationFormatters.GenerateDefaultRouteName(analysis, committedTree);
 
-            BuildRouteCostManifests(analysis, isHarvestOrigin, isPickupOrigin, isKscOrigin, ic,
+            BuildRouteCostManifests(analysis, isHarvestOrigin, isPickupOrigin, isKscOrigin, isStopStart, ic,
                 out Dictionary<string, double> costManifest,
                 out List<InventoryPayloadItem> inventoryCostManifest);
 
@@ -517,6 +594,12 @@ namespace Parsek.Logistics
                 // launch-rooted routes (sparse in the codec). Anchors the
                 // M-MIS-9 start-side freeze prong.
                 RecordedOriginUndockUT = isMidTreeOrigin ? spanStartUT : -1.0,
+                StartKind = isStopStart ? RouteStartKind.Stop
+                    : isHarvestStart ? RouteStartKind.Harvest
+                    : RouteStartKind.Default,
+                SpanStartFloorUT = isHarvestStart ? spanStartUT : -1.0,
+                StartWindowId = isStopStart ? analysis.StartWindowId : null,
+                EndWindowId = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId,
                 LoopAnchorUT = loopAnchorUT,
                 LastObservedLoopCycleIndex = -1,
                 // M5 (D3): a fresh route starts with the residual-modulo anchor
@@ -530,8 +613,103 @@ namespace Parsek.Logistics
                 recordedDockUT, transitDuration, dispatchInterval, cadenceMultiplier,
                 recordingIds, excludedIntervalKeys, creationTreeRecordingIds, stops,
                 isMultiStop, mode, ic);
+            if (isStopStart)
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop start id={routeId} startKind=Stop " +
+                    $"startWindow={analysis.StartWindowId ?? "<none>"} " +
+                    $"spanStartUT={spanStartUT.ToString("R", ic)} " +
+                    $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
+                    $"cost=[{FormatCostManifest(costManifest, ic)}] " +
+                    $"costParts={inventoryCostManifest.Count.ToString(ic)}");
+            }
+            if (isHarvestStart)
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop start id={routeId} startKind=Harvest " +
+                    $"window={analysis.FirstHarvestWindow.WindowId ?? "<none>"} " +
+                    $"body={analysis.FirstHarvestWindow.BodyName ?? "<none>"} " +
+                    $"spanStartUT={spanStartUT.ToString("R", ic)} " +
+                    $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)} " +
+                    $"caps={(route.HarvestCaps?.Count ?? 0).ToString(ic)}");
+            }
+            if (!string.IsNullOrEmpty(route.EndWindowId))
+            {
+                ParsekLog.Info(Tag,
+                    $"Built route loop end id={routeId} endWindow={route.EndWindowId} " +
+                    $"spanEndUT={recordedDockUT.ToString("R", ic)} " +
+                    $"stops={stops.Count.ToString(ic)}");
+            }
+            // Measured only (plan-route-instant-docks.md step 1a): the docked stays inside
+            // the run, one line; nothing reads them.
+            LogDockedStays(routeId, analysis, committedTree, spanStartUT, recordedDockUT);
 
             return new RouteBuildOutcome { Route = route };
+        }
+
+        /// <summary>
+        /// The docked stays inside the run [<paramref name="spanStartUT"/>,
+        /// <paramref name="spanEndUT"/>] of a route built from <paramref name="analysis"/> on
+        /// <paramref name="tree"/> (<see cref="RouteDockedStays.Read"/> over the analysis' stops
+        /// and source path). Empty for a refused analysis. Pure.
+        /// </summary>
+        internal static List<RouteDockedStay> ReadDockedStays(
+            RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT,
+            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod)
+        {
+            if (analysis == null || !analysis.IsEligible)
+                return new List<RouteDockedStay>();
+            return RouteDockedStays.Read(
+                ResolveAnalysisStops(analysis),
+                tree?.Recordings,
+                tree != null ? RouteAnalysisEngine.CollectSourcePathRecordingIds(tree) : null,
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod);
+        }
+
+        /// <summary>
+        /// The build's one <c>Docked stays:</c> Info line (plan-route-instant-docks.md step
+        /// 1a). Skipped while logging is suppressed: the Trim window's Quiet scratch builds
+        /// and dry probes run inside <see cref="ParsekLog.SuppressScope"/>, so only a real
+        /// build (create, Trim Apply) reads and writes. Body data from the live bodies. Never
+        /// throws: a reader fault is one Warn and the build is unchanged.
+        /// </summary>
+        private static void LogDockedStays(
+            string routeId, RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT)
+        {
+            if (ParsekLog.SuppressLogging)
+                return;
+            try
+            {
+                IBodyInfo bodies = FlightGlobalsBodyInfo.Instance;
+                List<RouteDockedStay> stays = ReadDockedStays(analysis, tree, spanStartUT, spanEndUT,
+                    bodies.GravParameter, bodies.RotationPeriod);
+                ParsekLog.Info(Tag, RouteDockedStays.FormatLogLine(routeId, spanStartUT, spanEndUT, stays));
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag, $"Docked stays: id={routeId ?? "<none>"} reader failed: " +
+                    $"{ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// The <c>start-trim-unresolved</c> refusal: a Stop or mining start whose start
+        /// trim cannot vouch for its excluded set (<paramref name="cause"/>:
+        /// <c>no-carrier</c>, <c>ambiguous-undock-before-start</c>,
+        /// <c>ambiguous-undock-in-span</c>). The span checks cannot catch every such set
+        /// (a depot leg that ends inside the span moves neither end; the mining check is
+        /// one-sided on the start), so the build refuses instead of drawing a depot over
+        /// the live one.
+        /// </summary>
+        private static RouteBuildOutcome RejectStartTrimUnresolved(
+            Recording source, RecordingTree tree, string startKind, string cause, int excludedKeys)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(Tag,
+                $"BuildRoute rejected: start-trim-unresolved source={source?.RecordingId ?? "<none>"} " +
+                $"tree={tree?.Id ?? "<none>"} start={startKind} cause={cause} " +
+                $"excludedKeys={excludedKeys.ToString(ic)}");
+            return new RouteBuildOutcome { RejectReason = "start-trim-unresolved" };
         }
 
         /// <summary>
@@ -554,15 +732,21 @@ namespace Parsek.Logistics
             RouteAnalysisResult analysis,
             Recording source,
             Recording originRec,
+            bool isTrimmedStart,
             out RouteEndpoint origin,
             out string originLabel,
             out bool isKscOrigin,
             out bool isHarvestOrigin,
             out bool isPickupOrigin)
         {
+            // A trimmed start's origin is its start, whatever the tree root
+            // proves: a stop start's is its start window's depot (plan 2.2, the
+            // mid-tree branch), a mining-site start's the mining site (plan 2.4,
+            // the harvest branch), so both skip the KSC and start-docked branches.
             isKscOrigin =
-                !string.IsNullOrEmpty(originRec.LaunchSiteName)
-                && string.Equals(originRec.StartBodyName, "Kerbin", StringComparison.Ordinal);
+                !isTrimmedStart
+                && !string.IsNullOrEmpty(originRec.LaunchSiteName)
+                && HomeWorld.IsHomeBodyName(originRec.StartBodyName);
 
             // M3 pickup direction (plan D8): an originless PURE-PICKUP run loads
             // its cargo FROM the dock endpoint (the reverse of delivery), so it
@@ -591,11 +775,12 @@ namespace Parsek.Logistics
                 origin = new RouteEndpoint
                 {
                     VesselPersistentId = 0,
-                    BodyName = "Kerbin",
+                    // The home world's name (the guard above proved StartBodyName is it).
+                    BodyName = originRec.StartBodyName,
                     // v0: launch-site coordinates resolved at dispatch time by name.
                     // TODO: item 5 scheduler must resolve KSC coords via source ref → recording →
                     // LaunchSiteName, going through EffectiveState.ComputeERS(). The Route does NOT
-                    // persist LaunchSiteName — only Origin.BodyName == "Kerbin" and IsKscOrigin == true.
+                    // persist LaunchSiteName - only Origin.BodyName (the home world) and IsKscOrigin == true.
                     Latitude = 0.0,
                     Longitude = 0.0,
                     Altitude = 0.0,
@@ -603,7 +788,7 @@ namespace Parsek.Logistics
                 };
                 originLabel = "ksc";
             }
-            else if (RouteAnalysisEngine.HasDockedOriginProof(originRec))
+            else if (!isTrimmedStart && RouteAnalysisEngine.HasDockedOriginProof(originRec))
             {
                 RouteOriginProof originProof = originRec.RouteOriginProof;
                 if (!string.IsNullOrEmpty(originProof.StartDockedOriginBodyName))
@@ -695,7 +880,8 @@ namespace Parsek.Logistics
                     IsSurface = originWindowEndpoint.IsSurface
                 };
                 originLabel =
-                    "midtree:pid=" + origin.VesselPersistentId.ToString(CultureInfo.InvariantCulture);
+                    (isTrimmedStart ? "stop:pid=" : "midtree:pid=")
+                    + origin.VesselPersistentId.ToString(CultureInfo.InvariantCulture);
             }
             else if (analysis.IsHarvestOrigin && analysis.FirstHarvestWindow != null)
             {
@@ -873,7 +1059,9 @@ namespace Parsek.Logistics
         /// applier, never funds and never the dispatch-time origin cost); DOCKED
         /// origin with harvest data (plan D8) -> reduce each delivered resource's
         /// debit basis by its witnessed harvested amount, removing entries that
-        /// reduce to zero. Writes the <paramref name="costManifest"/> /
+        /// reduce to zero; a DOCKED origin with two or more stops instead pays the
+        /// analysis' Default depot draw over every stop (the stop-start clamp,
+        /// ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY). Writes the <paramref name="costManifest"/> /
         /// <paramref name="inventoryCostManifest"/> out params.
         /// </summary>
         private static void BuildRouteCostManifests(
@@ -881,14 +1069,44 @@ namespace Parsek.Logistics
             bool isHarvestOrigin,
             bool isPickupOrigin,
             bool isKscOrigin,
+            bool isStopStart,
             CultureInfo ic,
             out Dictionary<string, double> costManifest,
             out List<InventoryPayloadItem> inventoryCostManifest)
         {
+            if (isStopStart)
+            {
+                // Stop start (plan 2.3): the start depot pays what the provenance
+                // clamp draws from its witnessed load, never more; transit fuel
+                // stays free (the docked-origin contract).
+                costManifest = analysis.OriginDrawManifest != null
+                    ? new Dictionary<string, double>(analysis.OriginDrawManifest)
+                    : new Dictionary<string, double>();
+                inventoryCostManifest = analysis.OriginDrawInventory != null
+                    ? RouteProofMetadata.CloneInventoryPayloadItems(analysis.OriginDrawInventory)
+                    : new List<InventoryPayloadItem>();
+                return;
+            }
             if (isHarvestOrigin || isPickupOrigin)
             {
                 costManifest = new Dictionary<string, double>();
                 inventoryCostManifest = new List<InventoryPayloadItem>();
+            }
+            else if (!isKscOrigin && analysis.DefaultDepotDrawManifest != null)
+            {
+                // A docked depot origin with two or more stops pays for what
+                // every stop receives from it, by the same clamp the stop start
+                // uses (ROUTE-DEPOT-DEBIT-FIRST-STOP-ONLY). Harvest is already
+                // out of its pool, so the D8 reduction below does not run.
+                costManifest = new Dictionary<string, double>(analysis.DefaultDepotDrawManifest);
+                inventoryCostManifest = analysis.DefaultDepotDrawInventory != null
+                    ? RouteProofMetadata.CloneInventoryPayloadItems(analysis.DefaultDepotDrawInventory)
+                    : new List<InventoryPayloadItem>();
+                ParsekLog.Info(Tag,
+                    $"Default depot draw: stops={(analysis.Stops?.Count ?? 0).ToString(ic)} " +
+                    $"draw=[{FormatCostManifest(costManifest, ic)}] " +
+                    $"drawParts={inventoryCostManifest.Count.ToString(ic)} " +
+                    $"firstStopDelivery=[{FormatCostManifest(analysis.ResourceDeliveryManifest, ic)}]");
             }
             else
             {
@@ -898,6 +1116,14 @@ namespace Parsek.Logistics
                 inventoryCostManifest = analysis.InventoryDeliveryManifest != null
                     ? new List<InventoryPayloadItem>(analysis.InventoryDeliveryManifest)
                     : new List<InventoryPayloadItem>();
+
+                // The converters' input (an ISRU refinery's Ore that became the
+                // delivered LiquidFuel) is the docked origin's to pay, like the
+                // delivery itself (owner ruling 2026-12-19, "Charge the converted
+                // input"): added BEFORE the D8 reduction, so ore the run mined
+                // itself pays for it first. A KSC origin is free.
+                if (!isKscOrigin)
+                    ChargeConvertedInput(costManifest, analysis.ConvertedInputManifest, ic);
 
                 // D8: non-KSC docked origin only - KSC CostManifest semantics
                 // stay unchanged.
@@ -913,6 +1139,39 @@ namespace Parsek.Logistics
                         ic);
                 }
             }
+        }
+
+        /// <summary>
+        /// True when <paramref name="trim"/> asks for the start and end
+        /// <paramref name="analysis"/> was made for (a choice with no end also
+        /// matches an end the analysis derived, <see cref="RouteAnalysisResult.EndWindowDerived"/>).
+        /// </summary>
+        internal static bool TrimChoiceMatchesAnalysis(RouteTrimChoice trim, RouteAnalysisResult analysis)
+        {
+            RouteStartKind asked = RouteTrimChoice.StartKindOf(trim);
+            if (asked != analysis.StartKind)
+                return false;
+            string askedEnd = string.IsNullOrEmpty(trim?.EndWindowId) ? null : trim.EndWindowId;
+            string analysisEnd = string.IsNullOrEmpty(analysis.EndWindowId) ? null : analysis.EndWindowId;
+            // A choice with no end matches the end the analysis derived when the
+            // clamp dropped the flight's last stops.
+            bool derivedForNoEnd = askedEnd == null && analysis.EndWindowDerived;
+            if (!derivedForNoEnd && !string.Equals(askedEnd, analysisEnd, StringComparison.Ordinal))
+                return false;
+            return asked != RouteStartKind.Stop
+                || string.Equals(trim.Start.WindowId, analysis.StartWindowId, StringComparison.Ordinal);
+        }
+
+        private static string FormatCostManifest(Dictionary<string, double> manifest, CultureInfo ic)
+        {
+            if (manifest == null || manifest.Count == 0)
+                return string.Empty;
+            var names = new List<string>(manifest.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var parts = new List<string>(names.Count);
+            for (int i = 0; i < names.Count; i++)
+                parts.Add(names[i] + ":" + manifest[names[i]].ToString("R", ic));
+            return string.Join(",", parts);
         }
 
         /// <summary>
@@ -1055,6 +1314,36 @@ namespace Parsek.Logistics
         /// Mutates <paramref name="costManifest"/> in place and logs the
         /// reduction.
         /// </summary>
+        /// <summary>
+        /// Adds the converters' input (<see cref="RouteAnalysisResult.ConvertedInputManifest"/>)
+        /// to <paramref name="costManifest"/>, in place, and logs one
+        /// <c>costManifestChargedConvertedInput=[...]</c> line when anything was added.
+        /// Pure apart from the log.
+        /// </summary>
+        internal static void ChargeConvertedInput(
+            Dictionary<string, double> costManifest,
+            Dictionary<string, double> convertedInput,
+            CultureInfo ic)
+        {
+            if (costManifest == null || convertedInput == null || convertedInput.Count == 0)
+                return;
+            var names = new List<string>(convertedInput.Keys);
+            names.Sort(StringComparer.Ordinal);
+            var charged = new List<string>();
+            for (int i = 0; i < names.Count; i++)
+            {
+                double amount = convertedInput[names[i]];
+                if (!(amount > RouteHarvestAnalysis.GainEpsilon))
+                    continue;
+                costManifest.TryGetValue(names[i], out double have);
+                costManifest[names[i]] = have + amount;
+                charged.Add(names[i] + ":" + amount.ToString("R", ic));
+            }
+            if (charged.Count > 0)
+                ParsekLog.Info(Tag,
+                    "BuildRoute: costManifestChargedConvertedInput=[" + string.Join(",", charged) + "]");
+        }
+
         internal static void ReduceCostManifestByHarvested(
             Dictionary<string, double> costManifest,
             Dictionary<string, double> harvestedManifest,
@@ -1126,6 +1415,49 @@ namespace Parsek.Logistics
                 return false;
             }
             return dockUT > rootLaunchUT && dockUT < undockUT;
+        }
+
+        /// <summary>
+        /// The span <see cref="BuildRoute"/> builds for <paramref name="analysis"/>: the last
+        /// stop's dock minus the span start (the origin undock on a mid-tree or stop-start
+        /// run, else the tree root's start, else the source's start). NaN when the analysis
+        /// is not eligible or has no stop. A trim and a creation with a trim choice size the
+        /// interval they hand the builder from it, so the builder keeps the cadence
+        /// multiplier N they ask for.
+        /// </summary>
+        internal static double ResolveRunSpanSeconds(RouteAnalysisResult analysis, RecordingTree tree)
+        {
+            if (analysis == null || !analysis.IsEligible || analysis.SourceRecording == null)
+                return double.NaN;
+            List<RouteAnalysisStop> stops = ResolveAnalysisStops(analysis);
+            RouteConnectionWindow last = stops[stops.Count - 1].ConnectionWindow;
+            if (last == null)
+                return double.NaN;
+            double spanStartUT;
+            if (analysis.StartKind == RouteStartKind.Harvest)
+            {
+                if (!(analysis.HarvestStartUT > 0.0))
+                    return double.NaN;
+                spanStartUT = analysis.HarvestStartUT;
+            }
+            else if (analysis.IsMidTreeDockedOrigin)
+            {
+                if (analysis.OriginConnectionWindow == null)
+                    return double.NaN;
+                spanStartUT = analysis.OriginConnectionWindow.UndockUT;
+            }
+            else if (tree?.Recordings != null
+                && !string.IsNullOrEmpty(tree.RootRecordingId)
+                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root)
+                && root != null)
+            {
+                spanStartUT = root.StartUT;
+            }
+            else
+            {
+                spanStartUT = analysis.SourceRecording.StartUT;
+            }
+            return last.DockUT - spanStartUT;
         }
 
         /// <summary>

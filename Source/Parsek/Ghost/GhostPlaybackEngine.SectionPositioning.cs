@@ -32,7 +32,9 @@ namespace Parsek
                 sectionIdx,
                 section);
 
-            if (!target.HasAnchorRecordingId)
+            // A foreign-anchored section names its station by pid alone (no recording of the
+            // tree is that vessel), so a missing anchor recording id is its shape, not a defect.
+            if (!target.HasAnchorRecordingId && !IsForeignAnchoredRelativeDraw(traj, section))
             {
                 string key =
                     "relative-section-missing-anchor-recording-id|" +
@@ -71,7 +73,142 @@ namespace Parsek
             }
 
             return DebrisRelativePlaybackPolicy.ShouldRetireOutsideAuthoredRelativeCoverage(
-                traj, playbackUT, out diagnostic);
+                    traj, playbackUT, out diagnostic)
+                && !TryCoverSectionMiss(traj, playbackUT, ref diagnostic);
+        }
+
+        /// <summary>
+        /// Owner rulings Q1a / Q2: past the last track section the recording's own predicted
+        /// tail is authored coverage, so a miss there is not a retirement. True (and the
+        /// diagnostic renamed <see cref="DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason"/>)
+        /// only when no section covers the UT and <see cref="IsInAcceptedPredictedTail"/> does.
+        /// A coast bridge over an unrecorded hole between two sections answers the same way: the
+        /// positioner draws the ghost on it there, and the map draws its orbit.
+        /// </summary>
+        private static bool TryCoverSectionMiss(
+            IPlaybackTrajectory traj,
+            double playbackUT,
+            ref DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
+        {
+            if (!DebrisRelativePlaybackPolicy.IsSectionMissAPredictedTailMayCover(diagnostic))
+                return false;
+            if (IsInAcceptedPredictedTail(traj, playbackUT))
+            {
+                diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason;
+                return true;
+            }
+            if (CoastBridgePlayback.TryGetBridgeAtUT(traj, playbackUT, out OrbitSegment _, out int _))
+            {
+                diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByCoastBridgeReason;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True when <paramref name="playbackUT"/> lies past the recording's last track section
+        /// and the orbit-tail dispatch draws the recording's own PREDICTED tail there: inside a
+        /// predicted segment, in the short bridged gap before the first one, or sliding to it
+        /// (owner ruling L5) from a last point a section places. It reads the same finders as
+        /// the dispatch (<see cref="ShouldUseOrbitTailPlayback"/>,
+        /// <c>IGhostPositioner.PositionFromOrbit</c>), so a UT accepted here is never positioned
+        /// from flat points. False before and between sections, past the end of the tail, and on
+        /// a segment that is not predicted. Pure.
+        /// </summary>
+        internal static bool IsInAcceptedPredictedTail(
+            IPlaybackTrajectory traj, double playbackUT)
+        {
+            if (traj?.OrbitSegments == null
+                || traj.OrbitSegments.Count == 0
+                || !(playbackUT > DebrisRelativePlaybackPolicy.ResolveTrackSectionsEndUT(traj)))
+            {
+                return false;
+            }
+
+            if (traj.Points == null || traj.Points.Count == 0)
+            {
+                // No points: the dispatch falls to the segment holding the UT, behind a
+                // surface pose when there is one.
+                if (traj.SurfacePos.HasValue)
+                    return false;
+                int index = FindOrbitSegmentIndexHoldingUT(traj.OrbitSegments, playbackUT);
+                return index >= 0
+                    && traj.OrbitSegments[index].isPredicted
+                    && TrajectoryMath.HasUsableOrbitSegmentElements(traj.OrbitSegments[index]);
+            }
+
+            if (TryFindOrbitTailPlaybackSegment(traj, playbackUT, out OrbitSegment segment, out _))
+                return segment.isPredicted;
+
+            // The slide starts at the last flat point, so its frame must be known: a point no
+            // section holds may be an anchor-local offset.
+            return TryFindPredictedOrbitTailSlide(traj, playbackUT, out _, out _, out double lastPointUT)
+                && TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, lastPointUT) >= 0;
+        }
+
+        // Same rule as the raw-segment fallback in IGhostPositioner.PositionFromOrbit: the first
+        // segment in list order that holds the UT, the last one with an inclusive end.
+        private static int FindOrbitSegmentIndexHoldingUT(
+            List<OrbitSegment> segments, double playbackUT)
+        {
+            for (int i = 0; i < segments.Count; i++)
+            {
+                bool inRange = i == segments.Count - 1
+                    ? playbackUT >= segments[i].startUT && playbackUT <= segments[i].endUT
+                    : playbackUT >= segments[i].startUT && playbackUT < segments[i].endUT;
+                if (inRange)
+                    return i;
+            }
+            return -1;
+        }
+
+        /// <summary>
+        /// One line per recording per 5 s while a parent-anchored ghost is drawn on its
+        /// predicted tail past its last section (the frames the section coverage alone would
+        /// hide). Called after the frame's activation, so <c>active</c> is what is on screen.
+        /// </summary>
+        private static void LogParentAnchoredPredictedTailDrawn(
+            int index,
+            IPlaybackTrajectory traj,
+            GhostPlaybackState state,
+            double playbackUT)
+        {
+            if (!ParsekLog.IsVerboseEnabled
+                || !IsParentAnchoredBodyFixedPrimaryCandidate(traj)
+                || !IsInAcceptedPredictedTail(traj, playbackUT))
+            {
+                return;
+            }
+
+            ParsekLog.VerboseRateLimited(
+                "Anchor",
+                "parent-anchored-predicted-tail|" + (traj.RecordingId ?? "(none)") + "|"
+                + index.ToString(CultureInfo.InvariantCulture),
+                BuildParentAnchoredPredictedTailDrawnMessage(
+                    index, traj, playbackUT,
+                    !ReferenceEquals(state?.ghost, null) && IsGhostRootActive(state.ghost)),
+                5.0);
+        }
+
+        internal static string BuildParentAnchoredPredictedTailDrawnMessage(
+            int index, IPlaybackTrajectory traj, double playbackUT, bool active)
+        {
+            return "parent-anchored predicted tail: "
+                + "recording=#" + index.ToString(CultureInfo.InvariantCulture)
+                + " vessel=\"" + (traj?.VesselName ?? "(unknown)") + "\""
+                + " recordingId=" + (traj?.RecordingId ?? "(none)")
+                + " active=" + (active ? "T" : "F")
+                + " playbackUT=" + playbackUT.ToString("F2", CultureInfo.InvariantCulture)
+                + " sectionsEndUT=" + DebrisRelativePlaybackPolicy.ResolveTrackSectionsEndUT(traj)
+                    .ToString("F2", CultureInfo.InvariantCulture)
+                + " endUT=" + (traj != null ? traj.EndUT : double.NaN)
+                    .ToString("F2", CultureInfo.InvariantCulture);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool IsGhostRootActive(GameObject ghost)
+        {
+            return ghost != null && ghost.activeSelf;
         }
 
         internal static bool ShouldApplyOrdinaryParentAnchoredDebrisCoveragePolicy(
@@ -95,9 +232,10 @@ namespace Parsek
             }
 
             return DebrisRelativePlaybackPolicy.ShouldSkipRecordedRelativeResolverForAuthoredFrameGap(
-                traj,
-                playbackUT,
-                out diagnostic);
+                    traj,
+                    playbackUT,
+                    out diagnostic)
+                && !TryCoverSectionMiss(traj, playbackUT, ref diagnostic);
         }
 
         private bool TryPositionRelativeSectionAtPlaybackUT(
@@ -135,6 +273,29 @@ namespace Parsek
                 return true;
             }
 
+            // A station-locked loop's docking ship on a hand-over or final frame: drawn against the
+            // live station (looped station dock step 5), from its approach section's start to the
+            // dock, also past the section's end (a section may end up to 1 s before the dock).
+            if (!parentAnchored
+                && stationApproachDrawActive
+                && stationApproachDrawIndex == index
+                && stationApproachDrawFrame.IsReanchored
+                && TryResolveStationApproachTarget(
+                    traj, stationApproachDrawFrame, playbackUT, stationApproachDrawStationLost, out _))
+                return TryPositionReanchoredStationApproach(
+                    index, traj, state, playbackUT, suppressFx, out usedBodyFixedPrimary);
+            if (!parentAnchored
+                && stationApproachDrawActive
+                && stationApproachDrawIndex == index
+                && TryResolveStationApproachTarget(
+                    traj, stationApproachDrawFrame, playbackUT, stationApproachDrawStationLost,
+                    out RelativeSectionPlaybackTarget approachTarget)
+                && TryPositionStationApproachSection(index, traj, state, approachTarget))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
+
             if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target))
                 return false;
 
@@ -146,6 +307,24 @@ namespace Parsek
                     state,
                     playbackUT,
                     "relative-section-direct"))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
+            // A section the recorder anchored to a live vessel outside the tree (another
+            // mission's station) names no recording to resolve against, so its body-fixed
+            // frames are the playback surface: the same samples an Absolute approach holds.
+            // Where its own shadow stops short of its end, the next foreign section's shadow
+            // (which starts at that sample) carries the UT (ResolveForeignAnchoredShadowSectionIndex).
+            if (!parentAnchored
+                && IsForeignAnchoredRelativeDraw(traj, target.Section)
+                && TryPositionBodyFixedPrimary(
+                    index,
+                    traj,
+                    state,
+                    playbackUT,
+                    "foreign-anchor-body-fixed",
+                    ResolveForeignAnchoredShadowSectionIndex(traj, target.SectionIndex, playbackUT)))
             {
                 usedBodyFixedPrimary = true;
                 return true;
@@ -184,12 +363,57 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// True when the non-loop engine draws this Relative section from its body-fixed frames
+        /// because it is foreign-anchored (<see cref="ForeignAnchorSection.IsForeignAnchored"/>):
+        /// pid only, no anchor recording, and the trajectory carries no whole-recording live loop
+        /// anchor (whose pid-only sections keep the loop contract).
+        /// </summary>
+        internal static bool IsForeignAnchoredRelativeDraw(IPlaybackTrajectory traj, TrackSection section)
+        {
+            return traj != null
+                && ForeignAnchorSection.IsForeignAnchored(section, traj.LoopAnchorVesselId);
+        }
+
+        /// <summary>
+        /// The section whose body-fixed shadow draws a foreign-anchored Relative section at
+        /// <paramref name="playbackUT"/>: <paramref name="sectionIndex"/> itself when its shadow
+        /// covers the UT, else the neighbouring foreign-anchored section on the same station
+        /// whose shadow does (the recorder starts a section's samples at the previous one's last
+        /// sample, which can lie before the section's start: LSD-1's carrier ends section 16's
+        /// shadow 0.12 s before section 17 starts, right before the meeting). Otherwise
+        /// <paramref name="sectionIndex"/> (the draw then fails as before). Pure.
+        /// </summary>
+        internal static int ResolveForeignAnchoredShadowSectionIndex(
+            IPlaybackTrajectory traj, int sectionIndex, double playbackUT)
+        {
+            List<TrackSection> sections = traj?.TrackSections;
+            if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count)
+                return sectionIndex;
+            TrackSection own = sections[sectionIndex];
+            if (ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(own, playbackUT, out _, out _))
+                return sectionIndex;
+            for (int step = -1; step <= 1; step += 2)
+            {
+                int n = sectionIndex + step;
+                if (n < 0 || n >= sections.Count)
+                    continue;
+                TrackSection neighbour = sections[n];
+                if (neighbour.anchorVesselId == own.anchorVesselId
+                    && IsForeignAnchoredRelativeDraw(traj, neighbour)
+                    && ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(neighbour, playbackUT, out _, out _))
+                    return n;
+            }
+            return sectionIndex;
+        }
+
         private bool TryPositionBodyFixedPrimary(
             int index,
             IPlaybackTrajectory traj,
             GhostPlaybackState state,
             double playbackUT,
-            string phase)
+            string phase,
+            int explicitSectionIndex = -1)
         {
             if (positioner == null || traj == null || state?.ghost == null)
                 return false;
@@ -197,8 +421,12 @@ namespace Parsek
             // The active Relative section determines which bodyFixedFrames list
             // we lerp through. Other reference frames have no body-fixed contract
             // (Absolute sections already render world positions; Orbital
-            // checkpoints are computed from orbit state).
-            int sectionIndex = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+            // checkpoints are computed from orbit state). A caller that already
+            // picked the section (the foreign-anchored shadow) passes it.
+            int sectionIndex = explicitSectionIndex >= 0
+                && traj.TrackSections != null && explicitSectionIndex < traj.TrackSections.Count
+                ? explicitSectionIndex
+                : TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
             if (sectionIndex < 0)
                 return false;
             TrackSection section = traj.TrackSections[sectionIndex];
@@ -593,7 +821,90 @@ namespace Parsek
         internal static bool ShouldUseOrbitTailPlayback(
             IPlaybackTrajectory traj, double playbackUT)
         {
-            return TryFindOrbitTailPlaybackSegment(traj, playbackUT, out _, out _);
+            return TryFindOrbitTailPlaybackSegment(traj, playbackUT, out _, out _)
+                || TryFindPredictedOrbitTailSlide(traj, playbackUT, out _, out _, out _);
+        }
+
+        /// <summary>
+        /// Owner ruling L5: when the predicted tail starts more than
+        /// <see cref="PredictedOrbitTailBridgeMaxGapSeconds"/> after the last recorded point, a
+        /// UT inside that gap slides the ghost from the last recorded point to the start of the
+        /// predicted path (it is not bridged: the predicted orbit may be a later, post-burn one
+        /// and is never run backwards into the gap). True when <paramref name="playbackUT"/> is
+        /// inside such a gap, no segment covers it, the first usable segment after the last
+        /// point is predicted, and the last point can anchor a slide
+        /// (<see cref="GhostPlaybackLogic.TryGetTailSlideAnchorPoints"/>). Pure.
+        /// </summary>
+        internal static bool TryFindPredictedOrbitTailSlide(
+            IPlaybackTrajectory traj,
+            double playbackUT,
+            out OrbitSegment segment,
+            out int segmentIndex,
+            out double lastPointUT)
+        {
+            segment = default(OrbitSegment);
+            segmentIndex = -1;
+            lastPointUT = double.NaN;
+            if (traj?.Points == null
+                || traj.Points.Count == 0
+                || traj.OrbitSegments == null
+                || traj.OrbitSegments.Count == 0
+                || double.IsNaN(playbackUT)
+                || double.IsInfinity(playbackUT))
+            {
+                return false;
+            }
+
+            double lastUT = traj.Points[traj.Points.Count - 1].ut;
+            if (playbackUT <= lastUT + 1e-6)
+                return false;
+
+            int firstAfter = -1;
+            for (int i = 0; i < traj.OrbitSegments.Count; i++)
+            {
+                OrbitSegment candidate = traj.OrbitSegments[i];
+                if (!TrajectoryMath.HasUsableOrbitSegmentElements(candidate))
+                    continue;
+                bool covers = i == traj.OrbitSegments.Count - 1
+                    ? playbackUT >= candidate.startUT && playbackUT <= candidate.endUT
+                    : playbackUT >= candidate.startUT && playbackUT < candidate.endUT;
+                if (covers)
+                    return false;
+                if (candidate.startUT <= lastUT + 1e-6)
+                    continue;
+                if (firstAfter < 0 || candidate.startUT < traj.OrbitSegments[firstAfter].startUT)
+                    firstAfter = i;
+            }
+
+            if (firstAfter < 0)
+                return false;
+            OrbitSegment next = traj.OrbitSegments[firstAfter];
+            if (!next.isPredicted)
+                return false;
+            if (next.startUT - lastUT <= PredictedOrbitTailBridgeMaxGapSeconds + 1e-6)
+                return false;
+            if (playbackUT >= next.startUT - 1e-6)
+                return false;
+            if (!GhostPlaybackLogic.TryGetTailSlideAnchorPoints(traj, next, out _, out _, out _))
+                return false;
+
+            segment = next;
+            segmentIndex = firstAfter;
+            lastPointUT = lastUT;
+            return true;
+        }
+
+        /// <summary>
+        /// Loop-path twin of the non-loop orbit-tail dispatch: a loop cycle past the last
+        /// recorded point rides the orbit tail through <c>PositionFromOrbit</c> (the path that
+        /// carries the trajectory, and so the tail continuity blend), unless the authored frame
+        /// gap has a body-fixed shadow. Pure.
+        /// </summary>
+        internal static bool ShouldPositionLoopFromOrbitTail(
+            IPlaybackTrajectory traj, double loopUT)
+        {
+            return !AuthoredFrameGapHasShadowCoverage(traj, loopUT)
+                && ShouldUseOrbitTailPlayback(traj, loopUT);
         }
 
         internal static bool AuthoredFrameGapHasShadowCoverage(

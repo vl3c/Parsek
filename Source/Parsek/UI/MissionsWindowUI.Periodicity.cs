@@ -77,6 +77,12 @@ namespace Parsek
             // Display only - tints the T- cell with the reason as tooltip.
             public string ArrivalAmberReason;
 
+            // Looped station dock step 6: set while the mission's loop is cancelled because the
+            // one station outside it no longer passes the recorded meeting point
+            // (StationLoopCancel.StandingReason). No unit is built then; the reason replaces the
+            // generic "not aligned" explanation in the summary tooltip. Display only.
+            public string StationCancelReason;
+
             // True when the resolved unit is a re-aim interplanetary loop (cross-parent single-hop). The
             // faithful periodicity Solve reports cross-parent UnsupportedCrossParent (ShouldPhaseLock
             // false), so without this the period / T- cells would read "not aligned" even though the
@@ -198,6 +204,11 @@ namespace Parsek
             // M4c arrival amber: carried by the unit the builder produced (same inputs as the
             // scene drivers, so the UI deterministically sees the same verdict).
             result.ArrivalAmberReason = result.UnitBuilt ? unit.ArrivalAmberReason : null;
+            // Step 6 station loop cancel: the scene drivers' build noted it (the builder reads
+            // the live station on every build); only a looping mission without a unit shows it.
+            result.StationCancelReason = mission.LoopPlayback && !result.UnitBuilt
+                ? StationLoopCancel.StandingReason(mission.Id)
+                : null;
 
             ParsekLog.VerboseRateLimited("MissionPeriodicity", "missions-ui-solve",
                 $"Missions UI: mission='{mission.Name}' tree={tree.Id} " +
@@ -397,12 +408,21 @@ namespace Parsek
             if (unit.LaunchHoldEngaged)
             {
                 long win = (long)System.Math.Round((next - anchor) / interval);
-                double delta = GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
-                    anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
-                    unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                    unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                // Window 0 borrows from before the anchor, floored at the recorded span's end
+                // (ComputeFirstInstanceLaunchAdvanceSeconds), the same advance the clock launches instance 0 with.
+                double delta = win == 0
+                    ? GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds(
+                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval,
+                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                        out _, unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource)
+                    : GhostPlaybackLogic.ComputeBoundaryOverlapAdvanceSeconds(
+                        anchor, unit.SpanStartUT, unit.SpanEndUT, interval, win,
+                        unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
+                        unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
+                        unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
                 next = next - delta;
                 if (next < nowUT - 1e-6)
                 {
@@ -411,7 +431,7 @@ namespace Parsek
                         unit.LaunchBodyRotationPeriodSeconds, unit.LoiterCuts,
                         unit.ArrivalHoldSeconds, unit.ArrivalAlignPeriodSeconds,
                         unit.ArrivalHoldAtUT, unit.ArrivalJointSecondaryPeriodSeconds,
-                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods);
+                        unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
                     next = anchor + (win + 1) * interval - deltaNext;
                 }
             }
@@ -434,7 +454,8 @@ namespace Parsek
         /// </summary>
         internal static string BuildTMinusCellText(
             bool looping, bool solved, bool shouldPhaseLock, bool unitBuilt,
-            double p, double nextRelaunchUT, double nowUT, bool isReaim = false)
+            double p, double nextRelaunchUT, double nowUT, bool isReaim = false,
+            bool isScheduled = false)
         {
             if (!looping || !solved)
                 return "";
@@ -457,7 +478,10 @@ namespace Parsek
             if (double.IsNaN(p) || p <= LoopTiming.MinCycleDuration + 1e-6)
                 return "continuous";    // unconstrained free loop (nothing to line up)
             if (double.IsNaN(nextRelaunchUT))
-                return "continuous";    // defensive: a locked P with no relaunch resolves as free
+                // A zero-drift schedule with no next launch: a station-locked mission whose live
+                // station has not lined up yet ("no launch scheduled yet"). Otherwise defensive:
+                // a locked P with no relaunch resolves as free.
+                return isScheduled ? "not aligned" : "continuous";
             double delta = nextRelaunchUT - nowUT;
             if (delta < 0.0)
                 delta = 0.0;            // relaunch is at/behind now -> launching now

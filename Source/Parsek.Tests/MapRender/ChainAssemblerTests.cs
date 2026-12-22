@@ -299,5 +299,50 @@ namespace Parsek.Tests
             Assert.Equal(SegmentKind.Loiter, seg.Kind); // isPredicted=false + no ancestor match => Loiter
             Assert.False(seg.IsGenerated);
         }
-    }
+    
+        private static TrackSection Section(ReferenceFrame frame, double start, double end)
+            => new TrackSection { referenceFrame = frame, startUT = start, endUT = end };
+
+        // Eve, lane V3L in small: Absolute samples, a 0.66 s on-rails checkpoint, Absolute again.
+        private static MockTrajectory ShortCheckpointChain(double checkpointEnd)
+        {
+            var points = new List<TrajectoryPoint>();
+            for (double ut = 100.0; ut <= 145.0; ut += 5.0) points.Add(Pt(ut, "Eve"));
+            for (double ut = checkpointEnd; ut <= checkpointEnd + 45.0; ut += 5.0) points.Add(Pt(ut, "Eve"));
+            return new MockTrajectory
+            {
+                RecordingId = "rec-short-cp",
+                Points = points,
+                TrackSections = new List<TrackSection>
+                {
+                    Section(ReferenceFrame.Absolute, 100.0, 145.0),
+                    Section(ReferenceFrame.OrbitalCheckpoint, 145.4, checkpointEnd),
+                    Section(ReferenceFrame.Absolute, checkpointEnd, checkpointEnd + 45.0),
+                },
+                OrbitSegments = new List<OrbitSegment>
+                {
+                    new OrbitSegment { startUT = 145.4, endUT = checkpointEnd, bodyName = "Eve", semiMajorAxis = 800000, eccentricity = 0.1 },
+                },
+            };
+        }
+
+        [Fact]
+        public void Build_ShortCheckpointBridge_IsOneTracedRunAcrossIt()
+        {
+            // todo MAP-LINE-SHORT-CHECKPOINT-STOCKCONIC-FLASH: the sub-second checkpoint's conic
+            // was a StockConic phase, so the head met it for a frame and the stock line flashed on.
+            var chain = ChainAssembler.Build(ShortCheckpointChain(146.06), committedIndex: 0, instanceKey: 0,
+                windowStartUT: 0, windowEndUT: 1000);
+            Assert.Equal(1, chain.SegmentCount);
+            Assert.Equal(Treatment.TracedPath, chain.Segments[0].Treatment);
+            Assert.Equal(100.0, chain.Segments[0].StartUT);
+            Assert.True(chain.Segments[0].EndUT >= 190.0);
+
+            // A longer checkpoint stays its own conic phase between two traced runs.
+            var longChain = ChainAssembler.Build(ShortCheckpointChain(150.0), committedIndex: 0, instanceKey: 0,
+                windowStartUT: 0, windowEndUT: 1000);
+            Assert.Equal(3, longChain.SegmentCount);
+            Assert.Equal(Treatment.StockConic, longChain.Segments[1].Treatment);
+        }
+}
 }

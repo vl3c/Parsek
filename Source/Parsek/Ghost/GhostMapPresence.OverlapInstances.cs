@@ -375,7 +375,7 @@ namespace Parsek
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                     unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods);
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
 
             if (decision != GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render)
             {
@@ -702,7 +702,7 @@ namespace Parsek
                 // bounds so GhostOrbitIconDrivePatch drives the OrbitDriver at effUT = liveUT - shift
                 // every frame (slice i: the per-pid ghostOrbitEpochShift IS the phase, NOT an
                 // instanceKey). Mirrors the per-index segment contract (ApplyOrbitToVessel).
-                ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds);
+                ApplyOrbitToVessel(vessel, segment, logContext, loopEpochShiftSeconds, rec);
             }
             else
             {
@@ -753,7 +753,7 @@ namespace Parsek
                     ParsekLog.Warn(Tag,
                         string.Format(ic,
                             "RemoveOverlapInstance: Die() threw for rec=#{0} cycle={1}: {2}",
-                            recIdx, cycle, ex.Message));
+                            recIdx, cycle, ParsekLog.DescribeException(ex)));
                 }
                 finally
                 {
@@ -765,7 +765,9 @@ namespace Parsek
             {
                 boundaryOverlapSecondaryPids.Remove(ghostPid); // M1: no-op for genuine self-overlap instances
                 GhostMapVessels.Unregister(ghostPid);
+                ForgetGhostPidLogKeys(ghostPid, reason);
                 ghostsWithSuppressedIcon.Remove(ghostPid);
+                GhostIconPlacement.Forget(ghostPid);
                 ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
                 ghostOrbitBounds.Remove(ghostPid);
                 ghostBodyFrameOrbitBounds.Remove(ghostPid);
@@ -806,6 +808,23 @@ namespace Parsek
                 return;
             for (int i = 0; i < cycles.Count; i++)
                 RemoveOverlapInstance(recIdx, cycles[i], reason);
+        }
+
+        /// <summary>
+        /// True when <paramref name="pid"/> is a live per-instance overlap map vessel. Read only;
+        /// the arc Prefix and the forward pass's stay test keep today's clip for one
+        /// (design-map-lines-by-section.md 2.8). Walks the overlap instances (bounded by the
+        /// per-recording cap), allocation-free.
+        /// </summary>
+        internal static bool IsOverlapInstanceVesselPid(uint pid)
+        {
+            if (pid == 0u || overlapInstanceVessels.Count == 0) return false;
+            foreach (var kvp in overlapInstanceVessels)
+            {
+                if (kvp.Value != null && kvp.Value.persistentId == pid)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

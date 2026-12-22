@@ -71,7 +71,7 @@ namespace Parsek
     /// </summary>
     internal partial class BackgroundRecorder
     {
-        private enum BackgroundRecordingEndReason
+        internal enum BackgroundRecordingEndReason
         {
             Unknown = 0,
             VesselDestroyedOrDespawned = 1,
@@ -79,7 +79,7 @@ namespace Parsek
             LeftPhysicsBubble = 3,
             ParentRecordingMissing = 4,
             ParentRecordingClosedOrSuperseded = 5,
-            ParentOnRailsOrDestroyed = 6
+            ParentVesselDestroyed = 6
         }
 
         private RecordingTree tree;
@@ -144,10 +144,11 @@ namespace Parsek
         internal const double DebrisHalfFidelityProximityRangeMeters = 500.0;
         internal const double DebrisRelativeSectionExitMeters = 550.0;
 
-        // Cascade depth cap. Background vessel splits whose parent recording is at
-        // Generation >= MaxRecordingGeneration are skipped entirely — the parent's
-        // existing recording continues sampling, the new fragments are not tracked.
-        // Currently 1 = "only record primary debris (decoupled boosters)". See #284.
+        // Cascade depth cap. Background vessel splits whose parent recording is plain
+        // debris at Generation >= MaxRecordingGeneration are skipped entirely - the
+        // parent's existing recording continues sampling, the new fragments are not
+        // tracked. A parent with crew or a probe core records every breakup (owner
+        // ruling Q14, ShouldSkipForCascadeCap). See #284.
         internal const int MaxRecordingGeneration = 1;
 
         // Per-vessel debris TTL tracking (vesselPid -> UT at which to stop recording)
@@ -175,6 +176,8 @@ namespace Parsek
         // fires onPartDeCouple(part) before destroying the same attachJoint; the decouple
         // handler notes that part in the same slot.
         private uint pendingBackgroundUndockPartPid;
+        // Decoupled events of this call waiting for stock's decoupler fire signal.
+        private readonly DecoupleFireWatch decoupleFireWatch = new DecoupleFireWatch();
         private double pendingBackgroundUndockUT = double.NaN;
 
         // Pre-break snapshot of all vessel PIDs in FlightGlobals, per parent vessel.
@@ -298,10 +301,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Called from PhysicsFramePatch.Postfix for each non-active loaded vessel.
+        /// Called from PhysicsFramePatch.Postfix for each non-active loaded vessel, and for the
+        /// active one while the post-switch watch waits to promote it.
         /// Handles loaded/physics mode recording for background vessels.
+        /// <paramref name="isActiveVessel"/> marks that second case: its distance to the focused
+        /// vessel is zero by definition and says nothing about the density it needs.
         /// </summary>
-        public void OnBackgroundPhysicsFrame(Vessel bgVessel)
+        public void OnBackgroundPhysicsFrame(Vessel bgVessel, bool isActiveVessel = false)
         {
             if (tree == null || bgVessel == null) return;
 
@@ -391,35 +397,36 @@ namespace Parsek
 
             ProximitySamplingTier debrisTier = UpdateDebrisProximityState(state, treeRec, bgVessel);
 
-            UpdateBackgroundAnchorDetection(state, bgVessel, treeRec, ut);
+            // A FixedUpdate-step callback reads a pre-physics vessel against post-advance
+            // bodies (see PostPhysicsPoseCache). The anchor detection samples the live vessel
+            // when it enters or leaves a Relative section (the boundary point), so it waits
+            // for the Update-step callback that ends the same render frame, as the active
+            // recorder's boundary checks do; read in a fixed step, that point sits one physics
+            // tick behind its UT (hundreds of metres for a fast ship).
+            bool inFixedTimeStep = PostPhysicsPoseCache.ReadInFixedTimeStep();
+            bool statsRunInUpdate = PostPhysicsPoseCache.ReadStatsRunInUpdate();
+            bool deferAnchorDetection = PostPhysicsPoseCache.ShouldDeferBoundaryChecksInFixedStep(
+                inFixedTimeStep, statsRunInUpdate, bgVessel.packed);
+            if (!deferAnchorDetection)
+                UpdateBackgroundAnchorDetection(state, bgVessel, treeRec, ut);
 
             // Compute distance to focused vessel and determine proximity-based sample interval
             double distance = ComputeDistanceToFocusedVessel(bgVessel);
+            bool beyondRange = ProximityRateSelector.IsBeyondRange(distance);
             double rawProximityInterval = ProximityRateSelector.GetSampleInterval(distance);
-            double proximityInterval = ResolveDebrisAwareSampleInterval(rawProximityInterval, treeRec);
-            bool highFidelityActive = IsBackgroundHighFidelitySamplingActive(state, ut, distance);
+            double proximityInterval = ResolveDebrisAwareSampleInterval(
+                rawProximityInterval, treeRec, beyondRange);
+            bool highFidelityActive = IsBackgroundHighFidelitySamplingActive(
+                state, ut, ResolveBackgroundHighFidelityDistance(state, bgVessel, distance, isActiveVessel));
             // Log when sample rate changes for this vessel
             UpdateBackgroundSampleInterval(state, pid, distance, rawProximityInterval, proximityInterval);
-
-            // Skip trajectory sampling if out of range
-            if (ShouldSkipTrajectorySamplingForProximity(
-                    proximityInterval,
-                    highFidelityActive,
-                    debrisTier))
-            {
-                NoteProximitySilenceTick(state, ut);
-                return;
-            }
-            // Back in range (or a high-fidelity / debris tier overrides the range): the
-            // designed silence ends on this tick, whether or not a sample follows.
-            CloseProximitySilence(state, ut);
 
             // A FixedUpdate-step callback reads a pre-physics vessel against post-advance
             // bodies; the Update-step read at the end of the render frame samples instead
             // (see PostPhysicsPoseCache).
             if (PostPhysicsPoseCache.ShouldSkipBackgroundSampleInFixedStep(
-                    PostPhysicsPoseCache.ReadInFixedTimeStep(),
-                    PostPhysicsPoseCache.ReadStatsRunInUpdate(),
+                    inFixedTimeStep,
+                    statsRunInUpdate,
                     bgVessel.packed))
             {
                 NoteBackgroundFixedStepSampleSkip(pid, ut);
@@ -433,6 +440,24 @@ namespace Parsek
             Vector3 currentVelocity = (Vector3)(bgVessel.rb_velocityD + Krakensbane.GetFrameVelocity());
             Quaternion currentWorldRotation = TrajectoryMath.SanitizeQuaternion(bgVessel.transform.rotation);
 
+            // A vessel parked past the range has no arc to lose: one sample at rest is enough.
+            if (ShouldRestSamplingBeyondRange(
+                    beyondRange,
+                    highFidelityActive,
+                    debrisTier,
+                    bgVessel.LandedOrSplashed,
+                    bgVessel.srfSpeed,
+                    state.lastRecordedUT,
+                    (currentVelocity - state.lastRecordedVelocity).magnitude)
+                && !state.physicsSoiSamplePending)
+            {
+                NoteProximitySilenceTick(state, ut);
+                return;
+            }
+            // Moving, or back in range: the designed silence ends on this tick, whether or not
+            // a sample follows.
+            CloseProximitySilence(state, ut);
+
             float maxSampleInterval = ParsekSettings.Current?.maxSampleInterval ?? ParsekSettings.GetMaxSampleInterval(SamplingDensity.Medium);
             float minSampleInterval = ParsekSettings.Current?.minSampleInterval ?? ParsekSettings.GetMinSampleInterval(SamplingDensity.Medium);
             float velocityDirThreshold = ParsekSettings.Current?.velocityDirThreshold ?? ParsekSettings.GetVelocityDirThreshold(SamplingDensity.Medium);
@@ -442,6 +467,7 @@ namespace Parsek
             ResolveBackgroundEffectiveSampleIntervals(
                 debrisTier,
                 highFidelityActive,
+                beyondRange,
                 proximityInterval,
                 minSampleInterval,
                 maxSampleInterval,
@@ -457,6 +483,7 @@ namespace Parsek
                 currentVelocity,
                 currentWorldRotation,
                 highFidelityActive,
+                beyondRange && debrisTier == ProximitySamplingTier.None,
                 effectiveMinSampleInterval,
                 effectiveMaxSampleInterval,
                 minSampleInterval,
@@ -537,12 +564,13 @@ namespace Parsek
             ParsekLog.VerboseRateLimited("BgRecorder", $"bgPhysics.{pid}",
                 $"Background point sampled: pid={pid} pts={treeRec.Points.Count} " +
                 $"alt={bgVessel.altitude:F0} dist={distance:F0}m interval={FormatInterval(proximityInterval)} " +
+                $"beyondRange={beyondRange} " +
                 $"highFidelity={highFidelityActive} reason={state.highFidelitySamplingReason ?? "(none)"}", 5.0);
         }
 
         /// <summary>
         /// The per-tick proximity interval bookkeeping of
-        /// <see cref="OnBackgroundPhysicsFrame(Vessel)"/>: when the interval differs from the
+        /// <see cref="OnBackgroundPhysicsFrame(Vessel, bool)"/>: when the interval differs from the
         /// one the state last used, logs the change (with the debris cap when it moved the raw
         /// tier) and stores it. Allocates only on a change.
         /// </summary>
@@ -555,7 +583,7 @@ namespace Parsek
         {
             if (proximityInterval != state.currentSampleInterval)
             {
-                float newHz = (proximityInterval > 0 && proximityInterval < ProximityRateSelector.OutOfRangeInterval)
+                float newHz = (proximityInterval > 0 && proximityInterval < ProximityRateSelector.UnsetInterval)
                     ? (float)(1.0 / proximityInterval)
                     : 0f;
                 string distStr = distance.ToString("F0", System.Globalization.CultureInfo.InvariantCulture);
@@ -588,12 +616,14 @@ namespace Parsek
         /// <summary>
         /// The effective adaptive-sampling floor and ceiling of a loaded background tick: a
         /// debris tier uses the debris cadence, high fidelity the configured foreground floor,
-        /// and otherwise the proximity interval is the floor; a non-debris tick also takes the
-        /// debris-aware ceiling cap.
+        /// and otherwise the proximity interval is the floor; a tick with no debris tier also
+        /// takes the debris-aware ceiling cap, except past the sampling range, where the
+        /// configured ceiling stands (a straight fall at constant speed needs no more).
         /// </summary>
         internal static void ResolveBackgroundEffectiveSampleIntervals(
             ProximitySamplingTier debrisTier,
             bool highFidelityActive,
+            bool beyondRange,
             double proximityInterval,
             float minSampleInterval,
             float maxSampleInterval,
@@ -617,7 +647,7 @@ namespace Parsek
                 highFidelityActive,
                 maxSampleInterval,
                 minSampleInterval);
-            if (debrisTier == ProximitySamplingTier.None)
+            if (debrisTier == ProximitySamplingTier.None && !beyondRange)
             {
                 effectiveMaxSampleInterval = ResolveDebrisAwareMaxSampleInterval(
                     effectiveMaxSampleInterval,
@@ -629,7 +659,8 @@ namespace Parsek
         /// The two sample triggers of a loaded background tick against the state's last
         /// recorded sample: motion (velocity direction / speed change or the interval bounds)
         /// and attitude (rotation past the background threshold, floored by the attitude
-        /// minimum interval).
+        /// minimum interval; past the sampling range by the motion floor, so a tumbling piece
+        /// far away is sampled no faster than a steady one).
         /// </summary>
         private static void ResolveBackgroundSampleTriggers(
             BackgroundVesselState state,
@@ -637,6 +668,7 @@ namespace Parsek
             Vector3 currentVelocity,
             Quaternion currentWorldRotation,
             bool highFidelityActive,
+            bool beyondRange,
             float effectiveMinSampleInterval,
             float effectiveMaxSampleInterval,
             float minSampleInterval,
@@ -651,6 +683,7 @@ namespace Parsek
                 velocityDirThreshold, speedChangeThreshold);
             float attitudeMinSampleInterval = ResolveBackgroundAttitudeMinSampleInterval(
                 highFidelityActive,
+                beyondRange,
                 effectiveMinSampleInterval,
                 minSampleInterval);
             attitudeTriggered = FlightRecorder.ShouldRecordAttitudePoint(
@@ -708,6 +741,7 @@ namespace Parsek
             }
 
             AdoptInheritedFinalizationCache(vesselPid, recordingId, inheritedFinalizationCache);
+            ArmDebrisLifetimeFromTreeIfMissing(vesselPid, recordingId, "backgrounded");
 
             if (initialEnvironmentOverride.HasValue)
             {
@@ -782,6 +816,10 @@ namespace Parsek
 
         private void OnVesselRemovedFromBackground(uint vesselPid, double? closeUT)
         {
+            // A separation window still open for this vessel belongs to the recording it is
+            // leaving: emit it first (never drop one, owner ruling 2026-11-18).
+            EmitBackgroundSeparationWindowNow(vesselPid, "removed-from-background");
+
             // When supplied for a live vessel, closeUT must be from the same frame
             // as the pose sampled below so the boundary point stays coherent.
             double? ut = null;
@@ -805,16 +843,24 @@ namespace Parsek
             if (loadedStates.TryGetValue(vesselPid, out loadedState))
             {
                 if (!ut.HasValue) ut = Planetarium.GetUniversalTime();
+                Recording flushRec;
+                bool hasFlushRec = tree.Recordings.TryGetValue(loadedState.recordingId, out flushRec);
+                Vessel v = hasFlushRec ? FlightRecorder.FindVesselByPid(vesselPid) : null;
+                // An ending (closeUT supplied) closes its section on the vessel's own pose; a
+                // removal that hands the vessel on (promotion, merge) keeps the next recorder's
+                // seed as the continuation.
+                bool closingFrameTaken = closeUT.HasValue
+                    && AppendSectionClosingFrame(
+                        loadedState, flushRec,
+                        BuildSectionClosingFrame(loadedState, flushRec, v, ut.Value, "background-end"));
                 CloseBackgroundTrackSection(loadedState, ut.Value);
 
-                Recording flushRec;
-                if (tree.Recordings.TryGetValue(loadedState.recordingId, out flushRec))
+                if (hasFlushRec)
                 {
                     FlushTrackSectionsToRecording(loadedState, flushRec);
 
                     // Sample a final boundary point
-                    Vessel v = FlightRecorder.FindVesselByPid(vesselPid);
-                    if (v != null)
+                    if (v != null && !closingFrameTaken)
                     {
                         SampleBoundaryPoint(v, flushRec, ut.Value);
                     }
@@ -874,6 +920,10 @@ namespace Parsek
             string recordingId;
             if (!tree.BackgroundMap.TryGetValue(pid, out recordingId) || recordingId == null) return;
 
+            // The separations of this vessel collected so far become their branch point while
+            // the vessel is still loaded (never drop one, owner ruling 2026-11-18).
+            EmitBackgroundSeparationWindowNow(pid, "go-on-rails");
+
             // Out-of-band destroyed-recording guard. The identity-loss override below
             // handles the normal path (active recording crashes destructively while BG),
             // but any other code that left an already-Destroyed recording in BackgroundMap
@@ -894,7 +944,7 @@ namespace Parsek
             if (loadedStates.TryGetValue(pid, out loadedState))
             {
                 SegmentEnvironment nextEnv = ClassifyCurrentBackgroundEnvironment(v, loadedState.cachedEngines);
-                bool willHavePlayableOnRailsPayload = WillInitializeOnRailsWithPlayablePayload(v);
+                bool willHavePlayableOnRailsPayload = WillInitializeOnRailsWithExoOrbitPayload(v);
                 Recording flushRec;
                 if (tree.Recordings.TryGetValue(loadedState.recordingId, out flushRec))
                 {
@@ -904,6 +954,7 @@ namespace Parsek
                         nextEnv,
                         willHavePlayableOnRailsPayload,
                         CreateTrajectoryPointFromVessel(v, ut),
+                        BuildSectionClosingFrame(loadedState, flushRec, v, ut, "go-on-rails"),
                         ut);
                 }
 
@@ -932,17 +983,37 @@ namespace Parsek
             // to the eventual commit/latest-remnant UT — which downstream
             // GhostPlaybackLogic uses to time the non-debris destroyed explosion.
             Recording onRailsRec;
-            if (tree.Recordings.TryGetValue(recordingId, out onRailsRec)
+            bool identityLost = tree.Recordings.TryGetValue(recordingId, out onRailsRec)
                 && !onRailsRec.VesselDestroyed
-                && IdentityLossClassifier.IsRecordedIdentityLost(onRailsRec, v))
+                && IdentityLossClassifier.IsRecordedIdentityLost(onRailsRec, v);
+            string handoffChildId;
+            string handoffBranchPointId;
+            if (identityLost
+                && IdentityLossClassifier.RemnantSurvives(v)
+                && IdentityLossClassifier.ControllersHandedOffBySeparation(
+                    onRailsRec, tree.BranchPoints, tree.Recordings,
+                    out handoffChildId, out handoffBranchPointId))
+            {
+                // The controllers left in a recorded separation and live on in that child:
+                // the remnant is a surviving piece and ends where KSP has it.
+                identityLost = false;
+                ParsekLog.Info("BgRecorder",
+                    $"Recorded controllers left through a separation on go-on-rails: pid={pid} " +
+                    $"rec={recordingId} child={handoffChildId} bp={handoffBranchPointId} " +
+                    $"sit={v.situation} survivingParts={v.parts?.Count ?? 0} " +
+                    "- the remnant is a surviving piece, ending by its situation");
+            }
+            if (identityLost)
             {
                 int recordedControllerCount = onRailsRec.Controllers?.Count ?? 0;
                 int survivingPartCount = v.parts?.Count ?? 0;
+                bool remnantSurvives = IdentityLossClassifier.RemnantSurvives(v);
                 ParsekLog.Info("BgRecorder",
                     $"Recorded controllable identity lost on go-on-rails: pid={pid} " +
                     $"recordedControllers={recordedControllerCount} survivingParts={survivingPartCount} " +
-                    $"sit={v.situation} rec={recordingId} — classifying as Destroyed");
-                onRailsRec.MarkDestroyedAtTerminal(ut, "BgRecorder.OnBackgroundVesselGoOnRails");
+                    $"sit={v.situation} rec={recordingId} remnantSurvives={remnantSurvives} — classifying as Destroyed");
+                onRailsRec.MarkDestroyedAtTerminal(ut, "BgRecorder.OnBackgroundVesselGoOnRails",
+                    vesselSurvives: remnantSurvives);
                 RetireDestroyedBackgroundEntry(pid, recordingId, ut);
                 return;
             }
@@ -1001,9 +1072,11 @@ namespace Parsek
             loadedState.activeRcsKeys.Clear();
             loadedState.activeRoboticKeys.Clear();
             loadedState.lastThrottle.Clear();
+            loadedState.engineThrottleStill.Clear();
             loadedState.lastRcsThrottle.Clear();
             loadedState.lastRoboticPosition.Clear();
             loadedState.rcsActiveFrameCount.Clear();
+            loadedState.rcsNozzleStates.Clear();
         }
 
         /// <summary>
@@ -1083,6 +1156,7 @@ namespace Parsek
         /// </summary>
         internal void RetireDestroyedBackgroundEntry(uint pid, string recordingId, double terminalUT)
         {
+            EmitBackgroundSeparationWindowNow(pid, "retire-destroyed");
             tree.BackgroundMap.Remove(pid);
             onRailsStates.Remove(pid);
             loadedStates.Remove(pid);
@@ -1099,6 +1173,113 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Where a background vessel's go-off-rails or SOI-change event goes, in the order
+        /// both handlers apply: a vessel the tree does not map is ignored; a destroyed
+        /// recording is never touched again (a post-terminal point or a later orbit-segment
+        /// close would shift its explosion timing in <see cref="GhostPlaybackLogic"/>); an
+        /// on-rails state wins over a loaded one, because only the on-rails branch owns an
+        /// open orbit segment; otherwise the loaded state, else none.
+        /// </summary>
+        internal enum BackgroundRailsEventRoute
+        {
+            Untracked,
+            DestroyedSkip,
+            OnRails,
+            Loaded,
+            NoState,
+        }
+
+        internal static BackgroundRailsEventRoute ClassifyBackgroundRailsEvent(
+            bool mapped, bool recordingDestroyed, bool hasOnRailsState, bool hasLoadedState)
+        {
+            if (!mapped) return BackgroundRailsEventRoute.Untracked;
+            if (recordingDestroyed) return BackgroundRailsEventRoute.DestroyedSkip;
+            if (hasOnRailsState) return BackgroundRailsEventRoute.OnRails;
+            if (hasLoadedState) return BackgroundRailsEventRoute.Loaded;
+            return BackgroundRailsEventRoute.NoState;
+        }
+
+        /// <summary>True when a handler goes on past the lookup and the destroyed guard.</summary>
+        internal static bool IsBackgroundRailsEventHandled(BackgroundRailsEventRoute route)
+        {
+            return route != BackgroundRailsEventRoute.Untracked
+                && route != BackgroundRailsEventRoute.DestroyedSkip;
+        }
+
+        /// <summary>
+        /// The vessel-free head of <see cref="OnBackgroundVesselGoOffRails"/> and
+        /// <see cref="OnBackgroundVesselSOIChanged"/>: resolves the vessel's recording,
+        /// logs the destroyed-recording skip, and classifies the event.
+        /// </summary>
+        internal BackgroundRailsEventRoute RouteBackgroundRailsEvent(
+            uint pid, string handlerName, string skipKey, out string recordingId)
+        {
+            recordingId = null;
+            bool mapped = tree != null
+                && tree.BackgroundMap.TryGetValue(pid, out recordingId)
+                && recordingId != null;
+            bool destroyed = mapped && IsBackgroundRecordingDestroyed(recordingId);
+            bool live = mapped && !destroyed;
+            BackgroundRailsEventRoute route = ClassifyBackgroundRailsEvent(
+                mapped,
+                destroyed,
+                live && onRailsStates.ContainsKey(pid),
+                live && loadedStates.ContainsKey(pid));
+            if (route == BackgroundRailsEventRoute.DestroyedSkip)
+            {
+                ParsekLog.VerboseRateLimited("BgRecorder",
+                    $"destroyed-skip.{skipKey}.{pid}",
+                    $"{handlerName}: skipping destroyed recording pid={pid} rec={recordingId}",
+                    60.0);
+            }
+            return route;
+        }
+
+        /// <summary>
+        /// The vessel-free on-rails half of a go-off-rails transition: closes any open orbit
+        /// segment at <paramref name="ut"/> (appending its checkpoint section to the
+        /// recording) and drops the on-rails state. False when the vessel had none.
+        /// </summary>
+        internal bool EndOnRailsStateForGoOffRails(uint pid, double ut)
+        {
+            BackgroundOnRailsState railsState;
+            if (!onRailsStates.TryGetValue(pid, out railsState))
+                return false;
+            if (railsState.hasOpenOrbitSegment)
+            {
+                CloseOrbitSegment(railsState, ut);
+            }
+            onRailsStates.Remove(pid);
+            ParsekLog.Info("BgRecorder", $"Mode transition on-rails→loaded: pid={pid}");
+            return true;
+        }
+
+        /// <summary>
+        /// The vessel-free half of an on-rails SOI change: closes the old body's orbit
+        /// segment at <paramref name="ut"/> and keeps the on-rails state for the new body's
+        /// segment. Null when the vessel has no on-rails state.
+        /// </summary>
+        private BackgroundOnRailsState CloseOnRailsSegmentForSoiChange(uint pid, double ut)
+        {
+            BackgroundOnRailsState state;
+            if (!onRailsStates.TryGetValue(pid, out state))
+                return null;
+            if (state.hasOpenOrbitSegment)
+            {
+                CloseOrbitSegment(state, ut);
+            }
+            // The new body's segment opens at the SOI edge, far above any atmosphere: the
+            // atmosphere label of the old span does not carry across a body change.
+            if (state.packedInsideAtmosphere)
+            {
+                state.packedInsideAtmosphere = false;
+                ParsekLog.Verbose("BgRecorder",
+                    $"On-rails atmosphere label cleared at SOI change: pid={pid}");
+            }
+            return state;
+        }
+
+        /// <summary>
         /// Called when a background vessel goes off rails.
         /// Transitions from on-rails mode to loaded/physics mode.
         /// </summary>
@@ -1108,35 +1289,17 @@ namespace Parsek
 
             uint pid = v.persistentId;
             string recordingId;
-            if (!tree.BackgroundMap.TryGetValue(pid, out recordingId) || recordingId == null) return;
-
-            // Destroyed-recording guard: a destroyed remnant that later unpacks
-            // (player switches focus to it) must not get a loaded-state
-            // initialization or a boundary point sampled — that would append a
-            // post-terminal point to the sealed recording and shift the destroyed
-            // explosion timing in GhostPlaybackLogic.
-            if (IsBackgroundRecordingDestroyed(recordingId))
-            {
-                ParsekLog.VerboseRateLimited("BgRecorder",
-                    $"destroyed-skip.go_off_rails.{pid}",
-                    $"OnBackgroundVesselGoOffRails: skipping destroyed recording pid={pid} rec={recordingId}",
-                    60.0);
-                return;
-            }
+            // The destroyed-recording guard lives in the route: a destroyed remnant that
+            // later unpacks (player switches focus to it) must not get a loaded-state
+            // initialization or a boundary point sampled.
+            BackgroundRailsEventRoute route = RouteBackgroundRailsEvent(
+                pid, nameof(OnBackgroundVesselGoOffRails), "go_off_rails", out recordingId);
+            if (!IsBackgroundRailsEventHandled(route)) return;
 
             double ut = Planetarium.GetUniversalTime();
 
             // Close any open orbit segment
-            BackgroundOnRailsState railsState;
-            if (onRailsStates.TryGetValue(pid, out railsState))
-            {
-                if (railsState.hasOpenOrbitSegment)
-                {
-                    CloseOrbitSegment(railsState, ut);
-                }
-                onRailsStates.Remove(pid);
-                ParsekLog.Info("BgRecorder", $"Mode transition on-rails→loaded: pid={pid}");
-            }
+            EndOnRailsStateForGoOffRails(pid, ut);
 
             // Initialize loaded/physics state if vessel is unpacked
             if (!v.packed)
@@ -1166,29 +1329,19 @@ namespace Parsek
 
             uint pid = v.persistentId;
             string recordingId;
-            if (!tree.BackgroundMap.TryGetValue(pid, out recordingId) || recordingId == null) return;
-
-            // Destroyed-recording guard: a destroyed remnant's SOI change is moot —
-            // do not close / open orbit segments or refresh the finalization cache.
-            if (IsBackgroundRecordingDestroyed(recordingId))
-            {
-                ParsekLog.VerboseRateLimited("BgRecorder",
-                    $"destroyed-skip.soi_change.{pid}",
-                    $"OnBackgroundVesselSOIChanged: skipping destroyed recording pid={pid} rec={recordingId}",
-                    60.0);
-                return;
-            }
+            // The destroyed-recording guard lives in the route: a destroyed remnant's SOI
+            // change is moot, so no orbit segment is closed or opened and the
+            // finalization cache is not refreshed.
+            BackgroundRailsEventRoute route = RouteBackgroundRailsEvent(
+                pid, nameof(OnBackgroundVesselSOIChanged), "soi_change", out recordingId);
+            if (!IsBackgroundRailsEventHandled(route)) return;
 
             double ut = Planetarium.GetUniversalTime();
 
-            BackgroundOnRailsState state;
-            if (onRailsStates.TryGetValue(pid, out state))
+            if (route == BackgroundRailsEventRoute.OnRails)
             {
                 // Close the old orbit segment
-                if (state.hasOpenOrbitSegment)
-                {
-                    CloseOrbitSegment(state, ut);
-                }
+                BackgroundOnRailsState state = CloseOnRailsSegmentForSoiChange(pid, ut);
 
                 // Open a new orbit segment with the new body's orbit
                 if (v.orbit != null)
@@ -1213,7 +1366,8 @@ namespace Parsek
             // orbit segment to roll over; the sampler splits the section at the first sample
             // on the new body (SplitBackgroundSectionIfPhysicsBodyChanged).
             BackgroundVesselState loadedState;
-            if (loadedStates.TryGetValue(pid, out loadedState))
+            if (route == BackgroundRailsEventRoute.Loaded
+                && loadedStates.TryGetValue(pid, out loadedState))
                 ArmBackgroundPhysicsSoiSample(loadedState, fromBody?.name, v.mainBody?.name, ut);
         }
 
@@ -1227,6 +1381,8 @@ namespace Parsek
 
             uint pid = v.persistentId;
             if (!tree.BackgroundMap.ContainsKey(pid)) return;
+            // The pieces that came off before the destruction keep their branch point.
+            EmitBackgroundSeparationWindowNow(pid, "vessel-will-destroy");
             double ut = Planetarium.GetUniversalTime();
             string recordingId;
             tree.BackgroundMap.TryGetValue(pid, out recordingId);
@@ -1252,10 +1408,20 @@ namespace Parsek
                 return;
             }
 
+            Recording destroyRefreshRec = null;
+            if (!string.IsNullOrEmpty(recordingId))
+                tree.Recordings.TryGetValue(recordingId, out destroyRefreshRec);
+            bool hadTerminalBeforeDestroyRefresh =
+                destroyRefreshRec != null && destroyRefreshRec.TerminalStateValue.HasValue;
+
+            // A loaded crash stamps the recording Destroyed eagerly here; a packed airborne
+            // vessel is a stock deletion and caches its predicted fall instead
+            // (RecordingFinalizationCacheProducer.IsStockOnRailsDeletionRefresh).
             RefreshFinalizationCacheForVessel(v, recordingId, v.loaded && !v.packed
                 ? FinalizationCacheOwner.BackgroundLoaded
                 : FinalizationCacheOwner.BackgroundOnRails,
-                "background_destroy", force: true);
+                RecordingFinalizationCacheProducer.BackgroundDestroyRefreshReason, force: true);
+            NoteEagerDestroyStamp(pid, destroyRefreshRec, hadTerminalBeforeDestroyRefresh);
 
             BackgroundOnRailsState railsState;
             if (onRailsStates.TryGetValue(pid, out railsState))
@@ -1270,12 +1436,23 @@ namespace Parsek
             BackgroundVesselState loadedState;
             if (loadedStates.TryGetValue(pid, out loadedState))
             {
+                Recording flushRec;
+                bool hasFlushRec = tree.Recordings.TryGetValue(loadedState.recordingId, out flushRec);
+                AppendSectionClosingFrame(
+                    loadedState, flushRec,
+                    BuildSectionClosingFrame(loadedState, flushRec, v, ut, "background-destroy"));
                 CloseBackgroundTrackSection(loadedState, ut);
 
-                Recording flushRec;
-                if (tree.Recordings.TryGetValue(loadedState.recordingId, out flushRec))
+                if (hasFlushRec)
                 {
                     FlushTrackSectionsToRecording(loadedState, flushRec);
+                    // Final sample at the destroy UT, as the active recorder's destroy handler
+                    // takes one: the last adaptive sample can be metres above the impact point.
+                    // A section that took its closing frame already holds it (the sample skips).
+                    SampleBackgroundEndPoint(v, flushRec, ut, "background_destroy");
+                    DebrisRelativeRecorderPolicy.NormalizeParentAnchoredRelativeRecording(
+                        flushRec,
+                        $"OnBackgroundVesselWillDestroy pid={pid}");
                     // Bug #280: persist the flushed data to disk IMMEDIATELY at
                     // finalization time. Relying on OnSave to see FilesDirty and write
                     // the file has proven fragile — the 2026-04-09 playtest showed
@@ -1305,7 +1482,7 @@ namespace Parsek
                 ParsekLog.Info("BgRecorder", $"Background EVA vessel ended: pid={pid}");
             else if (disassembled)
                 // ParsekFlight.TryStampDisassembledTerminal ran before this handler
-                // (same frame, same event): the vessel's last part was pocketed in EVA
+                // (same frame, same event): a part of the vessel was pocketed in EVA
                 // construction. A designed outcome belongs on the Info surface, not
                 // the WRN one the log validator reads.
                 ParsekLog.Info("BgRecorder", $"Background vessel disassembled: pid={pid} rec={recordingId}");
@@ -1324,6 +1501,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Appends a final boundary sample of a loaded background vessel at the end UT of its
+        /// recording (destroy, commit), gated by the same rule as the active recorder's final
+        /// sample (<see cref="FlightRecorder.DecideFinalPhysicsSample"/>): only a loaded,
+        /// unpacked live vessel has a physics pose to read.
+        /// </summary>
+        private void SampleBackgroundEndPoint(Vessel v, Recording rec, double ut, string context)
+        {
+            string skipReason = FlightRecorder.DecideFinalPhysicsSample(
+                hasVessel: v != null,
+                destroyed: false,
+                loaded: v != null && v.loaded,
+                packed: v != null && v.packed,
+                lastSampleUT: rec != null && rec.Points.Count > 0
+                    ? rec.Points[rec.Points.Count - 1].ut
+                    : double.NaN,
+                stopUT: ut);
+            if (skipReason != null)
+            {
+                ParsekLog.Verbose("BgRecorder",
+                    $"Final background sample skipped: context={context} " +
+                    $"rec={rec?.RecordingId ?? "(null)"} reason={skipReason}");
+                return;
+            }
+            SampleBoundaryPoint(v, rec, ut);
+            ParsekLog.Verbose("BgRecorder",
+                $"Final background sample taken: context={context} pid={v.persistentId} " +
+                $"rec={rec?.RecordingId ?? "(null)"} UT={ut.ToString("F2", CultureInfo.InvariantCulture)}");
+        }
+
+        /// <summary>
         /// Called on scene change or tree teardown. Closes all open orbit segments
         /// and cleans up all per-vessel state.
         /// </summary>
@@ -1338,6 +1545,12 @@ namespace Parsek
         /// </summary>
         internal void Shutdown(double ut)
         {
+            if (separationWindows.Count > 0)
+            {
+                ParsekLog.Warn("BgRecorder",
+                    $"Separation window(s) still open at shutdown: count={separationWindows.Count} - emitting them");
+                FlushBackgroundSeparationWindows("Shutdown");
+            }
             UnsubscribePartEvents();
 
             // Close all open orbit segments (skip destroyed — closing an open segment

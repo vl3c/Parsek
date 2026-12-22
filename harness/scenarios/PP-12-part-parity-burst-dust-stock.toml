@@ -1,0 +1,137 @@
+schema = 1
+id = "PP-12-part-parity-burst-dust-stock"
+tier = "operator"
+# PART GHOST PARITY, STOCK INSTALL, THE EFFECTS PARSEK BUILDS ITSELF (phase P9 of
+# docs/dev/design-part-ghost-parity.md, Appendix G, piece X7; G.5 named the stock rig lane
+# PP-11, which the mod-parts lane already held, so X7 takes PP-12). The committed form of the
+# throwaway lane `P9-burst-dust` (labels `pb` / `pd`, flown six times on 2026-11-28, `_1119` to
+# `_2044`; its pictures are on the git branch `p9-y-flights`). Two labels:
+#
+# - `pp12burst`: every burst case photographed in the air, real against ghost, as a time
+#   series over four trials (G.2.1): a part's own explosion (`explode`, the power buckets), a
+#   stack of 1, 2, 3 and 6 tanks exploding (`vessel-explode`), Parsek's custom explosion at its
+#   five lengths (`burst-custom`), every stock decoupler's decouple and the two joint breaks
+#   (`decouple`). As built (G.7 "Rig capture fixes"): 44 cases (3 explode, 4 vessel-explode, 5
+#   custom, 30 decouple, 2 joint-break) plus the seven `ctl-burst-*` controls.
+# - `pp12dust`: every `ModuleSurfaceFX` engine lit at its slot over the ground north of the pad
+#   and over the sea east of it, stock's launch dust against the ghost's (G.2.2): 39 modules on
+#   36 parts at `dust-low`, `dust-high` and `dust-water`, 117 cases plus the three `ctl-dust-*`
+#   controls.
+#
+# WHAT THE LANE FLIES. `b1-pad-craft` (sandbox, every part available, the Jumping Flea
+# PRELAUNCH on the KSC pad: the air and ground runs' pad host rule, else REJECTED
+# host-not-at-pad) boots into FLIGHT, turns every auto-record setting off (no case vessel may
+# be recorded, X4 check 6), turns verbose logging on (the per-case lines are verbose-tier),
+# then per label clears its directory (`op=reset`, carrying the run's own kind so the pad host
+# is admitted) and runs its time-boxed steps, and quits. The host never moves.
+#
+# STEP SIZING (measured on P9-burst-dust `2026-11-28_1325`, controls off, see
+# docs/dev/research/p9-y-flights/after/log-key-lines.txt on that branch). Burst: 47 cases (the
+# puff stand-in since retired) in one step of 220.5 s; the controls add about seven waves (the
+# real-vs-real control flies eight trials), so about 280 s: one 480 s step holds it (the
+# admission keeps 60 s for the worst burst wave), the second answers done at once and is the
+# margin. Dust: 117 cases over three steps of 319.7 / 300.7 / 251.2 s (the admission keeps 180
+# s for the worst dust wave, so a step ends near 300 s); the three dust controls add about one
+# wave, so the fourth step is the margin. If the last step of a label still answers
+# `done=false`, the partParity row reds INVALID(parity-incomplete): add a step.
+#
+# GATES. (1) The partParity verifier row, from the start: the burst and dust controls behaved
+# (re-judged from their sidecars, else INVALID(parity-controls)), no family's press path broke
+# (`burst-not-triggered` / `dust-no-stock-hit` counted as dead presses, else
+# INVALID(parity-state-press)), the Python recompute of the burst and dust atlases agrees with
+# the C# sidecars (else INVALID(parity-instrument)), every planned case has a complete sidecar
+# or a recorded setup fault (else INVALID(parity-incomplete)) and the host survived. (2) The
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): arming needs two
+# matching reading runs and a baseline section per label (design Appendix F). (3) The log
+# pins as a second guard: each label's run-step summary line with `crashed=0` and
+# `controls=ok`, the seam applier's OK line, the step's `fx cases:` line, no `[Parsek][ERROR]`.
+#
+# READING THE RESULT. The harvest leg moves `<KSP root>/parsek-partparity/pp12burst/` and
+# `pp12dust/` into `harness/results/<runId>_partparity/`, where the row writes
+# `partparity-verdicts.json`. `python tools/parity_regen.py view --profile stock-minimal`
+# folds both into the stock site with every other stock label (harness/partparity/README.md).
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: considered, not applied - PP-5
+# flies the same pad host, but its three labels already fill a 3000 s budget, and a burst or
+# dust run needs its own reset and steps; a separate lane also keeps PP-5's runs comparable.
+# (2) No idle waits: there is no game-time wait at all. (3) The time box is the measurement
+# itself, not a dwell. (4)/(5) no burns, no coasts. (6) `[retry] policy = "none"`: a retry's
+# `op=reset` would clear the files a reading run exists to keep. (7) Recording count pinned
+# at 0. (8)/(9) tier operator by purpose (a report-only reading lane, about 22 minutes by the
+# rig's measures); flight_efficiency.py after the first green flight.
+#
+# NEVER FLOWN as this spec (AUTHORED 2026-12-11). Its steps are P9-burst-dust's with
+# `controls = "true"` and the committed labels.
+description = "AUTHORED 2026-12-11, never flown as a committed lane (its shape flew six times as the throwaway P9-burst-dust, 2026-11-28): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost, from the b1-pad-craft pad host over two labels (pp12burst, pp12dust), judged by the partParity verifier row (controls, press, recompute and completeness gates; part verdicts report-only)."
+instanceProfile = "stock-minimal"
+tags = ["part-parity", "ghost-visual", "PP-12"]
+
+[fixture]
+saveTemplate = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The burst label. The reset carries the run's own kind: the applier admits every step by
+  # its run kind, and this host is on the pad.
+  { cmd = "PartParitySweep", args = { label = "pp12burst", op = "reset", contexts = "air", fx = "explode,vessel-explode,burst-custom,decouple" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp12burst", op = "run", contexts = "air", fx = "explode,vessel-explode,burst-custom,decouple", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp12burst", op = "run", contexts = "air", fx = "explode,vessel-explode,burst-custom,decouple", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The dust label: the ground context is the dust run's alone.
+  { cmd = "PartParitySweep", args = { label = "pp12dust", op = "reset", contexts = "ground", fx = "dust" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp12dust", op = "run", contexts = "ground", fx = "dust", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp12dust", op = "run", contexts = "ground", fx = "dust", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp12dust", op = "run", contexts = "ground", fx = "dust", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp12dust", op = "run", contexts = "ground", fx = "dust", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# No D7 claim: the part verdicts are report-only, so no part-event family is gated here.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the exploding case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# Report-only part verdicts (design G.4 / Appendix F); the instrument gates regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The burst label: the run-step summary line (every control ok, no case crashed), the seam
+  # applier's OK line, and the burst counts (PartParityFxRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp12burst op=run ok=true label=pp12burst done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp12burst elapsed=[0-9.]+s label=pp12burst done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=explode,vessel-explode,burst-custom,decouple contexts=air install=[1-9][0-9]* \\(",
+  # The dust label: the same three lines.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp12dust op=run ok=true label=pp12dust done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp12dust elapsed=[0-9.]+s label=pp12dust done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=dust contexts=ground install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets: LoadGame 300, two resets 120 each, six 540 s run steps (3780 s).
+budgetSeconds = 4000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

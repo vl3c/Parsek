@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 using HarmonyLib;
 using KSP.UI.Screens;
@@ -181,6 +182,14 @@ namespace Parsek
             }
         }
 
+        /// <summary>Forwards to <see cref="GhostMapVessels.ForgetGhostPidLogKeys(uint, string)"/>.</summary>
+        internal static int ForgetGhostPidLogKeys(uint ghostPid, string reason)
+            => GhostMapVessels.ForgetGhostPidLogKeys(ghostPid, reason);
+
+        /// <summary>Forwards to <see cref="GhostMapVessels.ForgetGhostPidLogKeys(ICollection{uint}, string)"/>.</summary>
+        internal static int ForgetGhostPidLogKeys(ICollection<uint> ghostPids, string reason)
+            => GhostMapVessels.ForgetGhostPidLogKeys(ghostPids, reason);
+
         /// <summary>
         /// Remove a single ghost vessel. Captures target state before Die().
         /// Returns true if the ghost was the current navigation target (caller
@@ -205,6 +214,7 @@ namespace Parsek
             uint ghostPid = vessel.persistentId;
             bool hadLastKnown = lastKnownByChainPid.TryGetValue(chainPid, out LastKnownGhostFrame last);
 
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
             BeginGhostTeardown();
             try
             {
@@ -215,7 +225,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     string.Format(ic,
                         "RemoveGhostVessel: Die() threw for chain pid={0}: {1}",
-                        chainPid, ex.Message));
+                        chainPid, ParsekLog.DescribeException(ex)));
             }
             finally
             {
@@ -223,7 +233,9 @@ namespace Parsek
             }
 
             GhostMapVessels.Unregister(ghostPid);
+            ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
+            GhostIconPlacement.Forget(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
             ghostBodyFrameOrbitBounds.Remove(ghostPid);
@@ -233,6 +245,8 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
+            placedCarrierGhostPids.Remove(ghostPid);
+            placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByChainPid.Remove(chainPid);
             lastKnownByChainPid.Remove(chainPid);
@@ -280,6 +294,115 @@ namespace Parsek
             return wasTarget;
         }
 
+        /// <summary>What <see cref="RemoveAllGhostVessels"/> does with one collected ghost vessel.</summary>
+        internal enum GhostDieAtRemoval
+        {
+            /// <summary>Call stock <c>Vessel.Die</c>.</summary>
+            CallDie,
+
+            /// <summary>The map entry holds no live vessel: nothing to kill.</summary>
+            SkipNoVessel,
+
+            /// <summary>
+            /// Stock's <c>FlightGlobals</c> is already destroyed (an application quit, or a scene
+            /// teardown whose destroy order ran it first): <c>Vessel.Die</c> reads
+            /// <c>FlightGlobals.fetch.VesselTarget</c> right after firing onVesselWillDestroy
+            /// (decompiled KSP 1.12.5, IL_000b) and throws there, so the call can only half-run.
+            /// The vessel goes with its scene.
+            /// </summary>
+            SkipFlightGlobalsGone,
+
+            /// <summary>
+            /// The application quit is latched (<see cref="ParsekProcess.IsApplicationQuitting"/>):
+            /// Unity is already destroying the scene's vessels, so <c>Vessel.Die</c> races stock's
+            /// own teardown and can throw. The vessel goes with the process.
+            /// </summary>
+            SkipApplicationQuitting,
+        }
+
+        /// <summary>PURE: the per-vessel decision of <see cref="RemoveAllGhostVessels"/>' Die loop.</summary>
+        internal static GhostDieAtRemoval DecideGhostDieAtRemoval(
+            bool vesselPresent, bool flightGlobalsAlive, bool applicationQuitting)
+        {
+            if (!vesselPresent)
+                return GhostDieAtRemoval.SkipNoVessel;
+            if (!flightGlobalsAlive)
+                return GhostDieAtRemoval.SkipFlightGlobalsGone;
+            return applicationQuitting ? GhostDieAtRemoval.SkipApplicationQuitting : GhostDieAtRemoval.CallDie;
+        }
+
+        /// <summary>
+        /// Live read for <see cref="DecideGhostDieAtRemoval"/>: is stock's FlightGlobals instance
+        /// still alive? Out of line so a caller's JIT never touches <c>FlightGlobals</c> (headless
+        /// mono runs its static initializer at the JIT of the method that names it).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadFlightGlobalsAliveCore()
+        {
+            return FlightGlobals.fetch != null;
+        }
+
+        /// <summary><see cref="ReadFlightGlobalsAliveCore"/>, a throw (headless host) read as gone.</summary>
+        private static bool TryReadFlightGlobalsAlive()
+        {
+            try { return ReadFlightGlobalsAliveCore(); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>
+        /// The Die loop of <see cref="RemoveAllGhostVessels"/>: stock <c>Die</c> per ghost vessel,
+        /// skipped for all of them when stock's FlightGlobals is already gone (todo
+        /// GHOST-MAP-DIE-NRE-AT-QUIT), with one summary line for the skips.
+        /// </summary>
+        private static void DieGhostVesselsForRemoveAll(List<Vessel> vessels, string reason)
+        {
+            bool flightGlobalsAlive = TryReadFlightGlobalsAlive();
+            bool quitting = ParsekProcess.IsApplicationQuitting;
+            int died = 0;
+            int skippedNoVessel = 0;
+            int skippedFlightGlobalsGone = 0;
+            int skippedQuitting = 0;
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                Vessel vessel = vessels[i];
+                switch (DecideGhostDieAtRemoval(vessel != null, flightGlobalsAlive, quitting))
+                {
+                    case GhostDieAtRemoval.SkipNoVessel:
+                        skippedNoVessel++;
+                        continue;
+                    case GhostDieAtRemoval.SkipFlightGlobalsGone:
+                        skippedFlightGlobalsGone++;
+                        continue;
+                    case GhostDieAtRemoval.SkipApplicationQuitting:
+                        skippedQuitting++;
+                        continue;
+                }
+                try
+                {
+                    vessel.Die();
+                    died++;
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn(Tag,
+                        string.Format(ic,
+                            "RemoveAllGhostVessels: Die() threw for '{0}': {1}",
+                            vessel.vesselName, ParsekLog.DescribeException(ex)));
+                }
+            }
+
+            if (skippedFlightGlobalsGone > 0 || skippedNoVessel > 0 || skippedQuitting > 0)
+            {
+                ParsekLog.Info(Tag,
+                    string.Format(ic,
+                        "RemoveAllGhostVessels: Die() skipped (reason={0} quitting={1}): "
+                        + "flightGlobalsGone={2} noVessel={3} applicationQuitting={5} died={4}; "
+                        + "a skipped vessel goes with its scene",
+                        reason ?? "(none)", quitting,
+                        skippedFlightGlobalsGone, skippedNoVessel, died, skippedQuitting));
+            }
+        }
+
         /// <summary>
         /// Remove all ghost vessels (rewind or scene cleanup). Before the Die loop the
         /// planetarium camera is moved off any ghost it targets
@@ -310,6 +433,12 @@ namespace Parsek
             vessels.AddRange(vesselsByChainPid.Values);
             vessels.AddRange(vesselsByRecordingIndex.Values);
             vessels.AddRange(overlapInstanceVessels.Values);
+            var removedGhostPids = new List<uint>(vessels.Count);
+            for (int i = 0; i < vessels.Count; i++)
+            {
+                if (vessels[i] != null)
+                    removedGhostPids.Add(vessels[i].persistentId);
+            }
 
             if (sceneTeardown || ParsekProcess.IsApplicationQuitting)
             {
@@ -328,20 +457,7 @@ namespace Parsek
             removeAllGhostVesselsDepth++;
             try
             {
-                foreach (var vessel in vessels)
-                {
-                    try
-                    {
-                        vessel.Die();
-                    }
-                    catch (Exception ex)
-                    {
-                        ParsekLog.Warn(Tag,
-                            string.Format(ic,
-                                "RemoveAllGhostVessels: Die() threw for '{0}': {1}",
-                                vessel.vesselName, ex.Message));
-                    }
-                }
+                DieGhostVesselsForRemoveAll(vessels, reason);
             }
             finally
             {
@@ -351,7 +467,10 @@ namespace Parsek
             }
 
             GhostMapVessels.UnregisterAllOwnTimeline();
+            ForgetGhostPidLogKeys(removedGhostPids, reason);
+            ClearSourceDecisionLogKeys();
             ghostsWithSuppressedIcon.Clear();
+            GhostIconPlacement.Clear();
             ghostNoBoundsSuppressLastFrame.Clear();
             ghostOrbitBounds.Clear();
             ghostBodyFrameOrbitBounds.Clear();
@@ -368,6 +487,11 @@ namespace Parsek
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
             ghostParkingConicLineHoldUntilUT.Clear();
+            placedCarrierGhostPids.Clear();
+            placedFinalPoseHoldPids.Clear();
+            flightPlacedMapVessels.Clear();
+            flightLoopKeptMapVessels.Clear();
+            trackingStationPlacedTrajectories.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -762,6 +886,7 @@ namespace Parsek
             // Snapshot last-known frame before Die() destroys the vessel.
             bool hadLastKnown = TryGetLastKnownFrame(recordingIndex, out LastKnownGhostFrame last);
 
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
             BeginGhostTeardown();
             try { vessel.Die(); }
             catch (Exception ex)
@@ -769,7 +894,7 @@ namespace Parsek
                 ParsekLog.Warn(Tag,
                     string.Format(ic,
                         "RemoveGhostVesselForRecording: Die() threw for index={0}: {1}",
-                        recordingIndex, ex.Message));
+                        recordingIndex, ParsekLog.DescribeException(ex)));
             }
             finally
             {
@@ -777,7 +902,9 @@ namespace Parsek
             }
 
             GhostMapVessels.Unregister(ghostPid);
+            ForgetGhostPidLogKeys(ghostPid, reason);
             ghostsWithSuppressedIcon.Remove(ghostPid);
+            GhostIconPlacement.Forget(ghostPid);
             ghostNoBoundsSuppressLastFrame.Remove(ghostPid);
             ghostOrbitBounds.Remove(ghostPid);
             ghostBodyFrameOrbitBounds.Remove(ghostPid);
@@ -787,9 +914,14 @@ namespace Parsek
             ghostOrbitEpochShift.Remove(ghostPid);
             ghostIconDrivePropagation.Remove(ghostPid);
             ghostParkingConicLineHoldUntilUT.Remove(ghostPid);
+            placedCarrierGhostPids.Remove(ghostPid);
+            placedFinalPoseHoldPids.Remove(ghostPid);
             vesselPidToRecordingIndex.Remove(ghostPid);
             vesselPidToRecordingId.Remove(ghostPid);
             vesselsByRecordingIndex.Remove(recordingIndex);
+            flightPlacedMapVessels.Remove(recordingIndex);
+            flightLoopKeptMapVessels.Remove(recordingIndex);
+            trackingStationPlacedTrajectories.Remove(recordingIndex);
             activeReFlyDeferredStateVectorGhostSessions.Remove(recordingIndex);
             trackingStationStateVectorOrbitTrajectories.Remove(recordingIndex);
             trackingStationStateVectorCachedIndices.Remove(recordingIndex);
@@ -852,6 +984,32 @@ namespace Parsek
                         // destroy decision line, which already names the recordingId + the descent-member tag).
                         string.Format(ic, "{0} index={1} rec={2}", reason ?? "(none)", recordingIndex,
                             hadLastKnown ? (last.RecordingId ?? "<none>") : "<none>")));
+            }
+        }
+
+        /// <summary>
+        /// Adds the recording id of every recording that has its own ghost map vessel now (the
+        /// recording-index map vessels; chain stand-ins and loop overlap copies are not
+        /// included). Read by the flight chain feed, which hides a chain's map stand-in while a
+        /// recording of the chain's vessel shows it (todo CHAIN-STAND-IN-BESIDE-RECORDING-GHOST).
+        /// </summary>
+        internal static void CollectRecordingIdsWithMapVessel(HashSet<string> into)
+        {
+            if (into == null || vesselsByRecordingIndex.Count == 0)
+                return;
+            var committed = RecordingStore.CommittedRecordings;
+            if (committed == null)
+                return;
+            foreach (KeyValuePair<int, Vessel> kv in vesselsByRecordingIndex)
+            {
+                if (object.ReferenceEquals(kv.Value, null))
+                    continue;
+                int index = kv.Key;
+                if (index < 0 || index >= committed.Count || committed[index] == null)
+                    continue;
+                string recordingId = committed[index].RecordingId;
+                if (!string.IsNullOrEmpty(recordingId))
+                    into.Add(recordingId);
             }
         }
 
@@ -935,6 +1093,11 @@ namespace Parsek
                     if (source == TrackingStationGhostSource.StateVectorSoiGap)
                         dispatch.Reason = SoiGapStateVectorFallbackReason;
                     break;
+                case TrackingStationGhostSource.Placed:
+                    dispatch.Body = stateVectorPoint.bodyName;
+                    dispatch.StateVecAlt = stateVectorPoint.altitude;
+                    dispatch.StateVecSpeed = stateVectorPoint.velocity.magnitude;
+                    break;
                 case TrackingStationGhostSource.TerminalOrbit:
                     dispatch.Body = traj?.TerminalOrbitBody;
                     dispatch.TerminalBody = traj?.TerminalOrbitBody;
@@ -993,14 +1156,124 @@ namespace Parsek
                             ? SoiGapStateVectorFallbackReason
                             : null);
 
+                case TrackingStationGhostSource.Placed:
+                    return CreateGhostVesselFromPlacedPoint(
+                        recordingIndex, traj, stateVectorPoint, currentUT, out retryLater);
+
                 default:
                     return null;
             }
         }
 
         /// <summary>
+        /// The flight map reseed's skip-unchanged test for a non-loop ghost: the orbit
+        /// (body, sma, ecc) it last applied is the covering segment's, AND the segment's time
+        /// bounds are the ones stored for its ghost vessel. Two segments with the same elements
+        /// but different bounds (a rails span the recorder closed twice, todo
+        /// ORBIT-SEGMENT-DUPLICATE-RAILS-SPAN) must re-apply, or the arc clip, the icon drive and
+        /// the retire log keep the first segment's end. A ghost with no stored bounds keeps
+        /// the element-only test.
+        /// </summary>
+        internal static bool IsFlightOrbitReseedUnchanged(
+            int recordingIndex, OrbitSegment segment, string appliedBody, double appliedSma, double appliedEcc)
+        {
+            if (segment.bodyName != appliedBody
+                || segment.semiMajorAxis != appliedSma
+                || segment.eccentricity != appliedEcc)
+                return false;
+            // The same vessel UpdateGhostOrbitForRecording writes the bounds of.
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel)
+                || ReferenceEquals(vessel, null))
+                return true;
+            uint pid = vessel.persistentId;
+            bool hasBounds = ghostOrbitBounds.TryGetValue(pid, out var bounds);
+            if (OrbitSegmentBoundsMatchStored(segment, hasBounds, bounds.startUT, bounds.endUT))
+                return true;
+            ParsekLog.VerboseRateLimited("GhostMap", "reseed-bounds-" + recordingIndex.ToString(ic),
+                string.Format(ic,
+                    "Flight map reseed: rec #{0} pid={1} same orbit, new bounds {2:F1}-{3:F1} " +
+                    "(stored {4:F1}-{5:F1}) - re-applying the segment",
+                    recordingIndex, pid, segment.startUT, segment.endUT, bounds.startUT, bounds.endUT),
+                5.0);
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the segment's time bounds equal the stored ones (within 1e-6 s). No stored
+        /// bounds counts as a match.
+        /// </summary>
+        internal static bool OrbitSegmentBoundsMatchStored(
+            OrbitSegment segment, bool hasStoredBounds, double storedStartUT, double storedEndUT)
+        {
+            if (!hasStoredBounds)
+                return true;
+            const double tol = 1e-6;
+            return Math.Abs(segment.startUT - storedStartUT) <= tol
+                && Math.Abs(segment.endUT - storedEndUT) <= tol;
+        }
+
+        /// <summary>
         /// Update orbit for a recording-index ghost when the ghost traverses orbit segments.
         /// </summary>
+        /// <summary>
+        /// A map vessel held through a continuation gap (from the moment its recording leaves its
+        /// orbit segments) is parked on the end spawn's orbit: that orbit is applied and the
+        /// recorded segment bounds are dropped, so the orbit line draws the parked ellipse (the line patch's terminal branch)
+        /// instead of hiding it past the last segment's end (todo
+        /// FAR-WATCH-CONTINUATION-GAP-NO-MAP-LINE). Once per vessel: a parked vessel has no bounds.
+        /// </summary>
+        /// <summary>A map vessel for the recording that still carries recorded segment bounds (not yet parked).</summary>
+        internal static bool NeedsTerminalOrbitPark(int recordingIndex)
+        {
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
+                return false;
+            uint pid = vessel.persistentId;
+            return ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid);
+        }
+
+        /// <summary>
+        /// A segment-created map vessel for the recording with no bounds left: parked by
+        /// <see cref="ParkRetainedGhostOnTerminalOrbit"/> (a state-vector one never had bounds).
+        /// </summary>
+        internal static bool IsParkedOnTerminalOrbit(int recordingIndex)
+        {
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
+                return false;
+            uint pid = vessel.persistentId;
+            if (ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid))
+                return false;
+            return lastKnownByRecordingIndex.TryGetValue(recordingIndex, out LastKnownGhostFrame last)
+                && string.Equals(last.Source, "Segment", StringComparison.Ordinal);
+        }
+
+        /// <summary>Park context: held through a continuation gap until a later recording takes over.</summary>
+        internal const string ParkContextContinuationGap = "through the continuation gap";
+
+        /// <summary>Park context: held past the recording's end while its own end spawn waits.</summary>
+        internal const string ParkContextPendingEndSpawn = "while its end spawn waits";
+
+        internal static void ParkRetainedGhostOnTerminalOrbit(int recordingIndex, Recording rec,
+            OrbitSegment terminalSegment, string orbitSource, double takeoverUT, string carrierId, double effUT,
+            string context)
+        {
+            if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel) || vessel == null)
+                return;
+            uint pid = vessel.persistentId;
+            bool hadBounds = ghostOrbitBounds.ContainsKey(pid) || ghostBodyFrameOrbitBounds.ContainsKey(pid);
+            if (!hadBounds)
+                return;
+            ApplyOrbitToVessel(vessel, terminalSegment,
+                string.Format(ic, "recording #{0} continuation park", recordingIndex), 0.0);
+            DropStoredOrbitWindow(pid);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Map vessel parked on its terminal orbit {11}: rec={0} idx={1} pid={2} " +
+                "body={3} sma={4:F0} ecc={5:F4} effUT={6:F2} endUT={7:F2} takeoverUT={8:F2} takeover={9} orbit={10}",
+                rec != null ? rec.RecordingId : "(null)", recordingIndex, pid, terminalSegment.bodyName ?? "(none)",
+                terminalSegment.semiMajorAxis, terminalSegment.eccentricity, effUT,
+                rec != null ? rec.EndUT : double.NaN, takeoverUT, carrierId ?? "(null)", orbitSource ?? "(none)",
+                context ?? ParkContextContinuationGap));
+        }
+
         internal static void UpdateGhostOrbitForRecording(
             int recordingIndex,
             OrbitSegment segment,
@@ -1010,8 +1283,11 @@ namespace Parsek
         {
             if (!vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel vessel))
                 return;
+            var committedForTurn = RecordingStore.CommittedRecordings;
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "recording #{0}", recordingIndex),
-                loopEpochShiftSeconds);
+                loopEpochShiftSeconds,
+                committedForTurn != null && recordingIndex >= 0 && recordingIndex < committedForTurn.Count
+                    ? committedForTurn[recordingIndex] : null);
             // Diagnostic: which segment was actually applied to the map orbit (source + sma), and whether
             // the re-aimed list was threaded. A re-aim transfer should apply the synthesized sma; a
             // recorded sma here means the re-aimed segment was bypassed (e.g. a state-vector/checkpoint
@@ -1135,7 +1411,7 @@ namespace Parsek
         }
 
         private static void ApplyOrbitToVessel(Vessel vessel, OrbitSegment segment, string logContext,
-            double loopEpochShiftSeconds = 0.0)
+            double loopEpochShiftSeconds = 0.0, IPlaybackTrajectory traj = null)
         {
             if (vessel.orbitDriver == null)
             {
@@ -1198,15 +1474,24 @@ namespace Parsek
             // own icon). The transformation would have to apply to the entire ghost rendering
             // consistently to be valid; rotating one element in isolation breaks more than it fixes.
             // See docs/dev/todo-and-known-bugs.md.
+            //
+            // The R4b turn below is narrower and is applied everywhere: only a loop replay of a
+            // predicted path that ends on the ground of its own body turns, and the flight ghost,
+            // the Space Center ghost, the plain map marker and every map conic seed (this one, the
+            // creation orbit, the Director drive, the polyline arcs and anchors, the probe
+            // references) turn it by the same angle, so nothing is left on the old path
+            // (GhostPlaybackLogic.MapTailTurn.cs, todo LOOP-FALL-KSC-TS-SINGLE-COPY).
+            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
+                traj, segment, loopEpochShiftSeconds, body, "apply-orbit");
             Orbit orb = vessel.orbitDriver.orbit;
             orb.SetOrbit(
-                segment.inclination,
-                segment.eccentricity,
-                segment.semiMajorAxis,
-                segment.longitudeOfAscendingNode,
-                segment.argumentOfPeriapsis,
-                segment.meanAnomalyAtEpoch,
-                segment.epoch,
+                drawn.inclination,
+                drawn.eccentricity,
+                drawn.semiMajorAxis,
+                drawn.longitudeOfAscendingNode,
+                drawn.argumentOfPeriapsis,
+                drawn.meanAnomalyAtEpoch,
+                drawn.epoch,
                 body);
 
             // Record the per-frame icon clock state BEFORE the first propagation so the
@@ -1285,9 +1570,59 @@ namespace Parsek
                     vessel.orbitRenderer?.enabled, vessel.orbitRenderer?.drawMode));
         }
 
-        /// <summary>Forwards to <see cref="GhostMapVessels.StripFromSave"/>. Called from ParsekScenario.OnSave.</summary>
+        /// <summary>
+        /// Strip ghost ProtoVessels from flightState before save.
+        /// Ghost vessels are transient — reconstructed from recording data on load.
+        /// Called from ParsekScenario.OnSave. Also moves <c>activeVesselIdx</c> so it still names
+        /// the same vessel in the stripped list (stock computed it before OnSave, counting the
+        /// ghosts; see <see cref="ResolveActiveVesselIdxAfterGhostStrip"/>). The ghosts themselves are removed by
+        /// <see cref="GhostMapVessels.StripFromSave"/>.
+        /// </summary>
         internal static int StripFromSave(FlightState flightState)
-            => GhostMapVessels.StripFromSave(flightState);
+        {
+            bool droneIds = CameraDroneIdentity.Exists;
+            if (flightState == null || (ghostMapVesselPids.Count == 0 && !droneIds))
+                return 0;
+
+            uint dronePid = droneIds ? CameraDroneIdentity.DronePid : 0u;
+            Guid droneGuid = droneIds ? CameraDroneIdentity.DroneGuid : Guid.Empty;
+            Guid shipGuid = droneIds ? CameraDroneIdentity.ShipGuid : Guid.Empty;
+            int oldIdx = flightState.activeVesselIdx;
+            int newActiveIdx = ComputeActiveVesselIdxForStrip(
+                flightState.protoVessels, oldIdx, IsFlightSceneForSaveIndexLog(),
+                dronePid, droneGuid, shipGuid, out ActiveVesselIdxOutcome outcome);
+
+            if (droneIds && outcome == ActiveVesselIdxOutcome.ShipMissing)
+            {
+                if (!CameraDroneIdentity.SaveMayProceedWithoutShip)
+                {
+                    // A live drone and no ship in the save while the ship is not known lost:
+                    // never write index 0 (it would focus some other vessel on load). The
+                    // caller's fail-closed handler aborts the save.
+                    throw new InvalidOperationException(
+                        "far-watch strip: the player ship's ProtoVessel is missing while the camera drone exists");
+                }
+                // The ship is lost (7.6, V2: stock's flight-ended screen saves on both exits) or
+                // the ids are only the scene-exit leftovers: strip the drone, no ship repair.
+                newActiveIdx = ComputeActiveVesselIdxForStripWithoutShip(
+                    flightState.protoVessels, oldIdx, dronePid, droneGuid, CameraDroneIdentity.ShipLost);
+            }
+
+            int stripped = GhostMapVessels.StripFromSave(flightState);
+            int droneStripped = !droneIds ? 0 : flightState.protoVessels.RemoveAll(
+                pv => pv != null && IsDroneProtoVessel(pv.persistentId, pv.vesselID, dronePid, droneGuid));
+            flightState.activeVesselIdx = newActiveIdx;
+
+            if (droneIds)
+                ParsekLog.Info("CameraDrone",
+                    string.Format(ic,
+                        "activeVesselIdx {0} -> {1} ghostsStripped={2} droneStripped={3} targetByGuid={4} stripPending={5} shipLost={6}",
+                        oldIdx, newActiveIdx, stripped, droneStripped > 0,
+                        outcome == ActiveVesselIdxOutcome.ShipByGuid, CameraDroneIdentity.StripPending,
+                        CameraDroneIdentity.ShipLost));
+
+            return stripped + droneStripped;
+        }
 
         // ------------------------------------------------------------------
         // Helpers
@@ -1388,14 +1723,18 @@ namespace Parsek
             // shift every FixedUpdate, so the baked node epoch governs ONLY the single creation frame and
             // never compounds. Non-loop / terminal / state-vector ghosts pass shift 0 -> byte-identical to
             // before. The recorded OrbitSegment is NOT mutated; only this live Orbit instance carries the bake.
+            // A looped ground-ending predicted tail is built turned with the planet (R4b, the same
+            // copy ApplyOrbitToVessel and the Director drive seed with).
+            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
+                traj, segment, loopEpochShiftSeconds, body, "creation-orbit");
             Orbit orbit = new Orbit(
-                segment.inclination,
-                segment.eccentricity,
-                segment.semiMajorAxis,
-                segment.longitudeOfAscendingNode,
-                segment.argumentOfPeriapsis,
-                segment.meanAnomalyAtEpoch,
-                segment.epoch + loopEpochShiftSeconds,
+                drawn.inclination,
+                drawn.eccentricity,
+                drawn.semiMajorAxis,
+                drawn.longitudeOfAscendingNode,
+                drawn.argumentOfPeriapsis,
+                drawn.meanAnomalyAtEpoch,
+                drawn.epoch + loopEpochShiftSeconds,
                 body);
 
             return BuildAndLoadGhostProtoVesselCore(
@@ -1727,9 +2066,9 @@ namespace Parsek
                 // writes its own lines; this side names it and writes the creation line and the
                 // GhostCreated trace, which read own-timeline state (the suppressed-icon set).
                 if (!GhostMapVessels.TryLoadGhostProtoVessel(
-                        traj,
                         orbit,
                         BuildGhostProtoVesselName(traj.VesselName),
+                        ResolveVesselType(traj.VesselSnapshot, traj.RecordingId),
                         GhostMapVesselOwner.OwnTimeline,
                         logContext,
                         out load))
@@ -1799,7 +2138,7 @@ namespace Parsek
                 ParsekLog.Error(Tag,
                     string.Format(ic,
                         "BuildAndLoadGhostProtoVessel failed for {0}: {1}",
-                        logContext, ex.Message));
+                        logContext, ParsekLog.DescribeException(ex)));
                 return null;
             }
         }
@@ -1812,7 +2151,28 @@ namespace Parsek
         internal static void MakeLoadedGhostVesselPhysicsInert(Vessel v, string logContext)
             => GhostMapVessels.MakeLoadedGhostVesselPhysicsInert(v, logContext);
 
-        /// <summary>Forwards to <see cref="GhostMapVessels.ResolveVesselType"/>.</summary>
+        /// <summary>Forwards to <see cref="GhostMapVessels.DisableOwnCollidersAndRenderers"/>.</summary>
+        internal static void DisableOwnCollidersAndRenderers(
+            Vessel v, out int colliders, out int renderers, out int cameraKept)
+            => GhostMapVessels.DisableOwnCollidersAndRenderers(v, out colliders, out renderers, out cameraKept);
+
+        /// <summary>Forwards to <see cref="GhostMapVessels.IsUnderFlightCamera"/>.</summary>
+        internal static bool IsUnderFlightCamera(Transform t)
+            => GhostMapVessels.IsUnderFlightCamera(t);
+
+        /// <summary>
+        /// The type a ghost of <paramref name="recordingId"/> shows (ruling 11): the ship's chosen
+        /// type when its decision's type row covers the leg
+        /// (<see cref="VesselNameStore.TryGetDisplayType"/>, O(1)), else the snapshot's.
+        /// </summary>
+        internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot, string recordingId)
+        {
+            if (VesselNameStore.TryGetDisplayType(recordingId, out VesselType chosen))
+                return chosen;
+            return ResolveVesselType(vesselSnapshot);
+        }
+
+        /// <summary>Forwards to <see cref="GhostMapVessels.ResolveVesselType(ConfigNode)"/>.</summary>
         internal static VesselType ResolveVesselType(ConfigNode vesselSnapshot)
             => GhostMapVessels.ResolveVesselType(vesselSnapshot);
     }

@@ -385,5 +385,53 @@ namespace Parsek.Tests
             double baseline = Loop(3000.0, engaged: false);
             Assert.Equal(baseline, postUT, 1e-3);
         }
+
+        // === Live-time inverse of the held clock (the seam census reads the destination there) =====
+
+        [Fact]
+        public void LiveUTAtLoopUT_CrossesTheSoiExitRepayHold()
+        {
+            // Instance 1 launches early at 2100 (delta_1 = 200): loopUT reaches the SOI exit (600) at 2700,
+            // is held there until 2900, then runs as currentUT - 2300. Probed at 2650 (loopUT 550), the clock
+            // reaches recorded UT 800 at 3100, NOT at 2650 + (800 - 550) = 2900: the hold lies between.
+            Assert.True(BuildLaunchHoldUnit().TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+            Assert.Equal(550.0, Loop(2650.0, engaged: true), 1e-6);
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, 2650.0, 800.0, out double live));
+            Assert.Equal(3100.0, live, 1e-2);
+            Assert.Equal(800.0, Loop(live, engaged: true), 1e-2);
+        }
+
+        [Fact]
+        public void LiveUTAtLoopUT_InsideTheHold_AndWithNoHoldBetween()
+        {
+            Assert.True(BuildLaunchHoldUnit().TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+
+            // Inside the hold (2800, clock held at 600): recorded UT 700 comes 100 s after the hold ends.
+            Assert.Equal(SoiExit, Loop(2800.0, engaged: true), 1e-6);
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, 2800.0, 700.0, out double inHold));
+            Assert.Equal(3000.0, inHold, 1e-2);
+
+            // No hold before the target: the inverse is the plain offset.
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, 2150.0, 580.0, out double plain));
+            Assert.Equal(2680.0, plain, 1e-2);
+
+            // A target the clock already passed this cycle answers currentUT.
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, 3200.0, 700.0, out double passed));
+            Assert.Equal(3200.0, passed, 1e-9);
+        }
+
+        [Fact]
+        public void DestinationSeamUT_FallsBackToTheShiftedSeam_WhenTheShiftIsNotTheUnitClocks()
+        {
+            Assert.True(BuildLaunchHoldUnit().TryGetUnitForMember(0, out GhostPlaybackLogic.LoopUnit unit));
+
+            // The rendered shift matches the unit clock (2650 - 550): the destination is read at 3100.
+            Assert.Equal(3100.0,
+                MapRenderProbe.ResolveDestinationSeamUT(unit, 2650.0, 2100.0, 800.0, 2900.0), 1e-2);
+
+            // A shift that is not the unit clock's (stale or another member's): the census keeps its seam.
+            Assert.Equal(2900.0,
+                MapRenderProbe.ResolveDestinationSeamUT(unit, 2650.0, 2000.0, 800.0, 2900.0), 1e-9);
+        }
     }
 }

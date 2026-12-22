@@ -129,7 +129,7 @@ namespace Parsek
                 pid = pv.persistentId;
                 identity = RecoveredVesselIdentity.FromRawName(
                     pv.vesselName, VesselLaunchIdentity.ReadLaunchGuid(pv), pid);
-                isGhost = GhostMapPresence.IsGhostMapVessel(pid);
+                isGhost = GhostMapPresence.IsGhostOrDroneVessel(pid);
             }
 
             string skip = DecideOpenSkipReason(
@@ -162,6 +162,10 @@ namespace Parsek
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Recovery scope opened: route={0} {1} pid={2} depth={3}",
                 route ?? "(none)", identity.FormatForLog(), persistentId, frames.Count));
+            // LEDGER-RECOVERY-RECALC-PER-SUBJECT: every ledger write the recovery makes (its
+            // science subjects, payout, crew XP, completed progress nodes) shares one walk,
+            // run when the scope closes.
+            LiveRecalcBatch.Begin("recovery:" + (route ?? "(none)"));
         }
 
         /// <summary>Closes the innermost scope (a no-op when none is open).</summary>
@@ -175,6 +179,10 @@ namespace Parsek
             }
 
             Frame frame = frames[frames.Count - 1];
+            // The batched walk runs while the scope is still open, where each per-request walk
+            // ran; an inner scope's close leaves it to the outermost one.
+            LiveRecalcBatch.End(
+                "recovery:" + frame.Route, LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent);
             frames.RemoveAt(frames.Count - 1);
             LedgerRecoveryFundsPairing.DropUnpairedDispatchDebrisRequests(frame.PersistentId);
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
@@ -188,7 +196,8 @@ namespace Parsek
 
         /// <summary>
         /// Pure: true for the events a progress node's completion raises: the
-        /// <c>MilestoneAchieved</c> itself and a funds / reputation / science change keyed
+        /// <c>MilestoneAchieved</c> itself, the node's crew kind (<c>MilestoneKindAdded</c>) and
+        /// a funds / reputation / science change keyed
         /// <see cref="ProgressionReasonKey"/>. The recovery's own payout (<c>VesselRecovery</c>),
         /// crew and XP events are not progress events and keep their existing routing.
         /// </summary>
@@ -197,6 +206,10 @@ namespace Parsek
             switch (type)
             {
                 case GameStateEventType.MilestoneAchieved:
+                // A crew kind stock sets on a node in the same recovery (the recovered science's
+                // CrewSensitiveComplete(ProtoVessel), REPLAY-MANNED-UPGRADE-LOST) belongs to the
+                // same recording as the milestone.
+                case GameStateEventType.MilestoneKindAdded:
                     return true;
                 case GameStateEventType.FundsChanged:
                 case GameStateEventType.ReputationChanged:
@@ -305,9 +318,28 @@ namespace Parsek
             return DecideOwner(pendingMatched, targetCount, targetId, committedPick);
         }
 
+        /// <summary>
+        /// Called on every load: with no recovery scope open, no live-event recalc batch can be
+        /// open either, so a batch found open or holding a walk leaked from a scope whose close
+        /// never ran and is reset (<see cref="LiveRecalcBatch.ResetIfLeaked"/>, one Warn). An
+        /// open scope owns its batch and is left alone.
+        /// </summary>
+        internal static void ResetLeakedLiveRecalcBatch(string site)
+        {
+            if (IsOpen)
+            {
+                ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "Live-event recalc batch left to the open recovery scope: site={0} depth={1}",
+                    site ?? "(none)", frames.Count));
+                return;
+            }
+            LiveRecalcBatch.ResetIfLeaked(site);
+        }
+
         internal static void ResetForTesting()
         {
             frames.Clear();
+            LiveRecalcBatch.ResetForTesting();
         }
     }
 }

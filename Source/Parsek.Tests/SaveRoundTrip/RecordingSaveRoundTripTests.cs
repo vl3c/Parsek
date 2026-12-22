@@ -37,9 +37,13 @@ namespace Parsek.Tests.SaveRoundTrip
             .NotPersisted(TrajectorySidecar,
                 "Points", "OrbitSegments", "PartEvents", "FlagEvents", "SegmentEvents", "TrackSections")
             .NotPersisted(SnapshotSidecar, "VesselSnapshot", "GhostVisualSnapshot")
+            .NotPersisted("folder membership lives in the save-wide FOLDERS node, by recording id "
+                          + "(FolderMembershipTests round-trips it)", "RecordingGroups")
             .NotPersisted("index into the committed list, recomputed by every RecordingOptimizer pass",
                 "LoopSyncParentIdx")
             .NotPersisted("dirty flag for the next OnSave sidecar write", "FilesDirty")
+            .NotPersisted("transient mark for the next OnSave sidecar write: it deletes the given-away vessel file",
+                "VesselSnapshotGivenAway")
             .NotPersisted("process-lifetime flag, see its declaration: lost on quit by design",
                 "SidecarEpochAdvancePending")
             .NotPersisted(HydrationState,
@@ -57,13 +61,15 @@ namespace Parsek.Tests.SaveRoundTrip
                 "BodyTransitionSequenceCacheStartBodyName", "BodyTransitionSequenceCacheLastPointBodyName",
                 "cachedPreReFlyAnchorRecordingSessionId", "cachedPreReFlyAnchorRecording",
                 "CachedStats", "CachedStatsPointCount")
+            .NotPersisted("playback-only coast bridges over unrecorded holes, rebuilt from the sections "
+                + "on demand and never written (todo REWATCH-COAST-THROUGH-BODY)", "CoastBridgeCache")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",
                 "RestoredFromCommittedTreeThisFrame")
             .NotPersisted("marks a transient serializer-only Recording, never a stored one",
                 "IsDetachedSyntheticSnapshot")
             .NotPersisted(SpawnRetryState,
                 "SpawnAttempts", "CollisionBlockCount", "SpawnAbandoned", "WalkbackExhausted",
-                "DuplicateBlockerRecovered", "SpawnDeathCount", "TerminalSpawnSafetyDeferred")
+                "DuplicateBlockerRecovered", "TerminalSpawnSafetyDeferred")
             .NotPersisted(SpawnSafetyVerdict,
                 "TerminalSpawnSafetyReason", "TerminalSpawnSafetyDecisionUT", "TerminalSpawnNextAttemptUT",
                 "TerminalSpawnSafetyAltitude", "TerminalSpawnSafetySafeAltitude",
@@ -83,10 +89,21 @@ namespace Parsek.Tests.SaveRoundTrip
             .Then(o =>
             {
                 var rec = (Recording)o;
+                // The save writes the RECORDED name under vesselName (ruling 10, 2026-12-07);
+                // the display VesselName is re-derived from the name store after a load, so a
+                // record whose display name differs reads back with the recorded one.
+                rec.VesselName = rec.RecordedVesselName;
                 // SupersedeTargetId is kept on load only on a NotCommitted provisional.
                 rec.MergeState = MergeState.NotCommitted;
                 // The PRE_REFLY_ANCHOR node is written only for the snapshot's own session.
                 rec.PreReFlyAnchorSessionId = "anchor-session-" + rec.RecordingId;
+                // terminalPredicted is kept only beside a Destroyed ending.
+                if (rec.TerminalPredicted)
+                    rec.TerminalStateValue = TerminalState.Destroyed;
+                // groundScanEnd is kept only beside a predicted Orbiting ending, which cannot
+                // share this record with the Destroyed-only markers; its round trip is pinned
+                // by GroundScanEndOrbitTests.Codec_RoundTripsTheMarkerSparse.
+                rec.GroundScanEndOrbit = false;
                 CanonicalizeRouteProof(rec);
             });
 
@@ -161,9 +178,15 @@ namespace Parsek.Tests.SaveRoundTrip
             rec.PreReFlyAnchorTrackSections = back.TrackSections;
         }
 
+        // A filled move is a readable one: Raw holds only a MOVE node this build cannot read,
+        // and its verbatim write-back is pinned by ScienceDataMoveTests'
+        // AMoveWithAFutureCause_SurvivesLoadAndSaveByteEqual.
+        internal static FieldSpec ScienceDataMoveSpec() => new FieldSpec(typeof(ScienceDataMove))
+            .Fill("Raw", () => null);
+
         internal static FieldSpec[] All() => new[]
         {
-            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(),
+            Recording(), StartDockedSeamHalf(), InventoryPayloadItem(), ScienceDataMoveSpec(),
         };
     }
 
@@ -177,6 +200,8 @@ namespace Parsek.Tests.SaveRoundTrip
     [SaveRoundTripCovers(typeof(RecordingTreeRecordCodec))]
     [SaveRoundTripCovers(typeof(RecordingManifestCodec))]
     [SaveRoundTripCovers(typeof(RouteProofCodec))]
+    [SaveRoundTripCovers(typeof(DeltaVSnapshotCodec))]
+    [SaveRoundTripCovers(typeof(ScienceDataMoveCodec))]
     [SaveRoundTripCovers(typeof(RecordingStore))]
     [SaveRoundTripCovers(typeof(SurfacePosition))]
     public class RecordingSaveRoundTripTests : IDisposable

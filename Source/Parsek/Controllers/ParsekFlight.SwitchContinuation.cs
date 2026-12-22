@@ -46,6 +46,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Stock fires <c>onVesselSwitchingToUnloaded</c> inside <c>FlightGlobals.setActiveVessel</c>
+        /// right before it saves and focuses the target by its LIVE index (map Switch-To, the alarm
+        /// Jump in FLIGHT, any other caller of that path). Strips the ghost map vessels from the live
+        /// list first so that index matches the ghost-free game the reload starts from.
+        /// </summary>
+        internal void OnVesselSwitchingToUnloaded(Vessel from, Vessel to)
+        {
+            GhostMapPresence.RemoveAllGhostVesselsBeforeFarSwitch(to);
+        }
+
+        /// <summary>
         /// Primary detection mechanism for vessel switches in tree mode.
         /// Handles the old-vessel transition to background and, when Parsek is idle,
         /// arms the post-switch watcher for the new active vessel instead of starting
@@ -57,6 +68,14 @@ namespace Parsek
             bool newVesselIsGhost =
                 newVessel != null && GhostMapPresence.IsGhostMapVessel(newVessel.persistentId);
             if (newVesselIsGhost) return;
+            // The far-watch camera drone (design-far-watch.md 7.1 step 5): the old recorder
+            // still goes to the background, but the drone gets no landed seed, no intent
+            // consume, no boarding branch and above all no post-switch auto-record arm.
+            bool newVesselIsDrone = newVessel != null && CameraDrone.Is(newVessel);
+
+            // A switch made in map view: stock's MakeActive can hide the new vessel's map icon
+            // until a map toggle (todo SPAWNED-VESSEL-NO-MAP-ICON-AFTER-SWITCH).
+            MapViewSwitchRenderState.ApplyAfterVesselChange(newVessel, newVesselIsDrone, "onVesselChange");
 
             // #267: skip if restore coroutine is mid-yield — it owns activeTree/recorder
             if (restoringActiveTree)
@@ -82,7 +101,7 @@ namespace Parsek
             // Spawned vessels (from recordings) are created directly in LANDED — no
             // onVesselSituationChange fires, so the settle timer is never initialized.
             // Without this, auto-record fails because settledTime computes as 0.
-            if (newVessel != null &&
+            if (newVessel != null && !newVesselIsDrone &&
                 (newVessel.situation == Vessel.Situations.LANDED ||
                  newVessel.situation == Vessel.Situations.SPLASHED))
             {
@@ -102,6 +121,10 @@ namespace Parsek
                 PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("active vessel became null");
                 return;
             }
+
+            // A piece that came off a background vessel less than a coalescing window ago is
+            // not a background member yet: emit its window so the switch finds its recording.
+            backgroundRecorder?.EmitSeparationWindowHoldingChild(newVessel.persistentId, "switch-to-held-piece");
 
             string freshStartParentRecordingId = activeTree != null
                 ? activeTree.ActiveRecordingId
@@ -126,7 +149,8 @@ namespace Parsek
             // physics frame runs in between — so DecideOnVesselSwitch (in OnPhysicsFrame)
             // never gets a chance to set ChainToVesselPending. Detect this case here and
             // set the flag so HandleTreeBoardMerge runs in Update() (#248).
-            if (recorder != null && recorder.IsRecording
+            if (!newVesselIsDrone
+                && recorder != null && recorder.IsRecording
                 && pendingBoardingTargetPid != 0
                 && recorder.RecordingStartedAsEva
                 && newVessel.persistentId == pendingBoardingTargetPid)
@@ -146,7 +170,7 @@ namespace Parsek
                 && recorder.RecordingVesselId != newVessel.persistentId)
             {
                 SplitBrancher.EmitPendingSplitBeforeFocusLeaves("OnVesselSwitchComplete(active)");
-                recorder.TransitionToBackground();
+                recorder.TransitionToBackground(farWatchHandover: newVesselIsDrone);
                 FlushRecorderToTreeRecording(recorder, activeTree);
                 CopyRewindSaveToRoot(activeTree, recorder,
                     logTag: "OnVesselSwitch(active)");
@@ -200,6 +224,22 @@ namespace Parsek
 
             uint newPid = newVessel.persistentId;
 
+            if (newVesselIsDrone)
+            {
+                PostSwitchAutoRecorder.DisarmPostSwitchAutoRecord("far-watch drone arrival");
+                ParsekLog.Info("FarWatch",
+                    "OnVesselSwitchComplete: drone arrival dronePid=" + newPid.ToString(System.Globalization.CultureInfo.InvariantCulture) +
+                    " activeRecId=" + (activeTree?.ActiveRecordingId ?? "<null>") +
+                    " recorderNull=" + (recorder == null) +
+                    " skipped=landed-seed,intent-consume,boarding,post-switch-arm");
+                farWatch?.OnDroneArrival();
+                LogOnVesselSwitchCompleteRecState(
+                    "OnVesselSwitchComplete:post",
+                    CaptureRecorderState(),
+                    currentVesselSwitchRecoveryDiagnosticContext);
+                return;
+            }
+
             // Phase C consume: validate any armed stock-action intent marker
             // BEFORE the first-modification watcher arms, so a successful
             // immediate-start (committed-clone, BG-member, or standalone
@@ -225,7 +265,7 @@ namespace Parsek
                     ParsekSettings.Current?.autoRecordOnFirstModificationAfterSwitch != false,
                     IsRecording,
                     hasNewVessel: true,
-                    newVesselIsGhost),
+                    newVesselIsGhost || newVesselIsDrone),
                 trackedInActiveTree,
                 newVessel.isEVA);
 
@@ -394,6 +434,25 @@ namespace Parsek
                 };
             }
             return BackgroundRecorder.CreateAbsoluteTrajectoryPointFromVessel(vessel, ut);
+        }
+
+        /// <summary>
+        /// Pure: the focused pid the stock-action consume's duplicate-same-target guard reads.
+        /// 0 (no duplicate) for no session and for the restore's own resumed-spawn session on
+        /// the same vessel (<see cref="IsAdoptableResumedSpawnSession"/>), which the click
+        /// adopts; otherwise the session's focused pid.
+        /// </summary>
+        internal static uint ResolveDuplicateGuardFocusedPid(
+            SwitchSegmentSession session,
+            string activeTreeId,
+            string activeRecordingId,
+            uint focusedPid)
+        {
+            if (session == null)
+                return 0u;
+            if (IsAdoptableResumedSpawnSession(session, activeTreeId, activeRecordingId, focusedPid))
+                return 0u;
+            return session.FocusedVesselPersistentId;
         }
 
         /// <summary>

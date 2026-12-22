@@ -110,6 +110,13 @@ namespace Parsek.Tests
         // VesselRecovered (SPAWNED-VESSEL-RECOVERED-OUTSIDE-FLIGHT-RESPAWNS-ON-SANDBOX):
         // spawn evidence for a recovered recording; moves no pool.
         [InlineData(GameActionType.VesselRecovered,      false)]
+        // VesselTerminated (SPAWNED-VESSEL-TERMINATED-RESPAWNS): spawn evidence for a
+        // terminated recording; moves no pool.
+        [InlineData(GameActionType.VesselTerminated,     false)]
+        // MilestoneKindAchieved (REPLAY-MANNED-UPGRADE-LOST): a progress node's crew kind; no pool moves.
+        [InlineData(GameActionType.MilestoneKindAchieved, false)]
+        // MilestoneRecordReached (REPLAY-RECORD-UNPAID-REACH-LOST): an unpaid world record; no pool moves.
+        [InlineData(GameActionType.MilestoneRecordReached, false)]
         // VesselEnded (A2 race fact): a vessel's end outside a recording; moves no pool.
         [InlineData(GameActionType.VesselEnded,          false)]
         // RouteHeld: records that a route's run was held; moves no pool.

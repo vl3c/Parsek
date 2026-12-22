@@ -109,14 +109,14 @@ namespace Parsek
         /// <summary>The largest multiplier the width samples cover (two digits).</summary>
         internal const int StepperSampleMaxMultiplier = 99;
 
-        /// <summary>The Every readout on a flat schedule: "2x (~4.0d)".</summary>
+        /// <summary>The Every readout on a flat schedule: "2x (~4d 2h)".</summary>
         internal const string CadenceReadoutFormat = "{0}x (~{1})";
 
         /// <summary>
         /// The value texts the shared stepper cell must hold: every windowed Every readout up
         /// to <see cref="StepperSampleMaxMultiplier"/> ("1x (every window)", "23x (every 23rd
-        /// window)"), the flat readout with a two-digit multiplier and a four-digit day count
-        /// ("99x (~9999.9d)"), and a three-digit Priority. The window measures each with its
+        /// window)"), the flat readout with a two-digit multiplier and its widest compact
+        /// duration ("99x (~99y 425d)"), and a three-digit Priority. The window measures each with its
         /// label style once, so both steppers get one value width.
         /// </summary>
         internal static List<string> StepperValueSamples()
@@ -124,7 +124,7 @@ namespace Parsek
             var samples = new List<string>(StepperSampleMaxMultiplier + 2);
             for (int n = 1; n <= StepperSampleMaxMultiplier; n++)
                 samples.Add(RouteWindowBasisPresentation.FormatWindowedCadence(n));
-            samples.Add(string.Format(IC, CadenceReadoutFormat, StepperSampleMaxMultiplier, "9999.9d"));
+            samples.Add(string.Format(IC, CadenceReadoutFormat, StepperSampleMaxMultiplier, "99y 425d"));
             samples.Add("999");
             return samples;
         }
@@ -459,11 +459,12 @@ namespace Parsek
         // ------------------------------------------------------------------
 
         /// <summary>
-        /// The read-only Every cell ("every 4.0d"; "every window" / "every 2nd window" for a
-        /// route that runs on launch windows). Basic's form of the Advanced stepper, and the
-        /// form every mode shows for a Send-armed route, whose schedule does not apply to
-        /// its single run. <paramref name="formattedInterval"/> is the window's decimal
-        /// duration (the same text the stepper field holds).
+        /// The read-only Every cell ("4m 42s"; "window" / "2nd window" for a route that runs
+        /// on launch windows). The column header already says Every, so the cell carries no
+        /// "every" of its own. Basic's form of the Advanced stepper, and the form every mode
+        /// shows for a Send-armed route, whose schedule does not apply to its single run.
+        /// <paramref name="formattedInterval"/> is the interval in the house game-time format
+        /// (the same text the stepper field holds).
         /// </summary>
         internal static string FormatEveryReadOnly(bool windowedBasis, int multiplier, string formattedInterval)
         {
@@ -471,12 +472,12 @@ namespace Parsek
             {
                 int n = Route.ClampCadenceMultiplier(multiplier);
                 return n == 1
-                    ? "every window"
-                    : "every " + RouteWindowBasisPresentation.Ordinal(n) + " window";
+                    ? "window"
+                    : RouteWindowBasisPresentation.Ordinal(n) + " window";
             }
             if (string.IsNullOrEmpty(formattedInterval) || formattedInterval == "-")
                 return "-";
-            return "every " + formattedInterval;
+            return formattedInterval;
         }
 
         /// <summary>The read-only Every cell's hover.</summary>
@@ -749,15 +750,19 @@ namespace Parsek
         /// "Go to", as every window spells the cross-link.</summary>
         internal const string GoToButtonLabel = "Go to";
 
-        /// <summary>Line-2 label: the route's Route History window.</summary>
+        /// <summary>The detail block's Log label: the route's Route History window.</summary>
         internal const string LogButtonLabel = "Log";
+
+        /// <summary>The Log hover (the route's Route History window).</summary>
+        internal const string LogButtonTooltip =
+            "This route's history: every run it sent, picked up and delivered, with its pauses.";
 
         /// <summary>Every label the Interact grid can draw; the pair cell is sized to the
         /// widest of them in the skin's pair-button style.</summary>
         internal static readonly string[] InteractGridLabels =
         {
             ActivateButtonLabel, PauseButtonLabel, CancelButtonLabel, DeliveringButtonLabel, PausingButtonLabel,
-            SendButtonLabel, GoToButtonLabel, LogButtonLabel,
+            SendButtonLabel, GoToButtonLabel, RouteWatchButtonLabel, RouteWatchingButtonLabel,
         };
 
         /// <summary>
@@ -788,58 +793,77 @@ namespace Parsek
                 : "The mission this route was built from no longer exists";
         }
 
+        // ----- Watch (owner request 2026-12-12) -----
+
+        /// <summary>The route detail's Watch button label (the mission Watch's).</summary>
+        internal const string RouteWatchButtonLabel = "Watch";
+
+        /// <summary>The label while the camera follows this route's ghost (the mission W*).</summary>
+        internal const string RouteWatchingButtonLabel = "W*";
+
+        /// <summary>The Watch hover.</summary>
+        internal const string RouteWatchTooltip = "Follow this route's ghost with the camera";
+
+        /// <summary>The W* hover.</summary>
+        internal const string RouteWatchingTooltip = "Stop watching this route's ghost";
+
+        /// <summary>The greyed Watch's reason outside a flight scene (the mission Watch's).</summary>
+        internal const string RouteWatchNotInFlightReason = "Watching only works while you are flying";
+
+        /// <summary>The greyed Watch's reason when no ghost of the route is in the scene.</summary>
+        internal const string RouteWatchNoGhostReason = "This route's ghost is not flying right now";
+
+        /// <summary>The greyed Watch's reason when a ghost flies but none can be watched and the
+        /// watch gave no reason of its own.</summary>
+        internal const string RouteWatchUnavailableReason = "This route's ghost cannot be watched from here";
+
+        /// <summary>
+        /// The row's Watch state (owner request 2026-12-12): always drawn, live in a flight
+        /// scene when a member ghost of the route can be watched, or is watched (W*, a press
+        /// stops it); greyed with its reason otherwise: outside flight, no ghost flying, or
+        /// the watch's own refusal (too far, another body, a rewatch). Pure.
+        /// </summary>
+        internal static RouteWatchView DecideRouteWatch(bool inFlight, bool anyGhost, bool watching, int target,
+            string farRefusal)
+        {
+            if (!inFlight)
+                return new RouteWatchView { Reason = RouteWatchNotInFlightReason };
+            if (watching)
+                return new RouteWatchView { Enabled = true, Watching = true, Reason = string.Empty };
+            if (target >= 0)
+                return new RouteWatchView { Enabled = true, Reason = string.Empty };
+            if (!anyGhost)
+                return new RouteWatchView { Reason = RouteWatchNoGhostReason };
+            return new RouteWatchView
+            {
+                Reason = string.IsNullOrEmpty(farRefusal) ? RouteWatchUnavailableReason : farRefusal,
+            };
+        }
+
         // ----- Update parts (owner ruling 2026-10-07) -----
 
         /// <summary>The detail block's Update parts single: re-captures every endpoint's
-        /// current parts (<see cref="RouteEndpointPartAdoption"/>). Short enough for the
-        /// block's 100 px single; the hover explains it.</summary>
-        internal const string UpdatePartsButtonLabel = "Update parts";
+        /// current parts (<see cref="RouteEndpointPartAdoption"/>). Named for the situation it
+        /// fixes (owner wording 2026-12-12); no longer than Link round-trip..., the hover explains it.</summary>
+        internal const string UpdatePartsButtonLabel = "Add docked modules";
 
         /// <summary>The Update parts hover: what the press counts, the size rule
         /// (<see cref="RouteEndpointPartAdoption.DecideCapture"/>: each endpoint takes only the
         /// docked craft with fewer parts than its own, so a lander at a station leaves the
         /// station out), and that a smaller visiting ship is taken too (so undock it first).</summary>
         internal const string UpdatePartsTooltip =
-            "Counts the parts now docked to the origin and each stop as its own, so later modules "
-            + "get cargo; each takes only docked craft with fewer parts than itself. Undock visiting ships first.";
+            "Updates the depot configuration: modules now docked to the origin or a stop get cargo too. "
+            + "Undock visiting ships first!";
 
         /// <summary>Why Update parts is greyed while a run is under way.</summary>
         internal const string UpdatePartsInFlightReason =
-            "A run is under way; update parts after it has delivered";
+            "A run is under way; add modules after it has delivered";
 
-        /// <summary>
-        /// True while a run of <paramref name="route"/> is under way, i.e. its cargo was
-        /// gated (and the origin debited) against the part sets the route held at dispatch
-        /// and some of it is still to be written: a self-timer run in transit or with its
-        /// arrival pending delivery, or a multi-stop loop cycle that has fired some of its
-        /// stops but not all (each stop keeps the cycle it last fired; they agree between
-        /// cycles). The self-timer's cycle-start stamp is not read: a delivery never clears
-        /// it. A single-stop loop run fires in one tick and is never under way here. A paused
-        /// route keeps its stop cursors and stays under way: Send un-pauses it without
-        /// resetting them, so the next tick finishes that cycle on its pre-pause dispatch,
-        /// and Activate resets them (the button is live again either way).
-        /// </summary>
+        /// <summary>True while a run of <paramref name="route"/> is under way
+        /// (<see cref="RouteOrchestrator.IsRunUnderWay"/>).</summary>
         internal static bool IsRunInFlight(Route route)
         {
-            if (route == null)
-                return false;
-            if (route.Status == RouteStatus.InTransit || route.PendingDeliveryUT.HasValue)
-                return true;
-            if (route.Stops == null || route.Stops.Count < 2)
-                return false;
-            bool any = false;
-            long lowest = long.MaxValue;
-            long highest = long.MinValue;
-            for (int i = 0; i < route.Stops.Count; i++)
-            {
-                RouteStop stop = route.Stops[i];
-                if (stop == null)
-                    continue;
-                any = true;
-                if (stop.LastFiredCycleIndex < lowest) lowest = stop.LastFiredCycleIndex;
-                if (stop.LastFiredCycleIndex > highest) highest = stop.LastFiredCycleIndex;
-            }
-            return any && highest > lowest;
+            return RouteOrchestrator.IsRunUnderWay(route);
         }
 
         /// <summary>Why Update parts is greyed, or empty when it is live. Live on every
@@ -1011,5 +1035,13 @@ namespace Parsek
         {
             return n.ToString(IC) + " " + (n == 1 ? one : many);
         }
+    }
+
+    /// <summary>The route detail's Watch slot state (<see cref="LogisticsRoutePresentation.DecideRouteWatch"/>).</summary>
+    internal struct RouteWatchView
+    {
+        public bool Enabled;
+        public bool Watching;
+        public string Reason;
     }
 }

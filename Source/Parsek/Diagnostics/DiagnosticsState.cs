@@ -24,6 +24,9 @@ namespace Parsek
         internal static SaveLoadTiming lastSaveTiming;
         internal static SaveLoadTiming lastLoadTiming;
 
+        // Garbage collections between one OnSave line and the next
+        internal static readonly GcRateMeter saveGcMeter = new GcRateMeter();
+
         // Health counters (reset per scene load)
         internal static HealthCounters health;
 
@@ -73,6 +76,7 @@ namespace Parsek
             recordingBudget = default;
             lastSaveTiming = default;
             lastLoadTiming = default;
+            saveGcMeter.Reset();
             playbackFrameHistory.Reset();
             activeGrowthRate = default;
             hasActiveGrowthRate = false;

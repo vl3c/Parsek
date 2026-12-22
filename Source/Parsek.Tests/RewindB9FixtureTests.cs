@@ -337,6 +337,53 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: the generator's compressed option (design-recorder-format-step.md 8.6.3) writing
+        // other bytes than the plain fixture, leaving the plain name beside the .gz, or a .gz the
+        // gate's deep parse cannot read.
+        [Fact]
+        public void Inject_CompressedOption_WritesTheSameSidecarAsSfsGz()
+        {
+            string tempDir = Path.Combine(
+                Path.GetTempPath(), "parsek_rewind_b9_gz_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                string Inject(string sub, bool compress)
+                {
+                    string dir = Path.Combine(tempDir, sub);
+                    Directory.CreateDirectory(dir);
+                    string savePath = Path.Combine(dir, "persistent.sfs");
+                    string tempPath = savePath + ".tmp";
+                    File.WriteAllText(savePath, FakeSave);
+                    var writer = new ScenarioWriter().WithV3Format();
+                    writer.CompressRewindPointQuicksaves = compress;
+                    RewindB9Fixture.PopulateWriter(writer, baseUT: 0.0);
+                    writer.InjectIntoSaveFile(savePath, tempPath);
+                    return Path.Combine(dir, "Parsek", "RewindPoints", "rp_b9_root.sfs");
+                }
+
+                string plain = Inject("plain", compress: false);
+                string logical = Inject("gz", compress: true);
+                string gz = RewindFileContainer.CompressedPathFor(logical);
+
+                Assert.False(File.Exists(logical), "the compressed option leaves no plain sidecar");
+                Assert.True(File.Exists(gz), $"compressed RP sidecar missing: {gz}");
+                Assert.Equal(File.ReadAllBytes(plain), RewindFileContainer.ReadPlainBytes(gz));
+                Assert.Equal(gz, RewindFileContainer.ResolveExisting(logical));
+
+                RewindPoint rp = RewindB9Fixture.BuildRewindPoint(splitUt: 60.0);
+                RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = _ => true;
+                RewindInvoker.PreconditionResult ok =
+                    RewindInvoker.PartLoaderPrecondition.Check(rp, gz);
+                Assert.True(ok.Passed, ok.Reason);
+            }
+            finally
+            {
+                RewindInvoker.PartLoaderPrecondition.PartExistsOverrideForTesting = null;
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, recursive: true);
+            }
+        }
+
         [Fact]
         public void Sidecar_DeepParsePassesWhenPartsResolve()
         {

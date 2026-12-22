@@ -48,7 +48,7 @@ namespace Parsek.Tests.Logistics
         public void DescribeNearMiss_Sealed_DelegatesToRejectMessage(int statusOrdinal)
         {
             var status = (RouteAnalysisStatus)statusOrdinal;
-            string expected = RouteCreationFormatters.FormatRejectMessage(status);
+            string expected = RouteCreationFormatters.FormatRejectMessage(status, null);
 
             Assert.Equal(expected, LogisticsRejectPresentation.DescribeNearMiss(
                 status, notSealed: false, reflyableCount: 0));
@@ -65,7 +65,7 @@ namespace Parsek.Tests.Logistics
                 RouteAnalysisStatus.UndockedStartOrigin, notSealed: false, reflyableCount: 0);
 
             Assert.Equal(
-                RouteCreationFormatters.FormatRejectMessage(RouteAnalysisStatus.UndockedStartOrigin),
+                RouteCreationFormatters.FormatRejectMessage(RouteAnalysisStatus.UndockedStartOrigin, null),
                 text);
             Assert.Contains("starts undocked", text);
         }
@@ -87,7 +87,7 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(
                 RouteCreationFormatters.FormatRejectMessage(
-                    RouteAnalysisStatus.MidRecordingStartTrimUnsupported),
+                    RouteAnalysisStatus.MidRecordingStartTrimUnsupported, null),
                 text);
             Assert.Contains("starts between two docks", text);
             Assert.Contains("not supported yet", text);
@@ -222,8 +222,8 @@ namespace Parsek.Tests.Logistics
             Assert.Same(tree, nearMisses[0].Tree);
         }
 
-        // catches: the re-flyable count not summing every non-Immutable recording.
-        // Two re-flyable recordings (one NotCommitted, one CommittedProvisional) ->
+        // catches: the re-flyable count missing an open flight. Two independent open
+        // recordings (one NotCommitted, one CommittedProvisional, different slots) ->
         // ReflyableCount == 2.
         [Fact]
         public void DeriveNearMisses_TwoReflyable_CountsBoth()

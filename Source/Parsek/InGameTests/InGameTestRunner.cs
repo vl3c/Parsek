@@ -145,6 +145,11 @@ namespace Parsek.InGameTests
             // pre-batch state regardless of which test triggered the
             // restore.
             public RecordingStoreTestSnapshot RecordingStoreSnapshot;
+            // The committed-tree restore suppression (a test-command DiscardTree) the
+            // active vessel carried at capture, or 0. A baseline restore is a fresh
+            // ParsekFlight that would re-adopt the vessel's committed tree; carrying the
+            // suppression keeps the vessel as idle as it was when the batch began.
+            public uint CommittedRestoreSuppressedPid;
         }
 
         internal sealed class StagedBatchFlightParsekSaveSnapshot : IDisposable
@@ -632,7 +637,7 @@ namespace Parsek.InGameTests
 
                 try
                 {
-                    flight.DestroyAllTimelineGhosts();
+                    flight.DestroyAllTimelineGhosts("test-between-run-cleanup");
                 }
                 catch (Exception ex)
                 {
@@ -684,6 +689,31 @@ namespace Parsek.InGameTests
             {
                 ParsekLog.Warn(Tag,
                     $"PerformBetweenRunCleanup: ResetBetweenTestRuns threw: {ex.Message}");
+            }
+
+            // Far-watch drone ids a test left behind (design-far-watch.md 6.1): a live far
+            // watch is ended at once (switch to the ship, destroy the drone); its ids are dropped
+            // only when no drone vessel is left, since a live drone with no identity would be
+            // saved and flown as an ordinary vessel.
+            try
+            {
+                FarWatchController fw = ParsekFlight.Instance != null ? ParsekFlight.Instance.FarWatch : null;
+                bool ended = fw == null || fw.EndForTestRunnerReset(reason);
+                if (ended)
+                {
+                    CameraDroneIdentity.ResetBetweenTestRuns(reason);
+                    FarWatchAwardScope.Clear();
+                }
+                else
+                {
+                    ParsekLog.Warn(Tag,
+                        $"PerformBetweenRunCleanup: far watch could not end at once; drone ids kept reason={reason}");
+                }
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"PerformBetweenRunCleanup: far-watch reset threw: {ex.Message}");
             }
 
             int mapPidsAfter = GhostMapPresence.ghostMapVesselPids.Count;
@@ -1760,7 +1790,12 @@ namespace Parsek.InGameTests
                     // fail-closed path. Cheap: shallow copies of the four
                     // list/slot references plus the auto-assigned-groups
                     // dict.
-                    RecordingStoreSnapshot = RecordingStoreTestSnapshot.Capture()
+                    RecordingStoreSnapshot = RecordingStoreTestSnapshot.Capture(),
+                    CommittedRestoreSuppressedPid = CapturedCommittedRestoreSuppressedPid(
+                        ParsekFlight.Instance != null
+                            ? ParsekFlight.Instance.committedSpawnedRestoreSuppressedPid
+                            : 0u,
+                        vessel != null ? vessel.persistentId : 0u)
                 };
             }
             catch
@@ -1771,6 +1806,66 @@ namespace Parsek.InGameTests
                 TryDeletePersistentSaveBackup(persistentBackupPath);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// The suppressed pid a FLIGHT baseline carries: the live suppression when it names
+        /// the active vessel, else 0. Pure.
+        /// </summary>
+        internal static uint CapturedCommittedRestoreSuppressedPid(uint suppressedPid, uint activeVesselPid)
+            => suppressedPid != 0 && suppressedPid == activeVesselPid ? suppressedPid : 0u;
+
+        /// <summary>
+        /// True when a FLIGHT baseline restore must put the captured restore suppression
+        /// back: the baseline carried one and the restored active vessel is that vessel.
+        /// Pure.
+        /// </summary>
+        internal static bool ShouldReapplyBaselineRestoreSuppression(
+            uint capturedSuppressedPid, uint activeVesselPid)
+            => capturedSuppressedPid != 0 && capturedSuppressedPid == activeVesselPid;
+
+        /// <summary>
+        /// After a FLIGHT baseline restore lands: when the batch began with the active
+        /// vessel's committed-tree restore suppressed (the lane's DiscardTree before
+        /// RunTests), undo any re-adoption the fresh scene's restore already made (stop the
+        /// recorder, discard the clone in memory) and suppress again, so every test sees
+        /// the vessel as idle as the captured baseline was. A no-op otherwise.
+        /// </summary>
+        private static void ReapplyBaselineCommittedRestoreSuppression(
+            FlightBatchBaselineState baseline, string reason)
+        {
+            ParsekFlight flight = ParsekFlight.Instance;
+            Vessel active = FlightGlobals.ActiveVessel;
+            uint activePid = active != null ? active.persistentId : 0u;
+            if (baseline == null || flight == null
+                || !ShouldReapplyBaselineRestoreSuppression(baseline.CommittedRestoreSuppressedPid, activePid))
+                return;
+
+            bool hadTree = flight.HasActiveTree;
+            try
+            {
+                if (hadTree)
+                {
+                    if (ParsekFlight.HasLiveRecorderForTagging())
+                        flight.StopRecording();
+                    flight.AutoDiscardActiveTreeWithMessage(
+                        reason: "batch-baseline-restore-suppression",
+                        screenMessage: null,
+                        ledgerRecalcReason: "batch-baseline-restore-suppression");
+                }
+                flight.SuppressCommittedSpawnedRestoreForActiveVessel("batch-baseline-restore");
+            }
+            catch (Exception ex)
+            {
+                // The scene itself loaded; a failure here must not roll the restore back.
+                ParsekLog.Warn(Tag,
+                    $"Batch baseline restore ({reason}): re-applying the committed-tree restore " +
+                    $"suppression for pid={activePid} threw: {ex.Message}");
+                return;
+            }
+            ParsekLog.Info(Tag,
+                $"Batch baseline restore ({reason}): re-applied the captured committed-tree " +
+                $"restore suppression for pid={activePid} discardedReadoptedTree={hadTree}");
         }
 
         private const string CampaignPersistentSaveFileName = "persistent.sfs";
@@ -2526,11 +2621,7 @@ namespace Parsek.InGameTests
             // absent (missing file, invalid activeVessel index), which a retry cannot fix.
             if (failure != null && !(failure is InGameTestSkippedException))
             {
-                ParsekLog.Warn(Tag,
-                    $"Batch baseline restore attempt 1 failed ({failure.Message}); retrying load once");
-                ParsekLog.Error(Tag,
-                    $"Batch baseline restore attempt 1 failure detail ({reason}): "
-                    + DescribeRestoreFailure(failure));
+                LogRestoreAttemptOneFailureBeforeRetry(reason, failure);
                 Exception retryFailure = null;
                 yield return coroutineHost.StartCoroutine(RunCoroutineSafely(
                     RestoreBatchFlightBaselineCore(baseline, previousFlightInstanceId, reason + ":attempt2"),
@@ -2580,6 +2671,23 @@ namespace Parsek.InGameTests
                     + "artifacts preserved for manual recovery.");
                 AlertRestoreDegraded(baseline, failure, diskFullyReverted: false);
             }
+        }
+
+        /// <summary>
+        /// Logs a failed first restore attempt that is about to be retried. Warn, not
+        /// Error: the retry often recovers (a transient Windows handle on the save's
+        /// Parsek folder fails the first <c>Directory.Move</c>), and an ERROR line for a
+        /// restore that then succeeds reds every lane that forbids errors. A retry that
+        /// also fails still writes the Error <c>Batch baseline restore failure detail</c>
+        /// line in <see cref="RestoreBatchBaselineWithRecovery"/>.
+        /// </summary>
+        internal static void LogRestoreAttemptOneFailureBeforeRetry(string reason, Exception failure)
+        {
+            ParsekLog.Warn(Tag,
+                $"Batch baseline restore attempt 1 failed ({failure?.Message}); retrying load once");
+            ParsekLog.Warn(Tag,
+                $"Batch baseline restore attempt 1 failure detail ({reason}): "
+                + DescribeRestoreFailure(failure));
         }
 
         private static DiskRevertResult ForceRevertCampaignDiskToBaseline(
@@ -3001,6 +3109,7 @@ namespace Parsek.InGameTests
                     yield return Helpers.QuickloadResumeHelpers.WaitForFlightReady(
                         previousFlightInstanceId, timeoutSeconds: 15f);
                     yield return WaitForBatchBaselineVessel(baseline, timeoutSeconds: 10f);
+                    ReapplyBaselineCommittedRestoreSuppression(baseline, cleanupReason);
                     PerformBetweenRunCleanup(cleanupReason);
                     if (ShouldWaitForStockStageManager(baseline.ActiveVesselSituation))
                         yield return WaitForStockStageManagerReady(timeoutSeconds: 10f);

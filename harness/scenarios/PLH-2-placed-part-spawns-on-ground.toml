@@ -1,0 +1,167 @@
+# =====================================================================================
+# PLH-2 - a placed ground part spawns on the ground, not 2 m up (todo
+# PLACED-PART-SPAWN-FLOATS).
+#
+# THE DEFECT. A ground part a kerbal placed (snapshot vessel type DeployedSciencePart,
+# DeployedScienceController or DeployedGroundPart) spawned as a real vessel at its
+# recording's end was lifted by the landed spawn safety floor to PQS terrain + 2 m
+# (`Clamped altitude for LANDED spawn ... below-pqs-floor`, and on the chain-tip path
+# `[TerrainCorrect] Applied underground safety floor`). Stock never drops such a part once it
+# loads, so it hung in the air for good (the 2026-12-13 Mun 9 rewatch: four parts recorded
+# 0.06 to 0.16 m above the terrain spawned 1.8 to 1.9 m up).
+#
+# THE FIX UNDER TEST. A placed ground part (VesselSpawner.IsAnchoredGroundPartSnapshot) skips
+# both landed floors: VesselSpawner.SeatPlacedGroundPartSpawnAltitude casts a ray down onto
+# the terrain and building colliders and puts the part where stock rests it on the hit: its
+# recorded resting altitude when that lies within 0.05 m below to 0.10 m above the hit, else
+# its root on the hit (todo PLACED-PART-SPAWN-HOVERS, 2026-12-19), logging
+#   [Parsek][VERBOSE][Spawner] Placed ground part spawn #N (<name>) seated on the ground
+#   collider: recorded=... collider=... clearance=... source=<recorded-rest|on-collider>
+#   -> ... pqsTerrain=... recordedRest=... site=...
+# (with no collider hit the PQS height is the fallback), and VesselGhoster's terrain
+# correction leaves the seated altitude alone (`ApplyTerrainCorrection: placed ground part
+# '<name>' keeps the seated spawn altitude (no safety floor)`).
+#
+# THE HOST. gloops-airshow (sandbox, the pad capsule, save UT 21.16) with the
+# placed-part-spawn preset (SyntheticRecordingTests.PlacedPartSpawnPreset): one committed
+# tree, Bob Kerman on EVA placing a DeployedSeismicSensor (vessel type DeployedSciencePart)
+# at save + 15 s (UT 36.16) at PLH-1's site, about 117 m north of the pad (outside the 50 m
+# pad circle, so neither the launch-site ghost rule nor the KSC end-of-flight retirement
+# touches it). The part's recording `plh2-part` ends Landed at save + 75 s (UT 96.16), its
+# recorded altitude 63.45 m, 0.15 m above the TerrainHeightAtEnd of 63.3 m (the site's PQS
+# terrain measured by PLH-1's flight): inside the old 2 m floor. The kerbal ends an hour out,
+# so nothing else spawns during the lane. Both rows are split rule version 4 (organized).
+# PlacedPartSpawnPresetTests pins that shape, the clearance, the seating and the old clamp
+# against this spec's regexes, and the warp target.
+#
+# THE SITE. PLH-1's site lies on the KSC pad grounds, whose mesh stands above the PQS
+# terrain there (the first flights, on the PQS-only fix, spawned the part at 63.45 and
+# stock's load-time ground positioning lifted it onto `KSC_Pad_Grounds`, saved alt 67.69).
+# That makes it a good subject for the seating: the collider surface and the PQS height
+# differ by metres, and the spawn is near the active vessel, so the ground is loaded and
+# the ray must hit.
+#
+# THE RUN. Load in flight, settle at 1x, WarpToUT with maxRate 50 past the part's end
+# (UT 130), dwell a few frames so the end spawn completes at 1x, quit. The part's
+# InventoryPartPlaced event makes it a one-link ghost chain, so the end spawn is the chain-tip
+# spawn (VesselGhoster.SpawnAtChainTip, deferred during the warp and run when it ends): its
+# position goes through VesselSpawner.ResolveSpawnPosition (spawn index -1, site
+# resolve-spawn-position) and its snapshot through VesselGhoster.ApplyTerrainCorrection, so
+# the lane covers BOTH landed floors.
+#
+# THE CLAUSES.
+#   Required: the seated line for `PLH Spawn Sensor` with the preset's recorded=63.45 and
+#     clearance=0.00 source=on-collider (the pad grounds stand 0.7 m above the recorded
+#     rest, `2026-12-13_1643` collider=64.15, so the root goes on the hit); the chain-tip
+#     terrain correction's skip line for the part; the
+#     chain-tip respawn as a LANDED vessel (`Vessel respawned (sit=LANDED, pid=P)` then
+#     `[Ghoster] Chain tip spawn: pid=P vessel=PLH Spawn Sensor`) and `Chain tip spawn
+#     complete`; the mark after the warp.
+#   Forbidden: the old floor's clamp line for the part, the chain-tip terrain floor line
+#     (`[TerrainCorrect] Applied underground safety floor`; nothing else in the lane spawns),
+#     the no-collider fallback lines for the part (`keeps its recorded altitude`, `raised
+#     above the terrain`: the ray did not hit, so the seating was not proven), any `[ERROR]`.
+#
+# WHY IT IS RED WITHOUT THE FIX. With the placed-part branch removed, ResolveSpawnPosition
+# calls ClampAltitudeForLanded: the 63.45 m spawn is below terrain + 2 m, so
+# `Clamped altitude for LANDED spawn #-1 (PLH Spawn Sensor): 63.5 -> 65.3 (below-pqs-floor ...)`
+# is written (forbidden) and the seated line never is (required); with VesselGhoster's skip
+# removed, `Applied underground safety floor: recorded=63.5 pqsTerrain=63.3 -> 65.3` is
+# written (forbidden) and the skip line is not (required). PlacedPartSpawnPresetTests proves
+# the first pair against this spec's own regexes.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse - PLH-1's host (gloops-airshow + an injected preset), no flight flown.
+#   2 no idle waits - one explicit-UT WarpToUT wait.
+#   3 minimal dwells - 12 settle frames before the warp (a warp sent before the unpack is
+#     refused `warp-locked`), 8 frames after it for the end spawn.
+#   4/5 not applicable (no burn, no coast mission). 6 fail fast - retry "once".
+#   7 tight windows - recordings pinned to the preset's 2.
+#   8 tier - operator by the calibration discipline until its first flights measure it.
+#   9 flight_efficiency.py owed on the PC after the first green flight.
+#
+# STATUS: AUTHORED 2026-12-13 with the fix (branch placed-part-float). On the first, PQS-only
+# form of the fix (commit c30d64ea8c) `2026-12-13_1620` failed on the spec only (it expected
+# the plain end-of-recording spawn lines) and `2026-12-13_1624` PASSED on that form's
+# `keeps its recorded altitude alt=63.45 pqsTerrain=63.33` line. Re-pinned to the collider
+# seating (commit 7acf637669).
+# =====================================================================================
+schema = 1
+id = "PLH-2-placed-part-spawns-on-ground"
+tier = "operator"
+description = "A placed ground part spawns on the ground, not 2 m up (todo PLACED-PART-SPAWN-FLOATS) on gloops-airshow with the placed-part-spawn preset: an EVA kerbal's placed DeployedSeismicSensor (vessel type DeployedSciencePart) ends Landed 0.15 m above the PQS terrain at UT 96.16. Warp at 50x past its end; the end spawn keeps its recorded altitude and the old 2 m landed floor never lifts it."
+instanceProfile = "stock-minimal"
+tags = ["PLH-2", "spawn", "placed-part", "injected-recordings", "warp", "regression"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "placed-part-spawn"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Settle at 1x before the warp (a WarpToUT sent before the unpack is refused `warp-locked`).
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  # Past the part's end (96.16): the end spawn makes it a real vessel.
+  # Must match SyntheticRecordingTests.PlacedPartSpawnWarpTargetUT.
+  { cmd = "WarpToUT",   args = { ut = "130", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "plh2-after-end" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required  = [
+  "\\[Parsek\\]\\[VERBOSE\\]\\[Spawner\\] Placed ground part spawn #-?[0-9]+ \\(PLH Spawn Sensor\\) seated on the ground collider: recorded=63\\.45 collider=[0-9]+\\.[0-9]{2} clearance=0\\.00 source=on-collider -> [0-9]+\\.[0-9]{2} pqsTerrain=6[1-3]\\.[0-9]{2} recordedRest=63\\.450 site=resolve-spawn-position",
+  "\\[TerrainCorrect\\] ApplyTerrainCorrection: placed ground part 'PLH Spawn Sensor' keeps the seated spawn altitude \\(no safety floor\\)",
+  "\\[Spawner\\] Vessel respawned \\(sit=LANDED, pid=([1-9][0-9]*)\\)[^\\r\\n]*[\\r\\n]+(?:[^\\r\\n]*[\\r\\n]+){0,10}?[^\\r\\n]*\\[Ghoster\\] Chain tip spawn: pid=\\1 vessel=PLH Spawn Sensor ",
+  "\\[Flight\\] Chain tip spawn complete: #[0-9]+ \"PLH Spawn Sensor\" pid=[1-9][0-9]*",
+  "MISSIONMARK label=plh2-after-end ut=1[3-9][0-9]\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Clamped altitude for LANDED spawn #[-0-9]+ \\(PLH Spawn Sensor\\)",
+  "\\[TerrainCorrect\\] Applied underground safety floor",
+  "Placed ground part spawn #[-0-9]+ \\(PLH Spawn Sensor\\) keeps its recorded altitude",
+  "Placed ground part spawn #[-0-9]+ \\(PLH Spawn Sensor\\) raised above the terrain",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

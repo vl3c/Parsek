@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 
 namespace Parsek.Logistics
 {
     /// <summary>
     /// Pure string formatters used by the route-creation dialog. Every method
     /// is locale-stable (<see cref="CultureInfo.InvariantCulture"/>), so the
-    /// dialog renders consistently on comma-locale systems.
+    /// dialog renders consistently on comma-locale systems. The one store read is
+    /// the depot's current name in <see cref="ResolveOriginIdentity"/>, so a cache of
+    /// origin text keys on <see cref="DisplayNames.Version"/>.
     /// </summary>
     internal static class RouteCreationFormatters
     {
@@ -31,9 +32,9 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Origin identity resolved once for all three display surfaces (the dialog
-        /// summary origin line, the default route name, and the candidate table
-        /// origin cell) so they cannot diverge on origin classification.
+        /// Origin identity resolved once for every display surface (the default
+        /// route name, the candidate table origin cell and the Trim window's origin
+        /// text) so they cannot diverge on origin classification.
         /// </summary>
         internal struct RouteOriginIdentity
         {
@@ -51,7 +52,9 @@ namespace Parsek.Logistics
             /// the capture-time identity from the docking-node pair. Zero for a mid-tree
             /// docked origin, which identifies its depot by pid instead.</summary>
             public uint DepotRootPartUId;
-            /// <summary>Start-docked origin depot's pre-dock vessel name, for display.</summary>
+            /// <summary>Start-docked origin depot's name for display: the player's current name
+            /// for the depot (<see cref="VesselNameStore.DecisionNameForVessel"/>), else the
+            /// pre-dock vessel name the proof stored, which is never rewritten.</summary>
             public string DepotVesselName;
         }
 
@@ -144,7 +147,10 @@ namespace Parsek.Logistics
                 id.Kind = RouteOriginKind.Depot;
                 id.DepotVesselPid = originRec.RouteOriginProof.StartDockedOriginVesselPid;
                 id.DepotRootPartUId = originRec.RouteOriginProof.StartDockedOriginRootPartUId;
-                id.DepotVesselName = originRec.RouteOriginProof.StartDockedOriginVesselName;
+                id.DepotVesselName = VesselNameStore.DecisionNameForVessel(
+                        originRec.RouteOriginProof.StartDockedOriginVesselGuid,
+                        originRec.RouteOriginProof.StartDockedOriginRootPartUId)
+                    ?? originRec.RouteOriginProof.StartDockedOriginVesselName;
                 return id;
             }
 
@@ -152,9 +158,10 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Pure. Names a depot origin for display. Prefers the pre-dock vessel NAME the
-        /// docking-node pair recorded, falls back to the root part id (the capture-time
-        /// identity), then to the pid (a mid-tree docked origin carries one and no root id).
+        /// Pure. Names a depot origin for display. Prefers the depot's NAME (its current name,
+        /// else the pre-dock name the docking-node pair recorded), falls back to the root part
+        /// id (the capture-time identity), then to the pid (a mid-tree docked origin carries one
+        /// and no root id).
         /// Never returns an empty string, so a dialog line cannot read "depot ()".
         /// </summary>
         internal static string FormatDepotIdentity(RouteOriginIdentity origin)
@@ -260,17 +267,9 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Map a non-eligible <see cref="RouteAnalysisStatus"/> to player-facing
-        /// reject text. <see cref="RouteAnalysisStatus.Eligible"/> returns an
-        /// empty string - callers should not invoke this on the happy path.
-        /// </summary>
-        internal static string FormatRejectMessage(RouteAnalysisStatus status)
-        {
-            return FormatRejectMessage(status, null);
-        }
-
-        /// <summary>
-        /// Detail-carrying overload (M2, plan finding 12): when
-        /// <paramref name="detail"/> is non-empty it quantifies the rejection.
+        /// reject text (<see cref="RouteAnalysisStatus.Eligible"/> returns an empty
+        /// string). When <paramref name="detail"/> is non-empty it quantifies the
+        /// rejection (M2, plan finding 12).
         /// Three statuses carry one today:
         /// <see cref="RouteAnalysisStatus.UntrackedCargoGain"/> (e.g.
         /// <c>"Ore: 120.0 gained, 100.0 harvested"</c>),
@@ -278,21 +277,8 @@ namespace Parsek.Logistics
         /// <c>"Ore: 30.0 over-delivered"</c>), and
         /// <see cref="RouteAnalysisStatus.MidRecordingStartTrimUnsupported"/>
         /// (e.g. <c>"docked origin recorded at UT 100"</c>, M-MIS-5 P2a).
-        /// Statuses without a detail render identically to the single-arg
-        /// overload.
+        /// A null or empty detail renders the clause without its quantifier.
         /// </summary>
-        /// <summary>
-        /// Claw producer (design-logistics-claw-producer.md 5): the one
-        /// player-facing label for a non-dock connection, shared by the
-        /// route-creation summary and the detail panel's per-stop destination.
-        /// Dock (and every other kind) returns an empty suffix so existing
-        /// routes render byte-identically.
-        /// </summary>
-        internal static string ConnectionKindSuffix(RouteConnectionKind kind)
-        {
-            return kind == RouteConnectionKind.Grapple ? " (grappled)" : string.Empty;
-        }
-
         internal static string FormatRejectMessage(RouteAnalysisStatus status, string detail)
         {
             // Every clause is a named format in LogisticsRejectClauses. The four
@@ -345,121 +331,6 @@ namespace Parsek.Logistics
         private static string RejectDetailSegment(string detail)
         {
             return string.IsNullOrEmpty(detail) ? "" : " (" + detail + ")";
-        }
-
-        /// <summary>
-        /// Build the multi-line dialog summary block describing the route the
-        /// player is about to create. Includes Origin / Endpoint / Resources /
-        /// Inventory / Transit lines. Supply routes carry no money, so there is no
-        /// cost block (todo LOGISTICS-WITHOUT-MONEY).
-        /// </summary>
-        /// <remarks>
-        /// CRE-2: the Transit line is the FULL rendered <c>[root..undock]</c> span
-        /// the builder actually uses (see <c>RouteCreationDialog.ComputeRootToUndockSpan</c>),
-        /// NOT the leaf dock-child span (<c>source.EndUT - source.StartUT</c>). On a
-        /// multi-recording flight the leaf span is smaller, so showing it here would
-        /// understate the player-facing transit relative to the created route's
-        /// <c>TransitDuration</c>. Pass the source <paramref name="tree"/> so the
-        /// span helper can resolve the tree ROOT launch UT; when it is null the
-        /// helper falls back to the leaf span (no worse than the old behaviour).
-        /// </remarks>
-        internal static string BuildSummaryBlock(
-            RouteAnalysisResult analysis,
-            RecordingTree tree = null,
-            System.Func<string, string> partTitle = null,
-            string destinationName = null)
-        {
-            var sb = new StringBuilder();
-            if (analysis == null || !analysis.IsEligible)
-            {
-                // Defensive - callers should gate on IsEligible. Render the
-                // reject message so the dialog body is never blank.
-                sb.Append(analysis != null
-                    ? FormatRejectMessage(analysis.Status)
-                    : "No route analysis available.");
-                return sb.ToString();
-            }
-
-            Recording source = analysis.SourceRecording;
-            // Origin identity is resolved from the tree ROOT (the launch), not the
-            // dock-child source. Bracket-free fallbacks ("unknown") so a genuine
-            // miss renders as text in the TMP-backed PopupDialog body rather than
-            // being parsed as a bogus "<...>" rich-text tag.
-            RouteOriginIdentity origin = ResolveOriginIdentity(analysis, tree);
-            sb.Append("Origin: ").Append(FormatOriginName(origin, true, "unknown")).Append('\n');
-
-            // The destination by the name the candidate row uses: the live vessel the
-            // caller resolved, else the place ("Mun (surface)"), never coordinates.
-            sb.Append("Destination: ");
-            if (analysis.ConnectionWindow != null && analysis.ConnectionWindow.EndpointAtDock.HasValue)
-            {
-                sb.Append(!string.IsNullOrEmpty(destinationName)
-                    ? destinationName
-                    : FormatEndpointPlace(analysis.ConnectionWindow.EndpointAtDock));
-                sb.Append(ConnectionKindSuffix(analysis.ConnectionWindow.TransferKind));
-            }
-            else
-                sb.Append("unknown");
-            sb.Append('\n');
-
-            sb.Append("Resources:\n");
-            if (analysis.ResourceDeliveryManifest != null && analysis.ResourceDeliveryManifest.Count > 0)
-            {
-                var keys = new List<string>(analysis.ResourceDeliveryManifest.Keys);
-                keys.Sort(System.StringComparer.Ordinal);
-                for (int i = 0; i < keys.Count; i++)
-                {
-                    string k = keys[i];
-                    sb.Append("  - ").Append(FormatResourceLine(k, analysis.ResourceDeliveryManifest[k])).Append('\n');
-                }
-            }
-            else
-            {
-                sb.Append("  (none)\n");
-            }
-
-            sb.Append("Inventory:\n");
-            if (analysis.InventoryDeliveryManifest != null && analysis.InventoryDeliveryManifest.Count > 0)
-            {
-                for (int i = 0; i < analysis.InventoryDeliveryManifest.Count; i++)
-                    sb.Append("  - ").Append(FormatInventoryLine(analysis.InventoryDeliveryManifest[i], partTitle)).Append('\n');
-            }
-            else
-            {
-                sb.Append("  (none)\n");
-            }
-
-            // A run that loads cargo at the dock names it, so a pickup-only run does not
-            // read as carrying nothing. Absent on a delivery-only run.
-            bool loadsResources = analysis.ResourceLoadManifest != null && analysis.ResourceLoadManifest.Count > 0;
-            bool loadsParts = analysis.InventoryLoadManifest != null && analysis.InventoryLoadManifest.Count > 0;
-            if (loadsResources || loadsParts)
-            {
-                sb.Append("Picks up:\n");
-                if (loadsResources)
-                {
-                    var loadKeys = new List<string>(analysis.ResourceLoadManifest.Keys);
-                    loadKeys.Sort(System.StringComparer.Ordinal);
-                    for (int i = 0; i < loadKeys.Count; i++)
-                        sb.Append("  - ").Append(FormatResourceLine(loadKeys[i], analysis.ResourceLoadManifest[loadKeys[i]])).Append('\n');
-                }
-                if (loadsParts)
-                {
-                    for (int i = 0; i < analysis.InventoryLoadManifest.Count; i++)
-                        sb.Append("  - ").Append(FormatInventoryLine(analysis.InventoryLoadManifest[i], partTitle)).Append('\n');
-                }
-            }
-
-            // CRE-2: full [root..undock] span (matches the created route's
-            // TransitDuration), reusing the single span helper so display and
-            // creation never diverge. Falls back to the leaf span when the tree /
-            // root cannot be resolved.
-            double transit = source != null
-                ? RouteCreationDialog.ComputeRootToUndockSpan(analysis, tree)
-                : 0.0;
-            sb.Append("Transit: ").Append(FormatTransitTime(transit)).Append('\n');
-
-            return sb.ToString();
         }
 
         /// <summary>

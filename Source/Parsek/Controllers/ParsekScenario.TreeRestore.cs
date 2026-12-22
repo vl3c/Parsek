@@ -85,6 +85,7 @@ namespace Parsek
             }
 
             var tree = RecordingTree.Load(pendingNode);
+            RecordingGroupStore.ApplyFolderMembershipFromSave(tree, pendingNode, node, "pending-tree");
             if (tree.Recordings == null || tree.Recordings.Count == 0)
             {
                 ParsekLog.Warn("Scenario",
@@ -125,6 +126,10 @@ namespace Parsek
             // A tree written before a split moved its parent links names the head for
             // events on a later segment; point them at the segment that holds them.
             SplitParentLinks.RepairStaleParents(tree, "TryRestorePendingTreeNode");
+            // Version 1.0.5 dropped the link from a committed recording to the flight that flew its
+            // ship on; put it back where no kerbal or Re-Fly offer changes.
+            LostSwitchLinkRepair.LogSummary("TryRestorePendingTreeNode",
+                RestoreLostSwitchLinksOnLoad(tree, "TryRestorePendingTreeNode", isCopy: true), 1);
 
             if (preserveDuringActiveRestore)
                 PendingTreeSlot.PreservePendingTreeFromSaveDuringActiveRestore(tree);
@@ -271,6 +276,75 @@ namespace Parsek
             // A tree written before a split moved its parent links names the head for
             // events on a later segment; point them at the segment that holds them.
             SplitParentLinks.RepairStaleParents(tree, "TryRestoreActiveTreeNode");
+            // Version 1.0.5 dropped the link from a committed recording to the flight that flew its
+            // ship on; put it back where no kerbal or Re-Fly offer changes.
+            LostSwitchLinkRepair.LogSummary("TryRestoreActiveTreeNode",
+                RestoreLostSwitchLinksOnLoad(tree, "TryRestoreActiveTreeNode", isCopy: true), 1);
+        }
+
+        /// <summary>
+        /// Runs <see cref="LostSwitchLinkRepair.Run"/> over one loaded tree with this load's
+        /// context (todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES): the supersede rows, the whole-load
+        /// skips (a Re-Fly starting, a Re-Fly session, a merge journal), the rewind points and the
+        /// stashed Re-Fly slots, the committed tree an active or pending copy
+        /// (<paramref name="isCopy"/>) mirrors, and the backup of the save folder (Parsek's temp
+        /// saves aside) before the first link is written. On an in-session load the rewind points
+        /// are not final until step B of the handoff (after the tree restores), so a copy with no
+        /// committed copy, the only kind that reads them, is left for the next cold load.
+        /// </summary>
+        internal static LostSwitchLinkTally RestoreLostSwitchLinksOnLoad(RecordingTree tree, string source, bool isCopy)
+        {
+            ParsekScenario instance = Instance;
+            RecordingTree committedCopy = null;
+            if (isCopy && tree != null)
+            {
+                List<RecordingTree> committed = RecordingStore.CommittedTrees;
+                for (int i = 0; committed != null && i < committed.Count; i++)
+                {
+                    if (committed[i] != null && !ReferenceEquals(committed[i], tree)
+                        && string.Equals(committed[i].Id, tree.Id, StringComparison.Ordinal))
+                    {
+                        committedCopy = committed[i];
+                        break;
+                    }
+                }
+            }
+            List<string> stashed = null;
+            List<RewindPoint> points = instance?.RewindPoints;
+            for (int i = 0; points != null && i < points.Count; i++)
+            {
+                List<ChildSlot> slots = points[i]?.ChildSlots;
+                for (int s = 0; slots != null && s < slots.Count; s++)
+                {
+                    if (slots[s] == null || !slots[s].Stashed || string.IsNullOrEmpty(slots[s].OriginChildRecordingId))
+                        continue;
+                    if (stashed == null) stashed = new List<string>();
+                    stashed.Add(slots[s].OriginChildRecordingId);
+                }
+            }
+            var ctx = new LostSwitchLinkRepairContext
+            {
+                Source = source,
+                Supersedes = instance?.RecordingSupersedes,
+                LoadSkipReason = LostSwitchLinkRepair.LoadSkipReason(
+                        RewindInvokeContext.Pending,
+                        instance?.ActiveReFlySessionMarker != null,
+                        instance?.ActiveMergeJournal != null)
+                    ?? LostSwitchLinkRepair.CopySkipReason(
+                        isCopy, committedCopy != null,
+                        !ReferenceEquals(instance, null) && instance.inSessionRewindPointPartitionPending),
+                CommittedCopy = committedCopy,
+                StashedSlotOriginIds = stashed,
+                RewindPoints = points,
+                BackUpSave = () =>
+                {
+                    string persistent = RecordingPaths.ResolveSaveScopedPath(PersistentSaveFileName);
+                    return LostSwitchLinkRepair.BackUpSaveFolder(
+                        string.IsNullOrEmpty(persistent) ? null : System.IO.Path.GetDirectoryName(persistent),
+                        source, IsStaleParsekTempSaveFileName);
+                },
+            };
+            return LostSwitchLinkRepair.Run(tree, ctx);
         }
 
         /// <summary>
@@ -389,6 +463,7 @@ namespace Parsek
                 if (!IsActiveTreeNode(treeNodes[t])) continue;
 
                 var tree = RecordingTree.Load(treeNodes[t]);
+                RecordingGroupStore.ApplyFolderMembershipFromSave(tree, treeNodes[t], node, "active-tree");
                 if (tree.Recordings == null || tree.Recordings.Count == 0)
                 {
                     TryRestoreActiveTreeNodePhaseAbandonSchemaRejectedTree(tree);

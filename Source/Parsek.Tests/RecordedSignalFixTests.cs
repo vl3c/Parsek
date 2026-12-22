@@ -443,6 +443,53 @@ namespace Parsek.Tests
             Assert.True(GhostingTriggerClassifier.IsGhostingTrigger(roundTripped.eventType));
         }
 
+        // RCSNozzles (48, todo RCS-PER-NOZZLE-RECORDING) shipped on the argument above: an
+        // older build materialises the raw 48 the same way it materialises 9977, carries it
+        // and writes it back, and its applier has no arm for it, so its ghost draws every
+        // nozzle at the mean (the look before the mask). This build reads it as its member and
+        // decides it on purpose: inert for the tail trim, not meaningful for a no-op segment
+        // (the power events carry the activity), a ghosting trigger like every RCS event.
+        [Fact]
+        public void BinarySidecar_RawCastsTheRcsNozzleMember48_AndItsConsumersDecideItOnPurpose()
+        {
+            const int nozzlesInt = 48;
+            Assert.Equal(nozzlesInt, (int)PartEventType.RCSNozzles);
+
+            var original = new Recording
+            {
+                RecordingId = "rcs-nozzles-member",
+                RecordingFormatVersion = RecordingStore.CurrentRecordingFormatVersion,
+                RecordingSchemaGeneration = RecordingStore.CurrentRecordingSchemaGeneration
+            };
+            original.Points.Add(new TrajectoryPoint { ut = 100, bodyName = "Kerbin", rotation = new Quaternion(0f, 0f, 0f, 1f) });
+            original.Points.Add(new TrajectoryPoint { ut = 110, bodyName = "Kerbin", rotation = new Quaternion(0f, 0f, 0f, 1f) });
+            original.PartEvents.Add(new PartEvent
+            {
+                ut = 105.0,
+                partPersistentId = 4243u,
+                eventType = (PartEventType)nozzlesInt,
+                partName = "RCSBlock.v2",
+                value = 5f,
+                moduleIndex = 0
+            });
+
+            string path = Path.Combine(tempDir, "rcs-nozzles-member.prec");
+            TrajectorySidecarBinary.Write(path, original, sidecarEpoch: 1);
+            Assert.True(TrajectorySidecarBinary.TryProbe(path, out TrajectorySidecarProbe probe));
+            var restored = new Recording();
+            TrajectorySidecarBinary.Read(path, restored, probe);
+
+            Assert.Single(restored.PartEvents);
+            PartEvent roundTripped = restored.PartEvents[0];
+            Assert.Equal(nozzlesInt, (int)roundTripped.eventType);
+            Assert.Equal(5f, roundTripped.value);
+
+            Assert.False(RecordingOptimizer.IsPermanentVisualStateEvent(roundTripped.eventType));
+            Assert.True(RecordingOptimizer.IsInertPartEventForTailTrim(roundTripped));
+            Assert.False(SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent(roundTripped));
+            Assert.True(GhostingTriggerClassifier.IsGhostingTrigger(roundTripped.eventType));
+        }
+
         #endregion
 
         #region Split-seed family placement

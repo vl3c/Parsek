@@ -34,6 +34,7 @@ must NEVER read as "zero rows" (parsed=False, and with a block declared the
 evaluator raises a named mismatch).
 """
 
+import gzip
 import importlib.util
 import os
 import re
@@ -859,7 +860,29 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "vall-park-nerv": True,
         "tylo-park-nerv": True,
         "minmus-park-kerbalx": True,
+        # THE NINTH PARSEK-STRIPPED DERIVED FIXTURE, the first on the SURFACE and the
+        # first BUILT (`harness/tools/build_mallard_splashed.py`, byte-gated by
+        # `test_mallard_splashed.py`) rather than cut by hand. `mallard-splashed` is
+        # `air-circuit-recorded` (AIR-1's harvest: the stock Mallard afloat east of
+        # KSC, jets lit at zero throttle) with the same "drop every ParsekScenario
+        # child, keep the node, retitle" recipe, which here removed RECORDING_TREE,
+        # KERBAL_SLOTS, CREW_REPLACEMENTS, MILESTONE_STATE, GAME_STATE and
+        # STOCK_POOL_REFERENCE plus the `saveStamp` / `parsekSaveFormat` /
+        # `parsekWrittenBy` values (the `laythe-park-nerv` node shape). No `Parsek/`
+        # and no `Ships/`. WHY THE STRIP IS LOAD-BEARING: `BOAT-1-mallard-water-taxi`
+        # starts its recording through the seam on the Mallard, which the source save
+        # holds a COMMITTED TREE for (measured, B23 flight 1).
+        "mallard-splashed": True,
+        # FORGE-psub-pad's harvest (PSUB-1 on the pad, keeps its ParsekScenario) and
+        # `psub-splashed`, built from it by `harness/tools/build_psub_splashed.py`
+        # (byte-gated by `test_psub_splashed.py`) with the mallard-splashed strip.
+        "psub-pad": True,
+        "psub-splashed": True,
         "eva2-lko-crewed": True,
+        # `eva2-lko-crewed` retitled plus one ledger sidecar (a contract completed on
+        # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits
+        # the node; a ledger sidecar is not a LEDGER node.
+        "eva2-lko-contract-done": True,
         "eva3-pad-3crew": True,
         # `eva3-pad-3crew` plus a crewless rover clone parked 153 m off the pad, the
         # vessel list reordered to [Kerbal X, asteroid, rover] (harness/tools/
@@ -888,12 +911,36 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # ballast in the miner's fuel tank and an empty Ore Silo 4 m behind it, ports
         # facing (harness/tools/build_miner_rover_relay.py, the MINE-4 host). Inherits the node.
         "miner-rover-relay": True,
+        # `miner-rover-depot` with its probe swapped for `miner-rover-watched`'s crewless
+        # watcher rover 120 m north (harness/tools/build_rover_crash_watched.py, the RVC-1
+        # host). Inherits the node.
+        "rover-crash-watched": True,
         "fresh-career": False,
         "fresh-sandbox": False,
         # `fresh-sandbox` plus the HH1 Hitchhiker Drop craft in the VAB (CX-2).
         "hitchhiker-pad": False,
         # `fresh-sandbox` plus the SEAT1 Seat Pod craft in the VAB (SEAT-1).
         "seat-pad": False,
+        # `miner-rover-watched` with the rover renamed `SRV1 Hinge Rover` and a G-11 hinge
+        # carrying a Z-200 on its front (harness/tools/build_srv_hinge_rover.py, the SRV-1
+        # host). Inherits the node.
+        "srv-hinge-rover": True,
+        # `miner-rover-watched` with the rover renamed `PBR1 Break Rover` and one RTG swapped
+        # for a retracted SP-L 1x6 solar panel (harness/tools/build_pbr_break_rover.py, the
+        # PBR-1 host). Inherits the node.
+        "pbr-break-rover": True,
+        # `b1-pad-craft` restamped `Mode = SCENARIO` with its ParsekScenario node kept verbatim
+        # (harness/tools/build_gm_scenario_modes.py, the GM-1 host). Its training.sfs twin
+        # (SCENARIO_NON_RESUMABLE, node-less) is not the persistent save this map reads.
+        "gm-scenario-modes": True,
+        # `miner-rover-watched` with the rover renamed `SRV2 Rotor Rover` and an EM-16 rotor
+        # carrying a Z-200 on its front (harness/tools/build_srv_rotor_rover.py, the SRV-2
+        # host). Inherits the node.
+        "srv-rotor-rover": True,
+        # `miner-rover-watched` with the rover renamed `SRV3 Mirror Hinge Rover` and a
+        # mirrored G-11 pair plus an Alligator hinge, each carrying a Z-200, on its front
+        # (harness/tools/build_srv_mirror_hinge_rover.py, the SRV-3 host). Inherits the node.
+        "srv-mirror-hinge-rover": True,
         "fresh-science": False,
         # The scripted campaign's genuine stock new games (CS-0 harvests): stock's
         # CreateNewGame writes every AddToAllGames module, ParsekScenario among them.
@@ -954,6 +1001,15 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # PPB-3's own copy of the untouched career (same derivation, own leaf).
         "preparsek-hold-career": True,
         "preparsek-brandnew-career": False,
+        # THE MID-CAREER INSTALL FIXTURES (tools/build_preparsek_midcareer.py, drift-
+        # guarded by lib/test_preparsek_midcareer.py). The three `preparsek-*` ones are
+        # `cs-career-mun4` with the node reduced to its inert form (the same strip as
+        # above), so they keep a node; `mci-reinstall-gap` and `mci-upgrade-career` are
+        # `cs-career-mc1` with its populated node and payload, so they are pinned with
+        # the recorded fixtures below.
+        "preparsek-midcareer": True,
+        "preparsek-midcareer-folder": True,
+        "preparsek-backup-folder": True,
         "gloops-airshow": True,
         # gloops-airshow-hard is gloops-airshow byte for byte except the preset label
         # and three PARAMETERS/FLIGHT flags (harness/tools/build_gloops_airshow_hard.py),
@@ -988,6 +1044,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # carries the same node.
         "career-gs1-leadership-pad": True,
         "gs2-orbital-stack": True,
+        # mun-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved onto a
+        # Mun escape hyperbola (harness/tools/build_mun_escape_probe_stack.py), so it
+        # carries gs2's inert node.
+        "mun-escape-probe-stack": True,
+        # graze-high / graze-low-probe-stack are gs2-orbital-stack with the Kerbal X
+        # stack moved onto a grazing Kerbin orbit (harness/tools/build_graze_probe_stacks.py),
+        # so they carry gs2's inert node.
+        "graze-high-probe-stack": True,
+        "graze-low-probe-stack": True,
+        # kerbin-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved
+        # onto a Kerbin escape hyperbola (harness/tools/build_kerbin_escape_probe_stack.py),
+        # so it carries gs2's inert node.
+        "kerbin-escape-probe-stack": True,
+        # gs1-armed-chute-drop is gs1-two-stage-pad with the GS1 craft lifted 62 km above
+        # the pad (harness/tools/build_gs1_armed_chute_drop.py), so it carries gs1's node.
+        "gs1-armed-chute-drop": True,
         # The LABX-1 harvest (`2026-10-17_1957`, situation gate ORBITING): the LABX
         # Orbital Lab parked in LKO, SANDBOX, with the forge base's inert node (two
         # dead MILESTONE_STATE rows, the eva2 / gs2 shape) and zero recording state.
@@ -1016,6 +1088,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "com-klaw-lko": True,
         "ast-miner-lko": True,
         "ast-mothership-lko": True,
+        # station-pair-lko is lab-lko-sandbox with every vessel replaced (a tug between
+        # two stations; harness/tools/build_station_pair_lko.py, the LSD-5 host), so it
+        # carries the base's node.
+        "station-pair-lko": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
@@ -1129,60 +1205,63 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
-        # 2026-11-07_2214, PASS attempt 1 (mission wall 212 s, branch head
-        # d25869f, automation DLL sha256 prefix deeb466b), --keep-parsek, from
-        # the run's own `_save` snapshot. B23's Duna->Ike machine flown from the
-        # UNSTRIPPED `duna-direct-recorded` with no kill pair, so the hop joined
-        # B17's committed tree ccb5e4af: ONE tree that crosses Duna's SOI and
-        # Ike's, the shape the lone-moon hold engages on.
+        # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2214) carried COMMITTED-RESTORE-APPENDS-TO-ROOT's stray Ike tail
+        # on the root. B23's Duna->Ike machine flown from the UNSTRIPPED
+        # `duna-direct-recorded` with no kill pair, so the hop joined B17's committed
+        # tree ccb5e4af: ONE tree that crosses Duna's SOI and Ike's, the shape the
+        # lone-moon hold engages on.
         #
-        # FOUR recordings, not B17's two: the load-time split left the restore
-        # on the root 311d98e3 (activeRec on the SOI line), and the commit-time
-        # optimizer re-split the resumed recording into 311d98e3 the pad head
-        # [4,653,504..4,653,682] (no terminal), cb6acf4e Kerbin->Duna
-        # (Orbiting Duna), 9e2f5bfa the Duna->Ike hop [9,160,396.8..9,181,507.7]
-        # (Orbiting Ike), plus B17's booster debris 3397c2e5 (Destroyed).
+        # THREE recordings: the load-time split cut the root into 311d98e3 the pad
+        # head [4,653,504..4,653,682] (no terminal) and the tail 0efa81df, moved the
+        # tree's active recording to the tail, and the restore resumed there, so the
+        # Duna->Ike hop is recorded on 0efa81df after its Kerbin->Duna coast (one
+        # row Kerbin->Sun->Duna->Ike, Orbiting Ike; the commit-time optimizer keeps
+        # the same-class Exo SOI changes cohesive), plus B17's booster debris
+        # 3397c2e5 (Destroyed). The root's sections are all Kerbin.
         #
         # The save also carries the tree a SECOND time as `isActive = True`:
         # after the commit the committed-spawned restore resumed the tree on the
         # live probe and FlushAndQuit wrote it (SaveActiveTreeIfAny). saveparse
         # dedupes it, so `trees` stays 1.
         "duna-ike-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 4,
+            "trees": 1, "committedTrees": 1, "recordings": 3,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 2, "Destroyed": 1},
+            "terminalStates": {"Orbiting": 1, "Destroyed": 1},
             "branchPoints": {"JointBreak": 1},
-            "minAuthoritativeSidecars": 16,
+            "minAuthoritativeSidecars": 12,
             "recordingIds": ["311d98e32547491e8dd37aec2526d25d",
-                             "cb6acf4e1f4043878db57c89ffc9948f",
-                             "9e2f5bfae0b6414893f2c4a0be740a57",
+                             "0efa81dfa23641869f760671ee9bf152",
                              "3397c2e5d9f2433caca2e419d7e356b7"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: EVE + GILLY IN ONE TREE --
         # PROVENANCE: eve-gilly-recorded <- B37-eve-gilly-continuation, run
-        # 2026-11-07_2220, PASS attempt 1 (wall 510 s, branch head 9bd50bf,
-        # automation DLL sha256 prefix deeb466b), --keep-parsek, from the run's
-        # own `_save` snapshot. B24's Eve->Gilly machine flown from the
-        # UNSTRIPPED `eve-orbit-recorded` with no kill pair, so the hop joined
-        # B16's committed tree 16af6b5e (already=true; SOI line Eve to Gilly,
-        # activeRec=75a6ab25 the root, after the load-time split).
+        # 2026-12-01_1923, PASS attempt 1 (wall 665 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2220) carried the stray Gilly tail on the root 75a6ab25.
+        # B24's Eve->Gilly machine flown from the UNSTRIPPED `eve-orbit-recorded`
+        # with no kill pair, so the hop joined B16's committed tree 16af6b5e
+        # (already=true; SOI line Eve to Gilly on the load-split tail).
         #
-        # TEN recordings, eve-orbit-recorded's eight plus two: the commit-time
-        # optimizer re-split the resumed root into 75a6ab25 the pad head
-        # [34.7..187.0] (no terminal), e3b89e4d Kerbin->Eve (Orbiting Eve) and
-        # fcb6f503 the Eve->Gilly hop [15,764,031.8..15,879,276.7] (Orbiting
+        # NINE recordings, eve-orbit-recorded's eight plus one: the load-time split
+        # cut the root into 75a6ab25 the pad head [34.7..187.0] (no terminal) and
+        # the tail d10ac112, which the restore resumed, so the Eve->Gilly hop is
+        # recorded on d10ac112 after its Kerbin->Eve coast (one row, Orbiting
         # Gilly). The five JointBreak branches and six Destroyed debris are B16's.
         # Like duna-ike-recorded, the save also carries the `isActive = True`
         # in-flight copy of the tree; saveparse dedupes it.
         "eve-gilly-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "trees": 1, "committedTrees": 1, "recordings": 9,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 3, "Destroyed": 6},
+            "terminalStates": {"Orbiting": 2, "Destroyed": 6},
             "branchPoints": {"JointBreak": 5},
-            "minAuthoritativeSidecars": 40,
+            "minAuthoritativeSidecars": 36,
             "recordingIds": ["081b06e81737471fb5d85f3e0e92d49b",
                              "0b4193a0540e4fa7af9890fe4ba5c10d",
                              "2f3bf43348534202b226afbb6ae00ce9",
@@ -1190,36 +1269,36 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "7d373f22d0a04ff2a58d43bbcca47757",
                              "8eda6186afcd46db81551ada10dcef9a",
                              "c5403bf4a1144815bfa0d8691e38a587",
-                             "e3b89e4d1a9b4333ba533e08409bb3f6",
-                             "fbc705e91fcd4b5a8176cf5493807a0b",
-                             "fcb6f503102a4b2785b76ee9cafd47f0"],
+                             "d10ac112aec2465b80ed4386f98d526b",
+                             "fbc705e91fcd4b5a8176cf5493807a0b"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: JOOL + LAYTHE IN ONE TREE --
         # PROVENANCE: jool-laythe-recorded <- B38-jool-laythe-continuation, run
-        # 2026-11-07_2230, PASS attempt 1 (wall 632 s, branch head a45c46f,
-        # automation DLL sha256 prefix deeb466b), --keep-parsek, from the run's
-        # own `_save` snapshot. B25's Jool->Laythe machine flown from the
-        # UNSTRIPPED `jool-orbit-recorded` with no kill pair, so the hop joined
-        # B22's committed tree 6ec68e87 (already=true; SOI line Jool to Laythe,
-        # activeRec=ddcc6d00 the root, after the load-time split).
+        # 2026-12-01_1936, PASS attempt 1 (wall 977 s, main 1dddb9ef2, automation
+        # DLL sha256 prefix 04711f0d), --keep-parsek, from the run's own `_save`
+        # snapshot. Re-harvested on a build carrying PR #2588: the first harvest
+        # (2026-11-07_2230) carried the stray Laythe tail on the root ddcc6d00.
+        # B25's Jool->Laythe machine flown from the UNSTRIPPED `jool-orbit-recorded`
+        # with no kill pair, so the hop joined B22's committed tree 6ec68e87
+        # (already=true; SOI line Jool to Laythe on the load-split tail).
         #
-        # SEVEN recordings, jool-orbit-recorded's five plus two: the commit-time
-        # optimizer re-split the resumed root into ddcc6d00 the pad head
-        # [26.3..224.5] (no terminal), 6ec75480 Kerbin->Jool (Orbiting Jool) and
-        # 96d1d5b9 the Jool->Laythe hop [27,787,319.5..28,816,903.4] (Orbiting
-        # Laythe). Like the other two Group A fixtures, the save also carries the
-        # `isActive = True` in-flight copy of the tree; saveparse dedupes it.
+        # SIX recordings, jool-orbit-recorded's five plus one: the load-time split
+        # cut the root into ddcc6d00 the pad head [26.3..224.5] (no terminal) and
+        # the tail 192d9252, which the restore resumed, so the Jool->Laythe hop is
+        # recorded on 192d9252 after its Kerbin->Jool coast (one row, Orbiting
+        # Laythe), the shape of the B39-B42 fixtures below. Like the other two
+        # Group A fixtures, the save also carries the `isActive = True` in-flight
+        # copy of the tree; saveparse dedupes it.
         "jool-laythe-recorded": {
-            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "trees": 1, "committedTrees": 1, "recordings": 6,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
-            "terminalStates": {"Orbiting": 4, "Destroyed": 2},
+            "terminalStates": {"Orbiting": 3, "Destroyed": 2},
             "branchPoints": {"JointBreak": 3},
-            "minAuthoritativeSidecars": 28,
-            "recordingIds": ["1d6fa27e66bd47fc85baffe90522bef3",
-                             "6ec754809cdd40bd99a98ede1ecb8f9b",
-                             "96d1d5b93f6e49dabd42473955c90e8e",
+            "minAuthoritativeSidecars": 24,
+            "recordingIds": ["192d925225b74e19bd963867fe3939ad",
+                             "1d6fa27e66bd47fc85baffe90522bef3",
                              "98c11e0d19804aecb1b7e66a94f8ede7",
                              "ad34ea8948ba4c1fb839bbc691f21deb",
                              "b13418e758764bb8adf061cff8236f1b",
@@ -1436,6 +1515,37 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "ef182ffd723f42b591ed029794f551dd"],
             "schemaGeneration": 4,
         },
+        # --- THE FIRST AIRCRAFT SUBJECT: A RUNWAY TAKEOFF TO A SPLASHDOWN ----
+        # PROVENANCE: air-circuit-recorded <- AIR-1-runway-circuit-splashdown, run
+        # 2026-11-16_2218, PASS attempt 1 (wall 465 s, the fourth flight and the
+        # first on raw elevator / aileron loops), automation DLL sha256 prefix
+        # 118b45ac built from d15595d4, --keep-parsek, from the run's own `_save`
+        # snapshot (situation gate SPLASHED,LANDED; diagnostics on the never-merged
+        # branch forge-logs-2026-11-16-air1d). The stock Mallard took off from the
+        # Runway on gs1-two-stage-pad, flew the three-waypoint circuit at ~1,030 m,
+        # glided east and splashed down at lat 0.0545 lon -73.697. ONE committed
+        # tree d07b9a6f ('Mallard') with TWO chain recordings of the one vessel:
+        # d563455e (chainIndex 0, launchSiteName Runway, startSituation Prelaunch,
+        # explicit UT 30.74 -> 393.14, the takeoff roll kept whole by rule 5b) and
+        # the optimizer's split at the splash, aacb1976 (chainIndex 1, UT 393.14 ->
+        # 427.18, terminal Splashed, spawnedPid 601857151 = the Mallard at rest in
+        # the sea, sit SPLASHED). Save clock (FLIGHTSTATE UT) 427.46. The GS1
+        # booster from the host stays on the pad as an unrecorded vessel. No lane
+        # consumes it yet: AIR-2 was handed it, but a harvest carries no rewind
+        # save (Parsek/Saves pruned), so AIR-2 flies the circuit itself and this
+        # fixture waits for a replay lane that needs no rewind. The facets below
+        # are read off the harvested bytes.
+        "air-circuit-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Splashed": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["aacb197643994c00882ccebce95eea07",
+                             "d563455e5c8942079f50b6caecffee70"],
+            "schemaGeneration": 4,
+        },
         # --- THE ECCENTRIC-MOON LOOP SUBJECT -----------------------------
         # PROVENANCE: gilly-orbit-recorded <- B24-gilly-orbit, run
         # 2026-08-19_1655, PASS attempt 1 (mission wall 1,075 s, every assertion
@@ -1492,6 +1602,63 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "branchPoints": {},
             "minAuthoritativeSidecars": 4,
             "recordingIds": ["77f724bb1d4844c3b132a1ccc00a7df3"],
+            "schemaGeneration": 4,
+        },
+        # --- A TUG THAT DOCKED TWICE AT ONE STATION (RDK-1's host) --------
+        # PROVENANCE: bdock-redock-transfer-recorded <- RDK-0-redock-transfer-record,
+        # run 2026-12-18_2039, PASS attempt 1, --keep-parsek. On station-pair-lko the
+        # tug docks with Station A and takes 75 Ore, docks with Station B and gives
+        # it 75, undocks, docks with B again and takes 30 back (net 45 at B): three
+        # docks, three undocks, ten recordings in one committed tree; no route.
+        "bdock-redock-transfer-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 30,
+            "recordingIds": ["1533a138346e44d7b71a15a7277efb82",
+                             "53dcd5577eb14798b7fe43435bb1ffe5",
+                             "f97f1ee3bb2e4d80ab7482e42203379a"],
+            "schemaGeneration": 4,
+        },
+        # --- TWO STATIONS ON DIFFERENT ORBITS, A WHOLE-LAP COAST BETWEEN THEM --
+        # PROVENANCE: station-phasing-recorded <- PHC-0-station-phasing-coast-record,
+        # run 2026-12-20_1335, PASS attempt 1, --keep-parsek. On station-pair-lko the
+        # tug docks with Station A and takes 75 Ore, undocks, coasts 4721 s (2.45 laps)
+        # on rails in one orbit segment of recording bb1348c6, docks with Station B on
+        # its own lower orbit and gives it the 75: two docks, two undocks, seven
+        # recordings in one committed, unsealed tree; no route.
+        "station-phasing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 2,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 2, "Undock": 2},
+            "minAuthoritativeSidecars": 24,
+            "recordingIds": ["4c24a4fd985a44aeb2f4094dd05d0981",
+                             "bb1348c6f8c54dc48471d47b4fe550af",
+                             "db1bb850768542ab8bebe1682b2da667"],
+            "schemaGeneration": 4,
+        },
+        # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
+        # PROVENANCE: fw24-switch-link-105 <- FW-24-watch-coasts-to-switch-child,
+        # run 2026-12-16_2332 (a 1.0.5-shaped build, `parsekWrittenBy = 1.0.5.0`),
+        # --keep-parsek. Kerbal X (Valentina and Bob) flown on from the Tracking
+        # Station: recording 0e4b... has NO childBranchPointId, the 1.0.5 defect
+        # todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES repairs on load (and leaves here,
+        # crew aboard). The same save as the xUnit fixture
+        # `Source/Parsek.Tests/Fixtures/SwitchLink105/fw24`, gated by
+        # `test_switch_link_105_host.py`.
+        "fw24-switch-link-105": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 2},
+            "branchPoints": {"VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["0e4b065b576947f0925ddeb79f447bd7",
+                             "5e01fa79-3ba5-46b4-9535-4a47359e479c"],
             "schemaGeneration": 4,
         },
         # --- THE FIRST JOOL-MOON LOOP SUBJECT ----------------------------
@@ -1880,6 +2047,49 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "a834e40aebfd4b8090b32bd8221e5e92",
                              "c9e18b4c9be848698bcc5fe445b95574",
                              "e8fc9f46072b42a2b8d3c39de23c64d2"],
+            "schemaGeneration": 4,
+        },
+        # --- THE SPLIT-RULE-VERSION-3 REPLAY SUBJECT ---------------------
+        # PROVENANCE: mun-orbit-recorded-v3 <- B11-mun-orbit, run
+        # 2026-11-21_1612, attempt 1 (mission OK; the run read
+        # PARSEK-FAIL(expectation) on recordings.count alone, the window the
+        # v3 cuts moved and that dfa5b9975 re-pinned), --keep-parsek through
+        # the --expect-situation ORBITING gate, from the run's own `_save`
+        # snapshot. The same flight profile as `mun-orbit-recorded`, but
+        # committed under split rule version 3, so every row carries
+        # `splitRuleVersion = 3` and the main craft is FIVE chain segments
+        # (chain c7dfaf33...) instead of one: the commit-time pass cut it at
+        # PersistedPhaseChange 213.08 (ascent | space), OrbitInsertionBurnEnd
+        # 300.77 (circularization | orbit), DepartureBurnStart 1872.79
+        # (orbit | transfer) and CaptureBurnEnd 21593.12 (transfer | orbit,
+        # Mun), read off that run's `Split candidate (` / `Split roles:`
+        # lines. 12 recordings = 5 chain segments + 7 debris. `trees` is 1
+        # although the file holds TWO RECORDING_TREE nodes: the second is the
+        # in-flight copy (isActive = True) of the same tree id, which the
+        # consumer lane discards after its LoadGame. Consumer:
+        # GS-13-mun-v3-chain-loop-replay.
+        # Orbiting 1 = the Mun-parked last segment 350424844d47...; Destroyed
+        # 7 = the seven debris rows; the four earlier chain segments carry no
+        # terminal state.
+        "mun-orbit-recorded-v3": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1, "Destroyed": 7},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 46,
+            "recordingIds": ["090d5cbad16045868b10a7abae12ba20",
+                             "18ded26b320a412e92a110f060ca1de9",
+                             "3174f19b2fde4a46a23608cb70f949dd",
+                             "350424844d47407da6419864e04e31d3",
+                             "690ef7eadb204ad7a5b9cc84bdd4b0e1",
+                             "69c67725ff4148d6914cf9a85d922859",
+                             "6e843fdeb01d4afabd7f009f3b1b178d",
+                             "79e885c790ec4dafad6f047e6632e35a",
+                             "920196de84fc48ed9638fd3ef8b1b631",
+                             "ae8c238d54a34d96b2c29ea35a42010a",
+                             "ddfe3404438e4458b96e1e0c09217b00",
+                             "f679dbeae178460ca06b604bda6cb883"],
             "schemaGeneration": 4,
         },
         "minmus-orbit-recorded": {
@@ -2411,6 +2621,45 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "fd29c89536564f31bccec5c8e3f0fbc9"],
             "schemaGeneration": 4,
         },
+        # --- THE RELATIVE-MODE STATION DOCK HARVEST -----------------------
+        # PROVENANCE: `BDOCK-1-station-interceptor` run `2026-12-11_0540` (PASS
+        # attempt 1, MISSION-OK) on a DLL built from claude/project-thread-9scy1x
+        # 480d2ab17, harvested from the run's own snapshot with
+        # tools/harvest_bdock_station.py --keep-parsek. The interceptor docks to
+        # the orbiting Station (pid 3620499050) and undocks, recorded with the
+        # Relative-mode foreign anchor on the Station.
+        "bdock-relative-recorded": {
+            "trees": 2, "committedTrees": 2, "recordings": 22,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 10, "Orbiting": 5, "Landed": 2,
+                               "Docked": 1},
+            "branchPoints": {"JointBreak": 10, "Dock": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 85,
+            "recordingIds": ["0d091ed1c07040aaa3526be49b73a662",
+                             "0f8785cf88b243c19926960b837600e3",
+                             "12117c8ce1cb4604b2f33ee7a7fa6e49",
+                             "3eb7dfd9187f47879a19c973d8601af6",
+                             "405243428fee47979f253a0ec4f881e9",
+                             "4eab87ab857a48c48b9636e122249f4e",
+                             "58843aab1d2840c8be688ad14fa88e58",
+                             "61014d52286c4abc86cb25a4cd01e3b9",
+                             "695d66fd5d5e4c3688f2182f75863df9",
+                             "7f40e4ac52c54d93b332e0fd0db9bc5a",
+                             "824f7497dd4e4f20b65de63c211f1fd7",
+                             "8ad0b206f6814605a51d3f98cdf12802",
+                             "8f68a773d6764c16b423bee10e9410c8",
+                             "913d13133c314280bc877d2252335660",
+                             "96a48691922340efaff9cd33c9d0463a",
+                             "9e845284983e4482b784e16f565cd7a3",
+                             "b6889ce382174c64a5561da977379347",
+                             "bad23dd253c74990965188498a2bd633",
+                             "be48cb1e00854ae99cb77045cd996d56",
+                             "de0a6f3aae1f4aefbb14d60fa6be0c1b",
+                             "e691c607787d4115964decf6afce4695",
+                             "f7250fcdf9c74f1690f83fff0fcf7929"],
+            "schemaGeneration": 4,
+        },
         # --- THE CAREER-LEDGER STRICT SUBJECT ----------------------------
         # PROVENANCE, and it is a two-step one rather than a harvest: harness run
         # `2026-08-19_2130_L3-career-science-recover` (PASS attempt 1, MISSION-OK
@@ -2798,6 +3047,60 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "d9b5675fc64f439aa5fff170f72d6ad4"],
             "schemaGeneration": 4,
         },
+        # --- THE SPLIT-RULE-VERSION-4 MUN LANDING ------------------------
+        # PROVENANCE: mun-landing-recorded-v4 <- B13-mun-landing, run
+        # 2026-12-07_0054, PASS (mission OK, recordings.count 15 inside the
+        # widened 15..16 window), --keep-parsek through the
+        # --expect-situation LANDED gate, from the run's own `_save`
+        # snapshot. Flown on branch v4-step5 at fdadfceaa, whose C# source is
+        # build 496c94ba8 (`SplitRuleVersionCurrent` = 4), copy lease on
+        # stock-minimal, deployed DLL sha256 9f18576f86cf... A NEW fixture
+        # beside `mun-landing-recorded`, never over it: that one's consumers
+        # (V23M, V23T, FW-6, KSS-1, ...) and pins stay.
+        #
+        # The same flight profile as `mun-landing-recorded`, committed under
+        # split rule version 4, so every row carries `splitRuleVersion = 4`,
+        # none is left `splitPending`, and the main craft is EIGHT chain
+        # segments (chain 37e99f28...): ascent | circularization 213.06,
+        # circularization | orbit 300.75 (A1), orbit | transfer 1872.81
+        # (L1), transfer | transfer 4897.29 (L2, the course correction),
+        # transfer | descent 21556.38 (L4 at the capture's start: this
+        # flight held its Mun parking orbit about 60 s, under the 120 s
+        # maneuver gap, so the capture and the descent burn are one
+        # maneuver and the parking orbit gets no row), descent | approach
+        # 22843.03, approach | surface 23009.27. 15 recordings = 8 chain
+        # segments + 7 debris. `trees` is 1 although the file holds TWO
+        # RECORDING_TREE nodes: the second is the in-flight copy
+        # (isActive = True) of the same tree id 397664441cc1..., so every
+        # recording id is reported twice (as on every B13 run since
+        # 2026-11-01). Landed 1 = the last chain segment cd455703...;
+        # Destroyed 7 = the seven debris rows; the other seven chain
+        # segments carry no terminal state. Save clock 23,292.373.
+        # 54 authoritative sidecars over the 15 recordings.
+        "mun-landing-recorded-v4": {
+            "trees": 1, "committedTrees": 1, "recordings": 15,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 7},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 54,
+            "recordingIds": ["308510df52c543728d7efaa468063968",
+                             "393200cba04b42ebbe55861f265cdd3b",
+                             "3e9e19817c34471f90f80ce39890588f",
+                             "42b4f70236ed4743bc793ec402485a92",
+                             "581b33b8273b4245b28cc05548dde594",
+                             "5d4a191c20714100af9f6885c424c288",
+                             "72c40072d3414c0fae0c3f4fec37cea5",
+                             "7f675750ef8a4128a72af5bf6131731f",
+                             "82d31ed81b394df2b3ed689267b9706b",
+                             "88e8b43e90254c4d83e26a8ee6b3bd08",
+                             "9aa2952b2294424bae9a7a8160b747fb",
+                             "b0c318450d144f8bade95a51f19ca011",
+                             "b852f161963f46bbb1646d797d27e95f",
+                             "beecb4a3c9a24d39a30421514fcd9208",
+                             "cd45570342c242b6bfd514fb8a7b0434"],
+            "schemaGeneration": 4,
+        },
         # --- THE FIRST FREE-PLAY SUBJECT (A NEW PROVENANCE CLASS) --------
         # PROVENANCE: duna-one-recorded <- THE OPERATOR'S OWN HAND-PLAYED
         # SESSION, snapshot `logs/2026-08-25_1537_s15-duna-one-manifest-run2`
@@ -2914,6 +3217,52 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "cead1f22d40443f48d1bd955ad072257",
                              "efe1ab5e2fbd48dd868c724f3ab56344",
                              "f9caa140787248f3b67d48dfcf494c7b"],
+            "schemaGeneration": 4,
+        },
+        # --- THE W1 LANDINGS: STOCK COPIES OF THE OPERATOR'S PL MISSIONS ---
+        # PROVENANCE: built by tools/build_stock_landing_copy.py from the
+        # operator's own "Eve 3 - PL" / "Duna 3 - PL" trees (his Steam career,
+        # staged read-only as local fixtures eve3-pl / duna3-pl) over the
+        # fresh-sandbox template: one committed tree each, no vessel, no ledger.
+        # Two ReStock+ parts mapped to stock (restock-fuel-tank-0625-3 ->
+        # miniFuelTank, restock-reactionwheel-radial-1 -> sasModule); the
+        # builder's --check re-verifies the copy. Chain continuations reuse the
+        # head's _vessel.craft, so the sidecar floor is the committed count.
+        "eve3-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 9,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 2, "Landed": 1, "Orbiting": 1},
+            "branchPoints": {"JointBreak": 4},
+            "minAuthoritativeSidecars": 22,
+            "recordingIds": ["339541bd066047c0955593b9ebf6dca3",
+                             "3ebaf8b476d442609e4fd002578a92e9",
+                             "4a6e08ca5e2e4bdb94f52761f97d3ab7",
+                             "51e1b077c9a64b8f9eabb5edd10bd9fe",
+                             "56492f04e4b641cb94b08d480e8ae802",
+                             "7d6926bcde53417e82a7a060dff06dac",
+                             "8c759132b94146388cd0ac3205e6e638",
+                             "bde90954f4634d28aba674f29b608fd3",
+                             "e3402a0961264fe5a4c10d39ede81b79"],
+            "schemaGeneration": 4,
+        },
+        "duna3-landing-stock": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 4, "Landed": 1},
+            "branchPoints": {"JointBreak": 4},
+            "minAuthoritativeSidecars": 25,
+            "recordingIds": ["27c66011e6b944829bd024e3975f9b01",
+                             "331ba2934d6a491c847003410e4b1baf",
+                             "683c99abe14442dd8269951245f6e66f",
+                             "7ff6f1bc408f40ffa45dab036975e038",
+                             "94ec405ab82745f391520af7c1b30428",
+                             "b413c510ecbd439582a8e54cffc49533",
+                             "b4d7ac0cf0da4dbab567f5e399288ad9",
+                             "b6c01573d8874b4eb8e123a6693a9542",
+                             "c8c907a66120419a9afaa55ab5f507ca",
+                             "df77e350f78143209bd507497cd4dce2"],
             "schemaGeneration": 4,
         },
         # --- THE HELIOCENTRIC-PARKING DEPARTURE ---------------------------
@@ -3972,6 +4321,28 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "de6ff31af7ad42368632789e5c9051b0"],
             "schemaGeneration": 4,
         },
+        # --- A SAVE WRITTEN IN THE MIDDLE OF A LIVE RE-FLY -----------------
+        # PROVENANCE: refly-midsession-saved <- FORGE-refly-midsession, run
+        # 2026-11-23_2058, PASS attempt 1 (deployed hash 3f64e8b105ca130b),
+        # --keep-parsek via harness/tools/harvest_bdock_station.py.
+        #
+        # THE SHAPE RFP-1 NEEDS: the injected B9 corpus with a Re-Fly of rp_b9_root
+        # slot 1 in progress: the marker, the committed tree (three recordings) and
+        # its in-flight copy carrying the NotCommitted provisional rec_22f46c1b, so
+        # the parse counts 4 unique recordings and no supersede row yet.
+        #   rewind_points 1 (rp_b9_root, its quicksave under Parsek/RewindPoints).
+        #   12 authoritative sidecars over 4 recordings (no _ghost.craft files).
+        "refly-midsession-saved": {
+            "trees": 1, "committedTrees": 1, "recordings": 4,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 12,
+            "recordingIds": ["b9-booster-a", "b9-stack-root", "b9-upper-b",
+                             "rec_22f46c1b043848e3b358c9791e5c5669"],
+            "schemaGeneration": 4,
+        },
         # --- THE RP-SPLIT RE-FLY, MERGED -----------------------------------
         # PROVENANCE: refly-split-crewed-merged <- RF-13-refly-split-crew-survives-
         # reload, run 2026-09-23_1503 (deployed hash 1fa18b029522e6d8, the post-#1770
@@ -4324,6 +4695,43 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # the ParsekScenario node and every recording sidecar stay byte-identical (gated by
     # lib/test_tourist_splashdown_career.py), so it pins its source's payload.
     RECORDED_FIXTURES["tourist-splashdown-career"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-3's / FW-4's hosts, built by harness/tools/build_far_watch_pod_fixtures.py: the B4
+    # capsule lifted into the air or onto a falling arc and the clock moved next to the loop
+    # anchor; the ParsekScenario node and every recording sidecar stay byte-identical (gated by
+    # lib/test_far_watch_pod_fixtures.py), so they pin their source's payload.
+    RECORDED_FIXTURES["kerbin-splashdown-pod-in-air"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    RECORDED_FIXTURES["kerbin-splashdown-pod-suborbital"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-25's host, the same builder: the capsule on FW-4's arc re-timed for the snap-back.
+    RECORDED_FIXTURES["kerbin-splashdown-pod-snapback"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-30's host, built by harness/tools/build_kerbin_splashdown_overlap_loop.py: the source with
+    # W1's Kerbal X loopPlayback / loopIntervalSeconds values set to a 600 s overlap loop; every
+    # other byte and every recording sidecar stay the source's (gated by
+    # lib/test_kerbin_splashdown_overlap_loop.py), so it pins its source's payload.
+    RECORDED_FIXTURES["kerbin-splashdown-overlap-loop"] = RECORDED_FIXTURES["kerbin-splashdown-recorded"]
+    # FW-15's host, built by harness/tools/build_refly_a_recorded_replay_scope.py: the source
+    # plus one PLAYBACK_REPLAY_SCOPE latch node in the ParsekScenario node; every other byte and
+    # every recording sidecar stay the source's (gated by lib/test_refly_a_recorded_replay_scope.py),
+    # so it pins its source's payload.
+    RECORDED_FIXTURES["refly-a-recorded-replay-scope"] = RECORDED_FIXTURES["refly-a-recorded"]
+    # DUP-1's host, built by harness/tools/build_duna_ike_recorded_replay_scope.py the same way
+    # (the latch names the DD1 chain head; gated by lib/test_duna_ike_recorded_replay_scope.py).
+    RECORDED_FIXTURES["duna-ike-recorded-replay-scope"] = RECORDED_FIXTURES["duna-ike-recorded"]
+    # FW-16's host, built by harness/tools/build_refly_a_recorded_end_spawn.py: the source with
+    # the probe recording's spawnedPid line and its spawned vessel dropped, plus the replay-scope
+    # latch on the probe; every recording sidecar stays the source's (gated by
+    # lib/test_refly_a_recorded_end_spawn.py), and a dropped spawnedPid changes no pinned facet,
+    # so it pins its source's payload.
+    RECORDED_FIXTURES["refly-a-recorded-end-spawn"] = RECORDED_FIXTURES["refly-a-recorded"]
+    # CT-3's host, built by harness/tools/build_cs_career_mun4_vessel_repair.py: cs-career-mun4
+    # plus one Offered VesselRepairContract and an R&D ExpParts count; the ParsekScenario node and
+    # every Parsek/ sidecar stay byte-identical (gated by lib/test_cs_career_mun4_vessel_repair.py),
+    # so it pins its source's payload.
+    RECORDED_FIXTURES["cs-career-mun4-vessel-repair"] = RECORDED_FIXTURES["cs-career-mun4"]
+    # The mid-career install lanes' Parsek careers (tools/build_preparsek_midcareer.py):
+    # `cs-career-mc1` with its whole Parsek folder; the gap save adds `savedAtUT` and
+    # moves the clock, neither of which touches the recording payload.
+    RECORDED_FIXTURES["mci-reinstall-gap"] = RECORDED_FIXTURES["cs-career-mc1"]
+    RECORDED_FIXTURES["mci-upgrade-career"] = RECORDED_FIXTURES["cs-career-mc1"]
 
     def test_fixture_set_is_exactly_the_committed_set(self):
         found = sorted(d for d in os.listdir(FIXTURE_SAVES_DIR)
@@ -4532,7 +4940,11 @@ class CommittedFixtureSweepTests(unittest.TestCase):
              "spawnedVessels": 0, "vesselNames": {"mk1-capsule": 1},
              "recordingNames": {},
              # The host save's own untracked asteroid, parked around the Sun.
-             "spaceObjectParts": {"Ast. VPA-167": 1}},
+             "spaceObjectParts": {"Ast. VPA-167": 1},
+             # The capsule's pilot.
+             "crewAboard": {"Jebediah Kerman": 1},
+             # Recorded long before looped station dock step 4.
+             "foreignAnchors": 0},
             obs["recordings"]["structure"])
 
     def test_no_committed_fixture_persists_ghost_chain_state(self):
@@ -4643,7 +5055,8 @@ class VesselCensusFacetTests(unittest.TestCase):
 
 class RecordingNameCensusFacetTests(unittest.TestCase):
     """The vessel-names census of the committed legs: `recordingNames` counts every
-    RECORDING of a COMMITTED tree by its `vesselName`; an active tree is left out."""
+    RECORDING of a COMMITTED tree by its displayed name (the covering VESSEL_NAMES
+    decision, else its recorded `vesselName`); an active tree is left out."""
 
     @staticmethod
     def _save(trees):
@@ -4692,12 +5105,132 @@ class RecordingNameCensusFacetTests(unittest.TestCase):
                 self.assertEqual([], saveparse.save_structure_expectation_warnings(
                     {"recordings": {"structure": {"gating": False, key: {"VN": {"min": 1}}}}}))
 
+    @staticmethod
+    def _with_names(save_text, decisions):
+        # Splice a VESSEL_NAMES node (seq, name, covered ids) into the scenario.
+        lines = ["\t\tVESSEL_NAMES", "\t\t{"]
+        for seq, name, covered in decisions:
+            lines += ["\t\t\tDECISION", "\t\t\t{", "\t\t\t\tseq = %d" % seq,
+                      "\t\t\t\tname = %s" % name]
+            lines += ["\t\t\t\tcovered = %s" % c for c in covered]
+            lines.append("\t\t\t}")
+        lines.append("\t\t}")
+        head, tail = save_text.rsplit("\t}\n}", 1)
+        return head + "\n".join(lines) + "\n\t}\n}" + tail
+
+    def test_a_covered_leg_counts_under_its_decision_name_not_its_recorded_name(self):
+        # Owner ruling 10: the RECORDING keeps the name it was recorded with; the census
+        # counts the name Parsek shows, the covering decision's.
+        text = self._with_names(self._save([
+            ("t1", None, ["VN1 Alpha", "VN1 Alpha", "VN1 Alpha Probe"]),
+        ]), [(1, "VN1 Charlie", ["t1-r0", "t1-r1"])])
+        snap = saveparse.parse_parsek_scenario(text)
+        self.assertTrue(snap.parsed, snap.error)
+        self.assertEqual((("t1-r0", "VN1 Charlie"), ("t1-r1", "VN1 Charlie")),
+                         snap.vessel_name_cover)
+        self.assertEqual({"VN1 Charlie": 2, "VN1 Alpha Probe": 1},
+                         saveparse.recording_name_counts(snap))
+        self.assertEqual("VN1 Alpha", snap.trees[0].recordings[0].vessel_name)
+
+    def test_the_latest_decision_wins_and_a_blank_decision_is_ignored(self):
+        text = self._with_names(self._save([("t1", None, ["A", "B"])]),
+                                [(5, "Late", ["t1-r0"]), (2, "Early", ["t1-r0", "t1-r1"]),
+                                 (9, "", ["t1-r1"])])
+        snap = saveparse.parse_parsek_scenario(text)
+        self.assertEqual({"Late": 1, "Early": 1}, saveparse.recording_name_counts(snap))
+
+    def test_no_vessel_names_node_counts_the_recorded_names(self):
+        snap = saveparse.parse_parsek_scenario(self._save([("t1", None, ["A", "A"])]))
+        self.assertEqual((), snap.vessel_name_cover)
+        self.assertEqual({"A": 2}, saveparse.recording_name_counts(snap))
+
     def test_recording_names_shape_is_validated(self):
         self.assertTrue(saveparse.validate_structure_expectations({"recordingNames": 1}))
         self.assertTrue(saveparse.validate_structure_expectations(
             {"recordingNames": {"VN": "one"}}))
         self.assertEqual([], saveparse.validate_structure_expectations(
             {"recordingNames": {"VN1 Alpha Probe": {"min": 1}}}))
+
+
+class CrewAboardCensusFacetTests(unittest.TestCase):
+    """The one-kerbal census: `crewAboard` counts FLIGHTSTATE vessels per seated
+    kerbal (each PART's `crew` values), a kerbal once per vessel. RSQ-1 / RSQ-2 pin a
+    rescued kerbal to one vessel: a stranded pod regenerated twice reads 2."""
+
+    @staticmethod
+    def _save(vessels):
+        lines = ["GAME", "{", "\tFLIGHTSTATE", "\t{"]
+        for name, vtype, parts in vessels:
+            lines += ["\t\tVESSEL", "\t\t{", "\t\t\tname = %s" % name,
+                      "\t\t\ttype = %s" % vtype, "\t\t\tpersistentId = 1"]
+            for part, crew in parts:
+                lines += ["\t\t\tPART", "\t\t\t{", "\t\t\t\tname = %s" % part]
+                lines += ["\t\t\t\tcrew = %s" % c for c in crew]
+                lines.append("\t\t\t}")
+            lines.append("\t\t}")
+        lines += ["\t}", "\tSCENARIO", "\t{", "\t\tname = ParsekScenario", "\t}",
+                  "}", ""]
+        return "\n".join(lines)
+
+    def _obs(self, vessels):
+        snap = saveparse.parse_parsek_scenario(self._save(vessels))
+        self.assertTrue(snap.parsed, snap.error)
+        obs = saveparse.observed_structure_facets(snap)["recordings"]["structure"]
+        self.assertEqual(obs["crewAboard"], saveparse.crew_aboard_counts(snap))
+        return snap, obs["crewAboard"]
+
+    def test_a_kerbal_counts_once_per_vessel_whatever_part_he_sits_in(self):
+        _snap, obs = self._obs([
+            ("Rayvan's Capsule", "Ship", [("mk1pod.v2", ["Rayvan Kerman"])]),
+            ("Station", "Station", [("mk1pod.v2", ["Jebediah Kerman", "Bill Kerman"]),
+                                    ("crewCabin", ["Bob Kerman"])]),
+            ("Debris", "Debris", [("fuelTank", [])]),
+            ("Ast. VPA-167", "SpaceObject", [("PotatoRoid", [])])])
+        self.assertEqual({"Rayvan Kerman": 1, "Jebediah Kerman": 1, "Bill Kerman": 1,
+                          "Bob Kerman": 1}, obs)
+
+    def test_a_second_pod_for_the_same_kerbal_reds_the_one_vessel_window(self):
+        snap, obs = self._obs([
+            ("Rayvan's Capsule", "Ship", [("mk1pod.v2", ["Rayvan Kerman"])]),
+            ("Rayvan's Capsule", "Ship", [("mk1pod.v2", ["Rayvan Kerman"])])])
+        self.assertEqual({"Rayvan Kerman": 2}, obs)
+        exp = {"recordings": {"structure": {
+            "gating": True, "crewAboard": {"Rayvan Kerman": 1}}}}
+        self.assertEqual([], saveparse.validate_structure_expectations(
+            exp["recordings"]["structure"]))
+        r = saveparse.evaluate_save_structure(exp, snap)
+        self.assertEqual(saveparse.STATUS_FAIL, r.status)
+        self.assertEqual(("recordings.structure.crewAboard.Rayvan Kerman 2 != 1",),
+                         r.mismatches)
+
+    def test_a_kerbal_aboard_no_vessel_reds_the_one_vessel_window(self):
+        snap, obs = self._obs([("Debris", "Debris", [("fuelTank", [])])])
+        self.assertEqual({}, obs)
+        exp = {"recordings": {"structure": {
+            "gating": True, "crewAboard": {"Rayvan Kerman": 1}}}}
+        r = saveparse.evaluate_save_structure(exp, snap)
+        self.assertEqual(saveparse.STATUS_FAIL, r.status)
+
+    def test_one_pod_passes_and_report_only_never_fails(self):
+        snap, _obs = self._obs([
+            ("Rayvan's Capsule", "Ship", [("mk1pod.v2", ["Rayvan Kerman"])])])
+        exp = {"recordings": {"structure": {
+            "gating": True, "crewAboard": {"Rayvan Kerman": 1}}}}
+        self.assertEqual(saveparse.STATUS_PASS,
+                         saveparse.evaluate_save_structure(exp, snap).status)
+        twice, _ = self._obs([
+            ("A", "Ship", [("mk1pod.v2", ["Rayvan Kerman"])]),
+            ("B", "Ship", [("mk1pod.v2", ["Rayvan Kerman"])])])
+        report = {"recordings": {"structure": {"crewAboard": {"Rayvan Kerman": 1}}}}
+        self.assertEqual(saveparse.STATUS_REPORT,
+                         saveparse.evaluate_save_structure(report, twice).status)
+
+    def test_shape_validation(self):
+        self.assertTrue(saveparse.validate_structure_expectations({"crewAboard": 1}))
+        self.assertTrue(saveparse.validate_structure_expectations(
+            {"crewAboard": {"Rayvan Kerman": "one"}}))
+        self.assertEqual([], saveparse.validate_structure_expectations(
+            {"crewAboard": {"Rayvan Kerman": {"min": 1, "max": 1}}}))
 
 
 class SpaceObjectPartCensusFacetTests(unittest.TestCase):
@@ -5006,6 +5539,106 @@ class EvaluateSaveStructureTests(unittest.TestCase):
         self.assertEqual(1, len(r.armed_mismatches))
 
 
+class RewindPointFileFacetTests(unittest.TestCase):
+    """The rewind block's two FILE facets: the `Parsek/RewindPoints/*.sfs`
+    listing the I/O shell reads beside the save, and the files of it no
+    REWIND_POINTS POINT lists (STR-3: a reverted flight's point and its
+    quicksave must both be gone)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.snap = saveparse.parse_parsek_scenario(B9_MERGED_SFS)  # lists rp_b9_root
+
+    def test_unmeasured_listing_leaves_the_facets_absent(self):
+        obs = saveparse.observed_structure_facets(self.snap)
+        self.assertNotIn("rewindPointFiles", obs["rewind"])
+        self.assertNotIn("unlistedRewindPointFiles", obs["rewind"])
+        self.assertEqual((), saveparse.unlisted_rewind_point_files(self.snap))
+
+    def test_listed_and_unlisted_files_are_counted(self):
+        snap = saveparse.with_rewind_point_files(
+            self.snap, ["rp_b9_root.sfs", "rp_gone.sfs", "notes.txt", "Parsek_TempRP_x.loadmeta"])
+        self.assertEqual(("rp_b9_root.sfs", "rp_gone.sfs"), snap.rewind_point_files)
+        self.assertEqual(("rp_gone.sfs",), saveparse.unlisted_rewind_point_files(snap))
+        obs = saveparse.observed_structure_facets(snap)
+        self.assertEqual(2, obs["rewind"]["rewindPointFiles"])
+        self.assertEqual(1, obs["rewind"]["unlistedRewindPointFiles"])
+
+    def test_compressed_point_files_are_counted_and_matched_by_either_suffix(self):
+        # design-recorder-format-step.md 8.6.3: a point is stored <rpId>.sfs.gz or
+        # <rpId>.sfs. A listing blind to .gz would pass rewindPointFiles = 0 (STR-3)
+        # vacuously after a revert stopped deleting the compressed file.
+        snap = saveparse.with_rewind_point_files(
+            self.snap, ["rp_b9_root.sfs.gz", "rp_gone.sfs.gz", "rp_old.sfs",
+                        "rp_crash.sfs.gz.tmp", "rp_x.gz"])
+        self.assertEqual(("rp_b9_root.sfs.gz", "rp_gone.sfs.gz", "rp_old.sfs"),
+                         snap.rewind_point_files)
+        self.assertEqual(("rp_gone.sfs.gz", "rp_old.sfs"),
+                         saveparse.unlisted_rewind_point_files(snap))
+        obs = saveparse.observed_structure_facets(snap)
+        self.assertEqual(3, obs["rewind"]["rewindPointFiles"])
+        self.assertEqual(2, obs["rewind"]["unlistedRewindPointFiles"])
+
+    def test_logical_name_of_a_stored_point_file(self):
+        self.assertEqual("rp_a.sfs", saveparse.rewind_point_file_logical_name("rp_a.sfs"))
+        self.assertEqual("rp_a.sfs", saveparse.rewind_point_file_logical_name("rp_a.sfs.gz"))
+        self.assertEqual("rp_a.SFS", saveparse.rewind_point_file_logical_name("rp_a.SFS.GZ"))
+        self.assertIsNone(saveparse.rewind_point_file_logical_name("rp_a.sfs.gz.tmp"))
+        self.assertIsNone(saveparse.rewind_point_file_logical_name("notes.txt"))
+
+    def test_empty_listing_is_a_measured_zero(self):
+        snap = saveparse.with_rewind_point_files(self.snap, [])
+        obs = saveparse.observed_structure_facets(snap)
+        self.assertEqual(0, obs["rewind"]["rewindPointFiles"])
+        self.assertEqual(0, obs["rewind"]["unlistedRewindPointFiles"])
+
+    def test_quicksave_filename_base_name_also_lists_a_file(self):
+        old_id = "rewindPointId = rp_b9_root\n\t\t\t\tbranchPointId"
+        text = B9_MERGED_SFS.replace(
+            old_id, old_id.replace("rp_b9_root", "rp_renamed"), 1)
+        self.assertNotEqual(text, B9_MERGED_SFS)
+        snap = saveparse.with_rewind_point_files(
+            saveparse.parse_parsek_scenario(text), ["rp_b9_root.sfs"])
+        # The POINT now carries id rp_renamed but still quicksaveFilename =
+        # rp_b9_root.sfs, so the file is listed through its file name alone.
+        self.assertEqual("rp_renamed", snap.rewind_points[0].rewind_point_id)
+        self.assertEqual((), saveparse.unlisted_rewind_point_files(snap))
+        snap = saveparse.with_rewind_point_files(
+            saveparse.parse_parsek_scenario(text.replace(
+                "quicksaveFilename = rp_b9_root.sfs",
+                "quicksaveFilename = Parsek/RewindPoints/rp_other.sfs", 1)),
+            ["rp_b9_root.sfs", "rp_other.sfs"])
+        self.assertEqual(("rp_b9_root.sfs",), saveparse.unlisted_rewind_point_files(snap))
+
+    def test_a_non_parsek_save_takes_no_listing(self):
+        snap = saveparse.parse_parsek_scenario("GAME { }")
+        self.assertIs(snap, saveparse.with_rewind_point_files(snap, ["rp_x.sfs"]))
+        self.assertIsNone(saveparse.with_rewind_point_files(None, ["rp_x.sfs"]))
+
+    def test_windows_evaluate_and_an_unmeasured_window_is_a_mismatch(self):
+        exp = {"rewind": {"rewindPointFiles": 0, "unlistedRewindPointFiles": {"max": 0}}}
+        snap = saveparse.with_rewind_point_files(self.snap, ["rp_b9_root.sfs", "rp_gone.sfs"])
+        r = saveparse.evaluate_save_structure(exp, snap)
+        self.assertEqual(saveparse.STATUS_REPORT, r.status)
+        self.assertIn("rewind.rewindPointFiles 2 != 0", r.mismatches)
+        self.assertIn("rewind.unlistedRewindPointFiles 1 > max 0", r.mismatches)
+        r = saveparse.evaluate_save_structure(exp, self.snap)
+        self.assertEqual(2, len(r.mismatches))
+        self.assertTrue(all("not measured" in m for m in r.mismatches), r.mismatches)
+        clean = saveparse.with_rewind_point_files(self.snap, ["rp_b9_root.sfs"])
+        r = saveparse.evaluate_save_structure(
+            {"rewind": {"gating": True, "rewindPointFiles": 1, "unlistedRewindPointFiles": 0}}, clean)
+        self.assertEqual(saveparse.STATUS_PASS, r.status)
+
+    def test_the_spec_surface_accepts_the_file_keys(self):
+        self.assertEqual([], saveparse.validate_rewind_expectations(
+            {"rewindPointFiles": {"max": 0}, "unlistedRewindPointFiles": 0}))
+        errs = saveparse.validate_rewind_expectations(
+            {"gating": True, "unlistedRewindPointFiles": {"min": 0}})
+        self.assertEqual(1, len(errs))
+        self.assertIn("can never red", errs[0])
+
+
 class PointsFacetTests(unittest.TestCase):
     """Gate 12: the recorded-POINTS distribution parsed off `pointCount`.
 
@@ -5159,6 +5792,16 @@ V3C_ATTEMPT = _census_tree(
     "tree-dd1", [V3C_DD1[0], ("rec-dd1-seg1", ORBITING, 420), V3C_DD1[2]],
     V3C_DD1_BPS, marker="isActive")
 
+# The same flight as committed under split rule version 3 (the lane's 2026-11-22 run): the
+# version 3 orbit-insertion cut adds one chain piece before the orbiting tip. The V3C spec's
+# structure windows are pinned to this shape; the census cells above keep the three-piece
+# tree, which is all their copy-dedupe logic needs.
+V3C_DD1_V3 = [V3C_DD1[0], ("rec-dd1-seg0b", None, 60), V3C_DD1[1], V3C_DD1[2]]
+V3C_COMMITTED_V3 = _census_tree("tree-dd1", V3C_DD1_V3, V3C_DD1_BPS)
+V3C_ATTEMPT_V3 = _census_tree(
+    "tree-dd1", [V3C_DD1_V3[0], V3C_DD1_V3[1], ("rec-dd1-seg1", ORBITING, 420), V3C_DD1_V3[3]],
+    V3C_DD1_BPS, marker="isActive")
+
 
 class InFlightCopyCensusTests(unittest.TestCase):
     """The structure census reads a committed tree once when the save also holds its
@@ -5193,8 +5836,8 @@ class InFlightCopyCensusTests(unittest.TestCase):
             spec = tomllib.load(fh)
         exp = spec["expectations"]
         snap = saveparse.parse_parsek_scenario(
-            _census_save(V3C_INJECTED, V3C_COMMITTED, V3C_ATTEMPT))
-        self.assertEqual(7, len(snap.recordings), "raw rows should carry the copy")
+            _census_save(V3C_INJECTED, V3C_COMMITTED_V3, V3C_ATTEMPT_V3))
+        self.assertEqual(9, len(snap.recordings), "raw rows should carry the copy")
         r = saveparse.evaluate_save_structure(exp, snap)
         self.assertEqual(saveparse.STATUS_PASS, r.status, r.mismatches)
 
@@ -6207,10 +6850,16 @@ class StockLoadabilityTests(unittest.TestCase):
         dirty = {}
         for dirpath, _, files in os.walk(fixtures_root):
             for fn in sorted(files):
-                if not fn.endswith(".sfs"):
+                # A compressed Re-Fly point (`<rpId>.sfs.gz`) is parsed decoded.
+                if not (fn.endswith(".sfs") or fn.endswith(".sfs.gz")):
                     continue
                 path = os.path.join(dirpath, fn)
-                res = saveparse.parse_sfs(_read(path))
+                if fn.endswith(".gz"):
+                    with open(path, "rb") as fh:
+                        text = gzip.decompress(fh.read()).decode("utf-8", errors="replace")
+                else:
+                    text = _read(path)
+                res = saveparse.parse_sfs(text)
                 rel = os.path.relpath(path, HARNESS_ROOT)
                 self.assertTrue(res.ok, "%s: %s" % (rel, res.error))
                 scanned += 1
@@ -6253,6 +6902,70 @@ class StockLoadabilityTests(unittest.TestCase):
                 for m in base.finditer(text):
                     hits.append("%s: %s" % (fn, m.group(0)))
         self.assertEqual([], hits)
+
+
+
+class ForeignAnchorFacetTests(unittest.TestCase):
+    """Looped station dock step 4: a recording's FOREIGN_ANCHOR children (the live
+    vessels outside the tree its active recorder anchored to) become the
+    ``foreignAnchors`` structure facet, counted the way the C# reader keeps them."""
+
+    _NODES = (
+        "\t\t\t\tFOREIGN_ANCHOR\n\t\t\t\t{\n"
+        "\t\t\t\t\tpid = 2450432355\n"
+        "\t\t\t\t\tguid = 6f1c2d3e4a5b46c7a8b9c0d1e2f30415\n"
+        "\t\t\t\t\tname = Station\n"
+        "\t\t\t\t\tfirstUT = 8900.5\n"
+        "\t\t\t\t}\n"
+        "\t\t\t\tFOREIGN_ANCHOR\n\t\t\t\t{\n"
+        "\t\t\t\t\tname = No Pid\n"
+        "\t\t\t\t}\n")
+
+    def _with_anchor(self):
+        marker = "\t\t\t\trecordingGroup = Rewind-B9\n\t\t\t}\n"
+        self.assertIn(marker, B9_MERGED_SFS)
+        return B9_MERGED_SFS.replace(
+            marker, "\t\t\t\trecordingGroup = Rewind-B9\n" + self._NODES + "\t\t\t}\n", 1)
+
+    def test_the_pid_is_read_and_a_pidless_node_is_skipped(self):
+        snap = saveparse.parse_parsek_scenario(self._with_anchor())
+        rows = [r for t in snap.trees for r in t.recordings if r.foreign_anchor_pids]
+        self.assertEqual(1, len(rows))
+        self.assertEqual("b9-stack-root", rows[0].recording_id)
+        self.assertEqual((2450432355,), rows[0].foreign_anchor_pids)
+        obs = saveparse.observed_structure_facets(snap)
+        self.assertEqual(1, obs["recordings"]["structure"]["foreignAnchors"])
+
+    def test_a_save_without_the_node_reads_zero(self):
+        obs = saveparse.observed_structure_facets(saveparse.parse_parsek_scenario(B9_MERGED_SFS))
+        self.assertEqual(0, obs["recordings"]["structure"]["foreignAnchors"])
+
+    def test_the_window_reports_and_gates_like_every_scalar_facet(self):
+        exp = {"recordings": {"structure": {"foreignAnchors": {"min": 1}}}}
+        self.assertEqual([], saveparse.validate_structure_expectations(
+            exp["recordings"]["structure"]))
+        miss = saveparse.evaluate_save_structure(
+            exp, saveparse.parse_parsek_scenario(B9_MERGED_SFS))
+        self.assertEqual(saveparse.STATUS_REPORT, miss.status)
+        self.assertTrue(any("foreignAnchors" in m for m in miss.mismatches), miss.mismatches)
+        hit = saveparse.evaluate_save_structure(
+            exp, saveparse.parse_parsek_scenario(self._with_anchor()))
+        self.assertEqual((), hit.mismatches)
+        armed = {"recordings": {"structure": {"gating": True, "foreignAnchors": {"min": 1}}}}
+        self.assertEqual(saveparse.STATUS_FAIL, saveparse.evaluate_save_structure(
+            armed, saveparse.parse_parsek_scenario(B9_MERGED_SFS)).status)
+
+    def test_the_node_name_is_the_csharp_writer_literal(self):
+        path = os.path.join(_REPO_ROOT_FOR_FOREIGN_ANCHOR, "Source", "Parsek", "Recording",
+                            "ForeignAnchorList.cs")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        self.assertIn('NodeName = "%s"' % saveparse.FOREIGN_ANCHOR_NODE, text)
+        self.assertIn('"pid"', text)
+
+
+_REPO_ROOT_FOR_FOREIGN_ANCHOR = os.path.abspath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
 if __name__ == "__main__":  # pragma: no cover

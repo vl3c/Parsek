@@ -30,11 +30,15 @@ namespace Parsek
             string savePhase,
             bool phasesCompleted)
         {
-            if (flightState == null || GhostMapPresence.ghostMapVesselPids.Count == 0)
+            if (flightState == null
+                || (GhostMapPresence.ghostMapVesselPids.Count == 0
+                    && !CameraDroneIdentity.Exists && !CameraDroneIdentity.StripPending))
                 return 0;
             try
             {
                 int stripped = GhostMapPresence.StripFromSave(flightState);
+                // The scene-exit leftovers have served their one strip (design-far-watch.md 7.5).
+                CameraDroneIdentity.ClearAfterStrip(context);
                 if (!phasesCompleted)
                 {
                     ParsekLog.Warn("Scenario",
@@ -67,26 +71,40 @@ namespace Parsek
         internal static void SaveTreeRecordings(ConfigNode node)
         {
             node.RemoveNodes("RECORDING_TREE");
+            var gateStopwatch = Stopwatch.StartNew();
+            long gateCallsBefore = SidecarGateCalls;
+            long gatePassesBefore = SidecarGatePasses;
+            long layoutRowBefore = SidecarGateLayoutRow;
+            long layoutColumnBefore = SidecarGateLayoutColumn;
+            long rewritesBefore = SidecarGateRewrites;
+            long stampHitsBefore = SidecarVerifiedStamps.StampHits;
+            long deepChecksBefore = SidecarVerifiedStamps.DeepChecks;
+            long payloadReadsBefore = SidecarVerifiedStamps.PayloadReads;
             var committedTrees = RecordingStore.CommittedTrees;
             ParsekLog.Info("Scenario", $"OnSave: saving {committedTrees.Count} committed tree(s)");
             int treeRecCount = 0;
             int treeTotalPoints = 0, treeTotalOrbitSegments = 0, treeTotalPartEvents = 0;
             int treeWithTrackSections = 0, treeWithSnapshots = 0, treeTotalBranchPoints = 0;
-            // Lazily loaded carry-forward source (see the !treeFilesCurrent branch below):
+            // Lazily loaded carry-forward source (see the unwritable-member branch below):
             // parsed at most once per invocation, and not at all on the healthy path.
             bool carrySourceLoaded = false;
             ConfigNode carrySourceParsekNode = null;
             string carrySourcePath = null;
+            int treesWithUnwritable = 0, unwritableTotal = 0, splicedTotal = 0;
             for (int t = 0; t < committedTrees.Count; t++)
             {
                 var tree = committedTrees[t];
                 treeTotalBranchPoints += tree.BranchPoints.Count;
 
-                bool treeFilesCurrent = true;
+                List<string> unwritableIds = null;
                 foreach (var rec in tree.Recordings.Values)
                 {
                     if (!EnsureRecordingFilesCurrentForSave(rec, CommittedTreeKind))
-                        treeFilesCurrent = false;
+                    {
+                        if (unwritableIds == null)
+                            unwritableIds = new List<string>();
+                        unwritableIds.Add(rec?.RecordingId);
+                    }
                     treeRecCount++;
                     treeTotalPoints += rec.Points.Count;
                     treeTotalOrbitSegments += rec.OrbitSegments.Count;
@@ -95,51 +113,41 @@ namespace Parsek
                     if (rec.VesselSnapshot != null) treeWithSnapshots++;
                 }
 
-                if (!treeFilesCurrent)
-                {
-                    // A SAVE MUST NEVER DELETE A TREE IT CANNOT SERIALIZE. Skipping the
-                    // AddNode here used to omit the whole tree from persistent.sfs - and
-                    // because the skip condition (a recording whose sidecars are missing /
-                    // unwritable) is STICKY, every subsequent save omitted it too: one
-                    // unwritable recording permanently deleted an entire mission's metadata
-                    // from the campaign save. Carry the tree's last-known-good node forward
-                    // from the on-disk save instead, so the tree survives until the
-                    // underlying sidecar fault is repaired or the player recovers it.
-                    ParsekLog.Warn("Scenario",
-                        $"OnSave: cannot write tree '{tree.TreeName}' id={tree.Id ?? "<none>"} " +
-                        "from memory because at least one recording could not be written with " +
-                        "current v0 sidecars");
-                    // One ConfigNode.Load per OnSave at most, shared across every failing
-                    // tree (the load is a full .sfs parse - doing it per tree turned a
-                    // multi-tree fault into an O(trees) disk cost on every save).
-                    if (!carrySourceLoaded)
-                    {
-                        carrySourceLoaded = true;
-                        carrySourceParsekNode = TryLoadCarryForwardSourceParsekNode(out carrySourcePath);
-                    }
-                    if (TryCarryForwardCommittedTreeNodeFromLoadedSave(
-                            node, carrySourceParsekNode, tree, out int carriedRecs, out int droppedRecs))
-                    {
-                        ParsekLog.Warn("Scenario",
-                            $"OnSave: carried forward last-known-good RECORDING_TREE node for " +
-                            $"'{tree.TreeName}' id={tree.Id ?? "<none>"} from '{carrySourcePath ?? "<none>"}' " +
-                            $"(recordings kept={carriedRecs} dropped={droppedRecs}) so the unserializable " +
-                            "tree is NOT dropped from this save. Investigate the sidecar fault above; " +
-                            "the tree's metadata is preserved meanwhile");
-                    }
-                    else
-                    {
-                        ParsekLog.Error("Scenario",
-                            $"OnSave: tree '{tree.TreeName}' id={tree.Id ?? "<none>"} could not be " +
-                            "written from memory AND has no last-known-good node in the on-disk save " +
-                            "to carry forward; it is being dropped from this save. Recover it from a " +
-                            "backup or quicksave.sfs");
-                    }
-                    continue;
-                }
-
                 ConfigNode treeNode = node.AddNode("RECORDING_TREE");
                 tree.Save(treeNode);
+                if (unwritableIds == null)
+                    continue;
+
+                // A SAVE MUST NEVER DELETE A TREE IT CANNOT SERIALIZE, and one unwritable
+                // recording must not freeze the rest of it. The skip condition (a recording
+                // whose sidecars are missing / unwritable) is STICKY, so whatever this branch
+                // writes repeats on every save until the fault clears. The tree therefore
+                // comes from memory (topology, metadata and every recording added since the
+                // disk save), and each unwritable member takes only the keys that name its
+                // sidecar files from its last-known-good node in the on-disk save (the files
+                // the failed write left untouched). An unwritable member the disk save does
+                // not hold keeps memory's node (it loads as trajectory-missing).
+                // One ConfigNode.Load per OnSave at most, shared across every failing tree.
+                if (!carrySourceLoaded)
+                {
+                    carrySourceLoaded = true;
+                    carrySourceParsekNode = TryLoadCarryForwardSourceParsekNode(out carrySourcePath);
+                }
+                ConfigNode diskTree = FindCommittedTreeNodeById(carrySourceParsekNode, tree.Id);
+                int spliced = SpliceLastKnownGoodRecordingNodes(treeNode, diskTree, unwritableIds);
+                treesWithUnwritable++;
+                unwritableTotal += unwritableIds.Count;
+                splicedTotal += spliced;
+                ParsekLog.Warn("Scenario",
+                    $"OnSave: tree '{tree.TreeName}' id={tree.Id ?? "<none>"} written from memory with " +
+                    $"{unwritableIds.Count.ToString(CultureInfo.InvariantCulture)} unwritable recording(s) " +
+                    $"[{FormatUnwritableIds(unwritableIds)}]: " +
+                    $"recordings={tree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
+                    $"splicedFromDisk={spliced.ToString(CultureInfo.InvariantCulture)} " +
+                    $"unwritableWithoutDiskNode={(unwritableIds.Count - spliced).ToString(CultureInfo.InvariantCulture)} " +
+                    $"source='{carrySourcePath ?? "<none>"}' diskTreeNode={(diskTree != null)}. " +
+                    "Each spliced recording keeps the sidecar epoch and hashes of its on-disk node; " +
+                    "investigate the sidecar fault above");
             }
             // GC-3: committed trees the schema gate rejected at load, written back verbatim.
             InertRecordingTrees.AppendTo(node, committedTrees);
@@ -149,9 +157,30 @@ namespace Parsek
                     $"{treeTotalOrbitSegments} orbit segments, {treeTotalPartEvents} part events, " +
                     $"{treeWithTrackSections} with track sections, {treeWithSnapshots} with snapshots, " +
                     $"{treeTotalBranchPoints} branch points");
+            if (treesWithUnwritable > 0)
+                ParsekLog.Info("Scenario",
+                    $"OnSave: {treesWithUnwritable.ToString(CultureInfo.InvariantCulture)} committed tree(s) " +
+                    $"held {unwritableTotal.ToString(CultureInfo.InvariantCulture)} unwritable recording(s); " +
+                    $"{splicedTotal.ToString(CultureInfo.InvariantCulture)} kept their on-disk sidecar keys, " +
+                    "every tree and every other recording was written from memory");
 
             SaveActiveTreeIfAny(node);
             SavePendingTreeIfAny(node);
+
+            gateStopwatch.Stop();
+            ParsekLog.Verbose("Scenario",
+                "OnSave: sidecar gate checked=" + (SidecarGateCalls - gateCallsBefore).ToString(CultureInfo.InvariantCulture)
+                + " current=" + (SidecarGatePasses - gatePassesBefore).ToString(CultureInfo.InvariantCulture)
+                + " skippedByStamp=" + (SidecarVerifiedStamps.StampHits - stampHitsBefore).ToString(CultureInfo.InvariantCulture)
+                + " deepChecked=" + (SidecarVerifiedStamps.DeepChecks - deepChecksBefore).ToString(CultureInfo.InvariantCulture)
+                + " payloadReads=" + (SidecarVerifiedStamps.PayloadReads - payloadReadsBefore).ToString(CultureInfo.InvariantCulture)
+                + " stamps=" + SidecarVerifiedStamps.Count.ToString(CultureInfo.InvariantCulture)
+                + " in " + gateStopwatch.ElapsedMilliseconds.ToString(CultureInfo.InvariantCulture) + "ms"
+                + " (tree saves included)");
+            ParsekLog.Info("Scenario", FormatRecordingLayoutSummary(
+                SidecarGateLayoutRow - layoutRowBefore,
+                SidecarGateLayoutColumn - layoutColumnBefore,
+                SidecarGateRewrites - rewritesBefore));
 
             // Zero-tree write over stranded sidecars is the "scenario load lost its tree
             // state" fingerprint; it is handled protectively (not just diagnosed) by
@@ -159,7 +188,61 @@ namespace Parsek
             // section so it can re-hydrate both trees and missions. See that method.
         }
 
+        /// <summary>
+        /// Lists unwritable recording ids for the per-tree save warning, capped so a tree
+        /// with many failing members does not print an unbounded line.
+        /// </summary>
+        internal static string FormatUnwritableIds(List<string> ids)
+        {
+            if (ids == null || ids.Count == 0)
+                return "";
+            const int MaxListed = 10;
+            var listed = new List<string>(Math.Min(ids.Count, MaxListed));
+            for (int i = 0; i < ids.Count && i < MaxListed; i++)
+                listed.Add(ids[i] ?? "<none>");
+            string text = string.Join(",", listed.ToArray());
+            if (ids.Count > MaxListed)
+                text += ",+" + (ids.Count - MaxListed).ToString(CultureInfo.InvariantCulture) + " more";
+            return text;
+        }
+
+        // Monotonic counters (never reset) for the per-save sidecar gate summary in
+        // SaveTreeRecordings, which logs its own delta.
+        internal static long SidecarGateCalls;
+        internal static long SidecarGatePasses;
+        // The same per-save delta for the recordings' own trajectory layouts (format 1, the row
+        // layout; format 2, the column layout) and for the recordings whose sidecars the gate
+        // wrote. A recording keeps its layout, so an old recording counts under v1 on every save
+        // and is rewritten only when its content changed.
+        internal static long SidecarGateLayoutRow;
+        internal static long SidecarGateLayoutColumn;
+        internal static long SidecarGateRewrites;
+
+        /// <summary>The per-save layout summary line (design-recorder-format-step.md 9 (a)).</summary>
+        internal static string FormatRecordingLayoutSummary(long rowLayout, long columnLayout, long rewritten)
+        {
+            return "Recording layouts: v1=" + rowLayout.ToString(CultureInfo.InvariantCulture)
+                + " v2=" + columnLayout.ToString(CultureInfo.InvariantCulture)
+                + " rewritten=" + rewritten.ToString(CultureInfo.InvariantCulture);
+        }
+
         internal static bool EnsureRecordingFilesCurrentForSave(Recording rec, string treeKind)
+        {
+            SidecarGateCalls++;
+            if (rec != null)
+            {
+                if (rec.RecordingFormatVersion == TrajectorySidecarBinary.V1FormatVersion)
+                    SidecarGateLayoutRow++;
+                else if (rec.RecordingFormatVersion == TrajectorySidecarV2.FormatVersion)
+                    SidecarGateLayoutColumn++;
+            }
+            bool current = EnsureRecordingFilesCurrentForSaveCore(rec, treeKind);
+            if (current)
+                SidecarGatePasses++;
+            return current;
+        }
+
+        private static bool EnsureRecordingFilesCurrentForSaveCore(Recording rec, string treeKind)
         {
             if (rec == null)
                 return false;
@@ -167,6 +250,9 @@ namespace Parsek
             if (RecordingSidecarStore.SkipSidecarCurrencyCheckForTesting)
                 return true;
 
+            // The stamped check reads no file contents when this recording's sidecars passed a
+            // deep check earlier and nothing the check depends on changed since
+            // (SidecarVerifiedStamps holds what that is).
             string currentReason;
             bool filesCurrent = RecordingSidecarStore.AreRecordingFilesCurrentForSave(rec, out currentReason);
             // A restore-attempt member shares its head with the committed copy, and the epoch
@@ -196,8 +282,10 @@ namespace Parsek
             // preserved epoch; the skip-when-current fast path would keep that epoch
             // forever, so this save rewrites with the epoch advanced (the .sfs written
             // after this call then carries the same N+1).
+            bool wroteFiles = false;
             if (rec.FilesDirty || rec.SidecarEpochAdvancePending || !filesCurrent)
             {
+                wroteFiles = true;
                 if (!RecordingStore.SuppressLogging && filesCurrent && !rec.FilesDirty)
                 {
                     ParsekLog.Info("Scenario",
@@ -243,6 +331,7 @@ namespace Parsek
                     ScenarioLog($"[Parsek Scenario] WARNING: File write failed for tree recording '{rec.VesselName}'");
                     return false;
                 }
+                SidecarGateRewrites++;
             }
 
             if (rec.FilesDirty || rec.SidecarLoadFailed)
@@ -254,6 +343,10 @@ namespace Parsek
                     $"reason={rec.SidecarLoadFailureReason ?? "<none>"}");
                 return false;
             }
+
+            // Nothing was written: the check above already certified these exact files.
+            if (!wroteFiles)
+                return true;
 
             if (!RecordingSidecarStore.AreRecordingFilesCurrentForSave(rec, out currentReason))
             {
@@ -404,6 +497,9 @@ namespace Parsek
             }
 
             ConfigNode treeNode = node.AddNode("RECORDING_TREE");
+            // A recording made in this session is judged by the current split rules once
+            // committed; stamped here too, so a save and load before the commit keeps that.
+            RecordingOptimizer.StampSplitRulesForSave(pendingTree, "pending tree save");
             pendingTree.Save(treeNode);
             // markerKey selects how the node round-trips on load: "isPending" (Finalized
             // pending tree -> TryRestorePendingTreeNode), "isActive" (Limbo resume tree ->
@@ -632,6 +728,36 @@ namespace Parsek
             var activeTree = flight.ActiveTreeForSerialization;
             if (activeTree == null) return;
 
+            // Never drop one (owner ruling 2026-11-18): a separation still in the crash
+            // coalescer's 0.5 s window is branched into the tree before it is written, so an
+            // F5 right after staging keeps the separated vessels (they were not saved at all).
+            try
+            {
+                flight.FlushPendingSplitsForSave();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Scenario",
+                    $"SaveActiveTreeIfAny: pending split flush failed ({ex.Message}) - a separation still " +
+                    "in the coalescing window is not in this save");
+            }
+
+            // The background recorder holds its loaded members' sections until an on-rails
+            // transition, a split or the commit; move them into their recordings so the save
+            // does not write those recordings with flat points only (todo
+            // BG-SECTIONS-NOT-SAVED-AT-ONSAVE). After the split flush above, which emits the
+            // background separation windows and their parent trims.
+            try
+            {
+                flight.CheckpointBackgroundSectionsForSave();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn("Scenario",
+                    $"SaveActiveTreeIfAny: background section checkpoint failed ({ex.Message}) - " +
+                    "background recordings are written with the sections they already hold");
+            }
+
             // Bug #266: the recorder may legitimately be null while activeTree is alive
             // — this is the "outsider" state, where the player switched (in-session or
             // via scene reload) to a vessel that has no recording context in the tree.
@@ -790,6 +916,7 @@ namespace Parsek
                 logTag: "SaveActiveTreeIfAny");
 
             ConfigNode treeNode = node.AddNode("RECORDING_TREE");
+            RecordingOptimizer.StampSplitRulesForSave(activeTree, "active tree save");
             activeTree.Save(treeNode);
             treeNode.AddValue("isActive", "True");
 
@@ -814,14 +941,58 @@ namespace Parsek
         /// Persists crew state, group hierarchy, game state events, baselines,
         /// milestones, and ledger data to the save node and external files.
         /// </summary>
+        /// <summary>
+        /// The recordings and auto folder names the FOLDERS writer needs beyond the committed and
+        /// pending recordings: the in-flight tree (FLIGHT only), the pending tree an active
+        /// restore parked, and the auto folders of every committed, pending and in-flight tree,
+        /// so each tree's folder ids resolve on the next load.
+        /// </summary>
+        internal static void CollectFolderSaveSources(out List<Recording> recordings, out List<string> folderNames)
+        {
+            recordings = new List<Recording>();
+            folderNames = new List<string>();
+            var trees = new List<RecordingTree>(RecordingStore.CommittedTrees);
+            if (PendingTreeSlot.PendingTree != null)
+                trees.Add(PendingTreeSlot.PendingTree);
+            if (PendingTreeSlot.SavedPendingTreeDuringActiveRestore != null)
+                trees.Add(PendingTreeSlot.SavedPendingTreeDuringActiveRestore);
+            if (HighLogic.LoadedScene == GameScenes.FLIGHT)
+            {
+                RecordingTree active = ReadActiveTreeForFolderSave();
+                if (active != null)
+                    trees.Add(active);
+            }
+            for (int i = 0; i < trees.Count; i++)
+            {
+                RecordingTree tree = trees[i];
+                if (tree == null)
+                    continue;
+                if (tree.Recordings != null)
+                    recordings.AddRange(tree.Recordings.Values);
+                if (!string.IsNullOrEmpty(tree.AutoGeneratedRootGroupName)) folderNames.Add(tree.AutoGeneratedRootGroupName);
+                if (!string.IsNullOrEmpty(tree.AutoGeneratedDebrisGroupName)) folderNames.Add(tree.AutoGeneratedDebrisGroupName);
+                if (!string.IsNullOrEmpty(tree.AutoGeneratedCrewGroupName)) folderNames.Add(tree.AutoGeneratedCrewGroupName);
+            }
+        }
+
+        // Kept out of CollectFolderSaveSources so a headless caller never JITs a ParsekFlight read.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static RecordingTree ReadActiveTreeForFolderSave()
+        {
+            return ParsekFlight.Instance?.ActiveTreeForSerialization;
+        }
+
         private static void PersistGameStateAndMilestones(ConfigNode node)
         {
             // Persist kerbal slots (new format) and crew replacements (backward compat)
             LedgerOrchestrator.Kerbals?.SaveSlots(node);
             CrewReservationManager.SaveCrewReplacements(node);
 
-            // Persist group hierarchy and hidden groups
-            GroupHierarchyStore.SaveInto(node);
+            // Persist the folders (ids, names, nesting, hidden flags, recording ids). The
+            // committed and pending recordings are the store's own; the in-flight tree's and
+            // every tree's auto folders come from here.
+            CollectFolderSaveSources(out List<Recording> folderRecordings, out List<string> folderNames);
+            GroupHierarchyStore.SaveInto(node, folderRecordings, folderNames);
 
             // Each game-state node is built once, written to its external file (kept as a
             // mirror for the offline tools) and carried in the save's GAME_STATE node, which a
@@ -833,14 +1004,22 @@ namespace Parsek
             node.AddValue("gameStateEventCount", GameStateStore.EventCount);
 
             var baselinesNode = new ConfigNode(BaselinesNodeName);
+            int baselinesWritten = 0, baselinesUnchanged = 0;
             foreach (var baseline in GameStateStore.Baselines)
             {
                 ConfigNode baselineNode = GameStateStore.BuildBaselineNode(baseline);
                 if (baselineNode == null)
                     continue;
-                GameStateStore.WriteBaselineNode(baseline, baselineNode);
+                if (GameStateStore.WriteBaselineNode(baseline, baselineNode, out bool baselineUnchanged))
+                {
+                    if (baselineUnchanged) baselinesUnchanged++;
+                    else baselinesWritten++;
+                }
                 baselinesNode.AddNode(baselineNode);
             }
+            if (baselinesWritten + baselinesUnchanged > 0)
+                ParsekLog.Verbose("Scenario",
+                    $"OnSave: baseline mirror files written={baselinesWritten} unchangedSkipped={baselinesUnchanged}");
 
             // Flush any uncaptured game state events into a milestone before saving.
             // Handles events that happened without a recording commit (e.g. tech

@@ -122,7 +122,7 @@ namespace Parsek
     /// background recorder state and Unity globals, so the same code
     /// path covers tests, headless fixtures, and live FLIGHT.
     /// </summary>
-    internal static class SwitchSegmentBuilder
+    internal static partial class SwitchSegmentBuilder
     {
         /// <summary>
         /// Pure decision for GS3-NUDGE-DROPS-UNFINISHED-FLIGHT: when a stock
@@ -158,9 +158,9 @@ namespace Parsek
         /// player just switched TO this vessel, so it is ALIVE at the switch UT
         /// by construction. A finalization cache can nonetheless carry a
         /// PREDICTED <see cref="TerminalState.Destroyed"/> — the ballistic
-        /// extrapolator writes one for a tail it expects to end in impact — and
-        /// <c>BackgroundRecorder.ScopeFinalizationCacheToBackgroundEnd</c>
-        /// clamps that terminal back to the end UT, so the applier's
+        /// extrapolator writes one for a tail it expects to end in impact — whose
+        /// terminal UT is at or after the switch UT (the switch-close apply also
+        /// pulls a future one back to the switch UT), so the applier's
         /// <c>RejectedTerminalBeforeLastSample</c> guard does not fire. Applying
         /// it would seal a living vessel as destroyed: playback would fire a
         /// false explosion at the switch UT, and if the continuation segment is
@@ -220,11 +220,15 @@ namespace Parsek
         /// The resolver returns whatever status the remaining matches produce,
         /// typically <see cref="SwitchContinuationParentStatus.NoMatchUseStandalone"/>
         /// when no other candidate exists.</para>
+        /// <para><paramref name="excludedRecordingIds"/> are never matched or walked
+        /// (the cold-load relink passes the segment it is placing and everything after
+        /// it, so the segment cannot be its own parent).</para>
         /// </summary>
         internal static SwitchContinuationParentResolution ResolveSwitchContinuationParent(
             RecordingTree tree,
             uint focusedVesselPersistentId,
-            string focusedVesselRecordingIdHint = null)
+            string focusedVesselRecordingIdHint = null,
+            ICollection<string> excludedRecordingIds = null)
         {
             var result = new SwitchContinuationParentResolution
             {
@@ -248,6 +252,8 @@ namespace Parsek
             {
                 Recording rec = kvp.Value;
                 if (rec == null) continue;
+                if (excludedRecordingIds != null && excludedRecordingIds.Contains(rec.RecordingId))
+                    continue;
                 if (focusedVesselPersistentId != 0
                     && rec.VesselPersistentId != focusedVesselPersistentId)
                 {
@@ -274,8 +280,11 @@ namespace Parsek
             var leaves = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording m in matches)
             {
-                WalkToTerminalLeaves(tree, m, focusedVesselPersistentId, leaves,
-                    new HashSet<string>(StringComparer.Ordinal));
+                var visited = new HashSet<string>(StringComparer.Ordinal);
+                if (excludedRecordingIds != null)
+                    foreach (string id in excludedRecordingIds)
+                        if (id != null) visited.Add(id);
+                WalkToTerminalLeaves(tree, m, focusedVesselPersistentId, leaves, visited);
             }
 
             foreach (string leafId in leaves)
@@ -349,6 +358,42 @@ namespace Parsek
                 return;
             if (!visited.Add(rec.RecordingId))
                 return;
+
+            // A chain piece the optimizer cut off (env / burn split) is not the vessel's
+            // end: the next piece on its chain is. Pieces are linked by ChainId /
+            // ChainIndex, not by a branch point, so without this step every piece but the
+            // first reads as a separate terminal leaf and a Fly / Switch-To onto a vessel
+            // whose flight was cut always resolves ambiguous.
+            if (RecordingTree.HasNextChainSegment(rec, tree.Recordings))
+            {
+                int nextIdx = RecordingChainQueries.NextChainIndexAfter(rec, tree.Recordings);
+                foreach (Recording next in tree.Recordings.Values)
+                {
+                    if (next == null || next.IsDebris
+                        || !string.Equals(next.ChainId, rec.ChainId, StringComparison.Ordinal)
+                        || next.ChainBranch != rec.ChainBranch
+                        || next.ChainIndex != nextIdx)
+                    {
+                        continue;
+                    }
+                    if (focusedVesselPersistentId != 0
+                        && next.VesselPersistentId != focusedVesselPersistentId)
+                    {
+                        continue;
+                    }
+                    ParsekLog.Verbose("SwitchSegmentResolver",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "chain-continues treeId={0} recordingId={1} next={2} chainIndex={3}->{4}",
+                            tree.Id ?? "<null>",
+                            rec.RecordingId,
+                            next.RecordingId,
+                            rec.ChainIndex,
+                            next.ChainIndex));
+                    WalkToTerminalLeaves(tree, next, focusedVesselPersistentId, leaves, visited);
+                }
+                if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                    return;
+            }
 
             // Terminal: PID must still match.
             if (string.IsNullOrEmpty(rec.ChildBranchPointId))
@@ -566,7 +611,9 @@ namespace Parsek
                 // do not touch CreatingSessionId — that field is owned by Re-Fly.
                 SwitchSegmentSessionId = sessionId.ToString("D", CultureInfo.InvariantCulture),
             };
+            newRec.RecordedVesselName = newRec.VesselName;
             newRec.Points.Add(boundary);
+            InheritDebrisIdentityFromParent(tree, parentRec, newRec, switchUT);
 
             // Step 7: attach under the parent terminal leaf via a fresh
             // VesselSwitchContinuation branch point (or skip when standalone).
@@ -616,6 +663,51 @@ namespace Parsek
                     switchUT.ToString("R", CultureInfo.InvariantCulture)));
 
             return result;
+        }
+
+        /// <summary>
+        /// Owner ruling Q13 (2026-11-18): switching to a falling debris piece changes nothing,
+        /// so a continuation segment of a debris recording whose time limit still runs at
+        /// <paramref name="switchUT"/> stays debris: it keeps <c>IsDebris</c> and
+        /// <c>ParentAnchorRecordingId</c> and its <c>Generation</c>, and its time limit (read through the
+        /// <see cref="BranchPointType.VesselSwitchContinuation"/> point by
+        /// <see cref="BackgroundRecorder.TryResolveDebrisExpiryUT"/>) is still 60 s from the separation, which the active
+        /// recorder honours. A debris parent past its lifetime (a piece of an older flight)
+        /// continues as a plain segment, as before.
+        /// </summary>
+        internal static void InheritDebrisIdentityFromParent(
+            RecordingTree tree, Recording parentRec, Recording newRec, double switchUT)
+        {
+            if (parentRec == null || newRec == null || !parentRec.IsDebris)
+                return;
+
+            double expiryUT;
+            string separationBpId, reason;
+            bool resolved = BackgroundRecorder.TryResolveDebrisExpiryUT(
+                parentRec, tree, out expiryUT, out separationBpId, out reason);
+            if (!resolved || switchUT >= expiryUT)
+            {
+                ParsekLog.Info("SwitchSegment",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "debris parent past its lifetime, continuation records as a plain segment: " +
+                        "parentRecId={0} segmentRecId={1} reason={2} expiry={3:F1} switchUT={4:F1}",
+                        parentRec.RecordingId, newRec.RecordingId,
+                        resolved ? "lifetime-over" : reason, expiryUT, switchUT));
+                return;
+            }
+
+            newRec.IsDebris = true;
+            newRec.ParentAnchorRecordingId = parentRec.ParentAnchorRecordingId;
+            // Same piece, same generation: a breakup inside its limit stays capped like the
+            // background debris it continues (BackgroundRecorder.ShouldSkipForCascadeCap).
+            newRec.Generation = parentRec.Generation;
+            ParsekLog.Info("SwitchSegment",
+                string.Format(CultureInfo.InvariantCulture,
+                    "continuation keeps debris identity: parentRecId={0} segmentRecId={1} " +
+                    "parentAnchorRecId={2} separationBp={3} expiry={4:F1} switchUT={5:F1}",
+                    parentRec.RecordingId, newRec.RecordingId,
+                    parentRec.ParentAnchorRecordingId ?? "(none)", separationBpId,
+                    expiryUT, switchUT));
         }
 
         /// <summary>

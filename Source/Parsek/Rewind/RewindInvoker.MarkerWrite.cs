@@ -620,11 +620,16 @@ namespace Parsek
                 ParentBranchPointId = originChild?.ParentBranchPointId ?? rp.BranchPointId,
                 TreeId = originChild?.TreeId,
                 VesselPersistentId = stripResult.SelectedPid,
-                VesselName = stripResult.SelectedVessel != null
-                    ? stripResult.SelectedVessel.vesselName
-                    : (originChild?.VesselName ?? "Re-Fly"),
                 PlaybackEnabled = false,
             };
+            // The live vessel's name is captured as recorded; without one the provisional
+            // continues the origin leg and takes both its display and its recorded name.
+            if (stripResult.SelectedVessel != null)
+                rec.SetRecordedVesselName(stripResult.SelectedVessel.vesselName);
+            else if (originChild?.VesselName != null)
+                rec.CopyVesselNamesFrom(originChild);
+            else
+                rec.SetRecordedVesselName("Re-Fly");
             return rec;
         }
 

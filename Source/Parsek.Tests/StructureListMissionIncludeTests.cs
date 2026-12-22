@@ -60,15 +60,15 @@ namespace Parsek.Tests
             return null;
         }
 
-        // catches P10: a clone that excludes a vessel drew the same Log as its original.
-        // The clone's own include toggle is the Missions vessel-row toggle, applied to the
-        // clone; the probe's End row is the one row only that vessel owns.
+        // catches P10: a mission that excludes a vessel drew the same Log as an untrimmed
+        // mission over the same tree. The include toggle is the Missions vessel-row toggle;
+        // the probe's End row is the one row only that vessel owns.
         [Fact]
-        public void Clone_ExcludingAVessel_ShowsFewerRows_OriginalUnchanged()
+        public void ExcludingAVessel_ShowsFewerRows_UntrimmedMissionUnchanged()
         {
             RecordingTree tree = LoadDockingTree();
             var original = new Mission("orig", DockingTreeId, "Kerbal X #2");
-            Mission clone = original.Clone("copy");
+            var clone = new Mission("trimmed", DockingTreeId, "Kerbal X #2 trimmed");
             MissionVesselRow probe = FindRow(tree, ProbeHeadId);
             Assert.NotNull(probe);
             Assert.True(MissionVesselRowBuilder.ApplyVesselInclusion(probe, false, clone.ExcludedIntervalKeys) > 0);
@@ -78,9 +78,9 @@ namespace Parsek.Tests
             List<StructureStep> originalLog = Log(tree, original);
             List<StructureStep> cloneLog = Log(tree, clone);
 
-            Assert.Equal(11, originalLog.Count);
+            Assert.Equal(11, StructureListBdockFixtureTests.Structural(originalLog).Count);
             Assert.Empty(original.ExcludedIntervalKeys);
-            Assert.Equal(10, cloneLog.Count);
+            Assert.Equal(10, StructureListBdockFixtureTests.Structural(cloneLog).Count);
             Assert.Contains(originalLog, s => s.Kind == StructureStepKind.Terminal
                 && s.RecordingId.StartsWith(ProbeHeadId, StringComparison.Ordinal));
             Assert.DoesNotContain(cloneLog, s => s.RecordingId != null
@@ -106,6 +106,8 @@ namespace Parsek.Tests
 
             Assert.DoesNotContain(log, s => s.Kind == StructureStepKind.Launch);
             Assert.DoesNotContain(log, s => s.Label.StartsWith("Staged", StringComparison.Ordinal));
+            // The launch's own part actions (engines lit on the pad) went with it.
+            Assert.DoesNotContain(log, s => s.Kind == StructureStepKind.PartAction && s.UT < 690);
             // The probe separation closes the excluded interval and opens the kept one.
             Assert.Contains(log, s => s.Label == "Decoupled (Kerbal X Probe)");
             Assert.Contains(log, s => s.Kind == StructureStepKind.Dock);
@@ -119,7 +121,8 @@ namespace Parsek.Tests
             RecordingTree tree = LoadDockingTree();
             var mission = new Mission("m", DockingTreeId, "m");
             mission.ExcludedIntervalKeys.Add("not-an-interval");
-            Assert.Equal(11, Log(tree, mission).Count);
+            Assert.Equal(Log(tree, null).Count, Log(tree, mission).Count);
+            Assert.Equal(11, StructureListBdockFixtureTests.Structural(Log(tree, mission)).Count);
         }
 
         [Fact]

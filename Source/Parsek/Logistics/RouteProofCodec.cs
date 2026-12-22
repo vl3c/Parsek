@@ -245,6 +245,8 @@ namespace Parsek
                 node.AddValue("openedAtRecordingStart", window.OpenedAtRecordingStart.ToString());
             if (window.ClosedAtRecordingStop)
                 node.AddValue("closedAtRecordingStop", window.ClosedAtRecordingStop.ToString());
+            if (window.FreeInputsCheat)
+                node.AddValue("freeInputsCheat", window.FreeInputsCheat.ToString());
 
             SerializeResourceManifest(node, "START_TRANSPORT_RESOURCES", window.StartTransportResources);
             SerializeResourceManifest(node, "END_TRANSPORT_RESOURCES", window.EndTransportResources);
@@ -285,6 +287,20 @@ namespace Parsek
                     ratesNode.AddValue(names[i], window.PlausibleRates[names[i]].ToString("R", ic));
                 }
             }
+
+            // Converted-input names: the node's presence means "known" (even with no
+            // values - no converter makes a routable output); absent reads back null.
+            if (window.ConverterInputs != null)
+            {
+                ConfigNode inputsNode = node.AddNode("CONVERTER_INPUTS");
+                var inputNames = new List<string>(window.ConverterInputs);
+                inputNames.Sort(StringComparer.Ordinal);
+                for (int i = 0; i < inputNames.Count; i++)
+                {
+                    if (!string.IsNullOrEmpty(inputNames[i]))
+                        inputsNode.AddValue("resource", inputNames[i]);
+                }
+            }
         }
 
         private static RouteHarvestWindow DeserializeHarvestWindow(ConfigNode node)
@@ -313,6 +329,10 @@ namespace Parsek
             string closedAtStopStr = node.GetValue("closedAtRecordingStop");
             if (closedAtStopStr != null && bool.TryParse(closedAtStopStr, out bool closedAtStop))
                 window.ClosedAtRecordingStop = closedAtStop;
+
+            string freeInputsCheatStr = node.GetValue("freeInputsCheat");
+            if (freeInputsCheatStr != null && bool.TryParse(freeInputsCheatStr, out bool freeInputsCheat))
+                window.FreeInputsCheat = freeInputsCheat;
 
             window.StartTransportResources = DeserializeResourceManifest(node, "START_TRANSPORT_RESOURCES");
             window.EndTransportResources = DeserializeResourceManifest(node, "END_TRANSPORT_RESOURCES");
@@ -352,6 +372,18 @@ namespace Parsek
                     if (double.TryParse(v.value, inv, ic, out double rate)
                         && !double.IsNaN(rate) && rate >= 0.0)
                         window.PlausibleRates[v.name] = rate;
+                }
+            }
+
+            ConfigNode inputsRead = node.GetNode("CONVERTER_INPUTS");
+            if (inputsRead != null)
+            {
+                window.ConverterInputs = new List<string>();
+                string[] inputValues = inputsRead.GetValues("resource");
+                for (int i = 0; inputValues != null && i < inputValues.Length; i++)
+                {
+                    if (!string.IsNullOrEmpty(inputValues[i]) && !window.ConverterInputs.Contains(inputValues[i]))
+                        window.ConverterInputs.Add(inputValues[i]);
                 }
             }
 

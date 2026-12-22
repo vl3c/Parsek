@@ -24,8 +24,18 @@ namespace Parsek
     /// Second-tier: reads Effective flags set by first-tier modules (Milestones, Contracts).
     /// Pure computation — no KSP state access.
     /// </summary>
-    internal class FundsModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule
+    internal class FundsModule : IResourceModule, ICashflowProjectionModule, IStockPoolModule, IReservedFloorModule,
+        ISpendableCurveModule
     {
+        /// <summary>What is spendable at every UT after the last visible walk
+        /// (<see cref="Parsek.SpendableCurve"/>); the Timeline's columns read it.</summary>
+        public SpendableCurve SpendableCurve { get; private set; }
+
+        public void SetSpendableCurve(SpendableCurve curve)
+        {
+            SpendableCurve = curve;
+        }
+
         private const string Tag = "Funds";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
@@ -198,8 +208,10 @@ namespace Parsek
             // Rule 4 (committed-value rule plan section 2.3): a loss with a committed cost
             // captured ahead of it stops at the reserved floor and the rest is a debt; with
             // none, stock's 0 clamp (phase 2). A cost row and an adjustment row are applied
-            // in full either way.
-            bool exempt = IsFundsCostRow(action.Type) || action.Type == GameActionType.StockPoolAdjustment;
+            // in full either way. A cheat's loss never stops at a reserved floor: it is not held
+            // for (owner ruling Q3 2026-12-11, as reputation's) and only stock's 0 clamp stops it.
+            bool exempt = IsFundsCostRow(action) || action.Type == GameActionType.StockPoolAdjustment
+                || IsLiveOnlyFundsLoss(action);
             double floor = 0.0;
             bool floored = !exempt && floorState.TryGetLossFloor(action, out floor);
             if (!floored)
@@ -262,8 +274,8 @@ namespace Parsek
         {
             if (!TryGetRowDelta(action, out delta))
                 delta = 0.0;
-            isCost = action != null && IsFundsCostRow(action.Type) && delta < 0.0;
-            floorLimited = false;
+            isCost = IsFundsCostRow(action) && delta < 0.0;
+            floorLimited = IsLiveOnlyFundsLoss(action);
         }
 
         /// <inheritdoc />
@@ -383,6 +395,24 @@ namespace Parsek
         /// A cost row: a purchase or strategy setup the player chose (committed-value rule
         /// plan section 2.3). Never forgiven at 0: a purchase is paid in full or refused.
         /// </summary>
+        internal static bool IsFundsCostRow(GameAction action)
+        {
+            return action != null && IsFundsCostRow(action.Type) && !IsLiveOnlyFundsLoss(action);
+        }
+
+        /// <summary>
+        /// A cheat's funds loss (<see cref="FundsSpendingSource.LiveOnly"/>, a minus button or a
+        /// console Set): no purchase and no cost row. Owner ruling Q3 2026-12-11: re-applied
+        /// after a rewind it stops at 0 (stock's 0 clamp) and nothing is held back for it in
+        /// advance (floor-limited, as reputation's live-only loss).
+        /// </summary>
+        internal static bool IsLiveOnlyFundsLoss(GameAction action)
+        {
+            return action != null && action.Type == GameActionType.FundsSpending
+                && action.FundsSpendingSource == FundsSpendingSource.LiveOnly;
+        }
+
+        /// <summary>The cost-row types; a row is judged by <see cref="IsFundsCostRow(GameAction)"/>.</summary>
         internal static bool IsFundsCostRow(GameActionType type)
         {
             switch (type)
@@ -410,7 +440,7 @@ namespace Parsek
         {
             double forgiven = StockCurrencyClamp.ForgivenBelowZero(
                 before, runningBalance,
-                IsFundsCostRow(action.Type) || action.Type == GameActionType.StockPoolAdjustment,
+                IsFundsCostRow(action) || action.Type == GameActionType.StockPoolAdjustment,
                 allowNegativeCurrency);
             if (forgiven <= 0.0)
                 return;
@@ -533,17 +563,28 @@ namespace Parsek
             }
 
             // A strategy conversion leg earns its cause's share (design 3.15 step 7); every
-            // other row carries 1.
-            double amount = (double)action.FundsAwarded * action.ConversionShare;
+            // other row carries 1. Mission and mod income another timeline already earned is
+            // not credited again (LiveOnlyIncome.DecideAbsorb; 0 on every other row).
+            double amount = CreditedFundsEarning(action);
             runningBalance += amount;
             totalEarnings += amount;
 
+            if (!ParsekLog.WritesVerbose)
+                return;
             ParsekLog.Verbose(Tag,
                 $"FundsEarning: +{amount.ToString("R", IC)}, " +
                 $"source={action.FundsSource}, " +
                 $"runningBalance={runningBalance.ToString("R", IC)}, " +
                 $"totalEarnings={totalEarnings.ToString("R", IC)}, " +
                 $"recordingId={action.RecordingId ?? "(none)"}");
+        }
+
+        /// <summary>Pure: the funds a FundsEarning row credits: its captured amount less the
+        /// part counted once (<see cref="GameAction.LiveOnlyAbsorbed"/>), times its conversion
+        /// share.</summary>
+        internal static double CreditedFundsEarning(GameAction action)
+        {
+            return ((double)action.FundsAwarded - (double)action.LiveOnlyAbsorbed) * action.ConversionShare;
         }
 
         /// <summary>
@@ -555,6 +596,22 @@ namespace Parsek
         {
             // A strategy conversion leg is charged its cause's share (design 3.15 step 7).
             double cost = (double)action.FundsSpent * action.ConversionShare;
+
+            // A live-only loss (a cheat, owner ruling 2026-12-07) is no purchase: it removes what
+            // stock removed, so it is always affordable. Below 0 it is stopped by stock's 0 clamp
+            // in ProcessAction (owner ruling Q3 2026-12-11), which also absorbs a Set to 0 whose
+            // float magnitude rounds above the walk's double balance.
+            if (action.IsLiveOnlyIncome)
+            {
+                runningBalance -= cost;
+                action.Affordable = true;
+                ParsekLog.Verbose(Tag,
+                    $"Live-only funds loss: -{cost.ToString("R", IC)}, " +
+                    $"reason={action.IncomeReason}, ut={action.UT.ToString("R", IC)}, " +
+                    $"runningBalance={runningBalance.ToString("R", IC)}");
+                return;
+            }
+
             if (SkipOwnedPurchase(action, cost))
                 return;
             bool affordable = runningBalance >= cost;
@@ -564,7 +621,7 @@ namespace Parsek
 
             if (affordable)
             {
-                if (cost == 0.0)
+                if (cost == 0.0 || !ParsekLog.WritesVerbose)
                     return;
 
                 ParsekLog.Verbose(Tag,
@@ -889,13 +946,25 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Processes StrategyActivate: deducts SetupCost from running balance.
+        /// Processes StrategyActivate: deducts SetupCost from running balance. An activation
+        /// that repeats one an uninstall gap takeover kept (owner ruling 9, marked not counted
+        /// by <see cref="StrategiesModule.MarkTakeoverRepeats"/>) charges nothing.
         /// </summary>
         private void ProcessStrategySetupCost(GameAction action)
         {
             double cost = (double)action.SetupCost;
             if (cost <= 0.0)
                 return;
+            if (!action.Effective)
+            {
+                action.Affordable = true;
+                UncountPrePassSpending(cost);
+                ParsekLog.Verbose(Tag,
+                    $"StrategyActivate not charged: strategyId={action.StrategyId ?? "(none)"} " +
+                    $"ut={action.UT.ToString("R", IC)} cost={cost.ToString("R", IC)} " +
+                    $"({action.NotCountedReason}), runningBalance={runningBalance.ToString("R", IC)}");
+                return;
+            }
 
             bool affordable = runningBalance >= cost;
             action.Affordable = affordable;
@@ -985,8 +1054,18 @@ namespace Parsek
                 + floorState.Debt;
         }
 
+        /// <summary>
+        /// The delta a future row moves the projected balance by. A cheat's loss is not held
+        /// for in advance (owner ruling Q3 2026-12-11): it is applied when the clock reaches it
+        /// and stopped at 0, so it lowers no availability before then.
+        /// </summary>
         public bool TryGetProjectionDelta(GameAction action, out double delta)
         {
+            if (IsLiveOnlyFundsLoss(action))
+            {
+                delta = 0.0;
+                return false;
+            }
             return TryGetRowDelta(action, out delta);
         }
 
@@ -1033,7 +1112,7 @@ namespace Parsek
             {
                 case GameActionType.FundsEarning:
                     if (!action.Effective) return false;
-                    delta = (double)action.FundsAwarded * action.ConversionShare;
+                    delta = CreditedFundsEarning(action);
                     return true;
                 case GameActionType.MilestoneAchievement:
                     if (!action.Effective) return false;
@@ -1070,6 +1149,8 @@ namespace Parsek
                     delta = -(double)action.HireCost;
                     return true;
                 case GameActionType.StrategyActivate:
+                    // A repeat of an activation an uninstall gap takeover kept charges nothing.
+                    if (!action.Effective) return false;
                     delta = -(double)action.SetupCost;
                     return true;
                 case GameActionType.StockPoolAdjustment:

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using HarmonyLib;
 
 namespace Parsek.Patches
@@ -28,6 +29,15 @@ namespace Parsek.Patches
     /// <see cref="FreeUnlockCaptured"/>, which the subscribed <see cref="GameStateRecorder"/>
     /// files as a TechResearched event with cost 0. Parsek itself never calls this method
     /// (its tech patching writes through <c>SetTechState</c>).
+    /// <para>The method always writes a NEW proto node, also over a node that was already
+    /// Available, and with entry purchase required (BypassEntryPurchaseAfterResearch off,
+    /// Funding present) that node's <c>partsPurchased</c> is empty, so Max tech
+    /// (<c>CheatTechnology</c> runs it over every tree node) drops every part the career had
+    /// bought. The tech and part patches are add-only and re-add only parts with a ledger
+    /// purchase row, so a part bought before Parsek's ledger began would stay unbought for
+    /// good (todo CHEAT-MAX-TECH-PRELEDGER-PARTS). The prefix therefore keeps an Available
+    /// node's purchased parts and the postfix puts back any the new node lacks
+    /// (<see cref="RestorePurchasedParts"/>): nothing earned is lost.</para>
     /// </summary>
     [HarmonyPatch(typeof(ResearchAndDevelopment), nameof(ResearchAndDevelopment.UnlockProtoTechNode))]
     internal static class FreeTechUnlockCapturePatch
@@ -48,6 +58,8 @@ namespace Parsek.Patches
             internal bool Armed;
             internal bool WasAvailable;
             internal string TechId;
+            /// <summary>The parts an Available node had bought before the call (null for none).</summary>
+            internal List<AvailablePart> PurchasedBefore;
         }
 
         static void Prefix(ResearchAndDevelopment __instance, ProtoTechNode node, out PrefixState __state)
@@ -59,12 +71,7 @@ namespace Parsek.Patches
             {
                 string techId = node.techID;
                 ProtoTechNode current = string.IsNullOrEmpty(techId) ? null : __instance.GetTechState(techId);
-                __state = new PrefixState
-                {
-                    Armed = true,
-                    TechId = techId,
-                    WasAvailable = current != null && current.state == RDTech.State.Available
-                };
+                __state = BuildPrefixState(techId, current);
             }
             catch (Exception ex)
             {
@@ -80,6 +87,13 @@ namespace Parsek.Patches
             try
             {
                 ProtoTechNode after = string.IsNullOrEmpty(__state.TechId) ? null : __instance.GetTechState(__state.TechId);
+                List<string> restored = RestorePurchasedParts(__state, after);
+                if (restored.Count > 0)
+                    ParsekLog.Info(Tag,
+                        $"Purchased parts kept across a free unlock of an Available node: tech='{__state.TechId}' " +
+                        $"restored={restored.Count.ToString(CultureInfo.InvariantCulture)} " +
+                        $"before={__state.PurchasedBefore.Count.ToString(CultureInfo.InvariantCulture)} " +
+                        $"parts=[{string.Join(",", restored.ToArray())}] (stock wrote a new node without them)");
                 bool nowAvailable = after != null && after.state == RDTech.State.Available;
                 string skip = DecideCapture(__state.TechId, __state.WasAvailable, nowAvailable,
                     GameStateRecorder.IsReplayingActions);
@@ -102,6 +116,52 @@ namespace Parsek.Patches
                 ParsekLog.Warn(Tag,
                     $"Postfix failed for tech '{__state.TechId ?? "(null)"}' ({ex.GetType().Name}: {ex.Message}) - not captured");
             }
+        }
+
+        /// <summary>
+        /// Pure: the prefix state for <paramref name="current"/>, the node as it is before the
+        /// call. An Available node's purchased parts are copied (the call replaces the node).
+        /// </summary>
+        internal static PrefixState BuildPrefixState(string techId, ProtoTechNode current)
+        {
+            bool wasAvailable = current != null && current.state == RDTech.State.Available;
+            List<AvailablePart> before = null;
+            if (wasAvailable && current.partsPurchased != null && current.partsPurchased.Count > 0)
+                before = new List<AvailablePart>(current.partsPurchased);
+            return new PrefixState
+            {
+                Armed = true,
+                TechId = techId,
+                WasAvailable = wasAvailable,
+                PurchasedBefore = before
+            };
+        }
+
+        /// <summary>
+        /// Puts back into <paramref name="after"/> (the node the call left, still Available)
+        /// every part the node had bought before the call and no longer lists, deduplicated by
+        /// reference and part name as the tech patch does. Returns the names put back (empty
+        /// when nothing was lost). Mutates the live proto node in place; touches no singleton.
+        /// </summary>
+        internal static List<string> RestorePurchasedParts(PrefixState state, ProtoTechNode after)
+        {
+            var restored = new List<string>();
+            if (!state.Armed || !state.WasAvailable || state.PurchasedBefore == null
+                || state.PurchasedBefore.Count == 0)
+                return restored;
+            if (after == null || after.state != RDTech.State.Available)
+                return restored;
+            if (after.partsPurchased == null)
+                after.partsPurchased = new List<AvailablePart>();
+            for (int i = 0; i < state.PurchasedBefore.Count; i++)
+            {
+                AvailablePart part = state.PurchasedBefore[i];
+                if (part == null || KspStatePatcher.ContainsPurchasedPart(after.partsPurchased, part))
+                    continue;
+                after.partsPurchased.Add(part);
+                restored.Add(part.name ?? "");
+            }
+            return restored;
         }
 
         /// <summary>

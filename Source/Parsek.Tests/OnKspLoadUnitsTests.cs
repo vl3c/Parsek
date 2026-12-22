@@ -104,5 +104,32 @@ namespace Parsek.Tests
                 "useCurrentUtCutoff=False maxUT=500.5 featureSupportsCutoff=True currentUtReady=True " +
                 "hasFutureActions=False", StringComparison.Ordinal));
         }
+
+        // REPUTATION-UNCUT-WALK-WRITES-FUTURE: the boot load cuts at the save's own clock.
+        [Fact]
+        public void DecideSavedClock_BootLoadWithRowsAheadOfTheSave_CutsAtTheSaveClock()
+        {
+            AddRowAt(100.0);
+            AddRowAt(800.0);
+
+            Assert.True(LedgerOrchestrator.DecideOnKspLoadSavedClockCutoff(true, false, 500.5));
+            Assert.Contains(logLines, l => l.Contains("[INFO][LedgerOrchestrator]") && l.EndsWith(
+                "OnKspLoad: load clock not ready, saved-clock walk decision: useSavedClockCutoff=True " +
+                "loadedSaveUT=500.5 saveClockReady=True hasFutureActionsAfterSaveUT=True",
+                StringComparison.Ordinal));
+        }
+
+        [Theory]
+        [InlineData(false, false, 500.5, 800.0)]       // a scene without the cutoff
+        [InlineData(true, true, 500.5, 800.0)]         // a ready load clock: the other decision owns it
+        [InlineData(true, false, double.NaN, 800.0)]   // no save clock
+        [InlineData(true, false, 0.0, 800.0)]          // a new career's save clock
+        [InlineData(true, false, 500.5, 100.0)]        // nothing ahead of the save
+        public void DecideSavedClock_AnyInputMissing_KeepsTheFullWalk(
+            bool feature, bool loadClockReady, double saveUT, double rowUT)
+        {
+            AddRowAt(rowUT);
+            Assert.False(LedgerOrchestrator.DecideOnKspLoadSavedClockCutoff(feature, loadClockReady, saveUT));
+        }
     }
 }

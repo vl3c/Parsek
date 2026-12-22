@@ -26,6 +26,28 @@ namespace Parsek
             InvalidateTailLiftPlanCache();
         }
 
+        internal static bool IsFiniteRecordedGroundClearance(double clearance)
+        {
+            return !double.IsNaN(clearance) && !double.IsInfinity(clearance);
+        }
+
+        /// <summary>
+        /// The recorded ground clearance at fraction <paramref name="t"/> between two
+        /// samples, when both carry one (surface samples); false otherwise, so a
+        /// bracket that leaves or reaches the ground keeps the ordinary terrain floor.
+        /// </summary>
+        internal static bool TryInterpolateRecordedGroundClearance(
+            double before, double after, float t, out double clearance)
+        {
+            if (!IsFiniteRecordedGroundClearance(before) || !IsFiniteRecordedGroundClearance(after))
+            {
+                clearance = double.NaN;
+                return false;
+            }
+            clearance = before + (after - before) * t;
+            return true;
+        }
+
         internal static double ResolveEffectiveAltitudeWithTailLift(
             CelestialBody body, double latitude, double longitude,
             double recordedAltitude, double recordedGroundClearance,

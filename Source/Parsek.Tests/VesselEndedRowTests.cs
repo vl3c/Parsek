@@ -68,10 +68,10 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------
 
         [Fact]
-        public void TypeId_IsTheNextAfterKerbalDismissal()
+        public void TypeId_IsTheNextAfterMilestoneRecordReached()
         {
-            Assert.Equal(42, (int)GameActionType.VesselEnded);
-            Assert.Equal((int)GameActionType.KerbalDismissal + 1, (int)GameActionType.VesselEnded);
+            Assert.Equal(45, (int)GameActionType.VesselEnded);
+            Assert.Equal((int)GameActionType.MilestoneRecordReached + 1, (int)GameActionType.VesselEnded);
             Assert.Equal(1, (int)VesselEndCause.Destroyed);
             Assert.Equal(2, (int)VesselEndCause.Deleted);
             Assert.False(LedgerLoadMigration.IsReservedRouteActionType(GameActionType.VesselEnded));
@@ -87,7 +87,7 @@ namespace Parsek.Tests
             row.SerializeInto(parent);
             ConfigNode node = parent.GetNode("GAME_ACTION");
 
-            Assert.Equal("42", node.GetValue("type"));
+            Assert.Equal("45", node.GetValue("type"));
             Assert.Equal("rec-owner", node.GetValue("recordingId"));
             Assert.Equal(VesselName, node.GetValue("vesselName"));
             Assert.Equal(((int)cause).ToString(), node.GetValue("endCause"));
@@ -110,7 +110,7 @@ namespace Parsek.Tests
         {
             var node = new ConfigNode("GAME_ACTION");
             node.AddValue("ut", "5");
-            node.AddValue("type", "42");
+            node.AddValue("type", "45");
             node.AddValue("vesselName", VesselName);
             node.AddValue("endCause", "9");
 

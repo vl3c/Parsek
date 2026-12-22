@@ -300,9 +300,10 @@ namespace Parsek.Logistics
         /// <summary>
         /// True when the loop index space of <paramref name="live"/> is the one
         /// <paramref name="saved"/>'s cursors were counted in: same backing mission, cadence,
-        /// dispatch interval, transit span, recorded dock UT, window basis and per-stop dock UTs.
-        /// A cadence change rebases the cursors (<c>RouteCadence</c>), so a saved index taken
-        /// before it would stall or jump the live clock.
+        /// dispatch interval, transit span, recorded dock UT, window basis, loop start (kind,
+        /// start window, origin undock UT), loop end window and per-stop dock UTs. A cadence change rebases the
+        /// cursors (<c>RouteCadence</c>) and a trim moves the span start, so a saved index taken
+        /// before either would stall or jump the live clock.
         /// </summary>
         internal static bool ClockDefinitionMatches(Route live, Route saved)
         {
@@ -314,7 +315,12 @@ namespace Parsek.Logistics
                 || live.DispatchInterval != saved.DispatchInterval
                 || live.TransitDuration != saved.TransitDuration
                 || live.RecordedDockUT != saved.RecordedDockUT
-                || live.ReaimWindowBasisEngaged != saved.ReaimWindowBasisEngaged)
+                || live.ReaimWindowBasisEngaged != saved.ReaimWindowBasisEngaged
+                || live.RecordedOriginUndockUT != saved.RecordedOriginUndockUT
+                || live.SpanStartFloorUT != saved.SpanStartFloorUT
+                || live.StartKind != saved.StartKind
+                || !string.Equals(live.StartWindowId, saved.StartWindowId, StringComparison.Ordinal)
+                || !string.Equals(live.EndWindowId, saved.EndWindowId, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -346,8 +352,9 @@ namespace Parsek.Logistics
         /// (<see cref="RestoreCycleCountersFromSave"/>), when
         /// <see cref="ClockDefinitionMatches"/>; <see cref="Route.LastConsumedPartnerCycle"/> when
         /// the route is linked to the same partner. The other inputs of the loop span (excluded
-        /// interval keys, origin undock UT, source refs, creation members) are set at creation and
-        /// never change, so the live copy already equals the save's.
+        /// interval keys, source refs, creation members) change only with the loop start, which
+        /// <see cref="ClockDefinitionMatches"/> compares, so when it matches the live copy already
+        /// equals the save's.
         /// Restores nothing when the save is newer than the cutoff (its position is not the
         /// position at the cutoff) or unknown. A route missing from the save keeps the reset.
         /// Pure over the Route instances handed in (<paramref name="logTag"/> only tags its log
@@ -425,6 +432,14 @@ namespace Parsek.Logistics
 
                 kept.LastObservedLoopCycleIndex = saved.LastObservedLoopCycleIndex;
                 kept.WindowAnchorCycleIndex = saved.WindowAnchorCycleIndex;
+                // The save's warp catch-up seed request goes with the save's cursors.
+                kept.CursorSeedPending = saved.CursorSeedPending;
+                // The clock the save's cursors count travels with them (W1 landings PR M), so the
+                // next tick converts them if the unit's clock is another.
+                kept.BackingCadenceSeconds = saved.BackingCadenceSeconds;
+                kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
+                // So does the ladder chain those cursors count in (lock plan 4.6 item 4).
+                kept.CopyLadderBaseFrom(saved);
                 int stops = kept.Stops?.Count ?? 0;
                 for (int s = 0; s < stops; s++)
                 {

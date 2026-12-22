@@ -1,5 +1,12 @@
 schema = 1
 id = "QL-4c-quickload-after-in-flight-save"
+# RE-PINNED 2026-12-13 (with QL-4 / QL-2b, which the nightly 2026-12-13_0239 red on this
+# token alone): since #3127 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD) the restore opens
+# an on-rails orbit segment for the booster, which the F9 leaves packed under canopy for
+# about 3 s, from its last recorded UT (the F5); the unpack closes it into an Atmospheric
+# checkpoint section. Before #3127 that packed span was an uncovered gap, so orbitSegs=0 was
+# the gap's reading and the pin was stale. The finalize now pins orbitSegs=1, tied to the
+# restore's open and close lines by pid; the SubOrbital guard forbids any segment count.
 # RESHAPED 2026-10-20 FOR "LOAD RESTORES THE SAVE" PHASE 2 (design
 # docs/dev/design-load-restores-the-save.md 4.1 / 4.2 / 5 S2 / 8; plan Phase 2 step 7). NOT
 # FLOWN in this shape. The F9 carries `playerLoad=true`, a Cold save-file load. The F9's
@@ -66,8 +73,12 @@ id = "QL-4c-quickload-after-in-flight-save"
 # BEFORE-FIX CONVENTION: PLAIN (lands with the fix). On a pre-fix DLL the prediction is
 # PARSEK-FAIL(expectation): forbidden `keeping in-memory pending tree` and `reason=empty-plan`
 # match; the decision line, the restore-attempt clear, the detach, the reconcile line and the
-# 1-entry background attach are missing (the booster keeps its abandoned-future SubOrbital,
-# so the post-F9 SubOrbital forbidden token matches too).
+# 1-entry background attach are missing (the booster keeps its abandoned-future ending; that
+# ending is a predicted chute touchdown since owner ruling Q4, 2026-11-21, so the post-F9
+# SubOrbital forbidden token, which matched it before, no longer does: the bg=0 lines carry it).
+# Owner ruling Q14 (2026-11-21) does not move this lane: its commit is a plain in-flight
+# CommitTree, which keeps the predicted touchdown; the final exit comes after the booster
+# has landed for real (WarpToUT 400).
 #
 # READING-RUN NOTES:
 #   - `route=space-center` on the decision line means the clone was not the live tree at the
@@ -233,7 +244,15 @@ required = [
   # GROUP 4 - THE BOOSTER IS RECORDED AGAIN (QL-4's tokens).
   "RestoreActiveTreeFromPending: attached BackgroundRecorder for tree 'GS1 Auto-Chute Booster' \\([1-9][0-9]* background entry\\(ies\\)\\)",
   "listhandles kind=active count=[1-9][0-9]* truncated=false",
-  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=0 terminal=Landed maxDist=[0-9]+m snapshot=True leaf=True",
+  # Since #3127 (BG-ONRAILS-ORBIT-LOST-AFTER-LOAD, 2026-12-10) the restore opens an on-rails
+  # orbit segment for the booster, which the load leaves packed under canopy for about 3 s:
+  # it starts at the booster's last recorded UT (the F5) and the unpack closes it into an
+  # Atmospheric checkpoint section, so the packed span is covered (before #3127 it was a
+  # gap). That segment is the replay's one orbit segment (QL-4 / QL-2b, nightly
+  # 2026-12-13_0239; this lane re-pinned with them, same F9 shape). Tied by pid, after the F9.
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*Restored on-rails member: orbit segment opened pid=([0-9]+) rec=[0-9a-f]+ startUT=[0-9.]+ currentUT=[0-9.]+ start=last-recorded body=Kerbin sectionEnv=Atmospheric reason=RestoreActiveTreeFromPending[\\s\\S]*?Orbit segment closed: pid=\\1 UT=[0-9.]+-[0-9.]+ body=Kerbin checkpointSection=added sectionEnv=Atmospheric",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*Restored on-rails members: reason=RestoreActiveTreeFromPending onRails=1 opened=1 keptMinimal=0 skipped=0",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[1-9][0-9]* orbitSegs=1 terminal=Landed maxDist=[0-9]+m snapshot=True leaf=True",
   "exittospacecenter start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
   "Silent full-fidelity auto-commit \\(scene-exit\\): tree='GS1 Auto-Chute Booster' recordings=[1-9][0-9]*",
   "exittospacecenter complete scene=SPACECENTER game-loaded=true",
@@ -255,7 +274,7 @@ forbidden = [
   "Quickload resume prep skipped",
   "RestoreActiveTreeFromPending: attached BackgroundRecorder for tree 'GS1 Auto-Chute Booster' \\(0 background entry\\(ies\\)\\)",
   "listhandles kind=active count=0 truncated=false",
-  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[0-9]+ orbitSegs=0 terminal=SubOrbital",
+  "loadgame start save=\\S+ name=quicksave [\\s\\S]*FinalizeTreeRecordings: rec='[0-9a-f]{32}' vessel='GS1 Auto-Chute Booster Probe' points=[0-9]+ orbitSegs=[0-9]+ terminal=SubOrbital",
 ]
 
 [runtime]

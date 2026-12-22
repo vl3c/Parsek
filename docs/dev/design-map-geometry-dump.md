@@ -100,6 +100,13 @@ marked, naming the additive orbit-line keys), then the additive keys, then every
 - `camera.fovDeg`: the rendering camera's vertical field of view (`Camera.fieldOfView`).
 - `ghosts[].icon.source`: `"proto"` (stock's icon of the ghost's proto vessel), `"marker"`
   (Parsek's IMGUI marker), absent when nothing was drawn.
+- `ghosts[].icon.mode` (map icons step 6b): the ghost's map icon placement record of the capture
+  frame (`GhostIconPlacement.TryGetThisFrame`, `GhostIconPlacement.ModeToken`): `"conic"` (stock's
+  icon on the ghost's own conic), `"placed"` (stock's icon placed at the recorded pose, its line
+  off: `pos` is the record pose, because the Placed writer moved the proto vessel there earlier in
+  the same frame), `"fallback"` / `"hidden"` (the icon suppressed), `"none"` (no record this frame,
+  and always on a pid-0 entry). A marker icon keeps the proto entry's mode. Absent from older
+  dumps; the schema id does not move.
 - `ghosts[].markerDecision`: `{"draw", "directorTracedPath", "polylineOwning", "iconSuppressed"}`,
   the Parsek marker decision for a proto ghost and its three inputs
   (`GhostMapPresence.ShouldDrawNonProtoMarkerForGhost`). Proto ghosts only.
@@ -251,7 +258,8 @@ are `recording` on the post-mission axis. hlib mirrors the vocabularies
 Each capture logs ONE Info line, `[MapGeometry] capture frame=.. scene=.. bodies=.. ghosts=..
 protoGhosts=.. legs=.. legRefs=.. arcs=.. bridges=.. markersDrawn=.. markerBodiesBySoi=..
 scaledOffset=(x,y,z) maxScaledCentreSkewM=.. iconLineMeasured=..
-maxIconToOrbitLineM=<m> pid=<pid> orbitLinesFaded=.. orbitOpacityUnknown=..`
+maxIconToOrbitLineM=<m> pid=<pid> orbitLinesFaded=.. orbitOpacityUnknown=.. iconConic=..
+iconPlaced=.. iconFallback=.. iconHidden=.. iconNoRecord=..`
 (`MapGeometryDecisions.FormatCaptureSummary`, invariant culture). It is the frame-offset check
 under warp:
 
@@ -273,6 +281,9 @@ under warp:
   `orbitOpacityUnknown` counts the lines decided by the older rule because the opacity field could
   not be read (0 on a stock install; non-zero means the field moved and the dump can again report
   a stale line as drawn).
+- `iconConic` / `iconPlaced` / `iconFallback` / `iconHidden` / `iconNoRecord` count the proto
+  ghosts by their `icon.mode` (`MapGeometryDecisions.CountIconMode`), so a lane can pin
+  `iconPlaced=[1-9]` on a phase where its ghost should be placed without opening the file.
 
 ## Stock's orbit-line fade (read from the KSP 1.12.5 IL)
 

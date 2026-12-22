@@ -16,7 +16,9 @@ namespace Parsek.Logistics
     /// Backing-mission definition (Phase 1): <c>backingMissionTreeId</c>,
     /// <c>dockMemberRecordingId</c>, <c>recordedDockUT</c>, a sparse
     /// <c>recordedOriginUndockUT</c> (M-MIS-5 P2b mid-tree docked-origin span
-    /// start, omitted when -1), <c>loopAnchorUT</c>,
+    /// start, omitted when -1), the sparse loop start <c>startKind</c> /
+    /// <c>startWindowId</c> and the loop end <c>endWindowId</c> (omitted on an
+    /// untrimmed route), <c>loopAnchorUT</c>,
     /// a sparse <c>lastObservedLoopCycleIndex</c> (omitted when -1), and an
     /// <c>EXCLUDED_INTERVALS</c> child node carrying repeated
     /// <c>excludedInterval</c> values (no node written for an empty set). A
@@ -205,6 +207,18 @@ namespace Parsek.Logistics
             if (route.RecordedOriginUndockUT != -1.0)
                 node.AddValue("recordedOriginUndockUT",
                     route.RecordedOriginUndockUT.ToString("R", ic));
+            // Sparse (plan-route-loop-start-choice.md 2.4): -1 = no span floor, omit.
+            if (route.SpanStartFloorUT != -1.0)
+                node.AddValue("spanStartFloorUT", route.SpanStartFloorUT.ToString("R", ic));
+            // Sparse loop start (plan-route-loop-start-choice.md 2.6): omitted on a
+            // Default route. The kind is written as its number so a value from a
+            // newer build round-trips unchanged.
+            if (route.StartKind != RouteStartKind.Default)
+                node.AddValue("startKind", ((int)route.StartKind).ToString(ic));
+            if (!string.IsNullOrEmpty(route.StartWindowId))
+                node.AddValue("startWindowId", route.StartWindowId);
+            if (!string.IsNullOrEmpty(route.EndWindowId))
+                node.AddValue("endWindowId", route.EndWindowId);
             node.AddValue("loopAnchorUT", route.LoopAnchorUT.ToString("R", ic));
             // Sparse: -1 (no cycle observed) is the default, so omit it.
             if (route.LastObservedLoopCycleIndex != -1)
@@ -221,6 +235,37 @@ namespace Parsek.Logistics
                     route.WindowAnchorCycleIndex.ToString(ic));
             if (route.ReaimWindowBasisEngaged)
                 node.AddValue("reaimWindowBasisEngaged", route.ReaimWindowBasisEngaged.ToString());
+            // Sparse warp catch-up seed request (omitted when false; additive key, no
+            // save format bump: a build without it ignores the key).
+            if (route.CursorSeedPending)
+                node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
+            // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
+            // loop tick has stamped the clock the cursors count (additive keys; a route that
+            // never ticked, or whose cursors were reset, writes neither).
+            if (route.HasBackingClock)
+            {
+                node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
+                node.AddValue("backingPhaseAnchorUT", route.BackingPhaseAnchorUT.ToString("R", ic));
+            }
+            // Sparse station ladder base and announced launch (lock plan 4.6 item 4): written
+            // once a loop tick ran a ladder unit (additive keys, no format bump; a save without
+            // them takes the first-build rule).
+            if (route.HasLadderBase)
+            {
+                node.AddValue("ladderBaseCycle", route.LadderBaseCycle.ToString(ic));
+                node.AddValue("ladderBaseUT", route.LadderBaseUT.ToString("R", ic));
+                node.AddValue("ladderBaseRung", route.LadderBaseRung.ToString(ic));
+                if (route.LadderBaseLaps != 0)
+                    node.AddValue("ladderBaseLaps", route.LadderBaseLaps.ToString(ic));
+            }
+            if (route.HasLadderNext)
+            {
+                node.AddValue("ladderNextCycle", route.LadderNextCycle.ToString(ic));
+                node.AddValue("ladderNextUT", route.LadderNextUT.ToString("R", ic));
+                node.AddValue("ladderNextRung", route.LadderNextRung.ToString(ic));
+                if (route.LadderNextLaps != 0)
+                    node.AddValue("ladderNextLaps", route.LadderNextLaps.ToString(ic));
+            }
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
             // values. Empty set writes NO node (keeps the empty-definition save lean).
@@ -407,6 +452,12 @@ namespace Parsek.Logistics
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
             TryParseDoubleWithDefault(node.GetValue("recordedOriginUndockUT"), inv, ic, -1.0,
                 out route.RecordedOriginUndockUT);
+            TryParseDoubleWithDefault(node.GetValue("spanStartFloorUT"), inv, ic, -1.0,
+                out route.SpanStartFloorUT);
+            TryParseInt(node.GetValue("startKind"), ic, (int)RouteStartKind.Default, out int startKind);
+            route.StartKind = (RouteStartKind)startKind;
+            route.StartWindowId = NullIfEmpty(node.GetValue("startWindowId"));
+            route.EndWindowId = NullIfEmpty(node.GetValue("endWindowId"));
             TryParseDoubleWithDefault(node.GetValue("loopAnchorUT"), inv, ic, -1.0, out route.LoopAnchorUT);
             TryParseLong(node.GetValue("lastObservedLoopCycleIndex"), ic, -1L, out route.LastObservedLoopCycleIndex);
 
@@ -415,6 +466,41 @@ namespace Parsek.Logistics
             // engaged). Every pre-M5 save has neither key.
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
+            TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
+            // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
+            // the unit's unreserved clock.
+            TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,
+                out route.BackingCadenceSeconds);
+            TryParseDoubleWithDefault(node.GetValue("backingPhaseAnchorUT"), inv, ic, double.NaN,
+                out route.BackingPhaseAnchorUT);
+            if (!route.HasBackingClock)
+                route.ClearBackingClock();
+
+            // Sparse station ladder base and announced launch: missing -> unset (the unit's
+            // first build derives the base). A half-written or invalid point is dropped whole,
+            // and a next launch without a base is dropped too (it seeds nothing on its own).
+            TryParseLong(node.GetValue("ladderBaseCycle"), ic, -1L, out route.LadderBaseCycle);
+            TryParseDoubleWithDefault(node.GetValue("ladderBaseUT"), inv, ic, double.NaN, out route.LadderBaseUT);
+            TryParseInt(node.GetValue("ladderBaseRung"), ic, -1, out int ladderBaseRung);
+            route.LadderBaseRung = ladderBaseRung >= 0 && ladderBaseRung <= 255 ? (byte)ladderBaseRung : (byte)255;
+            TryParseLong(node.GetValue("ladderBaseLaps"), ic, 0L, out route.LadderBaseLaps);
+            TryParseLong(node.GetValue("ladderNextCycle"), ic, -1L, out route.LadderNextCycle);
+            TryParseDoubleWithDefault(node.GetValue("ladderNextUT"), inv, ic, double.NaN, out route.LadderNextUT);
+            TryParseInt(node.GetValue("ladderNextRung"), ic, -1, out int ladderNextRung);
+            route.LadderNextRung = ladderNextRung >= 0 && ladderNextRung <= 255 ? (byte)ladderNextRung : (byte)255;
+            TryParseLong(node.GetValue("ladderNextLaps"), ic, 0L, out route.LadderNextLaps);
+            if (!route.HasLadderBase || route.LadderBaseLaps < 0)
+            {
+                route.ClearLadderBase();
+            }
+            else if (!route.HasLadderNext || route.LadderNextLaps < 0
+                || route.LadderNextCycle <= route.LadderBaseCycle)
+            {
+                route.LadderNextCycle = -1;
+                route.LadderNextUT = double.NaN;
+                route.LadderNextRung = 0;
+                route.LadderNextLaps = 0;
+            }
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);
 

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
 using HarmonyLib;
@@ -22,10 +23,15 @@ namespace Parsek.Patches
     /// Active contract and then clears and regenerates the whole list (reached only from the
     /// debug toolbar's "regenerate" buttons, <c>DebugToolbar.ContractsTools</c> and
     /// <c>ScreenContractTools.OnRegenerateCurrentClicked</c>). The three direct callers are
-    /// player actions and are refused. <c>RebuildContracts</c> is let through
+    /// player actions and are refused. <c>RebuildContracts</c> is gated as a whole
     /// (<see cref="ContractSystemRebuildContractsScopePatch"/>): it drops every contract from
     /// the list right after the loop, so a refused Cancel there would not keep the contract,
-    /// it would only lose it without its stock end state. Contract Configurator's
+    /// it would only lose it without its stock end state. Instead the whole regeneration is
+    /// skipped while any Active contract has a committed resolution after now (its cancel
+    /// row would make the walk zero that later committed result); otherwise its Cancel()
+    /// calls are let through and book ordinary cancel rows. A Cancel's penalty is never
+    /// refused for the click reservation (owner ruling 2026-12-09): it lands on the pool like
+    /// a failure and the walk floors it into debt with the rest (design 3.13 part 4). Contract Configurator's
     /// <c>OnClickCancel</c> and kRPC's <c>Contract.Cancel</c> call it too and are refused
     /// the same way. Parsek itself never calls <c>Cancel()</c>: <c>KspStatePatcher.PatchContracts</c>
     /// writes contract state directly.</para>
@@ -63,17 +69,14 @@ namespace Parsek.Patches
             }
 
             string key = __instance.ContractGuid.ToString();
-            return ShouldAllowCancel(key, __instance.Title ?? key,
-                ClickReservationGate.InputFor(__instance, ClickReservationGate.Current()));
+            return ShouldAllowCancel(key, __instance.Title ?? key);
         }
 
         /// <summary>
-        /// The Cancel backstop decision: refused for a committed resolution after now, or
-        /// when the click reservation refuses it (<see cref="MissionControlStockAnnotation.BlocksCancel"/>
-        /// over the decision the greyed Cancel reads; a null <paramref name="reserve"/> checks
-        /// the committed resolution only).
+        /// The Cancel backstop decision: refused for a committed resolution after now, the
+        /// predicate the greyed Cancel reads (<see cref="MissionControlStockAnnotation.BlocksCancel"/>).
         /// </summary>
-        internal static bool ShouldAllowCancel(string keyString, string title, ContractReserveInput reserve = null)
+        internal static bool ShouldAllowCancel(string keyString, string title)
         {
             if (string.IsNullOrEmpty(keyString)) return true;
 
@@ -95,24 +98,6 @@ namespace Parsek.Patches
             var resolution = StockUiReservationPredicates.CommittedContractResolutionAfter(index, keyString, nowUT);
             if (resolution == null)
             {
-                if (reserve != null)
-                {
-                    StockUiDecoration d = MissionControlStockAnnotation.Decide(index, nowUT, keyString,
-                        Contracts.Contract.State.Active, ReservationExplanation.DefaultDateFormatter,
-                        null, false, double.PositiveInfinity, reserve);
-                    if (MissionControlStockAnnotation.BlocksCancel(d))
-                    {
-                        ParsekLog.Info(Tag,
-                            "blocking cancel for guid=" + keyString + " - reserved for later costs " +
-                            "nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + " " +
-                            (reserve.Snapshot != null ? reserve.Snapshot.Describe() : ""));
-                        CommittedActionDialog.ShowBlocked(
-                            "Cannot cancel \"" + (string.IsNullOrEmpty(title) ? keyString : title) + "\"",
-                            d.Why,
-                            "");
-                        return false;
-                    }
-                }
                 ParsekLog.Verbose(Tag,
                     "allowing cancel for guid=" + keyString + " - no committed resolution after now " +
                     "(nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + ")");
@@ -136,9 +121,16 @@ namespace Parsek.Patches
     }
 
     /// <summary>
-    /// Marks the scope of stock <c>ContractSystem.RebuildContracts()</c> so
-    /// <see cref="ContractCancelPatch"/> lets its internal <c>Cancel()</c> calls through
-    /// (see that class for why). The finalizer clears the mark even when the method throws.
+    /// Gates stock <c>ContractSystem.RebuildContracts()</c> (the debug toolbar's "Regenerate"
+    /// contracts button). Regenerate does nothing while any Active contract has a result the
+    /// committed timeline already holds (a committed completion, failure or cancel after now,
+    /// <see cref="StockUiReservationPredicates.CommittedContractResolutionAfter"/>, the predicate
+    /// the Cancel backstop reads): its Cancel() of that contract would be booked as an explicit
+    /// resolution and the walk would then zero the later committed result. Their cancel
+    /// penalties are not judged against the click reservation (owner ruling 2026-12-09): they
+    /// land on the pool and the walk floors them into debt. Otherwise the regeneration runs and its scope is marked so <see cref="ContractCancelPatch"/> lets its
+    /// internal <c>Cancel()</c> calls through (see that class for why). The finalizer clears
+    /// the mark even when the method throws, and only when the prefix set it.
     /// </summary>
     [HarmonyPatch]
     internal static class ContractSystemRebuildContractsScopePatch
@@ -149,6 +141,19 @@ namespace Parsek.Patches
         private static int depth;
 
         internal static bool InRebuildContracts => depth > 0;
+
+        /// <summary>One Active contract the regeneration would cancel: its guid and title.</summary>
+        internal struct ActiveContract
+        {
+            public string Key;
+            public string Title;
+
+            public ActiveContract(string key, string title)
+            {
+                Key = key;
+                Title = title;
+            }
+        }
 
         static MethodBase TargetMethod()
         {
@@ -165,18 +170,118 @@ namespace Parsek.Patches
             return AccessTools.Method(typeof(Contracts.ContractSystem), "RebuildContracts", Type.EmptyTypes);
         }
 
-        static void Prefix()
+        static bool Prefix(Contracts.ContractSystem __instance, out bool __state)
         {
+            __state = false;
+            if (!ParsekGameModeGate.CheckInert("ContractSystemRebuildContractsScopePatch.Prefix") // S9 game-mode gate
+                && !ShouldAllowRebuildContracts(CollectActiveContracts(__instance)))
+                return false;
             EnterScope();
+            __state = true;
             ParsekLog.Verbose(Tag, "ContractSystem.RebuildContracts began - Cancel() refusals bypassed for its scope");
+            return true;
         }
 
-        static Exception Finalizer(Exception __exception)
+        static Exception Finalizer(Exception __exception, bool __state)
         {
+            if (!__state)
+                return __exception;
             ExitScope();
             ParsekLog.Verbose(Tag, "ContractSystem.RebuildContracts ended ("
                 + (__exception == null ? "returned" : "threw") + ") - Cancel() refusals active again");
             return __exception;
+        }
+
+        /// <summary>The Active contracts of the live contract list (empty for none).</summary>
+        private static List<ActiveContract> CollectActiveContracts(Contracts.ContractSystem system)
+        {
+            var result = new List<ActiveContract>();
+            List<Contracts.Contract> contracts = system != null ? system.Contracts : null;
+            if (contracts == null)
+                return result;
+            for (int i = 0; i < contracts.Count; i++)
+            {
+                Contracts.Contract c = contracts[i];
+                if (c == null || c.ContractState != Contracts.Contract.State.Active)
+                    continue;
+                string key = c.ContractGuid.ToString();
+                result.Add(new ActiveContract(key, c.Title ?? key));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: the Active contracts whose committed resolution comes after
+        /// <paramref name="nowUT"/>, in list order, each with that resolution.
+        /// </summary>
+        internal static List<KeyValuePair<ActiveContract, CommittedFutureEntry>> FindRebuildBlockers(
+            CommittedFutureIndex index, double nowUT, IList<ActiveContract> active)
+        {
+            var blockers = new List<KeyValuePair<ActiveContract, CommittedFutureEntry>>();
+            if (index == null || active == null)
+                return blockers;
+            for (int i = 0; i < active.Count; i++)
+            {
+                if (string.IsNullOrEmpty(active[i].Key))
+                    continue;
+                CommittedFutureEntry resolution =
+                    StockUiReservationPredicates.CommittedContractResolutionAfter(index, active[i].Key, nowUT);
+                if (resolution != null)
+                    blockers.Add(new KeyValuePair<ActiveContract, CommittedFutureEntry>(active[i], resolution));
+            }
+            return blockers;
+        }
+
+        /// <summary>
+        /// The Regenerate decision: false (and the refused-action dialog, the Cancel backstop's)
+        /// when any Active contract has a committed resolution after now. Bypassed during
+        /// action replay, like the Cancel backstop.
+        /// </summary>
+        internal static bool ShouldAllowRebuildContracts(IList<ActiveContract> active)
+        {
+            int activeCount = active != null ? active.Count : 0;
+            if (GameStateRecorder.IsReplayingActions)
+            {
+                ParsekLog.Verbose(Tag, "RebuildContracts bypass - replay in progress (active="
+                    + activeCount.ToString(CultureInfo.InvariantCulture) + ")");
+                return true;
+            }
+
+            var index = CommittedFutureIndexCache.Current;
+            double nowUT = CommittedFutureIndexCache.CurrentUT();
+            var blockers = FindRebuildBlockers(index, nowUT, active);
+            if (blockers.Count == 0)
+            {
+                ParsekLog.Info(Tag, "allowing ContractSystem.RebuildContracts - no Active contract has a committed " +
+                    "resolution after now (active=" + activeCount.ToString(CultureInfo.InvariantCulture) +
+                    " nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + "); its cancels book ordinary rows");
+                return true;
+            }
+
+            var parts = new List<string>(blockers.Count);
+            for (int i = 0; i < blockers.Count; i++)
+            {
+                CommittedFutureEntry r = blockers[i].Value;
+                parts.Add(blockers[i].Key.Key + " '" + blockers[i].Key.Title + "' committed " + r.Kind +
+                    " ut=" + r.UT.ToString("F0", CultureInfo.InvariantCulture) +
+                    " recording=" + (r.RecordingId ?? "(ksc)"));
+            }
+            ParsekLog.Info(Tag, "blocking ContractSystem.RebuildContracts - " +
+                blockers.Count.ToString(CultureInfo.InvariantCulture) + " of " +
+                activeCount.ToString(CultureInfo.InvariantCulture) + " Active contract(s) have a committed " +
+                "resolution after now (nowUT=" + nowUT.ToString("F0", CultureInfo.InvariantCulture) + "): [" +
+                string.Join("; ", parts.ToArray()) + "]");
+
+            ActiveContract first = blockers[0].Key;
+            var text = StockUiReservationPredicates.ExplainContractCancel(
+                index, first.Key, nowUT, ReservationExplanation.DefaultDateFormatter);
+            string title = string.IsNullOrEmpty(first.Title) ? first.Key : first.Title;
+            string reason = "\"" + title + "\": " + text.Body;
+            if (blockers.Count > 1)
+                reason += "\n(and " + (blockers.Count - 1).ToString(CultureInfo.InvariantCulture)
+                    + " more Active contract(s) the committed timeline resolves later)";
+            CommittedActionDialog.ShowBlocked("Cannot regenerate contracts", reason, "");
+            return false;
         }
 
         internal static void EnterScope()

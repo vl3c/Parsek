@@ -43,6 +43,9 @@ namespace Parsek
             internal string Name;
             internal ConfigNode Snapshot;
             internal IClaimedVesselRemovalTarget Target;
+            // The seamed vessel's launch guid ("N" form; null = unknown), read by the chain
+            // feed's launch-identity check.
+            internal string LaunchGuid;
         }
 
         /// <summary>Test seam replacing the live vessel lookup and snapshot (null = not found).</summary>
@@ -51,13 +54,24 @@ namespace Parsek
         /// <summary>
         /// Snapshot the real vessel, despawn it, create ghost GO.
         /// Returns true on success. On failure, vessel is left untouched.
+        /// <para><paramref name="reFlyVesselPid"/> is the live Re-Fly session's vessel (0 when no
+        /// session is live): it is never despawned (<see cref="ResolveChainGhostExemption"/>).</para>
         /// </summary>
-        internal bool GhostVessel(uint vesselPid)
+        internal bool GhostVessel(uint vesselPid, uint reFlyVesselPid = 0u)
         {
             if (!ShouldAttemptGhosting(vesselPid, true))
             {
                 ParsekLog.Warn(Tag,
                     string.Format(ic, "GhostVessel guard: pid={0} — ShouldAttemptGhosting=false", vesselPid));
+                return false;
+            }
+
+            if (ResolveChainGhostExemption(vesselPid, reFlyVesselPid) != null)
+            {
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "GhostVessel refused: pid={0} is the live Re-Fly session's vessel - left live",
+                        vesselPid));
                 return false;
             }
 
@@ -205,6 +219,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The launch guid ("N" form) of a ghosted vessel, read from the snapshot taken before
+        /// its despawn; null when it is not ghosted or the snapshot carries none.
+        /// </summary>
+        internal string GhostedLaunchGuidOrNull(uint vesselPid)
+        {
+            GhostedVesselInfo info = GetGhostedInfo(vesselPid);
+            return info != null ? VesselLaunchIdentity.TryReadVesselGuid(info.snapshot) : null;
+        }
+
+        /// <summary>
         /// Get the info for a ghosted vessel (null if not ghosted).
         /// </summary>
         internal GhostedVesselInfo GetGhostedInfo(uint vesselPid)
@@ -274,14 +298,64 @@ namespace Parsek
             if (StopChainTipSpawnForTerminalOrbitVerdict(chain, tipRecording, spawnUT, "chain-tip"))
                 return 0;
 
-            // Collision check: use snapshot lat/lon/alt (where RespawnVessel actually places
-            // the vessel), falling back to trajectory/terminal position (#127).
+            // An orbiting tip spawns at its recorded terminal orbit propagated to spawnUT,
+            // not at the snapshot position: resolve that state first so the collision check
+            // tests the place the vessel will appear (the end-of-recording spawn does the same).
+            CelestialBody spawnBody = tipPoint.HasValue
+                ? VesselSpawner.ResolveSpawnBody(tipRecording, tipPoint, spawnUT)
+                : null;
+            bool haveOrbitalSpawnState = false;
+            double orbitLat = 0.0, orbitLon = 0.0, orbitAlt = 0.0;
+            Vector3d orbitalSpawnVelocity = Vector3d.zero;
+            Orbit orbitalSpawnOrbit = null;
+            if (tipPoint.HasValue
+                && spawnBody != null
+                && VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(tipRecording)
+                && VesselSpawner.TryResolveRecordedTerminalOrbitSpawnState(
+                    tipRecording,
+                    spawnBody,
+                    spawnUT,
+                    out orbitLat,
+                    out orbitLon,
+                    out orbitAlt,
+                    out orbitalSpawnVelocity,
+                    out orbitalSpawnOrbit))
+            {
+                haveOrbitalSpawnState = true;
+            }
+
+            // A tip that spawns on its recorded terminal orbit never falls back to a trajectory
+            // point when that orbit cannot be resolved (the end-of-recording spawn refuses the
+            // same way): an escape path refused before the spawn UT would otherwise
+            // materialize mid-coast at the recording's end point (#45).
+            if (StopChainTipForUnresolvedTerminalOrbit(
+                    chain,
+                    tipRecording,
+                    spawnBody,
+                    tipPoint.HasValue
+                        && spawnBody != null
+                        && VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(tipRecording),
+                    haveOrbitalSpawnState,
+                    spawnUT,
+                    "chain-tip"))
+                return 0;
+
+            // Collision check: an orbital tip at its propagated position; otherwise the
+            // snapshot lat/lon/alt (where RespawnVessel actually places the vessel), falling
+            // back to trajectory/terminal position (#127).
             Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(vesselSnapshot);
-            Vector3d spawnPos = ResolveSpawnPosition(tipRecording, vesselSnapshot);
-            var (overlap, distance, blockerName, _) =
-                SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                    spawnPos, spawnBounds, SpawnCollisionPadding,
-                    spawningRecording: tipRecording, site: "chain-tip");
+            Vector3d spawnPos = haveOrbitalSpawnState
+                ? spawnBody.GetWorldSurfacePosition(orbitLat, orbitLon, orbitAlt)
+                : ResolveSpawnPosition(tipRecording, vesselSnapshot);
+            ParsekLog.Verbose(Tag,
+                string.Format(ic,
+                    "SpawnAtChainTip: collision check for tip '{0}' at {1} position (ut={2})",
+                    tipId,
+                    haveOrbitalSpawnState ? "propagated-orbit" : "snapshot",
+                    spawnUT.ToString("F2", ic)));
+            var (overlap, distance, blockerName, _) = ResolveChainTipSpawnOverlap(
+                tipRecording, spawnBody, spawnUT, spawnBounds, spawnPos, haveOrbitalSpawnState,
+                ref orbitalSpawnOrbit, ref orbitalSpawnVelocity, ref orbitLat, ref orbitLon, ref orbitAlt);
 
             if (overlap)
             {
@@ -307,21 +381,9 @@ namespace Parsek
                     out spawnLon,
                     out spawnAlt);
 
-                CelestialBody spawnBody = VesselSpawner.ResolveSpawnRotationBody(tipRecording, tipPoint);
-                bool useRecordedTerminalOrbit = VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(tipRecording);
                 Vector3d spawnVelocity;
                 Orbit orbitOverride = null;
-                if (useRecordedTerminalOrbit
-                    && spawnBody != null
-                    && VesselSpawner.TryResolveRecordedTerminalOrbitSpawnState(
-                        tipRecording,
-                        spawnBody,
-                        spawnUT,
-                        out double orbitLat,
-                        out double orbitLon,
-                        out double orbitAlt,
-                        out Vector3d orbitalSpawnVelocity,
-                        out Orbit orbitalSpawnOrbit))
+                if (haveOrbitalSpawnState)
                 {
                     spawnLat = orbitLat;
                     spawnLon = orbitLon;
@@ -364,6 +426,11 @@ namespace Parsek
                     spawnBody,
                     orbitOverride);
             }
+            else if (VesselSpawner.TryAbandonChainTipForDeadCrew(
+                tipRecording, vesselSnapshot, string.Format(ic, "chain tip '{0}'", tipId)))
+            {
+                spawnedPid = 0;
+            }
             else
             {
                 spawnedPid = VesselSpawner.RespawnValidatedRecording(
@@ -375,6 +442,14 @@ namespace Parsek
 
             if (spawnedPid == 0)
             {
+                if (IsChainTipSettledWithoutVessel(tipRecording))
+                {
+                    ParsekLog.Info(Tag,
+                        string.Format(ic,
+                            "SpawnAtChainTip: tip '{0}' settled as abandoned - no vessel created",
+                            tipId));
+                    return 0;
+                }
                 ParsekLog.Error(Tag,
                     string.Format(ic,
                         "SpawnAtChainTip: spawn path returned pid=0 for tip '{0}' — spawn failed",
@@ -455,6 +530,10 @@ namespace Parsek
                 ? (TrajectoryPoint?)tipRecording.Points[tipRecording.Points.Count - 1]
                 : null;
 
+            if (TrySpawnBlockedOrbitChainTip(chain, tipRecording, vesselSnapshot, tipPoint, currentUT,
+                    out uint orbitTipPid))
+                return orbitTipPid;
+
             // Propagate ghost position using GhostExtender
             Vector3d propagatedPos = ComputePropagatedPosition(tipRecording, currentUT);
 
@@ -507,7 +586,7 @@ namespace Parsek
                     tipRecording.VesselName ?? "(unknown)", clearDuration.ToString("F1", ic)));
 
             uint spawnedPid;
-            CelestialBody spawnBody = VesselSpawner.ResolveSpawnRotationBody(tipRecording, tipPoint);
+            CelestialBody spawnBody = VesselSpawner.ResolveSpawnBody(tipRecording, tipPoint, currentUT);
             if (spawnBody != null)
             {
                 bool useRecordedTerminalOrbit = VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(tipRecording);
@@ -538,6 +617,16 @@ namespace Parsek
                 }
                 else
                 {
+                    if (StopChainTipForUnresolvedTerminalOrbit(
+                            chain,
+                            tipRecording,
+                            spawnBody,
+                            useRecordedTerminalOrbit,
+                            orbitResolved: false,
+                            currentUT,
+                            "chain-tip-blocked"))
+                        return 0;
+
                     if (propagatedPos.sqrMagnitude > 0.0 && !double.IsNaN(propagatedPos.x))
                     {
                         spawnLat = spawnBody.GetLatitude(propagatedPos);
@@ -610,12 +699,15 @@ namespace Parsek
                         string.Format(ic,
                             "blocked chain tip '{0}': propagated position and endpoint spawn state unavailable — falling back to validated snapshot respawn",
                             tipId));
-                    spawnedPid = VesselSpawner.RespawnValidatedRecording(
-                        tipRecording,
-                        string.Format(ic, "blocked chain tip '{0}'", tipId),
-                        preserveIdentity: true,
-                        currentUT: currentUT,
-                        allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                    spawnedPid = VesselSpawner.TryAbandonChainTipForDeadCrew(
+                            tipRecording, vesselSnapshot, string.Format(ic, "blocked chain tip '{0}'", tipId))
+                        ? 0u
+                        : VesselSpawner.RespawnValidatedRecording(
+                            tipRecording,
+                            string.Format(ic, "blocked chain tip '{0}'", tipId),
+                            preserveIdentity: true,
+                            currentUT: currentUT,
+                            allowExistingSourceDuplicate: allowExistingSourceDuplicate);
                 }
             }
             else
@@ -624,20 +716,43 @@ namespace Parsek
                     string.Format(ic,
                         "blocked chain tip '{0}': could not resolve spawn body for propagated state — falling back to validated snapshot respawn",
                         tipId));
-                spawnedPid = VesselSpawner.RespawnValidatedRecording(
-                    tipRecording,
-                    string.Format(ic, "blocked chain tip '{0}'", tipId),
-                    preserveIdentity: true,
-                    currentUT: currentUT,
-                    allowExistingSourceDuplicate: allowExistingSourceDuplicate);
+                spawnedPid = VesselSpawner.TryAbandonChainTipForDeadCrew(
+                        tipRecording, vesselSnapshot, string.Format(ic, "blocked chain tip '{0}'", tipId))
+                    ? 0u
+                    : VesselSpawner.RespawnValidatedRecording(
+                        tipRecording,
+                        string.Format(ic, "blocked chain tip '{0}'", tipId),
+                        preserveIdentity: true,
+                        currentUT: currentUT,
+                        allowExistingSourceDuplicate: allowExistingSourceDuplicate);
             }
 
+            return CompleteBlockedChainSpawn(chain, tipRecording, tipId, spawnedPid);
+        }
+
+        /// <summary>
+        /// The tail of a blocked chain tip's spawn at a clear position: a pid 0 ends the
+        /// collision block (logged as settled or failed); a vessel marks the tip spawned and
+        /// releases the chain.
+        /// </summary>
+        private uint CompleteBlockedChainSpawn(GhostChain chain, Recording tipRecording, string tipId, uint spawnedPid)
+        {
             if (spawnedPid == 0)
             {
-                ParsekLog.Error(Tag,
-                    string.Format(ic,
-                        "TrySpawnBlockedChain: spawn path returned pid=0 for tip '{0}' — spawn failed",
-                        tipId));
+                if (IsChainTipSettledWithoutVessel(tipRecording))
+                {
+                    ParsekLog.Info(Tag,
+                        string.Format(ic,
+                            "TrySpawnBlockedChain: tip '{0}' settled as abandoned - no vessel created",
+                            tipId));
+                }
+                else
+                {
+                    ParsekLog.Error(Tag,
+                        string.Format(ic,
+                            "TrySpawnBlockedChain: spawn path returned pid=0 for tip '{0}' — spawn failed",
+                            tipId));
+                }
                 EndCollisionBlockForNonCollisionFailure(chain, "spawn-failed-at-clear-position");
                 return 0;
             }
@@ -658,6 +773,130 @@ namespace Parsek
             return spawnedPid;
         }
 
+        /// <summary>
+        /// The collision check of the first chain-tip attempt. A tip with no orbit override is
+        /// checked at <paramref name="spawnPos"/>; an orbital tip is placed by its orbit, so the
+        /// orbit-route clearance moves it along that orbit or pushes it off a rock (owner ruling
+        /// 2026-11-21), and only a tip with no clear spot within the bound reads as overlapping.
+        /// </summary>
+        private static (bool overlap, float distance, string blockerName, Vessel blocker) ResolveChainTipSpawnOverlap(
+            Recording tip, CelestialBody body, double spawnUT, Bounds spawnBounds, Vector3d spawnPos,
+            bool orbital, ref Orbit orbit, ref Vector3d velocity, ref double lat, ref double lon, ref double alt)
+        {
+            if (!orbital)
+                return SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
+                    spawnPos, spawnBounds, SpawnCollisionPadding,
+                    spawningRecording: tip, site: "chain-tip");
+            bool clear = ApplyChainTipOrbitClearance(tip, body, spawnUT, spawnBounds, "chain-tip",
+                ref orbit, ref velocity, ref lat, ref lon, ref alt, out string orbitBlocker);
+            return clear
+                ? (false, float.MaxValue, (string)null, (Vessel)null)
+                : (true, 0f, orbitBlocker, (Vessel)null);
+        }
+
+        /// <summary>
+        /// Orbit-route clearance of an orbital chain tip (owner ruling 2026-11-21, todo
+        /// SPAWN-ORBITAL-WALKBACK-NOT-WHERE-IT-SPAWNS / SPAWN-RESTING-ON-ROCK): the tip is placed
+        /// by its recorded terminal orbit, so a rock at the spawn point pushes it out with the
+        /// rock's velocity and another loaded vessel moves it a little along its own orbit. A
+        /// moved state replaces the orbit, velocity and coordinates (the caller's terminal-orbit
+        /// safety check then reads the moved orbit). False, with the blocker's name, when no clear
+        /// spot exists within the bound: the caller keeps the tip blocked and retries it.
+        /// </summary>
+        private static bool ApplyChainTipOrbitClearance(
+            Recording tip, CelestialBody body, double spawnUT, Bounds spawnBounds, string site,
+            ref Orbit orbit, ref Vector3d velocity, ref double lat, ref double lon, ref double alt,
+            out string blockerName)
+        {
+            string context = string.Format(ic, "tip '{0}' ({1})",
+                tip?.RecordingId ?? "(null)", tip?.VesselName ?? "(unknown)");
+            OrbitSpawnClearanceResult clearance = SpawnCollisionDetector.ResolveOrbitSpawnClearance(
+                orbit, body, spawnUT, spawnBounds, SpawnCollisionPadding, 0u, tip, site, context);
+            blockerName = clearance.BlockerName;
+            if (!clearance.CanSpawn)
+                return false;
+            if (!clearance.StateChanged)
+                return true;
+
+            orbit = clearance.Orbit;
+            velocity = clearance.VelocityZup;
+            lat = body.GetLatitude(clearance.WorldPos);
+            lon = body.GetLongitude(clearance.WorldPos);
+            alt = body.GetAltitude(clearance.WorldPos);
+            ParsekLog.Info("SpawnCollision",
+                string.Format(ic,
+                    "Chain tip orbit spawn moved: site={0} {1} outcome={2} shift={3}m pushOut={4}m lat={5} lon={6} alt={7}",
+                    site, context, clearance.Outcome,
+                    clearance.ShiftMeters.ToString("F1", ic), clearance.PushOutMeters.ToString("F1", ic),
+                    lat.ToString("F4", ic), lon.ToString("F4", ic), alt.ToString("F1", ic)));
+            return true;
+        }
+
+        /// <summary>
+        /// The blocked retry of an orbital chain tip: it re-runs the orbit-route clearance at
+        /// the tip's recorded terminal orbit propagated to <paramref name="currentUT"/> (where it
+        /// would spawn) instead of the ghost extender position and the trajectory walkback.
+        /// Returns false, leaving the ordinary retry to run, for a tip that is not orbit-route or
+        /// whose spawn body cannot be resolved; an unresolved orbit refuses the tip.
+        /// </summary>
+        private bool TrySpawnBlockedOrbitChainTip(
+            GhostChain chain, Recording tipRecording, ConfigNode vesselSnapshot,
+            TrajectoryPoint? tipPoint, double currentUT, out uint spawnedPid)
+        {
+            spawnedPid = 0;
+            if (!VesselSpawner.ShouldUseRecordedTerminalOrbitSpawnState(tipRecording))
+                return false;
+            CelestialBody spawnBody = VesselSpawner.ResolveSpawnBody(tipRecording, tipPoint, currentUT);
+            if (spawnBody == null)
+                return false;
+
+            string tipId = chain.TipRecordingId;
+            bool resolved = VesselSpawner.TryResolveRecordedTerminalOrbitSpawnState(
+                tipRecording, spawnBody, currentUT,
+                out double lat, out double lon, out double alt,
+                out Vector3d velocity, out Orbit orbit);
+            if (StopChainTipForUnresolvedTerminalOrbit(
+                    chain, tipRecording, spawnBody, true, resolved, currentUT, "chain-tip-blocked"))
+                return true;
+
+            Bounds spawnBounds = SpawnCollisionDetector.ComputeVesselBounds(vesselSnapshot);
+            if (!ApplyChainTipOrbitClearance(
+                    tipRecording, spawnBody, currentUT, spawnBounds, "chain-tip-blocked",
+                    ref orbit, ref velocity, ref lat, ref lon, ref alt, out string blockerName))
+            {
+                ParsekLog.VerboseRateLimited("SpawnCollision", "blocked-recheck-" + chain.OriginalVesselPid,
+                    string.Format(ic,
+                        "Spawn still blocked: vessel={0} overlaps with {1} (orbit spawn, no clear spot within {2}m along its orbit, blocked {3}s)",
+                        tipRecording.VesselName ?? "(unknown)", blockerName ?? "(unknown)",
+                        OrbitSpawnClearance.PhaseShiftMaxMeters.ToString("F0", ic),
+                        (currentUT - chain.BlockedSinceUT).ToString("F1", ic)));
+                return true;
+            }
+
+            ParsekLog.Info("SpawnCollision",
+                string.Format(ic,
+                    "Spawn cleared: vessel={0} - orbit spawn clear after {1}s",
+                    tipRecording.VesselName ?? "(unknown)", (currentUT - chain.BlockedSinceUT).ToString("F1", ic)));
+            if (!PassChainTipTerminalOrbitSafety(
+                    chain, tipRecording, spawnBody, orbit, currentUT, alt, "chain-tip-blocked"))
+                return true;
+
+            uint pid = SpawnChainTipWithResolvedState(
+                tipRecording,
+                vesselSnapshot,
+                string.Format(ic, "blocked chain tip '{0}'", tipId),
+                currentUT,
+                lat,
+                lon,
+                alt,
+                velocity,
+                tipPoint,
+                spawnBody,
+                orbit);
+            spawnedPid = CompleteBlockedChainSpawn(chain, tipRecording, tipId, pid);
+            return true;
+        }
+
         // --- Private helpers ---
 
         /// <summary>
@@ -669,24 +908,11 @@ namespace Parsek
         /// state and retires the chain instead of keeping it active.
         /// </summary>
         /// <summary>
-        /// True when <paramref name="chain"/>'s tip recording is settled as a KSC
-        /// retirement (<see cref="VesselSpawner.IsSettledAsKscRetirement"/>), i.e. a chain-tip
-        /// spawn call returned pid 0 because the tip was retired, not because it failed or
-        /// was blocked. Callers treat such a chain as done.
-        /// </summary>
-        internal static bool IsChainTipSettledAsKscRetirement(GhostChain chain)
-        {
-            if (chain == null || string.IsNullOrEmpty(chain.TipRecordingId))
-                return false;
-            return VesselSpawner.IsSettledAsKscRetirement(FindTipRecording(chain.TipRecordingId));
-        }
-
-        /// <summary>
         /// Scene-side cleanup of a chain whose tip was retired at KSC: removes the chain's
         /// ghost map vessel (reason <c>chain-tip-ksc-retired</c>), the same removal a tip
         /// spawn performs minus the target transfer (there is no vessel to target), and logs
-        /// one Info line. The caller drops the chain from its active set. Shared by the
-        /// flight chain-tip spawn and the time-jump chain-tip spawn.
+        /// one Info line. The caller (the flight chain-tip spawn) drops the chain from its
+        /// active set.
         /// </summary>
         internal static void ReleaseChainRetiredAtKsc(GhostChain chain, string context)
         {
@@ -820,6 +1046,38 @@ namespace Parsek
             return adoptedPid;
         }
 
+        /// <summary>
+        /// The Splashed spawn altitude rule (owner ruling 2026-11-17,
+        /// <see cref="VesselSpawner.ResolveSplashedSpawnAltitude"/>) on every chain-tip spawn
+        /// that is not placed by an orbit: a Splashed tip spawns at its recorded depth, never
+        /// above sea level and never into the sea floor (<paramref name="seaFloorAltitude"/>,
+        /// NaN when unknown), whether its altitude came from the endpoint, a propagated surface
+        /// hold or a walkback sub-step.
+        /// </summary>
+        internal static double ResolveChainTipSurfaceSpawnAltitude(
+            Recording tipRecording, bool placedByOrbit, double spawnAlt, double seaFloorAltitude,
+            string logContext)
+        {
+            if (tipRecording == null || placedByOrbit
+                || tipRecording.TerminalStateValue != TerminalState.Splashed)
+                return spawnAlt;
+            return VesselSpawner.ResolveSplashedSpawnAltitude(
+                spawnAlt, seaFloorAltitude, -1, tipRecording.VesselName, logContext ?? "chain-tip");
+        }
+
+        /// <summary>
+        /// True when the tip recording was settled with no vessel by a deliberate decision
+        /// (dead crew, invalid snapshot, KSC retirement): VesselSpawned + SpawnAbandoned with
+        /// no spawned pid. A pid-0 return in that state is not a spawn failure.
+        /// </summary>
+        internal static bool IsChainTipSettledWithoutVessel(Recording tipRecording)
+        {
+            return tipRecording != null
+                && tipRecording.VesselSpawned
+                && tipRecording.SpawnAbandoned
+                && tipRecording.SpawnedVesselPersistentId == 0;
+        }
+
         private uint SpawnChainTipWithResolvedState(
             Recording tipRecording,
             ConfigNode vesselSnapshot,
@@ -835,6 +1093,23 @@ namespace Parsek
         {
             if (tipRecording == null || vesselSnapshot == null)
                 return 0;
+
+            double seaFloor = body != null && orbitOverride == null
+                && tipRecording.TerminalStateValue == TerminalState.Splashed
+                ? body.TerrainAltitude(spawnLat, spawnLon, true)
+                : double.NaN;
+            spawnAlt = ResolveChainTipSurfaceSpawnAltitude(
+                tipRecording, orbitOverride != null, spawnAlt, seaFloor, logContext);
+            // Every chain-tip spawn, the blocked tip's propagated hold included, seats a placed
+            // ground part on the ground; the endpoint path already did, and seating twice gives
+            // the same altitude.
+            if (body != null && orbitOverride == null
+                && tipRecording.TerminalStateValue == TerminalState.Landed
+                && VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot))
+            {
+                spawnAlt = VesselSpawner.SeatPlacedGroundPartSpawnAltitude(
+                    tipRecording, body, spawnLat, spawnLon, spawnAlt, -1, logContext ?? "chain-tip");
+            }
 
             ConfigNode spawnSnapshot = vesselSnapshot.CreateCopy();
             ChainTipRouteCargo.ApplyToSpawnCopy(spawnSnapshot, tipRecording, logContext);
@@ -853,6 +1128,11 @@ namespace Parsek
             {
                 ApplyTerrainCorrection(tipRecording, spawnSnapshot);
             }
+
+            // Dead crew guard (#170), the same rule as the end-of-recording spawn: a tip whose
+            // whole crew is dead is abandoned rather than spawned as an empty crewed pod.
+            if (VesselSpawner.TryAbandonChainTipForDeadCrew(tipRecording, spawnSnapshot, logContext))
+                return 0;
 
             if (VesselSpawner.ShouldRouteThroughSpawnAtPosition(tipRecording))
             {
@@ -1007,11 +1287,18 @@ namespace Parsek
             CelestialBody walkbackBody = VesselSpawner.ResolveSpawnRotationBody(tipRecording, lastPoint);
             CelestialBody walkbackSpawnBody = walkbackBody;
             TrajectoryPoint walkPt;
+            // Relative-section anchor offsets (and, with a resolved body, points on another
+            // body) are never read as lat/lon: the walk covers only the run that places.
+            List<TrajectoryPoint> walkPoints = SpawnCollisionDetector.ResolveWalkbackPointsOnBody(
+                tipRecording.Points,
+                tipRecording.TrackSections,
+                walkbackBody != null ? walkbackBody.name : null,
+                string.Format(ic, "chain tip '{0}'", tipRecording.RecordingId ?? "(unknown)"));
 
             if (walkbackBody != null)
             {
                 var walkResult = SpawnCollisionDetector.WalkbackAlongTrajectorySubdividedDetailed(
-                    tipRecording.Points,
+                    walkPoints,
                     walkbackBody.Radius,
                     SpawnCollisionDetector.DefaultWalkbackStepMeters,
                     (lat, lon, alt) => walkbackBody.GetWorldSurfacePosition(lat, lon, alt),
@@ -1048,7 +1335,7 @@ namespace Parsek
             else
             {
                 int validIdx = SpawnCollisionDetector.WalkbackAlongTrajectory(
-                    tipRecording.Points,
+                    walkPoints,
                     spawnBounds,
                     SpawnCollisionPadding,
                     pt =>
@@ -1080,7 +1367,7 @@ namespace Parsek
                     return 0;
                 }
 
-                walkPt = tipRecording.Points[validIdx];
+                walkPt = walkPoints[validIdx];
                 ParsekLog.Warn("SpawnCollision",
                     string.Format(ic,
                         "Trajectory walkback: vessel={0} — body resolution unavailable, falling back to point walkback at UT={1}",
@@ -1319,6 +1606,16 @@ namespace Parsek
         /// </summary>
         private static void ApplyTerrainCorrection(Recording rec, ConfigNode vesselSnapshot)
         {
+            if (VesselSpawner.IsAnchoredGroundPartSnapshot(vesselSnapshot))
+            {
+                // A placed ground part was already seated on the ground collider by
+                // SpawnChainTipWithResolvedState; a floor here would lift it into the air.
+                ParsekLog.Verbose("TerrainCorrect",
+                    "ApplyTerrainCorrection: placed ground part '" + rec.VesselName
+                    + "' keeps the seated spawn altitude (no safety floor)");
+                return;
+            }
+
             if (rec.TerminalPosition == null) return;
             var tp = rec.TerminalPosition.Value;
 
@@ -1383,6 +1680,16 @@ namespace Parsek
                     chain.OriginalVesselPid,
                     chain.ClaimedVessels != null ? chain.ClaimedVessels.Count : 0,
                     released));
+        }
+
+        /// <summary>
+        /// Stops tracking a held vessel no chain owns (a rescue pod released as its derelict,
+        /// <see cref="RewindVesselHold.ReleaseDueRescuePods"/>), so the real vessel that comes back under the same pid
+        /// is not read as ghosted. Returns whether one was tracked.
+        /// </summary>
+        internal bool ReleaseHeldVessel(uint vesselPid)
+        {
+            return CleanupGhostedVessel(vesselPid);
         }
 
         /// <summary>
@@ -1462,6 +1769,88 @@ namespace Parsek
             return vesselPid != 0 && vesselExists;
         }
 
+        internal const string ExemptReFlyVessel = "refly-vessel";
+
+        /// <summary>
+        /// Pure: why a chain-claimed vessel must stay live, or null when it may be ghosted.
+        /// Only the vessel of a live Re-Fly session (<paramref name="reFlyVesselPid"/>) is kept:
+        /// ghosting it leaves the re-fly with no vessel under the camera. Any other claimed
+        /// vessel, the active one included (a Tracking Station Fly, an F9), is ghosted as the
+        /// chain rule says, so it cannot be recovered in flight and paid for twice at the chain
+        /// tip (todo CHAIN-GHOSTS-ACTIVE-VESSEL-OUTSIDE-REFLY). A zero pid matches nothing.
+        /// </summary>
+        internal static string ResolveChainGhostExemption(uint claimPid, uint reFlyVesselPid)
+        {
+            if (claimPid == 0 || reFlyVesselPid == 0)
+                return null;
+            return claimPid == reFlyVesselPid ? ExemptReFlyVessel : null;
+        }
+
+        /// <summary>
+        /// Pure: <paramref name="claimPids"/> (the vessels a chain holds back) without the one
+        /// <see cref="ResolveChainGhostExemption"/> keeps live. A backstop that should never
+        /// fire: a slot whose vessel a later committed flight uses is sealed and cannot be
+        /// re-flown (<see cref="SlotInteractionSeal"/>), so a Re-Fly vessel is never claimed.
+        /// It stays so the camera never loses the vessel, and logs one Warn line per kept
+        /// vessel (bounded by the chain's claims; the chain feed runs once per flight load or
+        /// commit) and adds the count to <paramref name="exemptCount"/>. The chain itself stays
+        /// active: only the despawn is withheld.
+        /// </summary>
+        internal static List<uint> RemoveChainGhostExemptions(
+            List<uint> claimPids, uint chainKey, GhostChain chain,
+            uint reFlyVesselPid, ref int exemptCount)
+        {
+            var kept = new List<uint>();
+            if (claimPids == null)
+                return kept;
+            for (int i = 0; i < claimPids.Count; i++)
+            {
+                uint pid = claimPids[i];
+                string reason = ResolveChainGhostExemption(pid, reFlyVesselPid);
+                if (reason == null)
+                {
+                    kept.Add(pid);
+                    continue;
+                }
+                exemptCount++;
+                ParsekLog.Warn(Tag,
+                    string.Format(ic,
+                        "Chain vessel pid={0} kept live: {1} (chain={2} firstClaimUT={3} spawnUT={4}) " +
+                        "- the vessel a live Re-Fly flies is never ghosted; its slot should have been sealed",
+                        pid, reason, chainKey,
+                        FirstClaimUTFor(chain, pid).ToString("F1", ic),
+                        chain != null ? chain.SpawnUT.ToString("F1", ic) : "NaN"));
+            }
+            return kept;
+        }
+
+        /// <summary>
+        /// Is the claimed vessel <paramref name="pid"/> in the scene? Reads the same test seam as
+        /// <see cref="GhostVessel"/> (<see cref="ResolveClaimedVesselForTesting"/>), so the chain
+        /// feed can be driven headless; the live vessel list otherwise.
+        /// </summary>
+        internal static bool ClaimedVesselInScene(uint pid)
+        {
+            if (ResolveClaimedVesselForTesting != null)
+                return ResolveClaimedVesselForTesting(pid) != null;
+            return FlightRecorder.FindVesselByPid(pid) != null;
+        }
+
+        private static double FirstClaimUTFor(GhostChain chain, uint pid)
+        {
+            if (chain == null)
+                return double.NaN;
+            if (chain.ClaimedVessels != null)
+            {
+                for (int i = 0; i < chain.ClaimedVessels.Count; i++)
+                    if (chain.ClaimedVessels[i].Pid == pid)
+                        return chain.ClaimedVessels[i].FirstClaimUT;
+            }
+            if (chain.Links != null && chain.Links.Count > 0)
+                return chain.Links[0].ut;
+            return double.NaN;
+        }
+
         /// <summary>
         /// Stamps a chain whose tip spawn a collision just refused: the block flag, the UT
         /// the block began (the walkback timeout and the "blocked Ns" diagnostics measure
@@ -1530,6 +1919,54 @@ namespace Parsek
         }
 
         internal const string ChainTipTerminalOrbitRefusedReason = "terminal-orbit-cannot-spawn-safely";
+
+        /// <summary>
+        /// Pure: a tip that spawns on its recorded terminal orbit (an Orbiting terminal, or an
+        /// escape trajectory) whose orbit could not be resolved at the spawn UT is refused,
+        /// never placed at a trajectory point.
+        /// </summary>
+        internal static bool ShouldRefuseChainTipForUnresolvedTerminalOrbit(
+            bool usesRecordedTerminalOrbit,
+            bool orbitResolved)
+        {
+            return usesRecordedTerminalOrbit && !orbitResolved;
+        }
+
+        /// <summary>
+        /// Refuses a chain-tip spawn whose recorded terminal orbit could not be resolved
+        /// (<see cref="ShouldRefuseChainTipForUnresolvedTerminalOrbit"/>): stamps the same
+        /// CannotSpawnSafely verdict the end-of-recording spawn stamps
+        /// (<see cref="VesselSpawner.RejectUnresolvedTerminalOrbitSpawn"/>), so the next
+        /// attempt's entry check stops it and the held ghost is released, and ends a
+        /// collision block. Returns true when it refused.
+        /// </summary>
+        internal static bool StopChainTipForUnresolvedTerminalOrbit(
+            GhostChain chain,
+            Recording tip,
+            CelestialBody body,
+            bool usesRecordedTerminalOrbit,
+            bool orbitResolved,
+            double spawnUT,
+            string site)
+        {
+            if (!ShouldRefuseChainTipForUnresolvedTerminalOrbit(usesRecordedTerminalOrbit, orbitResolved))
+                return false;
+
+            VesselSpawner.RejectUnresolvedTerminalOrbitSpawn(tip, -1, body, spawnUT, double.NaN);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Chain tip spawn refused: recorded terminal orbit unresolved at spawn UT: site={0} " +
+                "tip={1} vessel={2} originalPid={3} terminal={4} escape={5} spawnUT={6:F2} reason={7}",
+                site,
+                tip?.RecordingId ?? "(null)",
+                tip?.VesselName ?? "(unknown)",
+                chain != null ? chain.OriginalVesselPid : 0u,
+                tip?.TerminalStateValue?.ToString() ?? "(none)",
+                Recording.IsEscapeTrajectoryTerminal(tip),
+                spawnUT,
+                tip?.TerminalSpawnSafetyReasonCode ?? "(none)"));
+            EndCollisionBlockForNonCollisionFailure(chain, ChainTipTerminalOrbitRefusedReason);
+            return true;
+        }
 
         /// <summary>
         /// Pure: does the tip already carry a terminal-orbit safety verdict that stops this

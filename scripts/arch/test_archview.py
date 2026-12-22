@@ -4096,8 +4096,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         self.assertGreater(self.types["Recording"]["fanIn"], 100)
 
     def test_interface_count_is_between_twenty_and_sixty(self):
-        # A sanity band on the role classifier, not a ratchet: the count grows
-        # with every seam interface (41 with the ghost part dresser).
+        # A smoke band against a classifier that stops recognising interfaces (or calls
+        # everything one), not a ratchet: a seam that needs an interface adds one.
         count = sum(1 for entry in self.model["types"] if entry["role"] == "interface")
         self.assertGreaterEqual(count, 20)
         self.assertLessEqual(count, 60)
@@ -4175,21 +4175,126 @@ class RealTreeSmokeTests(unittest.TestCase):
         # sinks (FlightRecorder's and BackgroundRecorder's), each reaching its owner and
         # reached from it: 438. The dead-method removal (item 25) deleted
         # RouteOriginCargoCheck.RequiresInventoryDebit, the type's only reference into the
-        # knot, so RouteOriginCargoCheck leaves it: 437. R1-02's shared scenario-node lookup
-        # (LogIO's ScenarioNodeLookup.ParsekScenarioName in place of nameof(ParsekScenario))
-        # removes the only knot reference of LedgerHeldWindow and PlaybackScopeTracker: 435.
-        # Multiplayer P2a-05 adds the playback catalog port and its own-timeline class:
-        # RecordingPlaybackCatalog reads RecordingStore and PendingTreeSlot, IPlaybackCatalog
-        # names Recording and RecordingTree, and the recorded-anchor pose resolver (a knot
-        # member) calls both: 437. The shared table-window chrome (TableWindowChrome, lifted
-        # out of StructureListWindowUI) calls ParsekUI's window helpers and the log-table
-        # window holds one, so it joins: 438.
+        # knot, so RouteOriginCargoCheck leaves it: 437. The crash coalescer moved into the
+        # Recording module (the background recorder coalesces its own separations, owner
+        # ruling Q15) and owns the broke-off cause constant SegmentBoundaryLogic now reads,
+        # its only reference into the knot, so CrashCoalescer leaves it: 436.
+        # PredictedEndingTakeover (owner ruling Q1b: a takeover of an abandoned stage drops
+        # its predicted ending) reads Recording and is called from the flight controller's
+        # restore and switch services, so it joins: 437.
+        # The Mission Profile window (P1b) calls MissionProfileBuilder.BuildProfile, whose
+        # analyzer, line builder, request, labels and row context read Recording, so the
+        # window, its shared LogTableWindowFrame and those eight profile types join beside
+        # the Mission Log's builder: 446 (one on the cut side of the first cut, eight on the
+        # uncut side of all three).
+        # ReplayedFlagCatchUp (todo FLAG-LOST-WHEN-REPLAY-HAD-NO-GHOST-2026-11-24) is called
+        # from the Space Center and the flight playback host and calls GhostPlaybackLogic's
+        # flag walk, so it joins: 447.
+        # Far watch step 2: FarWatchController (held by the flight controller, which it
+        # calls back as its host) and CameraDrone (called from the flight controller and
+        # the patches, calling GhostMapPresence's vessel-node hardening) join: 449.
+        # The science data tracker (held by the flight controller, reading its recorder and
+        # tree and calling the ghost / drone guard from its vessel event handlers) joins: 450.
+        # The Re-Fly interaction seal (SlotInteractionSeal, rewind design 1.8) reads the
+        # committed trees, the hold's future-use test and the routes, and the classifier and
+        # the start gate call it, so it joins: 451 (its SealingClaim record names nothing).
+        # Mission Rewatch step 1: RewatchSession (called by the scenario module, the flight
+        # controller, the far watch and the Missions window, and calling the stores, the
+        # rewind launcher and the load policy back) joins: 452. Its pure decisions, the return
+        # point, its hooks and the seam verb's pure half stay out (they reference no knot member
+        # back); it reaches the far watch and the scene-exit interceptor only through the flight
+        # controller, so the first cut still drops them, and the far watch and the Missions
+        # window reach it only through RewatchHooks, so the scenario cut drops it.
+        # The Recordings table's section headers: RecordingSections (the recording-to-sections
+        # lookup, design-mission-profile.md 4.9) calls the Profile builder and the Recordings
+        # table calls it, so it joins: 453. Its answer types, the reasons, the cache and the
+        # grouping stay out (the cache takes the tree builder as a delegate and none of them
+        # names a knot member back).
+        # Map lines by section, step 3: the polyline Driver and the flight / Tracking Station
+        # controllers read the map group lookup (MapGroupLookup), which calls the group builder
+        # (MapLineGroups), whose G2b conic reading and body facts name MissionPhaseAnalyzer and
+        # RecordingOptimizer, so both join: 455 (the compiled-IL residue does not move).
+        # Map icons plan step 3: both scenes' plain icons read one placement resolver
+        # (GhostMapPlacementResolver), which names the playback tail finders
+        # (GhostPlaybackLogic) and the body-fixed coverage predicate (ParsekFlight) so the
+        # icon and the ghost agree by construction, and both scene controllers call it, so
+        # it joins: 456.
+        # Split rule version 4, build step 4: the optimizer pass, the merge guard and the
+        # commits call SplitRuleV4, which reads RecordingOptimizer and RecordingStore back,
+        # so it joins: 457.
+        # Map icons plan step 7: the placement pass asks the arc clip patch whether it clips
+        # this frame (GhostOrbitArcPatch.PredictClipThisFrame) and the line Postfix reads its
+        # clip stamp, while the patch reads the Director and GhostMapPresence, so the patch
+        # and its two nested types (ArcClipPlan, ArcLogState) join: 460.
+        # Recorder format step 1: the PSK0 reader / writer dispatches format 2 to
+        # TrajectorySidecarV2, which calls the v1 row helpers back and reads
+        # RecordingStore and TrajectoryTextSidecarCodec, so it joins: 461.
+        # Looped station dock step 1 (todo LOOPED-DOCK-LIVE-STATION): the loop unit builder
+        # calls StationMeetingDiagnostic, which reads the tree, the member windows, the
+        # relaunch schedule and MissionPeriodicity, and StationOrbitMatch, which it calls and
+        # which reads MissionPeriodicity's phase-anchor rule, so both join: 463.
+        # Looped station dock step 3: the builder calls StationPhaseLock (which reads
+        # StationMeetingDiagnostic, whose lock line reads it back) and StationLockMemo (which
+        # calls StationOrbitMatch), so both join: 465.
+        # Looped station dock step 5: the builder calls StationApproachPlanBuilder, which
+        # reads the tree, the member windows, the schedule and StationMeetingDiagnostic, so
+        # it joins: 466 (LoopStationAnchor holds its skew rate as a literal and stays out).
+        # Looped station dock step 5, the re-keyed station: the lock (FlightGlobalsBodyInfo)
+        # and the flight positioner find the live station through LiveStationVessels, whose
+        # vessel set scans FlightGlobals.Vessels with GhostMapPresence's ghost / drone guard
+        # and the flight recorder's vessel list, so it and its set type join: 468
+        # (LiveStationIdentity, the pure rule in Core, stays out).
+        # Looped station dock step 6: the loop cancel (StationLoopCancel) reads the lock's
+        # result, the mission and the committed recordings and is called by the unit builder,
+        # so it joins: 469 (the miss rounding lives on StationLockMemo, so the memo keeps its
+        # references and the ghost playback cut still takes it).
+        # Looped station dock step 7: the route's station gate (RouteStationOrbitGate) reads
+        # the route, its backing mission id and the loop cancel's reading and is read by the
+        # dispatch evaluator, the ghost selector and the Logistics window, so it joins: 470.
+        # The station approach hide outside the flight engine (review E3): the scene live
+        # query (SceneStationLiveQuery) reads LiveStationVessels and is the default the ghost
+        # playback rules hand the map, Tracking Station and Space Center, so it joins: 471.
+        # The Route Trim window (ROUTE-LOOP-TRIM Step D): the window set builds
+        # RouteTrimWindowUI and the Logistics window greys its Trim... button on
+        # RouteTrimService's live gate, and the service reads the route store and builder, so
+        # the window, the service and six of its types (the apply context and outcome, the
+        # presentation, the preview, the section and the section set) join: 479. The route
+        # origin reading (StationOriginLock, called by the unit builder) joins too: 480. The
+        # openers live on the window, reached through ParsekWindowSet, not on ParsekUI, so
+        # ParsekUI takes no RouteCandidate reference and the flight cut keeps it.
+        # The watch warp cap's live side (WatchWarpCapController, owned by ParsekFlight and
+        # reading the committed list and the rewatch jump) joins: 481.
+        # The coast arc (GHOST-COAST-CHORD-BOB): RelativeAnchorCoastArc measures a section
+        # through RelativeAnchorResolver, which asks it, and GhostNearVesselTrace reads the ghost
+        # map vessel set and is owned by the playback host, so both join: 483.
+        # The lost switch link repair (SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES): LostSwitchLinkRepair
+        # and its context, called only from the scenario module's tree loads, join: 485.
+        # The route warp catch-up's run row (RouteOrchestrator.LoopRouteRun, step 2b), which
+        # the route tick builds and which holds the route and its loop unit, joins: 486.
+        # The station timing ladder (StationLadder, C3 step 2b), which builds the relaunch
+        # schedule and which MissionPeriodicity's schedule build dispatches to, joins: 487.
+        # The route's ladder chain (RouteLadderChain, C3 step 2b part 2), which reads the
+        # route and the relaunch schedule and is read by the backing mission build and the
+        # route tick, joins: 488.
+        # On the `multiplayer` branch five types move beside main's list. R1-02's shared
+        # scenario-node lookup (LogIO's ScenarioNodeLookup.ParsekScenarioName in place of
+        # nameof(ParsekScenario)) removes the only knot reference of LedgerHeldWindow and
+        # PlaybackScopeTracker: two fewer. P2a-05 adds the playback catalog port and its
+        # own-timeline class: RecordingPlaybackCatalog reads RecordingStore and
+        # PendingTreeSlot, IPlaybackCatalog names Recording and RecordingTree, and the
+        # recorded-anchor pose resolver (a knot member) calls both: two more. The shared
+        # table-window chrome (TableWindowChrome, lifted out of StructureListWindowUI) calls
+        # ParsekUI's window helpers and the log-table window holds one: one more. The ghost
+        # map vessel service (GhostMapVessels, P3-04) reads GhostMapPresence for the conic
+        # icon mode (GhostConicDrawIcons), so it and ForeignLaneGhostRefusal, which asks it
+        # for a pid's owner, join: two more. 491. It must not read VesselNameStore: that one
+        # reference takes the semantic residue (test_semantic) from 123 to 192.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [438, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [491, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4199,14 +4304,22 @@ class RealTreeSmokeTests(unittest.TestCase):
         # used across many modules (see README, "Editing modules.toml").
         # VesselSnapshotOps.cs joined them in the 2026-09-14 VesselSpawner
         # split, which named it in the Core rule; file-placement PR 9 moved
-        # VesselSpawner.cs itself to Controllers, so the kernel is 8 files.
-        # SafeFileId.cs (the id check under every sidecar path) made it 9.
-        # HomeSpaceCenter.cs (the KSC pad / runway position) made it 10.
-        self.assertEqual(self.by_name["Core"]["files"], 10)
+        # VesselSpawner.cs itself to Controllers, so the kernel is 8 files. Far watch
+        # step 2 adds CameraDroneIdentity.cs (the drone's plain ids, read by Recording,
+        # GameActions and Ghost below Controllers): 9. The recorder format step adds
+        # Crc32.cs (the CRC-32 every Parsek file container shares, read by Recording
+        # and the rewind containers): 10. The looped station dock adds LiveStationIdentity.cs
+        # (the one rule that finds the live vessel which IS a recorded launch identity, read
+        # by Missions' live lock and the Ghost / Controllers live approach): 11.
+        # The multiplayer branch adds SafeFileId.cs (the id check under every sidecar path)
+        # and HomeSpaceCenter.cs (the KSC pad / runway position): 13.
+        self.assertEqual(self.by_name["Core"]["files"], 13)
 
     def test_kernel_files_resolve_to_core(self):
         kernel = [
             "Core/BranchPoint.cs",
+            "Core/CameraDroneIdentity.cs",
+            "Core/Crc32.cs",
             "Core/IPlaybackTrajectory.cs",
             "Core/VesselLaunchIdentity.cs",
             "Core/VesselSnapshotOps.cs",
@@ -4216,6 +4329,7 @@ class RealTreeSmokeTests(unittest.TestCase):
             "Core/PlaybackTrajectoryBoundsResolver.cs",
             "Core/SafeFileId.cs",
             "Core/HomeSpaceCenter.cs",
+            "Core/LiveStationIdentity.cs",
         ]
         for name in kernel:
             self.assertEqual(self.model["fileModules"][name], "Core")
@@ -4368,18 +4482,83 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (438 -> 406, 406 -> 384, 384 -> 365). Item 25's RouteOriginCargoCheck (out of the
         # knot, see above) sat on the uncut side until the route cut, so the first two land one
         # lower and the route cut starts one lower and lands where it did (437 -> 405,
-        # 405 -> 383, 383 -> 365). R1-02's two types leaving the knot (see above) sat on the
-        # uncut side of all three cuts, so each lands two lower (435 -> 403, 403 -> 381,
-        # 381 -> 363).
-        # P2a-05's two catalog types (see the knot sizes above) stay on the uncut side through
-        # the first three cuts, so each lands two higher again (437 -> 405, 405 -> 383,
-        # 383 -> 365). TableWindowChrome (in the knot, see above) is reached from the window
-        # set the flight controller builds, so the first cut starts one higher and drops it
-        # too (438 -> 405).
+        # 405 -> 383, 383 -> 365). CrashCoalescer leaving the knot (see above) was on the cut
+        # side of the first cut, which therefore starts one lower and lands where it did
+        # (436 -> 405). PredictedEndingTakeover joining the knot (see above) sits on the cut
+        # side of the first cut, which therefore starts one higher and lands where it did
+        # (437 -> 405). The Mission Profile window's nine (see the knot sizes above) put one on
+        # the cut side of the first cut and eight on the uncut side of all three
+        # (446 -> 413, 413 -> 391, 391 -> 373). ReplayedFlagCatchUp (see the knot sizes above)
+        # leaves with GhostPlaybackLogic: one higher until the second cut, which lands where it
+        # did (447 -> 414, 414 -> 391). Far watch step 2's two (see the knot sizes above) put
+        # FarWatchController on the cut side of the first cut and CameraDrone on the uncut
+        # side of the first two (449 -> 415, 415 -> 392). ScienceHoldingsTracker (see the knot
+        # sizes above) is reached only from the flight controller, so the first cut drops it
+        # and lands where it did (450 -> 415). The cold-load switch-segment relink
+        # (ParsekScenario calls SwitchSegmentBuilder, todo SWITCH-SEGMENT-CHAIN-PIECES-
+        # AMBIGUOUS) keeps SwitchSegmentBuilder on the uncut side of the first three cuts,
+        # each one higher (450 -> 416, 416 -> 393, 393 -> 375, 375 -> 358). The interaction
+        # seal (see the knot sizes above) sits on the uncut side of the first four cuts, each
+        # one higher (451 -> 417, 417 -> 394, 394 -> 376, 376 -> 359). RewatchSession (see the
+        # knot sizes above) sits on the uncut side of the first four cuts, each one higher
+        # (452 -> 418, 418 -> 395, 395 -> 377, 377 -> 360). RecordingSections (see the knot
+        # sizes above) sits on the uncut side of the first four cuts, each one higher
+        # (453 -> 419, 419 -> 396, 396 -> 378, 378 -> 361). The map group lookup and the
+        # group builder (see the knot sizes above) sit on the uncut side of the first four
+        # cuts, each two higher (455 -> 421, 421 -> 398, 398 -> 380, 380 -> 363). The map
+        # placement resolver (see the knot sizes above) sits on the uncut side of the first
+        # four cuts, each one higher (456 -> 422, 422 -> 399, 399 -> 381, 381 -> 364).
+        # SplitRuleV4 (see the knot sizes above) sits on the uncut side of the first four
+        # cuts, each one higher (457 -> 423, 423 -> 400, 400 -> 382, 382 -> 365).
+        # GhostOrbitArcPatch and its two nested types (see the knot sizes above) sit on the
+        # uncut side of the first four cuts, each three higher (460 -> 426, 426 -> 403,
+        # 403 -> 385, 385 -> 368). TrajectorySidecarV2 (see the knot sizes above) sits on
+        # the uncut side of the first four cuts, each one higher (461 -> 427, 427 -> 404,
+        # 404 -> 386, 386 -> 369). The station meeting pair (see the knot sizes above) sits on
+        # the uncut side of the first cut; the ghost playback cut drops StationMeetingDiagnostic
+        # with it, so the second cut starts two higher and lands one higher, and the third and
+        # fourth are one higher (463 -> 429, 429 -> 405, 405 -> 386, 386 -> 368). The station
+        # lock pair (step 3) sits on the uncut side of the first three cuts, each two higher
+        # at the start of the first and one higher after the ghost playback cut takes
+        # StationPhaseLock's reference (465 -> 431, 431 -> 406, 406 -> 387, 387 -> 369).
+        # StationApproachPlanBuilder (step 5) sits on the uncut side of all four, each one
+        # higher (466 -> 432, 432 -> 407, 407 -> 388, 388 -> 370). LiveStationVessels and its
+        # vessel set (the re-keyed station) sit there too, each two higher (468 -> 434,
+        # 434 -> 409, 409 -> 390, 390 -> 372). StationLoopCancel (step 6) sits there too,
+        # each one higher (469 -> 435, 435 -> 410, 410 -> 391, 391 -> 373). The route's
+        # station gate (step 7) sits there too, each one higher (470 -> 436, 436 -> 411,
+        # 411 -> 392, 392 -> 374). The scene live query (E3) sits on the uncut side of the
+        # first cut only; the ghost playback cut takes it (471 -> 437, 437 -> 411).
+        # The Route Trim window's eight types (see the knot sizes above) sit on the uncut
+        # side of the first two cuts (479 -> 445, 445 -> 419); the route cut now beats the
+        # scenario module for third (419 -> 399), and the scenario cut is fourth
+        # (399 -> 380). The route origin reading (StationOriginLock) sits on the uncut side
+        # of all four, each one higher (480 -> 446, 446 -> 420, 420 -> 400, 400 -> 381).
+        # The watch warp cap's controller sits on the knot side of the flight cut only, so
+        # the cut drops it (481 -> 446).
+        # RelativeAnchorCoastArc sits on the uncut side of all four, GhostNearVesselTrace on
+        # the knot side of the first only (483 -> 447, 447 -> 421, 421 -> 401, 401 -> 382).
+        # The lost switch link repair's two types sit on the uncut side of the first two cuts
+        # (485 -> 449, 449 -> 423); reached only from the scenario module, they go with its cut,
+        # which beats the route for third again (423 -> 402); the route is fourth (402 -> 382).
+        # The route warp catch-up's run row (RouteOrchestrator.LoopRouteRun, step 2b) sits on
+        # the uncut side of the first three cuts and goes with the route cut (486 -> 450,
+        # 450 -> 424, 424 -> 403, 403 -> 382).
+        # The station timing ladder (StationLadder, step 2b) sits on the uncut side of the
+        # first cut and goes with the ghost playback cut (487 -> 451, 451 -> 424).
+        # The route's ladder chain (RouteLadderChain) sits on the uncut side of the first two
+        # cuts and goes with the route cut, which then drops one type more than the scenario
+        # cut and is third (488 -> 452, 452 -> 425, 425 -> 403); the scenario is fourth
+        # (403 -> 382).
+        # The multiplayer branch's five (see the knot sizes above): R1-02's two leave the
+        # uncut side of all the cuts, P2a-05's two catalog types join it, and TableWindowChrome
+        # is reached from the window set the flight controller builds, so the first cut drops
+        # it. GhostMapVessels and ForeignLaneGhostRefusal stay on the uncut side of the first
+        # three (491 -> 454, 454 -> 427, 427 -> 405); the scenario is fourth (405 -> 386).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 438)
-        self.assertEqual(first["sizeAfter"], 405)
+        self.assertEqual(first["sizeBefore"], 491)
+        self.assertEqual(first["sizeAfter"], 454)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4387,8 +4566,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 405)
-        self.assertEqual(second["sizeAfter"], 383)
+        self.assertEqual(second["sizeBefore"], 454)
+        self.assertEqual(second["sizeAfter"], 427)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4408,13 +4587,25 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (436 -> 419). Wave 2 W1a made launch identity a sink (installed rules), so it is
         # no longer a cut; the third cut was the scenario module (419 -> 404 then, 410 -> 395
         # after W1b). Since W1c the third cut is the route (406 -> 387; 388 -> 369 after W3b;
-        # 383 -> 364 after W6's window set; 383 -> 365 after item 25; 381 -> 363 after R1-02;
-        # 383 -> 365 after multiplayer P2a-05's catalog types).
+        # 383 -> 364 after W6's window set; 383 -> 365 after item 25).
+        # Far watch step 2: the route stays third (392 -> 374, the two far-watch types on its
+        # uncut side) and the recorder cut is fourth (374 -> 357).
+        # Removing the manual folders (2026-12-09) deletes GroupPickerUI and
+        # GroupPickerPresentation from the knot and adds ManualFolderFoldBack and its Work
+        # type, reached only from the scenario's cold load, so the scenario cut takes them
+        # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
+        # The Route Trim window (see above) puts the route third (419 -> 399) and the
+        # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 383)
-        self.assertEqual(third["sizeAfter"], 365)
+        self.assertEqual(third["sizeBefore"], 427)
+        self.assertEqual(third["sizeAfter"], 405)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+        fourth = self.model["knots"][0]["cuts"][3]
+        self.assertEqual(fourth["sink"], "ParsekScenario")
+        self.assertEqual(fourth["sizeBefore"], 405)
+        self.assertEqual(fourth["sizeAfter"], 386)
+        self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

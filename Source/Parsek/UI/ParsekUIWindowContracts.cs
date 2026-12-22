@@ -15,10 +15,7 @@ namespace Parsek
         void DrawIfOpen(Rect mainWindowRect);
         bool IsMouseOverOpenWindow(Vector2 mousePosition);
         void ReleaseInputLock();
-        bool IsGroupPickerOpen { get; }
-        void CloseGroupPickerForModeChange();
         void ClampTabForBasic();
-        List<string> KnownEmptyGroups { get; }
     }
 
     internal interface ITimelineWindow
@@ -86,6 +83,27 @@ namespace Parsek
         void OpenForRoute(string routeId, string displayTitle);
     }
 
+    // The Mission Profile: one instance, retargeted per mission (its Profile button).
+    internal interface IMissionProfileWindow
+    {
+        void DrawIfOpen(Rect mainWindowRect);
+        void ReleaseInputLock();
+        void OpenForMission(string treeId, string missionIdOrNull, string displayTitle);
+        // The rewatch's F key (design-mission-rewatch.md 13): open on this tree, or close.
+        bool IsOpenOnTree(string treeId);
+        void CloseFromKey(string why);
+    }
+
+    // The Route Trim window: one instance, a supply route's trim form or a candidate's
+    // create form (plan-route-loop-start-choice.md 2.7). Each open returns its refusal
+    // token, or null when it opened.
+    internal interface IRouteTrimWindow
+    {
+        bool IsOpen { get; set; }
+        void DrawIfOpen(Rect mainWindowRect);
+        void ReleaseInputLock();
+    }
+
     // The window set as ParsekUI receives it from its constructor's build callback.
     internal interface IParsekUIWindows
     {
@@ -98,5 +116,11 @@ namespace Parsek
         ILogisticsWindow Logistics { get; }
         IStructureLogWindow StructureList { get; }
         IStructureLogWindow RouteHistory { get; }
+        IMissionProfileWindow MissionProfile { get; }
+        IRouteTrimWindow RouteTrim { get; }
+        // The sub-windows and pickers the Esc key and the main window's close reach.
+        IList<EscClosableWindow> EscClosableSubWindows { get; }
+        // The sub-windows a hide remembers and a show reopens (ParsekWindowLayout).
+        IList<LayoutWindow> LayoutWindows { get; }
     }
 }

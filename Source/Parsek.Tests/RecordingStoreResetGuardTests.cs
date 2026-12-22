@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using Xunit;
 
@@ -467,24 +468,28 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(synthetic);
             Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
 
-            // Step 3: restore runs the prep helper. Models its internal
-            // sequence inline: onWipeStart callback fires (arms
-            // wipePerformed), RecordingStore reset succeeds, a later
-            // reset throws.
+            // Step 3: restore runs the real prep helper: onWipeStart fires
+            // (arms wipePerformed) before the RecordingStore reset. A later
+            // reset throwing inside the helper cannot be injected headlessly,
+            // so the throw is raised right after the helper returns; the arm
+            // point it depends on is the helper's own.
             bool restoreCommitted = false;
             bool wipePerformed = false;
             try
             {
-                // Helper: unsubscribe + flag flips first (cannot throw on
-                // pure assignments; not modeled).
-                // Helper: onWipeStart callback fires NOW, IMMEDIATELY
-                // before the first destructive reset. This is the round-6
-                // fix point.
-                Action onWipeStart = () => wipePerformed = true;
-                onWipeStart();
-
-                // Helper: first destructive reset succeeds.
-                RecordingStore.ResetForBatchFlightBaselineRestoreBypassingGuard();
+                // The real prep helper, wired the way the runner wires it:
+                // onWipeStart must fire IMMEDIATELY before the first
+                // destructive reset (the round-6 fix point), so the store
+                // is still whole when the callback arms the flag.
+                bool storeWholeAtArm = false;
+                ParsekScenario.PrepareForIsolatedBatchFlightBaselineRestore(
+                    onWipeStart: () =>
+                    {
+                        wipePerformed = true;
+                        storeWholeAtArm = RecordingStore.CommittedRecordings.Count == 2;
+                    });
+                Assert.True(wipePerformed);
+                Assert.True(storeWholeAtArm);
                 Assert.Empty(RecordingStore.CommittedRecordings);
 
                 // Helper: simulate a later reset (e.g.
@@ -524,6 +529,8 @@ namespace Parsek.Tests
             // batch-start snapshot.
             Assert.Single(RecordingStore.CommittedRecordings);
             Assert.Equal("PreBatchLive", RecordingStore.CommittedRecordings[0].VesselName);
+
+            AssertRunnerRollbackWiring();
         }
 
         [Fact]
@@ -610,6 +617,8 @@ namespace Parsek.Tests
             Assert.Equal(2, RecordingStore.CommittedRecordings.Count);
             Assert.Contains(RecordingStore.CommittedRecordings, r => r.VesselName == "PreBatchLive");
             Assert.Contains(RecordingStore.CommittedRecordings, r => r.VesselName == "TestMutation");
+
+            AssertRunnerRollbackWiring();
         }
 
         [Fact]
@@ -866,6 +875,39 @@ namespace Parsek.Tests
             Assert.Single(RecordingStore.CommittedRecordings);
             Assert.Equal("PreCrashLive", RecordingStore.CommittedRecordings[0].VesselName);
             Assert.Equal(liveTreeCount, RecordingStore.CommittedTrees.Count);
+
+            AssertRunnerRollbackWiring();
+        }
+
+        /// <summary>
+        /// The in-game runner's RestoreBatchFlightBaselineCore is not reachable
+        /// headlessly, so the three BatchFlightBaselineRestore cells above pin
+        /// its wiring by source: the prep helper's onWipeStart arms
+        /// wipePerformed, the finally rolls back only when the wipe ran and the
+        /// restore did not commit, and the restore commits only after the
+        /// quickload's flight-ready wait.
+        /// </summary>
+        private static void AssertRunnerRollbackWiring()
+        {
+            string root = OptimizerRepeatPassSweepTests.RepoRoot();
+            string text = SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "InGameTests", "InGameTestRunner.cs")).Replace("\r\n", "\n");
+            int prep = text.IndexOf(
+                "onWipeStart: () => wipePerformed = true);", StringComparison.Ordinal);
+            Assert.True(prep >= 0, "runner no longer arms wipePerformed from onWipeStart");
+            int ready = text.IndexOf(
+                "Helpers.QuickloadResumeHelpers.WaitForFlightReady(", prep, StringComparison.Ordinal);
+            int committed = text.IndexOf("restoreCommitted = true;", prep, StringComparison.Ordinal);
+            int gate = text.IndexOf(
+                "if (!restoreCommitted && wipePerformed && preWipeSnapshot != null)",
+                StringComparison.Ordinal);
+            Assert.True(ready > prep, "runner no longer waits for flight-ready after the prep wipe");
+            Assert.True(committed > ready, "runner commits the restore before the flight-ready wait");
+            Assert.True(gate > committed, "runner rollback is no longer gated on the wipe");
+            int rollback = text.IndexOf("preWipeSnapshot.Restore();", gate, StringComparison.Ordinal);
+            Assert.True(rollback > gate && rollback - gate < 200,
+                "runner rollback no longer restores the pre-wipe snapshot");
+            Assert.Equal(rollback, text.IndexOf("preWipeSnapshot.Restore();", StringComparison.Ordinal));
         }
 
         [Fact]

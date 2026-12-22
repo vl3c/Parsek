@@ -8,14 +8,22 @@ namespace Parsek
     {
         internal struct KscAnchorFrame
         {
-            internal KscAnchorFrame(Vector3d worldPos, Quaternion worldRot)
+            internal KscAnchorFrame(Vector3d worldPos, Quaternion worldRot,
+                string bodyFixedRecordingId = null, string bodyFixedBodyName = null)
             {
                 WorldPos = worldPos;
                 WorldRot = worldRot;
+                BodyFixedRecordingId = bodyFixedRecordingId;
+                BodyFixedBodyName = bodyFixedBodyName;
             }
 
             internal Vector3d WorldPos;
             internal Quaternion WorldRot;
+            // The recording whose body-fixed samples built the anchor pose, and their body
+            // (AnchorPose.BodyFixedRecordingId): the loop turn-back turns the pose with that
+            // recording as drawn. Null for an inertial or live anchor.
+            internal string BodyFixedRecordingId;
+            internal string BodyFixedBodyName;
         }
 
         internal struct KscPoseResolution
@@ -26,6 +34,12 @@ namespace Parsek
             internal string Branch;
             internal string FailureReason;
             internal string AnchorRecordingId;
+            // The recording a Relative pose is tied to for the loop turn-back (todo
+            // LOOP-BODY-FIXED-PHASE-MISMATCH): the anchor whose body-fixed samples built the
+            // anchor pose, or the section's anchor for a body-fixed primary; and its body. Null
+            // for an Absolute pose and for an inertial or live anchor.
+            internal string TurnSourceRecordingId;
+            internal string TurnSourceBodyName;
 
             internal static KscPoseResolution Success(
                 Vector3d worldPos,
@@ -76,7 +90,24 @@ namespace Parsek
             double targetUT,
             out KscAnchorFrame anchorFrame);
 
+        /// <summary>Live body state for the orbit-tail pose: world position and GM.</summary>
+        internal delegate bool KscBodyStateLookup(
+            string bodyName,
+            out Vector3d bodyWorldPos,
+            out double gravParameter);
+
+        /// <summary>
+        /// Live planet turn for a looped ground-ending predicted tail (owner ruling R4b), see
+        /// <see cref="GhostPlaybackLogic.TryResolveTailPlanetTurn"/>.
+        /// </summary>
+        internal delegate bool KscTailTurnLookup(
+            string bodyName,
+            double shiftSeconds,
+            out GhostPlaybackLogic.TailPlanetTurn turn);
+
         internal const int KscFlatPointFrameSourceKey = 0;
+        internal const string KscOrbitTailBranch = "orbit-tail";
+        internal const string KscOrbitTailSlideBranch = "orbit-tail-slide";
 
         /// <summary>
         /// Interpolates the KSC playback pose and dispatches the point payload
@@ -89,7 +120,11 @@ namespace Parsek
             double targetUT,
             KscSurfaceLookup surfaceLookup,
             KscRecordedAnchorLookup anchorLookup,
-            out KscPoseResolution pose)
+            out KscPoseResolution pose,
+            KscBodyStateLookup bodyStateLookup = null,
+            KscTailTurnLookup tailTurnLookup = null,
+            double replayOffsetSeconds = 0.0,
+            LoopTurnBack loopTurnBack = default(LoopTurnBack))
         {
             pose = KscPoseResolution.Failure("none", "recording-null", null);
             if (rec == null)
@@ -97,6 +132,25 @@ namespace Parsek
                 ParsekLog.Verbose("KSCGhost",
                     $"KSC pose interpolation skipped: recording=null targetUT={FormatUt(targetUT)}");
                 return false;
+            }
+
+            // Past the last recorded point the ghost follows its orbit tail to the recording's
+            // end (a crash coast down to the ground), instead of hanging at the last sample.
+            if (bodyStateLookup != null
+                && GhostPlaybackLogic.TryFindTailSegment(rec, targetUT, out OrbitSegment tailSegment))
+            {
+                return TryResolveKscTailPose(
+                    rec, tailSegment, targetUT, surfaceLookup, bodyStateLookup, out pose,
+                    tailTurnLookup, replayOffsetSeconds, loopTurnBack);
+            }
+            // A predicted tail that starts past the bridge cap: slide to it across the gap.
+            if (bodyStateLookup != null
+                && GhostPlaybackLogic.TryFindTailSlide(
+                    rec, targetUT, out OrbitSegment slideSegment, out double slideLastPointUT))
+            {
+                return TryResolveKscTailSlidePose(
+                    rec, slideSegment, slideLastPointUT, targetUT, surfaceLookup, bodyStateLookup, out pose,
+                    tailTurnLookup, replayOffsetSeconds, loopTurnBack);
             }
 
             int targetSectionIndex = FindKscTrackSectionIndex(rec, targetUT);
@@ -159,10 +213,13 @@ namespace Parsek
                 return TryResolveKscPointPose(
                     rec,
                     before,
+                    targetUT,
                     pointSection,
                     surfaceLookup,
                     anchorLookup,
-                    out pose);
+                    out pose)
+                    && ApplyKscLoopTurnBack(ref pose, rec, pointSection, before.bodyName,
+                        loopTurnBack, bodyStateLookup, tailTurnLookup);
             }
 
             if (t == 0f && before.ut == after.ut)
@@ -171,10 +228,13 @@ namespace Parsek
                 return TryResolveKscPointPose(
                     rec,
                     before,
+                    targetUT,
                     pointSection,
                     surfaceLookup,
                     anchorLookup,
-                    out pose);
+                    out pose)
+                    && ApplyKscLoopTurnBack(ref pose, rec, pointSection, before.bodyName,
+                        loopTurnBack, bodyStateLookup, tailTurnLookup);
             }
 
             TrackSection? section = targetSection ?? FindKscTrackSection(rec, before.ut);
@@ -183,10 +243,314 @@ namespace Parsek
                 before,
                 after,
                 t,
+                targetUT,
                 section,
                 surfaceLookup,
                 anchorLookup,
-                out pose);
+                out pose)
+                && ApplyKscLoopTurnBack(ref pose, rec, section, before.bodyName,
+                    loopTurnBack, bodyStateLookup, tailTurnLookup);
+        }
+
+        /// <summary>
+        /// The loop turn-back on the Space Center (todo LOOP-BODY-FIXED-PHASE-MISMATCH): an
+        /// Absolute body-fixed pose on an orbit-only body of a looped replay is turned back with
+        /// the body's spin by the replay offset, a rigid turn about the spin axis (the same as
+        /// shifting the longitude and the surface-relative attitude), so the stretch draws with
+        /// its orbit. A Relative section (its body-fixed primary included) and every other body
+        /// keep their pose; a default <paramref name="loopTurnBack"/> (non-loop) changes nothing.
+        /// Always returns true: the pose stays resolved.
+        /// </summary>
+        internal static bool ApplyKscLoopTurnBack(
+            ref KscPoseResolution pose, Recording rec, TrackSection? section, string bodyName,
+            LoopTurnBack loopTurnBack,
+            KscBodyStateLookup bodyStateLookup, KscTailTurnLookup tailTurnLookup)
+        {
+            GhostPlaybackLogic.TailPlanetTurn turn;
+            double seconds;
+            if (section.HasValue && section.Value.referenceFrame == ReferenceFrame.Relative)
+            {
+                // A Relative pose (anchor-resolved or its body-fixed primary) follows the recording
+                // it is tied to: turned iff that anchor is drawn turned.
+                if (string.IsNullOrEmpty(pose.TurnSourceRecordingId))
+                    return true;
+                if (!string.IsNullOrEmpty(pose.TurnSourceBodyName))
+                    bodyName = pose.TurnSourceBodyName;
+                turn = ResolveKscAnchoredLoopTurnBack(
+                    pose.TurnSourceRecordingId, bodyName, loopTurnBack, tailTurnLookup, out seconds);
+            }
+            else if (section.HasValue && section.Value.referenceFrame != ReferenceFrame.Absolute)
+            {
+                return true;
+            }
+            else
+            {
+                turn = ResolveKscLoopTurnBack(bodyName, loopTurnBack, tailTurnLookup, out seconds);
+            }
+            if (!turn.Active || bodyStateLookup == null
+                || !bodyStateLookup(bodyName, out Vector3d bodyPos, out _))
+                return true;
+            pose.WorldPos = turn.Apply(bodyPos, pose.WorldPos);
+            pose.WorldRot = turn.ApplyRotation(pose.WorldRot);
+            if (ParsekLog.IsVerboseEnabled)
+                GhostPlaybackLogic.LogLoopTurnBackApplied(loopTurnBack.Bodies, "ksc",
+                    rec != null ? rec.RecordingId : null, bodyName, seconds,
+                    turn.AngleRad * (180.0 / Math.PI));
+            return true;
+        }
+
+        /// <summary>The anchored loop turn-back (a placement tied to
+        /// <paramref name="anchorRecordingId"/>, LoopTurnBack.AnchoredTurnBackFor) as a rigid planet
+        /// turn.</summary>
+        internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscAnchoredLoopTurnBack(
+            string anchorRecordingId, string bodyName, LoopTurnBack loopTurnBack,
+            KscTailTurnLookup tailTurnLookup, out double seconds)
+        {
+            seconds = loopTurnBack.AnchoredTurnBackFor(anchorRecordingId, bodyName);
+            if (seconds == 0.0 || tailTurnLookup == null
+                || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+            {
+                seconds = 0.0;
+                return default(GhostPlaybackLogic.TailPlanetTurn);
+            }
+            return turn;
+        }
+
+        /// <summary>The loop turn-back of <paramref name="bodyName"/> as a rigid planet turn:
+        /// identity unless the body is orbit-only for the replayed set and the offset is
+        /// usable.</summary>
+        internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscLoopTurnBack(
+            string bodyName, LoopTurnBack loopTurnBack,
+            KscTailTurnLookup tailTurnLookup, out double seconds)
+        {
+            seconds = loopTurnBack.TurnBackOnlyFor(bodyName);
+            if (seconds == 0.0 || tailTurnLookup == null
+                || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+            {
+                seconds = 0.0;
+                return default(GhostPlaybackLogic.TailPlanetTurn);
+            }
+            return turn;
+        }
+
+        /// <summary>
+        /// KSC pose on an orbit tail: the tail conic around the body, eased off the last
+        /// recorded point over the same continuity blend the flight ghost uses (so the tail
+        /// start does not jump), with the attitude the segment's stored orbital-frame rotation
+        /// decodes to, or the last recorded attitude when it carries none.
+        /// </summary>
+        internal static bool TryResolveKscTailPose(
+            Recording rec,
+            OrbitSegment tailSegment,
+            double targetUT,
+            KscSurfaceLookup surfaceLookup,
+            KscBodyStateLookup bodyStateLookup,
+            out KscPoseResolution pose,
+            KscTailTurnLookup tailTurnLookup = null,
+            double replayOffsetSeconds = 0.0,
+            LoopTurnBack loopTurnBack = default(LoopTurnBack))
+        {
+            if (!HomeWorld.IsHomeBodyName(tailSegment.bodyName))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailBranch, "non-kerbin", null);
+                ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-tail-non-kerbin-{rec.RecordingId}",
+                    $"KSC orbit tail skipped: recording={rec.DebugName} body={tailSegment.bodyName ?? "null"} " +
+                    $"targetUT={FormatUt(targetUT)}");
+                return false;
+            }
+            if (!bodyStateLookup(tailSegment.bodyName, out Vector3d bodyPos, out double mu))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailBranch, "body-not-found", null);
+                return false;
+            }
+            if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
+                    tailSegment, mu, targetUT, out Vector3d offset, out Vector3d velocity))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailBranch, "tail-propagation-failed", null);
+                ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-tail-propagate-{rec.RecordingId}",
+                    $"KSC orbit tail propagation failed: recording={rec.DebugName} targetUT={FormatUt(targetUT)}");
+                return false;
+            }
+
+            GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
+                rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds);
+            Vector3d worldPos = turn.Apply(bodyPos, bodyPos + offset);
+            TrajectoryPoint lastPoint = rec.Points[rec.Points.Count - 1];
+            TrackSection? lastSection = FindKscTrackSection(rec, lastPoint.ut);
+            bool lastPointBodyFixed = !lastSection.HasValue
+                || lastSection.Value.referenceFrame != ReferenceFrame.Relative;
+            Vector3d lastPointWorld = Vector3d.zero;
+            Quaternion lastBodyRot = Quaternion.identity;
+            bool haveLastPointPose = lastPointBodyFixed
+                && string.Equals(lastPoint.bodyName, tailSegment.bodyName, StringComparison.Ordinal)
+                && surfaceLookup(
+                    lastPoint.bodyName,
+                    lastPoint.latitude,
+                    lastPoint.longitude,
+                    lastPoint.altitude,
+                    out lastPointWorld,
+                    out lastBodyRot);
+            // The continuity anchor is the last recorded point as the ghost drew it: turned back
+            // with an orbit-only body's spin in a looped replay (identity otherwise).
+            GhostPlaybackLogic.TailPlanetTurn anchorTurn = haveLastPointPose
+                ? ResolveKscLoopTurnBack(lastPoint.bodyName, loopTurnBack, tailTurnLookup, out _)
+                : default(GhostPlaybackLogic.TailPlanetTurn);
+            if (anchorTurn.Active)
+                lastPointWorld = anchorTurn.Apply(bodyPos, lastPointWorld);
+            double blendWeight = 0.0;
+            if (haveLastPointPose && tailSegment.isPredicted)
+            {
+                double blendSeconds = GhostPlaybackEngine.ResolvePredictedOrbitTailContinuityBlendSeconds(
+                    lastPoint.ut, tailSegment.startUT);
+                blendWeight = GhostPlaybackEngine.ResolvePredictedOrbitTailContinuityWeight(
+                    lastPoint.ut, targetUT, blendSeconds);
+                if (blendWeight > 1e-6
+                    && GhostPlaybackLogic.TryComputeTailWorldOffset(
+                        tailSegment, mu, lastPoint.ut, out Vector3d anchorOffset, out _))
+                {
+                    Vector3d continuity = lastPointWorld - turn.Apply(bodyPos, bodyPos + anchorOffset);
+                    worldPos = worldPos + continuity * blendWeight;
+                }
+                else
+                {
+                    blendWeight = 0.0;
+                }
+            }
+
+            Quaternion worldRot;
+            string attitude;
+            if (GhostPlaybackLogic.TryResolveTailWorldRotation(tailSegment, offset, velocity, out Quaternion tailRot))
+            {
+                worldRot = turn.ApplyRotation(tailRot);
+                attitude = "orbital-frame";
+            }
+            else if (haveLastPointPose)
+            {
+                worldRot = anchorTurn.ApplyRotation(TrajectoryMath.PureMultiply(
+                    lastBodyRot, TrajectoryMath.SanitizeQuaternion(lastPoint.rotation)));
+                attitude = "last-point";
+            }
+            else
+            {
+                worldRot = Quaternion.identity;
+                attitude = "identity";
+            }
+
+            pose = KscPoseResolution.Success(worldPos, worldRot, KscOrbitTailBranch, null);
+            ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-orbit-tail-{rec.RecordingId}",
+                $"KSC orbit tail playback resolved: recording={rec.DebugName} targetUT={FormatUt(targetUT)} " +
+                $"segment=[{FormatUt(tailSegment.startUT)},{FormatUt(tailSegment.endUT)}] " +
+                $"predicted={tailSegment.isPredicted} continuityWeight={blendWeight.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)} " +
+                $"attitude={attitude} planetTurnDeg={(turn.AngleRad * (180.0 / Math.PI)).ToString("F4", System.Globalization.CultureInfo.InvariantCulture)}",
+                2.0);
+            return true;
+        }
+
+        /// <summary>
+        /// KSC pose across a gap the bridge cap does not cover (owner ruling L5): the ghost
+        /// slides from the last recorded point to the predicted path's start
+        /// (<see cref="GhostPlaybackLogic.TryComputeTailSlideWorldPosition"/>), its attitude
+        /// easing from the last recorded one to the tail's start attitude.
+        /// </summary>
+        internal static bool TryResolveKscTailSlidePose(
+            Recording rec,
+            OrbitSegment slideSegment,
+            double lastPointUT,
+            double targetUT,
+            KscSurfaceLookup surfaceLookup,
+            KscBodyStateLookup bodyStateLookup,
+            out KscPoseResolution pose,
+            KscTailTurnLookup tailTurnLookup = null,
+            double replayOffsetSeconds = 0.0,
+            LoopTurnBack loopTurnBack = default(LoopTurnBack))
+        {
+            if (!HomeWorld.IsHomeBodyName(slideSegment.bodyName))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailSlideBranch, "non-kerbin", null);
+                return false;
+            }
+            if (!bodyStateLookup(slideSegment.bodyName, out Vector3d bodyPos, out double mu))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailSlideBranch, "body-not-found", null);
+                return false;
+            }
+            if (!GhostPlaybackLogic.TryGetTailSlideAnchorPoints(rec, slideSegment,
+                    out TrajectoryPoint last, out TrajectoryPoint prev, out bool hasPrev)
+                || !surfaceLookup(last.bodyName, last.latitude, last.longitude, last.altitude,
+                    out Vector3d lastWorld, out Quaternion lastBodyRot))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailSlideBranch, "no-slide-anchor", null);
+                return false;
+            }
+            Vector3d prevWorld = Vector3d.zero;
+            if (hasPrev
+                && !surfaceLookup(prev.bodyName, prev.latitude, prev.longitude, prev.altitude,
+                    out prevWorld, out _))
+                hasPrev = false;
+            // The slide leaves the last recorded points as the ghost drew them: turned back with
+            // an orbit-only body's spin in a looped replay (identity otherwise).
+            GhostPlaybackLogic.TailPlanetTurn anchorTurn =
+                ResolveKscLoopTurnBack(last.bodyName, loopTurnBack, tailTurnLookup, out _);
+            if (anchorTurn.Active)
+            {
+                lastWorld = anchorTurn.Apply(bodyPos, lastWorld);
+                if (hasPrev)
+                    prevWorld = anchorTurn.Apply(bodyPos, prevWorld);
+            }
+            GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
+                rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds);
+            if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
+                    slideSegment, mu, slideSegment.startUT, out Vector3d startOffset, out Vector3d startVelocity)
+                || !GhostPlaybackLogic.TryComputeTailSlideWorldPosition(
+                    bodyPos, lastWorld, prevWorld, hasPrev, last.ut - prev.ut,
+                    turn.Apply(bodyPos, bodyPos + startOffset) - bodyPos,
+                    (Vector3d)turn.ApplyVector((Vector3)startVelocity),
+                    lastPointUT, slideSegment.startUT, targetUT,
+                    out Vector3d worldPos, out double fraction))
+            {
+                pose = KscPoseResolution.Failure(KscOrbitTailSlideBranch, "slide-failed", null);
+                ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-tail-slide-failed-{rec.RecordingId}",
+                    $"KSC predicted tail slide unresolved: recording={rec.DebugName} targetUT={FormatUt(targetUT)}");
+                return false;
+            }
+
+            Quaternion startRot = anchorTurn.ApplyRotation(TrajectoryMath.PureMultiply(
+                lastBodyRot, TrajectoryMath.SanitizeQuaternion(last.rotation)));
+            Quaternion endRot = GhostPlaybackLogic.TryResolveTailWorldRotation(
+                slideSegment, startOffset, startVelocity, out Quaternion tailRot)
+                ? turn.ApplyRotation(tailRot)
+                : startRot;
+            Quaternion worldRot = TrajectoryMath.PureSlerp(
+                startRot, endRot, (float)GhostPlaybackLogic.SmoothStep01(fraction));
+
+            pose = KscPoseResolution.Success(worldPos, worldRot, KscOrbitTailSlideBranch, null);
+            ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-tail-slide-{rec.RecordingId}",
+                $"KSC predicted tail slide: recording={rec.DebugName} targetUT={FormatUt(targetUT)} " +
+                $"lastPointUT={FormatUt(lastPointUT)} tailStartUT={FormatUt(slideSegment.startUT)} " +
+                $"fraction={fraction.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)}",
+                2.0);
+            return true;
+        }
+
+        /// <summary>
+        /// The planet turn for a KSC tail pose (owner ruling R4b): a replay
+        /// (<paramref name="replayOffsetSeconds"/> = target UT minus now, nonzero for a loop
+        /// cycle) of a ground-ending predicted tail turns with the planet; anything else, or
+        /// no lookup, is the identity.
+        /// </summary>
+        internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscTailTurn(
+            Recording rec, OrbitSegment segment, double targetUT,
+            KscTailTurnLookup tailTurnLookup, double replayOffsetSeconds)
+        {
+            GhostPlaybackLogic.TailPlanetTurn turn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (tailTurnLookup == null)
+                return turn;
+            double shift = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
+                rec, segment, isReplay: true, playbackUT: targetUT,
+                currentUT: targetUT - replayOffsetSeconds);
+            if (shift == 0.0 || !tailTurnLookup(segment.bodyName, shift, out turn))
+                return default(GhostPlaybackLogic.TailPlanetTurn);
+            return turn;
         }
 
         private static List<TrajectoryPoint> SelectKscInterpolationFrames(
@@ -207,6 +571,8 @@ namespace Parsek
                         out _,
                         out _))
                 {
+                    // A Relative section holds targetUT here, so the predicted tail (past every
+                    // section) is out of reach: the orbit-tail pose is dispatched before this.
                     if (DebrisRelativePlaybackPolicy.ShouldRetireOutsideAuthoredRelativeCoverage(
                             rec,
                             targetUT,
@@ -237,13 +603,22 @@ namespace Parsek
             return rec?.Points;
         }
 
-        private static bool ShouldUseKscBodyFixedPrimary(
+        /// <summary>
+        /// True when the Space Center draws a Relative section from its body-fixed frames:
+        /// parent-anchored debris outside a loop-anchored chain, and a foreign-anchored section
+        /// (<see cref="ForeignAnchorSection.IsForeignAnchored"/>), which names no recording to
+        /// resolve its anchor-local offsets against.
+        /// </summary>
+        internal static bool ShouldUseKscBodyFixedPrimary(
             Recording rec,
             TrackSection section,
             double targetUT)
         {
-            return section.referenceFrame == ReferenceFrame.Relative
-                && DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(rec)
+            if (section.referenceFrame != ReferenceFrame.Relative)
+                return false;
+            if (rec != null && ForeignAnchorSection.IsForeignAnchored(section, rec.LoopAnchorVesselId))
+                return true;
+            return DebrisRelativePlaybackPolicy.ShouldRetireOnRecordedParentAnchorMiss(rec)
                 && !GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(rec, targetUT);
         }
 
@@ -272,9 +647,15 @@ namespace Parsek
             return sectionIdx;
         }
 
+        /// <summary>
+        /// The pose of one sample drawn at <paramref name="playbackUT"/>. A RELATIVE sample holds
+        /// its offset beside the pose the anchor has at <paramref name="playbackUT"/>, never at
+        /// the UT of the sample.
+        /// </summary>
         private static bool TryResolveKscPointPose(
             Recording rec,
             TrajectoryPoint point,
+            double playbackUT,
             TrackSection? section,
             KscSurfaceLookup surfaceLookup,
             KscRecordedAnchorLookup anchorLookup,
@@ -285,7 +666,7 @@ namespace Parsek
                 : ReferenceFrame.Absolute;
             bool useBodyFixedPrimary = section.HasValue
                 && ShouldUseKscBodyFixedPrimary(rec, section.Value, point.ut);
-            if (point.bodyName != "Kerbin")
+            if (!HomeWorld.IsHomeBodyName(point.bodyName))
             {
                 pose = KscPoseResolution.Failure(
                     DescribeKscBranch(section, useBodyFixedPrimary),
@@ -307,7 +688,7 @@ namespace Parsek
                     storedRot,
                     section.Value,
                     FindKscTrackSectionIndex(rec, point.ut),
-                    point.ut,
+                    playbackUT,
                     anchorLookup,
                     out pose);
             }
@@ -336,6 +717,8 @@ namespace Parsek
                 worldRot,
                 DescribeKscBranch(section, useBodyFixedPrimary),
                 null);
+            if (useBodyFixedPrimary)
+                StampKscBodyFixedPrimaryTurnSource(ref pose, section.Value, point.bodyName);
             // Own rate-limit key per emitter: the point and segment paths used to share
             // one, so whichever fired first inside the window silenced the other.
             ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-surface-point-{rec.RecordingId}",
@@ -353,11 +736,17 @@ namespace Parsek
             return value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// The pose between two samples, <paramref name="t"/> clamped to them. A RELATIVE pose
+        /// resolves its anchor at <paramref name="playbackUT"/>: past the last sample the clamped
+        /// sample UT stops there while the anchor moves on.
+        /// </summary>
         private static bool TryResolveKscSegmentPose(
             Recording rec,
             TrajectoryPoint before,
             TrajectoryPoint after,
             float t,
+            double playbackUT,
             TrackSection? section,
             KscSurfaceLookup surfaceLookup,
             KscRecordedAnchorLookup anchorLookup,
@@ -369,7 +758,7 @@ namespace Parsek
                 : ReferenceFrame.Absolute;
             bool useBodyFixedPrimary = section.HasValue
                 && ShouldUseKscBodyFixedPrimary(rec, section.Value, targetUT);
-            if (before.bodyName != "Kerbin" || after.bodyName != "Kerbin")
+            if (!HomeWorld.IsHomeBodyName(before.bodyName) || !HomeWorld.IsHomeBodyName(after.bodyName))
             {
                 pose = KscPoseResolution.Failure(
                     DescribeKscBranch(section, useBodyFixedPrimary),
@@ -395,7 +784,7 @@ namespace Parsek
                     storedRot,
                     section.Value,
                     FindKscTrackSectionIndex(rec, targetUT),
-                    targetUT,
+                    playbackUT,
                     anchorLookup,
                     out pose);
             }
@@ -444,6 +833,8 @@ namespace Parsek
                 worldRot,
                 DescribeKscBranch(section, useBodyFixedPrimary),
                 null);
+            if (useBodyFixedPrimary)
+                StampKscBodyFixedPrimaryTurnSource(ref pose, section.Value, before.bodyName);
             ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-surface-segment-{rec.RecordingId}",
                 $"KSC SURFACE playback resolved: recording={rec.DebugName} " +
                 $"targetUT={FormatUt(targetUT)} body={before.bodyName} branch={pose.Branch}",
@@ -507,6 +898,8 @@ namespace Parsek
                 anchor.WorldRot,
                 storedRot);
             pose = KscPoseResolution.Success(worldPos, worldRot, "relative", anchorRecordingId);
+            pose.TurnSourceRecordingId = anchor.BodyFixedRecordingId;
+            pose.TurnSourceBodyName = anchor.BodyFixedBodyName;
             ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-relative-position-{rec.RecordingId}",
                 $"RELATIVE KSC playback resolved: recording={rec.DebugName} " +
                 $"contract=anchor-local " +
@@ -514,6 +907,15 @@ namespace Parsek
                 $"anchorRec={anchorRecordingId} |offset|={FormatUt(Math.Sqrt(dx * dx + dy * dy + dz * dz))}m",
                 2.0);
             return true;
+        }
+
+        // A body-fixed primary pose is the Relative section's shadow: it follows the section's
+        // anchor in a loop.
+        private static void StampKscBodyFixedPrimaryTurnSource(
+            ref KscPoseResolution pose, TrackSection section, string bodyName)
+        {
+            pose.TurnSourceRecordingId = NormalizeKscAnchorRecordingId(section);
+            pose.TurnSourceBodyName = bodyName;
         }
 
         private static string NormalizeKscAnchorRecordingId(TrackSection section)
@@ -557,7 +959,9 @@ namespace Parsek
 
             anchorFrame = new KscAnchorFrame(
                 pose.WorldPos,
-                pose.WorldRotation);
+                pose.WorldRotation,
+                pose.BodyFixedRecordingId,
+                pose.BodyFixedBodyName);
             return true;
         }
 

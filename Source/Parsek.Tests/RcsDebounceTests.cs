@@ -16,8 +16,13 @@ namespace Parsek.Tests
     /// no shared static state and deliberately carries no <c>[Collection("Sequential")]</c>.
     ///
     /// Contracts under test (not tuning constants):
-    ///  - a run of consecutive active frames emits exactly one RCSActivated, and only
+    ///  - the recorded signal is "thrusters firing" (RCS toggle on AND a positive power), never
+    ///    the toggle alone: a toggled-on module whose thrusters are silent records nothing;
+    ///  - a run of consecutive firing frames emits exactly one RCSActivated, and only
     ///    once the run reaches <see cref="FlightRecorder.RcsDebounceFrameThreshold"/>;
+    ///  - a recording module that falls silent with the toggle still on emits one RCSStopped
+    ///    after <see cref="FlightRecorder.RcsStopQuietFrameThreshold"/> quiet frames, and a
+    ///    firing frame inside that window cancels it (SAS pulses do not write stop / start pairs);
     ///  - a run that ends before the threshold emits nothing at all and leaves no state;
     ///  - deactivation of a sustained run emits exactly one RCSStopped and clears every
     ///    per-key entry, so the key is indistinguishable from one never seen;
@@ -32,6 +37,7 @@ namespace Parsek.Tests
         // Read symbolically - the suite asserts the SHAPE of the debounce window, not the
         // number of frames it happens to be tuned to.
         private const int Threshold = FlightRecorder.RcsDebounceFrameThreshold;
+        private const int QuietThreshold = FlightRecorder.RcsStopQuietFrameThreshold;
 
         // The throttle-change deadband is a bare literal inside CheckRcsTransition with no
         // exposed symbol. Mirrored here so the deadband tests read as "half the deadband is
@@ -423,7 +429,7 @@ namespace Parsek.Tests
         [InlineData(0.5f, 0.5f + ThrottleDeadband * 2f)]   // rising well past the deadband
         [InlineData(0.5f, 0.5f - ThrottleDeadband * 2f)]   // falling well past the deadband
         [InlineData(0.5f, 1f)]                             // full swing up
-        [InlineData(0.5f, 0f)]                             // full swing down, still firing
+        [InlineData(0.5f, 0.001f)]                         // full swing down, still firing
         public void Throttle_ChangeBeyondDeadband_EmitsThrottleEvent(float initial, float changed)
         {
             var h = new RcsHarness();
@@ -461,16 +467,18 @@ namespace Parsek.Tests
         public void Throttle_ChangeExactlyAtTheDeadband_IsSuppressed()
         {
             // The deadband is exclusive - a move of exactly the deadband is still noise.
-            // Driven from a zero reference so the delta is exactly representable in float
-            // (0.5f + 0.05f rounds to marginally MORE than a 0.05f step and would emit).
+            // Driven from a reference of the deadband itself so the delta is exactly
+            // representable in float (2 x 0.05f - 0.05f is exactly 0.05f, while 0.5f + 0.05f
+            // rounds to marginally MORE than a 0.05f step and would emit). A zero reference is
+            // not firing, so it cannot start a run.
             var h = new RcsHarness();
-            h.RunToRecording(0f);
-            Assert.Equal(0f, h.ThrottleMap[DefaultKey]);
+            h.RunToRecording(ThrottleDeadband);
+            Assert.Equal(ThrottleDeadband, h.ThrottleMap[DefaultKey]);
 
-            Assert.Empty(h.Frame(true, ThrottleDeadband));
+            Assert.Empty(h.Frame(true, ThrottleDeadband * 2f));
 
             Assert.Single(h.Events);
-            Assert.Equal(0f, h.ThrottleMap[DefaultKey]);
+            Assert.Equal(ThrottleDeadband, h.ThrottleMap[DefaultKey]);
         }
 
         [Fact]
@@ -571,26 +579,35 @@ namespace Parsek.Tests
 
             for (int i = 0; i < Threshold - 1; i++)
                 h.FrameRaw(true, forces, thrusterPower, DefaultKey);
-            var evt = h.FrameRaw(true, forces, thrusterPower, DefaultKey).Single();
+            var atThreshold = h.FrameRaw(true, forces, thrusterPower, DefaultKey);
 
+            if (expected <= 0f)
+            {
+                // A reading that normalizes to no power is not firing: nothing starts.
+                Assert.Empty(h.Events);
+                Assert.False(h.HasAnyStateFor(DefaultKey));
+                return;
+            }
+
+            var evt = atThreshold.Single();
             Assert.Equal(PartEventType.RCSActivated, evt.eventType);
             Assert.Equal((double)expected, evt.value, 5);
             Assert.InRange(evt.value, 0f, 1f);
         }
 
         [Fact]
-        public void Power_ZeroPowerRunStillActivates_ActivationTracksTheFlagNotTheThrust()
+        public void Power_ZeroPowerRunNeverActivates_ActivationTracksTheThrustNotTheFlag()
         {
             var h = new RcsHarness();
 
-            // rcs_active is true but the thrusters produce nothing (e.g. out of monoprop).
-            for (int i = 0; i < Threshold - 1; i++)
-                h.FrameRaw(true, new float[] { 0f }, UnitThrusterPower, DefaultKey);
-            var evt = h.FrameRaw(true, new float[] { 0f }, UnitThrusterPower, DefaultKey).Single();
+            // rcs_active is true (the RCS action group is on) but the thrusters produce nothing
+            // (no input, or out of monoprop). Stock draws no plume, so nothing is recorded: the
+            // fixture lander's RCSActivated value=0 at the toggle was this case.
+            for (int i = 0; i < Threshold * 10; i++)
+                Assert.Empty(h.FrameRaw(true, new float[] { 0f, 0f }, UnitThrusterPower, DefaultKey));
 
-            Assert.Equal(PartEventType.RCSActivated, evt.eventType);
-            Assert.Equal(0f, evt.value);
-            Assert.Contains(DefaultKey, h.ActiveKeys);
+            Assert.Empty(h.Events);
+            Assert.False(h.HasAnyStateFor(DefaultKey));
         }
 
         [Fact]
@@ -599,6 +616,9 @@ namespace Parsek.Tests
             var h = new RcsHarness();
             var wild = new float[] { -100f, 0f, 0.3f, 250f, -0.001f, 1f, 7.5f, 0.5f };
 
+            // Start a run first: the non-positive readings are quiet frames, which never reach the
+            // stop window here, so every wild reading goes through the recording path.
+            h.RunToRecording(0.5f);
             for (int i = 0; i < Threshold + wild.Length * 4; i++)
                 h.FrameRaw(true, new float[] { wild[i % wild.Length] }, UnitThrusterPower, DefaultKey);
             h.Frame(false);
@@ -749,18 +769,216 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SeededSubThresholdCount_DeactivatingDropsStaleMembershipWithoutAnEvent()
+        public void SeededSubThresholdCount_DeactivatingStillRecordsTheStop()
         {
-            // A key marked active but whose run never reached the threshold is stale state;
-            // dropping it must be silent, not a phantom RCSStopped.
+            // Membership is what a recording key IS: the seeder (PartStateSeeder.SeedRcs) adds a
+            // firing module to the set with no frame count and writes its RCSActivated seed
+            // event, so the count says nothing about whether a start was recorded. Dropping the
+            // key silently would leave that start open until the recording ends.
             var h = new RcsHarness();
             h.FrameCounts[DefaultKey] = Threshold - 1;
             h.ActiveKeys.Add(DefaultKey);
             h.ThrottleMap[DefaultKey] = 0.5f;
 
-            Assert.Empty(h.Frame(false));
+            var stopped = h.Frame(false);
 
+            Assert.Single(stopped);
+            Assert.Equal(PartEventType.RCSStopped, stopped[0].eventType);
+            Assert.False(h.HasAnyStateFor(DefaultKey));
+        }
+
+        [Fact]
+        public void SeededMembershipWithoutACount_StopsWhenTheToggleGoesOff()
+        {
+            // The seeder's shape exactly: in the set, a throttle reference, no frame count.
+            var h = new RcsHarness();
+            h.ActiveKeys.Add(DefaultKey);
+            h.ThrottleMap[DefaultKey] = 0.5f;
+
+            for (int i = 0; i < 5; i++)
+                Assert.Empty(h.Frame(true, 0.5f));
+            var stopped = h.Frame(false);
+
+            Assert.Single(stopped);
+            Assert.Equal(PartEventType.RCSStopped, stopped[0].eventType);
+            Assert.False(h.HasAnyStateFor(DefaultKey));
+        }
+
+        [Fact]
+        public void SeededMembershipWithoutACount_StopsAfterAQuietWindow()
+        {
+            var h = new RcsHarness();
+            h.ActiveKeys.Add(DefaultKey);
+            h.ThrottleMap[DefaultKey] = 0.5f;
+
+            for (int i = 0; i < QuietThreshold - 1; i++)
+                Assert.Empty(h.Frame(true, 0f));
+            var stopped = h.Frame(true, 0f);
+
+            Assert.Single(stopped);
+            Assert.Equal(PartEventType.RCSStopped, stopped[0].eventType);
+            Assert.False(h.HasAnyStateFor(DefaultKey));
+        }
+
+        #endregion
+
+        #region Firing, not the toggle (GHOST-RCS-FIRES-CONTINUOUSLY-AFTER-ACTIVATION)
+
+        [Theory]
+        [InlineData(true, 0.5f, true)]
+        [InlineData(true, 0.0001f, true)]
+        [InlineData(true, 0f, false)]
+        [InlineData(true, -0.2f, false)]
+        [InlineData(false, 0.5f, false)]
+        [InlineData(false, 0f, false)]
+        public void IsRcsFiring_IsTheToggleAndAPositivePower(bool active, float power, bool expected)
+            => Assert.Equal(expected, FlightRecorder.IsRcsFiring(active, power));
+
+        [Theory]
+        [InlineData(0, false)]
+        [InlineData(1, false)]
+        [InlineData(FlightRecorder.RcsStopQuietFrameThreshold - 1, false)]
+        [InlineData(FlightRecorder.RcsStopQuietFrameThreshold, true)]
+        [InlineData(FlightRecorder.RcsStopQuietFrameThreshold + 10, true)]
+        public void ShouldStopQuietRcs_FiresAtTheWindow(int quietFrames, bool expected)
+            => Assert.Equal(expected,
+                FlightRecorder.ShouldStopQuietRcs(quietFrames, FlightRecorder.RcsStopQuietFrameThreshold));
+
+        [Fact]
+        public void QuietStretch_WithTheToggleOn_RecordsOneStopAfterTheQuietWindow()
+        {
+            var h = new RcsHarness();
+            h.RunToRecording(0.4f);
+
+            for (int i = 0; i < QuietThreshold - 1; i++)
+                Assert.Empty(h.Frame(true, 0f));
+            var stopped = h.Frame(true, 0f);
+
+            Assert.Single(stopped);
+            Assert.Equal(PartEventType.RCSStopped, stopped[0].eventType);
+            Assert.Equal(0f, stopped[0].value);
+            Assert.Equal(h.LastFrameUt, stopped[0].ut, 6);
+            Assert.False(h.HasAnyStateFor(DefaultKey));
+
+            // Staying quiet with the toggle on writes nothing more.
+            for (int i = 0; i < QuietThreshold * 4; i++)
+                Assert.Empty(h.Frame(true, 0f));
+            Assert.Equal(2, h.Events.Count);
+        }
+
+        [Fact]
+        public void QuietWindow_HoldsTheLastEmittedPowerAndWritesNoThrottle()
+        {
+            var h = new RcsHarness();
+            h.RunToRecording(0.6f);
+
+            for (int i = 0; i < QuietThreshold - 1; i++)
+                h.Frame(true, 0f);
+
+            Assert.Single(h.Events);
+            Assert.Equal(0.6, h.ThrottleMap[DefaultKey], 5);
+            Assert.Contains(DefaultKey, h.ActiveKeys);
+        }
+
+        [Fact]
+        public void FiringInsideTheQuietWindow_CancelsTheStop()
+        {
+            var h = new RcsHarness();
+            h.RunToRecording(0.4f);
+
+            for (int round = 0; round < 5; round++)
+            {
+                for (int i = 0; i < QuietThreshold - 1; i++)
+                    Assert.Empty(h.Frame(true, 0f));
+                Assert.Empty(h.Frame(true, 0.4f));
+            }
+
+            Assert.Single(h.Events);
+            Assert.Contains(DefaultKey, h.ActiveKeys);
+        }
+
+        [Fact]
+        public void ToggleOff_InsideTheQuietWindow_StopsAtOnce()
+        {
+            var h = new RcsHarness();
+            h.RunToRecording(0.4f);
+            for (int i = 0; i < 3; i++)
+                Assert.Empty(h.Frame(true, 0f));
+
+            var stopped = h.Frame(false);
+
+            Assert.Single(stopped);
+            Assert.Equal(PartEventType.RCSStopped, stopped[0].eventType);
+            Assert.False(h.HasAnyStateFor(DefaultKey));
+        }
+
+        [Fact]
+        public void SasPulses_WithShortGaps_StayOneRecordingWithoutStopStartPairs()
+        {
+            var h = new RcsHarness();
+            h.RunToRecording(0.3f);
+
+            // 60 SAS pulses: 3 firing frames, then a gap well inside the quiet window.
+            for (int pulse = 0; pulse < 60; pulse++)
+            {
+                for (int i = 0; i < 3; i++)
+                    h.Frame(true, 0.3f + (i % 2 == 0 ? 0.01f : -0.01f));
+                for (int i = 0; i < QuietThreshold / 2; i++)
+                    h.Frame(true, 0f);
+            }
+
+            Assert.Single(h.Events);
+            Assert.Equal(PartEventType.RCSActivated, h.Events[0].eventType);
+        }
+
+        [Fact]
+        public void ANewBurstAfterAQuietStop_NeedsAFullDebounceWindowAgain()
+        {
+            var h = new RcsHarness();
+            h.RunToRecording(0.4f);
+            for (int i = 0; i < QuietThreshold; i++)
+                h.Frame(true, 0f);
+            Assert.Equal(PartEventType.RCSStopped, h.Events.Last().eventType);
+
+            for (int i = 0; i < Threshold - 1; i++)
+                Assert.Empty(h.Frame(true, 0.7f));
+            var activated = h.Frame(true, 0.7f);
+
+            Assert.Single(activated);
+            Assert.Equal(PartEventType.RCSActivated, activated[0].eventType);
+            Assert.Equal(0.7, activated[0].value, 5);
+        }
+
+        [Fact]
+        public void MunLanderShape_ToggleOnLongCoastAndLanding_EndsStoppedEachTime()
+        {
+            // The fixture lander (mun-landing-recorded, rec 61f37753): RCS switched on with
+            // nothing firing, a short attitude burst that tails off to a small power, a long
+            // coast with the toggle still on, then a few landing bursts. The old poll recorded
+            // RCSActivated value=0 at the toggle, throttles to 0.013, and never a stop.
+            var h = new RcsHarness();
+
+            for (int i = 0; i < 200; i++) h.Frame(true, 0f);           // toggle on, silent
             Assert.Empty(h.Events);
+
+            foreach (float p in new[] { 0.42f, 0.42f, 0.34f, 0.28f, 0.23f, 0.17f, 0.08f, 0.03f, 0.013f, 0.013f })
+                h.Frame(true, p);                                      // the burst tails off
+            for (int i = 0; i < 2000; i++) h.Frame(true, 0f);          // coast, toggle on
+
+            for (int burst = 0; burst < 3; burst++)
+            {
+                for (int i = 0; i < 12; i++) h.Frame(true, 0.36f - i * 0.02f);
+                for (int i = 0; i < 100; i++) h.Frame(true, 0f);
+            }
+
+            var kinds = h.Events.Select(e => e.eventType).ToList();
+            int activated = kinds.Count(k => k == PartEventType.RCSActivated);
+            int stopped = kinds.Count(k => k == PartEventType.RCSStopped);
+            Assert.Equal(4, activated);
+            Assert.Equal(4, stopped);
+            Assert.Equal(PartEventType.RCSStopped, kinds.Last());
+            Assert.All(h.Events.Where(e => e.eventType == PartEventType.RCSActivated),
+                e => Assert.True(e.value > 0f, "an RCSActivated must carry a firing power"));
             Assert.False(h.HasAnyStateFor(DefaultKey));
         }
 

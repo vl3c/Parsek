@@ -17,6 +17,8 @@ A:treeWithTrackSections
 A:treeWithSnapshots
 A:activeTreeCount
 A:pendingTreeCount
+A:lostSwitchLinks
+C:LostSwitchLinkTally
 A:t
 A:t
 A:treeNode
@@ -31,6 +33,8 @@ S:"pending"
 C:CollectNamedCommittedRecordingIds
 A:tree
 C:RecordingTree.Load
+C:RecordingGroupStore.ApplyFolderMembershipFromSave
+S:"committed-tree"
 A:inertReason
 C:InertRecordingTrees.ClassifyCommittedTreeSchemaRejection
 C:InertRecordingTrees.SetAside
@@ -49,6 +53,20 @@ C:RecordingSidecarStore.LoadRecordingFiles
 A:sidecarHydrationFailures
 C:IsSyntheticFixtureSidecarMarker
 A:syntheticFixtureFailures
+A:unreadableReason
+C:ResolveUnreadableSidecarSetAside
+C:InertRecordingTrees.SetAside
+A:droppedAnnotations
+C:DropAnnotationsOfSetAsideTree
+C:ParsekLog.Warn
+S:"Scenario"
+S:$"LoadRecordingTrees: tree '{tree.TreeName}' id={tree.Id} has committed recording(s) "
+S:$"whose sidecar could not be read (reason={unreadableReason} "
+S:$"examples=[{unreadableExamples}]); kept inert, not loaded: its node is written back "
+S:"verbatim and the next cold load reads it again "
+S:$"(recordings={tree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} "
+S:$"hydrationFailures={sidecarHydrationFailures.ToString(CultureInfo.InvariantCulture)} "
+S:$"annotationsDropped={droppedAnnotations.ToString(CultureInfo.InvariantCulture)})"
 A:droppedHydrationFailures
 C:DropFailedSidecarHydrationRecordings
 S:"LoadRecordingTrees"
@@ -60,6 +78,11 @@ C:RepairMissingContiguousChainPredecessors
 S:"LoadRecordingTrees"
 C:tree.RebuildBackgroundMap
 C:SplitParentLinks.RepairStaleParents
+S:"LoadRecordingTrees"
+C:lostSwitchLinks.Add
+C:RestoreLostSwitchLinksOnLoad
+S:"LoadRecordingTrees"
+C:TreeCommitService.ClearAncestorTerminalSpawnSupersedeMarks
 S:"LoadRecordingTrees"
 C:committedTrees.Add
 C:RecordingStore.AddCommittedInternal
@@ -80,5 +103,7 @@ S:$"{activeTreeCount} active-tree marker(s) + {pendingTreeCount} pending-tree ma
 S:$"{treeTotalPoints} points, "
 S:$"{treeTotalOrbitSegments} orbit segments, {treeTotalPartEvents} part events, "
 S:$"{treeWithTrackSections} with track sections, {treeWithSnapshots} with snapshots"
+C:LostSwitchLinkRepair.LogSummary
+S:"LoadRecordingTrees"
 C:InertRecordingTrees.LogLoadSummary
 C:NoteLoadDroppedRecordings

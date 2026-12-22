@@ -1,0 +1,298 @@
+version = 1
+MILESTONE
+{
+	id = 65c5fd0585f04b29a0c01c189344c366
+	startUT = 0
+	endUT = 1305.593541717458
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 15
+	GAME_STATE_EVENT
+	{
+		ut = 37.300000000000232
+		type = 18
+		key = FirstLaunch
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 37.300000000000232
+		type = 28
+		key = FirstLaunch
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 38.76000000000046
+		type = 29
+		key = RecordsSpeed
+		detail = record=24.891169243695806
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 2
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 38.780000000000463
+		type = 18
+		key = RecordsSpeed
+		detail = funds=0;rep=0;sci=0;thresholds=4;band=1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 45.380000000001495
+		type = 29
+		key = RecordsAltitude
+		detail = record=498.49129276082385
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 45.4000000000015
+		type = 18
+		key = RecordsAltitude
+		detail = funds=0;rep=0;sci=0;thresholds=5;band=1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 7
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 57.280000000003355
+		type = 29
+		key = RecordsDistance
+		detail = record=999.14612350781169
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 3
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 57.300000000003358
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;thresholds=5;band=1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 8
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 77.1000000000018
+		type = 18
+		key = Kerbin/Landing
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 9
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 77.1000000000018
+		type = 28
+		key = Kerbin/Landing
+		detail = kind=unmanned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 10
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 177.81988510131129
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 11
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 213.01988510130428
+		type = 18
+		key = RecordsAltitude
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 12
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 213.09988510130427
+		type = 18
+		key = ReachedSpace
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 13
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 213.09988510130427
+		type = 28
+		key = ReachedSpace
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 14
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 293.47374557492031
+		type = 18
+		key = Kerbin/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 15
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 293.47374557492031
+		type = 28
+		key = Kerbin/Orbit
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 16
+	}
+}
+MILESTONE
+{
+	id = a0373bd99d304992b08056d5699f98bf
+	startUT = 1305.593541717458
+	endUT = 21499.356446382622
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 6
+	GAME_STATE_EVENT
+	{
+		ut = 1876.872960662746
+		type = 18
+		key = RecordsSpeed
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 17
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 16415.582402191645
+		type = 18
+		key = Mun/Flyby
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 18
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 16415.582402191645
+		type = 28
+		key = Mun/Flyby
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 19
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 16415.582402191645
+		type = 18
+		key = Kerbin/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 20
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 16415.582402191645
+		type = 28
+		key = Kerbin/Escape
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 21
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 17879.889445648685
+		type = 28
+		key = Mun/Flyby
+		detail = kind=unmanned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 22
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 17879.889445648685
+		type = 28
+		key = Kerbin/Escape
+		detail = kind=unmanned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 23
+	}
+}
+MILESTONE
+{
+	id = 34803464460c49b2b001bf35ddaa1597
+	startUT = 21499.356446382622
+	endUT = 22791.793262794712
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 3
+	GAME_STATE_EVENT
+	{
+		ut = 21563.196446384016
+		type = 18
+		key = Mun/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 24
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 21563.196446384016
+		type = 28
+		key = Mun/Orbit
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 25
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 21642.784737401336
+		type = 18
+		key = Mun/Suborbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 26
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 21642.784737401336
+		type = 28
+		key = Mun/Suborbit
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 27
+	}
+}
+MILESTONE
+{
+	id = d2c91d9dc25447c880bdff09d2d03502
+	startUT = 22791.793262794712
+	endUT = 23291.633262805623
+	recordingId = 397664441cc14229b3f324f41fe060fc
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 23005.63326279938
+		type = 18
+		key = Mun/Landing
+		detail = funds=0;rep=0;sci=0
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 28
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 23005.63326279938
+		type = 28
+		key = Mun/Landing
+		detail = kind=manned
+		recordingId = 5d4a191c20714100af9f6885c424c288
+		cseq = 29
+	}
+}

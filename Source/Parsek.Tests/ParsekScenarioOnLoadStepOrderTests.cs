@@ -52,9 +52,33 @@ namespace Parsek.Tests
     /// (<see cref="ParsekScenarioOnLoadCharacterizationTests"/>) pins their order in source.</para>
     /// </summary>
     [Collection("Sequential")]
-    public class ParsekScenarioOnLoadStepOrderTests : IDisposable
+    public partial class ParsekScenarioOnLoadStepOrderTests
+        : IDisposable, IClassFixture<ParsekScenarioOnLoadStepOrderTests.SeamFixture>
     {
-        private const string HarmonyId = "parsek.tests.onload-step-order";
+        // The seams every test runs under (InstallSeams) are the same for every test, and
+        // patching then unpatching them was nine tenths of the class's time, so they are
+        // installed once for the class (SeamFixture, under SeamHarmonyId) and removed after its
+        // last test. A test's own extra patches go on the per-test instance (HarmonyId), applied
+        // after the seams as before, and are removed in Dispose.
+        private const string SeamHarmonyId = "parsek.tests.onload-step-order";
+        private const string HarmonyId = "parsek.tests.onload-step-order.test";
+
+        /// <summary>The class's seams, installed before its first test and removed after its
+        /// last (the Sequential collection runs no other class in between).</summary>
+        public sealed class SeamFixture : IDisposable
+        {
+            private readonly Harmony seams = new Harmony(SeamHarmonyId);
+
+            public SeamFixture()
+            {
+                InstallSeams(seams);
+            }
+
+            public void Dispose()
+            {
+                seams.UnpatchAll(SeamHarmonyId);
+            }
+        }
         private const string GoldenFile = "ParsekScenario.OnLoad.steps.txt";
 
         /// <summary>Methods skipped headless (Unity natives below them).</summary>
@@ -77,21 +101,24 @@ namespace Parsek.Tests
             "entry", "reset-dialog", "settings", "save-format", "hooks", "load-classify",
             "save-scoped-reset", "crew-groups", "refly-state-load", "stock-pool-reference-load",
             "ledger-held-window-load", "rewind-vessel-holds-load", "playback-replay-scope-load",
-            "removed-replay-flags-load", "rewind-point-carry-over", "rewind-staged-lists-carry-over",
+            "removed-replay-flags-load", "rescue-accept-deferrals-load",
+            "rewind-point-carry-over", "rewind-staged-lists-carry-over",
             "in-session-staged-handoff", "pre-parsek-backup", "game-state-recorder",
             "initial-baseline", "timeline-break", "rewind", "vessel-names-apply",
             "active-tree-restore", "in-session-handoff-step-b", "revert-classification",
             "vessel-names-revert-undo", "revert-cleanup", "tree-mutable-state", "revert-strip",
-            "tree-state-restore", "discard-refly-vessel-holds", "revert-milestones",
-            "scene-milestones", "limbo-dispatch", "pending-outside-flight", "route-load-reconcile",
+            "tree-state-restore", "discard-refly-vessel-holds", "revert-vessel-holds",
+            "revert-milestones", "scene-milestones", "limbo-dispatch", "pending-outside-flight", "route-load-reconcile",
             "ledger-recalculate", "sidecar-reconcile", "rewind-post-load", "merge-journal",
             "load-time-sweep", "load-time-sweep-recalculate", "test-batch-reconcile",
             "rewind-point-reap", "file-collection", "cold-start", "quarantine-restore",
             "durable-committed-id-hint", "stale-pending-discard", "clear-committed",
             "chain-validation", "vessel-names", "recording-trees", "sanitize-nonloopable-loop",
-            "missions", "cold-active-tree-restore", "cold-attempt-events", "milestones",
+            "missions", "uninstall-gap-detect", "cold-active-tree-restore", "cold-attempt-events", "milestones", "unrecorded-departures-load", "restored-world-carry-load",
             "ledger-load", "routes", "route-loop-reconcile", "deferred-seed", "load-summary",
             "optimization", "crew-auto-unreserve", "quit-without-saving-reap",
+            "chain-head-duplicate-repair", "vessel-names-load-apply",
+            "vessel-names-restored-tree-apply",
         };
 
         private readonly Harmony harmony = new Harmony(HarmonyId);
@@ -104,8 +131,9 @@ namespace Parsek.Tests
         private readonly Game priorGame;
         private readonly FlightDriver.StartupBehaviours priorStartup;
 
-        public ParsekScenarioOnLoadStepOrderTests()
+        public ParsekScenarioOnLoadStepOrderTests(SeamFixture seams)
         {
+            Assert.NotNull(seams);
             priorInitialLoadDone = (bool)StaticField("initialLoadDone").GetValue(null);
             priorLastOnSaveScene = (GameScenes)StaticField("lastOnSaveScene").GetValue(null);
             priorScene = HighLogic.LoadedScene;
@@ -117,13 +145,13 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
             StepRecorder.Steps = null;
-            InstallSeams();
         }
 
         public void Dispose()
         {
             harmony.UnpatchAll(HarmonyId);
             StepRecorder.Steps = null;
+            StepRecorder.ThrowAtPhase = null;
             ResetStatics();
             StaticField("initialLoadDone").SetValue(null, priorInitialLoadDone);
             StaticField("lastOnSaveScene").SetValue(null, priorLastOnSaveScene);
@@ -168,6 +196,57 @@ namespace Parsek.Tests
                     + ": expected " + (i < expected.Count ? "'" + expected[i] + "'" : "<end>")
                     + ", actual " + (i < got.Count ? "'" + got[i] + "'" : "<end>")
                     + " (actual table written to " + actualPath + ")");
+            }
+        }
+
+        [Fact]
+        public void EveryTreeLoadingKind_RunsTheNamesOnlyPassBeforeChainHeadRepair()
+        {
+            // Owner ruling 10 (design-vessel-and-mission-names.md 7.6): a saved leg holds the
+            // name it was recorded with, so the decision names are re-derived right after the
+            // trees load, before chain-head-duplicate-repair or any name-reading step runs.
+            foreach (Scenario scenario in Scenarios())
+            {
+                List<string> rows = RunScenario(scenario).ToList();
+                if (scenario.Kind == "PlainRewind")
+                {
+                    // A plain rewind keeps memory's trees: no tree loads, no names-only pass.
+                    Assert.DoesNotContain("phase vessel-names-load-apply", rows);
+                    Assert.DoesNotContain("phase vessel-names-restored-tree-apply", rows);
+                    continue;
+                }
+                int repair = rows.IndexOf("phase chain-head-duplicate-repair");
+                Assert.True(repair >= 0, scenario.Kind + ": chain-head-duplicate-repair did not run");
+                int restored = rows.IndexOf("phase vessel-names-restored-tree-apply");
+                Assert.True(restored >= 0 && restored < repair,
+                    scenario.Kind + ": vessel-names-restored-tree-apply at " + restored + ", repair at " + repair);
+                if (scenario.Kind == "Cold")
+                {
+                    int committed = rows.IndexOf("phase vessel-names-load-apply");
+                    Assert.True(committed >= 0 && committed < restored,
+                        "Cold: vessel-names-load-apply at " + committed + ", restored-tree apply at " + restored);
+                }
+            }
+        }
+
+        [Fact]
+        public void EveryTreeLoadingKind_HasTheSupersedeRowsBeforeItsFirstTree()
+        {
+            // LostSwitchLinkRepair runs inside each tree load and leaves a recording alone that a
+            // supersede row names, and skips the whole load while a merge journal or a Re-Fly
+            // marker is installed. ReFlyStart installs the real rows only after its load, so the
+            // repair skips it by RewindInvokeContext.Pending.
+            foreach (Scenario scenario in Scenarios())
+            {
+                List<string> rows = RunScenario(scenario).ToList();
+                int first = rows.FindIndex(r => r == "call ParsekScenario.LoadRecordingTrees"
+                    || r == "call ParsekScenario.TryRestoreActiveTreeNode" || r == "call ParsekScenario.TryRestorePendingTreeNode");
+                Assert.Equal(scenario.Kind == "PlainRewind", first < 0);
+                if (first < 0) continue;
+                int saved = rows.IndexOf("call ParsekScenario.LoadRewindStagingState");
+                int memory = rows.IndexOf("call ParsekScenario.ApplyInSessionStagedStateHandoffStepA");
+                Assert.True(saved >= 0 && saved < memory && memory < first,
+                    scenario.Kind + ": staging " + saved + ", handoff " + memory + ", first tree " + first);
             }
         }
 
@@ -404,6 +483,8 @@ namespace Parsek.Tests
             internal Action Arm;
             // Runs right after the recorded load returns, before the scenario is destroyed.
             internal Action AfterLoad;
+            // The recorded load's save node (an empty SCENARIO node when null).
+            internal Func<ConfigNode> SaveNode;
         }
 
         private static IEnumerable<Scenario> Scenarios()
@@ -476,7 +557,7 @@ namespace Parsek.Tests
             StepRecorder.Steps = steps;
             try
             {
-                instance.OnLoad(new ConfigNode("SCENARIO"));
+                instance.OnLoad(scenario.SaveNode?.Invoke() ?? new ConfigNode("SCENARIO"));
                 scenario.AfterLoad?.Invoke();
             }
             catch (Exception ex)
@@ -555,6 +636,9 @@ namespace Parsek.Tests
             RevertDetector.ResetForTesting();
             SaveFileLoadIntent.ResetForTesting();
             InSessionStagedStateHandoff.ResetForTesting();
+            // Headless loads run with no settings, so autoMerge reads this cache; the
+            // LimboSchedule facts pin the ghost-only commit route, which needs it off.
+            ParsekScenario.SetCachedAutoMergeForTesting(false);
         }
 
         // ---- the seams ----
@@ -590,10 +674,14 @@ namespace Parsek.Tests
                 yield return AccessTools.Method(typeof(ParsekScenario), host);
             foreach (string seam in SkippedSeams) yield return ResolveSkippedSeam(seam);
             yield return AccessTools.Method(typeof(ParsekScenario), "EnterBackupHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "EnterLoadFaultHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "TryEnterBackupFolderHold");
+            yield return AccessTools.Method(typeof(ParsekScenario), "ApplyOffTimelineStateOnLoad");
             yield return AccessTools.Method(typeof(PreParsekBackup), nameof(PreParsekBackup.MaybeBackupOnFirstColdContact));
             yield return AccessTools.Method(typeof(ParsekFileCollector), nameof(ParsekFileCollector.RunAtLoad));
             yield return AccessTools.Method(typeof(VesselNameStore), nameof(VesselNameStore.ApplyAll));
             yield return AccessTools.Method(typeof(VesselNameStore), nameof(VesselNameStore.RunSpawnLinkBackfill));
+            yield return AutoCommitTreeGhostOnlyMethod;
         }
 
         /// <summary>The non-system internalcall methods <paramref name="method"/>'s IL calls
@@ -612,7 +700,7 @@ namespace Parsek.Tests
             return found;
         }
 
-        private void InstallSeams()
+        private static void InstallSeams(Harmony harmony)
         {
             var transpiler = new HarmonyMethod(typeof(StepRecorder), nameof(StepRecorder.Transpile));
             foreach (MethodInfo method in OnLoadFlowMethods())
@@ -632,13 +720,26 @@ namespace Parsek.Tests
         {
             internal static List<string> Steps;
 
+            /// <summary>When set, the recorded load throws as it enters this phase (before the
+            /// phase's <c>ctx.Phase</c> assignment, so everything before it has run).</summary>
+            internal static string ThrowAtPhase;
+
+            internal const string InjectedFaultPrefix = "injected OnLoad fault at phase ";
+
             public static float FixedRealtimeSinceStartup() => 1000f;
             public static int FixedFrameCount() => 10000;
 
             public static string RecordLiteral(string value)
             {
                 if (Steps != null && value != null && PhaseNames.Contains(value))
+                {
+                    if (string.Equals(value, ThrowAtPhase, StringComparison.Ordinal))
+                    {
+                        Steps.Add("throw at " + value);
+                        throw new InvalidOperationException(InjectedFaultPrefix + value);
+                    }
                     Steps.Add("phase " + value);
+                }
                 return value;
             }
 
@@ -660,7 +761,7 @@ namespace Parsek.Tests
             }
 
             /// <summary>Stands in for <c>ParsekHarmony.QueueNoticeForSettledScene</c> in
-            /// <c>EnterBackupHold</c>.</summary>
+            /// <c>EnterBackupHold</c> and <c>EnterLoadFaultHold</c>.</summary>
             public static void QueueNoticeSeam(string notice)
             {
                 Steps?.Add("seam ParsekHarmony.QueueNoticeForSettledScene");

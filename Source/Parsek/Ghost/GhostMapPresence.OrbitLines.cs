@@ -14,6 +14,18 @@ namespace Parsek
     // and visible orbit bounds.
     internal static partial class GhostMapPresence
     {
+        /// <summary>
+        /// The stock icon set a ghost's orbit renderer shows while its conic is drawn: the vessel icon
+        /// alone, as stock draws a vessel nobody selected. KSP 1.12.5 (decompiled): the field
+        /// initializer of <c>OrbitRendererBase.drawIcons</c>, <c>Vessel.AttachPatchedConicsSolver</c> /
+        /// <c>DetachPatchedConicsSolver</c> and <c>SpaceTracking.SetVessel</c> only ever write
+        /// <c>OBJ</c> to a vessel's renderer; the Ap / Pe nodes need <c>OBJ_PE_AP</c> and the AN / DN
+        /// nodes <c>ALL</c> (<c>ApNode_OnUpdateIcon</c>, <c>ANDNNodes_OnUpdateIcon</c>), which stock
+        /// gives only to contract target orbits (<c>OrbitTargetRenderer.Setup</c>). A selected vessel's
+        /// Ap / Pe come from its patched conic renderer, which a ghost never has.
+        /// </summary>
+        internal const OrbitRendererBase.DrawIcons GhostConicDrawIcons = OrbitRendererBase.DrawIcons.OBJ;
+
         // Resolves the OrbitSegment list the map orbit line / icon should follow for a committed
         // recording this frame: for a re-aim loop unit member that carries a heliocentric leg, the
         // per-window list with that leg RE-AIMED; otherwise the recorded segments. Applies to ANY member
@@ -65,7 +77,8 @@ namespace Parsek
             if (!unit.IsReaim)
                 return recorded;
             if (Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
-                    recordingId, recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.ResolveReaimMemberKey(recordingId, recorded),
+                    recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
                     unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     liveCurrentUT, out List<OrbitSegment> reaimed, out long resolvedWindow))
             {
@@ -73,8 +86,65 @@ namespace Parsek
                 LogMapEffectiveSegments(committedIndex, "RE-AIMED", reaimed, unit.ReaimPlan.Value.CommonAncestor);
                 return reaimed;
             }
+            // A later piece of the turned arrival's vessel line (W1 step D): only on a unit whose
+            // piece set is switched on (both switches ship off); else the recorded list, unchanged.
+            Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
+            if (pieces != null && pieces.SwitchOn && unit.TransferMemberSegments != null
+                && Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
+                    unit.ResolveReaimMemberKey(unit.TransferMemberRecordingId, unit.TransferMemberSegments),
+                    unit.TransferMemberSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    liveCurrentUT, out List<OrbitSegment> turnedPiece, out long pieceWindow))
+            {
+                windowIndex = pieceWindow;
+                LogMapEffectiveSegments(committedIndex, "PIECE-TURNED", turnedPiece, unit.ReaimPlan.Value.CommonAncestor);
+                return turnedPiece;
+            }
             LogMapEffectiveSegments(committedIndex, "RECORDED-resolver-miss", recorded, unit.ReaimPlan.Value.CommonAncestor);
             return recorded; // no heliocentric leg / window miss / pre-first-window -> faithful (windowIndex = -1)
+        }
+
+        /// <summary>
+        /// The re-aimed segment list of committed member <paramref name="committedIndex"/> when its
+        /// window this frame is a LANDING-TURNED one (the target conics turned by psi and the clock
+        /// held psi / 360 of a target day: <c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
+        /// the target body in <paramref name="targetBody"/>; null (and a null body) for every other
+        /// member and window. The polyline's conic anchor brackets a target-body leg with this list,
+        /// so the leg meets the turned conics the map draws instead of the recorded ones (todo
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). The window is the one the map draws
+        /// (<see cref="ResolveEffectiveMapOrbitSegments(int, string, List{OrbitSegment}, double, GhostPlaybackLogic.LoopUnitSet, out long)"/>'s
+        /// resolver read) and its decision is the cached entry every reader shares.
+        /// </summary>
+        internal static List<OrbitSegment> ResolveLandingTurnedMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody)
+        {
+            targetBody = null;
+            if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null)
+                return null;
+            if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
+                return null;
+            Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
+            if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
+                return null;
+            Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
+            Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            if (!resolver.TryResolveWindowSegments(
+                    key, recorded, plan, unit.ReaimSchedule.Value,
+                    unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    liveCurrentUT, out List<OrbitSegment> reaimed, out long window)
+                || reaimed == null
+                || !resolver.TryGetWindowDecision(
+                    key, recorded, plan, unit.ReaimSchedule.Value, window,
+                    out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision))
+                return null;
+            string body = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+                plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+            if (body == null)
+                return null;
+            targetBody = body;
+            return reaimed;
         }
 
         // Re-aim covering-segment substitution for the FLIGHT create paths: when a Segment-source map
@@ -118,7 +188,9 @@ namespace Parsek
         // recorded list has the original (typically several). Verbose, rate-limited per member.
         private static void LogMapEffectiveSegments(int idx, string kind, List<OrbitSegment> segs, string ancestor)
         {
-            if (segs == null)
+            // Runs per re-aim member on every reseed: with verbose off it formats nothing, and the
+            // composed key is built once per member.
+            if (segs == null || !ParsekLog.IsVerboseEnabled)
                 return;
             int helioCount = 0;
             double firstHelioSma = double.NaN;
@@ -130,10 +202,34 @@ namespace Parsek
                     helioCount++;
                 }
             }
-            ParsekLog.VerboseRateLimited("ReaimSeam", "map-eff-" + idx.ToString(ic),
-                string.Format(ic, "map effective segments: {0} member={1} segs={2} helioSegs={3} firstHelioSma={4:F0}",
-                    kind, idx, segs.Count, helioCount, firstHelioSma), 2.0);
+            ParsekLog.VerboseRateLimitedComposed("ReaimSeam", MapEffectiveSegmentsLogKeys.Get(idx),
+                new MapEffectiveSegmentsLine
+                {
+                    Kind = kind,
+                    Member = idx,
+                    SegmentCount = segs.Count,
+                    HelioCount = helioCount,
+                    FirstHelioSma = firstHelioSma,
+                },
+                MapEffectiveSegmentsFormatter, 2.0);
         }
+
+        private static readonly LogKeyCache<int> MapEffectiveSegmentsLogKeys = new LogKeyCache<int>(
+            "ReaimSeam", i => "map-eff-" + i.ToString(CultureInfo.InvariantCulture));
+
+        private struct MapEffectiveSegmentsLine
+        {
+            public string Kind;
+            public int Member;
+            public int SegmentCount;
+            public int HelioCount;
+            public double FirstHelioSma;
+        }
+
+        private static readonly Func<MapEffectiveSegmentsLine, string> MapEffectiveSegmentsFormatter =
+            l => string.Format(CultureInfo.InvariantCulture,
+                "map effective segments: {0} member={1} segs={2} helioSegs={3} firstHelioSma={4:F0}",
+                l.Kind, l.Member, l.SegmentCount, l.HelioCount, l.FirstHelioSma);
 
         // MAP/TS TRAJECTORY DIAGNOSTIC: the covering OrbitSegment the map icon + orbit line follow for this
         // member THIS frame, logged ON CHANGE (keyed per member+scene) so the reader sees discrete transition
@@ -158,29 +254,120 @@ namespace Parsek
             string coveringBody = coveringSegment.HasValue
                 ? (coveringSegment.Value.bodyName ?? "(null)")
                 : "GAP(no-segment)";
-            string source = isStateVector ? "StateVector" : "Segment";
-            string segSpan = coveringSegment.HasValue
-                ? string.Format(ic, "[{0:F1},{1:F1}] sma={2:F0} ecc={3:F3}",
-                    coveringSegment.Value.startUT, coveringSegment.Value.endUT,
-                    coveringSegment.Value.semiMajorAxis, coveringSegment.Value.eccentricity)
-                : "n/a";
-            // Include the covering segment's start UT (coarse, whole-second) in the on-change key so a
-            // same-body segment->segment advance (e.g. several consecutive Kerbin-frame segments, or a
+            // The on-change state key includes the covering segment's start UT (coarse, whole-second)
+            // so a same-body segment->segment advance (several consecutive Kerbin-frame segments, or a
             // same-body carry stepping to the next segment) registers as a CHANGE. Without it the key
             // body|covered|source stays constant across same-body advances and the transition - the exact
-            // thing this diagnostic exists to trace - would never log. Segment startUT is a fixed per-segment
-            // value, so F0 introduces no float-jitter churn.
-            string segKey = coveringSegment.HasValue
-                ? coveringSegment.Value.startUT.ToString("F0", ic)
-                : "none";
-            ParsekLog.VerboseOnChange("MapTraj",
-                string.Format(ic, "covering-{0}-{1}", scene, idx),
-                string.Format(ic, "{0}|{1}|{2}|{3}", coveringBody, segmentCoversEffUT, source, segKey),
-                string.Format(ic,
-                    "{0} covering-segment CHANGED: member={1} effUT={2:F1} body={3} covered={4} source={5} " +
-                    "effSegs={6} seg={7}",
-                    scene, idx, effUT, coveringBody, segmentCoversEffUT, source, effectiveSegmentCount, segSpan));
+            // thing this diagnostic exists to trace - would never log. Segment startUT is a fixed
+            // per-segment value, so F0 introduces no float-jitter churn. The identity is built once per
+            // (scene, member) and the state key only when its inputs change; the message (with the
+            // segment span) is formatted only when the line is written.
+            var identityKey = (scene, idx);
+            var stateInputs = new CoveringSegmentStateInputs(
+                coveringBody, segmentCoversEffUT, isStateVector,
+                coveringSegment.HasValue, coveringSegment.HasValue ? coveringSegment.Value.startUT : 0.0);
+            ParsekLog.VerboseOnChangeComposed("MapTraj",
+                CoveringSegmentLogKeys.Get(identityKey),
+                CoveringSegmentLogKeys.Memo(identityKey, stateInputs, CoveringSegmentStateKeyBuilder),
+                new CoveringSegmentLine
+                {
+                    Scene = scene,
+                    Member = idx,
+                    EffUT = effUT,
+                    CoveringBody = coveringBody,
+                    Covered = segmentCoversEffUT,
+                    IsStateVector = isStateVector,
+                    EffectiveSegmentCount = effectiveSegmentCount,
+                    Segment = coveringSegment,
+                },
+                CoveringSegmentFormatter);
         }
+
+        private static readonly LogKeyCache<(string scene, int idx)> CoveringSegmentLogKeys =
+            new LogKeyCache<(string scene, int idx)>("MapTraj",
+                k => string.Format(CultureInfo.InvariantCulture, "covering-{0}-{1}", k.scene, k.idx));
+
+        /// <summary>The inputs of the covering-segment on-change state key.</summary>
+        internal readonly struct CoveringSegmentStateInputs : IEquatable<CoveringSegmentStateInputs>
+        {
+            internal readonly string CoveringBody;
+            internal readonly bool Covered;
+            internal readonly bool IsStateVector;
+            internal readonly bool HasSegment;
+            internal readonly double SegmentStartUT;
+
+            internal CoveringSegmentStateInputs(
+                string coveringBody, bool covered, bool isStateVector, bool hasSegment, double segmentStartUT)
+            {
+                CoveringBody = coveringBody;
+                Covered = covered;
+                IsStateVector = isStateVector;
+                HasSegment = hasSegment;
+                SegmentStartUT = segmentStartUT;
+            }
+
+            public bool Equals(CoveringSegmentStateInputs other) =>
+                string.Equals(CoveringBody, other.CoveringBody, StringComparison.Ordinal)
+                && Covered == other.Covered
+                && IsStateVector == other.IsStateVector
+                && HasSegment == other.HasSegment
+                && SegmentStartUT.Equals(other.SegmentStartUT);
+
+            public override bool Equals(object obj) =>
+                obj is CoveringSegmentStateInputs other && Equals(other);
+
+            public override int GetHashCode()
+            {
+                unchecked
+                {
+                    int h = CoveringBody != null ? StringComparer.Ordinal.GetHashCode(CoveringBody) : 0;
+                    h = (h * 397) ^ (Covered ? 1 : 0);
+                    h = (h * 397) ^ (IsStateVector ? 2 : 0);
+                    h = (h * 397) ^ (HasSegment ? 4 : 0);
+                    return (h * 397) ^ SegmentStartUT.GetHashCode();
+                }
+            }
+        }
+
+        /// <summary>The covering-segment on-change state key: body|covered|source|segment start (F0).</summary>
+        internal static string BuildCoveringSegmentStateKey(CoveringSegmentStateInputs inputs)
+        {
+            string source = inputs.IsStateVector ? "StateVector" : "Segment";
+            string segKey = inputs.HasSegment
+                ? inputs.SegmentStartUT.ToString("F0", CultureInfo.InvariantCulture)
+                : "none";
+            return string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}",
+                inputs.CoveringBody, inputs.Covered, source, segKey);
+        }
+
+        private static readonly Func<CoveringSegmentStateInputs, string> CoveringSegmentStateKeyBuilder =
+            BuildCoveringSegmentStateKey;
+
+        internal struct CoveringSegmentLine
+        {
+            public string Scene;
+            public int Member;
+            public double EffUT;
+            public string CoveringBody;
+            public bool Covered;
+            public bool IsStateVector;
+            public int EffectiveSegmentCount;
+            public OrbitSegment? Segment;
+        }
+
+        internal static readonly Func<CoveringSegmentLine, string> CoveringSegmentFormatter = l =>
+        {
+            string source = l.IsStateVector ? "StateVector" : "Segment";
+            string segSpan = l.Segment.HasValue
+                ? string.Format(CultureInfo.InvariantCulture, "[{0:F1},{1:F1}] sma={2:F0} ecc={3:F3}",
+                    l.Segment.Value.startUT, l.Segment.Value.endUT,
+                    l.Segment.Value.semiMajorAxis, l.Segment.Value.eccentricity)
+                : "n/a";
+            return string.Format(CultureInfo.InvariantCulture,
+                "{0} covering-segment CHANGED: member={1} effUT={2:F1} body={3} covered={4} source={5} " +
+                "effSegs={6} seg={7}",
+                l.Scene, l.Member, l.EffUT, l.CoveringBody, l.Covered, source, l.EffectiveSegmentCount, segSpan);
+        };
 
         /// <summary>
         /// Ensure all tracked ghost vessels have mapObject and orbitRenderer.
@@ -269,7 +456,7 @@ namespace Parsek
                 if (v.orbitRenderer != null)
                 {
                     v.orbitRenderer.drawMode = OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE;
-                    v.orbitRenderer.drawIcons = OrbitRendererBase.DrawIcons.ALL;
+                    v.orbitRenderer.drawIcons = GhostConicDrawIcons;
                     if (!v.orbitRenderer.enabled)
                         v.orbitRenderer.enabled = true;
                 }
@@ -488,6 +675,61 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The live orbit shape (semi-major axis, eccentricity) of a recording's ghost map vessel
+        /// <paramref name="pid"/>: the orbit its stock line is drawn from, which the arc Prefix
+        /// reads from the same OrbitDriver (design-map-lines-by-section.md 3.5). Read only; O(1)
+        /// and allocation-free. False, with NaN, when the recording holds no map vessel with that
+        /// pid or the vessel has no orbit.
+        /// </summary>
+        internal static bool TryGetGhostMapOrbitShape(int recordingIndex, uint pid, out double sma, out double ecc)
+        {
+            sma = double.NaN;
+            ecc = double.NaN;
+            if (pid == 0u || !vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel v)
+                || v == null || v.persistentId != pid)
+                return false;
+            Orbit orbit = v.orbitDriver != null ? v.orbitDriver.orbit : null;
+            if (orbit == null) return false;
+            sma = orbit.semiMajorAxis;
+            ecc = orbit.eccentricity;
+            return true;
+        }
+
+        /// <summary>
+        /// The orbit line Postfix's below-atmosphere hide (<c>GhostOrbitLinePatch.Postfix</c>): a
+        /// map vessel whose orbit sits below its reference body's atmosphere top shows no stock
+        /// line and no icon. One predicate for the Postfix and the forward pass's stay test, so
+        /// the two never read the line differently.
+        /// </summary>
+        internal static bool IsOrbitLineBelowAtmosphere(CelestialBody body, Orbit orbit)
+        {
+            return body != null && orbit != null
+                && IsBelowAtmosphereTop(body.atmosphere, body.atmosphereDepth, orbit.altitude);
+        }
+
+        /// <summary>PURE core of <see cref="IsOrbitLineBelowAtmosphere"/>: strictly below the top
+        /// of an atmosphere the body has.</summary>
+        internal static bool IsBelowAtmosphereTop(bool hasAtmosphere, double atmosphereDepth, double altitude)
+            => hasAtmosphere && altitude < atmosphereDepth;
+
+        /// <summary>
+        /// <see cref="IsOrbitLineBelowAtmosphere"/> for the per-recording ghost map vessel
+        /// <paramref name="pid"/>, read the way the line Postfix reads it (the vessel's orbit
+        /// driver's reference body and its orbit). False when the pid is not such a vessel.
+        /// </summary>
+        internal static bool IsGhostMapOrbitBelowAtmosphere(uint pid)
+        {
+            int recordingIndex = FindRecordingIndexByVesselPid(pid);
+            if (pid == 0u || recordingIndex < 0
+                || !vesselsByRecordingIndex.TryGetValue(recordingIndex, out Vessel v)
+                || v == null || v.persistentId != pid)
+                return false;
+            OrbitDriver driver = v.orbitDriver;
+            if (driver == null) return false;
+            return IsOrbitLineBelowAtmosphere(driver.referenceBody, driver.orbit);
+        }
+
+        /// <summary>
         /// Resolve the visible orbit time window for a ghost vessel at the current UT.
         /// Recording-index ghosts use dynamic same-body gap carry; other segment-based
         /// ghosts fall back to their stored bounds.
@@ -557,27 +799,12 @@ namespace Parsek
                     out bool carriedAcrossGap))
             {
                 ParsekLog.VerboseOnChange(Tag,
-                    string.Format(ic, "visible-window-segment|{0}", vesselPid),
-                    string.Format(ic,
-                        "segment|rec={0}|segment={1:F3}-{2:F3}|gap={3}",
-                        recordingIndex,
-                        segment.startUT,
-                        segment.endUT,
-                        carriedAcrossGap ? "gap" : "segment"),
-                    string.Format(ic,
-                        "Map-visible orbit window pid={0} recIndex={1} ut={2:F2} body={3} " +
-                        "segmentUT={4:F2}-{5:F2} windowUT={6:F2}-{7:F2} windowIndices={8}-{9} gapCarry={10}",
-                        vesselPid,
-                        recordingIndex,
-                        currentUT,
-                        segment.bodyName,
-                        segment.startUT,
-                        segment.endUT,
-                        startUT,
-                        endUT,
-                        firstVisibleIndex,
-                        lastVisibleIndex,
-                        carriedAcrossGap));
+                    $"visible-window-segment|{vesselPid}",
+                    $"segment|rec={recordingIndex}|segment={MillisecondsForStateKey(segment.startUT)}-{MillisecondsForStateKey(segment.endUT)}|gap={(carriedAcrossGap ? "gap" : "segment")}",
+                    ic,
+                    $"Map-visible orbit window pid={vesselPid} recIndex={recordingIndex} ut={currentUT:F2} body={segment.bodyName} " +
+                    $"segmentUT={segment.startUT:F2}-{segment.endUT:F2} windowUT={startUT:F2}-{endUT:F2} " +
+                    $"windowIndices={firstVisibleIndex}-{lastVisibleIndex} gapCarry={carriedAcrossGap}");
 
                 if (PlaybackOrbitDiagnostics.TryBuildMapPredictedTailLog(
                     recordingIndex,
@@ -649,11 +876,9 @@ namespace Parsek
                 startUT = bf.startUT;
                 endUT = bf.endUT;
                 ParsekLog.VerboseOnChange(Tag,
-                    string.Format(ic, "body-frame-bounds|{0}", vesselPid),
-                    string.Format(ic, "body-frame|cached|{0:F3}-{1:F3}", startUT, endUT),
-                    string.Format(ic,
-                        "Body-frame orbit bounds pid={0} source=cached ut={1:F2} bodyFrameUT={2:F2}-{3:F2}",
-                        vesselPid, currentUT, startUT, endUT));
+                    $"body-frame-bounds|{vesselPid}",
+                    $"body-frame|cached|{MillisecondsForStateKey(startUT)}-{MillisecondsForStateKey(endUT)}", ic,
+                    $"Body-frame orbit bounds pid={vesselPid} source=cached ut={currentUT:F2} bodyFrameUT={startUT:F2}-{endUT:F2}");
                 return true;
             }
 
@@ -698,12 +923,24 @@ namespace Parsek
             else
                 source = "stored-bounds-fallback";
             ParsekLog.VerboseOnChange(Tag,
-                string.Format(ic, "visible-window-stored-bounds|{0}|{1}", vesselPid, reason),
-                string.Format(ic, "stored-bounds|{0}|{1:F3}-{2:F3}", reason, startUT, endUT),
-                string.Format(ic,
-                    "Map-visible orbit window pid={0} source={1} ut={2:F2} windowUT={3:F2}-{4:F2}",
-                    vesselPid, source, currentUT, startUT, endUT));
+                $"visible-window-stored-bounds|{vesselPid}|{reason}",
+                $"stored-bounds|{reason}|{MillisecondsForStateKey(startUT)}-{MillisecondsForStateKey(endUT)}",
+                ic,
+                $"Map-visible orbit window pid={vesselPid} source={source} ut={currentUT:F2} windowUT={startUT:F2}-{endUT:F2}");
             return true;
+        }
+
+        /// <summary>
+        /// A UT for an on-change state key, at the millisecond step of an "F3" text. A whole number
+        /// is written into the key without a string; a formatted double is not. The three
+        /// non-finite values stay apart from each other and from every real UT.
+        /// </summary>
+        internal static long MillisecondsForStateKey(double ut)
+        {
+            if (double.IsNaN(ut)) return long.MinValue + 1;
+            if (double.IsPositiveInfinity(ut)) return long.MaxValue;
+            if (double.IsNegativeInfinity(ut)) return long.MinValue;
+            return (long)Math.Round(ut * 1000.0, MidpointRounding.AwayFromZero);
         }
 
         /// <summary>

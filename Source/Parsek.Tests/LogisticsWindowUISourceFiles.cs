@@ -61,7 +61,7 @@ namespace Parsek.Tests
         /// <summary>The whole class as one text (see the type summary for the order).</summary>
         internal static string ReadAll(string uiDir)
         {
-            return string.Join("\n", Paths(uiDir).Select(File.ReadAllText));
+            return SourceTextCache.ReadJoined(Paths(uiDir), "\n");
         }
     }
 }

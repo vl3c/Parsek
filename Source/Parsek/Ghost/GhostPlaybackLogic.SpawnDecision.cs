@@ -118,19 +118,38 @@ namespace Parsek
         /// BUG-B replay-scope gate, split by purpose. A loop member (explicit live-replay
         /// opt-in) RENDERS regardless of replay scope, but its terminal SPAWN is the first
         /// run's real spawn and obeys the same scope gate as any recording
-        /// (<see cref="ShouldAttemptLoopFirstRunSpawn"/>). An active re-fly session is
-        /// exempt from both. <paramref name="scopeHistorical"/> is
+        /// (<see cref="ShouldAttemptLoopFirstRunSpawn"/>). A recording of the active re-fly
+        /// session's own tree (<see cref="IsInReFlySessionTree"/>) is exempt from both; every
+        /// other recording keeps the gate while a re-fly is active, exactly as after a plain
+        /// rewind. <paramref name="scopeHistorical"/> is
         /// <c>PlaybackScopeTracker.IsHistoricalNeverReplayed</c> for the recording.
         /// </summary>
         internal static bool ResolveHistoricalNeverReplayed(
             bool loopingLike,
-            bool reFlyActive,
+            bool inReFlySessionTree,
             bool scopeHistorical,
             bool forSpawn)
         {
-            if (reFlyActive) return false;
+            if (inReFlySessionTree) return false;
             if (loopingLike && !forSpawn) return false;
             return scopeHistorical;
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/> belongs to the tree the active re-fly session
+        /// <paramref name="marker"/> re-flies. Only that tree's recordings straddle the rewind
+        /// point with their vessels stripped from the loaded world (the post-load strip touches
+        /// the rewind point's slots only), so only they must replay and spawn although the
+        /// replay-scope latch never saw their start. Any other committed recording is gated
+        /// as after a plain rewind: its vessel is either live in the loaded save or long gone.
+        /// A marker with no tree id (never written by a current build) keeps the old
+        /// whole-world exemption rather than suppressing the session's own siblings.
+        /// </summary>
+        internal static bool IsInReFlySessionTree(ReFlySessionMarker marker, Recording rec)
+        {
+            if (marker == null || rec == null) return false;
+            if (string.IsNullOrEmpty(marker.TreeId)) return true;
+            return string.Equals(rec.TreeId, marker.TreeId, StringComparison.Ordinal);
         }
 
         #region Spawn-at-Recording-End Decision
@@ -177,6 +196,21 @@ namespace Parsek
         /// from the trim UT onward. For non-spawnable terminals the tail IS the
         /// playback the player sees, so it must be preserved.
         /// </summary>
+        /// <summary>
+        /// The recording-level spawnable-terminal test: a spawnable terminal state
+        /// (<see cref="IsSpawnableTerminal(TerminalState)"/>), or a SubOrbital that is an
+        /// escape trajectory (<see cref="Recording.IsEscapeTrajectoryTerminal(Recording)"/>,
+        /// owner ruling Q10). Every consumer that asks "does this recording end in a vessel
+        /// that spawns" reads this, so an escape is never treated as a crash or a ghost-only.
+        /// </summary>
+        internal static bool HasSpawnableTerminal(Recording rec)
+        {
+            return rec != null
+                && rec.TerminalStateValue.HasValue
+                && (IsSpawnableTerminal(rec.TerminalStateValue.Value)
+                    || Recording.IsEscapeTrajectoryTerminal(rec));
+        }
+
         internal static bool IsSpawnableTerminal(TerminalState ts)
         {
             switch (ts)
@@ -222,7 +256,16 @@ namespace Parsek
             if (string.IsNullOrEmpty(situationName))
                 return false;
 
-            switch (situationName.Trim().ToUpperInvariant())
+            // Stock writes the names exactly as below, so the spelling clean-up (a string per
+            // call, on a per-frame predicate) runs only for a name that is not one of them.
+            return TryMapStockSituationName(situationName, out terminal)
+                || TryMapStockSituationName(situationName.Trim().ToUpperInvariant(), out terminal);
+        }
+
+        private static bool TryMapStockSituationName(string situationName, out TerminalState terminal)
+        {
+            terminal = TerminalState.SubOrbital;
+            switch (situationName)
             {
                 case "ORBITING":
                     terminal = TerminalState.Orbiting;
@@ -292,7 +335,7 @@ namespace Parsek
             // On revert, SpawnedVesselPersistentId resets to 0 from quicksave so reverts still work.
             if (rec.SpawnedVesselPersistentId != 0)
             {
-                return (false, $"already spawned (pid={rec.SpawnedVesselPersistentId})");
+                return (false, SpawnRejectReasonText.AlreadySpawned(rec.SpawnedVesselPersistentId));
             }
 
             return (true, "");
@@ -312,9 +355,7 @@ namespace Parsek
             reason = "";
             if (!string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId))
             {
-                reason =
-                    "terminal spawn superseded by recording " +
-                    rec.TerminalSpawnSupersededByRecordingId;
+                reason = SpawnRejectReasonText.SupersededBy(rec.TerminalSpawnSupersededByRecordingId);
                 return true;
             }
 
@@ -332,6 +373,14 @@ namespace Parsek
                 return true;
             }
 
+            // A spawned debris piece that has since left the world stays gone until a
+            // rewind (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED): debris is the player's to clear.
+            if (rec.SpawnedDebrisGone)
+            {
+                reason = SpawnedDebrisGoneReason;
+                return true;
+            }
+
             // Preserve the existing "already spawned" precedence, but make destroyed
             // recordings win over the generic missing-snapshot diagnostic.
             if (rec.VesselSpawned)
@@ -346,19 +395,24 @@ namespace Parsek
             }
             // Base condition: must have a vessel snapshot to materialize a real
             // vessel. The in-memory copy is a transient cache that several sites
-            // null out in-session (vessel-gone debris, the crew-unreserve pass);
-            // the durable copy lives in the _vessel.craft sidecar. Re-hydrate it
-            // from disk for genuinely-spawnable, non-debris recordings only. The
-            // checks below reject debris / non-spawnable terminals / branch > 0 /
-            // non-leaf recordings regardless, so they skip the disk probe and keep
-            // the cheap early-out (no per-frame I/O). Without this, a spawnable
-            // leaf whose snapshot was dropped (e.g. an orbital payload re-flown
-            // after a Rewind-to-Launch) would silently fail to re-materialize.
+            // null out in-session (vessel-gone debris, the crew-unreserve pass, the
+            // ghost-only commit of a debris recording a build before todo
+            // REPLAY-ORBITING-DEBRIS-NOT-RESTORED made); the durable copy lives in
+            // the _vessel.craft sidecar. Re-hydrate it from disk for genuinely
+            // spawnable recordings only, debris included (a debris recording that
+            // ends Orbiting / Landed / Splashed spawns like any other). The checks
+            // below reject non-spawnable terminals / branch > 0 / non-leaf
+            // recordings regardless, so they skip the disk probe and keep the cheap
+            // early-out (no per-frame I/O). Without this, a spawnable leaf whose
+            // snapshot was dropped (e.g. an orbital payload re-flown after a
+            // Rewind-to-Launch) would silently fail to re-materialize.
             if (rec.VesselSnapshot == null)
             {
-                bool worthHydrating = !rec.IsDebris
-                    && rec.TerminalStateValue.HasValue
-                    && IsSpawnableTerminal(rec.TerminalStateValue.Value);
+                // An escape candidate is hydrated too: its closed-conic escape evidence
+                // lives in the snapshot, so the full escape test runs after the read.
+                bool worthHydrating = rec.TerminalStateValue.HasValue
+                    && (IsSpawnableTerminal(rec.TerminalStateValue.Value)
+                        || Recording.IsEscapeTrajectoryTerminalCandidate(rec));
                 if (!worthHydrating
                     || !RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec))
                 {
@@ -390,6 +444,16 @@ namespace Parsek
                 return true;
             }
 
+            // A non-tip chain segment never spawns: the vessel goes on in the next segment,
+            // and only the chain tip spawns. Every scene and path reads this one answer, so a
+            // completion that first fires past the chain end (a load past it) refuses too
+            // (todo CHAIN-HEAD-DUPLICATE-SPAWN-AFTER-F9).
+            if (!string.IsNullOrEmpty(rec.ChainId) && RecordingChainQueries.IsChainMidSegment(rec))
+            {
+                reason = IntermediateChainSegmentSpawnReason;
+                return true;
+            }
+
             // Suppress spawning for recordings belonging to a chain currently being built
             if (isActiveChainMember)
             {
@@ -406,18 +470,16 @@ namespace Parsek
             // The same holds for a chain with a looped phase (design 12.7, operator ruling
             // 2026-09-27): its first run is real, so its tip spawns once at the end of that
             // run and later loop replays stay ghost-only. There is deliberately no
-            // "chain looping" refusal here; which segment spawns is the tip rule (mid-chain
-            // segments are refused by each scene's chain-tip gate).
+            // "chain looping" refusal here; which segment spawns is the tip rule (a mid-chain
+            // segment is refused by the chain-tip gate above).
 
             // Breakup-continuous check: the foreground recording continued past a breakup
             // (ProcessBreakupEvent sets ChildBranchPointId without creating a same-PID
             // continuation). If no child shares this vessel's PID, the recording IS the
             // effective leaf and should be spawnable. Only applies to non-debris recordings
             // with a spawnable terminal state (Landed/Splashed/Orbiting). (#224)
-            bool hasSpawnableTerminal = rec.TerminalStateValue.HasValue
-                && IsSpawnableTerminal(rec.TerminalStateValue.Value);
+            bool hasSpawnableTerminal = HasSpawnableTerminal(rec);
             bool effectiveLeaf = rec.ChildBranchPointId != null
-                && !rec.IsDebris
                 && hasSpawnableTerminal
                 && IsEffectiveLeafForVessel(rec, treeContext);
 
@@ -440,19 +502,59 @@ namespace Parsek
                 return true;
             }
 
-            // Debris recordings are visual-only (short TTL, no meaningful vessel to persist)
-            if (rec.IsDebris)
-            {
-                reason = "debris recording (visual-only)";
+            // Debris left in orbit, landed or splashed comes back as a real vessel at the
+            // end of its recording, like any other vessel (owner ruling 2026-12-01, todo
+            // REPLAY-ORBITING-DEBRIS-NOT-RESTORED): the live game kept it, so a rewind and
+            // fast-forward must too; clearing it up is the player's job. The terminal gates
+            // below refuse a debris piece that was falling or destroyed. The one debris-only
+            // gate is the player's stock debris setting.
+            if (TryRejectDebrisSpawnForStockSetting(
+                    rec, StockDebrisSettings.MaxPersistentDebris(), out reason))
                 return true;
-            }
 
             return false;
         }
 
         /// <summary>
+        /// The debris-only spawn gate: a debris recording (<see cref="Recording.IsDebris"/>) does
+        /// not spawn when the player's stock "Max Persistent Debris" is 0
+        /// (<paramref name="maxPersistentDebris"/>, <see cref="StockDebrisSettings"/>), because
+        /// that game keeps no debris vessel past a save. Any other value spawns it, and stock's
+        /// own save-time debris limit then applies to the spawned piece (it keeps the
+        /// <c>Debris</c> type). A debris piece that ends on KSC ground is retired by the KSC
+        /// end-of-flight retirement like every vessel, which matches stock's own KSC clean-up.
+        /// Pure; true with the reason when it refuses.
+        /// </summary>
+        internal static bool TryRejectDebrisSpawnForStockSetting(
+            Recording rec,
+            int maxPersistentDebris,
+            out string reason)
+        {
+            reason = "";
+            if (rec == null || !rec.IsDebris)
+                return false;
+            if (!StockDebrisSettings.KeepsNoDebris(maxPersistentDebris))
+                return false;
+            reason = DebrisNotKeptByStockSettingReason;
+            return true;
+        }
+
+        /// <summary>
+        /// The reason every spawn decision gives for a non-tip chain segment: the vessel goes on
+        /// in the next segment of its chain, so only the chain tip spawns.
+        /// </summary>
+        internal const string IntermediateChainSegmentSpawnReason = "intermediate chain segment (not tip)";
+
+        internal const string SpawnedDebrisGoneReason =
+            "spawned debris gone (the player's to clear; comes back only after a rewind)";
+
+        internal const string DebrisNotKeptByStockSettingReason =
+            "debris recording, stock Max Persistent Debris is 0 (the game keeps no debris)";
+
+        /// <summary>
         /// <see cref="ShouldSpawnAtRecordingEnd(Recording, bool, RecordingTree, bool)"/> gates on how the
-        /// flight ended, in order: a non-spawnable terminal, a recovery ledger row after commit, an unsafe
+        /// flight ended, in order: a non-spawnable terminal, a recovery ledger row after commit, a
+        /// termination ledger row after commit, an unsafe
         /// snapshot situation, and an un-finalized snapshot situation that maps to a non-spawnable terminal.
         /// Requires a non-null <see cref="Recording.VesselSnapshot"/> (the recording-state gates run first).
         /// True with the rejection reason when a gate refuses; false (reason empty) otherwise.
@@ -462,12 +564,21 @@ namespace Parsek
             out string reason)
         {
             reason = "";
-            // Terminal states: destroyed/recovered/docked/boarded/suborbital should not spawn
-            // SubOrbital includes FLYING and ESCAPING — vessel would materialize mid-air and crash (#45)
+            // A SubOrbital that is an escape trajectory with a recorded terminal orbit
+            // spawns on that path (owner ruling Q10, 2026-11-18): the live spawn carries
+            // the orbit to the spawn UT and runs the terminal-orbit safety check on it.
+            bool escapeTerminal = Recording.IsEscapeTrajectoryTerminal(rec, out string escapeEvidence);
+            if (escapeTerminal)
+                LogEscapeTerminalAdmitted(rec, escapeEvidence);
+
+            // Terminal states: destroyed/recovered/docked/boarded/suborbital should not spawn.
+            // SubOrbital includes FLYING (would materialize mid-air and crash, #45); its
+            // ESCAPING half spawns only as an escape terminal (above).
             if (rec.TerminalStateValue.HasValue
-                && !IsSpawnableTerminal(rec.TerminalStateValue.Value))
+                && !IsSpawnableTerminal(rec.TerminalStateValue.Value)
+                && !escapeTerminal)
             {
-                reason = $"terminal state {rec.TerminalStateValue.Value}";
+                reason = SpawnRejectReasonText.TerminalState(rec.TerminalStateValue.Value);
                 return true;
             }
 
@@ -480,10 +591,36 @@ namespace Parsek
             // spawning the vessel too would let the player recover it a second time.
             if (EffectiveState.IsRecoveredByLedgerRowLive(rec))
             {
-                reason =
-                    "recovered after commit (recovery ledger row, terminal " +
-                    (rec.TerminalStateValue.HasValue ? rec.TerminalStateValue.Value.ToString() : "<none>") +
-                    ")";
+                reason = SpawnRejectReasonText.RecoveredAfterCommit(rec.TerminalStateValue);
+                return true;
+            }
+
+            // Terminated after commit: the player removed the vessel this recording left in
+            // the world (Tracking Station Terminate / Delete, a VesselTerminated ledger row).
+            // Like a recovery, it is never spawned back.
+            if (EffectiveState.IsTerminatedByLedgerRowLive(rec))
+            {
+                reason = SpawnRejectReasonText.TerminatedAfterCommit(rec.TerminalStateValue);
+                return true;
+            }
+
+            // A predicted chute touchdown (or a predicted final orbit, Q8) whose craft stock held
+            // in this timeline and then deleted (Vessel.CheckKill or a crash on rails: no
+            // terminal event reaches the committed recording):
+            // never spawned or re-spawned (owner rulings P-STOCK / Q4d). After a rewind to
+            // before the flight the stamp is cleared and the replay spawns it as usual.
+            // A vessel a ghost chain holds out of the world was despawned by Parsek, not deleted
+            // by stock: the chain decides its spawn.
+            if (IsVesselOfRecordingHeldByGhostChain(rec))
+            {
+                ParsekLog.VerboseRateLimited("Spawner",
+                    "stock-fate-held-by-chain|" + (rec.RecordingId ?? "(null)"),
+                    $"Stock-fate gate skipped: rec={rec.RecordingId ?? "(null)"} vessel='{rec.VesselName ?? ""}' " +
+                    "is held by a ghost chain (Parsek despawned it; stock did not delete it)");
+            }
+            else if (PredictedTouchdownStockFate.ShouldRefuseSpawnAsStockDeleted(rec, out string stockDeletedReason))
+            {
+                reason = stockDeletedReason;
                 return true;
             }
 
@@ -496,8 +633,9 @@ namespace Parsek
             // from recording start. Orbiting: vessel captured during ascent (FLYING)
             // but achieved orbit. The spawn path corrects the snapshot situation
             // before spawning. (#169, #EVA-spawn)
-            bool terminalOverridesUnsafe = rec.TerminalStateValue.HasValue
-                && IsSpawnableTerminal(rec.TerminalStateValue.Value);
+            bool terminalOverridesUnsafe = escapeTerminal
+                || (rec.TerminalStateValue.HasValue
+                    && IsSpawnableTerminal(rec.TerminalStateValue.Value));
             if (!terminalOverridesUnsafe && IsSnapshotSituationUnsafe(rec.VesselSnapshot))
             {
                 reason = "snapshot situation unsafe (FLYING/SUB_ORBITAL)";
@@ -548,14 +686,28 @@ namespace Parsek
                         rec.VesselSnapshot.GetValue("sit"), out mirroredTerminal)
                     && !IsSpawnableTerminal(mirroredTerminal))
                 {
-                    reason =
-                        "unfinalized recording, snapshot situation maps to " +
-                        $"terminal {mirroredTerminal}";
+                    reason = SpawnRejectReasonText.UnfinalizedSituation(mirroredTerminal);
                     return true;
                 }
             }
 
             return false;
+        }
+
+        private static void LogEscapeTerminalAdmitted(Recording rec, string evidence)
+        {
+            ParsekLog.VerboseRateLimited("Spawner",
+                "escape-terminal-admitted." + (rec.RecordingId ?? "(null)"),
+                string.Format(CultureInfo.InvariantCulture,
+                    "Escape-trajectory terminal admitted for spawn: rec={0} vessel=\"{1}\" " +
+                    "evidence={2} body={3} sma={4:F1} ecc={5:F5}",
+                    rec.RecordingId ?? "(null)",
+                    rec.VesselName ?? "(null)",
+                    evidence,
+                    rec.TerminalOrbitBody ?? "(null)",
+                    rec.TerminalOrbitSemiMajorAxis,
+                    rec.TerminalOrbitEccentricity),
+                minIntervalSeconds: 30.0);
         }
 
         internal const string LiveFlownRecordingSpawnReason =
@@ -609,6 +761,11 @@ namespace Parsek
         /// <see cref="ShouldSpawnAtRecordingEnd"/>'s verdict
         /// (<paramref name="spawnEligible"/>) minus every scene-level hold. Pure so the
         /// composition, the live-flown hold included, is pinned by unit tests.
+        /// <paramref name="reFlySuppressedDebris"/>: the recording is debris inside the active
+        /// Re-Fly session's suppressed subtree. Such a piece can still be drawn (the pre-rewind
+        /// companion debris carve-out) and so reach its end, but the session is replacing that
+        /// part of the timeline, so it never spawns while the session runs; the Space Center
+        /// and the Tracking Station already skip every suppressed recording.
         /// </summary>
         internal static bool ComposeFlightFinalNeedsSpawn(
             bool spawnEligible,
@@ -616,14 +773,16 @@ namespace Parsek
             bool supersededByRelation,
             bool rewindRetired,
             bool spawnHistoricalNeverReplayed,
-            bool liveFlownRecording)
+            bool liveFlownRecording,
+            bool reFlySuppressedDebris = false)
         {
             return spawnEligible
                 && !chainSuppressed
                 && !supersededByRelation
                 && !rewindRetired
                 && !spawnHistoricalNeverReplayed
-                && !liveFlownRecording;
+                && !liveFlownRecording
+                && !reFlySuppressedDebris;
         }
 
         /// <summary>
@@ -653,8 +812,7 @@ namespace Parsek
             if (!string.IsNullOrEmpty(rec.ChainId) && RecordingChainQueries.IsChainMidSegment(rec))
                 return false;
 
-            bool hasSpawnableTerminal = rec.TerminalStateValue.HasValue
-                && IsSpawnableTerminal(rec.TerminalStateValue.Value);
+            bool hasSpawnableTerminal = HasSpawnableTerminal(rec);
             bool effectiveLeaf = rec.ChildBranchPointId != null
                 && hasSpawnableTerminal
                 && IsEffectiveLeafForVessel(rec, treeContext);
@@ -686,7 +844,7 @@ namespace Parsek
         /// next rewind/revert reset. This is a query: it does not mutate the recording
         /// or log.
         /// </summary>
-        private static bool ShouldBlockSpawnForRewindSuppression(
+        internal static bool ShouldBlockSpawnForRewindSuppression(
             Recording rec,
             bool liveSameLaunchVesselPresent,
             out string reason)
@@ -819,8 +977,8 @@ namespace Parsek
                     rec.RecordingId,
                     $"same-recording spawn suppression lifted for standalone rewind target " +
                     $"rec={rec.RecordingId} vessel=\"{rec.VesselName}\" pid={rec.VesselPersistentId} — " +
-                    "no live same-craft vessel present (plain Rewind-to-Launch not re-flown); " +
-                    "recorded terminal will materialize (#573/#589)");
+                    $"no live same-craft vessel present (plain Rewind-to-Launch not re-flown); " +
+                    $"recorded terminal will materialize (#573/#589)");
             }
             else
             {
@@ -848,12 +1006,16 @@ namespace Parsek
         /// suppresses it. The #573 rewind lift is resolved the same way as the playback
         /// spawn (<see cref="ResolveRewindSuppressionLiveLaunchPresence"/>), so a standalone
         /// Rewind-to-Launch target the player did not re-fly is listed, not only spawned
-        /// once its ghost runs out.
+        /// once its ghost runs out. Debris (<see cref="Recording.IsDebris"/>, no controller
+        /// part) is never listed: the window is for controllable vessels only (owner,
+        /// 2026-12-05, DEBRIS-APPEAR-NO-TOAST); debris still spawns at its end as before.
         /// </summary>
         internal static bool IsNearbySpawnCandidateEligible(
             Recording rec, double currentUT, Dictionary<uint, GhostChain> chains)
         {
             if (rec == null || rec.EndUT <= currentUT)
+                return false;
+            if (rec.IsDebris)
                 return false;
             // The spawner skips these outright (VesselSpawner.SpawnOrRecoverIfTooClose), so a
             // Warp to them could only move the clock.
@@ -887,7 +1049,8 @@ namespace Parsek
         /// is always false. Chain looping/disabled state is derived from RecordingStore.
         /// Returns (needsSpawn, reason) — same semantics as ShouldSpawnAtRecordingEnd.
         /// </summary>
-        internal static (bool needsSpawn, string reason) ShouldSpawnAtKscEnd(Recording rec)
+        internal static (bool needsSpawn, string reason) ShouldSpawnAtKscEnd(
+            Recording rec, Dictionary<uint, GhostChain> chains)
         {
             // During rewind, Planetarium UT is still the pre-rewind future value until
             // the deferred coroutine fires. Block all spawns to prevent future vessels
@@ -895,10 +1058,23 @@ namespace Parsek
             if (RecordingStore.RewindUTAdjustmentPending)
                 return (false, "rewind UT adjustment pending — Planetarium UT not yet corrected");
 
-            return ShouldSpawnAtKscEnd(rec, Planetarium.GetUniversalTime());
+            return ShouldSpawnAtKscEnd(rec, Planetarium.GetUniversalTime(), chains);
         }
 
-        internal static (bool needsSpawn, string reason) ShouldSpawnAtKscEnd(Recording rec, double currentUT)
+        /// <summary>
+        /// The reason <c>ShouldSpawnAtKscEnd</c>
+        /// gives when a later committed flight continues the vessel (an intermediate ghost chain
+        /// link, <see cref="ShouldSuppressSpawnForChain"/>): the chain tip spawns instead.
+        /// </summary>
+        internal const string KscSpawnSkipIntermediateGhostChainLink = "intermediate ghost chain link";
+
+        /// <param name="chains">
+        /// <c>GhostChainWalker.ComputeAllGhostChains</c> over the committed trees at
+        /// <paramref name="currentUT"/>, as the Tracking Station passes it; null or empty means
+        /// no chain claims a vessel.
+        /// </param>
+        internal static (bool needsSpawn, string reason) ShouldSpawnAtKscEnd(
+            Recording rec, double currentUT, Dictionary<uint, GhostChain> chains = null)
         {
             // Don't spawn vessels whose recording hasn't finished yet at the current UT (#rewind-persistence)
             if (currentUT < rec.EndUT)
@@ -916,15 +1092,51 @@ namespace Parsek
             // In Flight, ShouldSuppressSpawnForChain handles this via runtime GhostChain
             // state, but at KSC there are no GhostChain objects. Use the committed data.
             if (RecordingChainQueries.IsChainMidSegment(rec))
-                return (false, "intermediate chain segment (not tip)");
+                return (false, IntermediateChainSegmentSpawnReason);
 
             // Scene-agnostic #573 rewind lift: a standalone Rewind-to-Launch target the
             // player did not re-fly (no live same-craft vessel present) still spawns its
             // recorded terminal at KSC, identical to Flight and the Tracking Station.
-            return ShouldSpawnAtRecordingEnd(
+            var result = ShouldSpawnAtRecordingEnd(
                 rec, false,
                 treeContext: null,
                 ResolveRewindSuppressionLiveLaunchPresence(rec));
+
+            // The ghost-chain hold-back the Tracking Station and flight apply: a vessel a
+            // later committed flight docks to or boards (an intermediate chain link) is
+            // continued by the chain tip, so spawning it here too would leave a duplicate.
+            if (result.needsSpawn && ShouldSuppressSpawnForChain(chains, rec).suppressed)
+                return (false, KscSpawnSkipIntermediateGhostChainLink);
+
+            // An escape trajectory spawns on its recorded orbit like an Orbiting terminal,
+            // so it defers to the flight scene the same way (#171).
+            if (result.needsSpawn && Recording.IsEscapeTrajectoryTerminal(rec))
+                return (false, "orbital vessel deferred to flight scene "
+                    + "(terminal=SubOrbital on an escape trajectory)");
+
+            // The #171 deferral for an un-finalized recording: with no terminal state the
+            // snapshot's own situation is what the finalize path would have decided (the
+            // same mirror ShouldSpawnAtRecordingEnd applies), so an ORBITING snapshot defers
+            // to the flight scene like an Orbiting terminal. Read after the spawn decision,
+            // which re-hydrates the snapshot.
+            if (result.needsSpawn && IsUnfinalizedOrbitalSnapshot(rec))
+                return (false, "orbital vessel deferred to flight scene "
+                    + "(unfinalized, snapshot situation maps to terminal Orbiting)");
+            return result;
+        }
+
+        /// <summary>
+        /// True when the recording has no terminal state and its vessel snapshot's situation
+        /// maps to <see cref="TerminalState.Orbiting"/> through
+        /// <see cref="TryMapSituationNameToTerminalState"/>.
+        /// </summary>
+        internal static bool IsUnfinalizedOrbitalSnapshot(Recording rec)
+        {
+            return rec != null
+                && !rec.TerminalStateValue.HasValue
+                && rec.VesselSnapshot != null
+                && TryMapSituationNameToTerminalState(rec.VesselSnapshot.GetValue("sit"), out TerminalState mirrored)
+                && mirrored == TerminalState.Orbiting;
         }
 
         /// <summary>
@@ -963,10 +1175,8 @@ namespace Parsek
                     string treeLabel = !string.IsNullOrEmpty(tree.Id) ? tree.Id : (tree.TreeName ?? "(pending)");
                     ParsekLog.VerboseRateLimited("Spawner",
                         $"safety-net-{rec.RecordingId}",
-                        string.Format(CultureInfo.InvariantCulture,
-                            "IsNonLeafInTree: recording {0} is parent of branch point {1} " +
-                            "in tree {2} (ChildBranchPointId was null — safety net triggered)",
-                            rec.RecordingId, bp.Id, treeLabel), 30.0);
+                        $"IsNonLeafInTree: recording {rec.RecordingId} is parent of branch point {bp.Id} " +
+                        $"in tree {treeLabel} (ChildBranchPointId was null — safety net triggered)", 30.0);
                     return true;
                 }
             }
@@ -975,8 +1185,10 @@ namespace Parsek
 
         /// <summary>
         /// Returns true when a recording with ChildBranchPointId is the effective leaf
-        /// for its vessel — no child recording of that branch point shares the same
-        /// VesselPersistentId. This happens for breakup-continuous foreground recordings
+        /// for its vessel — no child recording of that branch point flies the same vessel on
+        /// (<see cref="RecordingTree.ChildFliesVesselOn(BranchPoint, Recording, Recording)"/>:
+        /// the same VesselPersistentId, or a vessel-switch continuation, whose child can carry
+        /// another one). This happens for breakup-continuous foreground recordings
         /// where ProcessBreakupEvent sets ChildBranchPointId without creating a same-PID
         /// continuation (debris-only breakups on splashdown/landing). (#224)
         /// </summary>
@@ -1000,24 +1212,103 @@ namespace Parsek
                 var bp = tree.BranchPoints[b];
                 if (bp.Id != rec.ChildBranchPointId) continue;
 
-                // Check if any child recording shares the same vessel PID
+                // Check if any child recording flies this vessel on
                 for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
                 {
                     Recording childRec;
                     if (tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out childRec))
                     {
-                        if (childRec.VesselPersistentId == rec.VesselPersistentId)
-                            return false; // Same-PID continuation exists — NOT effective leaf
+                        if (RecordingTree.ChildFliesVesselOn(bp, rec, childRec))
+                            return false; // The vessel goes on in the child — NOT effective leaf
                     }
                 }
 
                 // No child shares this vessel PID — recording IS the effective leaf
                 ParsekLog.VerboseRateLimited("Spawner",
                     rec.RecordingId,
+                    $"IsEffectiveLeafForVessel: recording {rec.RecordingId} vessel={rec.VesselPersistentId} is effective leaf " +
+                    $"(breakup-continuous, no same-PID continuation child)");
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The leaf test of continuation ownership (<see cref="GhostCommNetMath.ContinuationOwnsTerminalSpawn"/>,
+        /// read by the watch's continuation coast and CommNet's gap hold): a recording with no
+        /// child branch point, a breakup-continuous one (<see cref="IsEffectiveLeafForVessel(Recording, RecordingTree)"/>),
+        /// or one whose child branch point is a <see cref="BranchPointType.VesselSwitchContinuation"/>
+        /// none of whose children is another launch that reuses the craft's PID
+        /// (<see cref="VesselLaunchIdentity.RecordingsShareLaunch"/>). A switch continuation is a
+        /// later recording of the same vessel linked into the tree (a Tracking Station Fly or a
+        /// Switch-To onto a vessel left coasting), not a split: the vessel coasts on rails from
+        /// the parent's end until the child starts, exactly as it does for an unlinked later
+        /// recording. Whether there is a gap at all is the takeover's question
+        /// (<see cref="GhostCommNetMath.ResolveContinuationTakeover(double, IList{double}, IList{KeyValuePair{double, double}})"/>:
+        /// a child already running at the end is CarriedAtEnd, so nothing coasts or holds).
+        /// </summary>
+        internal static bool IsContinuationOwnershipLeaf(Recording rec, RecordingTree treeContext = null)
+        {
+            if (rec == null)
+                return false;
+            if (string.IsNullOrEmpty(rec.ChildBranchPointId))
+                return true;
+            string why;
+            if (IsSwitchContinuationParentOfSameLaunch(rec, treeContext, out why))
+            {
+                ParsekLog.VerboseRateLimited("Spawner", "switch-continuation-owner-leaf-" + rec.RecordingId,
                     string.Format(CultureInfo.InvariantCulture,
-                        "IsEffectiveLeafForVessel: recording {0} vessel={1} is effective leaf " +
-                        "(breakup-continuous, no same-PID continuation child)",
-                        rec.RecordingId, rec.VesselPersistentId));
+                        "IsContinuationOwnershipLeaf: recording {0} vessel={1} is its vessel's leaf for the " +
+                        "continuation: {2}",
+                        rec.RecordingId, rec.VesselPersistentId, why), 30.0);
+                return true;
+            }
+            return IsEffectiveLeafForVessel(rec, treeContext);
+        }
+
+        /// <summary>
+        /// True when <paramref name="rec"/>'s child branch point is a vessel-switch continuation
+        /// and every child recording of it is the same launch (at least one exists): the same
+        /// vessel PID and a launch guid that does not differ, or another PID, which the ship has
+        /// after Parsek put it back. False for any other branch type, an unresolvable tree or
+        /// branch point, or a same-PID child of another launch.
+        /// </summary>
+        internal static bool IsSwitchContinuationParentOfSameLaunch(Recording rec, RecordingTree treeContext,
+            out string detail)
+        {
+            detail = null;
+            if (rec == null || string.IsNullOrEmpty(rec.ChildBranchPointId))
+                return false;
+            RecordingTree tree;
+            if (!TryResolveTreeContext(rec, treeContext, out tree) || tree.BranchPoints == null)
+                return false;
+            for (int b = 0; b < tree.BranchPoints.Count; b++)
+            {
+                var bp = tree.BranchPoints[b];
+                if (bp == null || bp.Id != rec.ChildBranchPointId)
+                    continue;
+                if (bp.Type != BranchPointType.VesselSwitchContinuation || bp.ChildRecordingIds == null)
+                    return false;
+                int sameLaunch = 0;
+                string firstChild = null;
+                for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                {
+                    Recording child;
+                    if (tree.Recordings == null
+                        || !tree.Recordings.TryGetValue(bp.ChildRecordingIds[c], out child) || child == null)
+                        continue;
+                    if (child.VesselPersistentId == rec.VesselPersistentId
+                        && !VesselLaunchIdentity.RecordingsShareLaunch(rec, child))
+                        return false;
+                    sameLaunch++;
+                    if (firstChild == null)
+                        firstChild = child.RecordingId;
+                }
+                if (sameLaunch == 0)
+                    return false;
+                detail = string.Format(CultureInfo.InvariantCulture,
+                    "switch-continuation branch point {0} child={1} sameLaunchChildren={2}",
+                    bp.Id, firstChild, sameLaunch);
                 return true;
             }
             return false;

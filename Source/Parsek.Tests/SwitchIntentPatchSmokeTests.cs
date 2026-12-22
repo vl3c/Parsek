@@ -428,7 +428,7 @@ namespace Parsek.Tests
             // the Merge handler appears before the (single)
             // ArmIntentAndSwitchTo invocation".
             int armIdx = mergeBody.IndexOf(
-                "ArmIntentAndSwitchTo(target)", StringComparison.Ordinal);
+                "ArmIntentAndSwitchTo(target, cycleSwitch)", StringComparison.Ordinal);
             Assert.True(armIdx > 0,
                 "MergePriorAndSwitchTo must call ArmIntentAndSwitchTo");
             int searchFrom = 0;
@@ -533,8 +533,11 @@ namespace Parsek.Tests
             string mergeBody = source.Substring(mergeStart, mergeEnd - mergeStart);
 
             // (a) Commits the active tree via the session-agnostic
-            //     in-flight commit entry point.
-            Assert.Contains("flight.CommitTreeFlight()", mergeBody);
+            //     in-flight commit entry point, abandoning the active vessel
+            //     (the player switches away, so it gets the lifetime finalizer).
+            //     A far target (unloaded) leaves the flight scene (owner ruling Q14).
+            Assert.Contains("flight.CommitTreeFlightAbandoningActiveVessel(leavesFlightScene)", mergeBody);
+            Assert.Contains("PreSwitchMergeLeavesFlightScene(target != null && target.loaded)", mergeBody);
 
             // (b) Invokes the chain-evaluation hook (CommitTreeFlight
             //     itself does not fire OnTreeCommitted).
@@ -558,7 +561,7 @@ namespace Parsek.Tests
                 mergeBody);
 
             // (f) ArmIntentAndSwitchTo runs at the end.
-            Assert.Contains("ArmIntentAndSwitchTo(target)", mergeBody);
+            Assert.Contains("ArmIntentAndSwitchTo(target, cycleSwitch)", mergeBody);
         }
 
         // Fails if: the no-session Discard path tries to discard a
@@ -624,7 +627,7 @@ namespace Parsek.Tests
                 discardBody);
 
             // (e) ArmIntentAndSwitchTo runs at the end.
-            Assert.Contains("ArmIntentAndSwitchTo(target)", discardBody);
+            Assert.Contains("ArmIntentAndSwitchTo(target, cycleSwitch)", discardBody);
         }
 
         // -----------------------------------------------------------------

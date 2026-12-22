@@ -428,6 +428,37 @@ namespace Parsek.Tests
             Assert.Equal("Contract slots: no slot limit (2 active).", ContractSentence(s));
         }
 
+        // catches: the Space Center forecast reading level 1 for a Mission Control or an
+        // Administration upgraded before Parsek was installed (no upgrade row).
+        [Fact]
+        public void Build_ABuildingWithNoRow_StandsAtItsInstallLevel()
+        {
+            var actions = new List<GameAction>
+            {
+                Accept("a", 100.0), Accept("b", 110.0), Accept("c", 120.0),
+                Activate("s1", 130.0), Activate("s2", 140.0),
+            };
+            var install = new Dictionary<string, int>
+            {
+                { "SpaceCenter/MissionControl", 2 },
+                { "SpaceCenter/Administration", 2 },
+            };
+
+            var s = CareerSlotSummary.Build(actions, 200.0, null, null, install);
+            Assert.Equal(2, s.MissionControlLevel);
+            Assert.Equal(2, s.AdministrationLevel);
+            Assert.Equal(7, s.Contracts.Limit);
+            Assert.Equal(LedgerOrchestrator.GetStrategySlots(2), s.Strategies.Limit);
+            Assert.Equal("Contract slots: 4 of 7 free now (3 active).", ContractSentence(s));
+
+            // A later upgrade row still moves the building from there.
+            actions.Insert(0, Upgrade("SpaceCenter/MissionControl", 3, 50.0));
+            Assert.Equal(3, CareerSlotSummary.Build(actions, 200.0, null, null, install).MissionControlLevel);
+
+            // No install levels: level 1, as before.
+            Assert.Equal(1, CareerSlotSummary.Build(actions.GetRange(1, actions.Count - 1), 200.0).MissionControlLevel);
+        }
+
         [Fact]
         public void Build_Contracts_ALiveForecastWinsOverTheLedgerOne()
         {

@@ -33,7 +33,8 @@ namespace Parsek
             bool variantFromSnapshot = false;
 
             // Prefer explicit variant saved on the part snapshot when present.
-            requestedVariantName = ResolveVariantNameFromSnapshot(partNode);
+            bool snapshotNameFromModule;
+            requestedVariantName = ResolveVariantNameFromSnapshot(partNode, out snapshotNameFromModule);
             variantFromSnapshot = !string.IsNullOrEmpty(requestedVariantName);
 
             // Fall back to runtime module fields if exposed.
@@ -50,8 +51,18 @@ namespace Parsek
                 }
             }
 
-            return MatchVariantNode(variantModuleConfig, requestedVariantName, variantFromSnapshot,
-                out selectedVariantNode, out selectedVariantName, out resolutionPath);
+            bool matched = MatchVariantNode(variantModuleConfig, requestedVariantName, variantFromSnapshot,
+                snapshotNameFromModule, out selectedVariantNode, out selectedVariantName, out resolutionPath);
+            if (matched && resolutionPath != null && resolutionPath.StartsWith("snapshot-unknown", System.StringComparison.Ordinal))
+            {
+                string partName = prefab.partInfo.name;
+                ParsekLog.VerboseRateLimited("GhostVisual", $"variant-unknown-{partName}-{requestedVariantName}",
+                    $"    Part '{partName}': snapshot variant '{requestedVariantName}' " +
+                    $"({(snapshotNameFromModule ? "module selectedVariant" : "PART moduleVariantName")}) " +
+                    $"names no VARIANT of this install; using '{selectedVariantName}' via {resolutionPath} " +
+                    "(stock flight load: the baseVariant index, or index 0 for an unknown selectedVariant)", 60.0);
+            }
+            return matched;
         }
 
         /// <summary>
@@ -60,7 +71,7 @@ namespace Parsek
         /// </summary>
         internal static bool MatchVariantNode(
             ConfigNode variantModuleConfig,
-            string requestedVariantName, bool variantFromSnapshot,
+            string requestedVariantName, bool variantFromSnapshot, bool snapshotNameFromModule,
             out ConfigNode selectedVariantNode, out string selectedVariantName,
             out string resolutionPath)
         {
@@ -102,6 +113,23 @@ namespace Parsek
             // display name for the MODULE-level default appearance). The prefab already
             // has the correct base textures/geometry — return false so callers skip
             // variant rule application rather than falling through to variantNodes[0].
+            // A snapshot name no VARIANT carries (a save from an install whose variant set
+            // differs, e.g. ReStock's 'TwoBell' Poodle on stock) loads the way stock loads it
+            // (ModulePartVariants, KSP 1.12.5 decompiled): in flight PART-level
+            // moduleVariantName is not read, an unknown module selectedVariant makes
+            // GetVariantIndex return 0, and variantIndex is a private unserialized field, so a
+            // part instantiated from the prefab starts at index 0 (OnSave also omits
+            // selectedVariant at index 0, which round-trips only if a load defaults to 0).
+            // With a baseVariant key the list holds only the VARIANT nodes, so index 0 is the
+            // first of them; without one, index 0 is the implicit base.
+            if (selectedVariantNode == null && variantFromSnapshot && !string.IsNullOrEmpty(baseLower))
+            {
+                selectedVariantNode = variantNodes[0];
+                resolutionPath = "snapshot-unknown-first";
+                selectedVariantName = FirstNonEmptyConfigValue(selectedVariantNode, "name") ?? "<unnamed>";
+                return true;
+            }
+
             if (selectedVariantNode == null && variantFromSnapshot)
             {
                 selectedVariantName = requestedVariantName;
@@ -137,12 +165,15 @@ namespace Parsek
         /// Resolves the selected variant name from a snapshot PART ConfigNode.
         /// KSP stores variant info in two places:
         ///   1. Inside the MODULE node as "selectedVariant" or "currentVariant" (rare)
-        ///   2. At the PART level as "moduleVariantName" (common — where KSP actually
+        ///   2. At the PART level as "moduleVariantName" (common: where KSP actually
         ///      persists the selected variant in .craft / .sfs files)
-        /// Returns null if no variant name is found.
+        /// Returns null if no variant name is found. <paramref name="fromModule"/> is true when
+        /// the name came from the MODULE node (stock writes selectedVariant there only for a
+        /// variant above index 0) rather than the PART-level moduleVariantName.
         /// </summary>
-        internal static string ResolveVariantNameFromSnapshot(ConfigNode partNode)
+        internal static string ResolveVariantNameFromSnapshot(ConfigNode partNode, out bool fromModule)
         {
+            fromModule = false;
             if (partNode == null)
                 return null;
 
@@ -153,6 +184,7 @@ namespace Parsek
                 "selectedVariant",
                 "variantName",
                 "moduleVariantName");
+            fromModule = !string.IsNullOrEmpty(name);
 
             // Also check PART-level moduleVariantName — KSP writes the selected variant
             // here rather than inside the ModulePartVariants MODULE node.
@@ -281,29 +313,88 @@ namespace Parsek
             return rules;
         }
 
-        internal static VariantPropertyType ClassifyVariantProperty(string key)
+        /// <summary>
+        /// Transcribes stock <c>PartMaterialInfo.PartMaterialCommand</c> (KSP 1.12.5,
+        /// decompiled): the command kind comes from the VALUE, not the key. A value starting
+        /// with '#' that parses as an html colour is a colour; else a value that parses as a
+        /// float (current culture, Float | AllowThousands; KSP pins "en") is a float; else it is
+        /// a texture url, loaded RAW through <c>GetTextureInfo(url).texture</c> (null when
+        /// missing, and stock still sets the null). Only four keys are renamed
+        /// (<c>PartMaterialInfo.Load</c>): mainTextureURL -> _MainTex, color -> _Color,
+        /// backTextureURL -> _BackTex, backColor -> _BackColor; every other key is the shader
+        /// property verbatim. <c>shader</c> / <c>materialName</c> / <c>transformName</c> are
+        /// rule filters, not commands.
+        /// </summary>
+        internal static VariantPropertyType ResolveVariantMaterialCommand(
+            string key, string value, out string shaderProperty, out Color color, out float number)
         {
+            shaderProperty = null;
+            color = Color.white;
+            number = 0f;
             if (string.IsNullOrEmpty(key))
                 return VariantPropertyType.Skip;
-
             if (key == "shader" || key == "materialName" || key == "transformName")
                 return VariantPropertyType.Skip;
 
-            if (key.EndsWith("URL", System.StringComparison.Ordinal))
-                return VariantPropertyType.Texture;
+            switch (key)
+            {
+                case "mainTextureURL": shaderProperty = "_MainTex"; break;
+                case "color": shaderProperty = "_Color"; break;
+                case "backTextureURL": shaderProperty = "_BackTex"; break;
+                case "backColor": shaderProperty = "_BackColor"; break;
+                default: shaderProperty = key; break;
+            }
 
-            if (key == "_BumpMap" || key == "_Emissive" || key == "_SpecMap")
-                return VariantPropertyType.Texture;
-
-            if (key == "_Shininess" || key == "_Opacity" || key == "_RimFalloff" ||
-                key == "_AmbientMultiplier" || key == "_TemperatureColor")
-                return VariantPropertyType.Float;
-
-            if (key == "color" || key == "_Color" ||
-                key.IndexOf("Color", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            string v = value ?? "";
+            if (v.StartsWith("#", System.StringComparison.Ordinal) && TryParseHtmlHexColor(v, out color))
                 return VariantPropertyType.Color;
 
-            return VariantPropertyType.Skip;
+            if (float.TryParse(v, NumberStyles.Float | NumberStyles.AllowThousands,
+                    CultureInfo.InvariantCulture, out number))
+                return VariantPropertyType.Float;
+
+            number = 0f;
+            return VariantPropertyType.Texture;
+        }
+
+        /// <summary>
+        /// Managed equivalent of Unity's <c>ColorUtility.TryParseHtmlString</c> for the '#'
+        /// forms it accepts (#RGB, #RGBA, #RRGGBB, #RRGGBBAA; a short form doubles each
+        /// nibble). Kept free of the Unity internal call so the variant command resolver runs
+        /// headless.
+        /// </summary>
+        internal static bool TryParseHtmlHexColor(string raw, out Color color)
+        {
+            color = Color.white;
+            if (string.IsNullOrEmpty(raw) || raw[0] != '#')
+                return false;
+            string hex = raw.Substring(1);
+            int len = hex.Length;
+            if (len != 3 && len != 4 && len != 6 && len != 8)
+                return false;
+            for (int i = 0; i < len; i++)
+            {
+                if (!System.Uri.IsHexDigit(hex[i]))
+                    return false;
+            }
+
+            int[] channel = { 255, 255, 255, 255 };
+            if (len == 3 || len == 4)
+            {
+                for (int i = 0; i < len; i++)
+                {
+                    int n = System.Convert.ToInt32(hex.Substring(i, 1), 16);
+                    channel[i] = n * 17;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < len / 2; i++)
+                    channel[i] = System.Convert.ToInt32(hex.Substring(i * 2, 2), 16);
+            }
+
+            color = new Color(channel[0] / 255f, channel[1] / 255f, channel[2] / 255f, channel[3] / 255f);
+            return true;
         }
 
         internal static bool DoesRendererMatchTextureRule(
@@ -329,28 +420,6 @@ namespace Parsek
             return true;
         }
 
-        internal static string TextureUrlToShaderProperty(string key)
-        {
-            if (key == "_BumpMap" || key == "_Emissive" || key == "_SpecMap")
-                return key;
-
-            if (key.EndsWith("URL", System.StringComparison.Ordinal))
-            {
-                string stripped = key.Substring(0, key.Length - 3);
-                if (stripped.Length == 0)
-                    return "_MainTex";
-
-                // KSP shader properties use abbreviated "Tex" suffix (e.g., _MainTex, _BackTex)
-                // so strip "ture" (4 chars) from "Texture" to keep "Tex"
-                if (stripped.EndsWith("Texture", System.StringComparison.Ordinal))
-                    stripped = stripped.Substring(0, stripped.Length - 4);
-
-                return "_" + char.ToUpperInvariant(stripped[0]) + stripped.Substring(1);
-            }
-
-            return key;
-        }
-
         internal static int ApplyVariantTextureRules(
             Transform modelRoot, List<VariantTextureRule> rules,
             string partName, uint persistentId)
@@ -363,6 +432,7 @@ namespace Parsek
                 return 0;
 
             int totalApplied = 0;
+            int exemptSkipped = 0;
 
             for (int ri = 0; ri < renderers.Length; ri++)
             {
@@ -381,6 +451,11 @@ namespace Parsek
                     if (mat == null) continue;
 
                     string matName = mat.name;
+                    if (IsVariantExemptMaterial(matName))
+                    {
+                        exemptSkipped++;
+                        continue;
+                    }
 
                     for (int ruleIdx = 0; ruleIdx < rules.Count; ruleIdx++)
                     {
@@ -389,7 +464,7 @@ namespace Parsek
                         if (!DoesRendererMatchTextureRule(matName, rendererTransformName, rule))
                             continue;
 
-                        Material cloned = new Material(mat);
+                        Material cloned = GhostAssetOwner.CopyMaterial(mat, renderer);
                         mats[mi] = cloned;
                         mat = cloned;
                         anySlotChanged = true;
@@ -419,55 +494,42 @@ namespace Parsek
                             for (int pi = 0; pi < rule.properties.Count; pi++)
                             {
                                 var prop = rule.properties[pi];
-                                var propType = ClassifyVariantProperty(prop.key);
+                                var propType = ResolveVariantMaterialCommand(
+                                    prop.key, prop.value, out string shaderProp,
+                                    out Color color, out float floatVal);
 
                                 switch (propType)
                                 {
                                     case VariantPropertyType.Texture:
                                     {
-                                        string shaderProp = TextureUrlToShaderProperty(prop.key);
-                                        bool isNormalMap = prop.key == "_BumpMap";
-                                        Texture2D tex = GameDatabase.Instance.GetTexture(prop.value, isNormalMap);
-                                        if (tex != null)
+                                        // Raw lookup like stock: GetTexture(url, asNormalMap: true)
+                                        // would convert a readable non-NRM texture into a Unity
+                                        // normal map and overwrite the shared GameDatabase entry.
+                                        GameDatabase.TextureInfo info =
+                                            GameDatabase.Instance.GetTextureInfo(prop.value);
+                                        Texture tex = info != null ? info.texture : null;
+                                        cloned.SetTexture(shaderProp, tex);
+                                        totalApplied++;
+                                        if (tex == null)
                                         {
-                                            cloned.SetTexture(shaderProp, tex);
-                                            totalApplied++;
-                                        }
-                                        else
-                                        {
-                                            ParsekLog.Warn("GhostVisual", $"Part '{partName}' pid={persistentId}: " +
-                                                $"texture not found: '{prop.value}'");
+                                            ParsekLog.VerboseRateLimited("GhostVisual",
+                                                $"variant-texture-missing-{partName}-{prop.key}",
+                                                $"Part '{partName}' pid={persistentId}: variant value " +
+                                                $"{prop.key}='{prop.value}' is no colour, float or loaded " +
+                                                $"texture; set {shaderProp}=null as stock does");
                                         }
                                         break;
                                     }
                                     case VariantPropertyType.Color:
                                     {
-                                        string colorProp = prop.key == "color" ? "_Color" : prop.key;
-                                        if (TryParseKspColor(prop.value, out Color color))
-                                        {
-                                            cloned.SetColor(colorProp, color);
-                                            totalApplied++;
-                                        }
-                                        else
-                                        {
-                                            ParsekLog.Warn("GhostVisual", $"Part '{partName}' pid={persistentId}: " +
-                                                $"failed to parse color: {prop.key}={prop.value}");
-                                        }
+                                        cloned.SetColor(shaderProp, color);
+                                        totalApplied++;
                                         break;
                                     }
                                     case VariantPropertyType.Float:
                                     {
-                                        if (float.TryParse(prop.value, NumberStyles.Float,
-                                            CultureInfo.InvariantCulture, out float floatVal))
-                                        {
-                                            cloned.SetFloat(prop.key, floatVal);
-                                            totalApplied++;
-                                        }
-                                        else
-                                        {
-                                            ParsekLog.Warn("GhostVisual", $"Part '{partName}' pid={persistentId}: " +
-                                                $"failed to parse float: {prop.key}={prop.value}");
-                                        }
+                                        cloned.SetFloat(shaderProp, floatVal);
+                                        totalApplied++;
                                         break;
                                     }
                                     case VariantPropertyType.Skip:
@@ -484,7 +546,28 @@ namespace Parsek
                     renderer.sharedMaterials = mats;
             }
 
+            if (exemptSkipped > 0)
+            {
+                ParsekLog.VerboseRateLimited("GhostVisual", $"variant-exempt-{partName}",
+                    $"Part '{partName}' pid={persistentId}: variant texture rules skipped " +
+                    $"{exemptSkipped} flag / auto truss material slot(s), as stock does");
+            }
+
             return totalApplied;
+        }
+
+        /// <summary>
+        /// Stock <c>ModulePartVariants.OnAwake</c> (KSP 1.12.5, decompiled) leaves out of the
+        /// variant material list every material whose lowercased name contains "flag" or
+        /// "auto truss", so a variant's TEXTURE rules never re-skin a flag decal or the auto
+        /// truss.
+        /// </summary>
+        internal static bool IsVariantExemptMaterial(string materialName)
+        {
+            if (string.IsNullOrEmpty(materialName))
+                return false;
+            string lower = materialName.ToLowerInvariant();
+            return lower.Contains("flag") || lower.Contains("auto truss");
         }
 
         /// <summary>
@@ -548,8 +631,13 @@ namespace Parsek
         /// <summary>
         /// Pure matching logic: given a list of ancestor names (bottom-up, from transform
         /// to modelRoot) and GAMEOBJECTS rules, returns whether the transform is enabled.
-        /// First matching ancestor wins. Returns true if no rule matches (default include).
-        /// Extracted for unit testability without Unity (#242c).
+        /// Stock ModulePartVariants applies each rule as GameObject.SetActive, and a
+        /// GameObject renders only when every ancestor is active, so ANY matching rule
+        /// set to false in the chain disables the transform, even when a deeper rule
+        /// enables it (ReStock's LV-T45 Size1 variant enables Frame_Boat under a disabled
+        /// LV_T45_Boattail). The out values name the deciding rule: the deepest disabling
+        /// rule, else the deepest matching enabling rule. Returns true if no rule matches
+        /// (default include). Extracted for unit testability without Unity (#242c).
         /// </summary>
         internal static bool IsAncestorChainEnabledByVariantRule(
             List<string> ancestorNamesBottomUp,
@@ -564,30 +652,44 @@ namespace Parsek
                 gameObjectStates == null || gameObjectStates.Count == 0)
                 return true;
 
+            string firstEnabledRule = null;
             for (int i = 0; i < ancestorNamesBottomUp.Count; i++)
             {
                 string name = ancestorNamesBottomUp[i];
+                string ruleName = null;
+                bool enabled;
 
-                if (gameObjectStates.TryGetValue(name, out bool enabled))
+                if (name != null && gameObjectStates.TryGetValue(name, out enabled))
                 {
-                    matchedRuleName = name;
-                    matchedRuleEnabled = enabled;
-                    return enabled;
+                    ruleName = name;
+                }
+                else
+                {
+                    // Multi-MODEL parts: KSP names model roots with the full GameDatabase path
+                    // plus "(Clone)" suffix (e.g. "SquadExpansion/.../Shroud3x0(Clone)").
+                    // Variant GAMEOBJECTS rules use short names (e.g. "Shroud3x0").
+                    // Try matching the last path segment after stripping "(Clone)".
+                    string shortName = ExtractShortTransformName(name);
+                    if (shortName == null || !gameObjectStates.TryGetValue(shortName, out enabled))
+                        continue;
+                    ruleName = shortName;
                 }
 
-                // Multi-MODEL parts: KSP names model roots with the full GameDatabase path
-                // plus "(Clone)" suffix (e.g. "SquadExpansion/.../Shroud3x0(Clone)").
-                // Variant GAMEOBJECTS rules use short names (e.g. "Shroud3x0").
-                // Try matching the last path segment after stripping "(Clone)".
-                string shortName = ExtractShortTransformName(name);
-                if (shortName != null && gameObjectStates.TryGetValue(shortName, out bool shortEnabled))
+                if (!enabled)
                 {
-                    matchedRuleName = shortName;
-                    matchedRuleEnabled = shortEnabled;
-                    return shortEnabled;
+                    matchedRuleName = ruleName;
+                    matchedRuleEnabled = false;
+                    return false;
                 }
+                if (firstEnabledRule == null)
+                    firstEnabledRule = ruleName;
             }
 
+            if (firstEnabledRule != null)
+            {
+                matchedRuleName = firstEnabledRule;
+                matchedRuleEnabled = true;
+            }
             return true;
         }
     }

@@ -1,0 +1,124 @@
+schema = 1
+id = "MRW-16-rewatch-skipped-piece-mun"
+# =====================================================================================
+# MISSION REWATCH, A RECORDING CROSSED WHILE WARPING: THE CAMERA IS NOT LEFT BEHIND AND A
+# PROFILE JUMP BRINGS IT TO THE SHIP THAT FLIES ON.
+#
+# AUTHORED 2026-12-15 (todo REWATCH-STUCK-ON-SKIPPED-PIECE; owner report 2026-12-15 19:50Z on
+# his Steam rewatch of "Mun 9 - CL2", logs/2026-12-15_2151_mun-landing-rewatch-break:
+# "something broke towards the end, during Mun landing rewatch"). He rode the lander down to the
+# Mun and back to its dock at 100x. The docked ship is three short recordings (798e505c to
+# 3402912, 58d40871 for 15 s, b6cec2da for 30 s) before the undock at 3402957. At 100x the
+# clock crossed the 15 s one before its ghost was built; the warp hide kept the unbuilt ghost,
+# the watch waited for it, and the camera stood on the ended ghost. His jump to the parachutes
+# read that ghost's line as the row's line and left the camera there; when the warp slowed, the
+# old wait ended the rewatch.
+#
+# HOST: the operator-local fixture `mun9-c1` (GITIGNORED, staged from the owner's career, as
+# MRW-14), tree f03dbc4a7d8c40398dacc4bf079a8d64. Lines: the ship 3cabd17e, its lander beeaaeeb
+# (undocks 3399275, docks back 3402852.54).
+#
+# WHAT IT PROVES:
+#   1. The same flight: a jump to the lander's deorbit burn, then a manual warp at the cap over
+#      the landing, the dock and the undock.
+#   2. A recording that ended before its ghost was built is dropped under the warp hide
+#      (`warp hide: dropped ghost`).
+#   3. A hold past a piece that stores no orbit keeps the ship on the orbit of its last frames, so
+#      the Mun goes on turning under it (owner: "first the Mun froze").
+#      When every recording up to the undock is skipped, the watch is lost and the visit goes on
+#      to the ship's recording that flies (seen on the first green flight, not required: which
+#      ghosts get built depends on the machine).
+#   4. The jump to the ship's parachutes pressed right after it hands the watch to the ship,
+#      arrives, and the rewatch does not end by itself.
+#
+# NOT PROVEN HERE: which of the short recordings is crossed unbuilt depends on the machine's
+# frame rate, so the lane names none.
+#
+# Fast-lane checklist: one host, two jumps and one warp, retry none, tier operator.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch over the owner's Mun 9 landing (operator-local fixture mun9-c1, c1-career): a manual warp at the cap takes the watched lander through its landing, dock and undock, crossing recordings shorter than a ghost build; the ended unbuilt ghost is dropped, a Profile jump to the ship's parachutes moves the camera to the ship and arrives, and the rewatch does not end by itself; op=stop restores the folder and careerCompare is clean."
+instanceProfile = "c1-career"
+tags = ["MRW-16", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
+        "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/mun9-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + two jumps 300 each + the warp 300 +
+# Rewatch stop 420 + SaveGame 120 = about 2300; runtime 2700.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "mrw16-ref" },                                           expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:beeaaeebf04449a0935f2cf2ed1aa4eb:Burn:3399373.12" }, label = "j1", expect = "OK", budget = 300 },
+  # The player's warp at the cap's rung (125x on this copy's ladder) over the landing and the dock,
+  # then on over the recordings of 60, 15 and 30 s and the undock at 3402957. The far target keeps
+  # the rung (the verb steps down 2.5 real s before its target): the 15 s one passes in 0.12 real
+  # s and the 30 s one in 0.24, before a ghost of 70 parts is built.
+  { cmd = "WarpToUT",   args = { ut = "3402860", maxRate = "125" },                   label = "w1",  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "3406000", maxRate = "125" },                  label = "w2",  expect = "OK", budget = 300 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372.27" }, label = "j2", expect = "OK", budget = 300 },
+  { cmd = "Rewatch",    args = { op = "status" },                                     label = "st",  expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                       label = "out", expect = "OK", budget = 420 },
+  { cmd = "SaveGame",   args = { name = "mrw16-after" },                                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                          expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw16-ref", candidate = "mrw16-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[Rewatch\\] Jump arrived row=event:beeaaeebf04449a0935f2cf2ed1aa4eb:Burn:3399373\\.12 [^\\n]*errS=-?0\\.[0-9]+ ",
+  # 2. The ended recording whose ghost was never built is dropped while the warp hides it.
+  "\\[Engine\\] warp hide: dropped ghost #[0-9]+ \"[^\"\\n]*\": its recording ended before its mesh was built, endUT=34029[0-9][0-9]\\.[0-9] ",
+  # A piece that stores no orbit is held on the orbit of its last frames, not over the ground.
+  "\\[FarWatch\\] past-end hold of an unfinished recording: onClearOrbit=True [^\\n]*evidence=end-frames ",
+  # 3. The jump takes the camera to the ship after the undock, under its own follow or the watch's.
+  "\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*errS=-?0\\.[0-9]+ [^\\n]*watched=4bb943a61e7a4524b0a45301c28a6e17 ",
+  "\\[Rewatch\\] Jump follow done row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 line=3cabd17eb6f04a53bf878bb902e88e16 ",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+  "\\[Rewatch\\] Jump follow gave up",
+  "\\[Rewatch\\] Lost watch not found again",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

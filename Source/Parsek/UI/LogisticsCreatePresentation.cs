@@ -1,23 +1,22 @@
 namespace Parsek
 {
     /// <summary>
-    /// Pure presentation helper for the Logistics window "Create Route" confirm
-    /// (H6). The candidate "Create Route" button opens a three-button summary
-    /// dialog ("Create Paused" / "Create and Activate" / "Cancel"); this helper
-    /// owns the pure decision for what each button outcome means, so the
-    /// build-vs-activate branch logic is unit testable off the IMGUI path
-    /// (mirrors <see cref="LogisticsButtonState"/> and
-    /// <see cref="LogisticsCountdownPresentation"/>). Unity-free and
-    /// side-effect-free. The window owns the actual dialog spawn and the
-    /// in-callback build (see LogisticsWindowUI.SpawnCreateRouteConfirmation);
-    /// this helper only classifies the chosen button.
+    /// Pure presentation helper for creating a route from a candidate. The
+    /// candidate "Create route" button opens the Route Trim window's create form
+    /// (<see cref="RouteTrimWindowUI"/>: "Create Paused" / "Create and Activate" /
+    /// "Cancel"); this helper owns the pure decision for what each button outcome
+    /// means, so the build-vs-activate branch logic is unit testable off the IMGUI
+    /// path (mirrors <see cref="LogisticsButtonState"/> and
+    /// <see cref="LogisticsCountdownPresentation"/>). Unity-free and side-effect-free.
+    /// The build runs in LogisticsWindowUI.CreateRouteFromTrimWindow; this helper only
+    /// classifies the chosen button.
     /// </summary>
     internal static class LogisticsCreatePresentation
     {
-        /// <summary>Which button the player chose in the Create Route confirm.</summary>
+        /// <summary>Which button the player chose in the create form.</summary>
         internal enum CreateRouteChoice
         {
-            /// <summary>"Cancel": no route is built; the dialog only logs.</summary>
+            /// <summary>"Cancel": no route is built; the form only logs.</summary>
             Cancel = 0,
 
             /// <summary>"Create Paused": build the route and leave it Paused

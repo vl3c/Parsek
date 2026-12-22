@@ -181,37 +181,64 @@ MILESTONE
 }
 MILESTONE
 {
-	id = a4619303fb5e4f72894bae26a2bd47dd
+	id = 775ca751f97c438097b5c81487701b85
 	startUT = 15764030.82501532
-	endUT = 15879278.504913254
+	endUT = 15879278.679236967
 	recordingId = 16af6b5e546a4bef86fcd8cde1ddc924
 	committed = True
-	lastReplayedIdx = 2
+	lastReplayedIdx = 5
 	GAME_STATE_EVENT
 	{
-		ut = 15879015.902918624
+		ut = 15879016.206589818
 		type = 18
 		key = Gilly/Flyby
 		detail = funds=0;rep=0;sci=0
-		recordingId = 75a6ab25a0f445219a82b7b841e44ba8
+		recordingId = d10ac112aec2465b80ed4386f98d526b
 		cseq = 1
 	}
 	GAME_STATE_EVENT
 	{
-		ut = 15879015.902918624
-		type = 18
-		key = Eve/Escape
-		detail = funds=0;rep=0;sci=0
-		recordingId = 75a6ab25a0f445219a82b7b841e44ba8
+		ut = 15879016.206589818
+		type = 28
+		key = Gilly/Flyby
+		detail = kind=manned
+		recordingId = d10ac112aec2465b80ed4386f98d526b
 		cseq = 2
 	}
 	GAME_STATE_EVENT
 	{
-		ut = 15879212.93657686
+		ut = 15879016.206589818
+		type = 18
+		key = Eve/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = d10ac112aec2465b80ed4386f98d526b
+		cseq = 3
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 15879016.206589818
+		type = 28
+		key = Eve/Escape
+		detail = kind=manned
+		recordingId = d10ac112aec2465b80ed4386f98d526b
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 15879213.230832784
 		type = 18
 		key = Gilly/Orbit
 		detail = funds=0;rep=0;sci=0
-		recordingId = 75a6ab25a0f445219a82b7b841e44ba8
-		cseq = 3
+		recordingId = d10ac112aec2465b80ed4386f98d526b
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 15879213.230832784
+		type = 28
+		key = Gilly/Orbit
+		detail = kind=manned
+		recordingId = d10ac112aec2465b80ed4386f98d526b
+		cseq = 6
 	}
 }

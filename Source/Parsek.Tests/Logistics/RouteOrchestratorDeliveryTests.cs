@@ -279,7 +279,7 @@ namespace Parsek.Tests.Logistics
             // Production stride: ctx.StopIndex(1) * SeqStride(8) + delivery offset(3).
             Assert.Equal(1 * RouteOrchestrator.SeqStride + 3, a.Sequence);
             Assert.Equal(11, a.Sequence);
-            // Earlier window: the caller (ProcessMultiStopCrossings) owns the bump,
+            // Earlier window: the caller (FlyMultiStopWindow) owns the bump,
             // so ApplyDeliveryFromPlan with bumpCompletedCycle=false leaves the
             // counter alone (the cycleId the later windows compute stays stable).
             Assert.Equal(0, route.CompletedCycles);
@@ -708,7 +708,7 @@ namespace Parsek.Tests.Logistics
         // deliver WITHOUT consuming the arm, WITHOUT pausing and WITHOUT toasting -
         // otherwise a later window of the same pass falls into the ordinary else and
         // transitions the route back to Active with the toast already claiming
-        // "Paused". ProcessMultiStopCrossings honors the arm at cycle completion
+        // "Paused". FlyMultiStopWindow honors the arm at cycle completion
         // instead (TryHonorArmedPauseOnCompletedCycle).
         [Fact]
         public void StatusTransition_MultiStopWindow_ArmedPause_DeliversWithoutConsumingTheArm()

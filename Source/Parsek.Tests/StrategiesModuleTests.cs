@@ -212,16 +212,41 @@ namespace Parsek.Tests
             Assert.Equal(0, module.GetActiveStrategyCount());
         }
 
+        // catches: a strategy active before Parsek was installed (the ledger never activated
+        // it) warning on every walk when its stock end is captured.
         [Fact]
-        public void Deactivate_NonexistentStrategy_Ignored()
+        public void Deactivate_NeverActivatedByTheLedger_IsVerboseNotWarn()
         {
-            // Should not throw, just warn
             module.ProcessAction(MakeDeactivate("DoesNotExist", 100.0));
 
             Assert.Equal(0, module.GetActiveStrategyCount());
             Assert.Contains(logLines, l =>
-                l.Contains("[Strategies]") &&
-                l.Contains("not currently active"));
+                l.Contains("[VERBOSE][Strategies]") &&
+                l.Contains("strategyId='DoesNotExist' was never activated by the ledger"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
+        // catches: a real inconsistency (a managed strategy deactivated twice) losing its Warn.
+        [Fact]
+        public void Deactivate_ManagedStrategyNotActive_Warns()
+        {
+            module.ProcessAction(MakeActivate("StratA", 100.0));
+            module.ProcessAction(MakeDeactivate("StratA", 200.0));
+            module.ProcessAction(MakeDeactivate("StratA", 300.0));
+
+            Assert.Equal(0, module.GetActiveStrategyCount());
+            Assert.Contains(logLines, l =>
+                l.Contains("[WARN][Strategies]") &&
+                l.Contains("strategyId='StratA' not currently active"));
+        }
+
+        [Theory]
+        [InlineData("A", false)]
+        [InlineData("B", true)]
+        [InlineData(null, true)]
+        public void IsUnmanagedDeactivate_IsAStrategyThisWalkNeverActivated(string id, bool expected)
+        {
+            Assert.Equal(expected, StrategiesModule.IsUnmanagedDeactivate(id, new HashSet<string> { "A" }));
         }
 
         // ================================================================
@@ -568,27 +593,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Transform_NonEffective_LogsIdentityNoOp()
-        {
-            // #439 Phase A: the not-effective skip line was replaced with the single
-            // identity-no-op line. Transformed fields still match raw values.
-            module.ProcessAction(MakeActivate("RepToSci", 100.0,
-                StrategyResource.Reputation, StrategyResource.Science,
-                commitment: 0.10f));
-
-            logLines.Clear();
-
-            var contract = MakeContractComplete("c1", 200.0,
-                repReward: 50f, scienceReward: 0f, effective: false);
-            module.ProcessAction(contract);
-
-            Assert.Contains(logLines, l =>
-                l.Contains("[Strategies]") &&
-                l.Contains("identity no-op") &&
-                l.Contains("c1"));
-        }
-
-        [Fact]
         public void Transform_NoActiveStrategies_LogsIdentityNoOp()
         {
             // #439 Phase A: even without active strategies, the module logs the
@@ -678,6 +682,34 @@ namespace Parsek.Tests
             Assert.Equal(0f, actions[1].TransformedScienceReward);
             Assert.Equal(40f, actions[3].TransformedRepReward);
             Assert.Equal(0f, actions[3].TransformedScienceReward);
+        }
+
+        [Fact]
+        public void RepeatedWalks_LogActivateAndDeactivateAtVerboseOnly()
+        {
+            // Every load, commit and warp clock crossing re-walks the ledger, so the walk's
+            // per-row strategy lines must stay off the Info surface (a 2026-11-30 play log
+            // printed the same Activate line 63 times in four minutes).
+            modules.Register(module, RecalculationModuleSet.ModuleTier.Strategy);
+            var actions = new List<GameAction>
+            {
+                MakeActivate("FundraisingCampaignCfg", 300.0,
+                    StrategyResource.Reputation, StrategyResource.Funds,
+                    commitment: 0.05f, setupCost: 0f),
+                MakeDeactivate("FundraisingCampaignCfg", 700.0)
+            };
+
+            for (int i = 0; i < 3; i++)
+                RecalculationEngine.Recalculate(modules, actions);
+
+            Assert.DoesNotContain(logLines, l =>
+                l.Contains("[INFO][Strategies]") && l.Contains("ctivate: strategyId="));
+            Assert.Equal(3, logLines.FindAll(l =>
+                l.Contains("[VERBOSE][Strategies]") &&
+                l.Contains("Activate: strategyId='FundraisingCampaignCfg'")).Count);
+            Assert.Equal(3, logLines.FindAll(l =>
+                l.Contains("[VERBOSE][Strategies]") &&
+                l.Contains("Deactivate: strategyId='FundraisingCampaignCfg'")).Count);
         }
 
         // ================================================================

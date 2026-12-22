@@ -351,7 +351,8 @@ namespace Parsek.Tests
             string terminal = ReadSource("Controllers/ParsekFlight.TerminalEvents.cs");
             Assert.Contains(
                 "if (!activeTree.BackgroundMap.TryGetValue(v.persistentId, out recordingId))\n" +
-                "                return SurfaceCapture.TryAdoptForeignConstructionPickup(v);",
+                "                return SurfaceCapture.TryAdoptForeignConstructionPickup(v)\n" +
+                "                    || SurfaceCapture.TryAdoptForeignGroundPartRetrieval(v);",
                 terminal.Replace("\r\n", "\n"));
 
             string seam = ReadSource("Controllers/ParsekFlightSurfaceCapture.cs");

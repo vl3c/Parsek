@@ -14,9 +14,9 @@ id = "FAR-1-ike-rewind-to-launch-career"
 #
 # THE HOST. `duna-ike-recorded-career`, built by harness/tools/build_route_career.py
 # from `duna-ike-recorded` (B36): the DD1 Duna Direct Probe ORBITING Ike (pid 2200110044,
-# guid bf2fbd01c9e64908a682e40775ca728c, SMA 166,502 m, ecc 0.0001, inc 12.0 deg, Ike
-# period ~3,121 s) as the spawned leaf (9e2f5bfa) of the committed tree
-# ccb5e4afd7974dbe9118090468ac00ae, UT 9,181,510.7. CAREER: funds 500000, science 100,
+# guid bf2fbd01c9e64908a682e40775ca728c, SMA 166,953 m, ecc 0.0001, inc 12.0 deg, Ike
+# period ~3,121 s) as the spawned leaf (0efa81df) of the committed tree
+# ccb5e4afd7974dbe9118090468ac00ae, UT 9,181,510.0 (re-harvested 2026-12-01). CAREER: funds 500000, science 100,
 # rep 0, the ledger stripped of its SANDBOX starting-value and award rows.
 # NOT FIT FOR LEDGER GROUND TRUTH (L2-style): the source flights were flown in SANDBOX,
 # so the ledger carries no launch-cost history to reconstruct against. The ledger block
@@ -38,8 +38,8 @@ id = "FAR-1-ike-rewind-to-launch-career"
 #   save     SaveGame (the ledger oracle's save point), FlushAndQuit.
 #
 # PRE-REGISTERED READINGS (check these first if the first flight reds):
-#   - R and the fixture's leaf 9e2f5bfa both claim DD1 (R by an in-flight adoption stamp,
-#     9e2f5bfa as its spawn). The rewind save holds DD1, so the owner strip (by owner
+#   - R and the fixture's leaf 0efa81df both claim DD1 (R by an in-flight adoption stamp,
+#     0efa81df as its spawn). The rewind save holds DD1, so the owner strip (by owner
 #     guid) and the rewind strip scope (keep spawned pid as committed history) answer the
 #     same vessel. Read `Rewind strip scope:` and `Stripped N vessel(s)` first: which one
 #     won decides whether the KSC spawn makes a new DD1 at R's end. Either is a reading,
@@ -125,9 +125,9 @@ D14 = ["ike", "career", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The host's 4 committed recordings plus R (one recording, or two should the commit split
-# it); pinned exactly off the first green flight `2026-11-14_2321`, which read 5.
-count = { min = 5, max = 5 }
+# The host's 3 committed recordings plus R (one recording, or two should the commit split
+# it); the first green flight `2026-11-14_2321` read 5 over the first harvest's 4.
+count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
 # Report-only (no `gating`): the reading run measures these.
@@ -146,7 +146,7 @@ required = [
   "Seeded initial science: amount=100,",
   # ---- R ----
   "Captured rewind save at UT ([0-9.]+): vessel \"DD1 Duna Direct Probe\" in [A-Z_]+ \\(save: (parsek_rw_[0-9a-f]+)\\)[\\s\\S]*Rewind-to-Launch initiated to UT \\1 \\(save: \\2\\)",
-  "Total committed: [56] recordings, 2 trees",
+  "Total committed: [45] recordings, 2 trees",
   # ---- the rewind ----
   "invokerewindtolaunch target resolved tree=[0-9a-f]{32} resolvedBy=LatestKeyword arg=latest committedTrees=2",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=918(?:14[89]|15[0-4])[0-9]\\.[0-9]+",

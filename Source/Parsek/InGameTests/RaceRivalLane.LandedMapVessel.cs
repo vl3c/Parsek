@@ -1,6 +1,5 @@
 using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using Parsek.InGameTests.Helpers;
@@ -16,18 +15,18 @@ namespace Parsek.InGameTests
     {
         private const string LandedTag = "TestRunner";
         private const string LandedPartName = "sensorBarometer";
-        private const string OffRailsRefusalMarker = "Blocked GoOffRails for ghost vessel '";
         private const string LandedSaveSlotPrefix = "parsek_landed_ghost_ingame_test_";
 
-        // North of the active vessel by this many metres: inside the landed unpack range
-        // (stock 200 m), so KSP loads the marker and asks it to go off rails.
+        // North of the active vessel by this many metres: inside the landed load and unpack
+        // ranges of a stock vessel (unpack 200 m), where only GhostMapLoadPolicy (zeroed ranges
+        // plus the refused Vessel.Load) keeps the marker unloaded.
         private const double LandedOffsetMeters = 40.0;
-        // Frames to wait for KSP to load the marker and try GoOffRails on it.
-        private const int LandedSettleFrameLimit = 300;
+        // Frames to watch the marker stay unloaded.
+        private const int LandedWatchFrames = 120;
         private const double LandedNearMeters = 200.0;
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "A landed ghost map vessel (GhostMapVessels.BuildLanded) built 40 m from a landed active vessel: registered in the guard set at onVesselCreate, LANDED one-part 'Ghost: ' marker, stays packed (GoOffRails refused) with no enabled collider once KSP loads it, absent from a real save, removed afterwards")]
+            Description = "A landed ghost map vessel (GhostMapVessels.BuildLanded) built 40 m from a landed active vessel: registered in the guard set at onVesselCreate, LANDED one-part 'Ghost: ' marker, never loaded and never unpacked while it sits there, absent from a real save, removed afterwards")]
         public IEnumerator LandedMapVesselIsInert()
         {
             if (HighLogic.CurrentGame == null || HighLogic.CurrentGame.flightState == null)
@@ -44,13 +43,13 @@ namespace Parsek.InGameTests
             if (!active.LandedOrSplashed)
             {
                 InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
-                    "Needs the active vessel landed or splashed (for example on the pad) so a landed marker 40 m away is in physics range; situation={0}",
+                    "Needs the active vessel landed or splashed (for example on the pad) so a landed marker 40 m away is where KSP would load a stock vessel; situation={0}",
                     active.situation));
                 yield break;
             }
             if (TimeWarp.CurrentRateIndex != 0)
             {
-                InGameAssert.Skip("Needs time warp off (vessels do not unpack under warp)");
+                InGameAssert.Skip("Needs time warp off (vessels do not load or unpack under warp)");
                 yield break;
             }
 
@@ -65,7 +64,6 @@ namespace Parsek.InGameTests
 
             int createFired = 0;
             bool registeredAtCreate = true;
-            var refusalLines = new List<string>();
             EventData<Vessel>.OnEvent onCreate = v =>
             {
                 if (v == null || v.vesselName != ghostName) return;
@@ -73,15 +71,6 @@ namespace Parsek.InGameTests
                 if (!GhostMapVessels.IsGhostMapVessel(v.persistentId))
                     registeredAtCreate = false;
             };
-            Action<string> priorObserver = ParsekLog.TestObserverForTesting;
-            bool? priorVerbose = ParsekLog.VerboseOverrideForTesting;
-            ParsekLog.TestObserverForTesting = line =>
-            {
-                priorObserver?.Invoke(line);
-                if (line != null && line.Contains(OffRailsRefusalMarker + ghostName + "'"))
-                    refusalLines.Add(line);
-            };
-            ParsekLog.VerboseOverrideForTesting = true;
             GameEvents.onVesselCreate.Add(onCreate);
 
             Vessel ghost = null;
@@ -117,15 +106,15 @@ namespace Parsek.InGameTests
             }
             catch
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, priorObserver, priorVerbose, saveSlot);
+                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
                 throw;
             }
 
-            // 2. Near the active vessel: KSP loads it and asks it off rails; it stays packed.
+            // 2. Near the active vessel: KSP never loads it, so it never unpacks either.
+            bool everLoaded = false;
             bool everUnpacked = false;
             int frames = 0;
-            bool done = false;
-            while (!done)
+            while (frames < LandedWatchFrames)
             {
                 yield return null;
                 frames++;
@@ -133,12 +122,12 @@ namespace Parsek.InGameTests
                 {
                     InGameAssert.IsTrue(ghost != null && GhostMapVessels.IsGhostMapVessel(pid),
                         "The landed ghost must stay alive and registered while it sits near the active vessel");
+                    if (ghost.loaded) everLoaded = true;
                     if (!ghost.packed) everUnpacked = true;
-                    done = (ghost.loaded && refusalLines.Count > 0) || frames >= LandedSettleFrameLimit;
                 }
                 catch
                 {
-                    CleanUpLandedGhost(ghost, pid, onCreate, priorObserver, priorVerbose, saveSlot);
+                    CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
                     throw;
                 }
             }
@@ -150,18 +139,15 @@ namespace Parsek.InGameTests
                 double distance = Vector3d.Distance(ghost.GetWorldPos3D(), FlightGlobals.ActiveVessel.GetWorldPos3D());
                 InGameAssert.IsLessThan(distance, LandedNearMeters, string.Format(CultureInfo.InvariantCulture,
                     "The landed ghost must sit inside the unpack range of the active vessel (distance={0:F1} m)", distance));
-                InGameAssert.IsTrue(ghost.loaded, string.Format(CultureInfo.InvariantCulture,
-                    "KSP must load the landed ghost inside physics range within {0} frames (distance={1:F1} m)",
-                    LandedSettleFrameLimit, distance));
-                InGameAssert.IsFalse(everUnpacked, "The landed ghost must never go off rails (GoOffRails refused)");
-                InGameAssert.IsTrue(ghost.packed, "The landed ghost must still be packed");
-                InGameAssert.IsTrue(refusalLines.Count > 0,
-                    "KSP must have asked the landed ghost to go off rails and Parsek must have refused it (no 'Blocked GoOffRails' line)");
-                AssertLandedPartsInert(ghost);
+                InGameAssert.IsFalse(everLoaded, string.Format(CultureInfo.InvariantCulture,
+                    "KSP must never load the landed ghost (distance={0:F1} m, frames={1})", distance, frames));
+                InGameAssert.IsFalse(everUnpacked, "The landed ghost must never go off rails");
+                InGameAssert.AreEqual(0, ghost.parts != null ? ghost.parts.Count : 0,
+                    "An unloaded landed ghost must have no live part");
             }
             catch
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, priorObserver, priorVerbose, saveSlot);
+                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
                 throw;
             }
 
@@ -174,7 +160,7 @@ namespace Parsek.InGameTests
             }
             catch
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, priorObserver, priorVerbose, saveSlot);
+                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
                 throw;
             }
             yield return null;
@@ -200,12 +186,12 @@ namespace Parsek.InGameTests
                     "Saving must leave the live landed ghost registered");
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
-                    "RaceRivalLane landed map vessel OK: pid={0} frames={1} loaded={2} packed={3} refusals={4} savedVessels={5}",
-                    pid, frames, ghost.loaded, ghost.packed, refusalLines.Count, vessels.Length));
+                    "RaceRivalLane landed map vessel OK: pid={0} frames={1} loaded={2} packed={3} savedVessels={4}",
+                    pid, frames, ghost.loaded, ghost.packed, vessels.Length));
             }
             finally
             {
-                CleanUpLandedGhost(ghost, pid, onCreate, priorObserver, priorVerbose, saveSlot);
+                CleanUpLandedGhost(ghost, pid, onCreate, saveSlot);
             }
 
             // 4. The cleanup removed it.
@@ -213,33 +199,13 @@ namespace Parsek.InGameTests
             InGameAssert.IsFalse(GhostMapVessels.TryGetForeignOwner(pid, out _), "The cleanup must drop the landed ghost's owner");
         }
 
-        private static void AssertLandedPartsInert(Vessel v)
-        {
-            if (v.parts == null) return;
-            for (int i = 0; i < v.parts.Count; i++)
-            {
-                Part p = v.parts[i];
-                if (p == null) continue;
-                InGameAssert.IsTrue(double.IsPositiveInfinity(p.maxTemp)
-                    && float.IsPositiveInfinity(p.crashTolerance),
-                    "Every landed ghost part must carry infinite thermal and crash tolerances");
-                UnityEngine.Collider[] colliders = p.GetComponentsInChildren<UnityEngine.Collider>(true);
-                for (int c = 0; c < colliders.Length; c++)
-                    InGameAssert.IsFalse(colliders[c] != null && colliders[c].enabled,
-                        "A loaded landed ghost part must have no enabled collider");
-            }
-        }
-
         // Removes the test's landed ghost the way the ghost removers do (Die inside a teardown
-        // scope, then unregister), restores the log hooks and deletes the scratch save slot.
+        // scope, then unregister), removes the event handler and deletes the scratch save slot.
         // Never throws.
         private static void CleanUpLandedGhost(
-            Vessel ghost, uint pid, EventData<Vessel>.OnEvent onCreate,
-            Action<string> priorObserver, bool? priorVerbose, string saveSlot)
+            Vessel ghost, uint pid, EventData<Vessel>.OnEvent onCreate, string saveSlot)
         {
             GameEvents.onVesselCreate.Remove(onCreate);
-            ParsekLog.TestObserverForTesting = priorObserver;
-            ParsekLog.VerboseOverrideForTesting = priorVerbose;
             if (ghost != null)
             {
                 GhostMapVessels.BeginTeardown();

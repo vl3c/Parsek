@@ -185,10 +185,12 @@ namespace Parsek.Tests
             Assert.Null(warning);
         }
 
-        [Fact]
-        public void ShrinkSummary_TruncatedPayload_WritesTheUnableToEvaluateWarn_AndDeclines()
+        [Theory]
+        [InlineData(TrajectorySidecarBinary.V1FormatVersion, typeof(EndOfStreamException))]
+        [InlineData(TrajectorySidecarV2.FormatVersion, typeof(InvalidDataException))]
+        public void ShrinkSummary_TruncatedPayload_WritesTheUnableToEvaluateWarn_AndDeclines(int formatVersion, Type readerException)
         {
-            string path = WriteTruncated("char-truncated");
+            string path = WriteTruncated("char-truncated", formatVersion);
             Recording caller = OnePointSection("char-truncated-caller", epoch: 1);
 
             logLines.Clear();
@@ -198,7 +200,7 @@ namespace Parsek.Tests
             Assert.True(lines.Count == 1, "got:\n" + string.Join("\n", lines));
             Assert.StartsWith(
                 "[Parsek][WARN][RecordingStore] SaveRecordingFiles: unable to evaluate trajectory shrink diagnostic " +
-                "for char-truncated-caller path='" + path + "' error=EndOfStreamException:",
+                "for char-truncated-caller path='" + path + "' error=" + readerException.Name + ":",
                 lines[0]);
             Assert.Null(warning);
         }
@@ -371,17 +373,19 @@ namespace Parsek.Tests
             Assert.False(payload.SectionAuthoritative);
         }
 
-        [Fact]
-        public void Entry_TruncatedPayload_ThrowsTheReadersException()
+        [Theory]
+        [InlineData(TrajectorySidecarBinary.V1FormatVersion, typeof(EndOfStreamException))]
+        [InlineData(TrajectorySidecarV2.FormatVersion, typeof(InvalidDataException))]
+        public void Entry_TruncatedPayload_ThrowsTheReadersException(int formatVersion, Type readerException)
         {
-            string path = WriteTruncated("entry-truncated");
+            string path = WriteTruncated("entry-truncated", formatVersion);
 
             logLines.Clear();
             RecordingTrajectoryPayload payload = null;
             TrajectorySidecarProbe probe = default(TrajectorySidecarProbe);
             Exception ex = Record.Exception(() => RecordingSidecarStore.TryLoadTrajectoryPayloadFromPath(
                 path, quietProbe: true, out payload, out probe));
-            Assert.IsType<EndOfStreamException>(ex);
+            Assert.IsType(readerException, ex);
             Assert.Null(payload);
             AssertLines();
         }
@@ -537,9 +541,12 @@ namespace Parsek.Tests
         }
 
         // A clean sidecar cut three bytes short: the header probes, the payload does not read.
-        private string WriteTruncated(string id)
+        private string WriteTruncated(string id, int formatVersion)
         {
-            string path = WriteFlat(id, epoch: 1, goodPoints: 12, badPoints: 0);
+            var rec = new Recording { RecordingId = id, SidecarEpoch = 1, RecordingFormatVersion = formatVersion };
+            for (int i = 0; i < 12; i++)
+                rec.Points.Add(Pt(100.0 + i));
+            string path = WritePrec(rec, 1);
             byte[] bytes = File.ReadAllBytes(path);
             File.WriteAllBytes(path, bytes.Take(bytes.Length - 3).ToArray());
             return path;

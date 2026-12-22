@@ -91,6 +91,15 @@ steps = [
   { cmd = "EvaBoard",                                                   expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                              expect = "OK" },
   { cmd = "CommitTree",                                                 expect = "OK" },
+  # The committed flag in the Mission Log and the Mission Profile (FLAG-PLANT-EVENTS): open
+  # both through the production openers the mission's Log / Profile buttons call. Each open
+  # builds its rows at once and logs the build line the contracts below read (`flag=1` /
+  # `flags=1`). The fixture holds no other tree, so the tree / mission name is the pod's.
+  { cmd = "UiAction",     args = { op = "target", window = "structure", mission = "mk1-capsule" }, expect = "OK" },
+  { cmd = "UiAction",     args = { op = "target", window = "profile", mission = "mk1-capsule" },   expect = "OK" },
+  # The Timeline's Details row for the same flag: the read builds the Timeline through the
+  # window's own builder and logs its `Recording collector:` line (`flags=1`).
+  { cmd = "ListHandles",  args = { kind = "timeline" }, label = "timeline", expect = "OK" },
   { cmd = "FlushAndQuit",                                               expect = "OK" },
 ]
 
@@ -130,7 +139,12 @@ count = { min = 4, max = 4 }
 required  = ["Recording started", "Mid-recording EVA detected",
              "Tree branch created: type=EVA", "\\[Pipeline-Smoothing\\]",
              "Flag event captured", "detected boarding from EVA",
-             "Tree board merge completed", "committree committed=true"]
+             "Tree board merge completed", "committree committed=true",
+             # FLAG-PLANT-EVENTS (Verbose, the pin above): the Log has one flag row and the
+             # Profile one flag event for the committed plant, and the Timeline one flag row.
+             "\\[Mission\\] BuildStructureList: tree=\\S+ steps=[0-9]+ .* flag=1 ",
+             "\\[Profile\\] Profile build: mission=.* flags=1\\b",
+             "\\[Timeline\\] Recording collector: [0-9]+ entries from [0-9]+ recordings \\(.* flags=1 flagTwins=[0-9]+\\)"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

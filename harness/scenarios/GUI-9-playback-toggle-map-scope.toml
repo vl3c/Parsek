@@ -83,6 +83,47 @@ tier = "operator"
 #     because in FLIGHT an already-drawn ghost's proto is retired through the engine's own
 #     ghost-destroyed handler and the source resolver need not be consulted again.
 #
+# THE COST CHECK RIDES THIS HOST (map icons plan step 12, todo MAP-ICON-COST-CHECK,
+# RE-SPECIFIED 2026-12-08, and again for MAP-ICON-FRAME-COST the same day). Three
+# `FrameProbe` steps time frames in the same flight map view: `settle` (120 frames, its
+# reading discarded) and `all-on` (120 frames) while all 243 ghosts show (before the first
+# hide), and `all-off` (180 frames) after the hide-all step (before the restore), so the
+# `all-on` / `all-off` pair is a per-frame cost with the whole corpus against a zero-ghost
+# baseline on one host, one scene and one camera. Each logs one
+# `frameprobe label= frames= ...` line with the frame time, the ghost map vessel count and
+# the per-frame cost of the map presence drive, the map-render Director and the icon
+# placement pass. The step 12 comparison flies this lane on an old build and on today's
+# main and reads the two pairs side by side. The lines are REQUIRED by label and frame
+# count ONLY, never by value: a frame time measures the machine and whatever else it is
+# doing as much as Parsek, so no number here can be a pass condition, and a build without
+# the placement pass legitimately prints `placementMsAvg=n/a`. The reading is the
+# comparison, made by hand.
+# WHY A SETTLE PROBE: the map view is entered only a few frames before the first probe, and
+# the ghost map vessels are still being created then (the step 12 reading caught about 207
+# of the 243 coming up inside the `all-on` window, a burst that lasted about 100 frames
+# after the probe armed), so the old 180-frame `all-on` average mixed the one-off creation
+# burst into the steady per-frame cost it is read as. `settle` spends that burst on a probe
+# nobody reads; a 1x `WarpToUT` hold would count game time, not frames, and a frame count
+# is what the burst is measured in (at an unknown frame rate). Its line is required like
+# the others (label and frame count only), so a refused or skipped settle fails the lane
+# instead of silently folding the burst back into `all-on`.
+# WHY 240 DENSE FRAMES AND NOT MORE: this host does not loop. The corpus plays from UT 50
+# and 242 of its 243 rows end at UT 75.16 (S1.9's header, `PartShowcaseWindowSyncTests`),
+# and the clock runs at 1x from the UT 55 jump, so every probed frame spends game time.
+# stock-minimal caps the frame rate at 60 (`FRAMERATE_LIMIT`), so a probe costs at least
+# frames / 60 s of game time, more at a lower rate. The first step 12 flights used 600
+# frames: on that build the `all-on` window (about 39 ms a frame, 23 s) ran past UT
+# 75.16 into an empty corpus, which diluted its average, and the restore half landed after
+# the corpus ended, so `scope-map-restored` could no longer show the ghosts coming back.
+# Measured with 180 dense frames at about 42 ms (`_1701` / `_1705`), the restore landed at
+# UT 64.2 to 65.4. The settle probe adds 60 dense frames (240 against 180), at most
+# 60 x 0.042 = 2.5 s of game time at that rate, so the restore lands by about UT 68; it
+# stays under UT 75.16 unless the 240 dense frames average over about 72 ms (about 14 fps).
+# The `all-off` probe also replaces the 1x `WarpToUT ut=62` that used to hold the hidden
+# view open: the dense probes run the clock past UT 62, so that warp would be refused
+# as backward, and 180 drawn frames hold the view for at least 3.0 s at the 60 fps cap,
+# past the 2.0 s wall-clock interval of the marker summary.
+#
 # FOUR CAPTURES, each with its `<label>.gui.json` dump beside it: the visible baseline, one
 # recording hidden by id, every recording hidden, and every recording restored.
 description = """
@@ -130,6 +171,13 @@ steps = [
   { cmd = "EnterMapView",      args = { }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "scope-map-visible-baseline" }, expect = "OK" },
   { cmd = "DumpGuiTree",       args = { label = "scope-map-visible-baseline" }, expect = "OK" },
+  # The cost check's settle probe: its reading is discarded. It spends the creation burst
+  # of the ghost map vessels (about 100 frames after entering the map) so the `all-on`
+  # average reads the steady state (the header says why it is a probe and not a wait).
+  { cmd = "FrameProbe",        args = { label = "settle", frames = "120" }, expect = "OK" },
+  # The cost check's full-corpus reading: 120 frames with every ghost showing (the header
+  # says why no more: the corpus ends at UT 75.16).
+  { cmd = "FrameProbe",        args = { label = "all-on", frames = "120" }, expect = "OK" },
   { cmd = "ExitMapView",       args = { }, expect = "OK", budget = 120 },
 
   # --- 2. ONE RECORDING HIDDEN BY ID. The per-recording form of the op, and the R10
@@ -163,10 +211,10 @@ steps = [
   { cmd = "UiAction",          args = { op = "describe" }, expect = "OK" },
   # Since PR #2017's 25 ms seam polls the six steps around this point take about 0.2 s, not
   # the ~3 s they were sized for (run 2026-10-12_1931 red on exactly this token: two
-  # summaries in the whole run, none inside the hidden view). A 1x WarpToUT to UT 62 holds
-  # the view by GAME time instead: the TimeJump to UT 55 plus this point's ~1 s puts the
-  # view near UT 56, so about 6 s pass here, three limiter intervals.
-  { cmd = "WarpToUT",          args = { ut = "62", maxRate = "1" }, expect = "OK", budget = 120 },
+  # summaries in the whole run, none inside the hidden view). The cost check's zero-ghost
+  # reading holds the view instead: 180 drawn frames are at least 3.0 s at the 60 fps cap,
+  # past one limiter interval (the header says why the 1x WarpToUT it replaces cannot stay).
+  { cmd = "FrameProbe",        args = { label = "all-off", frames = "180" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "scope-map-all-hidden-held" }, expect = "OK" },
   { cmd = "DumpGuiTree",       args = { label = "scope-map-all-hidden-held" }, expect = "OK" },
   { cmd = "UiAction",          args = { op = "describe" }, expect = "OK" },
@@ -235,9 +283,13 @@ required = [
   # the GATED form of that reading, and the held window above is what puts it inside the
   # hidden view rather than beside it.
   "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Map marker summary: view=map .* drawn=0 .* playbackDisabled=[1-9][0-9]*",
-  # --- and markers DO draw on this host when nothing is hidden (the baseline and the
+  # --- and ghosts DO show on this host when nothing is hidden (the baseline and the
   # restored frames), so `drawn=0` above is a suppression and not a dead map pass.
-  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Map marker summary: view=map .* drawn=[1-9][0-9]* ",
+  # RE-PINNED 2026-12-08 (map icons step 8, todo MAP-ICON-WHOLE-LIFE-GHOST-VESSELS), NOT
+  # YET FLOWN: an ascent or aircraft ghost now keeps a map vessel whose STOCK icon shows
+  # (counted `nativeIcon=`), where it used to draw the plain marker (`drawn=`), so either
+  # count being non-zero is the "ghosts show" reading. A superset of the old pattern.
+  "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Map marker summary: view=map .*(drawn=[1-9][0-9]* |nativeIcon=[1-9][0-9]* )",
   # --- every dump, each pinning the arm-time funnel reading for its own frame.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-visible-baseline .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-one-hidden .*patched=17/17",
@@ -245,6 +297,11 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-all-hidden-held .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=scope-map-restored .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] capturescreenshot ok label=scope-map-all-hidden",
+  # --- the cost check's two readings, by label and frame count only (the header says why
+  # no value is pinned).
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=settle frames=120 ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-on frames=120 ",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-off frames=180 ",
 ]
 forbidden = [
   # Seam integrity: the new op must neither refuse nor fail to settle. `validate_spec`

@@ -13,9 +13,8 @@ namespace Parsek.InGameTests
     ///     has been instantiated, size-boosted and velocity-floored. Headless cells pin the ratio
     ///     ARITHMETIC; only a live scene proves a captured baseline exists at all and that the write
     ///     lands on the emitter. The suppress/restore cell additionally covers
-    ///     <c>RestoreAllRcsEmissions</c>, the ONE production path that re-enables emitters without
-    ///     going through <c>SetRcsEmission</c> — the whole reason the mechanism had to be persistent
-    ///     fields rather than a per-event computation.
+    ///     <c>RestoreAllRcsEmissions</c>, which re-lights a firing module from its recorded power
+    ///     after an FX suppression; the scaled magnitude must come back exactly as the event wrote it.
     ///   * S2's interpolation writes <c>Transform.localPosition/localRotation/localScale</c> between
     ///     two sampled animation poses. Headless can prove the PROGRESS; only a scene proves the
     ///     pose is strictly between the endpoints, and that a BASELINE application still snaps.
@@ -53,9 +52,10 @@ namespace Parsek.InGameTests
         ///
         /// Measured on the ghost's own particle systems and (when the emitter fields were readable)
         /// on the cloned KSPParticleEmitter, because those are the two surfaces
-        /// <c>ApplyFxMagnitudeScale</c> writes. If this reds while the headless ratio cells stay
-        /// green, the arithmetic is fine and the failure is in CAPTURE — check that
-        /// <c>CaptureFxMagnitudeBaselines</c> still runs after the FX build in
+        /// <c>ApplyFxMagnitudeScale</c> and <c>ApplyEngineFxRules</c> write (a stock-ruled source
+        /// changes rate, lifetime or size, an S1 one speed and size). If this reds while the headless
+        /// cells stay green, the arithmetic is fine and the failure is in CAPTURE — check that
+        /// <c>CaptureFxMagnitudeBaselines</c> and the rules still run over the FX build in
         /// <c>EngineFxBuilder.TryBuildEngineFX</c>.
         /// </summary>
         [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
@@ -98,15 +98,15 @@ namespace Parsek.InGameTests
                 GhostPlaybackLogic.ResetFxMagnitudeWriteFailureCountForTesting();
 
                 GhostPlaybackLogic.SetEngineEmission(state, evt, 1f);
-                float fullSpeed = SumStartSpeed(engine.particleSystems);
+                float fullSpeed = SumEngineMagnitude(engine);
                 float fullEmission = SumEmitterMaxEmission(engine.kspEmitters);
 
                 GhostPlaybackLogic.SetEngineEmission(state, evt, 0.3f);
-                float lowSpeed = SumStartSpeed(engine.particleSystems);
+                float lowSpeed = SumEngineMagnitude(engine);
                 float lowEmission = SumEmitterMaxEmission(engine.kspEmitters);
 
                 GhostPlaybackLogic.SetEngineEmission(state, evt, 1f);
-                float backToFullSpeed = SumStartSpeed(engine.particleSystems);
+                float backToFullSpeed = SumEngineMagnitude(engine);
 
                 // THE 2026-08-11 REGRESSION GUARD. Every emitter write threw
                 // ("Object of type 'System.Single' cannot be converted to type 'System.Int32'")
@@ -125,12 +125,12 @@ namespace Parsek.InGameTests
 
                 InGameAssert.IsTrue(fullSpeed > 0f,
                     "fixture is vacuous: '" + usedPart + "' produced a ghost whose particle systems " +
-                    "have zero total startSpeedMultiplier at full throttle, so a 'smaller at 30%' " +
+                    "have zero total magnitude at full throttle, so a 'smaller at 30%' " +
                     "assertion could not fail");
                 InGameAssert.IsLessThan(lowSpeed, fullSpeed,
-                    "S1: at 30% throttle the plume speed/size must be strictly smaller than at " +
+                    "At 30% throttle the plume magnitude must be strictly smaller than at " +
                     "full. '" + usedPart + "' measured " + lowSpeed + " vs " + fullSpeed +
-                    ". Check GhostPlaybackLogic.ApplyFxMagnitudeScale and the captured baselines.");
+                    ". Check GhostPlaybackLogic.ApplyFxMagnitudeScale / ApplyEngineFxRules and their baselines.");
                 InGameAssert.ApproxEqual(fullSpeed, backToFullSpeed, fullSpeed * 0.001f + 0.0001f,
                     "S1 IDEMPOTENCE: returning to full throttle must restore the captured baseline " +
                     "EXACTLY (ratio 1.0), not drift. Drift here means the applier is multiplying the " +
@@ -167,14 +167,14 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>
-        /// The suppress/restore round trip. <c>RestoreAllRcsEmissions</c> re-enables emitters
-        /// DIRECTLY rather than going back through <c>SetRcsEmission</c>, which is exactly why S1
-        /// mutates persistent emitter fields instead of computing magnitude per event: if the scale
-        /// lived in the event path, every high-warp suppression would restore a full-magnitude plume
-        /// on a quarter-throttle thruster. This cell is that path's only proof.
+        /// The suppress/restore round trip. <c>RestoreAllRcsEmissions</c> re-lights a firing module
+        /// through <c>SetRcsEmission</c> at its recorded power, so the plume that comes back must
+        /// carry the same scaled magnitude the event wrote, never the full-power baseline: a
+        /// high-warp suppression must not restore a full-magnitude plume on a quarter-throttle
+        /// thruster. This cell is that path's only proof.
         /// </summary>
         [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
-            Description = "RCS plume magnitude survives the suppress/restore round trip that bypasses SetRcsEmission")]
+            Description = "RCS plume magnitude survives the suppress/restore round trip")]
         public void RcsPlumeMagnitudeSurvivesSuppressAndRestore()
         {
             GhostBuildResult build = null;
@@ -216,17 +216,17 @@ namespace Parsek.InGameTests
                 // round trip perfectly. The round trip only means something once the value going
                 // into it is PROVABLY not the baseline.
                 GhostPlaybackLogic.ResetFxMagnitudeWriteFailureCountForTesting();
-                float baselineSpeed = SumBaselineStartSpeed(rcs.particleBaselines);
+                float baselineSpeed = SumFxMagnitude(rcs.particleSystems, rcs.kspEmitters);
                 float baselineEmission = SumBaselineMaxEmission(rcs.kspEmitters);
 
                 GhostPlaybackLogic.SetRcsEmission(state, evt, 0.25f);
-                float scaledSpeed = SumStartSpeed(rcs.particleSystems);
+                float scaledSpeed = SumFxMagnitude(rcs.particleSystems, rcs.kspEmitters);
                 float scaledEmission = SumEmitterMaxEmission(rcs.kspEmitters);
 
                 GhostPlaybackLogic.StopAllRcsEmissions(state);
                 GhostPlaybackLogic.RestoreAllRcsEmissions(state);
 
-                float afterSpeed = SumStartSpeed(rcs.particleSystems);
+                float afterSpeed = SumFxMagnitude(rcs.particleSystems, rcs.kspEmitters);
                 float afterEmission = SumEmitterMaxEmission(rcs.kspEmitters);
 
                 int writeFailures = GhostPlaybackLogic.FxMagnitudeWriteFailureCount;
@@ -237,21 +237,18 @@ namespace Parsek.InGameTests
                     "failed' in KSP.log for the field name and its declared type.");
 
                 InGameAssert.IsTrue(scaledSpeed > 0f,
-                    "fixture is vacuous: '" + usedPart + "' produced zero total startSpeedMultiplier " +
+                    "fixture is vacuous: '" + usedPart + "' produced zero total magnitude " +
                     "at 25% power, so the round-trip assertion could not fail");
                 InGameAssert.IsTrue(baselineSpeed > 0f,
-                    "fixture is vacuous: '" + usedPart + "' captured a zero total baseline " +
-                    "startSpeedMultiplier, so 'scaled differs from baseline' could not fail");
+                    "fixture is vacuous: '" + usedPart + "' was built with zero total " +
+                    "magnitude, so 'scaled differs from baseline' could not fail");
 
                 // NON-VACUITY, arm 1: the value the round trip is about must actually BE a scaled
-                // one. This is a HARD assertion rather than a skip, and that is grounded in a
-                // measurement of the fixture population rather than in hope: every stock RCS
-                // MODEL_MULTI_PARTICLE in GameData/Squad declares `speed = 0.0 0.8` / `speed = 1.0
-                // 1.0` (RV-105 and its small variant, the linear port, the Vernor, the Mk1-3 pod),
-                // so a 0.25-power write reads ~0.85 of baseline; and a part whose curve failed to
-                // scan falls back to `power * 10f`, i.e. 0.25 of baseline. Neither can land on 1.0.
-                // The showcase floors cannot lift it either — they are gated on a `parsek-rcs-...`
-                // vessel-name prefix this fixture does not use, and RcsShowcaseSpeedScale is 1f.
+                // one. This is a HARD assertion rather than a skip: every stock RCS
+                // MODEL_MULTI_PARTICLE in GameData/Squad declares `speed = 0.0 0.8` / `1.0 1.0` and
+                // `emission = 0.1 0.0` / `1.0 1.0` (RV-105 and its small variant, the linear port,
+                // the Vernor, the Mk1-3 pod), and a block's nozzle power at 0.25 recorded stays
+                // under 1 (RV-105: 9 / 4 of it, 0.56), so speed and emission are both below full.
                 InGameAssert.IsLessThan(scaledSpeed, baselineSpeed * 0.999f,
                     "S1 NON-VACUITY: at 25% power the plume must be strictly BELOW the captured " +
                     "baseline before the suppress/restore round trip is worth asserting. '" +
@@ -272,9 +269,8 @@ namespace Parsek.InGameTests
                 // ...and only now does the round trip mean "the SCALED value survived", not "the
                 // baseline survived".
                 InGameAssert.ApproxEqual(scaledSpeed, afterSpeed, scaledSpeed * 0.001f + 0.0001f,
-                    "S1 SUPPRESS/RESTORE: RestoreAllRcsEmissions re-enables emitters without calling " +
-                    "SetRcsEmission, so the scaled magnitude must still be sitting in the persistent " +
-                    "fields. '" + usedPart + "' came back at " + afterSpeed + " instead of " +
+                    "S1 SUPPRESS/RESTORE: RestoreAllRcsEmissions re-lights the module at its recorded " +
+                    "power, so the scaled magnitude must come back unchanged. '" + usedPart + "' came back at " + afterSpeed + " instead of " +
                     scaledSpeed + ".");
                 InGameAssert.ApproxEqual(scaledEmission, afterEmission,
                     scaledEmission * 0.001f + 0.0001f,
@@ -293,6 +289,108 @@ namespace Parsek.InGameTests
             {
                 DestroyBuild(ref build);
             }
+        }
+
+        /// <summary>
+        /// A recorded RCS power at or below the recorder's throttle deadband draws no puffs: the
+        /// value cannot tell faint firing from silence, and recordings made before the recorder
+        /// wrote RCSStopped for quiet thrusters hold one for as long as RCS stays switched on (todo
+        /// GHOST-RCS-PUFFS-BELOW-DEADBAND). The same module lights again at a real power.
+        /// </summary>
+        [InGameTest(Category = "PlaybackFidelity", Scene = GameScenes.FLIGHT,
+            Description = "RCS power below the recorder deadband draws no puffs; a real power lights them")]
+        public void RcsPowerBelowDeadbandDrawsNoPuffs()
+        {
+            GhostBuildResult build = null;
+            try
+            {
+                RcsGhostInfo rcs = null;
+                GhostPlaybackState state = null;
+                string usedPart = null;
+
+                foreach (string partName in CandidateRcsParts())
+                {
+                    build = BuildGhost(partName, "parsektest-rcs-deadband", out state);
+                    if (build != null && state?.rcsInfos != null)
+                    {
+                        foreach (var kv in state.rcsInfos)
+                            if (kv.Value != null
+                                && (kv.Value.particleSystems.Count > 0 || kv.Value.kspEmitters.Count > 0))
+                            {
+                                rcs = kv.Value;
+                                break;
+                            }
+                        if (rcs != null) { usedPart = partName; break; }
+                    }
+                    DestroyBuild(ref build);
+                }
+
+                if (rcs == null)
+                {
+                    InGameAssert.Skip(
+                        "no loaded RCS part produced a ghost with RCS particle systems or emitters; " +
+                        "needs a stock RCS part whose running EFFECTS group clones into the ghost");
+                    return;
+                }
+
+                var evt = new PartEvent
+                {
+                    partPersistentId = rcs.partPersistentId,
+                    moduleIndex = rcs.moduleIndex,
+                    eventType = PartEventType.RCSThrottle,
+                };
+
+                GhostPlaybackLogic.SetRcsEmission(state, evt, 0.5f);
+                bool litAtHalf = AnyRcsEmitting(rcs);
+                InGameAssert.IsTrue(litAtHalf,
+                    "fixture is vacuous: '" + usedPart + "' does not emit at recorded power 0.5, so " +
+                    "'dark below the deadband' could not fail");
+
+                // 0.02 on the module's active nozzles: the recorded mean is scaled back by the
+                // share of nozzles the part variant leaves active.
+                int recordedNozzles = Mathf.Max(1, rcs.recordedNozzles);
+                int activeNozzles = rcs.activeNozzles > 0 && rcs.activeNozzles < recordedNozzles
+                    ? rcs.activeNozzles : recordedNozzles;
+                float faint = 0.02f * activeNozzles / recordedNozzles;
+                GhostPlaybackLogic.SetRcsEmission(state, evt, faint);
+                bool litFaint = AnyRcsEmitting(rcs);
+                float faintPower = rcs.currentPower;
+
+                GhostPlaybackLogic.SetRcsEmission(state, evt, 0.5f);
+                bool litAgain = AnyRcsEmitting(rcs);
+
+                InGameAssert.IsFalse(litFaint,
+                    "'" + usedPart + "' still emits at recorded power " + faint.ToString("R") +
+                    " (nozzles " + activeNozzles + "/" + recordedNozzles + "), at or below the " +
+                    "recorder deadband " + GhostEngineFxPower.RcsRecorderThrottleDeadband.ToString("R"));
+                InGameAssert.ApproxEqual(0f, faintPower, 0.0001f,
+                    "a module drawn dark below the deadband must keep power 0, so a restore after " +
+                    "an FX suppression leaves it dark");
+                InGameAssert.IsTrue(litAgain,
+                    "'" + usedPart + "' did not light again at recorded power 0.5 after the dark spell");
+
+                ParsekLog.Info("TestRunner",
+                    "PlaybackFidelity RCS deadband: part='" + usedPart + "' nozzles=" + activeNozzles +
+                    "/" + recordedNozzles + " faint=" + faint.ToString("R") + " litAtHalf=" + litAtHalf +
+                    " litFaint=" + litFaint + " litAgain=" + litAgain);
+            }
+            finally
+            {
+                DestroyBuild(ref build);
+            }
+        }
+
+        private static bool AnyRcsEmitting(RcsGhostInfo info)
+        {
+            for (int i = 0; i < info.particleSystems.Count; i++)
+                if (info.particleSystems[i] != null && info.particleSystems[i].isPlaying) return true;
+            for (int i = 0; i < info.kspEmitters.Count; i++)
+            {
+                KspEmitterRef r = info.kspEmitters[i];
+                if (r.emitter != null && r.emitField != null
+                    && r.emitField.GetValue(r.emitter) is bool on && on) return true;
+            }
+            return false;
         }
 
         // ──────────────────────────────────────────────────────────────────────
@@ -341,16 +439,19 @@ namespace Parsek.InGameTests
                 Vector3 deployedPos = moving.deployedPos;
                 double t0 = Planetarium.GetUniversalTime();
 
-                // ARM 1 — the ANIMATED path. Half a clip in, the transform must be interior.
+                // ARM 1 — the ANIMATED path. Half a motion in, the transform must be interior. A
+                // family whose recorded event marks the END of stock's motion (panels, gear, bays,
+                // ladders, standalone animate generics) is handed an event one motion after t0,
+                // so its motion runs [t0, event]; any other family starts at its event.
+                double motion = GhostPlaybackLogic.DeployMotionSecondsFor(deployable, true);
                 var extend = new PartEvent
                 {
-                    ut = t0,
+                    ut = t0 + GhostPlaybackLogic.EndMarkedMotionSecondsFor(deployable, true),
                     partPersistentId = deployable.partPersistentId,
                     eventType = PartEventType.DeployableExtended
                 };
                 GhostPlaybackLogic.ApplyDeployableState(state, extend, deployed: true, immediate: false);
-                GhostPlaybackLogic.UpdateActiveDeployables(
-                    state, t0 + deployable.clipLengthSeconds * 0.5);
+                GhostPlaybackLogic.UpdateActiveDeployables(state, t0 + motion * 0.5);
 
                 Vector3 midPos = moving.t.localPosition;
                 float toStowed = (midPos - stowedPos).magnitude;
@@ -358,14 +459,23 @@ namespace Parsek.InGameTests
                 float span = (deployedPos - stowedPos).magnitude;
 
                 InGameAssert.IsTrue(span > 0f, "fixture is vacuous: stowed and deployed poses coincide");
-                InGameAssert.IsGreaterThan(toStowed, span * 0.1f,
-                    "S2: half a clip after the event the panel must have LEFT the stowed pose. " +
-                    "'" + usedPart + "' is still " + toStowed + "m from stowed over a " + span +
-                    "m span — the transition is not being advanced by UpdateActiveDeployables.");
-                InGameAssert.IsGreaterThan(toDeployed, span * 0.1f,
-                    "S2: half a clip after the event the panel must NOT have arrived yet. " +
-                    "'" + usedPart + "' is already " + toDeployed + "m from deployed over a " + span +
-                    "m span — this is the snap S2 exists to remove.");
+                // Half a motion in, the transform sits on its clip's own mid pose (the sampled clip
+                // shape: an eased or held clip is not half way along the straight line).
+                GhostPlaybackLogic.EvaluateDeployablePose(moving, 0.5f, out Vector3 expectedMid, out _, out _);
+                float offShape = (midPos - expectedMid).magnitude;
+                InGameAssert.IsTrue(offShape <= span * 0.02f + 1e-4f,
+                    "S2: half a motion in, '" + usedPart + "' is " + offShape + "m off its clip's mid pose " +
+                    "over a " + span + "m span (shaped=" + GhostPlaybackLogic.HasDeployCurve(moving) + ")");
+                if ((expectedMid - stowedPos).magnitude > span * 0.2f)
+                    InGameAssert.IsGreaterThan(toStowed, span * 0.1f,
+                        "S2: half a motion in the panel must have LEFT the stowed pose. " +
+                        "'" + usedPart + "' is still " + toStowed + "m from stowed over a " + span +
+                        "m span; the transition is not being advanced by UpdateActiveDeployables.");
+                if ((expectedMid - deployedPos).magnitude > span * 0.2f)
+                    InGameAssert.IsGreaterThan(toDeployed, span * 0.1f,
+                        "S2: half a motion in the panel must NOT have arrived yet. " +
+                        "'" + usedPart + "' is already " + toDeployed + "m from deployed over a " + span +
+                        "m span; this is the snap S2 exists to remove.");
                 InGameAssert.IsTrue(deployable.transitionActive,
                     "S2: a half-finished transition must still be marked active so the next frame " +
                     "advances it");
@@ -436,13 +546,13 @@ namespace Parsek.InGameTests
 
                 var extend = new PartEvent
                 {
-                    ut = t0,
+                    ut = t0 + GhostPlaybackLogic.EndMarkedMotionSecondsFor(deployable, true),
                     partPersistentId = deployable.partPersistentId,
                     eventType = PartEventType.DeployableExtended
                 };
                 GhostPlaybackLogic.ApplyDeployableState(state, extend, deployed: true, immediate: false);
                 GhostPlaybackLogic.UpdateActiveDeployables(
-                    state, t0 + deployable.clipLengthSeconds * 0.5);
+                    state, t0 + GhostPlaybackLogic.DeployMotionSecondsFor(deployable, true) * 0.5);
                 InGameAssert.IsTrue(deployable.transitionActive,
                     "fixture precondition: the panel must be mid-transition before the loop cycle");
 
@@ -916,6 +1026,27 @@ namespace Parsek.InGameTests
             return total;
         }
 
+        /// <summary>Every magnitude a throttle may change on an engine's sources: speed, size,
+        /// lifetime and rate of the particle systems, rate and energy of the emitters.</summary>
+        private static float SumEngineMagnitude(EngineGhostInfo engine)
+            => SumFxMagnitude(engine.particleSystems, engine.kspEmitters);
+
+        private static float SumFxMagnitude(List<ParticleSystem> systems, List<KspEmitterRef> emitters)
+        {
+            float total = SumStartSpeed(systems) + SumEmitterMaxEmission(emitters);
+            for (int i = 0; i < systems.Count; i++)
+            {
+                ParticleSystem ps = systems[i];
+                if (ps == null) continue;
+                var emission = ps.emission;
+                total += ps.main.startLifetimeMultiplier + emission.rateOverTimeMultiplier;
+            }
+            for (int i = 0; i < emitters.Count; i++)
+                if (emitters[i].emitter is KSPParticleEmitter emitter && emitter != null)
+                    total += emitter.maxEnergy + emitter.localVelocity.magnitude;
+            return total;
+        }
+
         private static float SumEmitterMaxEmission(List<KspEmitterRef> emitters)
         {
             if (emitters == null) return 0f;
@@ -934,22 +1065,6 @@ namespace Parsek.InGameTests
                     // A field we captured but can no longer read is not a test failure — the
                     // production applier degrades the same way. The ParticleSystem arm still holds.
                 }
-            }
-            return total;
-        }
-
-        /// <summary>The CAPTURED build-time magnitude, summed the same way
-        /// <see cref="SumStartSpeed"/> sums the live one — so the two are directly comparable and a
-        /// "scaled differs from baseline" assertion has a real reference to stand on.</summary>
-        private static float SumBaselineStartSpeed(List<GhostFxMagnitudeBaseline> baselines)
-        {
-            if (baselines == null) return 0f;
-            float total = 0f;
-            for (int i = 0; i < baselines.Count; i++)
-            {
-                GhostFxMagnitudeBaseline b = baselines[i];
-                if (!b.captured) continue;
-                total += b.startSpeedMultiplier + b.startSizeMultiplier;
             }
             return total;
         }

@@ -85,8 +85,10 @@ namespace Parsek
         // this frame observes the transition and acts once. liveMemberIdx = the in-window member with
         // the highest StartUT (the camera-follow target, newest segment); -1 = nothing live (tail /
         // before span). Keyed by owner index; self-heals each frame since only members write it.
-        private readonly Dictionary<int, (long cycle, int liveMemberIdx, bool watchedRendering)> lastUnitSelection
-            = new Dictionary<int, (long, int, bool)>();
+        // handoffFrom / handoffTo: the watch retarget that is pending and already logged (-1 = none).
+        private readonly Dictionary<int, (long cycle, int liveMemberIdx, bool watchedRendering,
+                int handoffFrom, int handoffTo)> lastUnitSelection
+            = new Dictionary<int, (long, int, bool, int, int)>();
 
         // Constants live in ParsekConfig.cs — see GhostPlayback.* for the
         // concurrency caps, per-frame throttles, hold windows, and prewarm
@@ -139,6 +141,10 @@ namespace Parsek
         // this frame. Reset each frame; surfaced via PlaybackBudgetPhases.spawnMaxMicroseconds
         // so the breakdown WARN reveals whether one ghost alone is blowing the budget.
         private long frameMaxSpawnTicks;
+        // GC.CollectionCount(0) when this frame's timed span started (todo
+        // PLAYBACK-ZERO-GHOST-SPIKES-1207): the budget line reports how many collections ran
+        // inside the span, so a spike that is a garbage collection reads as one.
+        private int frameGcCollectionCountAtStart;
 
         // Bug #450: per-sub-phase tick accumulators captured while processing the single
         // spawn that is the new heaviest of this frame. Latched inside the finally block of
@@ -191,16 +197,14 @@ namespace Parsek
             new List<DeferredStaleCleanup>();
 
         /// <summary>
-        /// One postponed stale cleanup. The chain inputs are the ones the loop computed for the
-        /// slot, so the chain bridge-hold decision sees the same continuation state it would
-        /// have seen in the loop (a continuation spawned later in the same loop pass must not
-        /// release the head a frame early).
+        /// One postponed stale cleanup. The continuation SLOT is the one the loop resolved; whether it
+        /// has a ghost is read when the cleanup runs, because the new piece's slot usually runs after the
+        /// old one's and builds its ghost later in the same loop pass.
         /// </summary>
         private struct DeferredStaleCleanup
         {
             public PlaybackCompletedEvent Completion;
             public int ChainNextIndex;
-            public bool ContinuationHasActiveGhost;
         }
 
         // Dedup: prevent completed events from firing every frame for past-end recordings.
@@ -297,6 +301,35 @@ namespace Parsek
         internal System.Func<int, bool> IsGhostHeld;
 
         /// <summary>
+        /// Delegate set by the flight host: the slot is held before its start (the Mission Rewatch
+        /// countdown, design-mission-rewatch.md 5.4 as built): inside the hold window before its
+        /// activation start the ghost is drawn standing at its first point instead of being
+        /// destroyed. Null (every other scene) holds nothing.
+        /// </summary>
+        internal System.Func<int, bool> IsPreStartHeld;
+
+        /// <summary>
+        /// Delegate set by the flight host: the trajectory is a part a kerbal placed on the
+        /// ground (a GroundPartPlaced tree member). Such a slot whose recording starts before its
+        /// first playable sample is drawn standing at that sample from its start on
+        /// (<see cref="GhostPlaybackLogic.IsInPlacedPartHoldWindow"/>). Asked only for a slot
+        /// whose clock is inside that gap. Null holds nothing.
+        /// </summary>
+        internal System.Func<IPlaybackTrajectory, bool> IsPlacedGroundPart;
+
+        // Slots drawn by the pre-start hold, for the one Info line per hold start.
+        private readonly HashSet<int> preStartHeldLogged = new HashSet<int>();
+
+        /// <summary>
+        /// Delegate set by the policy: is the slot the later recording a continuation coast waits
+        /// on to take its vessel over, with the clock at or past that recording's start (index,
+        /// current UT)? Such a slot is exempt from the warp mesh hide, and past its end its
+        /// completion waits while its ghost is built at its end for the coast's hand-over
+        /// (todo FAR-WATCH-COAST-TAKEOVER-SKIPPED-BY-WARP).
+        /// </summary>
+        internal System.Func<int, double, bool> IsContinuationCoastTakeover;
+
+        /// <summary>
         /// Delegate set by the policy to resolve the slot index of the chain
         /// continuation for a given slot. Returns -1 when the slot has no
         /// chain continuation (no chain id, branch &gt; 0, no committed
@@ -350,9 +383,26 @@ namespace Parsek
         /// </summary>
         internal System.Func<int, IPlaybackTrajectory, GhostPlaybackState, double, double> ResolvePlaybackActiveVesselDistanceOverride;
 
+        /// <summary>
+        /// Optional host-supplied answer to "where did the watched vessel go" when a watched
+        /// loop-unit member ends at a dock, boarding or undock: the watched committed index and
+        /// the "is this index a member whose window the unit clock is in" predicate in, the index
+        /// to follow (or -1) out. The engine holds no recordings, so the branch lookup is the host's.
+        /// </summary>
+        internal System.Func<int, System.Func<int, bool>, int> ResolveWatchedBranchContinuation;
+
         // Camera events (engine detects cycle changes, host handles FlightCamera).
         internal event Action<CameraActionEvent> OnLoopCameraAction;
         internal event Action<CameraActionEvent> OnOverlapCameraAction;
+
+        /// <summary>
+        /// Raised just before a ghost's root GameObject is destroyed, on every path (a slot
+        /// destroy, an overlap copy's end, a visual unload or rebuild, the engine teardown), so the
+        /// host can move the flight camera off a hierarchy it would be destroyed with: stock parents
+        /// the camera pivot under a Transform target and gives that mode no destroy rescue. A
+        /// subscriber's throw is caught and logged, so the destroy always completes.
+        /// </summary>
+        internal event Action<GhostPlaybackState> OnGhostObjectDestroying;
 
         #endregion
 
@@ -417,6 +467,7 @@ namespace Parsek
             FrameContext ctx)
         {
             ClearPrimaryGhostPositionedThisFrame();
+            NoteWarpHideFrameInputs(ctx);
 
             if (trajectories == null || trajectories.Count == 0)
             {
@@ -440,10 +491,14 @@ namespace Parsek
             // distances anyway — only the icon+text matters.
             bool suppressGhosts = GhostPlaybackLogic.ShouldSuppressGhostsInView(
                 ctx.mapViewEnabled, ctx.warpRate);
-            bool suppressVisualFx = GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate);
+            // The steady effects (plumes, RCS, reentry fire, engine sound) show at every warp the
+            // ghost is drawn at (owner ruling 2026-12-02); each one-off effect keeps its own gate.
+            bool suppressVisualFx = GhostPlaybackLogic.ShouldSuppressSteadyFx(ctx.warpRate);
+            NoteWarpFxPolicy(ctx.warpRate);
             RebuildAutoLoopLaunchScheduleCache(trajectories, ctx.autoLoopIntervalSeconds);
 
             ResetPerFramePlaybackCounters(suppressGhosts);
+            UpdateNearWarpKeep(trajectories, flags, ctx);
             int ghostsProcessed = 0;
             int trajectoriesIterated = 0;
 
@@ -462,6 +517,8 @@ namespace Parsek
                 ParsekSettings.Current?.ghostRenderTracing == true
                 || ctx.activeReFlyMarker != null;
 
+            frameFlags = flags;
+            loopTurnBackCache.BeginFrame();
             for (int i = 0; i < trajectories.Count; i++)
             {
                 trajectoriesIterated++;
@@ -469,6 +526,8 @@ namespace Parsek
                     i, trajectories[i], flags[i], trajectories, ctx,
                     suppressGhosts, suppressVisualFx, ref ghostsProcessed);
             }
+            EndLoopTurnBackScope();
+            frameFlags = null;
 
             CompletePlaybackFrame(
                 trajectories, flags, ctx, engineIterTraceEnabled, ghostsProcessed, trajectoriesIterated);
@@ -491,6 +550,7 @@ namespace Parsek
             bool suppressVisualFx,
             ref int ghostsProcessed)
         {
+            EndLoopTurnBackScope();
             // Disabled/suppressed: destroy any active ghost before skipping.
             // Bug #433: only the PlaybackEnabled=false cause is career-neutral, so
             // only that cause must still fire PlaybackCompleted at past-end — the
@@ -502,6 +562,26 @@ namespace Parsek
             {
                 HandleSkippedPlaybackEntry(i, traj, f, ctx);
                 return;
+            }
+
+            // The watched ghost (near or far watch) and the other members of its mission loop
+            // unit keep their mesh at high warp (owner ruling 2026-11-29 12:06Z); every other
+            // ghost keeps the warp hide.
+            if (suppressGhosts)
+                suppressGhosts = !ExemptWatchedGhostFromWarpHide(i, ctx);
+            // Except, up to 100x, a few ghosts around the viewer (owner words 2026-12-16), as
+            // this frame's UpdateNearWarpKeep decided.
+            if (suppressGhosts && IsNearWarpKept(i))
+                suppressGhosts = false;
+            // The later recording a continuation coast hands its vessel to must be built at any
+            // warp, or a coast at high warp never sees its ghost and misses the hand-over.
+            if (suppressGhosts && IsCoastTakeoverSlot(i, ctx.currentUT))
+            {
+                suppressGhosts = false;
+                ParsekLog.VerboseRateLimited("Engine", "warp-hide-coast-takeover-" + i.ToString(CultureInfo.InvariantCulture),
+                    "warp hide: continuation coast takeover stays built #" + i.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + (traj?.VesselName ?? "?") + "\" warp=" + ctx.warpRate.ToString("F0", CultureInfo.InvariantCulture)
+                    + "x ut=" + ctx.currentUT.ToString("F1", CultureInfo.InvariantCulture), 5.0);
             }
 
             bool hasPointData = traj.Points != null && traj.Points.Count > 0;
@@ -547,6 +627,7 @@ namespace Parsek
                         DestroyAllOverlapGhosts(i);
                         DestroyGhost(i, traj, f, reason: "session-suppressed subtree");
                     }
+                    DropUndrivenFallCopies(i, traj, f, ctx);
                     CountFrameSkip(GhostPlaybackSkipReason.SessionSuppressed);
                     return;
                 }
@@ -557,6 +638,7 @@ namespace Parsek
 
             GhostPlaybackState state;
             ghostStates.TryGetValue(i, out state);
+            BeginLoopTurnBackScope(i, traj, trajectories, ctx.currentUT);
             bool ghostActive = HasLoadedGhostVisuals(state);
             if (ghostActive) ghostsProcessed++;
 
@@ -584,6 +666,11 @@ namespace Parsek
             // then let the loop render as usual.
             TryQueueLoopFirstRunSpawn(i, traj, f, ctx, activationStartUT, hasPointData);
 
+            if (TryRenderPreStartHold(i, traj, f, ctx, activationStartUT,
+                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                    ref state, ref ghostActive))
+                return;
+
             if (ctx.currentUT < activationStartUT)
             {
                 completedEventFired.Remove(i);
@@ -595,6 +682,7 @@ namespace Parsek
                     DestroyAllOverlapGhosts(i);
                     DestroyGhost(i, traj, f, reason: "before activation start UT");
                 }
+                DropUndrivenFallCopies(i, traj, f, ctx);
                 CountFrameSkip(GhostPlaybackSkipReason.BeforeActivation);
                 return;
             }
@@ -678,13 +766,7 @@ namespace Parsek
             if (suppressGhosts && GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(
                     ctx.warpRate, traj, ctx.currentUT))
             {
-                if (ghostActive && state.ghost.activeSelf)
-                {
-                    state.ghost.SetActive(false);
-                    ResetGhostAppearanceTracking(state);
-                }
-                DestroyAllOverlapGhosts(i);
-                CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);
+                HideEntryAtWarp(i, traj, f, ctx, state, ghostActive);
                 return;
             }
 
@@ -714,11 +796,14 @@ namespace Parsek
             // over branch-0 chain peers, so chainEndUT >= EndUT and
             // inRange implies !pastEffectiveEnd. Shadow firing here
             // therefore cannot collide with the past-end branch below.
-            int chainNextIndex = ResolveChainNextIndex != null
-                ? ResolveChainNextIndex(i)
-                : -1;
-            bool continuationHasActiveGhost = chainNextIndex >= 0
-                && HasActiveGhost(chainNextIndex);
+            // The chain-next slot is read only by the shadow check (in range) and by the stale
+            // past-end cleanup step (a slot that still holds ghost state). The host resolver
+            // scans the whole committed list, so an ended slot with no ghost state, the common
+            // case for most of a long career, skips it (todo PLAYBACK-MAINLOOP-COST-PER-RECORDING).
+            int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange, state);
+            // Drawn, not only built: a next ghost still in its first-frame hide (a relative start,
+            // two frames or more) neither shadows nor releases the old one.
+            bool continuationIsDrawn = chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex);
             // Defensive: never shadow the watched head. WatchModeController
             // already coordinates the chain transition via its own destroy
             // path (`auto-followed during hold`) and only fires after the
@@ -744,7 +829,7 @@ namespace Parsek
             if (inRange
                 && (IsGhostHeld == null || !IsGhostHeld(i))
                 && ChainHandoffLogic.DecideShadow(
-                    chainNextIndex, continuationHasActiveGhost))
+                    chainNextIndex, continuationIsDrawn))
             {
                 ShadowChainHead(i, traj, ctx, state, ghostActive, chainNextIndex);
                 return;
@@ -758,6 +843,22 @@ namespace Parsek
                         allowEarlyDestroyedDebrisCompletion: true,
                         ref state, ref ghostActive))
                     return;
+            }
+
+            // === Past end of a coast's takeover: built at its end, completion held ===
+            // A continuation coast waits on this recording, whose whole window the clock skipped
+            // (high warp, a time jump): the ghost is built at the recording's end so the coast
+            // can hand the vessel to it, and the completion waits for that hand-over, so the
+            // recording's own past-end state (its end hold, end spawn or its own coast) runs for
+            // the watch that now follows it.
+            if (pastEnd
+                && !completedEventFired.Contains(i)
+                && !earlyDestroyedDebrisCompleted.Contains(i)
+                && IsCoastTakeoverSlot(i, ctx.currentUT))
+            {
+                HoldPastEndForCoastTakeover(i, traj, f, ctx, hasPointData, hasInterpolatedPoints,
+                    hasSurfaceData, hasOrbitData, ref state, ref ghostActive);
+                return;
             }
 
             // === Past end: fire completed event, optionally destroy ===
@@ -775,7 +876,88 @@ namespace Parsek
             // postpone its cleanup to RunStalePastEndCleanupsAfterCompletionDelivery,
             // which re-evaluates it after FireDeferredFrameEvents in this same frame.
             ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state,
-                chainNextIndex, continuationHasActiveGhost);
+                chainNextIndex, continuationIsDrawn);
+        }
+
+        /// <summary>
+        /// The warp-hide exit of <see cref="UpdatePlaybackEntry"/>: hides the mesh, drops overlap copies and an
+        /// ended ghost that was never built, and runs the past-end cleanup for a ghost whose completion was
+        /// already sent. The caller returns after it, so without that step a ghost left for the next frame (a
+        /// chain bridge) kept its mesh for the rest of the warp (todo SEAM-DOUBLE-GHOST). A ghost whose
+        /// completion has not been sent is left to the past-end step, which runs once the hide lifts.
+        /// </summary>
+        internal void HideEntryAtWarp(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
+            FrameContext ctx, GhostPlaybackState state, bool ghostActive)
+        {
+            if (ghostActive && IsGhostMeshActive(state))
+            {
+                DeactivateGhostMesh(state);
+                ResetGhostAppearanceTracking(state);
+            }
+            DestroyAllOverlapGhosts(i);
+            DropEndedUnbuiltGhostAtWarp(i, traj, f, ctx, state);
+            if (ctx.currentUT > traj.EndUT && ghostStates.ContainsKey(i) && completedEventFired.Contains(i))
+            {
+                int chainNextIndex = ResolveChainNextIndexForEntry(i, inRange: false, state: state);
+                ApplyStalePastEndCleanupStep(i, traj, f, ctx.currentUT, state, chainNextIndex,
+                    chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex));
+            }
+            CountFrameSkip(GhostPlaybackSkipReason.WarpHidden);
+        }
+
+        /// <summary>
+        /// Whether a warp-hidden slot holds a ghost that was never drawn and never will be: its
+        /// state has no mesh, the clock is past its recording's end and the policy holds nothing on it. Pure.
+        /// </summary>
+        internal static bool ShouldDropEndedUnbuiltGhostAtWarp(bool hasGhostState, bool hasMesh,
+            double currentUT, double endUT, bool ghostHeld)
+        {
+            return hasGhostState && !hasMesh && currentUT > endUT && !ghostHeld;
+        }
+
+        /// <summary>
+        /// The warp hide returns before the past-end cleanup, so a recording the clock crossed
+        /// while its mesh was still being built would keep its state for the whole warp. A watch's
+        /// end hold reads that state as the next ghost to follow and waits for a mesh nothing
+        /// builds any more, past the recordings that fly now (todo REWATCH-STUCK-ON-SKIPPED-PIECE).
+        /// The completion event is left to the past-end step, which runs once the hide lifts.
+        /// </summary>
+        private void DropEndedUnbuiltGhostAtWarp(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
+            FrameContext ctx, GhostPlaybackState state)
+        {
+            if (!ShouldDropEndedUnbuiltGhostAtWarp(state != null, HasLoadedGhostVisuals(state),
+                    ctx.currentUT, traj.EndUT, IsGhostHeld != null && IsGhostHeld(i)))
+                return;
+            ParsekLog.Verbose("Engine",
+                "warp hide: dropped ghost #" + i.ToString(CultureInfo.InvariantCulture)
+                + " \"" + (traj.VesselName ?? "?") + "\": its recording ended before its mesh was built, endUT="
+                + traj.EndUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " ut=" + ctx.currentUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " warp=" + ctx.warpRate.ToString("F0", CultureInfo.InvariantCulture) + "x");
+            DestroyGhost(i, traj, f, reason: "ended unbuilt under the warp hide");
+        }
+
+        /// <summary>
+        /// Whether <see cref="UpdatePlaybackEntry"/> needs the chain-next slot for an entry that
+        /// reached the chain-seam step: the shadow check reads it only in range, and the stale
+        /// past-end cleanup step returns at once for a slot with no ghost state. Every other
+        /// entry would discard the value, so the O(committed) host lookup is not made. Pure.
+        /// </summary>
+        internal static bool ShouldResolveChainNextForEntry(bool inRange, bool hasGhostState)
+        {
+            return inRange || hasGhostState;
+        }
+
+        /// <summary>
+        /// The chain-next slot of entry <paramref name="i"/> when
+        /// <see cref="ShouldResolveChainNextForEntry"/> says it will be read, else -1 (the value
+        /// an engine with no resolver uses).
+        /// </summary>
+        private int ResolveChainNextIndexForEntry(int i, bool inRange, GhostPlaybackState state)
+        {
+            if (ResolveChainNextIndex == null || !ShouldResolveChainNextForEntry(inRange, state != null))
+                return -1;
+            return ResolveChainNextIndex(i);
         }
 
         /// <summary>
@@ -797,6 +979,7 @@ namespace Parsek
                 DestroyAllOverlapGhosts(i);
                 DestroyGhost(i, traj, f, reason: f.skipReason.ToLogToken());
             }
+            DropUndrivenFallCopies(i, traj, f, ctx);
 
             if (GhostPlaybackLogic.ShouldFireHiddenPastEndCompletion(
                     traj, f, ctx.currentUT,
@@ -885,8 +1068,7 @@ namespace Parsek
             // Post-loop: batch summary
             GhostPlaybackFrameCounters frameCounters = BuildCurrentFrameCounters();
             if (ShouldEmitFrameSummary(frameCounters))
-                ParsekLog.VerboseRateLimited("Engine", "frame-summary",
-                    BuildFrameSummaryMessage(frameCounters));
+                EmitFrameSummary(frameCounters);
 
             // Bug #414: capture elapsed time at loop end so the "main loop" phase (pure
             // dispatch cost, excluding spawn/destroy which already accumulate into their
@@ -910,6 +1092,7 @@ namespace Parsek
             observabilityStopwatch.Stop();
 
             updateStopwatch.Stop();
+            int gcCollectionsDuringFrame = GC.CollectionCount(0) - frameGcCollectionCountAtStart;
             long totalMicroseconds = updateStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
             spawnMicroseconds = spawnStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
             long destroyMicroseconds = destroyStopwatch.ElapsedTicks * 1000000L / Stopwatch.Frequency;
@@ -923,7 +1106,7 @@ namespace Parsek
                 ghostObservability);
 
             diagnostics.AppendPlaybackFrame(
-                Time.realtimeSinceStartup, totalMicroseconds);
+                ReadRealtimeSinceStartup(), totalMicroseconds);
 
             // Bug #414: build the one-shot per-phase breakdown struct. Cheap — a handful of
             // tick-to-microsecond divisions even on healthy frames. DiagnosticsComputation
@@ -957,12 +1140,44 @@ namespace Parsek
                 heaviestReentryTicks: frameHeaviestSpawnReentryTicks,
                 heaviestOtherTicks: frameHeaviestSpawnOtherTicks,
                 heaviestBuildType: frameHeaviestSpawnBuildType);
+            phases.gcCollectionsDuringFrame = gcCollectionsDuringFrame;
 
             // Budget threshold warning (8ms = half of 16.6ms frame budget at 60fps).
             // WithBreakdown variant: also emits a one-shot WARN with phase breakdown the
             // first time a spike is seen, to localize the responsible sub-phase (bug #414).
             diagnostics.CheckPlaybackBudgetThreshold(
                 totalMicroseconds, ghostsProcessed, ctx.warpRate, phases);
+        }
+
+        /// <summary>
+        /// Test seam for the frame-history clock: when set, <see cref="CompletePlaybackFrame"/>
+        /// reads it instead of Unity's <c>Time.realtimeSinceStartup</c>, so a headless test can run
+        /// the whole frame tail (budget bookkeeping included).
+        /// </summary>
+        internal static Func<float> RealtimeSinceStartupOverrideForTesting;
+
+        /// <summary>
+        /// Notes that the warp exemption lifted this state's visual-range hide this frame, so
+        /// the hidden-ghost path keeps its model loaded for a while once warp is back at 1x
+        /// (<see cref="GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded"/>).
+        /// </summary>
+        internal static void NoteWarpZoneExemption(GhostPlaybackState state)
+        {
+            if (state != null)
+                state.warpZoneExemptLastRealtime = ReadRealtimeSinceStartup();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadRealtimeSinceStartup()
+        {
+            Func<float> overrideClock = RealtimeSinceStartupOverrideForTesting;
+            return overrideClock != null ? overrideClock() : ReadUnityRealtimeSinceStartupCore();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static float ReadUnityRealtimeSinceStartupCore()
+        {
+            return Time.realtimeSinceStartup;
         }
 
         /// <summary>
@@ -1083,6 +1298,38 @@ namespace Parsek
             };
         }
 
+        /// <summary>
+        /// True when index <paramref name="i"/> is exempt from the warp mesh hide this frame because
+        /// a watch is on it or on a member of its mission loop unit
+        /// (<see cref="GhostPlaybackLogic.ClassifyWarpHideWatchExemption"/>); logs the exemption,
+        /// rate-limited per index.
+        /// </summary>
+        private bool ExemptWatchedGhostFromWarpHide(int i, FrameContext ctx)
+        {
+            int watched = ctx.protectedIndex;
+            GhostPlaybackLogic.WarpHideWatchExemption exemption = ClassifyWarpHideWatchExemptionFor(i, watched);
+            if (exemption == GhostPlaybackLogic.WarpHideWatchExemption.None)
+                // The recording the watch moves to at a chain seam or branch must be built at
+                // any warp, or the watch holds its ended ghost until the hide lifts.
+                return ExemptWatchSuccessorFromWarpHide(i, ctx);
+            ParsekLog.InfoRateLimited("Engine", "warp-hide-watched-exempt-" + i.ToString(CultureInfo.InvariantCulture),
+                GhostPlaybackLogic.FormatWarpHideWatchExemptionLine(i, watched, exemption, ctx.warpRate), 5.0);
+            return true;
+        }
+
+        /// <summary>The watch exemption from the warp mesh hide for index <paramref name="i"/>, unlogged.</summary>
+        private GhostPlaybackLogic.WarpHideWatchExemption ClassifyWarpHideWatchExemptionFor(int i, int watched)
+        {
+            if (watched < 0)
+                return GhostPlaybackLogic.WarpHideWatchExemption.None;
+            bool sameUnit = false;
+            if (i != watched
+                && currentLoopUnits.TryGetUnitForMember(watched, out GhostPlaybackLogic.LoopUnit unit)
+                && unit.MemberIndices != null)
+                sameUnit = System.Array.IndexOf(unit.MemberIndices, i) >= 0;
+            return GhostPlaybackLogic.ClassifyWarpHideWatchExemption(i, watched, sameUnit);
+        }
+
         private void ResetPerFramePlaybackCounters(bool suppressGhosts)
         {
             // Reset reshow dedup when entering warp suppression
@@ -1124,6 +1371,8 @@ namespace Parsek
             // cap applies within a single UpdatePlayback call.
             frameLazyReentryBuildCount = 0;
             frameLazyReentryBuildDeferred = 0;
+            // P9 Y6: the per-frame cap on ghost water splashes across every ghost.
+            frameGhostSplashCount = 0;
             // Bug #450: reset per-frame heaviest-spawn breakdown fields so the latch starts
             // empty each frame. No heaviest spawn yet -> HeaviestSpawnBuildType.None. The
             // lastSpawn*Ticks fields are NOT reset here because TryPopulateGhostVisuals
@@ -1142,6 +1391,7 @@ namespace Parsek
             frameHeaviestSpawnBuildType = HeaviestSpawnBuildType.None;
 
             // Diagnostics: start total frame timing
+            frameGcCollectionCountAtStart = GC.CollectionCount(0);
             updateStopwatch.Restart();
             // Reset spawn timer to zero — Start()/Stop() pairs inside SpawnGhost
             // accumulate across multiple spawns per frame (Start resumes, not resets)
@@ -1420,6 +1670,7 @@ namespace Parsek
             // Bug #450 B3: mirror the production reset so tests see a clean cap each call.
             frameLazyReentryBuildCount = 0;
             frameLazyReentryBuildDeferred = 0;
+            frameGhostSplashCount = 0;
             // Bug #460: mirror the production reset for the overlap-iteration counter so
             // tests that read FrameOverlapGhostIterationCountForTesting (or otherwise drive
             // multiple synthetic frames) see a clean counter each call.
@@ -1469,14 +1720,55 @@ namespace Parsek
                     ghostActive: state != null, hasPointData: false);
 
             int chainNextIndex = ResolveChainNextIndex != null ? ResolveChainNextIndex(index) : -1;
-            bool continuationHasActiveGhost = chainNextIndex >= 0 && HasActiveGhost(chainNextIndex);
             ApplyStalePastEndCleanupStep(index, traj, flags, currentUT, state,
-                chainNextIndex, continuationHasActiveGhost);
+                chainNextIndex, chainNextIndex >= 0 && HasDrawnGhost(chainNextIndex));
             FireDeferredFrameEvents(out _, out _);
             RunStalePastEndCleanupsAfterCompletionDelivery(currentUT);
         }
 
         internal bool IsCompletionFiredForTesting(int index) => completedEventFired.Contains(index);
+        internal void MarkCompletionFiredForTesting(int index) => completedEventFired.Add(index);
+
+        /// <summary>Has the slot's past-end completion fired (and not been re-armed by a rewind)?</summary>
+        internal bool HasPastEndCompletionFired(int index) => completedEventFired.Contains(index);
+
+        /// <summary>
+        /// Takes back a slot's past-end completion the policy has not acted on (a continuation
+        /// coast's takeover whose completion was queued in the frame the coast began), so the
+        /// next frame re-runs its past end. Returns true when there was one to take back.
+        /// </summary>
+        internal bool ReopenPastEndCompletion(int index)
+        {
+            return completedEventFired.Remove(index);
+        }
+
+        private bool IsCoastTakeoverSlot(int i, double currentUT)
+        {
+            return IsContinuationCoastTakeover != null && IsContinuationCoastTakeover(i, currentUT);
+        }
+
+        /// <summary>
+        /// The past end of a continuation coast's takeover: build (or keep) its ghost posed at
+        /// the recording's end, with no transient FX, and fire no completion this frame.
+        /// </summary>
+        private void HoldPastEndForCoastTakeover(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
+            FrameContext ctx, bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData,
+            bool hasOrbitData, ref GhostPlaybackState state, ref bool ghostActive)
+        {
+            FrameContext endCtx = ctx;
+            endCtx.currentUT = traj.EndUT;
+            RenderInRangeGhost(i, traj, f, endCtx, suppressVisualFx: true,
+                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                allowEarlyDestroyedDebrisCompletion: false,
+                ref state, ref ghostActive);
+            ParsekLog.VerboseRateLimited("Engine", "coast-takeover-past-end-" + i.ToString(CultureInfo.InvariantCulture),
+                "Continuation coast takeover past its end: #" + i.ToString(CultureInfo.InvariantCulture)
+                + " \"" + (traj.VesselName ?? "?") + "\" id=" + (f.recordingId ?? "(none)")
+                + " endUT=" + traj.EndUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " ut=" + ctx.currentUT.ToString("F1", CultureInfo.InvariantCulture)
+                + " ghostLoaded=" + HasLoadedGhostVisuals(state)
+                + " - ghost posed at its end, completion held for the coast's hand-over", 2.0);
+        }
         internal bool TryHandleParentAnchoredDebrisCoverageRetiredForTesting(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, double currentUT, float warpRate,

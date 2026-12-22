@@ -310,32 +310,50 @@ namespace Parsek.Tests
         // ================================================================
 
         [Fact]
-        public void RepairBlock_WithoutTheFloor_AllowsTheSecondPaidRepair_TheRw9Defect()
+        public void RepairAllowLine_WithoutTheFloor_SeesNoCoveringRepair_TheRw9Defect()
         {
             AddAll(Demolish(DemolishUT), Repair(RepairUT, 2000f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => WoundBackUT;
 
-            Assert.False(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(RndId, AnnexDestroyed()));
+            FacilityRepairBlock.LogRepairAllowedForBuildings(RndId, AnnexDestroyed());
             Assert.Empty(dialogs);
             Assert.Contains(logLines, l => l.Contains("Allowing facility repair: '" + RndId + "'")
                 && l.Contains("no committed future repair covers the destruction"));
         }
 
+        // Since the owner rulings of 2026-12-06 no covering repair refuses a repair now, paid
+        // or free (a repair now is charged now, the committed one finds the annex intact);
+        // the floor still makes the committed repair COVER the destruction, which the Info
+        // allow line names, and which still holds the Upgrade and the Rebuild.
         [Fact]
-        public void RepairBlock_WithTheFloor_RefusesTheSecondRepair_TheCommittedOneCoversIt()
+        public void RepairAllowLine_WithTheFloor_TheCommittedOneCoversIt_PaidOrFree()
         {
             AddAll(Demolish(DemolishUT), Repair(RepairUT, 2000f));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => WoundBackUT;
             LedgerHeldWindow.SetAtRewind(WoundBackUT, SaveUT, double.NaN);
 
-            Assert.True(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(RndId, AnnexDestroyed()));
-            Assert.Single(dialogs);
-            Assert.Contains(logLines, l => l.Contains("Blocking facility repair: '" + RndId + "'")
-                && l.Contains("already repaired by a committed future row"));
+            FacilityRepairBlock.LogRepairAllowedForBuildings(RndId, AnnexDestroyed());
+            Assert.Empty(dialogs);
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
+                && l.Contains("Allowing facility repair: '" + RndId + "'")
+                && l.Contains("1 committed future repair(s) left to the intact rule")
+                && l.Contains("laterRowFree=false"));
 
-            // Mirror: past the committed repair the block lifts (a new destruction is the player's).
+            Ledger.ResetForTesting();
+            CommittedFutureIndexCache.ResetForTesting();
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => WoundBackUT;
+            AddAll(Demolish(DemolishUT), Repair(RepairUT, 0f));
+            logLines.Clear();
+            FacilityRepairBlock.LogRepairAllowedForBuildings(RndId, AnnexDestroyed());
+            Assert.Empty(dialogs);
+            Assert.Contains(logLines, l => l.Contains("[INFO][FacilityRepairPatch]")
+                && l.Contains("Allowing facility repair: '" + RndId + "'") && l.Contains("laterRowFree=true"));
+
+            // Mirror: past the committed repair nothing covers it (a new destruction is the player's).
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 185950.0;
-            Assert.False(FacilityRepairBlock.TryBlockFacilityRepairForBuildings(RndId, AnnexDestroyed()));
+            logLines.Clear();
+            FacilityRepairBlock.LogRepairAllowedForBuildings(RndId, AnnexDestroyed());
+            Assert.Contains(logLines, l => l.Contains("no committed future repair covers the destruction"));
         }
 
         [Fact]
@@ -634,39 +652,42 @@ namespace Parsek.Tests
                 IncomeReason = "Other"
             };
             // A quicksave written after the income holds it; one written before does not.
-            Assert.False(LiveOnlyIncome.ShouldDrop(row, 185795.0));
-            Assert.True(LiveOnlyIncome.ShouldDrop(row, 185788.0));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(row, LoadKind.StockRevert, 185795.0, null));
+            Assert.True(LiveOnlyIncome.ShouldDropOnLoad(row, LoadKind.StockRevert, 185788.0, null));
         }
-        private static GameAction CheatIncome(double ut, float funds) =>
+        // Mission income: a plain rewind keeps it on both sides of the save's UT (owner ruling
+        // 2026-12-11, "keep it, count it once"); the walk at the wound-back clock still credits
+        // the lead window's income, which the rewind save's world holds.
+        private static GameAction MissionIncome(double ut, float funds) =>
             new GameAction
             {
                 UT = ut,
                 Type = GameActionType.FundsEarning,
                 FundsAwarded = funds,
                 FundsSource = FundsEarningSource.Other,
-                IncomeReason = "Cheating"
+                IncomeReason = "Mission"
             };
 
         [Fact]
-        public void PlainRewind_KeepsLiveOnlyIncomeEarnedInTheLeadWindow_DropsOnlyIncomeAfterTheSave()
+        public void PlainRewind_KeepsLiveOnlyIncomeEarnedInTheLeadWindow_AndAfterTheSave()
         {
-            var window = CheatIncome(SaveUT - 5.0, 1000f);
-            var after = CheatIncome(SaveUT + 30.0, 500f);
+            var window = MissionIncome(SaveUT - 5.0, 1000f);
+            var after = MissionIncome(SaveUT + 30.0, 500f);
             AddAll(FundsSeed(10000f), window, after);
 
-            // The defect: the wound-back clock as the drop UT forgets the window's income.
-            Assert.True(LiveOnlyIncome.ShouldDrop(window,
-                ParsekScenario.ResolvePlainRewindBreakUT(WoundBackUT, SaveUT)));
+            Assert.False(LiveOnlyIncome.ShouldDropOnLoad(window, LoadKind.PlainRewind,
+                ParsekScenario.ResolvePlainRewindBreakUT(WoundBackUT, SaveUT), null));
 
             double worldUT = ParsekScenario.ResolvePlainRewindWorldUT(WoundBackUT, SaveUT, double.NaN);
             Assert.Equal(SaveUT, worldUT);
-            Assert.Equal(1, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, worldUT));
+            Assert.Equal(0, LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, worldUT));
             Assert.Contains(window, Ledger.Actions);
-            Assert.DoesNotContain(after, Ledger.Actions);
+            Assert.Contains(after, Ledger.Actions);
 
             LedgerHeldWindow.SetAtRewind(WoundBackUT, SaveUT, double.NaN);
             LedgerOrchestrator.RecalculateAndPatch(WoundBackUT, suppressSuspiciousDrawdownWarnings: true);
-            // The rewind save's world holds the cheat: the pool is not written 1000 low.
+            // The rewind save's world holds the window's income: the pool is not written 1000
+            // low, and the kept income after the save waits for its own UT.
             Assert.Equal(11000.0, LedgerOrchestrator.Funds.GetRunningBalance(), 1);
         }
 
@@ -694,7 +715,7 @@ namespace Parsek.Tests
         [Fact]
         public void InSessionLoadIntoAWindowSave_AndTheReFlyBundleDrop_ReadTheCarriedFloor()
         {
-            var window = CheatIncome(SaveUT - 5.0, 1000f);
+            var window = MissionIncome(SaveUT - 5.0, 1000f);
             AddAll(FundsSeed(10000f), window);
             // A save written inside the window, loaded: the prologue installs its floor.
             LedgerHeldWindow.InstallAfterLoad(SaveUT - 8.0, SaveUT, "test load");

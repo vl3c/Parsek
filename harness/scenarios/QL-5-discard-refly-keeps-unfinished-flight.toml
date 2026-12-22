@@ -196,7 +196,13 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]",
              "Reaped rp=rp_b9_root",
              "Purged rp=rp_b9_root",
              "Deleted rewind quicksave rp=rp_b9_root",
-             "Discard Re-fly vessel hold skipped"]
+             "Discard Re-fly vessel hold skipped",
+             # rp_b9_root is injected as a PLAIN <rpId>.sfs (the rewind-b9 preset): this lane is
+             # the Discard Re-fly of a point written before compressed points
+             # (design-recorder-format-step.md 8.6, 10.4), so nothing is expanded. IR-3 carries
+             # the Discard Re-fly of a compressed point.
+             "Rewind point expanded: ",
+             "Rewind point damaged: "]
 
 [expectations.rewind]
 gating        = false

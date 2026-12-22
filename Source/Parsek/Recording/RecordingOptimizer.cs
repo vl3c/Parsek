@@ -23,7 +23,8 @@ namespace Parsek
         /// if a branch point separates them,
         /// or if either has ghosting-trigger part events (snapshot would be wrong).
         /// </summary>
-        internal static bool CanAutoMerge(Recording a, Recording b)
+        internal static bool CanAutoMerge(Recording a, Recording b,
+            IReadOnlyDictionary<string, string> heldByLiveReFlyMerge = null)
         {
             // NOTE: Two defenses prevent HEAD+TIP from being re-merged after Re-Fly's
             // SplitOriginAtRewindUT splits them:
@@ -81,6 +82,15 @@ namespace Parsek
                 }
             }
 
+            // A merge in flight (journal) or a live Re-Fly session (marker) has not
+            // written the supersede rows above yet when the cold OnLoad's pass runs ahead of
+            // the journal finisher (a crash between the split save and Durable Save #1), so
+            // the HEAD + TIP the split produced would be glued back. Refuse any pair naming
+            // a recording the session owns: TIP is the marker's SupersedeTargetId, so this
+            // also covers HEAD + TIP. The caller hands the ids in.
+            if (PairIsHeldByLiveReFlyMerge(a, b, heldByLiveReFlyMerge))
+                return false;
+
             // Must be in the same chain, consecutive, primary branch
             if (string.IsNullOrEmpty(a.ChainId) || a.ChainId != b.ChainId) return false;
             if (a.ChainIndex < 0 || b.ChainIndex < 0) return false;
@@ -90,6 +100,16 @@ namespace Parsek
             // No branch point between them
             if (!string.IsNullOrEmpty(a.ChildBranchPointId)) return false;
 
+            // A destroyed recording is sealed at its terminal UT: nothing can be absorbed
+            // into it (MergeInto refuses), so it is never a merge target.
+            if (a.VesselDestroyed)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
+                    "- the target is destroyed (sealed at its terminal)");
+                return false;
+            }
+
             bool samePhase = a.SegmentPhase == b.SegmentPhase;
             if (samePhase)
             {
@@ -97,6 +117,23 @@ namespace Parsek
             }
             else if (!CanMergeContinuousEvaAtmoSurfaceBoundary(a, b))
             {
+                return false;
+            }
+
+            // Owner ruling Q5: rows cut under different rules never merge (a merge would mix a
+            // row the old rules froze with one the new rules made), and two rows with
+            // different profile roles were cut apart on purpose: the split pass runs after
+            // this one on every pass and would only cut them again.
+            if (SplitRulesKeepApart(a, b))
+                return false;
+
+            // Version 4 (design 3.9): an organized row, a join at a commit end, or one at a
+            // UT of the pass's cut set; the version-2 join view above still applies.
+            string v4Refusal = SplitRuleV4.MergeRefusal(a, b, SplitRuleV4.PassCutSet(a));
+            if (v4Refusal != null)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' - split rules v4 {v4Refusal}");
                 return false;
             }
 
@@ -117,13 +154,22 @@ namespace Parsek
             if (a.LoopIntervalSeconds != LoopTiming.UntouchedLoopIntervalSentinel
                 || b.LoopIntervalSeconds != LoopTiming.UntouchedLoopIntervalSentinel) return false;
             if (a.LoopAnchorVesselId != 0 || b.LoopAnchorVesselId != 0) return false;
+            // A setting the player undid keeps its refusal on a row of split rules 1 to 3
+            // (RecordingOptimizer.SettingsHold.cs, todo COMMITTED-ROW-IMMUTABILITY-GAPS gap 5).
+            if (HoldsSettings(a, SettingsHoldKind.Merge) || HoldsSettings(b, SettingsHoldKind.Merge))
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
+                    "- a settings hold keeps the rows apart (a player setting refused this merge before)");
+                return false;
+            }
 
             // M2 (plan D13, narrowed by round-2 correction 3): refuse ONLY when
             // either side carries harvest WINDOWS - they are the bridge
             // witnesses for the boundary-bridging rule (plan D5) and a merge
             // would destroy the leg-boundary operands. Blocking on ANY run
             // manifest instead would disable the merge pass for every post-M2
-            // recording (RunOptimizationPass runs on every save load) - a
+            // recording (RunOptimizationPass runs on every cold load and commit) - a
             // silent global regression. Window-less run manifests COMPOSE in
             // MergeInto on matching pid scope and void on mismatch.
             int harvestWindowsA = a.RouteHarvestWindows?.Count ?? 0;
@@ -150,8 +196,51 @@ namespace Parsek
 
             // Different recording groups = user organized them differently
             if (!GroupsEqual(a.RecordingGroups, b.RecordingGroups)) return false;
+            // A row whose hand-made folder a load folded away stays apart: its folders used to
+            // refuse this merge (ManualFolderFoldBack, Recording.FolderMergeHold).
+            if (a.FolderMergeHold || b.FolderMergeHold) return false;
 
             return true;
+        }
+
+        /// <summary>
+        /// True when <paramref name="heldByLiveReFlyMerge"/> (recording id -> why, built by
+        /// the caller that runs the pass from the live Re-Fly marker and merge journal,
+        /// <see cref="CommittedListOptimizer.CollectLiveReFlyMergeHeldIds"/>) names either
+        /// recording. Takes the ids rather than reading the session itself: this model-layer
+        /// type must not name Rewind types.
+        /// </summary>
+        private static bool PairIsHeldByLiveReFlyMerge(
+            Recording a, Recording b, IReadOnlyDictionary<string, string> heldByLiveReFlyMerge)
+        {
+            if (heldByLiveReFlyMerge == null || heldByLiveReFlyMerge.Count == 0) return false;
+            string namedBy;
+            if (!TryGetHeldReason(a, heldByLiveReFlyMerge, out namedBy)
+                && !TryGetHeldReason(b, heldByLiveReFlyMerge, out namedBy))
+                return false;
+            ParsekLog.Verbose("Optimizer",
+                $"CanAutoMerge: rejecting merge of '{a.RecordingId}' + '{b.RecordingId}' " +
+                $"- {namedBy} (Re-Fly merge not finished)");
+            return true;
+        }
+
+        /// <summary>
+        /// True when a supersede row names <paramref name="rec"/>: the optimizer never splits,
+        /// merges or trims such a recording (it is not played, and the row names its id).
+        /// </summary>
+        internal static bool IsSupersededForOptimizer(
+            Recording rec, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            return supersedes != null && supersedes.Count > 0
+                && EffectiveState.IsSupersededByRelation(rec, supersedes);
+        }
+
+        private static bool TryGetHeldReason(
+            Recording rec, IReadOnlyDictionary<string, string> held, out string reason)
+        {
+            reason = null;
+            return rec != null && !string.IsNullOrEmpty(rec.RecordingId)
+                && held.TryGetValue(rec.RecordingId, out reason);
         }
 
         /// <summary>
@@ -253,7 +342,8 @@ namespace Parsek
         /// Scans committed recordings for consecutive chain segments that can be merged.
         /// Returns pairs of indices (a, b) where b can be merged into a.
         /// </summary>
-        internal static List<(int, int)> FindMergeCandidates(IReadOnlyList<Recording> committed)
+        internal static List<(int, int)> FindMergeCandidates(IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<string, string> heldByLiveReFlyMerge = null)
         {
             var candidates = new List<(int, int)>();
             if (committed == null || committed.Count < 2) return candidates;
@@ -284,7 +374,7 @@ namespace Parsek
                 {
                     int idxA = members[m].commitIdx;
                     int idxB = members[m + 1].commitIdx;
-                    if (CanAutoMerge(committed[idxA], committed[idxB]))
+                    if (CanAutoMerge(committed[idxA], committed[idxB], heldByLiveReFlyMerge))
                         candidates.Add((idxA, idxB));
                 }
             }
@@ -382,7 +472,27 @@ namespace Parsek
             SuppressedSurfaceGrazeBackward,
             SuppressedBoundarySeam,
             SuppressedExoCoastBodyChange,
-            SuppressedLaunchSiteLeadingRun
+            SuppressedLaunchSiteLeadingRun,
+            // Version-2 rules (RecordingOptimizer.SplitRules.cs).
+            FinalDescentEntry,
+            BrakingPassEntry,
+            SuppressedInsidePass,
+            SuppressedBrakingPassExit,
+            SuppressedLaterBrakingPass,
+            SuppressedOwnPassEntry,
+            SuppressedBriefTouchdown,
+            // Version-3 rules (RecordingOptimizer.BurnCuts.cs).
+            OrbitInsertionBurnEnd,
+            CaptureBurnEnd,
+            CaptureToAtmosphereBurnEnd,
+            InjectionBurnEnd,
+            DepartureBurnStart,
+            DeorbitBurnStart,
+            DirectDescentBurnStart,
+            SuppressedBurnShortRow,
+            SuppressedInterplanetaryTransfer,
+            // Version-4 rules (SplitRuleV4.Pass.cs): a boundary in the pass's cut set.
+            ManeuverCut
         }
 
         /// <summary>
@@ -414,6 +524,10 @@ namespace Parsek
         internal static bool IsSplittableEnvOrBodyBoundary(
             Recording rec, int s, out SplitBoundaryReason reason)
         {
+            // Owner ruling Q5: a recording is judged by the rules it was committed under.
+            if (UsesCurrentSplitRules(rec))
+                return IsSplittableBoundaryV2(rec, s, null, out reason);
+
             var prev = rec.TrackSections[s - 1];
             var next = rec.TrackSections[s];
 
@@ -733,6 +847,78 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Owner ruling Q18: an optimizer split never lands inside a time jump or a teleport.
+        /// When section <paramref name="s"/>'s start lies strictly inside one of
+        /// <paramref name="windows"/>, the split moves to the section boundary at the nearest
+        /// edge outside it (the window's start on a tie, then the other edge); with no such
+        /// boundary (or only one beside a seam, or one the split guard refuses) the split is
+        /// refused. Returns false on refusal; <paramref name="placed"/> is the section index
+        /// to split at otherwise. Logs every move and refusal.
+        /// </summary>
+        private static int PlaceSplitOutsideDiscontinuity(
+            Recording rec, int s, ref List<DiscontinuityWindow> windows)
+        {
+            if (windows == null)
+                windows = RecordingDiscontinuities.Collect(new[] { (rec.SegmentEvents, rec.TrackSections) });
+            int placed;
+            return TryPlaceSplitOutsideDiscontinuity(rec, s, windows, out placed) ? placed : -1;
+        }
+
+        internal static bool TryPlaceSplitOutsideDiscontinuity(
+            Recording rec, int s, IReadOnlyList<DiscontinuityWindow> windows, out int placed)
+        {
+            placed = s;
+            if (rec == null || rec.TrackSections == null || s < 1 || s >= rec.TrackSections.Count)
+                return true;
+            double boundaryUT = rec.TrackSections[s].startUT;
+            string movedOutOf;
+            double nearest = RecordingDiscontinuities.MoveCutOutside(
+                windows, boundaryUT, earlierEdgeOnly: false, out movedOutOf);
+            if (movedOutOf == null)
+                return true;
+
+            var ic = CultureInfo.InvariantCulture;
+            double other = double.NaN;
+            for (int w = 0; w < windows.Count; w++)
+            {
+                if (!windows[w].StrictlyContains(boundaryUT)) continue;
+                other = nearest == windows[w].StartUT ? windows[w].EndUT : windows[w].StartUT;
+                break;
+            }
+            int k = FindUsableSplitSectionAt(rec, nearest);
+            if (k < 0 && !double.IsNaN(other)
+                && RecordingDiscontinuities.MoveCutOutside(windows, other, false, out _) == other)
+                k = FindUsableSplitSectionAt(rec, other);
+            if (k < 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"Split refused: rec={rec.RecordingId} sec={s} " +
+                    $"splitUT={boundaryUT.ToString("F2", ic)} lies inside {movedOutOf} and no " +
+                    "section boundary sits at its edges");
+                return false;
+            }
+            placed = k;
+            ParsekLog.Verbose("Optimizer",
+                $"Split moved out of {movedOutOf}: rec={rec.RecordingId} sec={s}->{k} " +
+                $"splitUT={boundaryUT.ToString("F2", ic)}->" +
+                $"{rec.TrackSections[k].startUT.ToString("F2", ic)}");
+            return true;
+        }
+
+        private static int FindUsableSplitSectionAt(Recording rec, double ut)
+        {
+            const double edgeEpsilon = 1e-3;
+            for (int k = 1; k < rec.TrackSections.Count; k++)
+            {
+                if (Math.Abs(rec.TrackSections[k].startUT - ut) > edgeEpsilon) continue;
+                if (rec.TrackSections[k].isBoundarySeam || rec.TrackSections[k - 1].isBoundarySeam)
+                    return -1;
+                return CanAutoSplitIgnoringGhostTriggers(rec, k) ? k : -1;
+            }
+            return -1;
+        }
+
+        /// <summary>
         /// Same as FindSplitCandidates but uses CanAutoSplitIgnoringGhostTriggers and applies
         /// the §3 / §3.1 boundary predicate (seam short-circuit, body hard split,
         /// Surface default split with surface-graze suppression, ExoPropulsive short-circuit,
@@ -761,8 +947,13 @@ namespace Parsek
         /// keeps the returned `(recordingIndex, sectionIndex)` pairs valid: `SplitAtSection`
         /// reads `original.TrackSections[sectionIndex].startUT` off the SAME live list before
         /// running its own Ensure, so analysis and split must see one section list.
+        ///
+        /// <paramref name="reasons"/> (parallel to the result; may be null) receives why each
+        /// candidate's boundary splits. A candidate the discontinuity rule moved keeps the reason
+        /// of the boundary it was moved from, which is what the split pass names the new row by.
         /// </remarks>
-        internal static List<(int, int)> FindSplitCandidatesForOptimizer(IReadOnlyList<Recording> committed)
+        internal static List<(int, int)> FindSplitCandidatesForOptimizer(
+            IReadOnlyList<Recording> committed, List<SplitBoundaryReason> reasons = null)
         {
             var candidates = new List<(int, int)>();
             if (committed == null) return candidates;
@@ -773,6 +964,11 @@ namespace Parsek
             int normalizedRecordings = 0;
             int normalizedOrdinalShifts = 0;
             int skippedSuperseded = 0;
+            int skippedLoopRange = 0;
+            int skippedSettingsHold = 0;
+            int skippedNewerRules = 0;
+            int skippedNotCommitted = 0;
+            int skippedOrganized = 0;
 
             // A superseded recording is never split (mirror of CanAutoMerge's supersede
             // guard). The supersede relation names it by RecordingId, so a fresh-id second
@@ -783,10 +979,24 @@ namespace Parsek
             var scenario = ParsekScenario.Instance;
             IReadOnlyList<RecordingSupersedeRelation> supersedes =
                 !object.ReferenceEquals(null, scenario) ? scenario.RecordingSupersedes : null;
+            Dictionary<string, List<Recording>> burnChains = null;
 
             for (int i = 0; i < committed.Count; i++)
             {
                 var rec = committed[i];
+                // Cut by a newer build under rules this one does not know: held verbatim, not
+                // even normalized (IsSplitRuleVersionNewerThanBuild).
+                if (IsSplitRuleVersionNewerThanBuild(rec))
+                {
+                    skippedNewerRules++;
+                    continue;
+                }
+                // An organized version-4 row is never touched again (design 1.6).
+                if (SplitRuleV4.IsOrganizedRow(rec))
+                {
+                    skippedOrganized++;
+                    continue;
+                }
                 var ensureStats = RecordingStore.EnsureCheckpointSectionsForTopLevelOrbitSegments(
                     rec,
                     markDirty: true,
@@ -804,105 +1014,98 @@ namespace Parsek
                     skippedSuperseded++;
                     continue;
                 }
+                if (HasPlayerLoopRange(rec))
+                {
+                    skippedLoopRange++;
+                    continue;
+                }
+                if (HoldsSettings(rec, SettingsHoldKind.Split))
+                {
+                    skippedSettingsHold++;
+                    continue;
+                }
+                // A NotCommitted recording is a live Re-Fly attempt, not a committed row (mirror
+                // of MergeInto's NotCommitted refusal). The session marker and the supersede
+                // commit name it by RecordingId and read its terminal state, and a split moves
+                // the terminal onto a fresh-id second half nothing names. It is cut on a later
+                // pass, once the merge has committed it.
+                if (rec.MergeState == MergeState.NotCommitted)
+                {
+                    skippedNotCommitted++;
+                    continue;
+                }
 
-                // Per-recording aggregate counters (CLAUDE.md "Batch counting convention" —
+                // Per-recording aggregate counters (CLAUDE.md "Batch counting convention" -
                 // an eccentric grazing recording can present hundreds of suppressed boundaries,
                 // exactly the spam this gate is meant to avoid).
-                int evaluatedBoundaries = 0;
-                int suppressedGrazeForward = 0;
-                int suppressedGrazeBackward = 0;
-                int suppressedSurfaceGrazeForward = 0;
-                int suppressedSurfaceGrazeBackward = 0;
-                int suppressedBoundarySeam = 0;
-                int suppressedExoCoastBodyChange = 0;
-                int splittableButRejected = 0;
-                int suppressedLaunchSiteLeadingRun = 0;
+                var tally = new SplitScanTally();
+                List<DiscontinuityWindow> discontinuities = null;
+                bool currentRules = UsesCurrentSplitRules(rec);
+                PassMap passMap = currentRules ? BuildPassMap(rec) : null;
+                AttachBurnMapForScan(committed, rec, passMap, ref burnChains);
 
                 for (int s = 1; s < rec.TrackSections.Count; s++)
                 {
                     SplitBoundaryReason reason;
-                    bool isSplittable = IsSplittableEnvOrBodyBoundary(rec, s, out reason);
+                    bool isSplittable = currentRules
+                        ? IsSplittableBoundaryV2(rec, s, passMap, out reason)
+                        : IsSplittableEnvOrBodyBoundary(rec, s, out reason);
+                    // Version 4 (design 3.9): only where version 2 found no boundary, never an OR.
+                    if (!isSplittable && reason == SplitBoundaryReason.NotABoundary
+                        && SplitRuleV4.IsPassCut(rec, s, out _))
+                    {
+                        isSplittable = true;
+                        reason = SplitBoundaryReason.ManeuverCut;
+                    }
 
                     if (isSplittable)
                     {
                         if (CanAutoSplitIgnoringGhostTriggers(rec, s))
                         {
-                            // Per-candidate accept log — bounded by the `break` after one
-                            // split per recording per pass × the maxSplitsPerPass cap from
-                            // RunOptimizationSplitPass.
+                            int placed = PlaceSplitOutsideDiscontinuity(rec, s, ref discontinuities);
+                            if (reason == SplitBoundaryReason.ManeuverCut
+                                && !SplitRuleV4.PlacePassCut(rec, s, placed))
+                            {
+                                tally.Evaluated++;
+                                tally.Discontinuity++;
+                                continue;
+                            }
+                            if (placed < 0)
+                            {
+                                tally.Evaluated++;
+                                tally.Discontinuity++;
+                                continue;
+                            }
+                            // Per-candidate accept log, bounded by the `break` after one split
+                            // per recording per scan.
                             ParsekLog.Verbose("Optimizer",
-                                $"Split candidate ({reason}): rec={rec.RecordingId} sec={s} " +
-                                $"splitUT={rec.TrackSections[s].startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
-                                $"prev={rec.TrackSections[s - 1].environment} next={rec.TrackSections[s].environment}");
-                            candidates.Add((i, s));
+                                $"Split candidate ({reason}): rec={rec.RecordingId} sec={placed} " +
+                                $"splitUT={rec.TrackSections[placed].startUT.ToString("F2", CultureInfo.InvariantCulture)} " +
+                                $"prev={rec.TrackSections[placed - 1].environment} next={rec.TrackSections[placed].environment}");
+                            candidates.Add((i, placed));
+                            if (reasons != null) reasons.Add(reason);
                             break; // One split per recording per pass (re-scan after split).
                         }
                         // Splittable boundary that CanAutoSplit rejects (e.g. too-short halves,
-                        // EVA atmo↔surface continuous gate). Counted as evaluated and as
+                        // EVA atmo/surface continuous gate). Counted as evaluated and as
                         // "splittable-but-rejected" so the summary log surfaces a recording
                         // where every boundary is rejected for the same downstream reason.
-                        evaluatedBoundaries++;
-                        splittableButRejected++;
+                        if (reason == SplitBoundaryReason.ManeuverCut)
+                            SplitRuleV4.DropPassCut(rec, s, "halves");
+                        tally.Evaluated++;
+                        tally.SplittableButRejected++;
                         continue;
                     }
 
-                    // NotABoundary → env unchanged + body unchanged. Not a decision to count
-                    // or log; just keep scanning later boundaries.
+                    // NotABoundary: env unchanged + body unchanged. Not a decision to count.
                     if (reason == SplitBoundaryReason.NotABoundary) continue;
 
                     // Suppression cases (env or body changed but the predicate said no).
-                    evaluatedBoundaries++;
-                    switch (reason)
-                    {
-                        case SplitBoundaryReason.SuppressedGrazeForward:
-                            suppressedGrazeForward++;
-                            break;
-                        case SplitBoundaryReason.SuppressedGrazeBackward:
-                            suppressedGrazeBackward++;
-                            break;
-                        case SplitBoundaryReason.SuppressedSurfaceGrazeForward:
-                            suppressedSurfaceGrazeForward++;
-                            break;
-                        case SplitBoundaryReason.SuppressedSurfaceGrazeBackward:
-                            suppressedSurfaceGrazeBackward++;
-                            break;
-                        case SplitBoundaryReason.SuppressedBoundarySeam:
-                            suppressedBoundarySeam++;
-                            break;
-                        case SplitBoundaryReason.SuppressedExoCoastBodyChange:
-                            suppressedExoCoastBodyChange++;
-                            break;
-                        case SplitBoundaryReason.SuppressedLaunchSiteLeadingRun:
-                            suppressedLaunchSiteLeadingRun++;
-                            break;
-                    }
+                    tally.Evaluated++;
+                    tally.CountSuppressed(reason);
                 }
 
-                // Aggregate per-recording summary line. Covers both predicate-suppressed
-                // boundaries (graze patterns, coasting cross-body Exo transitions, seam short-circuits)
-                // AND splittable boundaries
-                // that CanAutoSplit later rejected. The line title is "Split summary" because
-                // "splittableButRejected" is downstream-rejected by CanAutoSplit, not
-                // suppressed by the §3 predicate — calling the whole line "Split suppressed"
-                // would imply the predicate caused all of it. launchSiteRunKept is appended
-                // LAST so every committed token over the earlier fields stays a substring.
-                if (suppressedGrazeForward > 0 || suppressedGrazeBackward > 0
-                    || suppressedSurfaceGrazeForward > 0 || suppressedSurfaceGrazeBackward > 0
-                    || suppressedBoundarySeam > 0 || suppressedExoCoastBodyChange > 0
-                    || splittableButRejected > 0 || suppressedLaunchSiteLeadingRun > 0)
-                {
-                    ParsekLog.Verbose("Optimizer",
-                        $"Split summary: rec={rec.RecordingId} " +
-                        $"evaluated={evaluatedBoundaries} " +
-                        $"grazeForward={suppressedGrazeForward} " +
-                        $"grazeBackward={suppressedGrazeBackward} " +
-                        $"surfaceGrazeForward={suppressedSurfaceGrazeForward} " +
-                        $"surfaceGrazeBackward={suppressedSurfaceGrazeBackward} " +
-                        $"seamSkipped={suppressedBoundarySeam} " +
-                        $"exoCoastBodyChangeKept={suppressedExoCoastBodyChange} " +
-                        $"splittableButRejected={splittableButRejected} " +
-                        $"launchSiteRunKept={suppressedLaunchSiteLeadingRun}");
-                }
+                tally.LogSummary(rec.RecordingId, currentRules, passMap?.Burns);
             }
 
             if (normalizedRecordings > 0)
@@ -923,7 +1126,127 @@ namespace Parsek
                     "superseded recording(s) (a split half would escape the supersede relation)");
             }
 
+            if (skippedNotCommitted > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: kept {skippedNotCommitted.ToString(CultureInfo.InvariantCulture)} " +
+                    "NotCommitted recording(s) whole: a live Re-Fly attempt is cut only after its merge commits it");
+            }
+
+            if (skippedLoopRange > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: kept {skippedLoopRange.ToString(CultureInfo.InvariantCulture)} " +
+                    "recording(s) whole: the player set a loop range on them");
+            }
+
+            if (skippedSettingsHold > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: kept {skippedSettingsHold.ToString(CultureInfo.InvariantCulture)} " +
+                    "recording(s) whole: a settings hold (a loop range the player set before) keeps them as they are");
+            }
+
+            if (skippedOrganized > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: kept {skippedOrganized.ToString(CultureInfo.InvariantCulture)} " +
+                    "organized version-4 recording(s) as they are");
+            }
+
+            if (skippedNewerRules > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"FindSplitCandidatesForOptimizer: held {skippedNewerRules.ToString(CultureInfo.InvariantCulture)} " +
+                    $"recording(s) whole: split rules newer than this build " +
+                    $"(v{SplitRuleVersionCurrent.ToString(CultureInfo.InvariantCulture)}), kept verbatim");
+            }
+
             return candidates;
+        }
+
+        /// <summary>
+        /// Per-recording counters of the optimizer's split scan and its one summary line. The
+        /// line covers both predicate-suppressed boundaries (graze patterns, coasting
+        /// cross-body Exo transitions, seam short-circuits) AND splittable boundaries
+        /// CanAutoSplit later rejected, hence "Split summary". Every later token is appended
+        /// LAST so each committed token over the earlier fields stays a substring; the
+        /// version-2 tokens appear only on a version-2 row.
+        /// </summary>
+        private sealed class SplitScanTally
+        {
+            internal int Evaluated;
+            internal int GrazeForward;
+            internal int GrazeBackward;
+            internal int SurfaceGrazeForward;
+            internal int SurfaceGrazeBackward;
+            internal int BoundarySeam;
+            internal int ExoCoastBodyChange;
+            internal int SplittableButRejected;
+            internal int LaunchSiteLeadingRun;
+            internal int Discontinuity;
+            internal int Pass;
+            internal int BriefTouchdown;
+            internal int BurnShortRow;
+            internal int TransferWhole;
+
+            internal void CountSuppressed(SplitBoundaryReason reason)
+            {
+                switch (reason)
+                {
+                    case SplitBoundaryReason.SuppressedGrazeForward: GrazeForward++; break;
+                    case SplitBoundaryReason.SuppressedGrazeBackward: GrazeBackward++; break;
+                    case SplitBoundaryReason.SuppressedSurfaceGrazeForward: SurfaceGrazeForward++; break;
+                    case SplitBoundaryReason.SuppressedSurfaceGrazeBackward: SurfaceGrazeBackward++; break;
+                    case SplitBoundaryReason.SuppressedBoundarySeam: BoundarySeam++; break;
+                    case SplitBoundaryReason.SuppressedExoCoastBodyChange: ExoCoastBodyChange++; break;
+                    case SplitBoundaryReason.SuppressedLaunchSiteLeadingRun: LaunchSiteLeadingRun++; break;
+                    case SplitBoundaryReason.SuppressedInsidePass:
+                    case SplitBoundaryReason.SuppressedBrakingPassExit:
+                    case SplitBoundaryReason.SuppressedLaterBrakingPass:
+                    case SplitBoundaryReason.SuppressedOwnPassEntry:
+                        Pass++;
+                        break;
+                    case SplitBoundaryReason.SuppressedBriefTouchdown: BriefTouchdown++; break;
+                    case SplitBoundaryReason.SuppressedBurnShortRow: BurnShortRow++; break;
+                    case SplitBoundaryReason.SuppressedInterplanetaryTransfer: TransferWhole++; break;
+                }
+            }
+
+            private bool AnyKept()
+            {
+                return GrazeForward > 0 || GrazeBackward > 0
+                    || SurfaceGrazeForward > 0 || SurfaceGrazeBackward > 0
+                    || BoundarySeam > 0 || ExoCoastBodyChange > 0
+                    || SplittableButRejected > 0 || LaunchSiteLeadingRun > 0
+                    || Discontinuity > 0 || Pass > 0 || BriefTouchdown > 0
+                    || BurnShortRow > 0 || TransferWhole > 0;
+            }
+
+            internal void LogSummary(string recordingId, bool currentRules, BurnMap burns)
+            {
+                if (!AnyKept() && (burns == null || burns.Burns.Count == 0)) return;
+                string currentRuleTokens = currentRules
+                    ? $" passKept={Pass} touchdownKept={BriefTouchdown} rules=v{(burns != null ? 3 : 2)}"
+                    : "";
+                if (burns != null)
+                    currentRuleTokens +=
+                        $" burns={burns.Burns.Count} burnsUnjudged={burns.Unjudged} " +
+                        $"burnKindKept={burns.KindKept} burnShortRowKept={BurnShortRow} " +
+                        $"transferWholeKept={TransferWhole}";
+                ParsekLog.Verbose("Optimizer",
+                    $"Split summary: rec={recordingId} " +
+                    $"evaluated={Evaluated} " +
+                    $"grazeForward={GrazeForward} " +
+                    $"grazeBackward={GrazeBackward} " +
+                    $"surfaceGrazeForward={SurfaceGrazeForward} " +
+                    $"surfaceGrazeBackward={SurfaceGrazeBackward} " +
+                    $"seamSkipped={BoundarySeam} " +
+                    $"exoCoastBodyChangeKept={ExoCoastBodyChange} " +
+                    $"splittableButRejected={SplittableButRejected} " +
+                    $"launchSiteRunKept={LaunchSiteLeadingRun} " +
+                    $"discontinuityKept={Discontinuity}" + currentRuleTokens);
+            }
         }
 
         /// <summary>
@@ -1008,8 +1331,11 @@ namespace Parsek
                 }
                 if (holders == 0)
                     continue;
+                // A version-4 old tip a later flight extended keeps its terminal fields as commit
+                // evidence (design-split-rule-v4.md 5.4); it reads as a chain middle here, so its
+                // stamp moves to the new tip at the link.
                 if (holders > 1
-                    || holder.TerminalStateValue.HasValue
+                    || (holder.TerminalStateValue.HasValue && !SplitRuleV4.IsLinkedOldTip(holder, pieces))
                     || !VesselLaunchIdentity.RecordingsShareLaunch(holder, tip))
                 {
                     skippedAmbiguous++;
@@ -1052,6 +1378,30 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The merge leaves the target at the newer trajectory layout of its two inputs
+        /// (design-recorder-format-step.md 4.1, owner ruling R8): v1 + v1 stays v1, any pair
+        /// holding a v2 piece becomes v2, so a newer-layout piece is never written back in an
+        /// older layout. The pass marks the target dirty, so the next sidecar write encodes the
+        /// target's old samples in the newer layout, losslessly. No decision reads the number:
+        /// <see cref="CanAutoMerge"/> compares no layout. Returns true when the number moved.
+        /// </summary>
+        internal static bool LiftMergeTargetLayout(Recording target, Recording absorbed)
+        {
+            if (target == null || absorbed == null)
+                return false;
+            int was = target.RecordingFormatVersion;
+            int lifted = Math.Max(was, absorbed.RecordingFormatVersion);
+            if (lifted == was)
+                return false;
+            target.RecordingFormatVersion = lifted;
+            ParsekLog.Verbose("Optimizer",
+                $"MergeInto: layout lifted {was.ToString(CultureInfo.InvariantCulture)} -> " +
+                $"{lifted.ToString(CultureInfo.InvariantCulture)} for '{target.RecordingId}' " +
+                $"(absorbed '{absorbed.RecordingId}' is {absorbed.RecordingFormatVersion.ToString(CultureInfo.InvariantCulture)})");
+            return true;
+        }
+
+        /// <summary>
         /// Merges recording B into recording A (A absorbs B).
         /// Points, events, sections, and orbit segments are concatenated.
         /// Returns B's RecordingId (caller deletes files + removes from store).
@@ -1065,15 +1415,19 @@ namespace Parsek
             // method would break the seal, and the per-event/section concatenations
             // would extend Recording.EndUT past the destruction UT. Skip the merge
             // entirely — there is nothing to absorb into a sealed recording.
+            // Returns null, never the absorbed id: the caller deletes whatever id comes back
+            // (the recording, its ledger tags and its sidecars), and nothing was absorbed.
+            // CanAutoMerge refuses this pair up front.
             if (target != null && target.VesselDestroyed)
             {
-                ParsekLog.VerboseRateLimited("Optimizer",
-                    $"merge-into-destroyed.{target.RecordingId}",
-                    $"MergeInto: skipping — target is already destroyed " +
-                    $"(target={target.RecordingId}, absorbed={absorbed?.RecordingId ?? "(null)"})",
-                    60.0);
-                return absorbed?.RecordingId;
+                ParsekLog.Warn("Optimizer",
+                    $"MergeInto: refused - target is already destroyed " +
+                    $"(target={target.RecordingId}, absorbed={absorbed?.RecordingId ?? "(null)"}); " +
+                    "nothing merged, nothing removed");
+                return null;
             }
+
+            LiftMergeTargetLayout(target, absorbed);
 
             bool normalizeEvaBoundaryMerge = CanMergeContinuousEvaAtmoSurfaceBoundary(target, absorbed);
 
@@ -1101,6 +1455,17 @@ namespace Parsek
                 target.SegmentEvents.Clear();
                 target.SegmentEvents.AddRange(sortedSegs);
             }
+
+            // 3b. Delta-v snapshots ride along in UT order (display data; no merge decision
+            // reads them).
+            if (absorbed.DeltaVSnapshots != null && absorbed.DeltaVSnapshots.Count > 0)
+                target.DeltaVSnapshots = DeltaVSnapshotList.Concat(
+                    target.DeltaVSnapshots, absorbed.DeltaVSnapshots);
+
+            // 3c. Science data moves, the same way.
+            if (absorbed.ScienceDataMoves != null && absorbed.ScienceDataMoves.Count > 0)
+                target.ScienceDataMoves = ScienceDataMoveList.Concat(
+                    target.ScienceDataMoves, absorbed.ScienceDataMoves);
 
             // 4. Concatenate TrackSections
             if (absorbed.TrackSections != null && absorbed.TrackSections.Count > 0)
@@ -1131,6 +1496,10 @@ namespace Parsek
             // 7. VesselSnapshot: if absorbed was chain tip (non-null), target inherits it
             if (absorbed.VesselSnapshot != null)
                 target.VesselSnapshot = absorbed.VesselSnapshot;
+            // The merged recording ends where absorbed ended: its own file is stale only when
+            // absorbed had given its snapshot away to a later split half too.
+            target.VesselSnapshotGivenAway =
+                absorbed.VesselSnapshot == null && absorbed.VesselSnapshotGivenAway;
             // The spawn stamp (a real vessel already stands for this recording's end) travels
             // with the end the snapshot describes.
             if (HasSpawnStamp(absorbed))
@@ -1194,7 +1563,17 @@ namespace Parsek
             }
             if (absorbed.TerminalStateValue.HasValue)
             {
-                target.StampTerminalState(absorbed.TerminalStateValue, "RecordingOptimizer.AbsorbInto");
+                // The predicted-crash flag is part of the verdict and travels with it.
+                target.StampTerminalState(
+                    absorbed.TerminalStateValue, "RecordingOptimizer.AbsorbInto",
+                    predicted: absorbed.TerminalPredicted,
+                    remnantSurvives: absorbed.TerminalRemnantSurvives,
+                    quietEnd: absorbed.QuietDestroyedEnd,
+                    recoveredCrew: absorbed.RecoveredCrewNames,
+                    groundScanEnd: absorbed.GroundScanEndOrbit);
+                target.StockHeldVesselUT = absorbed.StockHeldVesselUT;
+                if (absorbed.GroundScienceClusterNode != null)
+                    target.GroundScienceClusterNode = absorbed.GroundScienceClusterNode.CreateCopy();
 
                 // Mirror of the split's MergeState carry (see
                 // TransferTerminalFieldsToSecondHalf): open/closed for a Re-Fly slot is
@@ -1482,8 +1861,10 @@ namespace Parsek
             InsertTransientStateSeeds(transientStateSeeds, second.PartEvents, splitUT);
             ForwardPermanentStateEvents(original.PartEvents, second.PartEvents, splitUT);
 
-            // 4. Partition SegmentEvents by UT
+            // 4. Partition SegmentEvents by UT. A part the kerbal still holds at the cut is
+            // re-stated at the cut on the second piece (HeldPartTrack, design section 4.14).
             PartitionSegmentEvents(original.SegmentEvents, second.SegmentEvents, splitUT);
+            HeldPartTrack.SeedSecondPieceAtSplit(original.SegmentEvents, second.SegmentEvents, splitUT);
 
             // 5. Partition FlagEvents by UT
             if (original.FlagEvents != null)
@@ -1495,6 +1876,10 @@ namespace Parsek
             // 5b. Partition tool uses by first-use UT (A3)
             if (original.ToolUses != null && original.ToolUses.Count > 0)
                 ToolUseFacts.PartitionAtUT(original, second, splitUT);
+
+            // 5c. Delta-v snapshots go to the half that holds their UT, like the events.
+            second.DeltaVSnapshots = DeltaVSnapshotList.SplitAtUT(ref original.DeltaVSnapshots, splitUT);
+            second.ScienceDataMoves = ScienceDataMoveList.SplitAtUT(ref original.ScienceDataMoves, splitUT);
 
             // 6. Partition TrackSections
             second.TrackSections = new List<TrackSection>(
@@ -1571,7 +1956,8 @@ namespace Parsek
             }
             if (original.TrackSections.Count > 0)
             {
-                var env = original.TrackSections[0].environment;
+                int labelSection = ResolveHeadPhaseSection(original);
+                var env = original.TrackSections[labelSection].environment;
                 original.SegmentPhase = SegmentPhaseClassifier.EnvironmentToPhase(env);
             }
 
@@ -1601,7 +1987,7 @@ namespace Parsek
             }
 
             // 10. Transfer terminal-state fields to second half (represents end-of-recording state)
-            TransferTerminalFieldsToSecondHalf(original, second);
+            TransferTerminalFieldsToSecondHalf(original, second, splitUT);
 
             // 11. Copy shared fields to both halves
             second.Controllers = original.Controllers != null
@@ -1611,12 +1997,33 @@ namespace Parsek
             // a SplitAtSection split. The `original` half retains its field by virtue of
             // in-place mutation; the `second` (newly-allocated) half needs the explicit copy.
             second.ParentAnchorRecordingId = original.ParentAnchorRecordingId;
+            // Each half keeps the foreign anchors its own sections name.
+            List<ForeignAnchorRecord> foreignAnchors = original.ForeignAnchors;
+            second.ForeignAnchors = ForeignAnchorList.RetainReferencedBy(
+                foreignAnchors, second.TrackSections, original.LoopAnchorVesselId);
+            original.ForeignAnchors = ForeignAnchorList.RetainReferencedBy(
+                foreignAnchors, original.TrackSections, original.LoopAnchorVesselId);
             second.RecordingFormatVersion = original.RecordingFormatVersion;
+            // Both halves are judged by the rules the recording was committed under (Q5); the
+            // role is the original's until the optimizer pass names the new row.
+            second.SplitRuleVersion = original.SplitRuleVersion;
+            // Version 4 (design 1.5): both halves stay pending; the commit marker goes with the
+            // end, to the second half, as the terminal fields do.
+            second.SplitPending = original.SplitPending;
+            second.SplitCommitEnd = original.SplitCommitEnd;
+            original.SplitCommitEnd = false;
+            second.SegmentRole = original.SegmentRole;
             // Both halves are the same vessel — share Generation. (#284)
             second.Generation = original.Generation;
             // EVA linkage: both halves represent the same EVA kerbal
             second.EvaCrewName = original.EvaCrewName;
             second.ParentRecordingId = original.ParentRecordingId;
+            // The player's row settings stay on both halves (owner RULE 1, "always keep
+            // them"): a hidden or disabled flight stays hidden or disabled in full, and a
+            // whole-recording loop keeps looping on both rows on the same period. A loop
+            // RANGE cannot be divided, so the optimizer never splits a recording that has
+            // one (HasPlayerLoopRange).
+            CopyPlayerRowSettings(original, second);
 
             var secondFlatTailSource = new Recording
             {
@@ -1645,6 +2052,16 @@ namespace Parsek
             {
                 secondFlatSyncMode = "track-sections-preserved-flat-tail:" +
                     CountPredictedOrbitSegments(second.OrbitSegments).ToString(CultureInfo.InvariantCulture);
+            }
+            else if (TrajectoryTextSidecarCodec.TrySyncFlatTrajectoryFromTrackSectionsPreservingPredictedOrbitTail(
+                second, secondFlatTailSource, allowRelativeSections: true, out int preservedPredictedTail))
+            {
+                // The flat list does not match the sections sample for sample (a section
+                // whose first frame precedes its start, an equal-UT seam sample, an
+                // interpolated boundary), but the finalizer's predicted orbit tail past the
+                // sections is the recording's ending and must not be rebuilt away.
+                secondFlatSyncMode = "track-sections-preserved-predicted-orbit-tail:" +
+                    preservedPredictedTail.ToString(CultureInfo.InvariantCulture);
             }
             else
             {
@@ -1731,14 +2148,82 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The section a split's first half takes its <see cref="Recording.SegmentPhase"/>
+        /// from: its first section, except for a launch-site start, whose leading pad or runway
+        /// run stays with the flight (step 5b) and so must not name the row; that half is
+        /// labelled by the section where the vessel leaves the site
+        /// (<see cref="FindLaunchSiteDepartureSection"/>). A launch that never leaves its site
+        /// inside the half keeps section 0.
+        /// </summary>
+        internal static int ResolveHeadPhaseSection(Recording head)
+        {
+            if (head?.TrackSections == null || head.TrackSections.Count == 0) return 0;
+            int departure = FindLaunchSiteDepartureSection(head);
+            if (departure <= 0) return 0;
+            ParsekLog.Verbose("Optimizer",
+                $"Split: head {head.RecordingId ?? "<no-id>"} labelled by its launch-site departure " +
+                $"section {departure.ToString(CultureInfo.InvariantCulture)} " +
+                $"({head.TrackSections[departure].environment}), not its pad run");
+            return departure;
+        }
+
+        /// <summary>
+        /// Copies the player's row settings from <paramref name="original"/> onto the split's
+        /// second half: <see cref="Recording.Hidden"/>, <see cref="Recording.PlaybackEnabled"/>
+        /// and the whole-recording loop (<see cref="Recording.LoopPlayback"/>, its period, unit
+        /// and anchor). The seal (<see cref="Recording.MergeState"/>) and the groups travel
+        /// through their own copies. Logs one line when any non-default setting moved.
+        /// </summary>
+        internal static void CopyPlayerRowSettings(Recording original, Recording second)
+        {
+            if (original == null || second == null) return;
+            second.Hidden = original.Hidden;
+            second.PlaybackEnabled = original.PlaybackEnabled;
+            second.LoopPlayback = original.LoopPlayback;
+            second.LoopIntervalSeconds = original.LoopIntervalSeconds;
+            second.LoopTimeUnit = original.LoopTimeUnit;
+            second.LoopAnchorVesselId = original.LoopAnchorVesselId;
+            second.LoopAnchorBodyName = original.LoopAnchorBodyName;
+            if (original.Hidden || !original.PlaybackEnabled || original.LoopPlayback
+                || original.LoopAnchorVesselId != 0
+                || original.LoopIntervalSeconds != LoopTiming.UntouchedLoopIntervalSentinel)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"Split: player row settings kept on both halves (original={original.RecordingId ?? "<no-id>"} " +
+                    $"hidden={original.Hidden} playbackEnabled={original.PlaybackEnabled} " +
+                    $"loop={original.LoopPlayback} loopAnchor={original.LoopAnchorVesselId.ToString(CultureInfo.InvariantCulture)})");
+            }
+        }
+
+        /// <summary>
+        /// True when the player set a loop RANGE on <paramref name="rec"/>
+        /// (<see cref="Recording.LoopStartUT"/> or <see cref="Recording.LoopEndUT"/>). Such a
+        /// recording is never split or tail-trimmed by the optimizer: the range names UTs of
+        /// the whole flight, and no division of it keeps the loop the player chose.
+        /// </summary>
+        internal static bool HasPlayerLoopRange(Recording rec)
+        {
+            return rec != null && (!double.IsNaN(rec.LoopStartUT) || !double.IsNaN(rec.LoopEndUT));
+        }
+
+        /// <summary>
         /// SplitAtSection step 10: transfer terminal-state fields from the original
         /// (first half) to the newly-allocated second half (which represents the
         /// end-of-recording state). The first half keeps its start-state fields.
+        /// <paramref name="splitUT"/> is the cut, which partitions the harvest windows.
         /// </summary>
-        private static void TransferTerminalFieldsToSecondHalf(Recording original, Recording second)
+        private static void TransferTerminalFieldsToSecondHalf(Recording original, Recording second, double splitUT)
         {
+            // The first half's _vessel.craft describes the second half's end once the snapshot
+            // moves: the next sidecar write deletes it, so no load hands the head a snapshot
+            // back. Only when memory held the snapshot: an evicted one (null here, still on
+            // disk) is not moved, and its file stays rather than being lost.
+            bool movedSnapshot = original.VesselSnapshot != null;
             second.VesselSnapshot = original.VesselSnapshot;
             original.VesselSnapshot = null;
+            if (movedSnapshot)
+                original.VesselSnapshotGivenAway = true;
+            second.VesselSnapshotGivenAway = false;
 
             // Resource manifests: first half keeps start, second half gets end (moved with VesselSnapshot)
             second.EndResources = original.EndResources;
@@ -1746,23 +2231,26 @@ namespace Parsek
             // original.StartResources unchanged (keeps the recording-start resources)
             // second.StartResources stays null (no snapshot at environment boundary)
 
-            // M2 (plan D13): a split run manifest would leave an END describing
-            // the original FULL span on the first half, and harvest windows can
-            // land on the wrong side of the cut - semantically wrong data the
-            // gain analysis would consume. NULL both new fields on BOTH halves;
-            // the presence gate degrades the tree to legacy analysis (clean
-            // degrade, never wrong math).
-            int voidedHarvestWindows = original.RouteHarvestWindows?.Count ?? 0;
+            // Logistics D13: a split run manifest would leave an END describing the original
+            // FULL span on the first half, so the run manifest is voided on BOTH halves and
+            // the harvest presence gate (every lineage leg needs a complete run manifest)
+            // degrades the tree to the legacy analysis. The harvest windows are measured
+            // spans of their own, so they survive: each goes to the half that holds its
+            // StartUT, whole (Recording.MoveRouteHarvestWindowsTo). With the run manifest
+            // gone the analysis never reads them on these halves, so no route verdict moves.
             bool voidedRunManifest = original.RouteRunManifest != null;
             original.RouteRunManifest = null;
-            original.RouteHarvestWindows = null;
             second.RouteRunManifest = null;
-            second.RouteHarvestWindows = null;
-            if (voidedRunManifest || voidedHarvestWindows > 0)
+            original.MoveRouteHarvestWindowsTo(second, splitUT,
+                out int harvestWindowsMoved, out int harvestWindowsKept, out int harvestWindowsStraddling);
+            if (voidedRunManifest || harvestWindowsMoved > 0 || harvestWindowsKept > 0)
             {
                 ParsekLog.Verbose("Optimizer",
-                    $"Split: run manifest + {voidedHarvestWindows.ToString(CultureInfo.InvariantCulture)} " +
-                    $"harvest window(s) voided on both halves (recording={original.RecordingId})");
+                    $"Split: run manifest voided on both halves (had={(voidedRunManifest ? "1" : "0")}), " +
+                    $"harvest windows kept by start UT first={harvestWindowsKept.ToString(CultureInfo.InvariantCulture)} " +
+                    $"second={harvestWindowsMoved.ToString(CultureInfo.InvariantCulture)} " +
+                    $"straddling={harvestWindowsStraddling.ToString(CultureInfo.InvariantCulture)} " +
+                    $"(recording={original.RecordingId}, splitUT={splitUT.ToString("R", CultureInfo.InvariantCulture)})");
             }
 
             // Inventory manifests: same pattern — second half gets end
@@ -1784,6 +2272,31 @@ namespace Parsek
             TerminalState? carriedTerminal = original.TerminalStateValue;
             second.TerminalStateValue = original.TerminalStateValue;
             original.TerminalStateValue = null;
+            second.TerminalPredicted = original.TerminalPredicted;
+            original.TerminalPredicted = false;
+            second.TerminalRemnantSurvives = original.TerminalRemnantSurvives;
+            original.TerminalRemnantSurvives = false;
+            second.QuietDestroyedEnd = original.QuietDestroyedEnd;
+            original.QuietDestroyedEnd = false;
+            second.GroundScanEndOrbit = original.GroundScanEndOrbit;
+            original.GroundScanEndOrbit = false;
+            second.RecoveredCrewNames = original.RecoveredCrewNames;
+            original.RecoveredCrewNames = null;
+            second.GroundScienceClusterNode = original.GroundScienceClusterNode;
+            original.GroundScienceClusterNode = null;
+            second.StockHeldVesselUT = original.StockHeldVesselUT;
+
+            // The destroyed flag is part of the terminal verdict and travels with it: left on
+            // the first half it would read destroyed with no terminal, and the merge pass
+            // treats a destroyed recording as sealed (never a merge target).
+            if (original.VesselDestroyed)
+            {
+                second.VesselDestroyed = true;
+                original.VesselDestroyed = false;
+                ParsekLog.Verbose("Optimizer",
+                    $"Split: VesselDestroyed moved with the terminal onto the second half " +
+                    $"(original={original.RecordingId ?? "<no-id>"})");
+            }
 
             // A Re-Fly slot's open/closed bit is read from the slot's effective chain
             // TIP (UnfinishedFlightClassifier.IsSlotEffectiveTipOpen), and the terminal
@@ -1832,6 +2345,39 @@ namespace Parsek
 
             second.SurfacePos = original.SurfacePos;
             original.SurfacePos = null;
+
+            MoveEndOfFlightFieldsToSecondHalf(original, second);
+        }
+
+        /// <summary>
+        /// The end-of-flight fields that describe the recording's END go to the second half
+        /// with the terminal: the end situation text (<see cref="Recording.VesselSituation"/>,
+        /// read by the timeline's spawn wording), the dock and route-transfer partner at the
+        /// end boundary (<see cref="Recording.DockTargetVesselPid"/>,
+        /// <see cref="Recording.TransferTargetVesselPid"/> and its
+        /// <see cref="Recording.TransferKind"/>), and every route connection window that is
+        /// not complete before the cut (its undock at or after the split, or not undocked).
+        /// A window that closed inside the first half stays there.
+        /// </summary>
+        internal static void MoveEndOfFlightFieldsToSecondHalf(Recording original, Recording second)
+        {
+            if (original == null || second == null) return;
+            double splitUT = second.TrackSections != null && second.TrackSections.Count > 0
+                ? second.TrackSections[0].startUT
+                : double.NaN;
+            int windowsMoved;
+            int windowsKept;
+            original.MoveEndOfFlightFieldsTo(second, splitUT, out windowsMoved, out windowsKept);
+
+            if (second.VesselSituation != null || second.DockTargetVesselPid != 0
+                || second.TransferTargetVesselPid != 0 || windowsMoved > 0 || windowsKept > 0)
+            {
+                ParsekLog.Verbose("Optimizer",
+                    $"Split: end-of-flight fields moved onto the second half (original={original.RecordingId ?? "<no-id>"} " +
+                    $"situation='{second.VesselSituation ?? "<none>"}' dockTarget={second.DockTargetVesselPid.ToString(CultureInfo.InvariantCulture)} " +
+                    $"transferTarget={second.TransferTargetVesselPid.ToString(CultureInfo.InvariantCulture)} " +
+                    $"windowsMoved={windowsMoved.ToString(CultureInfo.InvariantCulture)} windowsKept={windowsKept.ToString(CultureInfo.InvariantCulture)})");
+            }
         }
 
         /// <summary>
@@ -1929,8 +2475,8 @@ namespace Parsek
 
             // Pass 3 review subtle gap: the prior gate keyed on
             // `ensureStats.Changed`, which is true only when sections were
-            // Added / Clipped / SkippedCovered. But Ensure's cleanup block at
-            // OrbitSegmentCheckpointBridge.cs:188 also fires its CachedStats
+            // Added / Clipped / reconciled or the flat orbit list changed. But
+            // Ensure's cleanup block at OrbitSegmentCheckpointBridge.cs:188 also fires its CachedStats
             // wipe under `Changed || sorted` — a pure-re-sort case
             // (sorted=true, Changed=false) wipes CachedStats but the
             // Changed flag stays false. Restoration is cheap (list-clear +

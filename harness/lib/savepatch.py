@@ -119,7 +119,8 @@ class LiveStatePatchError(Exception):
 # log token in this family spells a KSP `persistentId`.
 LIVE_STATE_KEY = "liveState"
 
-ENTRY_KEYS = ("pid", "resources", "partResources", "inventory", "remove", "fill")
+ENTRY_KEYS = ("pid", "resources", "partResources", "inventory", "remove", "fill",
+              "situation", "vesselType")
 
 # `partResources` - the PER-PART form of `resources`, for a vessel that carries a
 # resource in more than one tank (where `resources` refuses, see `_set_resource`):
@@ -184,6 +185,36 @@ PART_RESOURCES_ITEM_KEYS = ("part", "resources")
 # `activeVessel` refusal below is re-checked per entry against the index the save
 # still carries (removals strictly AFTER it never move it, in any order).
 REMOVE_KEY = "remove"
+
+# `situation = "LANDED"` rewrites a PRELAUNCH vessel's `sit` to LANDED, and does
+# nothing else. It exists for ONE measured refusal: the `DriveVessel` seam verb drives
+# only a LANDED or SPLASHED vessel (`TestCommandDriveVessel.DecideGate`, "a PRELAUNCH
+# vessel's first motion belongs to the launch path"), and a rover rolled out onto the
+# runway is saved PRELAUNCH (`pad-runway-pair`'s `rover fuel 0`, TSS-1's first flight
+# 2026-11-17: `drivevessel rejected reason=drivevessel-not-on-surface ...
+# situation=PRELAUNCH`). The one accepted value is "LANDED" and the one accepted
+# source is PRELAUNCH with `landed = True` already set (a PRELAUNCH vessel on the
+# ground carries it), so the patch cannot move a vessel off the surface or invent a
+# landing: any other source situation is a REFUSAL naming the vessel and what it
+# carries. Composable with the resource / inventory keys; exclusive with
+# `remove = true`. The note gains `situation=PRELAUNCH->LANDED`.
+SITUATION_KEY = "situation"
+SITUATION_VALUES = ("LANDED",)
+SITUATION_SOURCE = "PRELAUNCH"
+
+# `vesselType = "Debris"` rewrites the VESSEL node's own `type` to Debris, and does
+# nothing else. It exists for ONE stock gate: EVA construction's `PickupPart`
+# (decompiled KSP 1.12.5 `EVAConstructionModeEditor`) picks a part up only off a
+# `Debris` or `DroppedPart` vessel, and then calls `Die()` on that WHOLE vessel. A
+# multi-part loose vessel is what a player gets by setting a wreck's or a rover's
+# type to Debris in stock's own vessel-type dialog (lane EVA-20, todo
+# EVA-CONSTRUCTION-PICKUP-MULTIPART-LANE, over `eva-construct-pad`'s 16-part rover).
+# The one accepted value is "Debris", and a vessel that already is Debris is a
+# REFUSAL (the declaration would patch nothing). The patch touches no part, crew or
+# orbit line. Composable with the resource / inventory / situation keys; exclusive
+# with `remove = true`. The note gains `vesselType=<old>->Debris`.
+VESSEL_TYPE_KEY = "vesselType"
+VESSEL_TYPE_VALUES = ("Debris",)
 
 # The inventory modes. `keep` is the DEFAULT (an absent key changes nothing), so
 # a spec that only wants a tank number writes only `resources`.
@@ -382,6 +413,19 @@ def validate_live_state(fixture: Any) -> List[str]:
                     errs.append("%s.%s" % (where, ex))
         if FILL_KEY in entry:
             errs.extend(_validate_fill(entry[FILL_KEY], where))
+        if SITUATION_KEY in entry:
+            sit = entry[SITUATION_KEY]
+            if sit not in SITUATION_VALUES:
+                errs.append("%s.%s: %r is not an accepted value (accepted: %s, "
+                            "from %s only)"
+                            % (where, SITUATION_KEY, sit, list(SITUATION_VALUES),
+                               SITUATION_SOURCE))
+        if VESSEL_TYPE_KEY in entry:
+            vtype = entry[VESSEL_TYPE_KEY]
+            if vtype not in VESSEL_TYPE_VALUES:
+                errs.append("%s.%s: %r is not an accepted value (accepted: %s)"
+                            % (where, VESSEL_TYPE_KEY, vtype,
+                               list(VESSEL_TYPE_VALUES)))
         if REMOVE_KEY in entry:
             remove = entry[REMOVE_KEY]
             if not isinstance(remove, bool):
@@ -394,20 +438,24 @@ def validate_live_state(fixture: Any) -> List[str]:
                 errs.append("%s.%s: false patches nothing; omit the key instead"
                             % (where, REMOVE_KEY))
             elif (("resources" in entry) or (PART_RESOURCES_KEY in entry)
-                    or ("inventory" in entry) or (FILL_KEY in entry)):
+                    or ("inventory" in entry) or (FILL_KEY in entry)
+                    or (SITUATION_KEY in entry) or (VESSEL_TYPE_KEY in entry)):
                 errs.append(
                     "%s: `%s = true` cannot be combined with `resources` / `%s` / "
-                    "`inventory` / `%s` - those would patch a VESSEL node this "
-                    "entry then deletes, so the declaration reads as two "
+                    "`inventory` / `%s` / `%s` / `%s` - those would patch a VESSEL "
+                    "node this entry then deletes, so the declaration reads as two "
                     "different intentions"
-                    % (where, REMOVE_KEY, PART_RESOURCES_KEY, FILL_KEY))
+                    % (where, REMOVE_KEY, PART_RESOURCES_KEY, FILL_KEY,
+                       SITUATION_KEY, VESSEL_TYPE_KEY))
         if (("resources" not in entry) and (PART_RESOURCES_KEY not in entry)
                 and ("inventory" not in entry) and (FILL_KEY not in entry)
-                and (REMOVE_KEY not in entry)):
+                and (REMOVE_KEY not in entry) and (SITUATION_KEY not in entry)
+                and (VESSEL_TYPE_KEY not in entry)):
             errs.append(
-                "%s: declares none of `resources`, `%s`, `inventory`, `%s` or "
-                "`%s`, so it patches nothing"
-                % (where, PART_RESOURCES_KEY, FILL_KEY, REMOVE_KEY))
+                "%s: declares none of `resources`, `%s`, `inventory`, `%s`, `%s`, "
+                "`%s` or `%s`, so it patches nothing"
+                % (where, PART_RESOURCES_KEY, FILL_KEY, SITUATION_KEY,
+                   VESSEL_TYPE_KEY, REMOVE_KEY))
     return errs
 
 
@@ -832,6 +880,102 @@ def apply_part_inventory(text: str, entries: Sequence[Dict]) -> Tuple[str, List[
                      % (pid, vessel_name, part, before if before is not None else "-",
                         csv, dropped))
     return ("\r\n" if crlf else "\n").join(lines), notes
+
+
+# ---------------------------------------------------------------------------
+# The Tracking Station intro surface: `[fixture] trackingStationIntroDone = true`.
+# ---------------------------------------------------------------------------
+
+# WHY IT EXISTS. Stock's new-game intro (`SCENARIO name = ScenarioNewGameIntro`)
+# carries `tsComplete = False` on most committed fixtures. Decompiled KSP 1.12.5:
+# `TutorialScenario.Start` -> `ScenarioNewGameIntro.OnTutorialSetup` ->
+# `TSTutorialSetup`, which (only while `tsComplete` is false) sets the control lock
+# `intro_TS` on entering the Tracking Station. That lock holds TIMEWARP, so the
+# M-A2 `WarpToUT` verb refuses any rate above 1x there (`warptout refused
+# reason=warp-locked holders=intro_TS`). A lane whose subject is a high-rate warp IN
+# the Tracking Station declares this key, and the stage step sets `tsComplete = True`
+# in the staged copy: the state of a save whose player pressed the intro page's
+# button (which sets exactly that field), with nothing else touched.
+#
+# WHEN THE OTHER TWO INTROS ARE ALREADY DONE the node is REMOVED instead: with
+# kscComplete, editorComplete and tsComplete all true, `OnTutorialSetup` removes
+# the scenario from the game and saves `persistent` from `Start` on the next Space
+# Center / editor / Tracking Station entry. Leaving the node at three Trues would
+# make that stock save fire in the middle of a lane (after a rewind, say); removing
+# it stages stock's own end state directly. The module is created only for NEW
+# games (KSPScenario options 2 | 8 | 32), so it does not come back.
+#
+# A save with NO ScenarioNewGameIntro node has no intro to run (stock adds it only
+# to new games), so the patch is a recorded no-op there; a node with no
+# `tsComplete` key, or several intro nodes, fails closed.
+TS_INTRO_DONE_KEY = "trackingStationIntroDone"
+_INTRO_SCENARIO_NAME = "ScenarioNewGameIntro"
+
+
+def validate_ts_intro_done(fixture: Any) -> List[str]:
+    """Validate `[fixture] trackingStationIntroDone`. Pure; pre-launch. The only
+    accepted value is boolean `true`: `false` would be a declaration that does
+    nothing, which a spec must omit instead."""
+    if not isinstance(fixture, dict) or TS_INTRO_DONE_KEY not in fixture:
+        return []
+    value = fixture[TS_INTRO_DONE_KEY]
+    if value is not True:
+        return ["fixture.%s: %r must be `true` (omit the key otherwise)"
+                % (TS_INTRO_DONE_KEY, value)]
+    return []
+
+
+def declared_ts_intro_done(fixture: Any) -> bool:
+    """True when the spec declares the key `true`. Called after validation."""
+    return isinstance(fixture, dict) and fixture.get(TS_INTRO_DONE_KEY) is True
+
+
+def _intro_scenario_nodes(lines: List[str]) -> List[Tuple[int, int]]:
+    out: List[Tuple[int, int]] = []
+    game = find_node(lines, "GAME")
+    if game is None:
+        return out
+    for node in child_nodes(lines, game, "SCENARIO"):
+        if get_value(lines, node, "name") == _INTRO_SCENARIO_NAME:
+            out.append(node)
+    return out
+
+
+def apply_ts_intro_done(text: str, declared: bool) -> Tuple[str, List[str]]:
+    """Set `tsComplete = True` on the save's one ScenarioNewGameIntro node, or remove
+    the node when kscComplete and editorComplete are already True (stock's own end
+    state once all three intros are done). Pure.
+
+    Returns (patchedText, notes). Not declared returns the text UNCHANGED. Fails
+    closed on several intro nodes or an intro node without a `tsComplete` key."""
+    if not declared:
+        return text, []
+    crlf = "\r\n" in text
+    lines = text.replace("\r\n", "\n").split("\n")
+    nodes = _intro_scenario_nodes(lines)
+    if not nodes:
+        return text, ["tsComplete absent (no %s node: stock adds it only to new games, "
+                      "so no intro_TS lock); unchanged" % _INTRO_SCENARIO_NAME]
+    if len(nodes) != 1:
+        raise LiveStatePatchError(
+            "trackingStationIntroDone: the save carries %d %s nodes, expected at most 1"
+            % (len(nodes), _INTRO_SCENARIO_NAME))
+    before = get_value(lines, nodes[0], "tsComplete")
+    if before is None:
+        raise LiveStatePatchError(
+            "trackingStationIntroDone: the %s node carries no `tsComplete` key to rewrite"
+            % _INTRO_SCENARIO_NAME)
+    if (get_value(lines, nodes[0], "kscComplete") == "True"
+            and get_value(lines, nodes[0], "editorComplete") == "True"):
+        del lines[nodes[0][0]:nodes[0][1]]
+        return (("\r\n" if crlf else "\n").join(lines),
+                ["tsComplete %s->True; %s removed (all three intros complete: stock's "
+                 "own end state)" % (before, _INTRO_SCENARIO_NAME)])
+    if not set_value(lines, nodes[0], "tsComplete", "True"):
+        raise LiveStatePatchError(
+            "trackingStationIntroDone: `tsComplete` could not be rewritten")
+    return (("\r\n" if crlf else "\n").join(lines),
+            ["tsComplete %s->True" % before])
 
 
 def _roster_kerbal_node(lines: List[str], kerbal: str) -> Tuple[int, int]:
@@ -1587,6 +1731,49 @@ def _apply_fill(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
         part_name, len(addresses), slots, ",".join(addresses), source)
 
 
+def _set_situation(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
+                   target: str) -> Tuple[List[str], str]:
+    """Rewrite the VESSEL node's own `sit` from PRELAUNCH to ``target``.
+
+    Refuses (LiveStatePatchError) unless the vessel carries `sit = PRELAUNCH` and
+    `landed = True` at its own depth: the patch only ends a rollout's PRELAUNCH,
+    it never moves a vessel off the surface or lands a flying one."""
+    current = get_value(lines, vessel, "sit")
+    landed = get_value(lines, vessel, "landed")
+    if current != SITUATION_SOURCE or (landed or "").strip() != "True":
+        raise LiveStatePatchError(
+            "liveState: situation=%s on vessel %r needs sit = %s and landed = True, "
+            "found sit = %s landed = %s"
+            % (target, vessel_name, SITUATION_SOURCE, current, landed))
+    out = list(lines)
+    if not set_value(out, vessel, "sit", target):
+        raise LiveStatePatchError(
+            "liveState: could not rewrite sit on vessel %r" % (vessel_name,))
+    return out, "%s->%s" % (current, target)
+
+
+def _set_vessel_type(lines: List[str], vessel: Tuple[int, int], vessel_name: str,
+                     target: str) -> Tuple[List[str], str]:
+    """Rewrite the VESSEL node's own `type` to ``target``.
+
+    Refuses (LiveStatePatchError) when the vessel carries no `type` line at its own
+    depth or already carries ``target``: the declaration would patch nothing."""
+    current = get_value(lines, vessel, "type")
+    if current is None:
+        raise LiveStatePatchError(
+            "liveState: vesselType=%s on vessel %r found no type line"
+            % (target, vessel_name))
+    if current.strip() == target:
+        raise LiveStatePatchError(
+            "liveState: vesselType=%s on vessel %r patches nothing, it already "
+            "carries type = %s" % (target, vessel_name, current.strip()))
+    out = list(lines)
+    if not set_value(out, vessel, "type", target):
+        raise LiveStatePatchError(
+            "liveState: could not rewrite type on vessel %r" % (vessel_name,))
+    return out, "%s->%s" % (current.strip(), target)
+
+
 def apply_live_state(text: str, entries: Sequence[Dict],
                      save_name: str = "") -> Tuple[str, List[str]]:
     """Apply every declared liveState entry to a save's text. Pure.
@@ -1666,6 +1853,23 @@ def apply_live_state(text: str, entries: Sequence[Dict],
                 % (pid, vessel_name,
                    ",".join(resource_notes) if resource_notes else "-",
                    inv_note))
+
+        # `situation` is APPENDED only when declared, like `fill`, so a note
+        # authored before the key existed reads exactly as it did.
+        if entry.get(SITUATION_KEY):
+            span = [s for n, vpid, s in flightstate_vessels(lines)
+                    if vpid == pid][0]
+            lines, sit_note = _set_situation(lines, span, vessel_name,
+                                             entry[SITUATION_KEY])
+            note = "%s situation=%s" % (note, sit_note)
+
+        # `vesselType` likewise appended only when declared.
+        if entry.get(VESSEL_TYPE_KEY):
+            span = [s for n, vpid, s in flightstate_vessels(lines)
+                    if vpid == pid][0]
+            lines, type_note = _set_vessel_type(lines, span, vessel_name,
+                                                entry[VESSEL_TYPE_KEY])
+            note = "%s vesselType=%s" % (note, type_note)
 
         # `fill` LAST, and the segment is APPENDED only when the key is declared:
         # every note a spec authored before this key existed must read exactly as

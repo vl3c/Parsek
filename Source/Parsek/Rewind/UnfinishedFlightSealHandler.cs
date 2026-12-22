@@ -38,6 +38,16 @@ namespace Parsek
                 return false;
             }
 
+            // A rewatch puts the save folder back when it ends, so a seal made during it
+            // would be lost (design-mission-rewatch.md 12 item 11).
+            if (RewatchHooks.CallIsRunning())
+            {
+                reason = "rewatch-running";
+                ParsekLog.Info("UnfinishedFlights",
+                    $"Seal refused rec={rec.RecordingId ?? "<no-id>"} reason=rewatch-running");
+                return false;
+            }
+
             RewindPoint rp;
             int slotListIndex;
             string rejectReason;

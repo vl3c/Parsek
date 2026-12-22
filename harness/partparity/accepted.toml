@@ -1,0 +1,499 @@
+# Part ghost parity: the accepted differences (design docs/dev/design-part-ghost-parity.md
+# section 10, Appendix F). Every entry names the ruling or open todo that owns it. A fix that
+# removes a difference removes its entry and re-pins the baseline in the same commit
+# (harness/tools/part_parity_baseline.py). Keys: case (exact case id), profile (optional),
+# view (* | a view | event:<view> | start:<view>), measure (shape-blob | color-blob | iou |
+# structure | skin | hidden | drawn | flag:<flag>[*] | * for every picture measure), noisy (the measure moves run to run, so the drift
+# rule is waived for it too; otherwise only the fail verdict is waived and drift still gates),
+# kind (optional, read by the page alone, never by the gate: ruled = the owner ruled on it by
+# name, the reason cites it; accepted = a known cause that is not the ghost's; defect = a real
+# ghost difference not fixed yet, which the page keeps red, as it does an entry without a kind),
+# reason, todo.
+
+schema = 1
+
+[[accepted]]
+case = "grapplingdevice--basic--6564c9b1"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: thin outline lines, cosmetic; 404 to 782 px run to run"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "heatshield3--red--ac0230f4"
+profile = "modded-compat"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: a uniform tint offset over the top face that reads the same to the eye; fails in some runs only"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "mediumdishantenna--default--976b5db0"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: ReStock dish seam lines, cosmetic; top 716 to 1138 px and side-b IoU 0.989 to 1.000 run to run"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "rotor.01--gray--d4b107c3"
+profile = "modded-compat"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: one seam line, cosmetic; fails in some runs only"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "roverwheel1--default--9fc3e83c"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "wheelmed--default--6ad538bd"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "roverwheelm1-f--bare--db7e78f9"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "roverwheelm1-f--cernan--7f861418"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "roverwheelm1-f--grey--c3c3c278"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "roverwheelm1-f--orange--8bad845b"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "restock-wheel-4--bare--579a7d27"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "restock-wheel-4--cernan--91d6d7e6"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "restock-wheel-4--grey--4bdba376"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "restock-wheel-4--orange--af0e0a51"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "restock-wheel-4--orange--deployed--4e6e6a1b"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "roverwheelm1-f--orange--deployed--295afb2d"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled (the context-pose cap); a ReStock wheel's free-fall droop settles differently each spawn (roverwheel1 colour 16556 to 27694 px)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"
+
+[[accepted]]
+case = "foldingradlarge--default--deployed--6736a14d"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "foldingradmed--default--deployed--d4291436"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "foldingradsmall--default--deployed--0ea3e9c5"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "largesolarpanel--default--deployed--bd27078e"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanelox10c--default--deployed--4197065c"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanelox10l--default--deployed--0443976f"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanels1--default--deployed--4ff737a1"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanels2--default--deployed--c3bd172e"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanels3--default--deployed--fa4a4b3f"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanels4--default--deployed--b561fb64"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanelsp10c--default--deployed--540bdd28"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "solarpanelsp10l--default--deployed--cb93fb03"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "a sun tracker is captured up to 0.85 deg short of its aim and the sun's direction changes every run, so its pose and every picture measure move run to run"
+todo = "PARTPARITY-SUN-TRACKER-RESIDUAL"
+
+[[accepted]]
+case = "orbitalscanner--default--deployed--35b9ec6d"
+profile = "stock-minimal"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "the running scanner is photographed at another spin phase on each side, different every run"
+todo = "PARTPARITY-SPIN-PHASE"
+
+[[accepted]]
+case = "orbitalscanner--size0--deployed--b6d5edab"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+noisy = true
+kind = "accepted"
+reason = "the running scanner is photographed at another spin phase on each side, different every run"
+todo = "PARTPARITY-SPIN-PHASE"
+
+[[accepted]]
+case = "liquidenginemini.v2--shroud--stowed--stacked--28013141"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the stock LV-1 shroud rim z-fights on both sides in a different pattern each run (0 to 9165 px top)"
+todo = "PARTPARITY-LV1-SHROUD-ZFIGHT"
+
+[[accepted]]
+case = "liquidenginemini.v2--size0--stowed--stacked--00aee87d"
+profile = "modded-compat"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the LV-1 shroud rim z-fights on both sides in a different pattern each run"
+todo = "PARTPARITY-LV1-SHROUD-ZFIGHT"
+
+[[accepted]]
+case = "liquidenginere-i2--bare--782b1218"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the RE-I2's look-at struts settle at another roll each spawn, as the KE-1's do; colour only, 96 px on side-a"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
+case = "liquidengineke-1--bare--9b7ca4ab"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
+case = "liquidengineke-1--mid--dfb97581"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
+case = "liquidengineke-1--full--7452c188"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
+case = "liquidengineke-1--full--jettisoned--stacked--66cbcf37"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
+case = "liquidengineke-1--full--stowed--stacked--fcc55a2a"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "the KE-1 strut and piston rods settle at another roll each spawn; colour only, 37 to 522 px run to run"
+todo = "PARTPARITY-KE1-STRUT-ROLL"
+
+[[accepted]]
+case = "spotlight2--dark--lit--b21217c2"
+profile = "modded-compat"
+view = "*"
+measure = "*"
+kind = "accepted"
+reason = "Waterfall's shared template order: the real lamp starts after the ground lights wrote 'spotlight' into waterfall-floodlight-1 and builds nothing; its ghost is built after the Mk2 v2 of the same wave wrote 'Spot' back, so it builds the flare a real lamp starting then would"
+todo = "GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT"
+
+[[accepted]]
+case = "grapplingdevice--basic--deployed--0b9f7e7b"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+noisy = true
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): the deployed claw ends 3.7 mm short of the real pose; outline colour lines 391 to 968 px run to run"
+todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
+
+[[accepted]]
+case = "highgainantenna5.v2--default--deployed--7003b5f3"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): the deployed dish ends 6.3 mm off the real pose; a stable colour difference of about 775 px"
+todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
+
+[[accepted]]
+case = "restock-materialbay-radial-1--truss--deployed--aafcccf5"
+profile = "modded-compat"
+view = "*"
+measure = "color-blob"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): a stable colour difference of about 1765 px on the open bay"
+todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
+
+[[accepted]]
+case = "science.module--default--deployed--34dba38a"
+profile = "modded-compat"
+view = "*"
+measure = "color-blob"
+kind = "ruled"
+reason = "owner ruling 2026-12-11 (cosmetic, pictures read): a stable colour difference of about 1240 px on the open module"
+todo = "PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22"
+
+[[accepted]]
+case = "roverbody.v2--white--1425849e"
+profile = "modded-compat"
+view = "top"
+measure = "color-blob"
+noisy = true
+kind = "accepted"
+reason = "a seam-line colour blob near the 256 px line (12 to 289 px run to run), not yet read by the owner"
+todo = "PARTPARITY-ROVERBODY-WHITE-TOP-SEAM"
+
+# PP-7 (effects in orbit). An fx:<measure> entry names one E.4 measure; noisy waives its drift
+# past the band as well.
+
+[[accepted]]
+case = "rcsblock.v2--angled--rcs-fire--822797e8"
+profile = "stock-minimal"
+view = "*"
+measure = "color-blob"
+kind = "ruled"
+reason = "owner rulings 2026-11-22 (R4), 2026-11-24 and 2026-12-11 (glow ignored): the ghost fires every nozzle at the block's mean power, so its nozzles glow alike where stock lights the fired two of nine; body colour 7177 to 8536 px on all four views, two runs"
+todo = "RCS-PER-NOZZLE-RECORDING"
+
+[[accepted]]
+case = "rcsblock.v2--angled--rcs-fire--822797e8"
+profile = "stock-minimal"
+view = "*"
+measure = "fx:colour"
+noisy = true
+kind = "ruled"
+reason = "owner rulings 2026-11-22 (R4), 2026-11-24 and 2026-12-11 (gap accepted): lit puffs share one power; hue L1 0.52 and 0.55 (line 0.5) in one of two runs"
+todo = "GHOST-RCS-ANGLED-PUFF-DIRECTION"
+
+[[accepted]]
+case = "rcsblock.01.small--angled--rcs-fire--b379820e"
+profile = "stock-minimal"
+view = "*"
+measure = "fx:cross-section"
+noisy = true
+kind = "ruled"
+reason = "owner rulings 2026-11-22 (R4), 2026-11-24 and 2026-12-11 (gap accepted): lit puffs share one power, so the puffs' centre moves; bottom offset 0.22 and 0.12 (line 0.1) in two runs"
+todo = "GHOST-RCS-ANGLED-PUFF-DIRECTION"
+
+[[accepted]]
+case = "rcsblock.01.small--angled--rcs-fire--b379820e"
+profile = "stock-minimal"
+view = "*"
+measure = "fx:direction"
+noisy = true
+kind = "ruled"
+reason = "owner rulings 2026-11-22 (R4), 2026-11-24 and 2026-12-11 (gap accepted): lit puffs share one power, so the puffs point another way; start route side-b 10.4 and -12.2 deg (line 10) in two runs"
+todo = "GHOST-RCS-ANGLED-PUFF-DIRECTION"
+
+[[accepted]]
+case = "liquidenginemini.v2--shroud--burn-full--7a689fdc"
+profile = "stock-minimal"
+view = "*"
+measure = "fx:origin"
+noisy = true
+kind = "accepted"
+reason = "a stray particle behind the nozzle of a sparse flame moves where its envelope starts: side-b -58 px on the start route (line 37) in one of two runs, 18 px in the other; the real side's own sample halves differ by 41 px of length"
+todo = "PARTPARITY-SPARK-FLAME-ORIGIN"
+
+[[accepted]]
+case = "landingleg1-2--default--motion-deployed--d34c2f16"
+profile = "modded-compat"
+view = "*"
+measure = "motion:durationRatio"
+noisy = false
+kind = "ruled"
+reason = "owner ruling 2026-11-22: suspension droop is not modelled; the real strut keeps settling after its deploy clip (duration ratio 0.575 modded, 0.80 stock, 2026-12-04 reading runs)"
+todo = "GHOST-PARITY-RESIDUALS-2026-11-22"

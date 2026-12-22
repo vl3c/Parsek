@@ -61,6 +61,35 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   ceiling, `minSweepDeg` rendered-rotation floor, `resolvedLines` window, per
   `rotRef` `refs`); REPORT-ONLY unless armed via
   `GHOSTLIFE_ARMED_SPECS` - empty as shipped),
+  + `partparity.py`, the pure part ghost parity verifier behind the
+  `partParity` row (docs/dev/design-part-ghost-parity.md sections 5, 6, 10):
+  run.py's harvest leg MOVES each `<instance>/parsek-partparity/<label>/` a
+  lane's `PartParitySweep` steps name into `results/<runId>_partparity/`
+  right after the drive, inside the lock (own retention pass; only the
+  manifest and the sidecars reach the results archive), and the row judges it
+  there: a bad control, a Python recompute of the shape measures that
+  disagrees with the C# sidecar, an unfinished sweep, a sweep the C#
+  host-integrity guard stopped (the host broke, deorbited or vanished), or a
+  state run where more than half of one family's state cases failed their
+  press or timed out (design D.6) is a terminal `INVALID(parity-controls |
+  parity-instrument | parity-incomplete | parity-host-damaged |
+  parity-state-press)` from the
+  start; the per-part verdicts are REPORT-ONLY unless armed via
+  `[expectations.partParity] gating = true` (the roster
+  `PARTPARITY_ARMED_SPECS` in `lib/test_hlib.py`); armed, the P5 regression
+  gate reds `PARSEK-FAIL(part-parity)` on a measure that drifted past its
+  tolerance from the committed baseline `partparity/baseline-<profile>.json`
+  or a fail the accepted list `partparity/accepted.toml` does not cover
+  (writer and checker `tools/part_parity_baseline.py`, see "The part parity
+  baseline" below),
+  + `careercmp.py`, the pure career comparer behind the `careerCompare` row
+  (`[expectations.careerCompare]`: a reference save and its rewind /
+  fast-forward candidates, diffed facet by facet; REPORT-ONLY unless armed
+  via `CAREERCMP_ARMED_SPECS`; see "The career-compare row" below),
+  + `soakcheck.py`, the pure leak-soak judge behind the `soak` row
+  (`[expectations.soak]`: the `memprobe` lines a lane's `MemoryProbe` steps log,
+  judged across repeated cycles; REPORT-ONLY unless armed via
+  `SOAK_ARMED_SPECS`; see "The soak row" below),
   `provision/` (`provlib.py` pure, `provision.py`
   shell), `missions/` (M-B1: mission shells + `lib/mlib.py` pure mission
   decisions + `bootstrap_venv.py`), and their `test_*.py`. run.py drives
@@ -802,6 +831,55 @@ dirs / 2 GiB), and a 20-PNG census is not small. The sheet lives inside that
 directory, so pruning takes the page with the pictures; the V3 `_contact.html`
 survives and then points at images that are gone.
 
+Part ghost parity as one module (lanes, the regenerate / view / media commands, where
+every output lives and what is safe to delete): `harness/partparity/README.md`.
+
+### The part parity baseline (`tools/part_parity_baseline.py`)
+
+The armed `partParity` row compares each sweep with the committed baseline
+`partparity/baseline-<profile>.json` (per label and case, the band of the raw measures over the
+reading runs that pinned it) and the accepted list `partparity/accepted.toml` (case / view /
+measure, reason, todo id; `noisy = true` also waives the drift rule for a measure that moves run
+to run). Rules, tolerances and their measured basis: `docs/dev/design-part-ghost-parity.md`
+section 10 and Appendix F. A fix that removes a difference removes its accepted entry and
+re-pins the label in the same commit. The tool reads only manifests and sidecars, so the
+results archive's copy of a run serves as well as `results/`:
+
+```
+python tools/part_parity_baseline.py write --label pp1 <run1 sweep dir> <run2 sweep dir>
+python tools/part_parity_baseline.py check <sweep dir> [--notes]
+python tools/part_parity_baseline.py spread <sweep dir A> <sweep dir B> [--skip-noisy]
+python tools/part_parity_baseline.py accepted <sweep dir> ...
+```
+
+`write` refuses (exit 3) while a run holds a fail the accepted list does not cover and prints a
+TOML block for each, with an empty reason and todo to fill in: a difference is never accepted
+silently. `check` exits 1 on a gate red. Tests `lib/test_partparity_gate.py`, which also check
+the committed files: the list parses, every todo id is a todo header, every baseline file is in
+its canonical rendering, and every armed PP lane has a section per label it sweeps.
+
+### The part parity viewer (`tools/part_parity_view.py`)
+
+The page over a part ghost parity sweep (`results/<runId>_partparity/<label>/`, or a copy of
+one): every part of the install, real against ghost, one continuous scroll grouped part >
+skin > view, each view a REAL | GHOST | DIFFERENCE row, flagged parts first (an FX case adds its plume
+strips, real and ghost in lock step, and its effect rows). Verdicts and their
+trigger lines are `lib/partparity.py`'s, never typed on the page. It writes `index.html` +
+`data.js` (all sidecars as one JS literal, so it opens from `file://`), by default into
+`<sweep>/viewer/` with the images referenced in place; `--out <dir>` copies them. Two sweep
+directories show two profiles with cross links (`stock=<dir> restock=<dir>`), and
+`--baseline <dir>` marks the cases that moved; `--pinned` marks them against the committed
+baseline and accepted list instead, through the armed gate itself (moved = a gate red on the
+case). It refuses to write into the repository tree
+outside `results/`. Contract: `docs/dev/design-part-ghost-parity.md` section 8; tests
+`lib/test_part_parity_view.py`.
+
+```
+python tools/part_parity_view.py results/<runId>_partparity/pp1
+python tools/part_parity_view.py stock=<dir> restock=<dir> --baseline <older dir> --out ../../logs/partparity/<name>
+python tools/part_parity_view.py results/<runId>_partparity/pp1 --pinned --out ../../logs/partparity/<name>
+```
+
 ### The GUI mirror (`tools/gui_mirror.py`)
 
 The third page a census can produce, and the only one that is not a list of
@@ -1035,7 +1113,7 @@ the seam can tell a staged fixture from a real career.
 |---|---|---|
 | `GUI-24-census-timeline-filters` | `fixtures/local-saves/c1-gui` (SPACECENTER) | the Timeline window's scalar view state: each of the three source toggles OFF, the archive filter ON, the Custom range revealed with the window's only two sliders, two time-range presets and the entry list scrolled - eight states that read one identical value in every dump the census holds. Plus the Career window's two `Pending in timeline` folds COLLAPSED, which draw only under the divergence layout a long career produces |
 | `GUI-25-census-missions-state-sort-edit` | `interbody-route-recorded` (SPACECENTER) | both archive filters of the Missions window, four sort states across its two COLLIDING tables (the Recordings tab's Phase sort replaced the Info-toggle capture when the toggle was removed 2026-09-26), and all three in-place rename editors ARMED but not committed - the mid-edit layout no census gesture could reach, since the arming gesture is a double-click. Plus the Logistics route table sorted, the `Confirm: Delete Route` modal, and a round-trip-linked route at a non-1x cadence. The only committed host carrying stable Mission ids, auto root group names AND two routes at once |
-| `GUI-26-census-createroute-and-running-batch` | `rover-route-recorded` (SPACECENTER) | the `Create Supply Route?` confirm, whose spawn guard needs a live candidate carrying both `Tree` and `Analysis` - which only this host has. Plus the in-game test runner photographed WHILE a batch runs: `await=false` is the only way past the default form, which cannot terminate until the batch stops and so always photographs results |
+| `GUI-26-census-createroute-and-running-batch` | `rover-route-recorded` (SPACECENTER) | the Route Trim window's Create form (`op=target window=routetrim mission=`; it replaced the `Create Supply Route?` confirm on 2026-12-12), which needs a drawn route candidate carrying both `Tree` and `Analysis` - which only this host has. Plus the in-game test runner photographed WHILE a batch runs: `await=false` is the only way past the default form, which cannot terminate until the batch stops and so always photographs results |
 | `GUI-27-census-missions-include` | `bdock-recorded` (SPACECENTER) | the Missions tab's per-vessel include affordance: every vessel and every derived partner journey excluded (the greyed tab), every one included again (the partner-journey renderer's first picture), and one vessel excluded among included siblings |
 
 THREE STATES IN THIS FAMILY HAVE NO HOST AT ALL and are filed rather than faked, each
@@ -1279,18 +1357,18 @@ authoring summary.
 | `pointer` | `op=pointer x= y=` or `op=pointer park=true`, plus `[focus=] [nudge=]` | moves the REAL OS cursor into the client, INTENDED to make Unity's own hit test run: hover styles, `GUI.tooltip`, the per-window tooltip echo strip, the disabled-hover echo. MEASURED 2026-09-11: the cursor lands (read back within 1 px) and the hover does NOT paint, so none of those four surfaces is reachable yet - GUI-CENSUS-POINTER-LANDS-BUT-HOVER-DOES-NOT-PAINT. `park=true` goes to the client corner so a LATER capture is hover-free, which still works and is still worth doing. `focus=true` (take the foreground first) and `nudge=true` (one relative `SendInput` pair after the move, so the window gets a real `WM_MOUSEMOVE`) are the two OPT-IN flags aimed at that defect, both defaulting false and both unflown; the payload reports `focus= nudge= fgOutcome= fg= tooltip=` |
 | `find` | `op=find window= text= [ctrl=] [index=]` | captures one in-memory GUI tree and answers a control's `x y w h cx cy`, so a spec chains `${stepN.cx}` / `${stepN.cy}` into a `pointer` step. The MATCH LADDER is exact, then prefix, then contains, first rung with any hit winning outright - which is what lets `text=Real Spawn Control` address the live `Real Spawn Control (0)` without a spec guessing the count |
 | `expand` | `op=expand window=<missions\|logistics\|kerbals\|testrunner\|testrunnerglobal> key=<all\|none\|prefix:value> [state=]` | a window's own set-of-expanded-keys: group folders, chain blocks, mission vessel / leg rows and each mission's Collapse / Expand (`mission:<id>`, named keys only: `key=all` / `key=none` skip it; the Events foldout's `digest` prefix is gone), logistics route / candidate / section rows, Kerbals roster / flights folds, and - since wave 4 - either test runner's category folds through ONE `category:` prefix, one set per window with `window=` saying which (`TestCommandUiState.ExpandableWindowNames` is the authority on the list). BOTH runner windows OPEN with every category expanded, each seeding its fold set from its own discovery, so `key=none` is the load-bearing direction there: GUI-12 read `changed=113 expanded=0 total=113` on each, then `changed=1 expanded=1 total=113` for `key=category:GuiTree` |
-| `target` | `op=target window=structure mission=<id or name>` | opens the Structure window ON a mission (its Mission id, tree id or name) through its production opener, so it draws a populated Log instead of empty chrome; `route=` is refused (`target-route-retired`: a route's Log is its source mission's) |
+| `target` | `op=target window=<structure\|profile> mission=<id or name>`, or `window=routehistory route=<id or name>` | opens the Structure window (the Mission Log) or the Mission Profile ON a mission (its Mission id, tree id or name) through its production opener, so it draws a populated window instead of empty chrome; `route=` on either is refused (`target-route-retired`: a route's runs are the Route History, `window=routehistory route=`). `window=routetrim` takes exactly one of `route=<id or name>` (the Trim form of a stored route, through the detail Trim... button's opener) or `mission=<tree id>` (the Create form of a route candidate the Logistics window draws; `target-not-a-candidate` otherwise, both `target-route-and-mission`) |
+| `trim` | `op=trim window=routetrim [trimRow=N trimTick=<true\|false>] [trimPress=<apply\|createpaused\|createactivate\|cancel>]` | the open Route Trim window: no argument reads it (mode, rows, ticks, tickable rows, whether the confirm is enabled, the choice, the summary, result and warning lines); `trimRow` + `trimTick` ticks or clears one section through the row's own click body; `trimPress` presses one button through its own body (Apply / Create Paused / Create and Activate refused while the confirm is greyed). `routetrim-not-open` without an open window |
 | `picker` | `op=picker window=missions group=<name>\|recording=<id\|first>`, or `window=logistics route=<name>` | the popups a ROW arms: "Set Parent Group", "Manage Groups", the Logistics round-trip link picker |
 | `run` | `op=run window=<testrunner\|testrunnerglobal> category=<InGameTest category>` | runs ONE in-game test category through THAT WINDOW'S OWN `InGameTestRunner` - the category header `Run` button's body - so a capture can show the window's own results table populated. NOT the `RunTests` verb, and that is the whole point: each runner window builds its own runner with its own reflection discovery, so a `RunTests` batch drives a THIRD runner and leaves both windows reading "not run". Two-phase, polling `!runner.IsRunning`; `category=` is REQUIRED (never defaulted to everything) and the refusals are typed - `run-unsupported-window`, `run-category-arg-missing`, `run-category-unknown` (zero discovered tests), `run-runner-not-ready` (the window never drew, so its runner does not exist yet - put an `op=open` before it), `run-already-running`, `run-await-arg-invalid`, and the post-call `run-not-finished`. AN OPTIONAL `await=` (ABSENT MEANS TRUE, so every lane written before it is byte-identical) switches it: `await=false` returns as soon as the batch is confirmed dispatched, which is the ONLY way a capture can show the runner's RUNNING control bar - the default form returns once the batch has ENDED, so the table it photographs is always a finished one. Its payload is its own (`started= finished= discovered= running=`) and NOT the tally: mid-batch a Running row counts into `total` and into none of passed/failed/skipped. A category whose cells are all scene-ineligible finishes INSIDE `RunCategory`, so `finished=true` is a legitimate OK. By default the op's own runner is read by the addon's safe-point gate and nothing else executes mid-batch; under `await=false` a NARROW, OPT-IN relaxation admits exactly the six non-mutating verbs (`CaptureScreenshot`, `DumpGuiTree`, `RecordingState`, `MissionMark`, `ExportRenderManifest`, `ListHandles`) and still holds every other one - including `UiAction` itself, `RunTests`, and `FlushAndQuit`, which ends the process and would skip the runner's baseline revert. A held verb WAITS as long as the batch takes rather than timing out: the deferral clock is pinned for that pair. A LANE FLYING IT PINS `uiaction run ok ... failed=0` AND NOT THE `BATCH_COMPLETE` TALLY: `hlib.validate_spec` reserves the tally for a batch OWNER (a `RunTests` step XOR `[driver.autorun]`), and `CommittedBatchTallySourceSyncTests` only cross-checks those, so a pinned count here would be a hardcoded number with no gate keeping it true |
 | `dialog` | `op=dialog` | reports the live Parsek `PopupDialog` (`name title buttons`), which `DumpGuiTree` cannot see because a popup is uGUI |
 | `state` | `op=state window=<timeline\|missions> key=<name> state=<true\|false>\|value=<v>` | a window's SCALAR view state, the sibling of `expand` for the states that are single fields rather than sets. Timeline keys: `srcRecordings` / `srcActions` / `srcEvents` (the three filter-row source toggles, all reading `true` in every census dump), `archived`, `customRange` (reveals the window's only two sliders), `preset` (a VALUE key taking one of `Last Day` / `Last 7d` / `Last 30d` / `This Year` / `All`), `scrollY` (a VALUE key in pixels). Missions keys: `archived`, `scrollX` (`archivedMissions` was removed with the Missions tab's archive filter, 2026-09-30) (a VALUE key in pixels: the horizontal offset the window has only while a narrow screen caps it below its natural width; reads back 0 otherwise) (`expandedStats` was removed 2026-09-26 with the Recordings tab's Info toggle). `archived state=true` SHOWS archived rows (the Timeline's own positive sense, and the same persisted flag the Recordings tab's Archive checkbox writes in the opposite label sense). A mission's Collapse / Expand is not a state key: drive it with `op=expand window=missions key=mission:<id>`. TWO-SHAPED GRAMMAR: a bool key takes `state=` and REFUSES `value=`, a value key the mirror (`state-value-arg-not-for-key` / `state-bool-arg-not-for-key`), and neither has a default direction. `archived` IS ONE FLAG NAMED ONCE, valid on BOTH windows and always in the Timeline's positive sense: the Timeline's Archived toggle and the Recordings tab's Archive checkbox write the same PERSISTED bool (`GroupHierarchyStore.HideActive`) in opposite label senses, so a lane that sets it runs on a throwaway staged save. `key=srcRecordings state=false` is `REJECTED state-clamped-by-tab` while the tier filter is `rewindff` or `refly` - those tabs' own draw pass forces it back on - and the answer names the live tab. `scrollY` is the one key whose `after=` may legitimately differ from `want=`: the scroll view clamps it to its own content, which is why the payload reports the settled read-back |
 | `sort` | `op=sort window=<missions\|logistics\|spawncontrol> column=<name> dir=<asc\|desc>` | a sortable table's column and direction, written through the same two fields the header click writes PLUS that window's own cache invalidation (the Recordings tab needs `InvalidateSort`, Logistics needs both section row counts cleared; without them the table keeps its old row order under the new arrow). 20 Missions sort states, 16 Logistics and 8 Spawn Control were unphotographed. ON `window=missions` THE OP APPLIES TO THE SELECTED TAB: that one window hosts two tabs whose column sets collide, so the seam narrows the vocabulary to the live tab, answers `sort-column-not-on-tab` for the other tab's column, and reports `tab=` in the payload - put an `op=tab` step first. Both args are REQUIRED |
 | `select` | `op=select window=missions key=<vessel:<key>\|link:<id>\|leg:<intervalKey>\|all\|none> include=<true\|false> [mission=<id>]` | the Missions tab's per-vessel include affordance, its per-INTERVAL (leg) include (`leg:`, coverage wave 6: ONE `MissionCompositionNode.HeadLegId` through the interval checkbox's own body `MissionsWindowUI.ApplyIntervalInclusion`, so unticking a launch interval start-trims the loop) and its cross-tree partner-journey include, through `MissionVesselRowBuilder.ApplyVesselInclusion` and `Mission.IncludedForeignDockLinkIds` - the greyed / `" (partial)"` rows and an entire recursive renderer that had zero coverage. Key grammar is `expand`'s (split at the FIRST colon, so a mission interval key keeps its inner ones) and the bulk tokens CARRY their direction, so `include=` beside one is `select-include-with-bulk-key`. THIS IS THE ONE OP IN THE FAMILY THAT WRITES STATE PERSISTED WITH THE SAVE (`Mission.ExcludedIntervalKeys` / `IncludedForeignDockLinkIds` are serialized by the Mission codec), so a census lane using it runs on a THROWAWAY staged copy of its fixture - the op cannot enforce that, it is a lane rule. It reproduces the production click's conditional tail (`MissionStore.ClearLoopsConflictingWith` when including a link on a looping mission), because skipping it leaves two conflicting loops armed |
-| `clone` | `op=clone window=missions [mission=<id>]` | the Missions tab's Clone button body verbatim, `MissionStore.Clone`: a second Mission over the same tree carrying the source's include set and loop configuration (coverage wave 6, D11 `clone`). Payload `mission= copy= name= missions= excluded= links= loop=`; `copy` is capturable as `${label.copy}`. Like `select` it EDITS THE SAVE, so a lane using it runs on a throwaway staged fixture |
-| `edit` | `op=edit window=missions field=<recordingname\|groupname\|missiontitle> key=<row> [draft=<text>] [commit=<true\|false>]` | puts one of the in-place rename editors into EDIT MODE with a draft: a label becomes a `GUILayout.TextField`, so it is a LAYOUT change and not a restyle, and the arming gesture is a double-click the seam does not synthesise. `commit=` DEFAULTS TO FALSE, the opposite of the seam's other write ops, because none of these commits is "write a name" - a group or mission-title commit renames a root group plus its auto `/ Debris` and `/ Crew` subgroups plus `Mission.Name` atomically and rejects BOTH halves on a collision, and a recording commit silently drops a row that has left the committed list. `key=` means a RecordingId, a group NAME or a Mission id depending on `field=`, and the reject says which. `draft=` and not `text=` (that key is `op=find`'s). Assert on the payload's `armed=`, which is the settled read-back of the row-key sentinel; a commit step reports `armed=false` by design, its own body having cleared it. The other six in-place editors are NOT driveable - see the todo entry for why the two Logistics ones and the four period / auto-loop / warp ones need a different mechanism |
-| `raise` | `op=raise popup=<one of eight>` | calls ONE dialog's own production spawn site and STOPS, so the modal STANDS to be reported and photographed. The closed set is `actionblocked`, `savefailed`, `rewind`, `fastforward`, `seal`, and - since wave 6 - the three Logistics confirms `deleteroute`, `deletedormantroute`, `createroute`, each resolving "the first one" out of the store the window itself draws. (The two Settings wipe confirmations `wiperecordings` / `wipemilestones` left on 2026-09-26 with the Settings Data Management section.) Every row's spawn is reachable by a pure in-process call with data the host already carries. `deletedormantroute` will answer `dialog-target-unavailable` on any fixture with no dormant route, which is the normal shape - that bubble only grows on a rewound save. A raise while any Parsek popup stands is `REJECTED dialog-already-open` |
+| `edit` | `op=edit window=missions field=<recordingname\|groupname\|missiontitle\|vesselname> key=<row> [draft=<text>] [commit=<true\|false>]` | puts one of the in-place rename editors into EDIT MODE with a draft: a label becomes a `GUILayout.TextField`, so it is a LAYOUT change and not a restyle, and the arming gesture is a double-click the seam does not synthesise. `commit=` DEFAULTS TO FALSE, the opposite of the seam's other write ops, because none of these commits is "write a name" - a group or mission-title commit renames a root group plus its auto `/ Debris` and `/ Crew` subgroups plus `Mission.Name` atomically and rejects BOTH halves on a collision, and a recording commit silently drops a row that has left the committed list. `key=` means a RecordingId, a group NAME, a Mission id or (`vesselname`, the Missions tab's ship-row rename) a `<missionId>:<headRecordingId>` pair depending on `field=`, and the reject says which. `draft=` and not `text=` (that key is `op=find`'s). Assert on the payload's `armed=`, which is the settled read-back of the row-key sentinel; a commit step reports `armed=false` by design, its own body having cleared it. The other six in-place editors are NOT driveable - see the todo entry for why the two Logistics ones and the four period / auto-loop / warp ones need a different mechanism |
+| `raise` | `op=raise popup=<one of seven>` | calls ONE dialog's own production spawn site and STOPS, so the modal STANDS to be reported and photographed. The closed set is `actionblocked`, `savefailed`, `rewind`, `fastforward`, `seal`, and - since wave 6 - the two Logistics confirms `deleteroute`, `deletedormantroute`, each resolving "the first one" out of the store the window itself draws. (`createroute` left on 2026-12-12 with the confirm itself, replaced by the Route Trim window's Create form. The two Settings wipe confirmations `wiperecordings` / `wipemilestones` left on 2026-09-26 with the Settings Data Management section.) Every row's spawn is reachable by a pure in-process call with data the host already carries. `deletedormantroute` will answer `dialog-target-unavailable` on any fixture with no dormant route, which is the normal shape - that bubble only grows on a rewound save. A raise while any Parsek popup stands is `REJECTED dialog-already-open` |
 | `dismiss` | `op=dismiss popup=<same> [press=<OK\|Cancel>]` | takes it down. NO `press=` is the DEFAULT and means `PopupDialog.DismissPopup`, because most of these confirms mutate the save; the seam REFUSES every mutating confirm (`press-not-allowed`), so the only pressable labels across the whole table are the informational `OK` and the confirms' `Cancel` |
-| `mock` | `op=mock window=<kerbals\|career\|structure> mockState=<catalogue id\|none>` or `op=mock describe=true` | THE GUI STATE GALLERY primitive: hands ONE window a synthetic VIEW MODEL from a catalogue compiled into `Parsek.dll` while the real IMGUI draw code computes every rect and every string, so a census can photograph states no save reaches (43 states in P1: lost / retired / stand-in chains on Kerbals, the divergence banner and the Flow column on Career State, six unphotographed terminal statuses and the route pickup forms on Structure List). A PAIRED op - `mockState=none` is the clear (and a clear naming another window is refused rather than tearing down whatever was live), and every exit path clears unconditionally. SPELLED `mockState=` AND NOT `state=` because that key is ONE closed true/false vocabulary across three other ops, the same rule that made `op=find`'s filter `ctrl=` rather than `kind=`. ITS READ-BACK IS DRAW-PRODUCED AND THREE-PHASE, which is the whole point: phase 1 applies the window's chrome and captures it WITHOUT the mock, phase 2 installs the data and captures again, and every WITNESS string - derived from the payload through the real per-column formatters, the row carrying the state's declared branch first - must be present in the second capture over THAT WINDOW's own subtree and absent from the first. Reading back the field just written is the vacuous read-back `op=rect` had to be fixed for; a witness the unmocked window already draws witnesses nothing, which is what the baseline catches. NOTHING IT INJECTS CAN REACH A SAVE: every member is a UI-layer field no writer reads, enforced by `scripts/grep-audit-gui-mock-writeset.ps1`, and `SaveGame` refuses `save-refused-gui-mock` while a scope is live. A mocked capture announces itself forever through a `mock` block in its `.gui.json`. Ten typed refusals (`mock-arg-missing`, `mock-state-unknown`, `mock-window-unsupported`, `mock-state-window-mismatch`, `mock-refused-scene`, `mock-refused-session-live`, `mock-refused-mode` - the current complexity mode hides that window's launcher, so no player can have it on screen - `mock-not-applied`, `mock-restore-failed`, and `mock-scope-broken`, which means the model was there and WENT AWAY and sends an author to a missing suppression site). `SaveGame`, `LoadGame` and `RunTests` each refuse `save-refused-gui-mock` while a scope is live. NEVER FLOWN, and an hlib gate refuses any committed spec that drives it until `tools/gui_mirror.py` reads the dump's `mock` block - without that a mocked capture files under a real fixture's name and can pair against a real one in Compare. Design: `docs/dev/design-gui-state-gallery.md` |
+| `mock` | `op=mock window=<kerbals\|structure\|profile> mockState=<catalogue id\|none>` or `op=mock describe=true` | THE GUI STATE GALLERY primitive: hands ONE window a synthetic VIEW MODEL from a catalogue compiled into `Parsek.dll` while the real IMGUI draw code computes every rect and every string, so a census can photograph states no save reaches (43 states in P1: lost / retired / stand-in chains on Kerbals, the divergence banner and the Flow column on Career State, six unphotographed terminal statuses and the route pickup forms on Structure List). A PAIRED op - `mockState=none` is the clear (and a clear naming another window is refused rather than tearing down whatever was live), and every exit path clears unconditionally. SPELLED `mockState=` AND NOT `state=` because that key is ONE closed true/false vocabulary across three other ops, the same rule that made `op=find`'s filter `ctrl=` rather than `kind=`. ITS READ-BACK IS DRAW-PRODUCED AND THREE-PHASE, which is the whole point: phase 1 applies the window's chrome and captures it WITHOUT the mock, phase 2 installs the data and captures again, and every WITNESS string - derived from the payload through the real per-column formatters, the row carrying the state's declared branch first - must be present in the second capture over THAT WINDOW's own subtree and absent from the first. Reading back the field just written is the vacuous read-back `op=rect` had to be fixed for; a witness the unmocked window already draws witnesses nothing, which is what the baseline catches. NOTHING IT INJECTS CAN REACH A SAVE: every member is a UI-layer field no writer reads, enforced by `scripts/grep-audit-gui-mock-writeset.ps1`, and `SaveGame` refuses `save-refused-gui-mock` while a scope is live. A mocked capture announces itself forever through a `mock` block in its `.gui.json`. Ten typed refusals (`mock-arg-missing`, `mock-state-unknown`, `mock-window-unsupported`, `mock-state-window-mismatch`, `mock-refused-scene`, `mock-refused-session-live`, `mock-refused-mode` - the current complexity mode hides that window's launcher, so no player can have it on screen - `mock-not-applied`, `mock-restore-failed`, and `mock-scope-broken`, which means the model was there and WENT AWAY and sends an author to a missing suppression site). `SaveGame`, `LoadGame` and `RunTests` each refuse `save-refused-gui-mock` while a scope is live. NEVER FLOWN. The hlib gate that refused a committed spec driving it lifted when `tools/gui_mirror.py` learned the dump's `mock` block (a mocked capture files under the `mock` dataset, so it cannot pair against a real one in Compare); the first committed use is `GUI-4-census-missions-docked`'s two Mission Profile states, unflown. Design: `docs/dev/design-gui-state-gallery.md` |
 | `warp` | `op=warp window=spawncontrol` | presses the Real Spawn Control table's FIRST row "Warp" button (to the spawn on a `Ready` row, to just before the departure on a `Leaves` row) through the button's own click body `SpawnControlUI.ExecuteRowWarp`, so the `Real Spawn Control: warp to '<vessel>' recording #N` line and the time jump it triggers are the ones a player's click produces. `op=sort` picks which row is first. ONE-PHASE (the jump runs inside the call; the spawn at recording end belongs to the playback loop, so assert it with log contracts). Refuses, pressing nothing: `window-not-open` (the window is shut - it auto-closes with zero candidates), `warp-no-candidate-row`, `warp-button-disabled` (the row is `Too fast`, `Leaving` or `Passed` - a greyed button is not clicked; the refusal carries the button's own disabled-hover text), and `warp-unsupported-window` for any other window. First consumer: `RSC-1-real-spawn-control-warp` |
 
 `RouteCommand` GREW THREE ACTIONS in the same wave, and they are not `UiAction` ops - the
@@ -1365,7 +1443,7 @@ SIX AUTHORING RULES that cost a flight if missed:
 - **A PINNED `describe` ECHO CARRIES THE WHOLE WINDOW TABLE.** `op=describe` reports
   `windows=<n>` for the seam's TABLE, not for the scene's drawn set, so adding or removing a
   window row moves that number on EVERY census lane at once, and every spec that pins the echo
-  has it re-pinned in the same commit (the table has 11 rows today). A row changed without that
+  has it re-pinned in the same commit (the table has 12 rows today). A row changed without that
   sweep reds every lane that pins the echo. The last row is the global Ctrl+Shift+T runner
   (last in the table, because the main window has no button for it).
 - **Order the speculative steps LAST.** The always-collect leg harvests on a driver-INVALID
@@ -1615,8 +1693,10 @@ runs.
 ## The machine lock (one PC owner at a time)
 
 The machine has ONE owner at a time: a serial `run.py`, a
-`provision/provision.py`, or the parallel runner (`tools/parallel_runner.py`).
-They are arbitrated by ONE lockfile:
+`provision/provision.py`, or the parallel runner (`tools/parallel_runner.py`),
+OR it is shared by up to two (three when the owner is away) COPY LEASES, one
+per agent thread (see "Copy leases" below). Every machine owner refuses while a
+lease is live. The owners are arbitrated by ONE lockfile:
 
 ```
 <umbrella-root>/automation/.ksp-machine.lock
@@ -1725,8 +1805,14 @@ in its 1280x720 window (the earlier ~5 GB VRAM figure was a fullscreen copy).
 Free RAM is 14.8 GB with no KSP running and 6.07 GB at its lowest with two
 copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
-uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 4.4 GB on disk (Squad and SquadExpansion
-are junctions to the dev install).
+uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
+are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+
+**Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
+that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`
+overrides it, `0` turns it off). Not retryable and flake-exempt; every remaining lane of the selection
+refuses the same way until space is freed.
 
 **Provisioning a copy.**
 
@@ -1748,8 +1834,10 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 `docs/dev/design-autotest-stack-setup.md`, "Provisioning slot copies".
 
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
-stock-tree 50020, modded-compat 50040; copy k uses `base + 2*(k-1)` for RPC and
-the next port for the stream. Before EVERY launch (serial or slot) run.py
+stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
+50100, modded-realchute 50120; copy k uses
+`base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
+(serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
 ports and passes the same ports to the mission, then refuses
 `INVALID(port-busy)` when either port already accepts a connection on
@@ -1795,10 +1883,11 @@ python run.py --slot stock-minimal-2 --ids <lane> --tests-prebuilt --no-coverage
   mini-lock; retries pass through it too), so the boot focus grabs and the
   boot contention do not pile up.
 
-**The four parallel-run INVALID subkinds** (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`)
+**The six parallel-run INVALID subkinds** (`hlib.PARALLEL_RUN_INVALID_SUBKINDS`)
 are pre-boot refusals about the MACHINE, never the scenario: `port-busy`,
-`runner-token`, `slot-locked`, `slot-profile-mismatch`. None is retried and all
-four are flake-exempt (`hlib.FLAKE_EXEMPT_INVALID_SUBKINDS`), like
+`runner-token`, `slot-locked`, `slot-profile-mismatch`, and the two copy-lease
+ones `lease-invalid` / `lease-exclusive`. None is retried and all
+six are flake-exempt (`hlib.FLAKE_EXEMPT_INVALID_SUBKINDS`), like
 `instance-locked`. Listed apart from them, `partner-lost`
 (`hlib.PAIR_INVALID_SUBKINDS`) is a paired lane's partner ending or timing out at a
 barrier (or a paired lane flown alone): terminal, never retried, flake-exempt
@@ -1841,6 +1930,89 @@ focus-loss input lock, so an unfocused copy can still warp.
 
 **Parallel runs** use all of the above: see "Parallel runs
 (`tools/parallel_runner.py`)" under "Running a tier on request".
+
+## Copy leases (two agent threads, two copies)
+
+A COPY LEASE gives one worktree (one agent thread) one install copy for as long
+as its work takes: its own `provision.py` and any number of `run.py` calls,
+with gaps between them. Two threads holding two leases fly at the same time,
+each on its own Parsek.dll, and neither can provision over the other's copy.
+Contract: `lib/leases.py` (pure), `provision/leaseio.py` (file I/O),
+`tools/ksp_lease.py` (the CLI).
+
+```
+cd harness
+python tools/ksp_lease.py claim --owner "<thread name>"        # lowest free copy, provisioned first
+python tools/ksp_lease.py claim --owner "<thread name>" --copy 2
+python provision/provision.py --profile stock-minimal --lease  # this worktree's DLL to THIS copy only
+python run.py --lease --id LANE-A                                  # flies in the leased copy (or --tag, --ids-file)
+python tools/ksp_lease.py status                                # every lease + the machine lock
+python tools/ksp_lease.py renew --ttl-hours 4
+python tools/ksp_lease.py release                               # when the thread's flights are done
+```
+
+- **Files.** The registry entry `automation/.ksp-lease-<slot>.json` holds the
+  slot, a random token, the owner label, the worktree, claim / renew times, the
+  time to live and the DLL pin. The worktree keeps the slot and the token in
+  `harness/.ksp-lease.json` (gitignored), which `run.py --lease` and
+  `provision.py --lease` read, so no token is carried between shell calls. A
+  worktree holds at most one lease; claiming again renews it.
+- **Lifetime.** Live until `renewedAt + ttlSeconds` (default 3 h, at most 12 h).
+  No pid is involved: a lease spans processes on purpose, to cover the gaps
+  between calls that used to leave the machine lock free mid-recipe. Every
+  leased `run.py` renews it at selection start and at each attempt boundary;
+  `renew` and a repeated `claim` push it out by hand; `release` ends it. A
+  lease left behind simply expires.
+- **Claim.** Made while holding the machine lock for a moment (exit 3 when a
+  serial run, a plain provision or the parallel runner owns the PC), refused
+  `cap-reached` beyond `--cap` live leases (default 2 while the owner uses the
+  PC; `--cap 3` when the owner is away), `slot-leased` when the asked copy is
+  another thread's, `slot-locked` while a run still flies in it. Without
+  `--copy` the lowest free copy is chosen, provisioned copies first; an
+  unprovisioned one is named and must be provisioned under the lease. The
+  claim pins the copy's deployed Parsek.dll sha256 (when it has one).
+- **Machine owners refuse while a lease is live.** A serial `run.py` writes
+  `INVALID(instance-locked)` rows, a plain `provision.py` (and `--copy K
+  --remove`) aborts `EC-10` naming the lease, the parallel runner exits 3,
+  `tier_runner.py` skips. Each takes the machine lock first and checks the
+  registry while holding it (`leaseio.acquire_machine`), so a lease and a
+  machine owner never both hold the PC. Three cases fail closed: an expired
+  lease still counts as live while a live process holds its copy's slot lock
+  (an attempt longer than the lease, whose next boundary renews it); a
+  registry file that exists but cannot be read counts as live until its mtime
+  is older than the longest time to live; and a live slot lock with no lease
+  and the machine lock free refuses the machine owner too (`EC-10` naming the
+  slot), since whatever holds it is flying a KSP that owner cannot see.
+- **`provision.py --lease`** takes only the leased copy's slot lock (aborting
+  `EC-10` while a run flies there), checks only a KSP running from that copy
+  (`EC-1`), provisions that copy (`--copy` defaults to the lease's; another
+  copy or `--remove` is refused) and, on success, re-pins the lease to the DLL
+  it deployed.
+- **`run.py --lease`** takes only the leased copy's slot lock, never the
+  machine lock and never the Unity prefs duty; it admits the copy against the
+  lease's DLL pin instead of copy 1's DLL (a copy deployed over by anyone reads
+  `INVALID(drift)` before boot; an unpinned lease refuses the same way), scopes
+  the zombie probe to its own copy, spaces its launch like a slot child, and
+  defaults to `--window desktop` (the last virtual desktop that is not the
+  current one; one desktop falls back to minimise). It refuses
+  `INVALID(lease-invalid)` with no live lease (none, released, expired, or
+  re-claimed by another worktree; also mid-selection, which stops the rest),
+  `INVALID(slot-profile-mismatch)` for a lane of another profile and
+  `INVALID(lease-exclusive)` for a lane that moves the cursor or takes the
+  foreground (`parallel.exclusive_reason`), which needs the whole machine.
+  Everything else a serial run does stays: this worktree's results, coverage
+  and retention sweeps are its own, and the run-index append takes the
+  machine-wide mutex `automation/results-archive/.index-append.lock`.
+- **Unity screen prefs.** The first live claim takes the snapshot and the last
+  release restores it (the machine owner's duty when no lease exists). A
+  snapshot left by expired leases is restored by the next holder's start, as
+  after a crash.
+- **Known limit.** Two worktrees flying the SAME lane in the same minute get
+  the same runId, and the second copy to the machine-wide results archive
+  overwrites the first's folder (each worktree's own `results/` is intact).
+- **What it does not change.** The parallel runner still owns the whole
+  machine for its run; a lease does not fly through it. `--hold` watch lanes
+  and exclusive lanes need the machine, so they fly with no lease live.
 
 ## Running a tier on request (agent-driven)
 
@@ -1929,7 +2101,9 @@ product is images somebody is about to look at.
   (exit 2) and stops. Provisioning DEPLOYs whatever
   `Source/Parsek/bin/Debug/Parsek.dll` the invoking worktree holds, which is as
   likely to be a half-finished build as a release candidate; which worktree's
-  DLL the automation instance carries is a human call, always. The one
+  DLL the automation instance carries is the session's explicit choice, made
+  under `.claude/CLAUDE.md` "Harness flights: who may fly what",
+  never the tool's. The one
   exception is a full run invoked with `--provision`, where the requester named
   that choice on the command line.
 - **Never re-run a finding.** `run.py` owns retry policy; a PARSEK-FAIL that
@@ -1961,7 +2135,10 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `longhaul` (`tier_runner.FULL_RUN_TIER_ORDER`): a broken build shows inside the
   first half hour, and the five-hour long-haul set comes last. Inside a tier the
   reference install `stock-minimal` first, then `stock-tree`, then
-  `modded-compat`; inside that, spec file order. A test pins that every
+  `modded-compat`, then `modded-restock`, then `c1-career` (V's career mirror, whose
+  only lanes sit on an operator-local fixture), then `steam-mirror` (a permanent copy of V's
+  Steam install with all its mods), then `modded-realchute` (modded-restock plus RealChute,
+  operator lane PP-16 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -2117,6 +2294,11 @@ cd harness && python tools/parallel_runner.py resume --name nightly-1
   (`<ended> <VERDICT> <id> attempts=N wall=Ns slot=S runIds=a,b`; `NO-REPORT`
   when the child left no report) and a final `# totals` line. The children
   still write `results/summary.txt` and every result JSON as usual.
+  The runner rewrites its files by a temp file and a rename; while another
+  process holds the target open (a `tail -f`, an antivirus scan) the rename is
+  retried for 10 s and then the text is copied over the file in place, so a
+  reader never ends the run. Watch the runner's console capture rather than
+  `summary.txt` all the same.
 - **End of run.** Once, after the last child exited and while the lock is
   still held: the run index append with every run id the reports name
   (`tools/run_index.py` `append_runs`), then `run.py --refresh-coverage` and
@@ -2443,6 +2625,115 @@ census case: someone's long-lived career, whose old recordings a screenshot lane
 has nothing to do with), never to get past a finding the lane produced. Full
 contract: `docs/dev/design-autotest-harness-core.md`, verifier 3.
 
+### The career-compare row (`[expectations.careerCompare]`)
+
+Turns "rewind the career to the start, fast-forward back to the same date,
+compare the saves" into a verdict. The lane saves a REFERENCE save
+(`SaveGame name=<ref>`), rewinds, fast-forwards back to the same UT and saves
+one or more CANDIDATES; every file lands in the produced save folder
+`<instance>/saves/<runSave>/<name>.sfs`. The row (7f, after partParity) reads
+each declared pair there and `lib/careercmp.py` diffs them:
+
+```toml
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "rwff1-ref", candidate = "rwff1-cycle1" } ]
+known = [ { facet = "kerbals.careerLog", todo = "REPLAY-CAREER-LOG-FLIGHT-COUNTER-RESET" } ]
+minCompared = { milestones = 10, vessels = 1 }   # optional, per pair
+tolerances = { "pools.funds" = 1.0 }               # optional overrides
+```
+
+Facets: `pools.funds` / `pools.science` / `pools.reputation` (tolerances 1.0 /
+0.01 / 0.01), `techs` (Available techs and their purchased parts), `facilities`
+(levels), `contracts` (by guid, settled states only: Active, Completed, Failed,
+Cancelled, DeadlineExpired, Declined; Offered and other random offer churn is
+info), `milestones` (the ProgressTracking tree as paths; a missing body node is
+its own line naming the body and its sub-milestone count), `milestones.ut`
+(reached / completed UTs, 1 s), `milestones.details` (a milestone's own crew
+and vessel record), `kerbals` (type, state, trait, experience;
+Applicant and Unowned kerbals are random and only counted), `kerbals.careerLog`
+(CAREER_LOG entries and the CAREER_LOG / FLIGHT_LOG `flight` counters),
+`vessels` (FLIGHTSTATE vessels matched by name and type, duplicates paired by
+best orbit match; sit, crew, part count, then lat / lon / alt on the surface or
+REF / SMA / ECC / INC / LAN / LPE in flight, never MNA / EPH; ghost map vessels
+and SpaceObjects excluded) and `ghostVessels` (the count of ghost map vessels
+saved). The other tolerance keys are `kerbals.experience`, `facilities`,
+`vessels.smaRel`, `vessels.ecc`, `vessels.angleDeg`, `vessels.latLonDeg` and
+`vessels.altM`.
+
+Report lines read `<facet> <key>: ref=<x> cand=<y>`, prefixed with the pair.
+Missing scenario on both sides skips the facet; on one side it is a mismatch.
+A facet listed in `known` is reported and never gates (an entry with a
+`key = "<prefix>"` covers only the lines whose key starts with it, e.g. one
+milestone path, and the rest of that facet still gates); one that showed no
+mismatch on any pair is reported as `knownButClean` (the bug may be fixed).
+`minCompared` gates when a facet compared fewer items than declared on any
+pair (the comparer looked at nothing). A missing pair file or a parse error
+gates as its own line. Armed, any of these reds `PARSEK-FAIL(career-compare)`;
+unarmed, the row is `REPORT`. Driver-INVALID and killed runs record `SKIPPED`.
+The armed set is the `CAREERCMP_ARMED_SPECS` roster in `lib/test_hlib.py`
+(pre-registered ids with no spec file yet are tolerated). A pair file no
+`SaveGame` step names is a pre-launch warning.
+
+Offline, the same comparer runs over any two save texts:
+`careercmp.format_comparison(careercmp.compare_careers(ref_text, cand_text))`
+returns the per-facet report lines (compared count, mismatches, info).
+
+### The soak row (`[expectations.soak]`)
+
+Turns "no memory or storage leak, however many times we cycle" into a verdict.
+The lane runs one cycle N times and ends each with a `MemoryProbe
+label=<prefix><n>` seam step. The probe (non-mutating; by default a full GC,
+`Resources.UnloadUnusedAssets` and 5 settle frames first, `collect=false` skips
+them) logs ONE line on the TestCommands tag:
+
+```
+memprobe label=rff8-cycle3 collect=true gcBytes=... unityAllocated=... ... rewindPointsFiles=... elapsed=2.1s
+```
+
+Its keys (`lib/soakcheck.py` `METRIC_KEYS`, kept equal to the C# by
+`MemoryProbeSourceSyncTests`): `gcBytes`, `unityAllocated`, `unityReserved`,
+`monoUsed`, `monoHeap`, `textureMemory`; `gameObjects` (active),
+`gameObjectsAll` (inactive and prefabs too), `meshes`, `materials`, `textures`,
+`vessels`, `ghostMapVessels`, `mapStateEntries` (the ghost map's per-ghost
+tables, summed), `ghostStates` (flight engine or KSC playback); `recordings`,
+`trees`, `ledgerActions`, `gameStateEvents`, `contractSnapshots`, `baselines`,
+`milestones`, `rewindPoints`, `supersedes`, `retirements`, `tombstones`,
+`logRateKeys`, `logOnChangeKeys`; and the save folder: `saveBytes` / `saveFiles`
+(everything), `saveBytesNet` / `saveFilesNet` (without the save-root named saves
+and stock's `Backup/`, which a lane that saves every cycle grows by design),
+`namedSaveBytes` / `namedSaveFiles`, `persistentBytes`, `parsekBytes` /
+`parsekFiles` and bytes / files of `Parsek/Recordings`, `Parsek/Saves`,
+`Parsek/GameState`, `Parsek/RewindPoints`. A reading the scene cannot supply is
+`-1`.
+
+The row (7g, after careerCompare) reads those lines out of KSP.log:
+
+```toml
+[expectations.soak]
+gating = true
+probes = "rff8-cycle"   # label prefix; probes ordered by the number after it
+warmup = 2              # first N cycle probes excluded from the judgement
+minProbes = 10          # fewer cycle probes than this gates
+counts = ["recordings", "ledgerActions", "vessels"]   # must stay EXACTLY equal
+[expectations.soak.growth]                            # max least-squares slope per cycle
+gcBytes = 8000000
+saveBytesNet = 65536
+```
+
+Every `counts` and `growth` metric is reported with first, last, min, max and
+slope (`verifiers.soak.metrics`, and the `verify soak` harness line). A gap in
+the cycle numbers, fewer probes than `minProbes`, a repeated label (the last
+line wins), a metric a probe does not carry or reads as `-1`, a changed count or
+a slope over its limit is a problem; armed, any problem reds
+`PARSEK-FAIL(soak-growth)` (after career-compare, before ledger), unarmed the
+row is `REPORT`. Driver-INVALID and killed runs record `SKIPPED`. A metric is
+judged one way (`counts` or `growth`, never both). The armed set is the
+`SOAK_ARMED_SPECS` roster in `lib/test_hlib.py`. Fewer `MemoryProbe` steps
+named `<probes><n>` than `minProbes` is a pre-launch warning. A probe's
+garbage collection and asset unload make it a few seconds long; keep probes out
+of timing-sensitive stretches.
+
 ### The machine-wide results archive (survives worktree removal)
 
 `results/` lives inside a worktree and is gitignored, so removing the worktree
@@ -2640,9 +2931,18 @@ worktree (named like the run id or `<YYYY-MM-DD_HHMM>[_label]`) stores no
 worktree. Such rows link to each other (`link_attempts` keys on the missing
 worktree too) and never to a row that has one.
 
-Health facts are only what the mod logs. NOT logged, so not measured: frame
-time on frames under the 8 ms playback / 4 ms recording budget (no frame-time
-percentiles against ghost count) and per-frame allocations or GC counts.
+Health facts are only what the mod logs. The `frame` fact is the one that reads
+the seam's TestCommands tag rather than Diagnostics: a lane's `FrameProbe
+label=<l> frames=<N>` steps (automation only, map icons plan step 12; lane GUI-9
+runs `all-on` and `all-off`) each log one `frameprobe label= frames= scene=
+mapView= frameMsAvg= frameMsP50= frameMsP95= ... ghostMapVesselsMax= ...
+presenceMsAvg= ... directorMsAvg= ... placementMsAvg= ... gcGen0=` line (a section
+never entered reads `n/a`), and the row keeps `[count, maxP50Ms, maxP95Ms,
+maxGhostMapVessels]`; the per-label readings stay in the line, and a spec
+requires such a line by label and frame count only, never by value. NOT logged,
+so not measured: frame time on frames under the 8 ms playback / 4 ms recording
+budget outside a `FrameProbe` window (no frame-time percentiles against ghost
+count) and per-frame allocations or GC counts.
 `runindex.NOT_LOGGED` names the one log line each would need. Each fact parser
 is pinned to its C# literal and writer call by
 `test_runindex.HealthFactSourceSyncTests`, so a reworded line reds there instead
@@ -2795,7 +3095,7 @@ What it replays - only the gating evaluators that are pure over an archive:
 | `hlib.scan_unity_exception_stacks` + `evaluate_unity_exceptions` | inject a Parsek throw-site exception, and a stock throw with a Parsek caller |
 | the anomaly sweep | one raise of each gated token |
 | `saveparse` windows (armed blocks only) | the measured facet +1 / -1 / 0 against the evaluator's own window rule |
-| `saveparse.parse_parsek_scenario` + `evaluate_save_structure` (armed blocks only; `mutsave`) | edits to the archived `persistent.sfs` that push each window across each declared bound, plus per-block faults (torn save, no ParsekScenario node, a missing `pointCount`, a route the codec drops, a missing `completedCycles`) |
+| `saveparse.parse_parsek_scenario` + `evaluate_save_structure` (armed blocks only; `mutsave`) | edits to the archived `persistent.sfs` (and to the `Parsek/RewindPoints` listing beside it, for the rewind block's file facets) that push each window across each declared bound, plus per-block faults (torn save, no ParsekScenario node, a missing `pointCount`, a route the codec drops, a missing `completedCycles`, an unread rewind-point listing) |
 | `hlib.evaluate_expectations`, `logContracts.forwardedSeeds` (`mutlib.mutate_forwarded_seeds`) | on each seed line that satisfies an item: delete the line, drop the item's first expected entry, add an unknown extra seed, add a lone half of the item's first acceptable group |
 | `hlib.evaluate_expectations`, forbidden list (`mutforbid`) | a line each forbidden regex itself matches, injected framed (`[LOG hh:mm:ss.mmm] `) and then bare, just before the quit marker |
 | the mission chain (`mlib.resolve_flight_verdict` / `build_mission_result`, `missionverify`, `hlib.classify_mission_step` / `classify_verdict`; `mutmission`) | each archived assertion with its reading removed, a blind replay of the shell's `evaluate` with no telemetry, each post-mission outcome step answered ERROR / REJECTED / never, result-file faults |
@@ -2846,6 +3146,19 @@ whole baseline (no KSP.log), over the newest `--max-tries` archived produced sav
 armed blocks pass, then the spec's committed `fixture.saveTemplate` when that passes
 (`--no-fixtures` skips it; an operator-local template is never read). A full run (no
 `--save-only`) adds the same edits to any lane whose archive carries a save.
+
+The rewind block's two FILE facets (`rewindPointFiles`, `unlistedRewindPointFiles`) read
+the `Parsek/RewindPoints` folder beside the save, not the `.sfs` text. The checker reads
+that listing through the live verifier's own reader (`run.read_rewind_point_listing`, the
+one `run.read_save_structure` calls), so a save is judged with exactly the listing a
+flight would see: a missing folder is an empty listing (0 files), an unreadable one leaves
+the facets unmeasured (a defined `not measured` mismatch). The edits change a copy of the
+listing, never the disk: below a bound they drop files (`rewindPointFiles`: listed files
+first, so the unlisted count stays put; `unlistedRewindPointFiles`: unlisted ones only),
+above it they add a fresh `.sfs` no POINT lists, and an armed rewind block with a file
+window gets the `unread-listing` fault (no listing at all must red the file windows, never
+read as zero). A results archive under `<umbrella>/automation/results-archive/` keeps no
+produced save, so these edits need the worktree's `harness/results/<runId>_save/`.
 
 Ledger-oracle edits (phase 2 PR 2, `lib/mutledger.py`). The ledger verifier needs the
 run's seed, and the archive already carries it: `run.py` writes the seed's careerSave-shaped
@@ -2950,6 +3263,140 @@ the lane's other checks still run.
 Not replayed: the C# log validator, the offline recording analyzer, the in-game
 `testResults` / batch tally row, the ghost-lifecycle row (`ghostlife`) and render
 composition.
+
+## Two-boot lanes: crash and relaunch (`relaunchAfter`)
+
+A lane that must prove what the NEXT start of the game does (lane MRW-4: KSP dies
+mid-rewatch, and the next start's main-menu recovery puts the save back) runs KSP twice in
+one attempt, on the same install, staged once. The step that ends a boot carries the
+step-level key `relaunchAfter`:
+
+```toml
+{ cmd = "Rewatch", args = { op = "abandon" }, expect = "OK", relaunchAfter = "exit" },
+{ cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+```
+
+- `"exit"`: the step quits the game itself (`FlushAndQuit`, `Rewatch op=abandon`); run.py
+  waits up to 120 s for the process to exit, else kills it (`KILLED` scope `relaunch-exit`).
+- `"kill"`: any other seam step; run.py kills the process tree right after the answer (a
+  crash: no quit path runs).
+- The next step must be a `LoadGame` of the staged save (the next boot's handshake);
+  `relaunchAfter` is refused on a mission-phase step, the last step, a step that expects
+  anything but `OK`, and an `autorun` driver.
+- `relaunchOldFile = "<path inside the save folder>"` on the same step (optional): between
+  the boots run.py writes a small file there, dated 30 days back (lane MRW-4: a file that is
+  not the rewatch's). Never over an existing file; only plain relative paths.
+
+Between the boots run.py moves `KSP.log` / `Player.log` aside (`KSP.boot1.log`), launches
+again exactly as the first time (same env, args, launch spacing, window handling) and
+stages nothing: the save, the channel files and `GameData/Parsek/PluginData/` stay as
+boot 1 left them. It works the same under `run.py --lease`, the slot lock and `--slot`
+(the attempt's lock covers every boot). After the drive the boots' logs are stitched into
+one `KSP.log` / `Player.log`, with `[harness] ---- relaunch: boot 2 of this attempt starts
+here ----` between them, so a logContract reads both boots and can order them by that
+line. The result record carries `kspExit.boots` and `kspExit.relaunches`. The C# log
+validator reads only the latest session (the last boot's), so its recording rules follow
+the last boot's steps. Staging every lane removes any set-aside boot log and the
+instance's rewatch return points, so a lane killed between its boots leaves nothing for
+the next. Contract: `docs/dev/design-autotest-harness-core.md` -> "Two-boot lanes (the
+relaunch)"; smoke legs `test_run_smoke.TwoBootSmokeTests` (fake modes `pass` and
+`rewatch-abandon-hang`), pure cells `test_hlib.RelaunchStepTests`.
+
+## Watch lanes: looping a mission for the owner to watch (`run.py --hold`)
+
+A watch lane sets up a looped mission and puts the camera on it: a liftoff, a landing
+near a base, an approach and docking, or a transfer between bodies in map view. Flown
+unattended it is an ordinary light `operator` lane (setup, one screenshot, plus a
+map-geometry dump in map view, FlushAndQuit; the TP picture lanes' expectations). Flown
+with `--hold` it is ATTENDED: the harness runs the setup steps, stops before
+`FlushAndQuit` (or before the step `[watch] holdBefore = "<label>"` names), and keeps KSP
+open until the owner closes it; then it collects logs and writes an `OBSERVED` result,
+never `PASS`. Contract: `docs/dev/design-autotest-harness-core.md` -> "Attended hold
+mode (watch lanes)"; pure decisions in `lib/watchlane.py`.
+
+```
+python run.py --id WL-2-landing-mun --hold                    # a committed lane
+python run.py --spec scenarios/local/WL-mine-duna.toml --hold  # an operator-local lane
+```
+
+What a hold does and does not do:
+
+- It takes the machine lock like any run and heartbeats it while held (and refuses
+  `--slot`: a hold needs the owner at the screen). It flies ONE scenario, once.
+- No run budget and no budget kill. A setup step that misses its `expect` or gets no
+  reply in its step wait starts the hold early (subkind `setup-incomplete`) instead of
+  killing the game. The boot-stall watchdog still applies.
+- The hold ends when KSP exits, when the stop request is dropped (`tools/tier_runner.py
+  --stop`, or create `results/stop-request`; the harness closes KSP), or after
+  `--hold-max-minutes` (default 240, 0 = none).
+- The result (`results/<runId>.json`) carries `mode = "hold"` and a `hold` block. It is
+  not archived, not appended to the run index, and every coverage / flake / duration /
+  lane-health reader drops it (`hlib.is_hold_result`). The screenshots and KSP.log land
+  in `results/<runId>_shots/` and collect-logs runs, as on any non-PASS run.
+
+**The committed lanes** (each one scene, on a committed fixture):
+
+| Lane | Scene | Host | View |
+|---|---|---|---|
+| `WL-1-liftoff-kerbin` | liftoff | `refly-a-recorded` (the Flea on the pad is the camera's vessel) | watch camera from 5 s after the launch |
+| `WL-2-landing-mun` | landing | `mun-landing-recorded` (the real landed Kerbal X is the camera's vessel) | watch camera from 60 s before touchdown |
+| `WL-4-transfer-duna` | transfer | `duna-park-recorded` | map view framed on the Sun at the re-aimed transfer's mid-coast |
+
+**Making one** (`tools/make_watch_lane.py`, pure half `lib/watchlane.py`):
+
+```
+python tools/make_watch_lane.py --save fixtures/local-saves/mycareer --list
+python tools/make_watch_lane.py --save fixtures/local-saves/mycareer --tree "name:Duna Express"     --scene transfer --id WL-mine-duna --map-focus Sun --map-distance 5e10
+```
+
+`--tree` takes a tree id or a handle resolved against the save: `first`, `latest`
+(committed order) or `name:<mission name>` (the Missions-tab name, case-insensitive);
+the spec pins the resolved id and keeps the handle in `[watch] treeHandle`. The seam
+verbs `MissionConfig`, `StartLoopPlayback` and `EnterWatchMode` accept the same handles
+live, so a hand-written spec may say `tree = "latest"`. `--scene` picks the view
+preamble: `liftoff` / `landing` / `docking` put the flight camera on the ghost in watch
+mode (the ghost must be on the active vessel's body and within 300 km of it, so pick
+the vessel with `--focus-pid`), `transfer` opens the map and frames `--map-focus` from
+`--map-distance` metres (`--map-pitch`, default 60). Without `--at` the lane rides
+from 15 s before the mission's next launch to the launch at 1x and watches from
+there; with `--at UT` it jumps there first. To find a UT, fly the lane once without `--at` and read
+the `startloopplayback` payload (`relaunchUt`) and the `missionconfig applied:` line
+(`phaseAnchorUt`, `spanStartUt`, `loiterCuts`) in its KSP.log: for a loop with no loiter
+cut, live UT = phaseAnchorUt + (recorded UT - spanStartUt). A lane on a committed
+fixture is written to `scenarios/` (regenerate it with the command its header records;
+`test_watchlane` reds a hand edit), one on a local fixture to the gitignored
+`scenarios/local/`.
+
+**How to ask for a watch lane.** Tell the agent the save, the mission and the moment:
+"make a watch lane of `Duna Express` in my career save `Vlad Career`, I want to see the
+landing at the base". The agent stages the save (`tools/stage_local_fixture.py --from
+"<KSP>/saves/Vlad Career" --as vlad-career`), lists its trees (`make_watch_lane.py
+--list`), generates the lane with `--tree "name:Duna Express" --scene landing` and the
+camera vessel (`--focus-pid`, the base), flies it once unattended to read the instant
+off the log, regenerates it with `--at`, and then asks you to sit at the screen before it
+runs `run.py --spec ... --hold`. You close KSP when you have seen enough; the result says
+`OBSERVED` and nothing counts it.
+
+**Agent checklist for a hold** (learned on the first owner-watched holds, 2026-11-26):
+
+- Fly the lane unattended once first (no `--hold`) and look at its screenshot: a hold that
+  fails in setup wastes the owner's time at the screen.
+- Hand over well before the moment: `--at` at least two to three minutes ahead of the event.
+  The game runs at 1x from the hand-over, and a 64 s lead meant the dock was over before the
+  owner looked.
+- Tell the owner the instant the harness log prints `[Hold] HOLDING` (and push a
+  notification): say what the camera is on and when the event happens.
+- Check the camera target is the vessel the owner means (the screenshot header reads
+  `Watching: <name> (<distance>)`); a watch ends when its recordings end and drops back to the
+  active vessel, which reads as "the camera lost the anchor".
+- A loop replays a mission at a later time. A ghost recorded next to a real vessel (a station,
+  a base) meets it only if that stretch was recorded relative to it; an absolute approach plays
+  far from where the vessel is by then (the withdrawn WL-3: 208 km).
+- Take the machine only through the lock and say so to the sessions that are queued; send
+  "done" when the hold ends. Never provision under another session's run.
+- File what the owner sees as a todo entry with the log lines and the run id; a hold result
+  lives only in the worktree's `results/`, so copy the run folder to
+  `<umbrella>/logs/flights/<label>/` before the worktree goes.
 
 ## Fixture saves and the shared craft library
 
@@ -3187,6 +3634,59 @@ Two consequences worth knowing BEFORE asking for such a lane:
   COPIED OUT of `results/` - the per-run `_contact.html` / `index.html` survive
   pruning, but they then point at images that are gone.
 
+### Stock copies of an operator-local mission (`tools/build_stock_landing_copy.py`)
+
+A local fixture never leaves the operator's PC. When a lane needs one of HIS
+missions on every machine (the W1 landings plan: "Eve 3 - PL", "Duna 3 - PL" from
+his Steam install), the builder cuts a committable STOCK copy out of it: the
+committed stock template's `persistent.sfs` (default `fixtures/saves/fresh-sandbox`:
+GAME header, roster, scenarios, no vessel) with a ParsekScenario node holding ONE
+committed tree, its MISSION row, the supersede rows and folders inside that tree,
+and that tree's sidecars (`.prec`, `_vessel.craft`, `_ghost.craft`) and nothing
+else: no other tree or vessel, no ledger or `GameState/`, no rewind point, crew
+reservation, vessel-name decision or log. On the operator's PC:
+
+```
+python tools/stage_local_fixture.py --from "<Steam KSP>/saves/<save>" --as eve3-pl --no-quicksaves
+python tools/build_stock_landing_copy.py --from eve3-pl --mission "Eve 3 - PL" --as eve3-landing-stock
+python tools/build_stock_landing_copy.py --as eve3-landing-stock --check
+```
+
+It refuses, listing every reason at once and writing nothing: a selector naming no
+committed tree or more than one; a tree with no or several MISSION rows or a
+`foreignDockLink`; a value naming another tree's recording; a non-stock body; a
+part name not in the stock part list with no `--map-part OLD=NEW` (a map target
+must be stock too; a `--keep-string` never waves a part through); a crew name the
+template roster lacks with no `--map-crew OLD=NEW` onto a roster kerbal (crew names
+come from the template only, as in `build_duna_one_recorded.py`); a non-Squad flag;
+a sidecar whose bytes match neither the hash the save names nor a `_versions/`
+copy, a missing `.prec`, an unknown sidecar layout; any `.prec` string-table entry
+it cannot classify as a stock body, a stock part, a tree recording id, a roster
+kerbal, a stock flag or `unknown` (a vessel or site name the operator wants kept is
+passed with `--keep-string`, a rename with `--map-value OLD=NEW`); a template that
+carries a vessel. It changes only: non-stock `MODULE` nodes of every snapshot PART
+and non-stock `VESSELMODULES` children are dropped; mapped values are rewritten
+(tree, snapshots, `.prec` string table, `part=<name> pid=<n>` details); `rewindSave
+= parsek_rw_*` and BRANCH_POINT `rewindPointId` are cleared; a re-encoded
+sidecar's hash key follows its new bytes; Title / Description and the UT. Binary
+sidecars are decoded (PSN0 snapshots; PSK0 `.prec` layouts 1 and 2, of which only
+the string table is rewritten) and re-encoded with zlib level 9, so the same input
+gives the same bytes; a sidecar that needs no edit is copied byte for byte.
+
+Where "stock" comes from: part names from the committed generated
+`docs/dev/research/stock-tech-tree-part-unlocks.md` (read from the Squad and
+SquadExpansion part configs by `tools/list_tech_unlocks.py`; the ksp-refs clone
+carries no part configs), or straight from a `--gamedata <KSP>/GameData` the
+builder scans the same way; PartModule / VesselModule names from the lists in
+`lib/stocklandingcopy.py`, derived from KSP 1.12.5's Assembly-CSharp.dll
+(`--print-stock-modules <dll>` re-derives them with ikdasm and prints any
+difference; the matching cell in `lib/test_stocklandingcopy.py` runs only with
+`PARSEK_SLC_DERIVE_MODULES=1`, about 30 s).
+
+A session never commits an output (the source is only on the operator's PC).
+Committing one means adding its name to `test_saveparse`'s pinned fixture set and
+an entry to `fixtures/saves/README.md` in the same commit.
+
 ### Per-spec live endpoint state (`[[fixture.liveState]]`)
 
 One fixture, many endpoint states. A SUPPLY ROUTE replays a recorded run against
@@ -3236,6 +3736,18 @@ inventory = "clear"                  # and empty both containers
 * `fill = { part = "<partName>", slots = N }` - CLONE a `STOREDPART` node ALREADY
   PRESENT IN THIS SAVE into EVERY FREE SLOT of every `ModuleInventoryPart` on the
   vessel. See the section below; it is a separate key, composable with `inventory`.
+* `situation = "LANDED"` - rewrite a PRELAUNCH vessel's own `sit` to LANDED and
+  nothing else, so `DriveVessel` (which drives only a LANDED or SPLASHED vessel) can
+  drive a rover a rollout left PRELAUNCH. "LANDED" is the only value and PRELAUNCH
+  with `landed = True` the only accepted source; anything else is refused at staging.
+  The note gains `situation=PRELAUNCH->LANDED`. Exclusive with `remove = true`. TSS-1
+  uses it on `pad-runway-pair`'s runway rover.
+* `vesselType = "Debris"` - rewrite the vessel's own `type` to Debris and nothing
+  else, so stock's EVA construction `PickupPart` (which picks up only off a Debris or
+  DroppedPart vessel) will take a leaf off a multi-part vessel, the state a player
+  reaches through stock's own vessel-type dialog. "Debris" is the only value; a vessel
+  already Debris is refused at staging. The note gains `vesselType=<old>->Debris`.
+  Exclusive with `remove = true`. EVA-20 uses it on `eva-construct-pad`'s rover.
 * `remove = true` - DELETE the vessel's whole `VESSEL` node, the only way to author
   "the endpoint this route names is no longer in the save" without a second harvest.
   Exclusive with `resources` / `partResources` / `inventory` / `fill` (each would
@@ -3429,6 +3941,24 @@ duplicate (`pid`, `part`) pair, is INVALID-SPEC. `run.py::stage_fixture` applies
 patches in the order `liveState`, `career`, `crewInventory`, `partInventory`, all on
 the staged copy. Contract and decompiled rationale: `harness/lib/savepatch.py`.
 
+### The Tracking Station intro (`[fixture] trackingStationIntroDone = true`)
+
+Most committed fixtures carry stock's `SCENARIO name = ScenarioNewGameIntro` with
+`tsComplete = False`. Decompiled KSP 1.12.5: `TutorialScenario.Start` ->
+`ScenarioNewGameIntro.OnTutorialSetup` -> `TSTutorialSetup` sets the control lock `intro_TS`
+on a Tracking Station entry while `tsComplete` is false, and that lock holds TIMEWARP, so
+`WarpToUT` refuses above 1x there (`warptout refused reason=warp-locked holders=intro_TS`). A
+lane whose subject is a faster warp IN the Tracking Station declares this key, and
+`run.py::stage_fixture` (after the inventory seeds) patches the STAGED copy: `tsComplete =
+True`, or, when `kscComplete` and `editorComplete` are already True, the whole intro node is
+removed (stock's own end state: with all three done `OnTutorialSetup` removes the scenario and
+saves `persistent` on the next scene entry, and the scenario is added only to new games, so it
+does not come back). A save with no intro node is a logged no-op; several intro nodes, or one
+without a `tsComplete` key, fail closed pre-boot `INVALID(staging)`. Only `true` is accepted.
+Log line: `trackingStationIntroDone patched tsComplete <old>->True[; ScenarioNewGameIntro
+removed ...]`. Contract: `savepatch.apply_ts_intro_done`; cells `test_savepatch_ts_intro.py`
+and `test_run_smoke.TrackingStationIntroStageTests`.
+
 ### Recording sidecars: what is committed and what is derived
 
 A fixture's `Parsek/Recordings/` carries the AUTHORITATIVE sidecars - `<id>.prec`
@@ -3601,6 +4131,62 @@ missions/.venv/Scripts/python tools/kerbin_equator_scan.py --selftest # no game,
 Output goes to `<umbrella>/logs/terrain/<YYYY-MM-DD>/` (`coarse.csv`, `biomes.csv`,
 `ksc_fine.csv`, `fine_<target>_<n>.csv`, `summary.json`, `summary.txt`), never into
 the repo tree.
+
+## Harness cells that read outside `harness/`
+
+A C# rename or a reworded log line can red `harness/lib` through one of these cells. The short list is
+in `.claude/CLAUDE.md`; the text below was moved from it on 2026-12-21. A new cell of this kind is
+added here in the same commit.
+
+`test_saveparse.StockLoadabilityTests` reads `Source/Parsek/Ghost/GhostMapPresence.cs` (the prefix) / `GhostMapVessels.cs` (the part) so the ghost ProtoVessel signature the stock-load scan keys on stays the `Ghost: ` prefix + lone `sensorBarometer` part, and walks `Source/Parsek` (line-comment-stripped) so a new `PartModule` / `VesselModule` subclass reds until the scan covers its name.
+
+`test_saveparse.test_recorded_fixtures_carry_their_pinned_payload` greps `Source/Parsek/Recording/RecordingSchema.cs` for the numeric `CurrentRecordingSchemaGeneration = N` (the one file that holds the literal; `RecordingStore` forwards it by name), so a fixture stamped at another generation reds with the file named.
+
+`CommittedBatchTallySourceSyncTests` walks `Source/Parsek` to keep each spec's pinned `BATCH_COMPLETE v1 total=N ... skipped=S` tally in step with the C# `[InGameTest]` attributes it counts - adding an in-game test to ANY category a committed spec pins reds locally (since the 2026-09-07 multi-category lanes LT-1 / LT-2 that is nearly every category, `MultiCategoryBatchWiringGroupTests` reds alongside for a constituent of those two), and an attribute spelling the parse does not model also reds.
+
+`test_doc_spec_sync.py` reads `docs/dev`.
+
+`test_the_c_sharp_writer_still_emits_pointcount` reads `Source/Parsek/Recording/RecordingTreeRecordCodec.cs` (the `pointCount` key it writes is the ONLY source for `[expectations.recordings.points]`).
+
+`test_career_earned_pad.py` reads `Source/Parsek.Tests/Fixtures/C2CareerPostFix/` (the harness fixture `career-earned-pad` is DERIVED from it by `harness/tools/build_career_earned_pad.py`, asserting byte-identity; a re-harvest reds `harness/lib` naming the builder to re-run).
+
+`test_contact_sheet.py::test_the_dump_suffix_is_the_one_the_recorder_writes` reads `Source/Parsek/GuiTree/GuiTreeRecorder.cs` (its `OutputSuffix = ".gui.json"` must stay in `hlib.ARTIFACT_SHOTS_SUFFIXES`, or no GUI-tree dump ever reaches a `_shots` dir), and its twin `test_the_map_dump_suffix_is_the_one_the_recorder_writes` reads `Source/Parsek/TestCommands/MapGeometryRecorder.cs` for `OutputSuffix = ".map.json"` (the map-geometry dump, `docs/dev/design-map-geometry-dump.md`), and a third twin `test_the_fxc_index_suffix_is_the_one_the_rig_writes` reads `Source/Parsek/InGameTests/FxFlightComparePlan.cs` for `OutputSuffix = ".fxc.json"` (the FXC flight rig's index, lane FXC-1).
+
+`test_gui_tree_view.py`'s three source-sync cells read `Source/Parsek/GuiTree/GuiTreeJson.cs` (every JSON key the offline viewer indexes, plus `SchemaId`) and the same `GuiTreeRecorder.cs` suffix - rename one of those and the viewer degrades silently instead of failing.
+
+`GuiCensusSeamVerbTests` reads `Source/Parsek/TestCommands/TestCommandVerbs.cs` and `TestCommandUiAction.cs` to keep hlib's inert-verb set and the UiAction window / op / mode / tab vocabularies byte-equal to the C# tables a census spec names, plus - since the 2026-09-21 wave-6 ops - `TestCommandUiWindowState.cs` (the `op=state` key table PER WINDOW, and which keys are value-shaped rather than bool-shaped, so neither the two-shaped grammar nor a key's window can drift), `TestCommandUiSelectSort.cs` (the per-window sort-column tables and the select prefixes), `TestCommandUiEdit.cs` (the `op=edit` field table and its three arg keys) and `TestCommandRouteCommand.cs` (the seven `KnownActions`, which are NOT a closed-arg row and so have no other gate).
+
+`BootStallWatchdogTests.test_receipt_marker_is_the_csharp_receipt_literal` reads `Source/Parsek/TestCommands/TestCommandDiagnostics.cs` so `hlib.SEAM_RECEIPT_MARKER` stays the seam's `recv id=` receipt line the boot watchdog's main-menu phase waits for (reword it and every healthy boot reads as a main-menu hang).
+
+`test_ledger_optional.MilestoneCaptureParseTests.test_the_pattern_tracks_the_csharp_literal` reads `Source/Parsek/GameActions/GameStateRecorder.Handlers.cs` so `hlib.MILESTONE_AWARD_LINE_RE` stays the `Milestone enriched:` line an optional ledger award's capture side reads (reword it and every optional award reds as booked on one side only).
+
+`UnityStackScanTests.test_quit_markers_are_the_literals_the_mod_writes` reads `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` and `Source/Parsek/InGameTests/InGameTestRunner.cs` for the `flushandquit: Application.Quit` / `autorun exit: teardown+export complete` literals `hlib.UNITY_QUIT_MARKERS` matches (reword either and `afterQuit` silently reads 0 on every run).
+
+`ListHandlesSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandListHandles.cs` (comment-stripped) to keep `hlib.LISTHANDLES_KIND_VALUES` equal to the kinds `ParseKind` accepts and the `expectDigest` key and its two `expect-digest-*` refusal reasons byte-equal.
+
+`test_gui_mirror.StockPairingTests.test_the_exempt_kinds_are_members_of_the_csharp_enum` reads `Source/Parsek/UI/StockUiDecorationQuery.cs` so the GUI mirror's pairing exemptions (`STOCK_INFORMATIONAL_KINDS` / `STOCK_BLOCK_ONLY_KINDS`) stay members of `StockUiDecorationKind` (rename one and the mirror would report its every mark as a pairing problem).
+
+`test_ghost_near_vessel` reads `Source/Parsek/Controllers/GhostNearVesselTrace.cs` so the `[GhostNearVessel] sample` line stays the one `tools/ghost_near_vessel.py` measures a ghost's swing from.
+
+`WarpToUTLadderSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandWarpToUT.cs` and `ParsekTestCommandAddon.WarpToUT.cs` (comment-stripped) to keep `hlib.WARPTOUT_LADDER_VALUES` equal to `PhysicsModeToken`, `WARPTOUT_LADDER_KEY` equal to the arg the applier reads, and the two `ladder=` refusal reasons mapped.
+
+`test_samplingq.DensityPresetSourceSyncTests` reads `Source/Parsek/Config/ParsekSettings.cs` so the sampling block's `DENSITY_PRESETS` stay equal to the four preset getters, and `WarpRunTokenSourceSyncTests` reads `Source/Parsek/Recording/SectionWarpRuns.cs` and the `FlightRecorder*.cs` partial files (comment-stripped) for the run kinds and the `warpRuns=` token on `TrackSection closed:` that `samplingq.parse_warp_runs` anchors on (reword either and every physics-warp gap reads `unknown`).
+
+`RecordingStateAwaitSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandRecordingState.cs` and the dispatcher's `RecordingState` case (comment-stripped) to keep hlib's `awaitRecorderLive` value set and its refusal reason byte-equal to the C# ones.
+
+`ReadVesselResourcesSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandReadVesselResources.cs` and its applier partial so hlib's keys, target cap and refusal reasons stay byte-equal, and `test_resourceq.SnapshotDecodeTests` reads `Source/Parsek/Recording/SnapshotSidecarCodec.cs` for the `PSN0` magic and header size `resourceq` decodes.
+
+`test_ledgeraudit.SourceSyncTests` reads the ledger modules, `LedgerTrace.cs`, `LoadReconcilePolicy.cs`, `ParsekScenario.cs` with its split files (`ledgeraudit.SRC_SCENARIO_SPLIT`, every `ParsekScenario.*.cs` declared there or in `SRC_SCENARIO_OTHER`), the Re-Fly and finalizer files and `LedgerGroundTruth*.cs` (comment-stripped) so every literal in `ledgeraudit.SOURCE_ANCHORS` the offline `tools/ledger_audit.py` keys on still exists, and so the probe / projection walks stay inside `ParsekLog.SuppressScope` (the milestone walk split assumes only visible walks log); reword one and that audit check would read 0.
+
+`test_runindex.HealthFactSourceSyncTests` reads the files that write the run index's six performance facts (`ParsekScenario.Diagnostics.cs`, `Diagnostics/DiagnosticsComputation.cs`, `FlightRecorder.PointCommit.cs`, `FlightRecorder.StopAndFinalize.cs`: each literal and its `ParsekLog` call on the `Diagnostics` tag) and `ParsekLog.cs` (the line format, the four levels, the `| suppressed=N` suffix), so a reworded line reds instead of reading 0 on every run, and `CommittedTagMapTests` reads `scripts/arch/log_tags.json` (the tag -> module map lane health credits lines through); `GitPublishTests.test_ci_metrics_append_and_the_flight_publish_share_one_branch` imports `scripts/arch/metrics_append.py` and runs it against the flight publish on one temp branch, so a change to how CI's metrics job commits reds there if it would drop the `flights/` folder; `SnapshotSourceSyncTests` reads `Source/Parsek/Controllers/ParsekHarmony.cs` (the `SessionStart runUtc=` line on the `Init` tag), `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` (the `armed (PARSEK_TEST_COMMANDS=1)` line) and `scripts/collect-logs.py` (the folder name, `Log path:`, `Commit:` and `--- status ---` layout), the keys `run_index.py import-snapshots` reads a past run's collect-logs folder by, so a reworded one skips every snapshot instead of importing it.
+
+`NewGameSourceSyncTests` (`harness/lib/test_hlib.py`) also reads outside `harness/`: `Source/Parsek/TestCommands/TestCommandNewGame.cs` (the verb, arg keys, tokens and reasons hlib mirrors), the applier `ParsekTestCommandAddon.NewGame.cs`, `TestCommandDispatcher.cs` (the budget) and `Source/Parsek/LogIO/NewSaveStarter.cs`, the one home of stock's new-game calls (`GamePersistence.CreateNewGame(`, `GameEvents.onGameNewStart.Fire();`, `game.Start();` in that order; xUnit `NewSaveStarterWiringTests` pins them there), which the applier reaches through its steps in order; move a call or rename a step and it reds.
+
+`LoadGamePlayerLoadSourceSyncTests` (`harness/lib/test_hlib.py`) also reads outside `harness/`: `TestCommandLoadGame.cs`, the dispatcher, the applier `ParsekTestCommandAddon.cs` and `Source/Parsek/LogIO/NewSaveStarter.cs`, which holds the `LoadGame` verb's load-and-start steps (`LoadSave`, the one `GamePersistence.LoadGame(` of the verb, declared under that file in `KnownLoadInitiators`; `FirePlayerLoad`, the mod's one `onGameStatePostLoad` fire; `PrepareSpaceCenterStart`, the SPACECENTER persist; xUnit `NewSaveStarterWiringTests` pins their order). The applier calls `FirePlayerLoad` only under `playerLoad` and before every scene request, and keeps every `loadgame` log line; move a step or a line and it reds.
+
+`test_collect_logs_race.py` reads `Source/Parsek/Recording/RaceDirectoryKeep.cs` for the `Race` folder name `scripts/collect-logs.py` lists instead of copying.
+
+`test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
 
 ## Running the tests
 

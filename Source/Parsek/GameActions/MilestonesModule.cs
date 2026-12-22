@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -29,6 +30,31 @@ namespace Parsek
         private readonly Dictionary<string, MilestoneTopUp.Paid> oneShotPaid =
             new Dictionary<string, MilestoneTopUp.Paid>();
         private readonly RecordThresholdBook recordBook = new RecordThresholdBook();
+        /// <summary>The ledger row that credited each one-shot id in this walk (the row whose
+        /// UT and stock node details the progress patch writes back, todo
+        /// REPLAY-MILESTONE-DETAILS-LOST). Pre-ledger seeded ids have no row.</summary>
+        private readonly Dictionary<string, GameAction> creditingRows =
+            new Dictionary<string, GameAction>();
+        /// <summary>Per world-record id, the UT of the latest row that credited a new threshold
+        /// in this walk: the date the record band the patch rebuilds was last raised.</summary>
+        private readonly Dictionary<string, double> lastRecordCreditUT =
+            new Dictionary<string, double>();
+        /// <summary>Per milestone id, the earliest UT of a walked
+        /// <see cref="GameActionType.MilestoneKindAchieved"/> row of each kind (NaN: none).</summary>
+        private readonly Dictionary<string, MilestoneNodeDetails.NodeKinds> walkKinds =
+            new Dictionary<string, MilestoneNodeDetails.NodeKinds>(StringComparer.Ordinal);
+        /// <summary>Per world-record id, the highest unpaid record value among the walked
+        /// <see cref="GameActionType.MilestoneRecordReached"/> rows and that row's UT
+        /// (todo REPLAY-RECORD-UNPAID-REACH-LOST).</summary>
+        private readonly Dictionary<string, RecordReach> walkRecordReaches =
+            new Dictionary<string, RecordReach>(StringComparer.Ordinal);
+
+        /// <summary>An unpaid world record a walked row holds: its value and the row's UT.</summary>
+        internal struct RecordReach
+        {
+            internal double Value;
+            internal double UT;
+        }
         private PreLedgerProgressSeed progressSeed = PreLedgerProgressSeed.NotCaptured;
 
         /// <summary>
@@ -76,6 +102,10 @@ namespace Parsek
             creditedMilestones.Clear();
             oneShotWitness.Clear();
             oneShotPaid.Clear();
+            creditingRows.Clear();
+            lastRecordCreditUT.Clear();
+            walkKinds.Clear();
+            walkRecordReaches.Clear();
             effectiveMilestoneCounts.Clear();
             recordBook.Reset(progressSeed.Captured ? progressSeed.RecordPaidCounts : null);
 
@@ -120,6 +150,16 @@ namespace Parsek
         /// </summary>
         public void ProcessAction(GameAction action)
         {
+            if (action.Type == GameActionType.MilestoneKindAchieved)
+            {
+                ProcessKindRow(action);
+                return;
+            }
+            if (action.Type == GameActionType.MilestoneRecordReached)
+            {
+                ProcessRecordReachRow(action);
+                return;
+            }
             if (action.Type != GameActionType.MilestoneAchievement)
                 return;
 
@@ -136,6 +176,7 @@ namespace Parsek
                 creditedMilestones.Add(milestoneId);
                 oneShotWitness[milestoneId] = IdentityWitness.Of(action, "milestone '" + milestoneId + "'");
                 oneShotPaid[milestoneId] = MilestoneTopUp.Paid.Of(action);
+                creditingRows[milestoneId] = action;
                 effectiveMilestoneCounts[milestoneId] =
                     (effectiveMilestoneCounts.TryGetValue(milestoneId, out int seededCount)
                         ? seededCount : 0) + 1;
@@ -260,6 +301,11 @@ namespace Parsek
             }
 
             action.Effective = true;
+            if (credit.NewCount > 0
+                && (!lastRecordCreditUT.TryGetValue(milestoneId, out double lastUT) || action.UT > lastUT))
+            {
+                lastRecordCreditUT[milestoneId] = action.UT;
+            }
             if (!credit.AllNew)
             {
                 action.RecordPartlyCredited = true;
@@ -428,6 +474,101 @@ namespace Parsek
         internal bool IsMilestoneCredited(string milestoneId)
         {
             return creditedMilestones.Contains(milestoneId);
+        }
+
+        /// <summary>
+        /// The ledger row that credited the once-ever milestone in the current walk, or null
+        /// (not credited, credited by the pre-ledger seed alone, or a world-record id).
+        /// </summary>
+        internal GameAction GetCreditingRow(string milestoneId)
+        {
+            if (milestoneId == null) return null;
+            return creditingRows.TryGetValue(milestoneId, out GameAction row) ? row : null;
+        }
+
+        /// <summary>
+        /// A <see cref="GameActionType.MilestoneKindAchieved"/> row: the walk keeps each
+        /// kind's earliest UT (todo REPLAY-MANNED-UPGRADE-LOST). It earns nothing.
+        /// </summary>
+        private void ProcessKindRow(GameAction action)
+        {
+            string id = action.MilestoneId;
+            if (string.IsNullOrEmpty(id))
+                return;
+            MilestoneNodeDetails.NodeKinds kinds;
+            if (!walkKinds.TryGetValue(id, out kinds))
+                kinds = MilestoneNodeDetails.NodeKinds.None;
+            walkKinds[id] = MilestoneNodeDetails.AddKind(kinds, action.MilestoneKind, action.UT);
+        }
+
+        /// <summary>
+        /// A <see cref="GameActionType.MilestoneRecordReached"/> row: the walk keeps each world
+        /// record's highest unpaid value and the UT of the row holding it (the earliest on a
+        /// tie), todo REPLAY-RECORD-UNPAID-REACH-LOST. It earns nothing; the record patch reads
+        /// it only while no threshold of the record is credited.
+        /// </summary>
+        private void ProcessRecordReachRow(GameAction action)
+        {
+            string id = action.MilestoneId;
+            double value = action.MilestoneRecordReach;
+            if (string.IsNullOrEmpty(id) || !IsRepeatableWorldRecordMilestone(id)
+                || !IsUsableRecordReach(value, action.UT))
+            {
+                ParsekLog.VerboseRateLimited("Milestones", "record-reach-unusable-" + (id ?? ""),
+                    $"Record reach row '{id ?? ""}' ignored: not a world record with a positive finite value " +
+                    $"(value={value.ToString("R", IC)}, UT={action.UT.ToString("R", IC)}, " +
+                    $"recording={action.RecordingId ?? "null"})");
+                return;
+            }
+            RecordReach current;
+            if (walkRecordReaches.TryGetValue(id, out current)
+                && (current.Value > value || (current.Value == value && current.UT <= action.UT)))
+            {
+                return;
+            }
+            walkRecordReaches[id] = new RecordReach { Value = value, UT = action.UT };
+            ParsekLog.VerboseRateLimited("Milestones", "record-reach-" + id + "|" + (action.RecordingId ?? ""),
+                $"Record reach '{id}' walked: unpaid record={value.ToString("R", IC)} " +
+                $"at UT={action.UT.ToString("R", IC)} (recording={action.RecordingId ?? "null"})");
+        }
+
+        /// <summary>Pure: a reach value and UT the replay can use (positive, finite).</summary>
+        internal static bool IsUsableRecordReach(double value, double ut)
+        {
+            return !double.IsNaN(value) && !double.IsInfinity(value) && value > 0.0
+                && !double.IsNaN(ut) && !double.IsInfinity(ut);
+        }
+
+        /// <summary>
+        /// The highest unpaid record value the walked
+        /// <see cref="GameActionType.MilestoneRecordReached"/> rows give the world record, and the
+        /// UT of the row holding it. False when no walked row reaches it.
+        /// </summary>
+        internal bool TryGetRecordReach(string milestoneId, out RecordReach reach)
+        {
+            reach = default;
+            return milestoneId != null && walkRecordReaches.TryGetValue(milestoneId, out reach);
+        }
+
+        /// <summary>
+        /// The completion kinds the walked <see cref="GameActionType.MilestoneKindAchieved"/>
+        /// rows give the milestone (each kind's earliest UT; NaN when no row of it).
+        /// </summary>
+        internal MilestoneNodeDetails.NodeKinds GetWalkKinds(string milestoneId)
+        {
+            if (milestoneId != null && walkKinds.TryGetValue(milestoneId, out MilestoneNodeDetails.NodeKinds kinds))
+                return kinds;
+            return MilestoneNodeDetails.NodeKinds.None;
+        }
+
+        /// <summary>
+        /// The UT of the latest row that credited a new threshold of the world-record node in
+        /// the current walk. False when no row did (seed-only band, or no band at all).
+        /// </summary>
+        internal bool TryGetLastRecordCreditUT(string milestoneId, out double ut)
+        {
+            ut = double.NaN;
+            return milestoneId != null && lastRecordCreditUT.TryGetValue(milestoneId, out ut);
         }
 
         /// <summary>

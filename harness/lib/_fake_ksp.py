@@ -82,6 +82,19 @@ Modes:
              can red it is the anti-vacuity WHOLE-tally pin naming the scene, so a spec
              carrying one must go PARSEK-FAIL here and PASS under `pass` -- same spec,
              only the fake lies. See test_run_smoke.SceneRoutedBootSmokeTests.
+  rewatch-abandon-hang
+             like pass, but `Rewatch op=abandon` answers OK and then does NOT quit (a
+             quit that never comes): the harness's relaunch exit wait must kill the tree
+             (KILLED, scope relaunch-exit).
+
+Every mode answers the Rewatch verb (docs/dev/design-mission-rewatch.md): op=start writes
+a return-point marker under GameData/Parsek/PluginData/Rewatch/<save>/ and answers
+`state=Watching ...`; op=status answers the state; op=stop removes the marker and answers
+`state=Idle ...`; op=abandon answers OK and quits with the marker left behind. At boot, a
+marker left by an EARLIER boot is recovered (the real recovery addon's two lines, marker
+removed), which is what makes the two-boot lane shape and the staging clear observable
+without a game. Like the real seam, a boot replays the channel journal first, so a
+relaunch never re-answers an id an earlier boot already answered.
 
 The honest modes HONOUR `scene=`: absent -> FLIGHT (the pre-R12 focusable route),
 `scene=spacecenter` -> SPACECENTER, `scene=trackstation` -> TRACKSTATION. The landing
@@ -95,14 +108,25 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import sys
 import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soakcheck  # noqa: E402  (the memprobe line shape and metric keys)
 
 COMMANDS = "parsek-test-commands.txt"
 RESPONSES = "parsek-test-responses.txt"
 JOURNAL = "parsek-test-commands.journal"
 RESULTS = "parsek-test-results.txt"
 KSP_LOG = "KSP.log"
+# PartParitySweep: `op=reset` clears <root>/parsek-partparity/<label>/; `op=run` copies
+# the directory this env var names into it (the smoke legs build a synthetic sweep
+# there), standing in for the capture engine. Unset: `op=run` leaves the label empty.
+PARTPARITY_ROOT = "parsek-partparity"
+PARTPARITY_SOURCE_ENV = "FAKE_KSP_PARTPARITY_SRC"
+# Bytes added to the fake MemoryProbe's gcBytes per probe (a smoke leg's leak).
+MEMPROBE_GROWTH_ENV = "PARSEK_FAKE_MEMPROBE_GROWTH"
 
 # R12. The seam's `scene=` argument is fail-closed and lowercase-only; these are the
 # GameScenes tokens each accepted spelling lands on, and absent = the pre-R12 focusable
@@ -120,6 +144,56 @@ SLOWBOOT_LINE_GAP_SECONDS = 0.3
 SLOWBOOT_POST_MENU_SILENCE_SECONDS = 5.0
 # The seam's per-command receipt line (hlib.SEAM_RECEIPT_MARKER) as ParsekLog writes it.
 RECEIPT_LINE = "[LOG 09:37:42.210] [Parsek][INFO][TestCommands] recv id=%s cmd=%s args=%d\n"
+# Mission Rewatch return points (hlib.REWATCH_RETURN_POINT_SEGMENTS) and the marker file
+# (RewatchReturnPoint.MarkerFileName).
+REWATCH_SEGMENTS = ("GameData", "Parsek", "PluginData", "Rewatch")
+REWATCH_MARKER = "rewatch-marker.cfg"
+REWATCH_LINE = "[LOG 09:40:00.000] [Parsek][INFO][Rewatch] %s\n"
+
+
+def _save_leaf(root):
+    saves = os.path.join(root, "saves")
+    if not os.path.isdir(saves):
+        return "unknown"
+    subdirs = [d for d in sorted(os.listdir(saves)) if os.path.isdir(os.path.join(saves, d))]
+    return subdirs[0] if subdirs else "unknown"
+
+
+def _rewatch_marker_dir(root):
+    return os.path.join(root, *(REWATCH_SEGMENTS + (_save_leaf(root),)))
+
+
+def _recover_rewatch(root, log_path, session):
+    """The recovery addon's MAINMENU pass: a marker another process left is restored
+    (nothing to copy in the fake) and removed, with the real addon's two lines."""
+    base = os.path.join(root, *REWATCH_SEGMENTS)
+    if not os.path.isdir(base):
+        return
+    for folder in sorted(os.listdir(base)):
+        mdir = os.path.join(base, folder)
+        marker = os.path.join(mdir, REWATCH_MARKER)
+        if not os.path.isfile(marker):
+            continue
+        with open(marker, "r", encoding="utf-8") as fh:
+            text = fh.read()
+        if "session = %s" % session in text:
+            continue
+        _append(log_path, REWATCH_LINE % ("Recovered unfinished rewatch folder=%s restored=1 "
+                                          "deleted=0 unchanged=3 verified=True statOnly=0 "
+                                          "hashed=4 hashedBytes=4096 ms=5" % folder))
+        _append(log_path, REWATCH_LINE % ("Recovery message shown folder=%s posted=True frames=1"
+                                          % folder))
+        shutil.rmtree(mdir, ignore_errors=True)
+
+
+def _journal_ids(path):
+    """The ids the channel journal already names (the real seam replays it at boot)."""
+    ids = set()
+    for line in _read_commands(path):
+        cid = _parse(line).get("id")
+        if cid:
+            ids.add(cid)
+    return ids
 
 
 def _read_commands(path):
@@ -171,7 +245,7 @@ def main(argv=None):
                                  "autopilot-kerballost", "autopilot-evarefused",
                                  "multipass", "multinoagg", "multimismatch",
                                  "repeatfail", "repeatcut",
-                                 "scene-route-wrong"])
+                                 "scene-route-wrong", "rewatch-abandon-hang"])
     parser.add_argument("--max-seconds", type=float, default=120.0)
     args = parser.parse_args(argv)
 
@@ -209,7 +283,9 @@ def main(argv=None):
 
     responses_path = os.path.join(root, RESPONSES)
     journal_path = os.path.join(root, JOURNAL)
-    processed = set()
+    session = "fake%d" % os.getpid()
+    _recover_rewatch(root, log_path, session)
+    processed = _journal_ids(journal_path)
     seq = 0
     deadline = time.time() + args.max_seconds
     # The scene the (fake) game is sitting in. Set by LoadGame, read by RunTests when it
@@ -217,6 +293,7 @@ def main(argv=None):
     # reason a wrong-scene boot is observable at all.
     landing_scene = DEFAULT_LANDING_SCENE
     run_tests_seen = 0
+    memprobe_count = 0
 
     while time.time() < deadline:
         for line in _read_commands(os.path.join(root, COMMANDS)):
@@ -365,6 +442,64 @@ def main(argv=None):
             # rails ladder - there is no world to simulate - so it lands the clock at
             # the requested target and reports maxRate=1, which is the shape a
             # fully-clamped real warp reports too.
+            # MemoryProbe. Answered explicitly because its subject is the `memprobe` log
+            # line the soak row reads: every metric soakcheck knows, flat, except gcBytes,
+            # which grows by $PARSEK_FAKE_MEMPROBE_GROWTH bytes per probe (default 0), so
+            # a smoke leg can drive both a clean soak and a leak. No GC, no Unity.
+            if cmd == "MemoryProbe":
+                label = fields.get("label")
+                if label is None:
+                    _append(responses_path,
+                            "id=%s cmd=%s verdict=REJECTED seq=%d msg=label-arg-missing\n"
+                            % (cid, cmd, seq))
+                    continue
+                try:
+                    growth = int(os.environ.get(MEMPROBE_GROWTH_ENV, "0") or "0")
+                except ValueError:
+                    growth = 0
+                metrics = {k: 1000 for k in soakcheck.METRIC_KEYS}
+                metrics["gcBytes"] = 400000000 + growth * memprobe_count
+                memprobe_count += 1
+                _append(log_path,
+                        "[LOG] [Parsek][INFO][TestCommands] %s label=%s collect=%s %s "
+                        "elapsed=0.1s\n"
+                        % (soakcheck.LINE_PREFIX, label, fields.get("collect", "true"),
+                           " ".join("%s=%d" % (k, metrics[k]) for k in soakcheck.METRIC_KEYS)))
+                _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d label=%s gcBytes=%d\n"
+                        % (cid, cmd, seq, label, metrics["gcBytes"]))
+                continue
+            # FrameProbe. Answered explicitly because its subject is the `frameprobe` log
+            # line a spec requires by label and frame count (GUI-9) and the run index's
+            # `frame` fact reads: fixed readings, the requested `frames` (default 600),
+            # the placement and orbit arc sections n/a. It does not model the frames
+            # range refusal or the timeout; no frames are drawn here.
+            if cmd == "FrameProbe":
+                label = fields.get("label")
+                if label is None:
+                    _append(responses_path,
+                            "id=%s cmd=%s verdict=REJECTED seq=%d msg=label-arg-missing\n"
+                            % (cid, cmd, seq))
+                    continue
+                frames = fields.get("frames", "600")
+                body = ("label=%s frames=%s scene=FLIGHT mapView=True frameMsAvg=16.000 "
+                        "frameMsP50=16.000 frameMsP95=20.000 frameMsMax=25.000 "
+                        "ghostMapVesselsMax=0 ghostStatesMax=0 presenceMsAvg=0.100 "
+                        "presenceMsMax=0.200 directorMsAvg=0.300 directorMsMax=0.400 "
+                        "placementMsAvg=n/a placementMsMax=n/a gcGen0=0 "
+                        "iconDriveMsAvg=0.050 iconDriveMsMax=0.100 iconDriveCallsAvg=2.0 "
+                        "orbitLineMsAvg=0.050 orbitLineMsMax=0.100 orbitLineCallsAvg=1.0 "
+                        "orbitArcMsAvg=n/a orbitArcMsMax=n/a orbitArcCallsAvg=n/a "
+                        "vesselPatchesMsAvg=0.010 vesselPatchesMsMax=0.020 "
+                        "vesselPatchesCallsAvg=4.0 probedMsAvg=0.510" % (label, frames))
+                _append(log_path, "[LOG] [Parsek][INFO][TestCommands] frameprobe %s\n" % body)
+                _append(responses_path, "id=%s cmd=%s verdict=OK seq=%d %s\n"
+                        % (cid, cmd, seq, body))
+                continue
+            if cmd == "Rewatch":
+                if _answer_rewatch(root, log_path, responses_path, cid, cmd, seq, fields,
+                                   args.mode, session):
+                    return 0
+                continue
             if cmd == "WarpToUT":
                 raw_ut = fields.get("ut")
                 try:
@@ -383,12 +518,42 @@ def main(argv=None):
                         "delta=%s maxRate=1\n"
                         % (cid, cmd, seq, raw_ut, raw_ut, warp_ut))
                 continue
+            if cmd == "PartParitySweep":
+                label = fields.get("label", "")
+                label_dir = os.path.join(root, PARTPARITY_ROOT, label)
+                op = fields.get("op", "run")
+                if op == "reset":
+                    shutil.rmtree(label_dir, ignore_errors=True)
+                    os.makedirs(label_dir, exist_ok=True)
+                else:
+                    src = os.environ.get(PARTPARITY_SOURCE_ENV)
+                    os.makedirs(label_dir, exist_ok=True)
+                    if src and os.path.isdir(src):
+                        shutil.copytree(src, label_dir, dirs_exist_ok=True)
+                _append(log_path,
+                        "[LOG] [Parsek][INFO][PartParity] PartParity step label=%s op=%s ok=true "
+                        "label=%s done=true next=0 cases=0 complete=0 crashed=0 setupFaults=0 "
+                        "controls=%s wall=0.1\n"
+                        % (label, op, label, "pending" if op == "reset" else "ok"))
+                _append(responses_path,
+                        "id=%s cmd=%s verdict=OK seq=%d label=%s done=true\n"
+                        % (cid, cmd, seq, label))
+                continue
             payload = ""
             if verdict == "OK" and cmd == "LoadGame":
                 payload = " scene=%s" % landing_scene
             elif verdict == "OK" and cmd == "ExitToSpaceCenter":
                 landing_scene = "SPACECENTER"
                 payload = " scene=SPACECENTER"
+            elif verdict == "OK" and cmd == "GoToTrackingStation":
+                landing_scene = "TRACKSTATION"
+                payload = " scene=TRACKSTATION introDismissed=false"
+            elif verdict == "OK" and cmd == "LeaveTrackingStation":
+                landing_scene = "SPACECENTER"
+                payload = " scene=SPACECENTER introDismissed=false"
+            elif verdict == "OK" and cmd == "ExitToMainMenu":
+                landing_scene = "MAINMENU"
+                payload = " scene=MAINMENU persisted=true"
             elif verdict == "OK" and cmd == "InvokeRewind":
                 # ECHO the args back. This is what makes the R10 round trip PROVABLE
                 # end to end without a real game: the response carries the very id the
@@ -404,6 +569,58 @@ def main(argv=None):
         time.sleep(0.05)
 
     return 0
+
+
+def _answer_rewatch(root, log_path, responses_path, cid, cmd, seq, fields, mode, session):
+    """Answer one Rewatch step; True when the fake game must now quit (op=abandon)."""
+    op = fields.get("op")
+    mdir = _rewatch_marker_dir(root)
+    folder = os.path.basename(mdir)
+    marker = os.path.join(mdir, REWATCH_MARKER)
+
+    def reply(verdict, payload):
+        _append(responses_path, "id=%s cmd=%s verdict=%s seq=%d%s\n"
+                % (cid, cmd, verdict, seq, payload))
+
+    if op == "start":
+        if os.path.isfile(marker):
+            reply("ERROR", " msg=entry-refused:session-active")
+            return False
+        os.makedirs(os.path.join(mdir, "copy"), exist_ok=True)
+        with open(marker, "w", encoding="utf-8") as fh:
+            fh.write("phase = Ready\nsession = %s\n" % session)
+        for line in ("Return point saved folder=%s files=3 bytes=1024 ms=5 " % folder,
+                     "Entering drone=4242 body=Kerbin startUT=990",
+                     "Adopted drone=4242 member=rec_fake0"):
+            _append(log_path, REWATCH_LINE % line)
+        reply("OK", " state=Watching tree=tree_fake0 root=rec_fake0 startUT=990")
+        return False
+    if op == "status":
+        reply("OK", " state=%s" % ("Watching" if os.path.isfile(marker) else "Idle"))
+        return False
+    if op == "stop":
+        if not os.path.isfile(marker):
+            reply("REJECTED", " msg=rewatch-not-watching")
+            return False
+        _append(log_path, REWATCH_LINE % "Leave reason=Seam state=Watching")
+        _append(log_path, REWATCH_LINE % ("Return restore folder=%s restored=1 deleted=0 "
+                                          "unchanged=3 verified=True" % folder))
+        shutil.rmtree(mdir, ignore_errors=True)
+        _append(log_path, REWATCH_LINE % "Returned scene=SPACECENTER coldReason=rewatch-return")
+        reply("OK", " state=Idle scene=SPACECENTER restored=1 deleted=0 verified=True")
+        return False
+    if op == "abandon":
+        if not os.path.isfile(marker):
+            reply("REJECTED", " msg=rewatch-not-watching")
+            return False
+        reply("OK", " state=Watching")
+        if mode == "rewatch-abandon-hang":
+            return False
+        _append(log_path, REWATCH_LINE % ("Quit state=Watching: the seam's abandon keeps the "
+                                          "return point for the next start's recovery"))
+        return True
+    reply("REJECTED", " msg=op-invalid")
+    return False
 
 
 def _list_handles_payload(kind):

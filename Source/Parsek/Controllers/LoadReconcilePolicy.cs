@@ -99,6 +99,30 @@ namespace Parsek
         /// replay plants them again (todo LOOP-REPLAY-REPLANTS-REMOVED-FLAG), saved in the PARSEK
         /// node.</summary>
         RemovedReplayFlags,
+        /// <summary><c>RescueAcceptDeferrals</c>: the rescue contracts a contract rebuild re-activated
+        /// in Flight or an editor, whose stranded vessel waits for the next Space Center or Tracking
+        /// Station visit (todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS), saved in the PARSEK
+        /// node.</summary>
+        RescueAcceptDeferrals,
+        /// <summary><c>UnrecordedDepartures</c>: when vessels no recording covers left the world
+        /// (recovered, terminated, destroyed), so a restored world that still holds one never
+        /// pays it twice (todo REWIND-RESTORED-WORLD-PHASE-3 part B), saved in the PARSEK
+        /// node.</summary>
+        UnrecordedDepartures,
+        /// <summary><c>RestoredWorldCarry</c>: the captured kerbals a committed hire still needs and
+        /// the captured station clusters a committed recording carries, kept past a restored-world
+        /// load's own scene (owner ruling 2026-12-11), saved in the PARSEK node.</summary>
+        RestoredWorldCarry,
+        /// <summary>Live-only ledger rows (<c>GameAction.IncomeReason</c> set: debug-menu cheats,
+        /// mission and mod income) after the load's cutoff: <c>LiveOnlyIncome.ShouldDropOnLoad</c>
+        /// keeps every one on Parsek's own time travel (owner rulings 2026-12-11; mission and mod
+        /// income counted once, <c>LiveOnlyIncome.DecideAbsorb</c>) and, on a stock revert or a backwards
+        /// load, drops only the ones made after the loaded state was saved.</summary>
+        LiveOnlyLedgerRows,
+        /// <summary><c>UninstallGapDetector</c>: the PARSEK node's <c>savedAtUT</c> stamp read
+        /// against the loaded save's clock; a save played on while Parsek was uninstalled arms a
+        /// <c>GAP_TAKEOVER</c> (docs/dev/design-uninstall-gap-takeover.md).</summary>
+        UninstallGapDetection,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -131,7 +155,9 @@ namespace Parsek
         /// vessel name decisions a stock rename made inside the reverted flight (or the
         /// discarded Re-Fly attempt) are undone, newest first, after the revert detector ran
         /// (<c>VesselNameStore.UndoCurrentFlightEpoch</c>; design-vessel-and-mission-names.md
-        /// 7.6, ruling 5).</summary>
+        /// 7.6, ruling 5); and, on a stock revert, the unrecorded departures the reverted flight
+        /// noted (<c>UnrecordedDepartures.RevertToFlightEntry</c>: back to the set the revert
+        /// target held at its flight entry, owner ruling O2).</summary>
         MemoryUndoRevertedFlight,
     }
 
@@ -272,9 +298,59 @@ namespace Parsek
                         + "onGameStatePostLoad, a save-file load)")
                 },
                 {
+                    "Controllers/CheatTeleportTestMode.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "the teleport test mode's entry reload of its return save (design-teleport-test-mode.md 4); "
+                        + "the entry intent is armed before the flight start and that OnLoad goes inert off the "
+                        + "timeline before it classifies")
+                },
+                {
                     "InGameTests/Helpers/QuickloadResumeHelpers.cs",
                     new KnownLoadInitiator(2, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
                         "in-game quickload helpers; Cold after PrepareForIsolatedBatchFlightBaselineRestore (batch baseline restore)")
+                },
+            };
+
+        /// <summary>
+        /// Every file under <c>Source/Parsek</c> that calls <c>FlightDriver.StartAndFocusVessel(</c>
+        /// (a flight start from a <c>Game</c> or a save file name, which loads the game the way a
+        /// <c>LoadGame</c> does), with its real call count and the early kinds its loads classify as.
+        /// </summary>
+        internal static readonly IReadOnlyDictionary<string, KnownLoadInitiator> KnownFlightStartInitiators =
+            new Dictionary<string, KnownLoadInitiator>(StringComparer.Ordinal)
+            {
+                {
+                    "Controllers/ParsekScenario.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.Cold },
+                        "the batch crash reconcile's FLIGHT reload of the game its LoadGame read")
+                },
+                {
+                    "Rewind/RewindInvoker.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.ReFlyStart },
+                        "StartInvoke's FLIGHT start of the rewind point's game; RewindInvokeContext.Pending is set before it")
+                },
+                {
+                    "TestCommands/ParsekTestCommandAddon.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
+                        "the LoadGame seam verb's FLIGHT start of the game it loaded (its LoadGame row's kinds)")
+                },
+                {
+                    "InGameTests/Helpers/QuickloadResumeHelpers.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession, EarlyLoadKind.Cold },
+                        "the in-game quickload helpers' FLIGHT start of the game their LoadGame read")
+                },
+                {
+                    "Controllers/CheatTeleportTestMode.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "the teleport test mode's FLIGHT start of its return save on the active vessel, stock "
+                        + "quickload's shape; the load goes inert off the timeline (its LoadGame row)")
+                },
+                {
+                    "Controllers/RewatchSession.cs",
+                    new KnownLoadInitiator(1, new[] { EarlyLoadKind.InSession },
+                        "Mission Rewatch's flight start at the rewound Space Center (design-mission-rewatch.md 5.3): "
+                        + "the rewound game with the drone added at index 0; InSessionOther, and its OnLoad re-sets "
+                        + "the drone identity right after CameraDroneIdentity.ClearOnLoad")
                 },
             };
 
@@ -314,11 +390,23 @@ namespace Parsek
         internal const string ColdReasonFolderChange = "folder-change";
         internal const string ColdReasonSaveFile = "save-file";
         internal const string ColdReasonBatch = "batch";
+        /// <summary>
+        /// Mission Rewatch's return (design-mission-rewatch.md 6.3): the cold load of the
+        /// restored save into the Space Center, armed by <c>ParsekScenario.ArmColdReturnForRewatch</c>.
+        /// </summary>
+        internal const string ColdReasonRewatchReturn = "rewatch-return";
+        /// <summary>
+        /// The teleport test mode's return (design-teleport-test-mode.md 5): an unmarked save
+        /// loaded in the save folder that is off the Parsek timeline, armed by
+        /// <c>ParsekScenario.ArmColdReturnForOffTimelineExit</c>.
+        /// </summary>
+        internal const string ColdReasonOffTimelineReturn = "off-timeline-return";
 
         /// <summary>Every value <see cref="ResolveColdReason"/> returns for a Cold load.</summary>
         internal static readonly IReadOnlyList<string> ColdReasons = new[]
         {
             ColdReasonBoot, ColdReasonMainMenu, ColdReasonFolderChange, ColdReasonSaveFile, ColdReasonBatch,
+            ColdReasonRewatchReturn, ColdReasonOffTimelineReturn,
         };
 
         /// <summary>
@@ -330,14 +418,27 @@ namespace Parsek
         /// (<c>DetectSaveFolderChange</c>); anything else re-armed the cold path in process (the
         /// in-game test batch's baseline restore or crash reconcile).
         /// </summary>
+        /// <remarks>
+        /// <paramref name="rewatchReturnArmed"/> is Mission Rewatch's armed cold return
+        /// (design-mission-rewatch.md 6.3): a Cold load the rewatch armed is
+        /// <see cref="ColdReasonRewatchReturn"/> (its arm resets initialLoadDone and the previous
+        /// folder, which would otherwise read main-menu). <paramref name="offTimelineReturnArmed"/>
+        /// is the teleport test mode's armed return (design-teleport-test-mode.md 5), read the
+        /// same way as <see cref="ColdReasonOffTimelineReturn"/>.
+        /// </remarks>
         internal static string ResolveColdReason(
             EarlyLoadKind early, bool initialLoadDoneAtClassify,
-            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder)
+            int coldLoadsBefore, string saveFolderBeforeDetect, string currentSaveFolder,
+            bool rewatchReturnArmed = false, bool offTimelineReturnArmed = false)
         {
             if (early != EarlyLoadKind.Cold)
                 return null;
             if (initialLoadDoneAtClassify)
                 return ColdReasonSaveFile;
+            if (rewatchReturnArmed)
+                return ColdReasonRewatchReturn;
+            if (offTimelineReturnArmed)
+                return ColdReasonOffTimelineReturn;
             if (coldLoadsBefore <= 0)
                 return ColdReasonBoot;
             if (saveFolderBeforeDetect == null)
@@ -478,6 +579,7 @@ namespace Parsek
                 case LoadStateCategory.LedgerHeldWindow:
                 case LoadStateCategory.PlaybackReplayScope:
                 case LoadStateCategory.RemovedReplayFlags:
+                case LoadStateCategory.RescueAcceptDeferrals:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -485,6 +587,10 @@ namespace Parsek
                 case LoadStateCategory.Missions:
                 case LoadStateCategory.Milestones:
                 case LoadStateCategory.VesselNames:
+                case LoadStateCategory.UnrecordedDepartures:
+                case LoadStateCategory.RestoredWorldCarry:
+                case LoadStateCategory.LiveOnlyLedgerRows:
+                case LoadStateCategory.UninstallGapDetection:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -545,6 +651,11 @@ namespace Parsek
                 case LoadStateCategory.LedgerHeldWindow: return DecideLedgerHeldWindow(kind);
                 case LoadStateCategory.PlaybackReplayScope: return DecidePlaybackReplayScope(kind);
                 case LoadStateCategory.RemovedReplayFlags: return DecideRemovedReplayFlags(kind);
+                case LoadStateCategory.RescueAcceptDeferrals: return DecideRescueAcceptDeferrals(kind);
+                case LoadStateCategory.UnrecordedDepartures: return DecideUnrecordedDepartures(kind);
+                case LoadStateCategory.RestoredWorldCarry: return DecideRestoredWorldCarry(kind);
+                case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
+                case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -666,7 +777,8 @@ namespace Parsek
                         "ParsekScenario.ApplyInSessionStagedStateHandoffStepB, after the active-tree detach: memory's "
                         + "copy for points of trees committed in memory (DiscardReFlyHandler's origin-RP promotion "
                         + "included), the loaded copy for the resumed or reverted flight's and unknown owners' points "
-                        + "(their quicksave files stay, owner ruling OQ-3), both sides' session-scoped points "
+                        + "(their quicksave files stay, owner ruling OQ-3; a stock revert deletes the reverted flight's files "
+                        + "unless a save still names them, owner ruling 2026-11-21), both sides' session-scoped points "
                         + "(LoadTimeSweep.Run then spares or purges them against the marker)");
             }
             throw UnknownKind(kind);
@@ -713,18 +825,26 @@ namespace Parsek
             throw UnknownKind(kind);
         }
 
+        private const string SwitchSegmentSessionStaleDrop =
+            ", then ParsekScenario.DropStaleLoadedSwitchSegmentSession (tail sweep) clears one whose segment "
+            + "recording is committed and held by no live tree (todo REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)";
+
         private static LoadReconcileDecision DecideSwitchSegmentSession(LoadKind kind)
         {
             switch (kind)
             {
-                case LoadKind.Cold:
                 case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.Clear,
+                        StagingFromNode + ", then ParsekScenario.DropStaleLoadedSwitchSegmentSession clears it "
+                        + "at the end of the plain-rewind branch: the segment lies in the future the rewind leaves "
+                        + "(todo REWIND-RESURRECTS-CLEARED-SWITCH-SESSION)");
+                case LoadKind.Cold:
                 case LoadKind.ReFlyStart:
                 case LoadKind.DiscardReFly:
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
-                    return Today(LoadReconcileAction.Save, StagingFromNode);
+                    return Today(LoadReconcileAction.Save, StagingFromNode + SwitchSegmentSessionStaleDrop);
             }
             throw UnknownKind(kind);
         }
@@ -750,7 +870,9 @@ namespace Parsek
             "ParsekScenario.ResetSaveScopedSessionState forgets the store and its once-per-folder guard; ";
         private const string ColdGameStateReader = "ParsekScenario.LoadGameStateFromNodeOrFiles";
         private const string ColdFilesFallback =
-            "a save without the node (an older build) reads the external file as last written";
+            "a save without the node reads the external file as last written only when its own Parsek node "
+            + "carries data (an older build); a save with no Parsek data reads nothing and starts empty "
+            + "(DecideColdGameStateSource FreshStart)";
 
         private static LoadReconcileDecision DecideUntaggedLedgerRows(LoadKind kind)
         {
@@ -765,12 +887,13 @@ namespace Parsek
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Keep,
                         "ParsekScenario.HandleRewindOnLoad retires nothing here (route events live in the route event log, "
-                        + "Routes); the recalculation walks to the cutoff");
+                        + "Routes); the recalculation walks to the cutoff (live-only rows: LiveOnlyLedgerRows)");
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Bundle, BundleRestores);
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Keep,
-                        "the revert prune runs only when the in-session branch reads isRevert");
+                        "the revert prune runs only when the in-session branch reads isRevert (live-only rows: "
+                        + "LiveOnlyLedgerRows)");
                 case LoadKind.StockRevert:
                     return Today(LoadReconcileAction.Prune,
                         "ParsekScenario.OnLoad revert branch -> PruneRevertedFlightLedgerRows at ResolveRevertPruneCutoff "
@@ -786,10 +909,71 @@ namespace Parsek
         }
 
         private const string UntaggedRowsKept =
-                        "nothing retires them: the in-memory ledger keeps every untagged row and the recalculation walks "
-                        + "to the cutoff. A player's load back in time is a Cold save-file load whose ledger is the save's "
-                        + "own (design-load-restores-the-save.md), so Phase 3 deleted the in-session retire of the "
-                        + "untagged rows made after the save";
+                        "no cutoff reconcile retires them: the in-memory ledger keeps every untagged row and the "
+                        + "recalculation walks to the cutoff. A player's load back in time is a Cold save-file load whose "
+                        + "ledger is the save's own (design-load-restores-the-save.md), so Phase 3 deleted the in-session "
+                        + "retire of the untagged rows made after the save. Live-only rows (cheats, mission and mod "
+                        + "income) have their own cell: LiveOnlyLedgerRows";
+
+        // Owner rulings 2026-12-11 (todos CHEAT-REAPPLY-ON-TIMELINE-TRAVEL and
+        // MOD-INCOME-KEEP-COUNT-ONCE): every live-only row is kept on Parsek's own time travel
+        // and re-applied when the clock reaches it; mission and mod income is counted once
+        // against a repeat of its reason (design 3.15 item 9).
+        private const string LiveOnlyCheatsKept =
+            "LiveOnlyIncome.DropAfterTimeTravelLoad -> ShouldDropOnLoad keeps every cheat row (reason Cheating: a "
+            + "currency change, a debug-menu contract completion with its strategy legs, a Create kerbal hire) "
+            + "after the loaded UT, re-applied by the recalculation when the clock reaches it (owner ruling "
+            + "2026-12-11), and keeps mission and mod income after it the same way, counted once: the walk "
+            + "credits the larger of what each timeline earned under its reason and currency "
+            + "(LiveOnlyIncome.DecideAbsorb, owner ruling 2026-12-11 \"keep it, count it once\"); nothing is dropped";
+
+        // A stock revert and a backwards in-session load undo only the cheats made after the
+        // loaded state was saved (review of 9e5c19a4e7): judged by row id against what that
+        // state held, never by UT, so a cheat an earlier rewind kept stays.
+        private const string LiveOnlyDroppedCheatsHeldKept =
+            "ParsekScenario.OnLoad in-session branch -> LiveOnlyIncome.DropAfterTimeTravelLoad at the loaded world "
+            + "UT drops every cheat row and every mission or mod income row after it the loaded state did not hold "
+            + "(ResolveRowsHeldByLoadedState: one made after that state was saved), except a debug-menu Create "
+            + "kerbal a committed recording flew; a row it held (an earlier rewind kept it as committed "
+            + "future) stays and is re-applied when the clock reaches it";
+
+        private static LoadReconcileDecision DecideLiveOnlyLedgerRows(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad; none, "
+                        + "an empty ledger, for a save with no Parsek data): a "
+                        + "live-only row made after that save is not in it, one made before it is its own history "
+                        + "(a cheat an earlier rewind kept as committed future included); "
+                        + "StockShadowTakeBack.IsTimeTravelLoad(Cold) is false, so no live-only pass runs");
+                case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.Keep,
+                        "ParsekScenario plain-rewind branch at ResolvePlainRewindWorldUT -> " + LiveOnlyCheatsKept);
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.Keep,
+                        "ParsekScenario.OnLoad in-session branch, then again on the restored bundle "
+                        + "(RewindInvoker.PostLoad -> LiveOnlyIncome.DropAfterReFlyBundleRestore): " + LiveOnlyCheatsKept);
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Keep,
+                        "ParsekScenario.OnLoad in-session branch at the loaded world UT -> " + LiveOnlyCheatsKept
+                        + "; a cheat or income row made before the Re-Fly start stays, as the difficulty settings carry (owner "
+                        + "ruling Q1)");
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Prune,
+                        LiveOnlyDroppedCheatsHeldKept + "; the held rows are the revert target's flight-entry rows, "
+                        + "the set the revert prune (PruneRevertedFlightLedgerRows) keeps when it removes the "
+                        + "reverted flight's untagged rows");
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Prune,
+                        LiveOnlyDroppedCheatsHeldKept + "; the held rows are the loaded save's own GAME_STATE/LEDGER");
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Keep,
+                        "not a time-travel load (StockShadowTakeBack.IsTimeTravelLoad is false): nothing is dropped");
+            }
+            throw UnknownKind(kind);
+        }
 
         private static LoadReconcileDecision DecidePendingScience(LoadKind kind)
         {
@@ -798,7 +982,8 @@ namespace Parsek
                 case LoadKind.Cold:
                     return Today(LoadReconcileAction.Save,
                         ColdSessionReset + "the cold branch restores GAME_STATE/PENDING_SCIENCE ("
-                        + ColdGameStateReader + "); a save without the node has none");
+                        + ColdGameStateReader + "); a save without the node has none, a save with no Parsek "
+                        + "data clears it (FreshStart)");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Keep, "the rewind branch does not touch it");
                 case LoadKind.ReFlyStart:
@@ -1073,7 +1258,25 @@ namespace Parsek
 
         private const string RewindVesselHoldsMemory =
             "RewindVesselHold is static memory: the vessels a plain rewind held back stay held across "
-            + "scene changes and reverts, which reload a world that no longer holds them";
+            + "scene changes and reverts, which reload a world that no longer holds them; except a rescue "
+            + "pickup hold (evidence rescue), which is released in place when the clock reaches the pickup, so "
+            + "the loaded node's rescue holds replace memory's (RewindVesselHold.MergeRescueHoldsFromSave): a "
+            + "revert to a launch made before the release gets the hold back for a world that lacks the pod, "
+            + "a save written after it brings none. A stock revert then ADDS the holds of what the committed "
+            + "future uses in the reverted-to world (ParsekScenario.ApplyStockRevertVesselHolds, rewind design "
+            + "1.8 rule 5), keeping memory's";
+
+        // The landed world of these three loads can lack a rescue pod an earlier rewind held
+        // (a launch or a rewind point written while it was held), so no recompute finds it again.
+        private const string RewindVesselHoldsRescueCarry =
+            "Except the rescue pickup holds (RewindVesselHold.CarryRescueHolds): memory's and the loaded "
+            + "node's whose pickup is after the landed clock and whose pod the landed world lacks are carried "
+            + "across the clear (and merged after the plain rewind's or Discard Re-fly's recompute, "
+            + "MergeCarriedRescueHolds), because a world written while the pod was held cannot give it back; "
+            + "the plain rewind's and Discard Re-fly's loaded node is the session's spliced around the landed "
+            + "world, and the splice adds the landed file's own rescue holds (RewindVesselHold.AddLandedRescueHolds), "
+            + "so a pod released after that file was written is still carried; "
+            + "an over-kept hold is harmless, the release skips a pod the world already has";
 
         // Rewind design 10.13: the holds describe the world of the save that holds them (the
         // held vessels are absent from it), so a cold load takes the save's; a plain rewind
@@ -1090,15 +1293,17 @@ namespace Parsek
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.Clear,
                         "cleared in the prologue; HandleRewindOnLoad -> ApplyRewindVesselHolds then holds what the "
-                        + "committed future uses in the rewind save's world");
+                        + "committed future uses in the rewind save's world. " + RewindVesselHoldsRescueCarry);
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Clear,
                         "the Re-Fly invoke holds the vessels its rewind point's world brings back "
-                        + "(RewindInvoker.HoldResurrectedVesselsWithCommittedFuture, saved on its marker)");
+                        + "(RewindInvoker.HoldResurrectedVesselsWithCommittedFuture, saved on its marker). "
+                        + RewindVesselHoldsRescueCarry);
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Clear,
                         "cleared in the prologue; the in-session branch's ApplyDiscardReFlyVesselHolds then holds "
-                        + "what the committed future uses in the rewind point's world the discard lands in");
+                        + "what the committed future uses in the rewind point's world the discard lands in. "
+                        + RewindVesselHoldsRescueCarry);
                 // Consumed in the prologue, before the revert detector: one cell for all three.
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:
@@ -1150,7 +1355,9 @@ namespace Parsek
         // drawn and relays after any load). A cold load takes the save's latch, after the reset
         // cleared memory's; a plain rewind and a Re-Fly start keep memory's and add the copy of
         // the save they land in (a recording replaying when that save was written replays again
-        // from its UT); every other load keeps memory's.
+        // from its UT); every other load keeps memory's. A plain rewind, a Re-Fly start and a
+        // Discard Re-fly also latch the committed history the save they land in does not hold
+        // (the restored-world reconcile, todo REWIND-LOSES-HISTORY-FLOWN-AFTER-SAVE).
         private static LoadReconcileDecision DecidePlaybackReplayScope(LoadKind kind)
         {
             switch (kind)
@@ -1163,16 +1370,23 @@ namespace Parsek
                     return Today(LoadReconcileAction.Memory,
                         PlaybackReplayScopeMemory + "; RecordingStore.ExecuteRewindSaveLoad adds the rewind save's own "
                         + "copy (PlaybackScopeTracker.UnionFromScenarios over the parsed save; the OnLoad node is "
-                        + "persistent.sfs carrying the session's node)");
+                        + "persistent.sfs carrying the session's node), and ParsekScenario.LatchRewindMaterializedHistory "
+                        + "latches the committed history that save does not hold (the restored-world reconcile, "
+                        + "PlaybackScopeTracker.LatchForRewindMaterialize)");
                 case LoadKind.ReFlyStart:
                     return Today(LoadReconcileAction.Memory,
                         "PlaybackScopeTracker is static memory, kept across the load; "
                         + "ParsekScenario.LoadPlaybackReplayScope adds the RP quicksave's own copy (the OnLoad node, "
-                        + "PlaybackScopeTracker.UnionFromSave)");
+                        + "PlaybackScopeTracker.UnionFromSave); after the strip the restored-world reconcile "
+                        + "(ParsekScenario.ReconcileRestoredWorldAtReFlyStart) latches the committed history the RP "
+                        + "quicksave does not hold (PlaybackScopeTracker.LatchForRewindMaterialize)");
                 case LoadKind.DiscardReFly:
                     return Today(LoadReconcileAction.Memory,
                         PlaybackReplayScopeMemory + " (RevertInterceptor.SpliceLiveParsekScenarioNode carries the "
-                        + "session's node; the Re-Fly start already added the rewind point's copy)");
+                        + "session's node; the Re-Fly start already added the rewind point's copy); "
+                        + "ParsekScenario.ApplyDiscardReFlyVesselHolds runs the restored-world reconcile "
+                        + "(ReconcileRestoredWorldAfterDiscardReFly), which latches the committed history the rewind "
+                        + "point does not hold (PlaybackScopeTracker.LatchForRewindMaterialize)");
                 // Consumed in the prologue, before the revert detector: one cell for all three.
                 case LoadKind.StockRevert:
                 case LoadKind.QuickloadFlight:
@@ -1211,6 +1425,147 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, RemovedReplayFlagsReconcile);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string UnrecordedDeparturesMemory =
+            "UnrecordedDepartures is static memory, kept across the load: a departure after the restored "
+            + "world's landing is exactly what the restored-world reconcile reads to hold the vessel until "
+            + "then (ParsekScenario.ApplyUnrecordedWorldVessels), so it is never dropped at the cutoff";
+
+        // Todo REWIND-RESTORED-WORLD-PHASE-3 part B: a departure is world history the ledger
+        // already paid (a recovery), so it follows the ledger's untagged rows: a cold load takes
+        // the save's copy, the time-travel loads keep memory's, and a stock revert, which prunes
+        // the reverted flight's untagged rows, drops the departures after the loaded world's UT.
+        private const string UnrecordedDeparturesKept =
+            "UnrecordedDepartures is static memory, kept across the load like the untagged ledger rows "
+            + "(Keep); nothing reconciles the loaded world against it on this load";
+
+        private static LoadReconcileDecision DecideUnrecordedDepartures(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadUnrecordedDepartures -> UnrecordedDepartures.LoadFrom installs the loaded "
+                        + "node's UNRECORDED_DEPARTURES in the Cold flow: the departures the save's world has seen");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Memory, UnrecordedDeparturesMemory);
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        "ParsekScenario.ReconcileUnrecordedDeparturesAtLoad puts the departures back to the set the "
+                        + "revert target held at its flight entry (UnrecordedDepartures.RememberFlightEntry, taken with "
+                        + "the ledger's flight entry rows): the reverted flight's departures go, as its untagged ledger "
+                        + "rows do, and an older one stays whatever its UT, as the ledger keeps the rows its target "
+                        + "held (owner ruling O2)");
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Memory, UnrecordedDeparturesKept);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string RestoredWorldCarryUpdated =
+            "RestoredWorldCarry is static memory, kept across the load and updated at this load's unrecorded "
+            + "pass (ParsekScenario.ApplyRestoredWorldCarry): the fresh pre-rewind capture wins, an older entry "
+            + "a committed hire or station still needs stays, the rest is dropped";
+
+        private const string RestoredWorldCarryKept =
+            "RestoredWorldCarry is static memory, kept across the load (Keep): it only answers the hire pass "
+            + "and the station restore of the world the last restored-world load made";
+
+        private static LoadReconcileDecision DecideRestoredWorldCarry(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.LoadRestoredWorldCarry -> RestoredWorldCarry.LoadFrom installs the loaded "
+                        + "node's RESTORED_WORLD_CARRY in the Cold flow: what the save's restored world still needs");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Memory, RestoredWorldCarryUpdated);
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Memory, RestoredWorldCarryKept);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string UninstallGapNotRead =
+            "the savedAtUT stamp is not read: in memory Parsek was installed the whole time, so no uninstall gap "
+            + "can lie behind this load (UninstallGapDetector runs in the Cold flow only)";
+
+        private static LoadReconcileDecision DecideUninstallGapDetection(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "ParsekScenario.OnLoadPhaseUninstallGapDetect reads the loaded node's savedAtUT against the "
+                        + "save's FLIGHTSTATE clock (UninstallGapDetector.Decide) and arms a GAP_TAKEOVER when the "
+                        + "save was played on without Parsek");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Keep, UninstallGapNotRead);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string RescueAcceptDeferralsFromSave =
+            "ParsekScenario.LoadRescueAcceptDeferrals -> RescueAcceptDeferrals.LoadFrom installs the loaded node's "
+            + "RESCUE_ACCEPT_DEFERRALS: the rescues Active in the save's world whose stranded vessel that world lacks";
+
+        private const string RescueAcceptDeferralsSpliceKeepsLanded =
+            "; the OnLoad node is persistent.sfs carrying the session's node around the landed world, but "
+            + "RevertInterceptor.SpliceLiveParsekScenarioNode keeps the landed file's own RESCUE_ACCEPT_DEFERRALS "
+            + "(none when it had none), so the loaded copy is the landed world's; the drain re-plans each id against "
+            + "that world (target present or half present, committed resolution, reserved kerbal, ledger accepted by "
+            + "the landed clock) and an id the landed Space Center's patch rebuilds leaves the list there, so nothing "
+            + "is regenerated twice";
+
+        // Todo CONTRACT-REBUILD-SKIPS-ACCEPT-WORLD-EFFECTS (owner ruling 2026-11-20): the list
+        // describes the world of the .sfs that carries it, so every load takes the loaded copy (a
+        // scene change reads the copy OnSave just wrote). A plain rewind's and a Discard Re-fly's
+        // OnLoad node is the session's node spliced around the landed world, and the splice keeps
+        // the landed file's own list (todo RESCUE-DEFERRAL-LOST-ON-REWIND-LOAD), so a rescue the
+        // rewind save or the rewind point already held Active with its vessel missing is
+        // regenerated at the landed Space Center. A failed splice or write lands on the session's
+        // last persistent.sfs, whose own node (written with that world) carries its own list.
+        private static LoadReconcileDecision DecideRescueAcceptDeferrals(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.Save, RescueAcceptDeferralsFromSave);
+                case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.Save,
+                        RescueAcceptDeferralsFromSave + RescueAcceptDeferralsSpliceKeepsLanded
+                        + " (the rewind save's, through RewindLauncher.WriteRewindGameAsPersistent)");
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Save,
+                        RescueAcceptDeferralsFromSave + RescueAcceptDeferralsSpliceKeepsLanded
+                        + " (the rewind point's, through RevertInterceptor.WriteRewindPointGameAsPersistent)");
+                // Consumed in the prologue, before the revert detector: one cell for all three.
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Save, RescueAcceptDeferralsFromSave);
             }
             throw UnknownKind(kind);
         }

@@ -374,6 +374,76 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ParseLoadFault_AbsentArmsNothing_EachColdStorePhaseArms()
+        {
+            Assert.Equal("loadFault", TestCommandLoadGame.LoadFaultKey);
+            Assert.True(TestCommandLoadGame.TryParseLoadFault(null, out string phase));
+            Assert.Null(phase);
+            foreach (string p in TestCommandLoadGame.LoadFaultPhases)
+            {
+                Assert.True(TestCommandLoadGame.TryParseLoadFault(p, out phase));
+                Assert.Equal(p, phase);
+            }
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("Ledger-load")]
+        [InlineData("ledger-load ")]
+        [InlineData("ledger-recalculate")]   // a phase, but not a Cold store load
+        [InlineData("settings")]
+        [InlineData("true")]
+        public void ParseLoadFault_RejectsEverythingElse(string raw)
+        {
+            Assert.False(TestCommandLoadGame.TryParseLoadFault(raw, out string phase));
+            Assert.Null(phase);
+        }
+
+        // catches: an accepted phase that a Cold load never assigns (the fault would never fire)
+        // or that comes after the last store loaded (the hold would never arm).
+        [Fact]
+        public void LoadFaultPhases_AreColdOnlyPhasesBeforeTheLastStoreLoads()
+        {
+            var beforeLastStore = new HashSet<string>(
+                ParsekScenarioOnLoadStepOrderTests.PhasesBeforeTheLastStoreLoads().Select(row => (string)row[0]));
+            string controllers = System.IO.Path.Combine(
+                OptimizerTransferCohesionTests.RepoRoot(), "Source", "Parsek", "Controllers");
+            string all = ParsekScenarioSourceFiles.ReadAll(controllers);
+            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(controllers, "ParsekScenario.cs"));
+            int cold = main.IndexOf("private void OnLoadFlowCold(", System.StringComparison.Ordinal);
+            Assert.True(cold >= 0, "OnLoadFlowCold moved out of ParsekScenario.cs");
+            int coldEnd = main.IndexOf("\n        }\n", cold, System.StringComparison.Ordinal);
+            if (coldEnd < 0)
+                coldEnd = main.IndexOf("\n        }\r\n", cold, System.StringComparison.Ordinal);
+            Assert.True(coldEnd > cold, "no end found for OnLoadFlowCold");
+            foreach (string p in TestCommandLoadGame.LoadFaultPhases)
+            {
+                Assert.Contains(p, beforeLastStore);
+                Assert.Contains(p, ParsekScenarioOnLoadStepOrderTests.PhaseNames);
+                string assign = "ctx.Phase = \"" + p + "\";";
+                int first = all.IndexOf(assign, System.StringComparison.Ordinal);
+                Assert.True(first >= 0, p + ": no assignment in the ParsekScenario files");
+                Assert.Equal(-1, all.IndexOf(assign, first + assign.Length, System.StringComparison.Ordinal));
+                int at = main.IndexOf(assign, cold, System.StringComparison.Ordinal);
+                Assert.True(at > cold && at < coldEnd, p + ": not assigned in OnLoadFlowCold");
+            }
+        }
+
+        [Fact]
+        public void DecideLoadFaultScene_OnlyTheMainMenuArms()
+        {
+            Assert.Null(TestCommandLoadGame.DecideLoadFaultScene(null, TestCommandScene.Flight));
+            Assert.Null(TestCommandLoadGame.DecideLoadFaultScene("ledger-load", TestCommandScene.MainMenu));
+            foreach (TestCommandScene scene in System.Enum.GetValues(typeof(TestCommandScene)))
+            {
+                if (scene == TestCommandScene.MainMenu)
+                    continue;
+                Assert.Equal(TestCommandLoadGame.LoadFaultNotFromMainMenuReason,
+                    TestCommandLoadGame.DecideLoadFaultScene("ledger-load", scene));
+            }
+        }
+
+        [Fact]
         public void Route_RequestedTrackStation_TakesTrackStation_EvenWithFocusableVessel()
         {
             // The whole point: no property of a save says "boot me to the tracking

@@ -455,6 +455,116 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Quarantine_UnnamedReadableMirror_IsDeletedAtOnce_TheRealSidecarsWaitOutTheGrace()
+        {
+            // Owner ruling 2026-12-01: a replaced debug text copy goes at once; the real
+            // recording files keep their 14-day hold. A live mirror beside a named head stays.
+            string dir = NewSaveDir("q-mirror");
+            ParsekFileCollector.UtcNowForTesting = () => QuarantineNow;
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-live")));
+            string liveHead = Write(dir, "Parsek/Recordings/rec-live.prec", "live");
+            string liveMirrors0 = Write(dir, "Parsek/Recordings/rec-live.prec.txt", "live-text");
+            string liveMirrors1 = Write(dir, "Parsek/Recordings/rec-live_vessel.craft.txt", "live-text");
+            string liveMirrors2 = Write(dir, "Parsek/Recordings/rec-live_ghost.craft.txt", "live-text");
+            string[] realNames = { "rec-gone.prec", "rec-gone_vessel.craft", "rec-gone_ghost.craft", "rec-gone.pann" };
+            string[] mirrorNames = { "rec-gone.prec.txt", "rec-gone_vessel.craft.txt", "rec-gone_ghost.craft.txt" };
+            foreach (string name in realNames)
+                Write(dir, "Parsek/Recordings/" + name, "real");
+            foreach (string name in mirrorNames)
+                Write(dir, "Parsek/Recordings/" + name, "mirror-text");
+
+            var result = ParsekFileCollector.Run("test", null);
+
+            Assert.True(result.Ran);
+            string today = Path.Combine(dir, "Parsek", "Recordings", RecordingFileJanitor.OrphanQuarantineDirName, "2026-10-23");
+            foreach (string name in realNames)
+                Assert.Equal("real", File.ReadAllText(Path.Combine(today, name)));
+            foreach (string name in mirrorNames)
+            {
+                Assert.False(File.Exists(Path.Combine(dir, "Parsek", "Recordings", name)), "expected deleted: " + name);
+                Assert.False(File.Exists(Path.Combine(today, name)), "a mirror is never quarantined: " + name);
+            }
+            Assert.Equal(realNames.Length, Directory.GetFiles(today).Length);
+            Assert.Equal("live", File.ReadAllText(liveHead));
+            Assert.Equal("live-text", File.ReadAllText(liveMirrors0));
+            Assert.Equal("live-text", File.ReadAllText(liveMirrors1));
+            Assert.Equal("live-text", File.ReadAllText(liveMirrors2));
+            Assert.Equal(4, result.HeadsQuarantined);
+            Assert.Equal(3, result.MirrorsDeleted);
+            Assert.Equal(3L * "mirror-text".Length, result.MirrorBytesFreed);
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]") && l.Contains("Collection:")
+                && l.Contains("headsQuarantined=4") && l.Contains("mirrorsDeleted=3")
+                && l.Contains("mirrorBytes=" + (3 * "mirror-text".Length)));
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]")
+                && l.Contains("deleted 3 unnamed readable mirror(s)"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Quarantined orphan recording file: rec-gone") && l.Contains(".txt"));
+        }
+
+        [Fact]
+        public void Quarantine_MirrorAlreadyWaiting_IsDeletedOnTheNextPass_ARealFileOfTheSameAgeStays()
+        {
+            // Mirrors quarantined before the 2026-12-01 ruling: dated, flat, with a collision
+            // suffix, or a named copy whose head mirror exists. None waits out the grace.
+            string dir = NewSaveDir("q-mirror-old");
+            ParsekFileCollector.UtcNowForTesting = () => QuarantineNow;
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-live")));
+            Write(dir, "Parsek/Recordings/rec-live.prec", "live");
+            string liveMirror = Write(dir, "Parsek/Recordings/rec-live.prec.txt", "live-text");
+            string namedCopy = Write(dir, Quarantined("2026-10-20", "rec-live.prec.txt"), "old-text");
+            string realWaiting = Write(dir, Quarantined("2026-10-20", "rec-old.prec"), "real");
+            string mirrorWaiting = Write(dir, Quarantined("2026-10-20", "rec-old.prec.txt"), "text");
+            string mirrorDup = Write(dir, Quarantined("2026-10-20", "rec-old_vessel.craft.txt.dup0123abcd"), "text");
+            string mirrorFlat = Write(dir, Quarantined(null, "rec-flat_ghost.craft.txt"), "text");
+            string realFlat = Write(dir, Quarantined(null, "rec-flat_ghost.craft"), "real");
+            string lookalike = Write(dir, Quarantined("2026-10-20", "rec-odd.PREC.TXT"), "odd");
+
+            var result = ParsekFileCollector.Run("test", null);
+
+            Assert.True(result.Ran);
+            Assert.False(File.Exists(namedCopy), "a quarantined copy of a live mirror goes");
+            Assert.Equal("live-text", File.ReadAllText(liveMirror));
+            Assert.False(File.Exists(mirrorWaiting));
+            Assert.False(File.Exists(mirrorDup));
+            Assert.False(File.Exists(mirrorFlat));
+            Assert.False(File.Exists(Path.Combine(dir, Quarantined("2026-10-23", "rec-flat_ghost.craft.txt"))),
+                "a flat mirror is deleted, not dated");
+            Assert.Equal("real", File.ReadAllText(realWaiting));
+            Assert.False(File.Exists(realFlat));
+            Assert.Equal("real", File.ReadAllText(Path.Combine(dir, Quarantined("2026-10-23", "rec-flat_ghost.craft"))));
+            Assert.Equal("odd", File.ReadAllText(lookalike));
+            Assert.Equal(4, result.MirrorsDeleted);
+            Assert.Equal(0, result.QuarantinePurged);
+            Assert.Equal(1, result.QuarantineDated);
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]") && l.Contains("Quarantine judged:")
+                && l.Contains("dated=1") && l.Contains("waiting=2") && l.Contains("mirrorsDeleted=4"));
+        }
+
+        [Theory]
+        [InlineData("rec-a.prec.txt", true)]
+        [InlineData("rec-a_vessel.craft.txt", true)]
+        [InlineData("rec-a_ghost.craft.txt", true)]
+        [InlineData(".prec.txt", false)]
+        [InlineData("rec-a.prec", false)]
+        [InlineData("rec-a_vessel.craft", false)]
+        [InlineData("rec-a.pann", false)]
+        [InlineData("rec-a.pann.txt", false)]
+        [InlineData("rec-a.PREC.TXT", false)]
+        [InlineData("rec-a.prec.txt.tmp", false)]
+        [InlineData("rec-a.prec.txt.dup0123abcd", false)]
+        [InlineData("readme.txt", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void IsReadableMirrorFileName_OnlyTheNamesTheMirrorWriterProduces(string fileName, bool expected)
+        {
+            Assert.Equal(expected, RecordingSidecarStore.IsReadableMirrorFileName(fileName));
+            if (expected)
+            {
+                Assert.Equal(fileName, Path.GetFileName(RecordingSidecarStore.GetReadableMirrorPath(
+                    Path.Combine("dir", fileName.Substring(0, fileName.Length - 4)))));
+            }
+        }
+
+        [Fact]
         public void Quarantine_SeveralCopiesOfOneHead_TheCopyTheSaveNamesWins()
         {
             // The save names the OLDER copy's hash: it wins over the newer one.
@@ -736,6 +846,33 @@ namespace Parsek.Tests
             Assert.True(File.Exists(rp), "expected kept: " + rp);
         }
 
+        // plan-switch-link-old-saves.md 7.1: the lost switch link repair's copies of the saves live
+        // under Parsek/Backups/pre-switch-link-repair and still keep the files they name, so a copy
+        // put back into the save folder loads whole.
+        // catches: the backup folder dropped from the referrers (the old head is quarantined, the
+        // version and the rewind point deleted).
+        [Fact]
+        public void Collect_SwitchLinkRepairBackupIsAReferrer()
+        {
+            string dir = NewSaveDir("swbackup");
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-a")));
+            Write(dir, RecordingPaths.SwitchLinkRepairBackupsSubdir + "/persistent.sfs",
+                ParsekScenarioText(RecordingNode("rec-old", precHash: HashA2) + PointsNode("rp-old")));
+            AddMemoryRecording("rec-a");
+            string head = Write(dir, "Parsek/Recordings/rec-old.prec");
+            string version = Write(dir, VersionName("rec-old", HashA2, SidecarKind.Prec));
+            string rp = Write(dir, "Parsek/RewindPoints/rp-old.sfs");
+
+            var result = ParsekFileCollector.Run("test", null);
+
+            Assert.Equal(2, result.Referrers);
+            Assert.True(File.Exists(head), "expected kept: " + head);
+            Assert.True(File.Exists(version), "expected kept: " + version);
+            Assert.True(File.Exists(rp), "expected kept: " + rp);
+            Assert.Contains(ParsekFileCollector.ListReferrers(dir),
+                p => p.EndsWith(Path.Combine("pre-switch-link-repair", "persistent.sfs"), StringComparison.Ordinal));
+        }
+
         [Fact]
         public void Collect_TwoSavesInOneFolder_TheOtherSavesFilesSurvive()
         {
@@ -942,6 +1079,32 @@ namespace Parsek.Tests
             // xUnit theories must be public; EarlyLoadKind is internal, so the row carries its value.
             Assert.Equal(expected,
                 ParsekFileCollector.DecideSkipAtLoad((EarlyLoadKind)kind, cold, rewinding, journalOpen, now, lastRun));
+        }
+
+        // catches: a collection inside a Mission Rewatch visit, whose moves keep the files' old
+        // times and once made the crash recovery give the save up (design-mission-rewatch.md 6.4).
+        [Fact]
+        public void RunAtLoad_SkipsWhileARewatchIsActive_AndRunsAtItsColdReturn()
+        {
+            string dir = NewSaveDir("rewatch");
+            Write(dir, "persistent.sfs", ParsekScenarioText(RecordingNode("rec-a")));
+            AddMemoryRecording("rec-a");
+            ParsekFileCollector.RealtimeClockForTesting = () => 5000.0;
+            var skipped = ParsekFileCollector.RunAtLoad(EarlyLoadKind.InSession, coldBranch: false, scenario: null, rewatchActive: true);
+            Assert.Equal("rewatch", skipped.SkipReason);
+            Assert.Contains(logLines, l => l.Contains("[FileCollector]") && l.Contains("Collection skipped reason=rewatch"));
+            Assert.True(ParsekFileCollector.RunAtLoad(EarlyLoadKind.Cold, coldBranch: true, scenario: null, rewatchActive: false).Ran);
+        }
+
+        // The cold return ends the visit (OnScenarioLoad sets Idle) before the collector reads it.
+        [Fact]
+        public void Wiring_OnLoadPassesTheRewatchStateAfterTheReturnEndedIt()
+        {
+            string src = ParsekScenarioSourceFiles.ReadText(Path.GetFullPath(Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "Parsek", "ParsekScenario.cs")));
+            int ended = src.IndexOf("RewatchSession.OnScenarioLoad(", StringComparison.Ordinal);
+            int collect = src.IndexOf("rewatchActive: RewatchSession.IsActive", StringComparison.Ordinal);
+            Assert.True(ended > 0 && collect > ended, "ended=" + ended + " collect=" + collect);
         }
 
         [Fact]

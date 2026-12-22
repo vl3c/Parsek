@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text.RegularExpressions;
 using Parsek;
 using Parsek.Reaim;
 using Xunit;
@@ -112,5 +115,168 @@ namespace Parsek.Tests
             Assert.Equal(rec.StartUT, emptyAssembled.StartUT, 3);
             Assert.Equal(rec.EndUT, emptyAssembled.EndUT, 3);
         }
-    }
+    
+        // ===== Landing-turned windows: the recorded post-arrival sections (todo
+        // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS) =====
+
+        private const double ArrivalUT = 1000.0;
+
+        private static TrackSection Absolute(string body, double start, double end)
+        {
+            return new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute,
+                environment = SegmentEnvironment.ExoBallistic,
+                startUT = start,
+                endUT = end,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = start, bodyName = body, altitude = 1.5e6 },
+                    new TrajectoryPoint { ut = end, bodyName = body, altitude = 1.4e6 },
+                },
+            };
+        }
+
+        private static TrackSection Checkpoint(string body, double start, double end)
+        {
+            return new TrackSection
+            {
+                referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                environment = SegmentEnvironment.ExoBallistic,
+                startUT = start,
+                endUT = end,
+                checkpoints = new List<OrbitSegment> { Seg(body, start, end) },
+            };
+        }
+
+        // The V3L member's shape in small: a Kerbin stretch before the transfer, the arrival
+        // hyperbola checkpoint from the recorded SOI arrival, then Absolute / short checkpoint /
+        // Absolute / checkpoint / Absolute on the target.
+        internal static Recording LandingMember()
+        {
+            var rec = new Recording { RecordingId = "rec-landing", VesselName = "Eve Lander" };
+            rec.TrackSections.Add(Absolute("Kerbin", 0.0, 50.0));           // 0: before the arrival
+            rec.TrackSections.Add(Checkpoint("Eve", ArrivalUT, 1224.0));    // 1: arrival hyperbola
+            rec.TrackSections.Add(Absolute("Eve", 1224.0, 1345.0));         // 2
+            rec.TrackSections.Add(Checkpoint("Eve", 1345.8, 1346.5));       // 3: 0.66 s on rails
+            rec.TrackSections.Add(Absolute("Eve", 1346.5, 1685.0));         // 4
+            rec.TrackSections.Add(Checkpoint("Eve", 1685.0, 1764.0));       // 5
+            rec.TrackSections.Add(Absolute("Eve", 1764.0, 1768.0));         // 6
+            rec.OrbitSegments.Add(Seg("Kerbin", 50.0, 100.0));
+            rec.OrbitSegments.Add(Seg("Sun", 100.0, ArrivalUT));
+            rec.OrbitSegments.Add(Seg("Eve", ArrivalUT, 1224.0));
+            rec.OrbitSegments.Add(Seg("Eve", 1345.8, 1346.5));
+            rec.OrbitSegments.Add(Seg("Eve", 1685.0, 1764.0));
+            return rec;
+        }
+
+        [Fact]
+        public void LandingTurnedWindow_NamesOnlyTheRecordedPostArrivalAbsoluteSectionsOnTheTarget()
+        {
+            Recording rec = LandingMember();
+            var window = new ReaimedTrajectory(rec, new List<OrbitSegment>(rec.OrbitSegments), null,
+                30.0, "Eve", "Eve", ArrivalUT);
+
+            Assert.Equal("Eve", window.LandingTurnBody);
+            // Each recorded Absolute section on Eve after the arrival is named, by its own index.
+            Assert.True(window.TryFindLandingTurnSection(1300.0, out int a));
+            Assert.Equal(2, a);
+            Assert.True(window.TryFindLandingTurnSection(1500.0, out int b));
+            Assert.Equal(4, b);
+            Assert.True(window.TryFindLandingTurnSection(1768.0, out int c));
+            Assert.Equal(6, c);
+            // Never a checkpoint (the turned conics carry it), the pre-arrival stretch, or a UT no
+            // section covers (the gap before the short checkpoint).
+            Assert.False(window.TryFindLandingTurnSection(1100.0, out _));
+            Assert.False(window.TryFindLandingTurnSection(1346.0, out _));
+            Assert.False(window.TryFindLandingTurnSection(1700.0, out _));
+            Assert.False(window.TryFindLandingTurnSection(25.0, out _));
+            Assert.False(window.TryFindLandingTurnSection(1345.5, out _));
+            // The engine-facing surfaces stay empty (the turn-back unwrap and the chain read that).
+            IPlaybackTrajectory traj = window;
+            Assert.Empty(traj.Points);
+            Assert.Empty(traj.TrackSections);
+        }
+
+        [Fact]
+        public void OtherWindows_NameNoSection()
+        {
+            Recording rec = LandingMember();
+            var segs = new List<OrbitSegment>(rec.OrbitSegments);
+            // Today's constructors (faithful-shaped, orbit-arrival turn) name nothing.
+            Assert.False(new ReaimedTrajectory(rec, segs).TryFindLandingTurnSection(1300.0, out _));
+            var orbitTurn = new ReaimedTrajectory(rec, segs, null, 30.0, "Eve");
+            Assert.Null(orbitTurn.LandingTurnBody);
+            Assert.False(orbitTurn.TryFindLandingTurnSection(1300.0, out _));
+            // Another body's sections are never named.
+            Assert.False(new ReaimedTrajectory(rec, segs, null, 30.0, "Duna", "Duna", ArrivalUT)
+                .TryFindLandingTurnSection(1300.0, out _));
+            // A section that starts before the arrival is not named (the 1 s slack aside).
+            Assert.False(ReaimedTrajectory.IsLandingTurnSection(Absolute("Eve", 990.0, 1010.0), "Eve", ArrivalUT));
+            Assert.True(ReaimedTrajectory.IsLandingTurnSection(Absolute("Eve", 999.5, 1010.0), "Eve", ArrivalUT));
+            Assert.False(ReaimedTrajectory.IsLandingTurnSection(Absolute("Eve", 1100.0, 1110.0), "Eve", double.NaN));
+            var noFrames = Absolute("Eve", 1100.0, 1110.0);
+            noFrames.frames = null;
+            Assert.False(ReaimedTrajectory.IsLandingTurnSection(noFrames, "Eve", ArrivalUT));
+            var relative = Absolute("Eve", 1100.0, 1110.0);
+            relative.referenceFrame = ReferenceFrame.Relative;
+            Assert.False(ReaimedTrajectory.IsLandingTurnSection(relative, "Eve", ArrivalUT));
+            var checkpointWithFrames = Absolute("Eve", 1100.0, 1110.0);
+            checkpointWithFrames.referenceFrame = ReferenceFrame.OrbitalCheckpoint;
+            Assert.False(ReaimedTrajectory.IsLandingTurnSection(checkpointWithFrames, "Eve", ArrivalUT));
+        }
+
+        [Fact]
+        public void LandingTurnSectionsBody_OnlyAnEngagedLandingTurnOnTheRecordedClock()
+        {
+            var landing = new ReaimMissionPlan { TargetBody = "Eve", LandingTurnEligible = true };
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBody(landing, 30.0, 0.0));
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBody(landing, -85.0, 0.0));
+            // A declined window (psi 0), a re-timed capture, an orbit-arrival plan, no turn at all.
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(landing, 0.0, 0.0));
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(landing, double.NaN, 0.0));
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(landing, 30.0, -100.0));
+            var orbit = landing;
+            orbit.OrbitArrivalTurnEligible = true;
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(orbit, 30.0, 0.0));
+            var none = landing;
+            none.LandingTurnEligible = false;
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(none, 30.0, 0.0));
+        }
+
+        /// <summary>
+        /// The flight positioner's orbit-only path places a landing-turned window's ghost on its
+        /// named recorded section where no segment covers the UT (it returned without moving the
+        /// model before), through the section-frames point path with the state's knob shift.
+        /// </summary>
+        [Fact]
+        public void PositionFromOrbit_NotFoundExit_PlacesTheLandingTurnSection()
+        {
+            string sourceDir = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
+            string code = Regex.Replace(Regex.Replace(
+                ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir),
+                @"/\*.*?\*/", string.Empty, RegexOptions.Singleline), @"//[^\n]*", string.Empty);
+
+            int core = code.IndexOf("private void PositionFromOrbitCore(", StringComparison.Ordinal);
+            Assert.True(core >= 0, "PositionFromOrbitCore not found");
+            int found = code.IndexOf("if (foundSegment)", core, StringComparison.Ordinal);
+            Assert.True(found > core, "the found-segment branch not found");
+            string beforeFound = code.Substring(core, found - core);
+            Assert.Matches(new Regex(
+                @"if \(!foundSegment\)\s*\{\s*TryPositionLandingTurnSection\(index, traj, state, ut\);\s*return;\s*\}\s*$"),
+                beforeFound);
+
+            int fallback = code.IndexOf("private bool TryPositionLandingTurnSection(", StringComparison.Ordinal);
+            Assert.True(fallback >= 0, "TryPositionLandingTurnSection not found");
+            int end = code.IndexOf("return true;", fallback, StringComparison.Ordinal);
+            string body = code.Substring(fallback, end - fallback);
+            Assert.Contains("TryFindLandingTurnSection(ut, out int sectionIdx)", body);
+            Assert.Contains("TryGetAbsoluteSectionPlaybackFramesForPlayback(", body);
+            Assert.Contains("activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;", body);
+            Assert.Contains("skipOrbitSegments: true", body);
+            Assert.Contains("state.SetInterpolated(interpResult);", body);
+            Assert.Contains("ParsekLog.VerboseRateLimited(", body);
+        }
+}
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -19,23 +20,8 @@ namespace Parsek
                 target.SectionIndex,
                 targetUT,
                 out pose,
-                out failure);
-        }
-
-        internal bool TryResolveRecordedRelativeAnchorPose(
-            string recordingId,
-            string anchorRecordingId,
-            int sectionIndex,
-            double targetUT,
-            out ParsekFlight.RelativeAnchorPose pose)
-        {
-            return TryResolveRecordedRelativeAnchorPose(
-                recordingId,
-                anchorRecordingId,
-                sectionIndex,
-                targetUT,
-                out pose,
-                out _);
+                out failure,
+                activeLoopTurnBack);
         }
 
         internal bool TryResolveRecordedRelativeAnchorPose(
@@ -44,7 +30,32 @@ namespace Parsek
             int sectionIndex,
             double targetUT,
             out ParsekFlight.RelativeAnchorPose pose,
-            out RelativeAnchorResolveFailure failure)
+            LoopTurnBack turnBack = default(LoopTurnBack))
+        {
+            return TryResolveRecordedRelativeAnchorPose(
+                recordingId,
+                anchorRecordingId,
+                sectionIndex,
+                targetUT,
+                out pose,
+                out _,
+                turnBack);
+        }
+
+        /// <summary>
+        /// The recorded anchor pose of a Relative section at <paramref name="targetUT"/>. In a loop
+        /// (<paramref name="turnBack"/> active) the pose is turned back with its body's spin when
+        /// the recording whose body-fixed samples built it is drawn turned, so the placement sits
+        /// beside its anchor as drawn (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
+        /// </summary>
+        internal bool TryResolveRecordedRelativeAnchorPose(
+            string recordingId,
+            string anchorRecordingId,
+            int sectionIndex,
+            double targetUT,
+            out ParsekFlight.RelativeAnchorPose pose,
+            out RelativeAnchorResolveFailure failure,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             pose = default(ParsekFlight.RelativeAnchorPose);
             failure = default;
@@ -125,23 +136,42 @@ namespace Parsek
                 recordingId,
                 ParsekScenario.Instance?.ActiveReFlySessionMarker,
                 catalog);
+            // Default, so never a Relative one, when the caller names no section.
+            TrackSection focusSection = default(TrackSection);
+            if (focusTree.Recordings != null
+                && focusTree.Recordings.TryGetValue(recordingId, out Recording focusRecording)
+                && focusRecording?.TrackSections != null
+                && sectionIndex >= 0 && sectionIndex < focusRecording.TrackSections.Count)
+                focusSection = focusRecording.TrackSections[sectionIndex];
             HashSet<string> visited = recordedRelativeAnchorVisited;
             visited.Clear();
             bool resolved;
             AnchorPose anchorPose;
+            // The live-launch-matched bind (ParsekFlight.TryResolveLiveLaunchMatchedAnchorPoseForResolver)
+            // reads the start station where the recording had it at targetUT (StartStationPhase).
+            StartStationPhase outerStartStation = resolvingStartStation;
+            resolvingStartStation = turnBack.StartStation;
             try
             {
                 resolved = RelativeAnchorResolver.TryResolveAnchorPose(
-                    context,
+                    RelativeAnchorCoastArc.ContextForSection(context, focusSection),
                     anchorRecordingId,
                     targetUT,
                     visited,
                     out anchorPose,
                     out failure);
+                if (RelativeAnchorCoastArc.AnswerChanged(context, focusSection, resolved,
+                        out RelativeAnchorResolverContext settled))
+                {
+                    visited.Clear();
+                    resolved = RelativeAnchorResolver.TryResolveAnchorPose(
+                        settled, anchorRecordingId, targetUT, visited, out anchorPose, out failure);
+                }
             }
             finally
             {
                 visited.Clear();
+                resolvingStartStation = outerStartStation;
             }
 
             if (!resolved)
@@ -179,6 +209,8 @@ namespace Parsek
 
             pose.worldPos = anchorPose.WorldPos;
             pose.worldRotation = anchorPose.WorldRotation;
+            TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
+                ref pose.worldPos, ref pose.worldRotation);
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
                 recordingId,
@@ -196,6 +228,46 @@ namespace Parsek
                 localOffset: Vector3d.zero,
                 outputPosition: pose.worldPos);
             return true;
+        }
+
+        /// <summary>
+        /// The live-launch-matched anchor bind of a station ladder route's docking ship
+        /// (<see cref="StartStationPhase"/>): when the bound live vessel is the route's start
+        /// station, moves <paramref name="worldPos"/> along the station's own orbit by
+        /// <see cref="StartStationPhase.LeadSeconds"/> (its orbit position at now + lead less
+        /// the one at now), so the anchor stands where the recording had the station at
+        /// <paramref name="recordedUT"/>. Rung 1 with no skew reads a lead near 0 (the live
+        /// station is at its recorded phase); rung 4 reads the stations' phase gap (LSD-7: about
+        /// 162 s, 30 degrees, 357 km). The attitude stays the live one. Identity for every other
+        /// resolve, a lead under 1 ms or an orbit that does not resolve.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void ApplyStartStationLead(uint anchorPid, double recordedUT, ref Vector3d worldPos)
+        {
+            StartStationPhase phase = resolvingStartStation;
+            if (!phase.IsSet || anchorPid != phase.Pid)
+                return;
+            double now = Planetarium.GetUniversalTime();
+            double lead = phase.LeadSeconds(recordedUT, now);
+            if (System.Math.Abs(lead) < LoopTurnBack.MinSeconds)
+                return;
+            Vessel v = FlightRecorder.FindVesselByPid(anchorPid);
+            Orbit orbit = v != null ? v.orbit : null;
+            if (orbit == null || orbit.referenceBody == null)
+                return;
+            Vector3d delta = (orbit.getRelativePositionAtUT(now + lead) - orbit.getRelativePositionAtUT(now)).xzy;
+            if (!ParsekFlight.IsFiniteVector3d(delta))
+                return;
+            worldPos += delta;
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "start-station-lead|" + anchorPid.ToString(CultureInfo.InvariantCulture),
+                    "start station read where the recording had it: pid=" + anchorPid.ToString(CultureInfo.InvariantCulture)
+                        + " recordedUT=" + recordedUT.ToString("F2", CultureInfo.InvariantCulture)
+                        + " ut=" + now.ToString("F2", CultureInfo.InvariantCulture)
+                        + " bias=" + phase.BiasSeconds.ToString("F2", CultureInfo.InvariantCulture)
+                        + "s lead=" + lead.ToString("F2", CultureInfo.InvariantCulture)
+                        + "s moved=" + delta.magnitude.ToString("F1", CultureInfo.InvariantCulture) + "m",
+                    5.0);
         }
 
         internal bool TryFindRelativeAnchorFocusTree(

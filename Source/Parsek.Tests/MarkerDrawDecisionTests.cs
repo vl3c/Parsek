@@ -88,6 +88,71 @@ namespace Parsek.Tests
             }
         }
 
+        // --- Map icons step 6: superset unless placed ---
+
+        [Fact]
+        public void WithPlacement_TracedPath_PlacedIcon_NoMarker()
+        {
+            // Flipped by step 6: a traced-path ghost whose stock icon the pass placed at the
+            // resolver pose draws no plain marker (the legacy cell above still draws without a record).
+            Assert.False(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Placed, directorTracedPathActive: true,
+                polylineOwning: false, iconSuppressedLegacy: false));
+        }
+
+        [Fact]
+        public void WithPlacement_PolylineOwning_PlacedIcon_NoMarker()
+        {
+            // Flipped by step 6: the polyline owns the phase but the stock icon sits on its head.
+            Assert.False(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Placed, directorTracedPathActive: false,
+                polylineOwning: true, iconSuppressedLegacy: false));
+        }
+
+        [Fact]
+        public void WithPlacement_LegacySuppressed_ConicOrHidden_NoMarker()
+        {
+            // Flipped by step 6: a Conic frame shows the stock icon; a Hidden frame shows nothing.
+            Assert.False(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Conic, false, false, iconSuppressedLegacy: true));
+            Assert.False(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Hidden, false, false, iconSuppressedLegacy: true));
+        }
+
+        [Fact]
+        public void WithPlacement_Fallback_AlwaysDrawsTheMarker()
+        {
+            // The Fallback frame turned the stock icon off, so the marker draws even with no
+            // legacy signal: no gap.
+            Assert.True(GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                true, GhostIconMode.Fallback, false, false, false));
+        }
+
+        [Fact]
+        public void IsSupersetOfLegacy_UnlessPlaced()
+        {
+            // The superset proof restated for step 6: without a record the decision is the legacy
+            // one exactly; with a record it draws exactly on Fallback, and every frame the legacy
+            // predicate would draw on is either still drawn or carries a record whose mode puts an
+            // icon (or, for Hidden, deliberately nothing) on screen.
+            foreach (bool poly in new[] { false, true })
+            foreach (bool legacy in new[] { false, true })
+            foreach (bool director in new[] { false, true })
+            {
+                bool legacyDecision = GhostMapPresence.ResolveMarkerDrawDecision(director, poly, legacy);
+                Assert.Equal(legacyDecision, GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                    false, GhostIconMode.Fallback, director, poly, legacy));
+                foreach (GhostIconMode mode in System.Enum.GetValues(typeof(GhostIconMode)))
+                {
+                    bool decision = GhostMapPresence.ResolveMarkerDrawDecisionWithPlacement(
+                        true, mode, director, poly, legacy);
+                    Assert.Equal(mode == GhostIconMode.Fallback, decision);
+                    if (legacyDecision && !decision)
+                        Assert.NotEqual(GhostIconMode.Fallback, mode);
+                }
+            }
+        }
+
         // --- Marker-decision tracer: TS skip-reason -> shared MarkerOutcome mapping ---
 
         [Fact]

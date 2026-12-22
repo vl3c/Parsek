@@ -161,8 +161,21 @@ namespace Parsek.TestCommands
         /// <c>TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds</c>.</summary>
         public double WarpPhysicsHoldSeconds;
 
+        /// <summary>The head is a <c>FarWatch op=start</c> and the ship (the active vessel)
+        /// still holds stock's post-load physics hold (<c>Vessel.HoldPhysics</c>). Sampled for
+        /// that head only.</summary>
+        public bool FarWatchShipPhysicsHold;
+
+        /// <summary>Wall seconds this head has seen <see cref="FarWatchShipPhysicsHold"/>;
+        /// bounds the defer at <c>TestCommandWarpToUT.PhysicsHoldDeferMaxSeconds</c>.</summary>
+        public double FarWatchShipPhysicsHoldSeconds;
+
         /// <summary>The replayed journal phase for THIS command id (None if fresh).</summary>
         public JournalPhase JournalPhase;
+
+        /// <summary>A far watch runs or a camera drone exists (design-far-watch.md H7): every
+        /// verb that could change a vessel, the scene or a save but a residual one refuses.</summary>
+        public bool FarWatchActive;
     }
 
     /// <summary>
@@ -205,6 +218,7 @@ namespace Parsek.TestCommands
 
         // ----- R12 (scene routing) -----
         void ExitToSpaceCenter(ParsedCommand cmd);
+        void ExitToMainMenu(ParsedCommand cmd);
 
         // ----- R12 (stock switch click; the promoted reserved verb) -----
         void SimulateStockSwitchClick(ParsedCommand cmd);
@@ -319,11 +333,39 @@ namespace Parsek.TestCommands
         // ----- PickUpFlag (the active EVA kerbal takes down the nearest real flag through
         // stock's own FlagSite.PickUp) -----
         void PickUpFlag(ParsedCommand cmd);
+        // ----- EvaMove (the active EVA kerbal driven by jetpack or on foot with the player's
+        // own movement input for a set number of game seconds) -----
+        void EvaMove(ParsedCommand cmd);
+        // ----- FarWatch (the camera drone: start / stop / status) -----
+        void FarWatch(ParsedCommand cmd);
+        // ----- Rewatch (Mission Rewatch: start / stop / status / abandon) -----
+        void Rewatch(ParsedCommand cmd);
+        // ----- The Tracking Station route (the building click at the Space Center, and the
+        // Tracking Station's Leave button): the in-session scene change a player makes -----
+        void GoToTrackingStation(ParsedCommand cmd);
+        void LeaveTrackingStation(ParsedCommand cmd);
+        // ----- MemoryProbe (one memory / object / store / save-footprint reading; read-only) -----
+        void MemoryProbe(ParsedCommand cmd);
+        // ----- FrameProbe (N frames of frame time and three timed Parsek passes; read-only) -----
+        void FrameProbe(ParsedCommand cmd);
+        // ----- PlaceBeside (the active vessel put in orbit beside another, stock's Rendezvous cheat) -----
+        void PlaceBeside(ParsedCommand cmd);
+        // ----- CleanVessel (stock's auto-clean of a named unloaded vessel in FLIGHT: a recovery) -----
+        void CleanVessel(ParsedCommand cmd);
+        // ----- CheatTeleport (a player Set Orbit teleport through the teleport test mode's dialog) -----
+        void CheatTeleport(ParsedCommand cmd);
+        // ----- MenusKey (the Parsek menus key pressed as a real key, rebound, read) -----
+        void MenusKey(ParsedCommand cmd);
+        // ----- SetVesselOrbit (a non-active orbiting vessel moved off its orbit on rails, and back) -----
+        void SetVesselOrbit(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
         void DumpMapGeometry(ParsedCommand cmd);
         void MapCamera(ParsedCommand cmd);
+        // ----- PartParitySweep (one time-boxed step of the part ghost parity capture: real
+        // one-part vessels and their ghosts photographed side by side) -----
+        void PartParitySweep(ParsedCommand cmd);
     }
 
     /// <summary>The scene/state a verb requires before it may execute.</summary>
@@ -350,7 +392,7 @@ namespace Parsek.TestCommands
 
         /// <summary>Requires a scene that holds the live <c>FlightGlobals.Vessels</c> list:
         /// FLIGHT, the Space Center or the Tracking Station; else
-        /// Defer(not-in-vessel-list-scene). ReadVesselResources only.</summary>
+        /// Defer(not-in-vessel-list-scene). ReadVesselResources and AlarmJump.</summary>
         RequiresVesselListScene,
 
         /// <summary>Requires a scene whose Parsek window offers the Recordings table's "R"
@@ -388,6 +430,20 @@ namespace Parsek.TestCommands
         /// hidden copy of that screen, and the next dispatch finds the singleton live.
         /// </summary>
         internal const string AdministrationNotReadyDeferReason = "administration-not-ready";
+
+        /// <summary>
+        /// Pure: whether a Space-Center-only <c>KscAction</c> sub-action may also run in
+        /// <paramref name="scene"/>. Only <c>demolish-building</c> in FLIGHT: the KSC
+        /// <c>DestructibleBuilding</c>s are live there, and <c>Demolish()</c> fires the same
+        /// <c>OnKSCStructureCollapsing</c> a crash into the building fires
+        /// (<c>DestructibleBuilding.AddDamage</c>), so a collapse during a live recording is
+        /// tagged to it exactly as a flight-caused destruction is. The repair stays at the
+        /// Space Center: its debit lives on a SPACECENTER <c>SpaceCenterBuilding</c>.
+        /// </summary>
+        internal static bool IsKscActionAllowedInFlight(string action, TestCommandScene scene)
+        {
+            return scene == TestCommandScene.Flight && action == "demolish-building";
+        }
 
         /// <summary>
         /// The wrong-scene token for a FLIGHT verb: the DEFER reason for most of them and
@@ -554,15 +610,18 @@ namespace Parsek.TestCommands
                 // (StartRecording / InvokeRewind / TimeJump / the EVA family). The verb's
                 // REAL refusals - the wedge guard - are executor-side and typed REJECTED.
                 ["ExitToSpaceCenter"] = VerbSceneRequirement.RequiresFlight,
-                // R12. SimulateStockSwitchClick reproduces the map-view "Switch To" click,
-                // which only exists in FLIGHT (the map view is a FLIGHT overlay), so FLIGHT is
-                // a hard precondition. RequiresFlight for the same reason ExitToSpaceCenter
-                // uses it: the wrong-scene case is overwhelmingly a scene still settling from
-                // the previous step, and the budget still bounds a spec that never gets there.
-                // When site=ts / site=ksc land they will need their OWN scenes, which is a
-                // sub-gate question for that change, not a reason to widen this entry now -
-                // both are typed REJECTED (site-not-implemented) today.
-                ["SimulateStockSwitchClick"] = VerbSceneRequirement.RequiresFlight,
+                // The flight Esc-menu Quit to Main Menu: FLIGHT is its precondition for
+                // ExitToSpaceCenter's reasons (a defer on a scene still settling in).
+                ["ExitToMainMenu"] = VerbSceneRequirement.RequiresFlight,
+                // R12. SimulateStockSwitchClick's scene depends on its site=: the map-view
+                // "Switch To" click exists only in FLIGHT (the map is a FLIGHT overlay), the
+                // Tracking Station Fly only in TRACKSTATION, the KSC marker Fly only at the
+                // Space Center. AnyScene here, and the per-site sub-gate in DecideDispatch
+                // (TestCommandSimulateSwitchClick.DecideDispatchScene) DEFERS the wrong scene
+                // with the site's own token (not-in-flight / not-in-trackstation /
+                // not-at-space-center): the wrong-scene case is overwhelmingly a scene still
+                // settling from the previous step, and the budget bounds the rest.
+                ["SimulateStockSwitchClick"] = VerbSceneRequirement.AnyScene,
                 // MissionConfig mutates a committed tree's mission loop state; the
                 // dwell lane arms it in FLIGHT before entering map view.
                 ["MissionConfig"] = VerbSceneRequirement.RequiresFlight,
@@ -709,8 +768,9 @@ namespace Parsek.TestCommands
                 // stock rename dialog it stands in for is reached from a live vessel's PAW /
                 // map header in FLIGHT and from the vessel info header in the Tracking
                 // Station, and the verb resolves its target among FlightGlobals.Vessels, which
-                // both scenes fill. Rides the default budget (the wait is only the
-                // scene-arrival defer; the accept is synchronous).
+                // both scenes fill. Rides the default budget (the scene-arrival defer, and
+                // for a ghost's rename, rec=, the wait for stock's dialog to build its
+                // controls; a live vessel's accept is synchronous).
                 ["RenameVessel"] = VerbSceneRequirement.RequiresVesselScene,
                 // ReadVesselResources. RequiresVesselListScene: a read of the live vessel list,
                 // which FLIGHT, the Space Center and the Tracking Station all hold.
@@ -741,10 +801,12 @@ namespace Parsek.TestCommands
                 // is its own typed REJECTED (newgame-wrong-scene). The dispatch row only waits
                 // out a scene still loading its game.
                 ["NewGame"] = VerbSceneRequirement.RequiresGameLoaded,
-                // AlarmJump. RequiresFlight: v1 drives the FLIGHT branch of stock's OnJump
-                // (SetActiveVessel); the Tracking Station / Space Center branch saves and loads
-                // a new scene, which a single-phase answer cannot follow. Default budget.
-                ["AlarmJump"] = VerbSceneRequirement.RequiresFlight,
+                // AlarmJump. The alarm dialog and its Jump exist in FLIGHT, the Space Center and
+                // the Tracking Station (GC-13). In FLIGHT stock switches with SetActiveVessel; in
+                // the other two it saves persistent and requests a FLIGHT load, which the
+                // single-phase answer reports as sceneLoadRequested=true (the next step waits
+                // for FLIGHT on its own scene gate). Default budget.
+                ["AlarmJump"] = VerbSceneRequirement.RequiresVesselListScene,
                 // LaunchSiteProbe: the GoToEditor / LaunchFromEditor row. Valid in the editor
                 // and at the Space Center, which no requirement kind names, so the executor
                 // refuses every other scene (launchsiteprobe-wrong-scene). Default budget (no
@@ -754,12 +816,54 @@ namespace Parsek.TestCommands
                 // lets the preceding EvaExit's auto-switch settle. Default budget (stock's
                 // pick-up kills the flag vessel inside the call).
                 ["PickUpFlag"] = VerbSceneRequirement.RequiresFlight,
+                // EvaMove: the EVA family row. RequiresFlight with the not-eva defer below;
+                // its own budget (the held input plus the stow presses and the settle).
+                ["EvaMove"] = VerbSceneRequirement.RequiresFlight,
+                // FarWatch: FLIGHT only (the drone lives in the flight scene); its own budget.
+                ["FarWatch"] = VerbSceneRequirement.RequiresFlight,
+                // Rewatch: start at the Space Center, stop / abandon in the visit's flight,
+                // status anywhere; the executor refuses a wrong scene (rewatch-wrong-scene,
+                // rewatch-not-watching). Its own budget (start crosses two loads).
+                ["Rewatch"] = VerbSceneRequirement.RequiresGameLoaded,
+                // The Tracking Station route: the GoToEditor row. Each verb is valid in ONE
+                // scene (GoToTrackingStation at the Space Center, LeaveTrackingStation in the
+                // Tracking Station) and no scene requirement kind names either, so the wrong
+                // scene is the verb's typed REJECTED; the row only waits out a game still loading.
+                ["GoToTrackingStation"] = VerbSceneRequirement.RequiresGameLoaded,
+                ["LeaveTrackingStation"] = VerbSceneRequirement.RequiresGameLoaded,
+                // MemoryProbe: RequiresGameLoaded, so a probe waits out a scene still loading
+                // its game (the stores it counts belong to the loaded save); any settled
+                // scene with a game measures. Default 60 s budget (the asset unload).
+                ["MemoryProbe"] = VerbSceneRequirement.RequiresGameLoaded,
+                // FrameProbe: RequiresGameLoaded for MemoryProbe's reason; it times whatever
+                // settled scene it lands in (FLIGHT map view in GUI-9). Its own budget (300 s:
+                // up to 3000 frames on a slow, dense scene).
+                ["FrameProbe"] = VerbSceneRequirement.RequiresGameLoaded,
+                // PlaceBeside: RequiresFlight, it moves the active vessel.
+                ["PlaceBeside"] = VerbSceneRequirement.RequiresFlight,
+                // CleanVessel: RequiresFlight, stock's auto-clean runs on a FLIGHT vessel; the
+                // default 60 s budget (the clean is synchronous, the completion a few frames).
+                ["CleanVessel"] = VerbSceneRequirement.RequiresFlight,
+                // CheatTeleport: RequiresFlight, the Set Orbit page teleports the active vessel.
+                ["CheatTeleport"] = VerbSceneRequirement.RequiresFlight,
+                // MenusKey: RequiresGameLoaded (no kind names FLIGHT or the Space Center
+                // alone); the executor refuses press / status outside those two scenes
+                // (menuskey-wrong-scene). Default 60 s budget: a press answers within a few
+                // frames, at most twice TestCommandMenusKey's 120-frame poll limit.
+                ["MenusKey"] = VerbSceneRequirement.RequiresGameLoaded,
+                // SetVesselOrbit: RequiresFlight, it reads FlightGlobals' vessels and sets a
+                // non-active vessel's orbit on rails. Default 60 s budget (single-phase).
+                ["SetVesselOrbit"] = VerbSceneRequirement.RequiresFlight,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
                 // camera settles within a second or two of its stock lerp.
                 ["DumpMapGeometry"] = VerbSceneRequirement.RequiresMapScene,
                 ["MapCamera"] = VerbSceneRequirement.RequiresMapScene,
+                // PartParitySweep: FLIGHT; the orbiting-host check is the executor's typed
+                // REJECTED (no-active-vessel / host-not-orbiting), because the dispatch state
+                // carries no vessel situation.
+                ["PartParitySweep"] = VerbSceneRequirement.RequiresFlight,
             };
 
         /// <summary>
@@ -796,6 +900,11 @@ namespace Parsek.TestCommands
             // No command executes while an in-game test batch runs.
             if (state.BatchRunning)
                 return DispatchResult.Defer(BatchRunningDeferReason);
+            // While a far watch runs only FarWatch, the non-mutating verbs and a residual-name
+            // SaveGame pass (H7): a refusal, not a defer, so a wrong lane fails fast.
+            if (state.FarWatchActive
+                && !TestCommandFarWatch.IsAllowedDuringFarWatch(parsed.Verb, Arg(parsed, "name")))
+                return DispatchResult.Reject(TestCommandFarWatch.FarWatchActiveReason);
 
             VerbSceneRequirement req = RequirementFor(parsed.Verb);
             if (req == VerbSceneRequirement.RequiresFlight && state.Scene != TestCommandScene.Flight)
@@ -861,6 +970,17 @@ namespace Parsek.TestCommands
                             Arg(parsed, TestCommandLoadGame.BackupFaultKey), out _))
                         return DispatchResult.Reject(
                             TestCommandLoadGame.BackupFaultArgInvalidReason);
+                    // loadFault= (the load-fault hold): the same fail-closed spelling check,
+                    // then the main-menu term (only a load from the main menu is Cold, and only
+                    // a Cold load reaches the phases). It relaxes no guard.
+                    if (!TestCommandLoadGame.TryParseLoadFault(
+                            Arg(parsed, TestCommandLoadGame.LoadFaultKey), out string loadFaultPhase))
+                        return DispatchResult.Reject(
+                            TestCommandLoadGame.LoadFaultArgInvalidReason);
+                    string loadFaultSceneRefusal =
+                        TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene);
+                    if (loadFaultSceneRefusal != null)
+                        return DispatchResult.Reject(loadFaultSceneRefusal);
                     if (state.Recording
                         && !(allowLiveRecorderReFly && state.ActiveReFlyMarker))
                         return DispatchResult.Reject("recording-active");
@@ -949,7 +1069,12 @@ namespace Parsek.TestCommands
                         || action == "sack-kerbal" || action == "press-strategy"
                         || action == "purchase-part" || action == "purchase-all"
                         || action == "purchase-upgrade";
-                    if (needsSpaceCenter && !state.AtSpaceCenter)
+                    // demolish-building also runs in FLIGHT, where the KSC buildings are live
+                    // too: a collapse there fires the same OnKSCStructureCollapsing a crash
+                    // into the building does (DestructibleBuilding.AddDamage -> Demolish), so
+                    // a lane can make a recorded flight destroy a building (PADX-1 / PADX-2).
+                    if (needsSpaceCenter && !state.AtSpaceCenter
+                        && !IsKscActionAllowedInFlight(action, state.Scene))
                         return DispatchResult.Defer("not-at-space-center");
                     // The Administration building's screen owns the slot count stock checks.
                     if (action == "activate-strategy" && !state.StrategyAdministrationReady)
@@ -976,6 +1101,7 @@ namespace Parsek.TestCommands
                     break;
 
                 case "ExitToSpaceCenter":
+                case "ExitToMainMenu":
                     // A scene exit mid-load would race the boot channel's own scene change,
                     // and a re-fly merge journal mid-finalize must not be raced by a driven
                     // transition (both mirror InvokeRewind's guards verbatim). NOTE the
@@ -990,6 +1116,12 @@ namespace Parsek.TestCommands
                     break;
 
                 case "SimulateStockSwitchClick":
+                {
+                    // The per-site scene sub-gate first, where step 3's scene gate would sit.
+                    string sceneDefer = TestCommandSimulateSwitchClick.DecideDispatchScene(
+                        Arg(parsed, "site"), state.Scene);
+                    if (sceneDefer != null)
+                        return DispatchResult.Defer(sceneDefer);
                     // Same pair as ExitToSpaceCenter, for the same two reasons: a vessel
                     // switch mid-load would race the boot channel's own scene change, and a
                     // re-fly merge journal mid-finalize must not be raced by a driven switch
@@ -1002,11 +1134,22 @@ namespace Parsek.TestCommands
                     if (state.MergeJournalInFlight)
                         return DispatchResult.Reject("merge-journal-in-flight");
                     break;
+                }
 
                 case "RealSpawn":
                 case "Recover":
                 case "TrackingStationRecover":
                 case "KscMarkerRecover":
+                // CleanVessel recovers a vessel: never over a LoadGame's scene change or a
+                // re-fly merge journal mid-finalize (a live Re-Fly session itself is fine).
+                case "CleanVessel":
+                // CheatTeleport writes a save and reloads the flight: never over a LoadGame's
+                // scene change or a re-fly merge journal mid-finalize.
+                case "CheatTeleport":
+                // The Tracking Station route changes scene through stock's own save + load:
+                // never over a LoadGame's scene change or a re-fly merge journal mid-finalize.
+                case "GoToTrackingStation":
+                case "LeaveTrackingStation":
                 // ReFlyRevert's Discard and Retry each load a save and change scene, so it
                 // takes the same pair: never over a LoadGame's own scene change, never over a
                 // re-fly merge journal mid-finalize (the dialog also hides Discard then).
@@ -1094,6 +1237,16 @@ namespace Parsek.TestCommands
                         return DispatchResult.Defer(TestCommandWarpToUT.PhysicsHoldDeferReason);
                     break;
 
+                case "FarWatch":
+                    // A start inside the ship's post-load physics hold is refused by the
+                    // controller (pending-physics-hold: the watch would keep the ship packed
+                    // and stock's lock, warp included, set for the whole watch); the hold lifts
+                    // at the unpack, so the head waits for it, bounded as WarpToUT's is.
+                    if (TestCommandFarWatch.ShouldDeferStartForPhysicsHold(Arg(parsed, TestCommandFarWatch.OpKey),
+                            state.FarWatchShipPhysicsHold, state.FarWatchShipPhysicsHoldSeconds))
+                        return DispatchResult.Defer(TestCommandFarWatch.PhysicsHoldDeferReason);
+                    break;
+
                 case "EvaSeatBoard":
                     // The kerbal must be out on EVA (the preceding EvaExit's auto-switch
                     // settled) and that EVA's deferred branch must have landed, or the seat
@@ -1133,7 +1286,8 @@ namespace Parsek.TestCommands
                 case "EvaChuteDeploy":
                 case "EvaGroundScience":
                 case "PickUpFlag":
-                    // All five act on the EVA kerbal, so defer while the preceding EvaExit's
+                case "EvaMove":
+                    // All six act on the EVA kerbal, so defer while the preceding EvaExit's
                     // auto-switch is still settling (the active vessel is not yet the EVA one).
                     if (!state.ActiveVesselIsEva)
                         return DispatchResult.Defer("not-eva");
@@ -1237,6 +1391,27 @@ namespace Parsek.TestCommands
         /// the scenario's EVA window is specified LOW rather than at apoapsis.</summary>
         internal const double EvaChuteDeploySeconds = 420.0;
 
+        /// <summary>EvaMove: not-eva defer + the held input (at most 30 game seconds, at 1x)
+        /// + up to three stow presses 30 polls apart + the settle. 90 s
+        /// (<see cref="TestCommandEvaMove.BudgetSeconds"/>), unmeasured: the verb has not
+        /// flown yet.</summary>
+        internal const double EvaMoveSeconds = TestCommandEvaMove.BudgetSeconds;
+
+        /// <summary>FarWatch: the drone build, the two hand-overs and the teardown's terrain
+        /// wait (<see cref="TestCommandFarWatch.BudgetSeconds"/>), unmeasured: the verb has
+        /// not flown yet.</summary>
+        internal const double FarWatchSeconds = TestCommandFarWatch.BudgetSeconds;
+
+        /// <summary>Rewatch: the return point, the rewind's load and the flight start (start),
+        /// or the restore and the cold return (stop) (<see cref="TestCommandRewatch.BudgetSeconds"/>),
+        /// unmeasured: the verb has not flown yet.</summary>
+        internal const double RewatchSeconds = TestCommandRewatch.BudgetSeconds;
+
+        /// <summary>CheatTeleport (confirm=1): the return save's write, the entry reload's flight
+        /// start, stock's PostInit and the unpack wait (<see cref="TestCommandCheatTeleport.BudgetSeconds"/>),
+        /// unmeasured: the verb has not flown yet.</summary>
+        internal const double CheatTeleportSeconds = TestCommandCheatTeleport.BudgetSeconds;
+
         /// <summary>EvaGroundScience (coverage wave 10): not-eva defer + the place gate
         /// (kerbal landed and standing) + the preview build + the confirm presses and
         /// face-away re-turns + the ground vessel load, or the pick-up's retract animation +
@@ -1264,6 +1439,11 @@ namespace Parsek.TestCommands
         /// settle (120 s) rather than like LoadGame (300 s), which additionally parses a
         /// cold save off disk.</summary>
         internal const double ExitToSpaceCenterSeconds = 120.0;
+
+        /// <summary>ExitToMainMenu: the pre-exit save, the main-menu branch's commit and
+        /// second save, the FLIGHT teardown and the main-menu bootstrap. A scene exit that
+        /// re-reads no save: the ExitToSpaceCenter size (120 s).</summary>
+        internal const double ExitToMainMenuSeconds = 120.0;
 
         /// <summary>StartLoopPlayback (player-workflow lane): the forward jump itself
         /// is an instantaneous <c>Planetarium.SetUniversalTime</c> set, exactly like
@@ -1321,6 +1501,11 @@ namespace Parsek.TestCommands
         /// summary dismissal. Sized like Recover (120 s).</summary>
         internal const double TrackingStationRecoverSeconds = 120.0;
 
+        /// <summary>GoToTrackingStation / LeaveTrackingStation: stock's persistent save and
+        /// one scene load that re-reads no save off disk, plus a short control wait and the
+        /// Tracking Station settle. Sized like ExitToSpaceCenter (120 s).</summary>
+        internal const double TrackingStationRouteSeconds = 120.0;
+
         /// <summary>KscMarkerRecover: no scene load; the marker wait (180 frames) plus
         /// stock's one-frame recovery and a summary dismissal. The default size (60 s),
         /// named so the table states it.</summary>
@@ -1342,6 +1527,28 @@ namespace Parsek.TestCommands
         /// bootstrap, which re-reads that file and runs every scenario module's OnLoad. Two
         /// scene loads and a save written then parsed: the LoadGame size (300 s).</summary>
         internal const double NewGameSeconds = 300.0;
+
+        /// <summary>PartParitySweep: one sweep step. The runner time-boxes itself to the
+        /// step's <c>maxSeconds</c> (at most 480 s) and only starts a wave it expects to
+        /// finish inside the box, so the step ends before this; the 60 s over the largest
+        /// box covers the last wave's teardown (every ghost destroyed, every spawned vessel
+        /// gone) and the case files' write. 540 s is the harness's deferred-step cap
+        /// (hlib MAX_DEFERRED_STEP_BUDGET_SECONDS), the WarpToUT size.</summary>
+        internal const double PartParitySweepSeconds = 540.0;
+
+        /// <summary>SimulateStockSwitchClick: one budget per verb, so it is sized for the
+        /// cross-scene sites. <c>site=ts</c> / <c>site=ksc</c> press a stock Fly that saves
+        /// persistent and loads FLIGHT from it (a cold save parse plus the flight bootstrap:
+        /// the LoadGame size, 300 s), then wait for Parsek's consume. The map site is
+        /// single-phase, so for it the budget only bounds the not-in-flight DEFER.</summary>
+        internal const double SimulateStockSwitchClickSeconds = 300.0;
+
+        /// <summary>FrameProbe: arm, then sample one entry per frame for up to 3000 frames
+        /// (<see cref="TestCommandFrameProbe.MaxFrames"/>). 300 s covers the largest window at
+        /// 10 fps, the floor of a dense 243-ghost map scene on a slow machine
+        /// (<see cref="TestCommandFrameProbe.BudgetSeconds"/>), unmeasured: the verb has not
+        /// flown yet.</summary>
+        internal const double FrameProbeSeconds = TestCommandFrameProbe.BudgetSeconds;
 
         /// <summary>
         /// The deferral budget (seconds) for <paramref name="verb"/>. For RunTests the
@@ -1374,10 +1581,20 @@ namespace Parsek.TestCommands
                     return EvaBoardSeconds;
                 case "EvaChuteDeploy":
                     return EvaChuteDeploySeconds;
+                case "EvaMove":
+                    return EvaMoveSeconds;
+                case "FarWatch":
+                    return FarWatchSeconds;
+                case "Rewatch":
+                    return RewatchSeconds;
+                case "CheatTeleport":
+                    return CheatTeleportSeconds;
                 case "EvaGroundScience":
                     return EvaGroundScienceSeconds;
                 case "ExitToSpaceCenter":
                     return ExitToSpaceCenterSeconds;
+                case "ExitToMainMenu":
+                    return ExitToMainMenuSeconds;
                 case "StartLoopPlayback":
                     return StartLoopPlaybackSeconds;
                 case "WarpToUT":
@@ -1392,6 +1609,9 @@ namespace Parsek.TestCommands
                     return RecoverSeconds;
                 case "TrackingStationRecover":
                     return TrackingStationRecoverSeconds;
+                case "GoToTrackingStation":
+                case "LeaveTrackingStation":
+                    return TrackingStationRouteSeconds;
                 case "KscMarkerRecover":
                     return KscMarkerRecoverSeconds;
                 case "ReFlyRevert":
@@ -1400,11 +1620,14 @@ namespace Parsek.TestCommands
                     return RevertToLaunchSeconds;
                 case "NewGame":
                     return NewGameSeconds;
+                case "PartParitySweep":
+                    return PartParitySweepSeconds;
+                case "SimulateStockSwitchClick":
+                    return SimulateStockSwitchClickSeconds;
+                case "FrameProbe":
+                    return FrameProbeSeconds;
                 // KscAction rides the default 60 s (career-ready / SPACECENTER wait; the
-                // action itself is immediate). SimulateStockSwitchClick rides it too: it is
-                // SINGLE-phase (the switch and its consume are synchronous inside
-                // SetActiveVessel), so the budget only bounds the not-in-flight DEFER - a
-                // scene settle, exactly what the default is sized for. EnterWatchMode rides
+                // action itself is immediate). EnterWatchMode rides
                 // it as well, deliberately: it IS two-phase, but its completion is a
                 // camera-session read-back that lands within a frame or two of the call, so
                 // the 60 s default bounds the not-in-flight defer AND a silently-refused

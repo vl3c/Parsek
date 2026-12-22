@@ -426,9 +426,11 @@ namespace Parsek
         internal static void ReconcilePostWalk(
             IReadOnlyList<GameStateEvent> events,
             IReadOnlyList<GameAction> actions,
-            double? utCutoff)
+            double? utCutoff,
+            Func<PendingScienceCredit> pendingScienceCredit = null)
         {
             if (actions == null || actions.Count == 0) return;
+            var pendingScience = new PendingScienceBudget(pendingScienceCredit);
 
             GetResourceTrackingAvailability(
                 out bool fundsTracked,
@@ -542,7 +544,7 @@ namespace Parsek
                 {
                     var result = CompareLeg(
                         action, "sci", exp.Sci, sciTol, events, actions, utCutoff, livePruneThreshold,
-                        reconciledLabCredits);
+                        reconciledLabCredits, pendingScience);
                     if (result != PostWalkCompareResult.Skipped)
                     {
                         anyCompared = true;
@@ -567,7 +569,101 @@ namespace Parsek
             ParsekLog.Info(Tag,
                 $"Post-walk reconcile: actions={walked}, compared={compared}, matches={matched}, " +
                 $"mismatches(funds/rep/sci)={mismatchFunds}/{mismatchRep}/{mismatchSci}, " +
-                $"cutoffUT={cutoffLabel}, labCovered={labCovered}");
+                $"cutoffUT={cutoffLabel}, labCovered={labCovered}, " +
+                $"pendingSci={pendingScience.CoveredComparisons}");
+        }
+
+        /// <summary>
+        /// A stock science credit KSP has already applied whose <c>ScienceEarning</c> row
+        /// the ledger does not hold yet: the figure
+        /// <see cref="LedgerOrchestrator.GetPendingRecentKscScienceCredit"/> computes for
+        /// <c>KspStatePatcher.PatchScience</c> (which holds it forward instead of clawing
+        /// it back), and the clock it was measured at.
+        /// </summary>
+        internal struct PendingScienceCredit
+        {
+            public double Amount;
+            public double NowUt;
+
+            public PendingScienceCredit(double amount, double nowUt)
+            {
+                Amount = amount;
+                NowUt = nowUt;
+            }
+        }
+
+        /// <summary>
+        /// The pending science credit one post-walk pass may explain an observed surplus
+        /// with. Read lazily (only a science comparison that observed more than it expected
+        /// asks), and spent as comparisons use it, so one pending credit never covers two
+        /// surpluses. A provider that throws counts as no pending credit.
+        /// </summary>
+        private sealed class PendingScienceBudget
+        {
+            private readonly Func<PendingScienceCredit> provider;
+            private bool resolved;
+            internal double Remaining;
+            internal double NowUt = double.NaN;
+            internal int CoveredComparisons;
+
+            internal PendingScienceBudget(Func<PendingScienceCredit> provider)
+            {
+                this.provider = provider;
+            }
+
+            internal void Resolve()
+            {
+                if (resolved) return;
+                resolved = true;
+                if (provider == null) return;
+                try
+                {
+                    PendingScienceCredit credit = provider();
+                    Remaining = credit.Amount > 0.0 ? credit.Amount : 0.0;
+                    NowUt = credit.NowUt;
+                }
+                catch (Exception ex)
+                {
+                    Remaining = 0.0;
+                    NowUt = double.NaN;
+                    ParsekLog.Verbose(Tag,
+                        "Post-walk pending science credit unavailable (" + ex.GetType().Name +
+                        "): a science surplus is compared without it");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pure: is a science comparison's observed SURPLUS (observed above expected past
+        /// the tolerance) the stock credit whose ledger row is still pending? True when a
+        /// pending credit exists, it was measured at a clock inside the comparison's
+        /// observed window (padded by the KSC coalesce epsilon, the window the pending
+        /// figure itself is read over), and it covers the surplus within the tolerance.
+        /// Only a comparison keyed by a subject reason (ScienceTransmission,
+        /// VesselRecovery: <see cref="GameStateRecorder.IsScienceSubjectReasonKey"/>, the
+        /// keys the pending figure sums) can be covered; a milestone or contract science
+        /// surplus at the same clock is not that credit. A shortfall, a surplus larger than
+        /// the pending credit, or a pending credit at another clock is not covered and stays
+        /// a mismatch.
+        /// </summary>
+        internal static bool IsSurplusCoveredByPendingScienceCredit(
+            string reasonKey,
+            double expected,
+            double observed,
+            double tolerance,
+            double pendingCredit,
+            double pendingNowUt,
+            double windowStartUt,
+            double windowEndUt)
+        {
+            if (!GameStateRecorder.IsScienceSubjectReasonKey(reasonKey)) return false;
+            double surplus = observed - expected;
+            if (!(surplus > tolerance)) return false;
+            if (!(pendingCredit > 0.0)) return false;
+            if (double.IsNaN(pendingNowUt) || double.IsInfinity(pendingNowUt)) return false;
+            double pad = KscActionReconciler.KscReconcileEpsilonSeconds;
+            if (pendingNowUt < windowStartUt - pad || pendingNowUt > windowEndUt + pad) return false;
+            return surplus <= pendingCredit + tolerance;
         }
 
         /// <summary>
@@ -838,9 +934,10 @@ namespace Parsek
 
             // Same NET-vs-GROSS basis correction as CompareLeg, over the hidden events: the
             // "would it have matched?" answer must use the numbers the compare would use.
-            if (leg.EventType == GameStateEventType.ScienceChanged)
+            if (leg.EventType == GameStateEventType.ScienceChanged
+                || leg.EventType == GameStateEventType.FundsChanged)
             {
-                var fold = ComputeConverterScienceFold(
+                var fold = ComputeConverterFold(
                     action, leg, windowStartUt, windowEndUt,
                     actions, events, utCutoff, livePruneThreshold, hiddenTimeline: true);
                 observed += fold.Take - fold.Yield;
@@ -1118,6 +1215,30 @@ namespace Parsek
             public List<GameAction> LabCredits;
         }
 
+        /// <summary>
+        /// True when the leg is a reputation leg whose expected delta
+        /// <see cref="GameStateRecorder"/> would not capture: the recorder ignores a
+        /// <c>ReputationChanged</c> under its threshold (reason-aware through
+        /// <see cref="GameStateRecorder.IsReputationDeltaBelowThreshold(float, TransactionReasons)"/>,
+        /// the very predicate the recorder applies), so the post-walk side has no event to
+        /// pair it with. A reason key that names no <see cref="TransactionReasons"/> member
+        /// falls back to the plain threshold. Pure.
+        /// </summary>
+        internal static bool IsUnobservableReputationLeg(
+            GameStateEventType eventType, string reasonKey, double expected)
+        {
+            if (eventType != GameStateEventType.ReputationChanged)
+                return false;
+            float delta = (float)expected;
+            if (!string.IsNullOrEmpty(reasonKey)
+                && Enum.IsDefined(typeof(TransactionReasons), reasonKey))
+            {
+                var reason = (TransactionReasons)Enum.Parse(typeof(TransactionReasons), reasonKey);
+                return GameStateRecorder.IsReputationDeltaBelowThreshold(delta, reason);
+            }
+            return GameStateRecorder.IsReputationDeltaBelowThreshold(delta);
+        }
+
         private static PostWalkCompareResult CompareLeg(
             GameAction action,
             string legTag,
@@ -1127,7 +1248,8 @@ namespace Parsek
             IReadOnlyList<GameAction> actions,
             double? utCutoff,
             double livePruneThreshold,
-            HashSet<GameAction> reconciledLabCredits)
+            HashSet<GameAction> reconciledLabCredits,
+            PendingScienceBudget pendingScience = null)
         {
             var aggregate = AggregatePostWalkWindow(
                 action, leg, tolerance, actions, utCutoff, events, livePruneThreshold);
@@ -1164,14 +1286,19 @@ namespace Parsek
                 }
             }
 
-            // The observed science delta is NET of any query-family strategy take
-            // (Patents Licensing and siblings mutate the CurrencyModifierQuery in place), while
-            // every expected science figure is GROSS and the take is its own
-            // StrategyScienceDebit row. Gross the observed side back up, exactly as the KSC
-            // door does (LedgerOrchestrator.ComputePendingRecentKscScienceCredit).
-            if (observedCount > 0 && leg.EventType == GameStateEventType.ScienceChanged)
+            // The observed science / funds delta is NET of any query-family strategy leg
+            // (Patents Licensing, Fundraising Campaign and siblings mutate the
+            // CurrencyModifierQuery in place, so a take or a yield rides in on the event under
+            // the transaction's own reason), while every expected figure is the configured
+            // GROSS award and the leg is its own row. Gross the observed side back up, exactly
+            // as the KSC door does for science (LedgerOrchestrator.ComputePendingRecentKscScienceCredit).
+            if (observedCount > 0
+                && (leg.EventType == GameStateEventType.ScienceChanged
+                    || leg.EventType == GameStateEventType.FundsChanged))
             {
-                var fold = ComputeConverterScienceFold(
+                string resourceLabel = leg.EventType == GameStateEventType.FundsChanged
+                    ? "funds" : "science";
+                var fold = ComputeConverterFold(
                     action, leg, observedWindowStartUt, observedWindowEndUt,
                     actions, events, utCutoff, livePruneThreshold, hiddenTimeline: false);
                 if (fold.Take > 0.0 || fold.Yield > 0.0)
@@ -1179,8 +1306,8 @@ namespace Parsek
                     double observedNet = observed;
                     observed = observedNet + fold.Take - fold.Yield;
                     ParsekLog.VerboseRateLimited(Tag,
-                        $"post-walk-converter-fold:{action.Type}:{action.RecordingId ?? ""}:{leg.ReasonKey ?? ""}:{action.UT.ToString("R", CultureInfo.InvariantCulture)}",
-                        "Post-walk science window: grossed the observed NET credit " +
+                        $"post-walk-converter-fold:{resourceLabel}:{action.Type}:{action.RecordingId ?? ""}:{leg.ReasonKey ?? ""}:{action.UT.ToString("R", CultureInfo.InvariantCulture)}",
+                        "Post-walk " + resourceLabel + " window: grossed the observed NET credit " +
                         observedNet.ToString("R", CultureInfo.InvariantCulture) +
                         " keyed '" + (leg.ReasonKey ?? "") + "' up through " +
                         fold.Rows.ToString(CultureInfo.InvariantCulture) +
@@ -1193,12 +1320,12 @@ namespace Parsek
                 if (fold.Ambiguous > 0)
                 {
                     ParsekLog.VerboseRateLimited(Tag,
-                        $"post-walk-converter-fold-ambiguous:{action.Type}:{action.RecordingId ?? ""}:{leg.ReasonKey ?? ""}:{action.UT.ToString("R", CultureInfo.InvariantCulture)}",
-                        "Post-walk science window: left " +
+                        $"post-walk-converter-fold-ambiguous:{resourceLabel}:{action.Type}:{action.RecordingId ?? ""}:{leg.ReasonKey ?? ""}:{action.UT.ToString("R", CultureInfo.InvariantCulture)}",
+                        "Post-walk " + resourceLabel + " window: left " +
                         fold.Ambiguous.ToString(CultureInfo.InvariantCulture) +
                         " in-window strategy converter leg(s) out of the '" + (leg.ReasonKey ?? "") +
                         "' comparison for " + action.Type + " id=" + ActionIdForPostWalk(action) +
-                        " - a science credit outside this comparison shares their UT, so the take " +
+                        " - a " + resourceLabel + " credit outside this comparison shares their UT, so the leg " +
                         "cannot be attributed to it");
                 }
             }
@@ -1223,6 +1350,17 @@ namespace Parsek
 
             if (observedCount == 0)
             {
+                // GameStateRecorder drops a reputation change under its capture threshold, so
+                // a smaller expected delta can never have an observed event to pair with.
+                if (IsUnobservableReputationLeg(leg.EventType, leg.ReasonKey, aggregate.Expected))
+                {
+                    ParsekLog.VerboseRateLimited(Tag, warnKeyPrefix + ":below-capture-threshold",
+                        $"Post-walk {legTag} leg skipped: {action.Type} {aggregate.ContributorLabel} " +
+                        $"expected={expectedLabel} keyed '{leg.ReasonKey}' is below the " +
+                        "ReputationChanged capture threshold, so no event is recorded for it");
+                    return PostWalkCompareResult.Skipped;
+                }
+
                 string message =
                     $"Earnings reconciliation (post-walk, {legTag}): {action.Type} " +
                     $"{aggregate.ContributorLabel} expected={expectedLabel} but no matching {leg.EventType} event " +
@@ -1240,6 +1378,40 @@ namespace Parsek
                         livePruneThreshold);
                 }
                 return PostWalkCompareResult.Mismatch;
+            }
+
+            // A stock science credit can be observed before its ScienceEarning row exists: a
+            // recalc fired from inside the same stock dispatch (a progress node completing on
+            // the recovery's own credit) walks the ledger before the row is stored. The patch
+            // already holds that credit forward as pending (KspStatePatcher
+            // AdjustSciencePatchTargetForPendingRecentScienceEarning); a surplus it covers is
+            // the same in-flight credit, not a mismatch. The next recalc compares it.
+            if (pendingScience != null
+                && leg.EventType == GameStateEventType.ScienceChanged
+                && GameStateRecorder.IsScienceSubjectReasonKey(leg.ReasonKey)
+                && observed - aggregate.Expected > tolerance)
+            {
+                pendingScience.Resolve();
+                if (IsSurplusCoveredByPendingScienceCredit(
+                        leg.ReasonKey, aggregate.Expected, observed, tolerance,
+                        pendingScience.Remaining, pendingScience.NowUt,
+                        observedWindowStartUt, observedWindowEndUt))
+                {
+                    double surplus = observed - aggregate.Expected;
+                    double pendingBefore = pendingScience.Remaining;
+                    pendingScience.Remaining = Math.Max(0.0, pendingBefore - surplus);
+                    pendingScience.CoveredComparisons++;
+                    string pendingMessage =
+                        $"Post-walk {legTag} leg pending: {action.Type} {aggregate.ContributorLabel} " +
+                        $"expected={expectedLabel}, observed={observedLabel} across {observedCount} event(s) " +
+                        $"keyed '{leg.ReasonKey}' {observedWindowLabel}; the surplus " +
+                        $"{FormatFixed1(surplus)} is covered by {FormatFixed1(pendingBefore)} pending stock " +
+                        $"science credit whose ScienceEarning row is not in the ledger yet " +
+                        $"(now={FormatFixed1(pendingScience.NowUt)}) - compared on the next recalc";
+                    if (emittedReconcileWarnKeys.Add(warnKeyPrefix + ":pending:" + expectedLabel + ":" + observedLabel))
+                        ParsekLog.Info(Tag, pendingMessage);
+                    return PostWalkCompareResult.Skipped;
+                }
             }
 
             if (Math.Abs(aggregate.Expected - observed) > tolerance)
@@ -1291,6 +1463,9 @@ namespace Parsek
                 return;
             }
 
+            if (KeepsPlainCaptureDatedScienceWindow(action))
+                return;
+
             if (!TryGetScienceReconcileWindow(
                     action,
                     out double scienceStartUt,
@@ -1324,6 +1499,9 @@ namespace Parsek
                 return;
             }
 
+            if (KeepsPlainCaptureDatedScienceWindow(action))
+                return;
+
             if (!TryGetScienceReconcileWindow(
                     action,
                     out double scienceStartUt,
@@ -1334,6 +1512,27 @@ namespace Parsek
             startUt = scienceStartUt;
             endUt = scienceEndUt;
             label = FormatPostWalkObservedWindowLabel(action, leg, startUt, endUt);
+        }
+
+        /// <summary>
+        /// A row dated at its capture compares its observed science change in the plain
+        /// window at its UT. Its float span cannot say so in a late career: at UT 2e8 one
+        /// float step is 16 s, so a capture-dated span collapses into the end-anchored shape
+        /// and the widened window would take in a neighbouring transmission of another row
+        /// (todo POSTWALK-SCIENCE-WINDOW-FLOAT-SPAN). Only the observed window reads this;
+        /// the recording-scope check of an untagged event keeps the reconstructed span,
+        /// which contains the row's UT.
+        /// </summary>
+        private static bool KeepsPlainCaptureDatedScienceWindow(GameAction action)
+        {
+            if (action == null || !action.ScienceCaptureDated)
+                return false;
+
+            ParsekLog.VerboseRateLimited(Tag,
+                $"post-walk-science-window-capture-dated:{action.RecordingId}:{ActionIdForPostWalk(action)}",
+                $"Post-walk science window: {ActionIdForPostWalk(action)} capture-dated " +
+                $"recording={action.RecordingId ?? "(null)"} ut={FormatFixed3(action.UT)} - plain window at its UT");
+            return true;
         }
 
         private static bool TryGetScienceReconcileWindow(
@@ -1381,8 +1580,10 @@ namespace Parsek
                     $"reconstructed [{FormatFixed3(startUt)},{FormatFixed3(endUt)}]");
             }
 
-            // Only widen the observed-side window for the end-anchored shape (older rows,
-            // and captures with no UT); a capture-dated row keeps the plain window at its UT.
+            // Only widen the observed-side window for the end-anchored shape (captures with
+            // no UT, and rows from before the captureDated key); a capture-dated row keeps
+            // the plain window at its UT (the observed-window callers check
+            // KeepsPlainCaptureDatedScienceWindow first).
             // ScienceEarning spans are persisted through float fields, so at large UTs
             // the stored EndUT may drift from the double-backed action.UT by more than
             // the nominal 0.1 s epsilon. Allow the float quantization loss here while
@@ -1704,8 +1905,8 @@ namespace Parsek
             return hiddenTimeline ? !visible : visible;
         }
 
-        /// <summary>Result of <see cref="ComputeConverterScienceFold"/>.</summary>
-        internal struct ConverterScienceFold
+        /// <summary>Result of <see cref="ComputeConverterFold"/>.</summary>
+        internal struct ConverterFold
         {
             public double Take;
             public double Yield;
@@ -1714,29 +1915,73 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The query-family strategy legs a science comparison's observed side must be
-        /// grossed back up through. A <see cref="GameActionType.StrategyScienceDebit"/>
-        /// with <see cref="StrategyConversionSource.Converter"/> source is the take a
-        /// CurrencyConverter (Patents Licensing) diverted out of a science credit, so the
-        /// ScienceChanged KSP fired is that much SHORT of the gross figure every expected
-        /// science leg carries; a <see cref="GameActionType.StrategyScienceCredit"/> is a
-        /// converter YIELD that rode in on a credit under the transaction's own reason, so it
-        /// sits on the observed side with no expected counterpart. Exchanger-sourced debits
-        /// move science under their own StrategyInput key, never a reward key, and are left
-        /// out (the KSC door's rule).
+        /// Pure: classifies a ledger row as a query-family strategy leg of the leg's
+        /// resource. Science: a converter-sourced StrategyScienceDebit (take, its Cost) or a
+        /// StrategyScienceCredit (yield). Funds: a StrategyConverter-sourced FundsSpending
+        /// (take, its FundsSpent) or a Strategy-sourced FundsEarning (yield). False for any
+        /// other row or resource.
+        /// </summary>
+        internal static bool TryClassifyConverterLeg(
+            GameAction row, GameStateEventType eventType, out bool isTake, out double amount)
+        {
+            isTake = false;
+            amount = 0.0;
+            if (row == null)
+                return false;
+            switch (eventType)
+            {
+                case GameStateEventType.ScienceChanged:
+                    if (row.Type == GameActionType.StrategyScienceDebit
+                        && row.ConversionSource == StrategyConversionSource.Converter)
+                    {
+                        isTake = true;
+                        amount = row.Cost;
+                        return true;
+                    }
+                    if (row.Type == GameActionType.StrategyScienceCredit)
+                    {
+                        amount = row.ScienceAwarded;
+                        return true;
+                    }
+                    return false;
+                case GameStateEventType.FundsChanged:
+                    if (row.Type == GameActionType.FundsSpending
+                        && row.FundsSpendingSource == FundsSpendingSource.StrategyConverter)
+                    {
+                        isTake = true;
+                        amount = row.FundsSpent;
+                        return true;
+                    }
+                    if (row.Type == GameActionType.FundsEarning
+                        && row.FundsSource == FundsEarningSource.Strategy
+                        && !row.IsLiveOnlyIncome)
+                    {
+                        amount = row.FundsAwarded;
+                        return true;
+                    }
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// The query-family strategy legs a science or funds comparison's observed side must
+        /// be grossed back up through (<see cref="TryClassifyConverterLeg"/> names them).
         /// <para>
         /// The rows carry no reason key, so each is ATTRIBUTED through the event it rode on:
-        /// a positive ScienceChanged within the coalesce epsilon of the row, with a
-        /// compatible recording tag (equal, or either side untagged). The row folds in only
+        /// a positive event of the leg's resource within the coalesce epsilon of the row, with
+        /// a compatible recording tag (equal, or either side untagged). The row folds in only
         /// when at least one such event is counted by THIS comparison
         /// (<see cref="IsComparisonObservedEvent"/>) and every such event is: a same-UT
         /// credit under another reason key or outside this comparison's scope makes the row
-        /// ambiguous, and it is left out (<see cref="ConverterScienceFold.Ambiguous"/>)
-        /// rather than gross two comparisons up with one take. Reads nothing but its
+        /// ambiguous, and it is left out (<see cref="ConverterFold.Ambiguous"/>)
+        /// rather than gross two comparisons up with one leg. Reads nothing but its
         /// inputs and the current-timeline visibility filter the observed side uses.
+        /// Reputation and other legs return an empty fold.
         /// </para>
         /// </summary>
-        internal static ConverterScienceFold ComputeConverterScienceFold(
+        internal static ConverterFold ComputeConverterFold(
             GameAction owner,
             PostWalkLeg leg,
             double windowStartUt,
@@ -1747,24 +1992,21 @@ namespace Parsek
             double livePruneThreshold,
             bool hiddenTimeline)
         {
-            var fold = new ConverterScienceFold();
+            var fold = new ConverterFold();
             if (owner == null || actions == null || events == null || events.Count == 0)
                 return fold;
-            if (leg.EventType != GameStateEventType.ScienceChanged)
+            if (leg.EventType != GameStateEventType.ScienceChanged
+                && leg.EventType != GameStateEventType.FundsChanged)
                 return fold;
 
             for (int i = 0; i < actions.Count; i++)
             {
                 var row = actions[i];
                 if (row == null) continue;
-                bool isTake = row.Type == GameActionType.StrategyScienceDebit
-                    && row.ConversionSource == StrategyConversionSource.Converter;
-                bool isYield = row.Type == GameActionType.StrategyScienceCredit;
-                if (!isTake && !isYield) continue;
+                if (!TryClassifyConverterLeg(row, leg.EventType, out bool isTake, out double amount))
+                    continue;
                 if (LedgerHeldWindow.CaptureMomentUT(row) < windowStartUt || LedgerHeldWindow.CaptureMomentUT(row) > windowEndUt) continue;
                 if (utCutoff.HasValue && row.UT > utCutoff.Value) continue;
-
-                double amount = isTake ? row.Cost : row.ScienceAwarded;
                 if (!(amount > 0.0)) continue;
 
                 string rowTag = row.RecordingId ?? "";
@@ -1773,7 +2015,7 @@ namespace Parsek
                 for (int j = 0; j < events.Count; j++)
                 {
                     var e = events[j];
-                    if (e.eventType != GameStateEventType.ScienceChanged) continue;
+                    if (e.eventType != leg.EventType) continue;
                     if (!(e.valueAfter > e.valueBefore)) continue;
                     if (Math.Abs(e.ut - LedgerHeldWindow.CaptureMomentUT(row)) > PostWalkReconcileEpsilonSeconds) continue;
                     if (!IsEventInTimelineMode(e, livePruneThreshold, hiddenTimeline)) continue;

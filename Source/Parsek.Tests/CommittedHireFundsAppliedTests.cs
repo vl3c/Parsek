@@ -113,7 +113,7 @@ namespace Parsek.Tests
 
             // The crossing: the funds patch skipped, so nothing committed.
             var crossing = new KspStatePatcher.ClockCrossing { CrossedRows = 1 };
-            crossing.CrossedHireKerbals.Add("Verhat Kerman");
+            crossing.CrossedHireRows.Add(hire);
             List<GameAction> before = LedgerOrchestrator.CollectHireRowsNotAppliedByFunds(state, actions);
             Assert.Empty(LedgerOrchestrator.ResolveCommittedHiresToMake(crossing, before, state));
 
@@ -121,9 +121,9 @@ namespace Parsek.Tests
             before = LedgerOrchestrator.CollectHireRowsNotAppliedByFunds(state, actions);
             Assert.Single(before);
             CommitFundsPatch(state, actions, new Dictionary<string, double> { { "h", -62113.0 } }, 1300.0);
-            List<string> names = LedgerOrchestrator.ResolveCommittedHiresToMake(null, before, state);
+            List<GameAction> rows = LedgerOrchestrator.ResolveCommittedHiresToMake(null, before, state);
 
-            Assert.Equal(new[] { "Verhat Kerman" }, names);
+            Assert.Equal(new[] { hire }, rows);
             Assert.Contains(logLines, l => l.Contains("[LedgerOrchestrator]")
                 && l.Contains("Committed hire row(s) applied by this funds patch: count=1")
                 && l.Contains("crossing=False"));
@@ -155,12 +155,12 @@ namespace Parsek.Tests
             var actions = new List<GameAction> { hire };
             var state = StateCounting(("h", double.NaN));
             var crossing = new KspStatePatcher.ClockCrossing { CrossedRows = 1, FundsApplied = true };
-            crossing.CrossedHireKerbals.Add("Verhat Kerman");
+            crossing.CrossedHireRows.Add(hire);
 
             List<GameAction> before = LedgerOrchestrator.CollectHireRowsNotAppliedByFunds(state, actions);
             CommitFundsPatch(state, actions, new Dictionary<string, double> { { "h", -62113.0 } }, 1300.0);
 
-            Assert.Equal(new[] { "Verhat Kerman" },
+            Assert.Equal(new[] { hire },
                 LedgerOrchestrator.ResolveCommittedHiresToMake(crossing, before, state));
         }
     }

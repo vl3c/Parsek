@@ -4,18 +4,20 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // Mission loop playback: the loop row and its kind, the loop toggle and its commit, the route-bound label, the cleared-loop announcement and the loop period cell.
+    // Mission loop playback: the loop row and its kind, the loop toggle and its commit, the route button, the cleared-loop announcement and the loop period cell.
     internal partial class MissionsWindowUI
     {
         // The loop row (Advanced, line 2 of the grid): a fixed LoopCellWidth x LoopCellHeight row
-        // whose left edge is Warp's and whose right edge is Log's (see LoopGridColumnBWidth).
-        //   not route-bound: column B = "Loop" [x] "every", the Log slot = the period
+        // under Warp, edge to edge (see LoopGridColumnBWidth).
+        //   not route-bound: "Loop" [x] "every", then the period slot
         //                    ("[10] [sec]", "[60s] [auto]" or the value-only "~13d-19d").
-        //   route-bound:     "Looped by route" across the whole row. A route owns the tree's
-        //                    loop, so the toggle and the period cell could only draw greyed and
-        //                    inert (RouteTreeGuard clears the manual loop when a route binds), and
-        //                    the label's hover names the route; the full-row label keeps both
-        //                    edges where the other states put them.
+        //   route-bound:     the Route button at the row's right edge, next to Log, where Basic
+        //                    draws it too. A route owns the tree's loop, so the toggle and the
+        //                    period cell could only draw greyed and inert (RouteTreeGuard clears
+        //                    the manual loop when a route binds); the button's hover names the
+        //                    route and a press shows it in the Logistics window. A space fills
+        //                    the rest of column B, so both edges stay where the other states put
+        //                    them.
         private void DrawMissionLoopRow(Mission mission, MissionThroughLineView view,
             MissionPeriodicityDisplay periodicity, bool missionRouteBound, Route bindingRoute)
         {
@@ -25,21 +27,23 @@ namespace Parsek
                 periodicity.IsPhaseLockedConstrained || periodicity.IsReaim,
                 mission.LoopTimeUnit == LoopTimeUnit.Auto));
 
-            GUILayout.BeginHorizontal(loopCellRowStyle,
-                GUILayout.Width(LoopCellWidth), GUILayout.Height(LoopCellHeight));
             if (missionRouteBound)
             {
-                DrawLoopedByRouteLabel(bindingRoute, ParsekUI.AppliedUiComplexityMode, LoopCellWidth);
+                // Column B less the Route button, then the button: it lands right of the
+                // empty loop row, at Basic's place beside Log.
+                GUILayout.Space(LoopCellWidth - LoopGridColumnCWidth);
+                DrawMissionRouteButton(mission, bindingRoute, ParsekUI.AppliedUiComplexityMode);
+                return;
             }
-            else
-            {
-                DrawMissionLoopToggle(mission, missionRouteBound, bindingRoute);
-                // Periodicity (the Phase-1 / Tier-1 solution) is computed once per mission by
-                // the draw loop and passed in; the period cell shows the faithful period P
-                // (value only, basis on hover) when phase-locked, otherwise a period EDITOR (a
-                // value field plus a unit-cycling button).
-                DrawMissionLoopPeriodCell(mission, view, periodicity);
-            }
+
+            GUILayout.BeginHorizontal(loopCellRowStyle,
+                GUILayout.Width(LoopCellWidth), GUILayout.Height(LoopCellHeight));
+            DrawMissionLoopToggle(mission, missionRouteBound, bindingRoute);
+            // Periodicity (the Phase-1 / Tier-1 solution) is computed once per mission by
+            // the draw loop and passed in; the period cell shows the faithful period P
+            // (value only, basis on hover) when phase-locked, otherwise a period EDITOR (a
+            // value field plus a unit-cycling button).
+            DrawMissionLoopPeriodCell(mission, view, periodicity);
             GUILayout.EndHorizontal();
         }
 
@@ -126,7 +130,9 @@ namespace Parsek
         private void DrawMissionLoopToggle(Mission mission, bool missionRouteBound, Route bindingRoute)
         {
             bool prevGuiEnabled = GUI.enabled;
-            if (missionRouteBound)
+            // A rewatch greys it too (its save is put back when it ends); that reason first.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
+            if (missionRouteBound || rewatchLocked)
                 GUI.enabled = false;
             GUILayout.Label(new GUIContent("Loop", MissionPresentation.LoopToggleTooltip),
                 loopCellLabelStyle, GUILayout.Width(LoopRowLabelWidth),
@@ -143,8 +149,8 @@ namespace Parsek
             // route owns the schedule the carrier names the route instead.
             DisabledHoverEcho.CarryLastControl(
                 missionLoopDrawnEnabled,
-                RecordingsTableUI.LoopToggleDisabledReason(
-                    bindingRoute != null ? bindingRoute.Name : null));
+                RewatchEditLock.ReasonFirst(rewatchLocked, RecordingsTableUI.LoopToggleDisabledReason(
+                    bindingRoute != null ? bindingRoute.Name : null)));
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             EndLoopCellSlot();
@@ -157,42 +163,39 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The route-bound mission label for the frame-latched mode: "Run by route" in
-        /// Basic, "Looped by route" in Advanced. Pure.
-        /// </summary>
-        internal static string RouteBoundLabel(UiComplexityMode mode)
-        {
-            return mode == UiComplexityMode.Basic ? RouteBoundLabelBasic : RouteBoundLabelAdvanced;
-        }
-
-        /// <summary>
-        /// The route label's hover, naming the route: "Run on the schedule of route 'X'."
-        /// in Basic, "Looped by route: X" in Advanced. A route with no name reads "route".
-        /// Pure.
+        /// The Route button's hover for the frame-latched mode, naming the route: Basic reads
+        /// "Run on the schedule of route 'X'. ...", Advanced "Looped by route: X. ..."; both
+        /// end with what the press does. A route with no name reads "route". Pure.
         /// </summary>
         internal static string RouteBoundTooltip(UiComplexityMode mode, string routeName)
         {
             string name = string.IsNullOrEmpty(routeName) ? "route" : routeName;
-            return mode == UiComplexityMode.Basic
+            string state = mode == UiComplexityMode.Basic
                 ? "Run on the schedule of route '" + name + "'."
-                : "Looped by route: " + name;
+                : "Looped by route: " + name + ".";
+            return state + " " + RouteButtonActionTooltip;
         }
 
-        // Inline route label (ASCII only). NOT part of the loop authoring gate (owner
-        // decision 2026-09-29), so a Basic player still reads why this mission's flights
-        // repeat; its words follow the frame-latched mode (RouteBoundLabel), so both passes
-        // of one frame draw the same text. Advanced draws it across the whole loop row (a
-        // fixed width); Basic draws it content-sized after the summary.
-        private void DrawLoopedByRouteLabel(Route bindingRoute, UiComplexityMode mode, float width = 0f)
+        // The Route button (owner request 2026-12-12, replacing the "Run by route" / "Looped
+        // by route" label): a route-bound mission's link to its route. NOT part of the loop
+        // authoring gate (owner decision 2026-09-29: Basic keeps the route surface), and drawn
+        // at Log's width (column C) left of Log in both modes. A press opens the Logistics
+        // window on that route (LogisticsWindowUI.RevealRoute: section and row expanded, list
+        // scrolled to it), the way Go to opens the Missions tab on a mission. Its hover
+        // follows the frame-latched mode (RouteBoundTooltip), so both passes of one frame
+        // draw the same content.
+        private void DrawMissionRouteButton(Mission mission, Route bindingRoute, UiComplexityMode mode)
         {
-            var content = new GUIContent(RouteBoundLabel(mode),
+            var content = new GUIContent(RouteButtonLabel,
                 RouteBoundTooltip(mode, bindingRoute != null ? bindingRoute.Name : null));
-            if (width > 0f)
-                GUILayout.Label(content, loopCellLabelStyle, GUILayout.Width(width),
-                    GUILayout.Height(LoopCellHeight));
-            else
-                GUILayout.Label(content, missionHeaderInlineLabel, GUILayout.ExpandWidth(false),
-                    GUILayout.Height(LoopCellHeight));
+            if (GUILayout.Button(content, interactButtonStyle, GUILayout.Width(LoopGridColumnCWidth))
+                && bindingRoute != null)
+            {
+                ParsekLog.Info("UI",
+                    $"Mission Route button: mission='{mission?.Name ?? ""}' id={mission?.Id ?? "<null>"} " +
+                    $"route='{bindingRoute.Name ?? ""}' id={bindingRoute.Id ?? "<null>"}");
+                ParsekWindowSet.Of(parentUI).GetLogisticsUI().RevealRoute(bindingRoute.Id);
+            }
         }
 
         // The other missions that are looping right now (T1.6): snapshotted BEFORE
@@ -251,6 +254,9 @@ namespace Parsek
             if (loopNow == mission.LoopPlayback)
                 return;
 
+            if (RewatchEditLock.RefuseEdit("mission-loop"))
+                return;
+
             if (missionRouteBound)
             {
                 ParsekLog.Info("RouteGuard",
@@ -293,17 +299,21 @@ namespace Parsek
         private void DrawMissionLoopPeriodCell(
             Mission mission, MissionThroughLineView view, MissionPeriodicityDisplay periodicity)
         {
-            // The period fills the Log slot of the loop row (see LoopGridColumnBWidth): value
-            // field + gap + unit button == Log's width, so the row ends at Log's right edge.
+            // The period fills the period slot at the end of the loop row (see
+            // LoopGridColumnBWidth): value field + gap + unit button == LoopPeriodSlotWidth, so
+            // the row ends at Warp's right edge.
             const float unitBtnW = LoopPeriodUnitButtonWidth;
             const float valueW = LoopPeriodValueWidth;
 
             bool enabled = mission.LoopPlayback;
+            // A rewatch greys the editable field and the unit button (its save is put back
+            // when it ends); the read-only states below draw as they do.
+            bool rewatchLocked = RewatchEditLock.IsLocked;
             bool auto = mission.LoopTimeUnit == LoopTimeUnit.Auto;
 
             string controlName = "MissionLoopPeriod_" + mission.Id;
 
-            // Fixed-width period cell: every state fills exactly the Log slot (a read-only
+            // Fixed-width period cell: every state fills exactly the period slot (a read-only
             // value label of that width, or the value field + gap + unit button), so nothing in
             // the grid moves when the period's state changes. NO wrapping horizontal group of its
             // own: its controls are entries of the loop row directly; the field and the unit
@@ -347,12 +357,12 @@ namespace Parsek
                 Color prevLocked = GUI.contentColor;
                 GUI.contentColor = LoopPeriodClampColor;
                 // loopCellLabelStyle (vertically centred) so "~6.4d" sits on the same line as
-                // "every" before it, at the whole Log slot's width: "Loop [x] every ~6.4d".
+                // "every" before it, at the whole period slot's width: "Loop [x] every ~6.4d".
                 // T1.5: name the state the cell is in - the four period states are distinguished by
                 // greyness, editability, and tint alone, and none of them says so.
                 GUILayout.Label(
                     new GUIContent(locked, MissionPresentation.BuildLockedPeriodTooltip(lockedFull)),
-                    loopCellLabelStyle, GUILayout.Width(InteractButtonWidth),
+                    loopCellLabelStyle, GUILayout.Width(LoopPeriodSlotWidth),
                     GUILayout.Height(LoopCellHeight));
                 GUI.contentColor = prevLocked;
                 GUI.enabled = true;
@@ -417,7 +427,7 @@ namespace Parsek
                     : ParsekUI.FormatLoopValue(
                         ParsekUI.ConvertFromSeconds(mission.LoopIntervalSeconds, mission.LoopTimeUnit), mission.LoopTimeUnit);
 
-                GUI.enabled = enabled;
+                GUI.enabled = enabled && !rewatchLocked;
                 GUI.SetNextControlName(controlName);
                 Color prevManual = GUI.contentColor;
                 if (showEffective) GUI.contentColor = LoopPeriodClampColor;
@@ -425,8 +435,9 @@ namespace Parsek
                 GUILayout.TextField(shownText, loopCellFieldStyle, GUILayout.Width(valueW));
                 GUI.contentColor = prevManual;
                 loopPeriodEditRect = GUILayoutUtility.GetLastRect();
+                DisabledHoverEcho.CarryLastControl(!rewatchLocked, RewatchEditLock.DisabledReason(rewatchLocked));
                 EndLoopCellSlot();
-                if (enabled && GUI.GetNameOfFocusedControl() == controlName)
+                if (enabled && !rewatchLocked && GUI.GetNameOfFocusedControl() == controlName)
                 {
                     loopPeriodFocusedMissionId = mission.Id;
                     loopPeriodEditText = ParsekUI.FormatLoopValue(
@@ -445,7 +456,7 @@ namespace Parsek
                 bool submit = Event.current.type == EventType.KeyDown &&
                     (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
 
-                GUI.enabled = enabled;
+                GUI.enabled = enabled && !rewatchLocked;
                 GUI.SetNextControlName(controlName);
                 BeginLoopCellSlot(valueW);
                 string newText = GUILayout.TextField(
@@ -463,7 +474,7 @@ namespace Parsek
             }
 
             GUILayout.Space(LoopPeriodGap);
-            GUI.enabled = enabled;
+            GUI.enabled = enabled && !rewatchLocked;
             // T1.5: the unit button carries the cell's STATE tooltip (loop off / auto / raised by
             // the overlap cap) - a GUILayout.TextField takes no GUIContent, so the adjacent button
             // is where a hover can explain the field beside it.
@@ -474,9 +485,10 @@ namespace Parsek
             bool unitButtonClicked = GUILayout.Button(
                     new GUIContent(ParsekUI.UnitLabel(mission.LoopTimeUnit), periodStateTooltip),
                     loopCellUnitButtonStyle, GUILayout.Width(unitBtnW));
-            DisabledHoverEcho.CarryLastControl(unitButtonEnabled, periodStateTooltip);
+            DisabledHoverEcho.CarryLastControl(unitButtonEnabled,
+                RewatchEditLock.ReasonFirst(rewatchLocked, periodStateTooltip));
             EndLoopCellSlot();
-            if (unitButtonClicked)
+            if (unitButtonClicked && !RewatchEditLock.RefuseEdit("mission-loop-unit"))
             {
                 mission.LoopTimeUnit = RecordingsTableUI.CycleRecordingUnit(mission.LoopTimeUnit);
                 if (loopPeriodFocusedMissionId == mission.Id)
@@ -494,6 +506,9 @@ namespace Parsek
         // call with a null mission (just ends the edit).
         private void CommitMissionLoopPeriodEdit(Mission mission)
         {
+            // An edit left open when a rewatch started is dropped, never committed.
+            if (mission != null && RewatchEditLock.RefuseEdit("mission-loop-period"))
+                mission = null;
             if (mission != null)
                 CommitMissionLoopPeriod(mission, loopPeriodEditText);
             loopPeriodFocusedMissionId = null;

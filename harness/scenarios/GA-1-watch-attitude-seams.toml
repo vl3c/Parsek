@@ -1,0 +1,225 @@
+schema = 1
+id = "GA-1-watch-attitude-seams"
+# =====================================================================================
+# GA-1: A WATCHED GHOST OF A CONTROLLABLE VESSEL POINTS ALONG ITS ORBIT ON THE COAST, AND
+# EVERY ATTITUDE SWITCH (RECORDED -> ALIGNED, AND THE WATCH HAND-OFF TO THE NEXT
+# RECORDING'S GHOST) EASES INSTEAD OF SNAPPING.
+# AUTHORED 2026-12-01 (branch `ghost-attitude-seams`, todo GHOST-ATTITUDE-SEAMS, design
+# `docs/dev/design-ghost-attitude-seams.md`). NEVER FLOWN.
+#
+# WHY. Owner ask 2026-12-01: a watched ghost snapped to a new attitude at every switch
+# between a recorded physics stretch and an orbit-driven stretch (orbit segment, orbital
+# checkpoint, predicted tail, continuation coast), and again when the watch moved from one
+# recording's ghost to the next. A ghost of a CONTROLLABLE vessel (a command part on board)
+# now holds its nose along the orbital velocity with the top toward radial-out on every
+# orbit-driven stretch, keeps its recorded attitude on physics stretches, and eases every
+# switch between the two, and every watch hand-off, over 1.5 real seconds. xUnit drives the
+# axis choice and the ease; this lane flies the two seams a watch actually crosses.
+#
+# THE HOST. FW-22's build, verbatim (live-proven, about 434 s for its four acts): on
+# `eva2-lko-crewed` (Kerbal X, pid 3620499050, in a 93 x 106 km orbit, `Kerbal X Probe` pid
+# 2614652043 16 m beside it, nothing committed, clock UT 421.19):
+#   424-470  A: Kerbal X recorded at 1x (point-only, a recorded physics stretch) and committed
+#            (tree T1); the commit's in-place resume is stopped and dropped (DiscardTree).
+#   470-1200 the gap: nothing records (50x).
+#   1200-1230 B: Kerbal X recorded again into a new tree T2 and committed; B's commit marks
+#            A's terminal spawn superseded by B (`reason=spawned-pid-match`).
+#   Rewind-to-Launch on T1 by id (`${ca.rec0tree}`), SaveGame `ga1-rewound`.
+# Kerbal X carries a crewed command pod and engines, so its ghost is controllable and the
+# aligned axis comes from its engines (or the command part).
+#
+# THE ACT (FW-22's act 1; its acts 2-4 are dropped, they add no attitude seam a near watch
+# does not already cross). Reloaded with the probe focused, A's ghost plays 16 m from the
+# probe; at 428 (the rewind lands at about 408.8, before A starts) EnterWatchMode on T1
+# watches A, then one 50x leg to 1215:
+#   - at A's end (470) the ghost leaves its recorded physics stretch for the continuation
+#     coast on its end orbit: the watched ghost logs `Attitude seam: rec=<A> from=Recorded
+#     to=Aligned ... ease=1.5s` and, 1.5 real s later, `Attitude ease done: rec=<A>`;
+#   - at B's start (1200) the coast hands the watch to B's ghost (`Continuation coast
+#     HandOver ... watched=True`): `Attitude seam: watch handoff from=<A> to=<B> ...
+#     ease=1.5s`, then `Attitude ease done: rec=<B>`.
+#
+# WHAT IS GATED: FW-22's shape and act-1 lines (the commit, the supersede mark naming A and
+# B's vessel pid, two committed recordings, the rewind of A's tree, both unspawned after the
+# reload, the watch on A, the coast line for A naming B and the hand-over line, no watch
+# exit or hold expiry between them); the new lines while A is watched: A's aligned axis
+# (`source=engines|command`, Verbose, so verboseLogging stays on), A's Recorded -> Aligned
+# seam followed by A's ease done, the watch hand-off from A to B followed by B's ease done,
+# and every `Attitude ease done` with `maxStepDeg` under 15.00 (one required per seam, any
+# 15.00 or more forbidden: an ease that steps 15 deg in one frame is a snap).
+#
+# PRE-REGISTERED READINGS the first flight confirms:
+#   - `rec=` in the four GhostAttitude lines is the recording id (32 hex, the contract);
+#     if the C# writes `#<index>` or a short id, re-pin the regexes, not the code.
+#   - the axis line is logged once per ghost when A's ghost is built or first aligned,
+#     after the reload's `ga1-ids` mark (the rewind's Space Center leg builds no flight
+#     ghost); if it lands before that mark, move the anchor to `ga1-a-...-end`.
+#   - the Recorded -> Aligned seam fires at A's end, during the 50x leg; the ease runs in
+#     real seconds, so its frames read about 45-90 at 30-60 fps whatever the warp.
+#   - the hand-off is logged once, between the coast start and `ga1-near-done`; its order
+#     against the `Continuation coast HandOver` line is not gated.
+#
+# READINGS (first flight): `2026-12-01_2158` PASS attempt 1, 278 s, leased copy stock-minimal-2,
+# DLL from 09bcaedc2. Both ghosts: `source=engines nose=(0.000,1.000,0.000) engines=1 command=1`.
+# A's Recorded -> Aligned seam at UT 470.4 jumpDeg=23.5, ease maxStepDeg=0.85 over 89 frames.
+# The watch hand-off A -> B at UT 1200.4 jumpDeg=156.7 (B's real recorded attitude: the real
+# Kerbal X held its inertial attitude on rails through the gap), ease maxStepDeg=2.68 over 91
+# frames. Zero `Attitude seam skipped` lines.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: FW-22's build and act 1 exactly (same host, same steps and timings); the
+#     attitude lines could have been added to FW-22, but FW-22 is a live-proven far-watch
+#     lane on another line of work and its acts 2-4 cost about 250 s this claim does not
+#     need, so GA-1 flies the prefix alone. 2 waits: explicit-UT WarpToUT only. 3 dwells:
+#     the recordings are 46 s and 30 s at 1x (FW-22's proven lengths), the gap and the watch
+#     leg at 50x. 4 burns: none. 5 b5 coasts: none. 6 fail fast: retry "none". 7 count:
+#     exact 2 (A and B). 8 tier: operator until measured, like FW-22; estimated wall about
+#     200 s (two loads, a rewind). 9 flight_efficiency.py owed after the first green flight.
+#     Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (todo GHOST-ATTITUDE-SEAMS). FW-22's build on eva2-lko-crewed: Kerbal X recorded (A, 424-470) and committed, recorded again after a gap (B, 1200-1230) into a second tree whose commit supersedes A's end spawn; Rewind-to-Launch on A's tree, then a near watch of A from the probe beside it through a 50x leg to 1215. A's ghost logs its aligned axis, a Recorded -> Aligned attitude seam at its end (the continuation coast), the watch hand-off to B's ghost logs its own seam, and every 1.5 s ease finishes with no frame step of 15 deg or more."
+instanceProfile = "stock-minimal"
+tags = ["GA-1", "watch-mode", "ghost-attitude", "continuation", "terminal-spawn-superseded",
+        "rewind-to-launch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (EVA-15's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the aligned-axis line and `No continuation coast` (forbidden) are Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ga1-boot" },                      expect = "OK" },
+  # ---- A: Kerbal X, committed alone (T1) ----
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ga1-a-${ca.rec0}-tree-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # ---- the gap, nothing recording ----
+  { cmd = "WarpToUT",   args = { ut = "1200", maxRate = "50" },                expect = "OK", budget = 180 },
+  # ---- B: Kerbal X again, a second tree (T2); its commit supersedes A's end spawn ----
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1230", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "cb",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ga1-b-count-${cb.count}-r0-${cb.rec0}-r1-${cb.rec1}-end" }, expect = "OK" },
+  # ---- Rewind-to-Launch on A's tree (not `latest`, which is T2) ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" },        expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "ga1-rewound" },                     expect = "OK", budget = 120 },
+  # ---- THE ACT: near watch from the probe beside A's ghost ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "ga1-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ga1-ids-a-${ca.rec0}-b-${cb.rec1}-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ga1-near-reloaded-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-b-${c1.rec1}-${c1.rec1spawned}-${c1.rec1spawnedPid}-end" }, expect = "OK" },
+  # The rewind lands 15 s before A starts (adjustedUT 408.8): wait for A's ghost.
+  { cmd = "WarpToUT",   args = { ut = "428", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ga1-near-start" },                expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1215", maxRate = "50" },                expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ga1-near-done" },                 expect = "OK" },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 2, max = 2 }
+committedTrees = { min = 2, max = 2 }
+recordings     = { min = 2, max = 2 }
+terminalStates = { Orbiting = { min = 2, max = 2 } }
+vesselNames    = { "Kerbal X" = { min = 0, max = 0 }, "Kerbal X Probe" = 1, "Kerbal X Debris" = 4 }
+
+[expectations.logContracts]
+required = [
+  # ---- the shape (FW-22's build) ----
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "committree committed=true",
+  "MISSIONMARK label=ga1-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
+  "MISSIONMARK label=ga1-a-([0-9a-f]{32})-tree-[\\s\\S]*terminal spawn for recording '\\1' vessel='Kerbal X' superseded by continuation '[0-9a-f]{32}' vesselPid=3620499050 reason=spawned-pid-match",
+  "MISSIONMARK label=ga1-b-count-2-r0-[0-9a-f]{32}-r1-[0-9a-f]{32}-end ",
+  "\\[Rewind\\] Stripped [1-9][0-9]* vessel\\(s\\) from save",
+  "MISSIONMARK label=ga1-a-([0-9a-f]{32})-tree-([0-9a-f]{32})-[\\s\\S]*invokerewindtolaunch complete rec=\\1 tree=\\2 adjustedUT=",
+  # ---- the act: near watch, the coast and the hand-over (FW-22's act 1) ----
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  "MISSIONMARK label=ga1-near-reloaded-count-2-a-[0-9a-f]+-false-0-b-[0-9a-f]+-false-0-end ",
+  "MISSIONMARK label=ga1-ids-a-([0-9a-f]{32})-[\\s\\S]*?enterwatchmode complete: index=[0-9]+ recId=\\1",
+  "(?s)MISSIONMARK label=ga1-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=ga1-near-start .*?Watch hold extended: the watched ghost coasts past its end for the later recording: #[0-9]+ \"Kerbal X\" id=\\1 [^\\r\\n]*takeover=#[0-9]+ id=\\2 .*?Continuation coast HandOver: #[0-9]+ \"Kerbal X\" id=\\1 takeover=#[0-9]+ id=\\2 [^\\r\\n]*watched=True - watch handed to the later recording.*?MISSIONMARK label=ga1-near-done ",
+  # ---- the attitude seams (todo GHOST-ATTITUDE-SEAMS) ----
+  # A's ghost is controllable (a crewed pod and engines): its aligned axis comes from its
+  # engines or its command part, never the root-part or uncontrolled fallback.
+  "(?s)MISSIONMARK label=ga1-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?\\[GhostAttitude\\] Aligned attitude axis: rec=\\1 source=(?:engines|command) nose=\\([^)\\r\\n]*\\) engines=[0-9]+ command=[0-9]+",
+  # A's end: the recorded physics stretch gives way to the continuation coast, eased, and
+  # the ease finishes with no frame step of 15 deg or more.
+  "(?s)MISSIONMARK label=ga1-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?MISSIONMARK label=ga1-near-start .*?\\[GhostAttitude\\] Attitude seam: rec=\\1 from=Recorded to=Aligned jumpDeg=[0-9]+\\.[0-9] ease=1\\.5s ut=[0-9]+\\.[0-9].*?\\[GhostAttitude\\] Attitude ease done: rec=\\1 maxStepDeg=(?:[0-9]|1[0-4])\\.[0-9]{2} frames=[1-9][0-9]*.*?MISSIONMARK label=ga1-near-done ",
+  # B's start: the watch moves from A's coasting ghost to B's, eased the same way.
+  "(?s)MISSIONMARK label=ga1-ids-a-([0-9a-f]{32})-b-([0-9a-f]{32})-end .*?MISSIONMARK label=ga1-near-start .*?\\[GhostAttitude\\] Attitude seam: watch handoff from=\\1 to=\\2 jumpDeg=[0-9]+\\.[0-9] ease=1\\.5s ut=[0-9]+\\.[0-9].*?\\[GhostAttitude\\] Attitude ease done: rec=\\2 maxStepDeg=(?:[0-9]|1[0-4])\\.[0-9]{2} frames=[1-9][0-9]*.*?MISSIONMARK label=ga1-near-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "enterwatchmode rejected",
+  "warptout refused",
+  "timejump ",
+  # The coast never gives up on B, and the watch never falls back.
+  "Continuation coast ReleaseTakeoverMissed",
+  "Continuation coast ReleaseTakeoverLost",
+  "Continuation coast ReleaseGhostLost",
+  "fallback to the end hold",
+  "watch transfer refused",
+  "Coasting ghost could not be placed on its orbit",
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "Watch hold expired for #",
+  # No watch exit between the coast start and its hand-over.
+  "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?Exiting watch mode for recording",
+  # A's end spawn is superseded, and B's end (1230) is never reached.
+  "[Vv]essel spawn for #[0-9]+ \\(Kerbal X\\)",
+  # The map vessel of A stays through the gap.
+  "(?s)MISSIONMARK label=ga1-ids-a-([0-9a-f]{32})-b-[0-9a-f]{32}-end .*?destroy: rec=\\1 [^\\r\\n]*reason=left-orbit-segments",
+  # Every ease is an ease: no single frame turns the ghost 15 deg or more.
+  "\\[GhostAttitude\\] Attitude ease done: rec=\\S+ maxStepDeg=(?:1[5-9]|[2-9][0-9]|[0-9]{3,})\\.",
+]
+
+[runtime]
+budgetSeconds = 1500
+# FW-22's host settings, kept so the save is the shape FW-22 proved (the pad debris stays).
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

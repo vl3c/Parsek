@@ -78,11 +78,19 @@ class FakeRuntime(run.Runtime):
                  career_funds=25000.0, career_science=0.0, career_rep=0.0,
                  analyzer_fail_calls=0, produced_parsed=True, inject_noop=False,
                  render_manifest_text=None, ghost_lifecycle_log_text=None,
-                 analyzer_red=False, launch_files=None):
+                 analyzer_red=False, launch_files=None, part_parity_source=None,
+                 produced_save_files=None):
         self.mode = mode
         # Files the "game" writes at launch, {instance-relative path: text}: the race
         # shared-folder cells use it to stand for the game writing into ${raceShared}.
         self.launch_files = dict(launch_files or {})
+        # Named saves (file name -> .sfs text) the fake KSP "writes" into the produced
+        # save folder at launch, the way a lane's `SaveGame name=` steps would; read
+        # by the careerCompare row.
+        self.produced_save_files = produced_save_files or {}
+        # The synthetic sweep directory the fake KSP copies into its label dir on a
+        # PartParitySweep `op=run` (_fake_ksp.PARTPARITY_SOURCE_ENV).
+        self.part_parity_source = part_parity_source
         # The GhostRenderTrace mesh-lifecycle lines the fake KSP "writes" into its
         # KSP.log, APPENDED at launch for the render-manifest reason below (after
         # staging, which is where a real run's lines land). Append, never write:
@@ -159,6 +167,12 @@ class FakeRuntime(run.Runtime):
     def ksp_running(self, instance_dir):
         return None  # no zombie in the fake environment
 
+    # The fake environment never reads the real disk: None passes the floor.
+    disk_free = None
+
+    def disk_free_bytes(self, path):
+        return self.disk_free
+
     def port_accepts(self, host, port):
         return port in self.busy_ports
 
@@ -190,6 +204,13 @@ class FakeRuntime(run.Runtime):
         if self.ghost_lifecycle_log_text is not None:
             with open(os.path.join(cwd, "KSP.log"), "a", encoding="utf-8") as fh:
                 fh.write(self.ghost_lifecycle_log_text)
+        for rel, text in self.produced_save_files.items():
+            with open(os.path.join(cwd, "saves", "fresh-career", rel), "w",
+                      encoding="utf-8") as fh:
+                fh.write(text)
+        if self.part_parity_source is not None:
+            env = dict(env)
+            env["FAKE_KSP_PARTPARITY_SRC"] = self.part_parity_source
         return subprocess.Popen(
             [exe, FAKE_KSP, "--root", cwd, "--mode", self.mode],
             env=env, cwd=cwd,
@@ -291,9 +312,10 @@ class FakeRuntime(run.Runtime):
             json.dump({"careerSave": block}, fh)
         return run.ToolResult(0, False)
 
-    def run_log_validate(self, log_path, killed, no_recording, timeout):
+    def run_log_validate(self, log_path, killed, no_recording, timeout, background_end=False):
         # Record the profile the harness selected so the test can assert on it.
-        self.last_log_validate = {"killed": killed, "no_recording": no_recording}
+        self.last_log_validate = {"killed": killed, "no_recording": no_recording,
+                                  "background_end": background_end}
         return run.ToolResult(0, False)
 
     def run_collect_logs(self, label, save_name, instance_dir, timeout, player_log=None):
@@ -942,6 +964,149 @@ class FakeKspSmokeTests(unittest.TestCase):
         self.assertEqual([], gl["mismatches"])
         self.assertEqual(0, gl["observed"][ghostlife.GHOST_LIFECYCLE_BLOCK]["spawned"])
 
+    # ---- careerCompare (row 7f) ------------------------------------------
+
+    CAREER_REF = "".join(line + chr(10) for line in (
+        "GAME", "{", "SCENARIO", "{", "name = Funding", "funds = 1000", "}",
+        "SCENARIO", "{", "name = ProgressTracking", "Progress", "{",
+        "Kerbin", "{", "reached = 10", "}", "}", "}", "}"))
+
+    def _run_career_compare(self, block, files):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-careercompare"
+        if block is not None:
+            spec["expectations"]["careerCompare"] = copy.deepcopy(block)
+        rt = FakeRuntime("pass", produced_save_files=files)
+        return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                               prior_boot_crashed=False, logger=self.logger)
+
+    def test_career_compare_no_block_is_skipped(self):
+        result = self._run_career_compare(None, {})
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        cc = result["verifiers"]["careerCompare"]
+        self.assertEqual(("SKIPPED", "no-block-declared"), (cc["status"], cc["reason"]))
+
+    def test_career_compare_armed_clean_pair_passes(self):
+        block = {"gating": True, "pairs": [{"reference": "ref", "candidate": "cand"}],
+                 "minCompared": {"milestones": 1}}
+        result = self._run_career_compare(
+            block, {"ref.sfs": self.CAREER_REF, "cand.sfs": self.CAREER_REF})
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        cc = result["verifiers"]["careerCompare"]
+        self.assertEqual("PASS", cc["status"])
+        self.assertEqual(1, cc["comparedMin"]["milestones"])
+        self.assertEqual("COMPARED", cc["pairs"][0]["status"])
+
+    def test_career_compare_armed_lost_body_node_reds(self):
+        block = {"gating": True, "pairs": [{"reference": "ref", "candidate": "cand"}]}
+        cand = self.CAREER_REF.replace("Kerbin", "Mun")
+        result = self._run_career_compare(
+            block, {"ref.sfs": self.CAREER_REF, "cand.sfs": cand})
+        self.assertEqual(hlib.VERDICT_PARSEK_FAIL, result["verdict"])
+        self.assertEqual("career-compare", result["subkind"])
+        cc = result["verifiers"]["careerCompare"]
+        self.assertTrue(any("milestones Kerbin: ref=present cand=missing" in m
+                            for m in cc["mismatches"]), cc["mismatches"])
+
+    def test_career_compare_missing_file_reds_armed_and_reports_unarmed(self):
+        block = {"gating": True, "pairs": [{"reference": "ref", "candidate": "cand"}]}
+        result = self._run_career_compare(block, {"ref.sfs": self.CAREER_REF})
+        self.assertEqual("career-compare", result["subkind"])
+        self.assertTrue(any("missing save file cand.sfs" in m
+                            for m in result["verifiers"]["careerCompare"]["mismatches"]))
+        block["gating"] = False
+        result = self._run_career_compare(block, {"ref.sfs": self.CAREER_REF})
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        self.assertEqual("REPORT", result["verifiers"]["careerCompare"]["status"])
+
+    # ---- soak (row 7g) -----------------------------------------------------
+
+    def _run_soak(self, block, probes=10, growth=0):
+        from unittest import mock
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-soak"
+        steps = spec["driver"]["steps"]
+        for n in range(1, probes + 1):
+            steps.insert(len(steps) - 1, {"cmd": "MemoryProbe",
+                                          "args": {"label": "soak-c%d" % n}, "expect": "OK"})
+        if block is not None:
+            spec["expectations"]["soak"] = copy.deepcopy(block)
+        with mock.patch.dict(os.environ, {"PARSEK_FAKE_MEMPROBE_GROWTH": str(growth)}):
+            rt = FakeRuntime("pass")
+            return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                   prior_boot_crashed=False, logger=self.logger)
+
+    # ---- FrameProbe (the map icons cost check) ------------------------------
+
+    def test_frame_probe_lines_meet_label_and_frames_contracts(self):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-frameprobe"
+        steps = spec["driver"]["steps"]
+        for label in ("all-on", "all-off"):
+            steps.insert(len(steps) - 1, {"cmd": "FrameProbe",
+                                          "args": {"label": label, "frames": "600"},
+                                          "expect": "OK"})
+        spec["expectations"]["logContracts"]["required"] += [
+            "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-on frames=600 ",
+            "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] frameprobe label=all-off frames=600 ",
+        ]
+        result = run.run_attempt(spec, self.instance, self.tmp, FakeRuntime("pass"), attempt=1,
+                                 prior_boot_crashed=False, logger=self.logger)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("reason"))
+
+    SOAK_BLOCK = {"gating": True, "probes": "soak-c", "warmup": 2, "minProbes": 8,
+                  "counts": ["recordings", "vessels"],
+                  "growth": {"gcBytes": 8000000, "saveBytesNet": 65536}}
+
+    def test_soak_no_block_is_skipped(self):
+        result = self._run_soak(None, probes=1)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        sk = result["verifiers"]["soak"]
+        self.assertEqual(("SKIPPED", "no-block-declared"), (sk["status"], sk["reason"]))
+
+    def test_soak_armed_flat_series_passes(self):
+        result = self._run_soak(self.SOAK_BLOCK)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("reason"))
+        sk = result["verifiers"]["soak"]
+        self.assertEqual("PASS", sk["status"], sk["problems"])
+        self.assertEqual(list(range(1, 11)), [p["cycle"] for p in sk["probes"]])
+        self.assertEqual(list(range(3, 11)), sk["judged"])
+        self.assertEqual(0.0, sk["metrics"]["gcBytes"]["slope"])
+
+    def test_soak_armed_memory_leak_reds_soak_growth(self):
+        result = self._run_soak(self.SOAK_BLOCK, growth=20000000)
+        self.assertEqual(hlib.VERDICT_PARSEK_FAIL, result["verdict"])
+        self.assertEqual("soak-growth", result["subkind"])
+        sk = result["verifiers"]["soak"]
+        self.assertTrue(any(p.startswith("growth gcBytes:") for p in sk["problems"]),
+                        sk["problems"])
+
+    def test_soak_unarmed_leak_reports_and_passes(self):
+        block = dict(self.SOAK_BLOCK, gating=False)
+        result = self._run_soak(block, growth=20000000)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"])
+        self.assertEqual("REPORT", result["verifiers"]["soak"]["status"])
+
+    # catches: FW-16 (2026-11-28_2038), `recordingEndsInBackground` not reaching the
+    # validator (REC-003 reds a correct background end), or a spec without it losing REC-003.
+    def test_a_background_recording_end_suppresses_only_the_stop_rule(self):
+        for declared in (True, False):
+            with self.subTest(declared=declared):
+                spec = _make_spec(self.template, 30, 600)
+                spec["driver"]["steps"].insert(
+                    2, {"cmd": "StartRecording", "expect": "OK"})
+                if declared:
+                    spec["expectations"][hlib.RECORDING_ENDS_IN_BACKGROUND_KEY] = True
+                rt = FakeRuntime("pass")
+                result = run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                         prior_boot_crashed=False, logger=self.logger)
+                lv = result["verifiers"]["logValidate"]
+                self.assertEqual("PASS", lv["status"], result.get("subkind"))
+                self.assertFalse(rt.last_log_validate["no_recording"])
+                self.assertEqual(declared, rt.last_log_validate["background_end"])
+                self.assertEqual(declared, lv["recStopSuppressed"])
+                self.assertFalse(lv["recRulesSuppressed"])
+
     def test_hang_is_killed_within_budget(self):
         """KILLED: the stub wedges on RunTests; the run-budget watchdog must kill
         the process tree within budget and classify KILLED with the killed-run
@@ -1514,6 +1679,21 @@ class InjectPostconditionTests(unittest.TestCase):
         rp_dir = os.path.join(save, "Parsek", "RewindPoints")
         os.makedirs(rp_dir, exist_ok=True)
         open(os.path.join(rp_dir, "rp_b9_root.sfs"), "w").close()
+        self.assertEqual([], run._inject_postcondition_missing(save, "rewind-b9"))
+
+    def test_postcondition_accepts_a_compressed_point_quicksave(self):
+        # design-recorder-format-step.md 8.6.3: a point quicksave is stored plain
+        # (<rpId>.sfs) or compressed (<rpId>.sfs.gz); either satisfies the preset.
+        save = os.path.join(self.tmp, "postcond-compressed")
+        rec = os.path.join(save, "Parsek", "Recordings")
+        os.makedirs(rec, exist_ok=True)
+        open(os.path.join(rec, "a.prec"), "w").close()
+        rp_dir = os.path.join(save, "Parsek", "RewindPoints")
+        os.makedirs(rp_dir, exist_ok=True)
+        open(os.path.join(rp_dir, "rp_b9_root.sfs.gz.tmp"), "w").close()
+        self.assertEqual(["Parsek/RewindPoints/rp_b9_root.sfs"],
+                         run._inject_postcondition_missing(save, "rewind-b9"))
+        open(os.path.join(rp_dir, "rp_b9_root.sfs.gz"), "w").close()
         self.assertEqual([], run._inject_postcondition_missing(save, "rewind-b9"))
 
     def test_metadata_only_preset_is_proven_by_its_tree_id_not_by_sidecars(self):
@@ -2575,6 +2755,9 @@ class _MiniMissionRuntime(run.Runtime):
     the mission-step budget expires; ``write_result`` controls whether a real
     MISSION-OK result is present at expiry (NIT 7). now() advances a virtual clock
     so the budget elapses in a fixed number of polls without real waiting."""
+
+    def disk_free_bytes(self, path):
+        return None  # never read the real disk in a test
 
     def __init__(self, write_result_verdict=None):
         self._t = 0.0
@@ -3881,7 +4064,7 @@ class SettingsSidecarResetSmokeTests(unittest.TestCase):
         self.assertIn("settings-sidecar baseline written phase=teardown", body)
 
     def test_baseline_leaves_the_other_tracked_settings_unset(self):
-        """Only the three tracers (OFF) and the readable-mirror flag (ON) are
+        """Only the four tracer flags (OFF) and the readable-mirror flag (ON) are
         pinned. Writing any other sidecar-tracked setting would override the
         fixture's own GameParameters for every save on the instance - the same bug
         in a different key."""
@@ -4716,6 +4899,9 @@ class _LockRuntime(run.Runtime):
     """Clock + liveness under test control. Nothing else is stubbed: the lockfile
     I/O under test is the REAL os.open/os.remove path."""
 
+    def disk_free_bytes(self, path):
+        return None  # never read the real disk in a test
+
     def __init__(self, now=1000.0, alive=True):
         self._now = now
         self._alive = alive
@@ -5043,9 +5229,13 @@ class MachineLockSharedProtocolTests(unittest.TestCase):
     holder's lock; sharing the module is the structural fix."""
 
     def test_both_shells_call_the_shared_acquire(self):
+        # Both go through leaseio.acquire_machine (the shared machinelock.acquire,
+        # then the copy-lease check), never a protocol of their own.
+        import leaseio
         import provision
-        self.assertIn("acquire", _calls(run.acquire_run_lock))
-        self.assertIn("acquire", _calls(provision.phase_preflight))
+        self.assertIn("acquire_machine", _calls(run.acquire_run_lock))
+        self.assertIn("acquire_machine", _calls(provision.phase_preflight))
+        self.assertIn("acquire", _calls(leaseio.acquire_machine))
 
     def test_neither_shell_reimplements_an_unguarded_replace_of_the_lock(self):
         import provision
@@ -5488,6 +5678,77 @@ class RenderManifestFilenamePinTests(unittest.TestCase):
         source = self._read("scripts", "collect-logs.py")
         self.assertIn('"%s"' % run.RENDER_MANIFEST_FILENAME, source,
                       "collect-logs.py no longer names the manifest run.py reads")
+
+
+class TrackingStationIntroStageTests(unittest.TestCase):
+    """The shell half of `[fixture] trackingStationIntroDone`: `stage_fixture` must set
+    `tsComplete = True` in the STAGED COPY only, log it, and leave a spec that does
+    not declare the key byte-identical."""
+
+    SAVE = "\n".join([
+        "GAME",
+        "{",
+        "\tSCENARIO",
+        "\t{",
+        "\t\tname = ScenarioNewGameIntro",
+        "\t\tkscComplete = True",
+        "\t\teditorComplete = True",
+        "\t\ttsComplete = False",
+        "\t}",
+        "}",
+        "",
+    ])
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="parsek-harness-tsintro-")
+        self.instance = os.path.join(self.tmp, "instance")
+        os.makedirs(self.instance, exist_ok=True)
+        _write_manifest(self.instance, "stock-minimal")
+        self.template = os.path.join(self.tmp, "tsintro-template")
+        os.makedirs(self.template, exist_ok=True)
+        self.template_sfs = os.path.join(self.template, "persistent.sfs")
+        with open(self.template_sfs, "wb") as fh:
+            fh.write(self.SAVE.encode("utf-8"))
+        self._orig_results = run.RESULTS_DIR
+        run.RESULTS_DIR = os.path.join(self.tmp, "results")
+        self.logger = run.HarnessLogger(
+            os.path.join(run.RESULTS_DIR, "tsintro_harness.log"))
+
+    def tearDown(self):
+        run.RESULTS_DIR = self._orig_results
+        self.logger.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _stage(self, declared):
+        spec = _make_spec(self.template, 30, 600)
+        if declared:
+            spec["fixture"]["trackingStationIntroDone"] = True
+        ok, name, subkind = run.stage_fixture(spec, self.instance, FakeRuntime("pass"),
+                                              self.logger)
+        with open(os.path.join(self.instance, "saves", name, "persistent.sfs"),
+                  "rb") as fh:
+            staged = fh.read().decode("utf-8")
+        with open(self.logger.log_path, "r", encoding="utf-8") as fh:
+            log = fh.read()
+        return ok, subkind, staged, log
+
+    def test_the_declared_key_reaches_the_staged_save_only(self):
+        before = open(self.template_sfs, "rb").read()
+        ok, subkind, staged, log = self._stage(True)
+        self.assertTrue(ok)
+        self.assertEqual("", subkind)
+        # Both other intros are done in this save, so the node goes (stock's own
+        # end state once all three are complete).
+        self.assertEqual("GAME\n{\n}\n", staged)
+        self.assertIn("trackingStationIntroDone patched tsComplete False->True; "
+                      "ScenarioNewGameIntro removed", log)
+        self.assertEqual(before, open(self.template_sfs, "rb").read())
+
+    def test_undeclared_stages_byte_identical(self):
+        ok, _subkind, staged, log = self._stage(False)
+        self.assertTrue(ok)
+        self.assertEqual(self.SAVE, staged)
+        self.assertNotIn("trackingStationIntroDone", log)
 
 
 class LiveStateStageTests(unittest.TestCase):
@@ -9437,3 +9698,495 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
         self.assertNotIn("raceParse", result["verifiers"])
         self.assertNotIn("raceSnapshot", result)
+
+
+class ReadSaveStructureRewindPointListingTests(unittest.TestCase):
+    """run.read_save_structure attaches the Parsek/RewindPoints listing beside a
+    Parsek save, so the rewind block's two file facets are measured."""
+
+    _SFS = ("GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n"
+            "\t\tREWIND_POINTS\n\t\t{\n\t\t\tPOINT\n\t\t\t{\n"
+            "\t\t\t\trewindPointId = rp_kept\n\t\t\t\tsessionProvisional = False\n"
+            "\t\t\t}\n\t\t}\n\t}\n}\n")
+
+    def _save_dir(self, rp_files):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+        with open(os.path.join(d, "persistent.sfs"), "w", encoding="utf-8") as fh:
+            fh.write(self._SFS)
+        if rp_files is not None:
+            rp_dir = os.path.join(d, "Parsek", "RewindPoints")
+            os.makedirs(rp_dir)
+            for name in rp_files:
+                with open(os.path.join(rp_dir, name), "w", encoding="utf-8") as fh:
+                    fh.write("x")
+        return d
+
+    def test_listing_is_attached_and_unlisted_files_counted(self):
+        snap = run.read_save_structure(self._save_dir(["rp_kept.sfs", "rp_reverted.sfs"]))
+        self.assertEqual(("rp_kept.sfs", "rp_reverted.sfs"), snap.rewind_point_files)
+        rewind = run.saveparse.observed_structure_facets(snap)["rewind"]
+        self.assertEqual(2, rewind["rewindPointFiles"])
+        self.assertEqual(1, rewind["unlistedRewindPointFiles"])
+
+    def test_a_missing_folder_is_a_measured_empty_listing(self):
+        snap = run.read_save_structure(self._save_dir(None))
+        self.assertEqual((), snap.rewind_point_files)
+        self.assertEqual(0, run.saveparse.observed_structure_facets(snap)["rewind"]["rewindPointFiles"])
+
+
+import _partparity_fixture as _ppfx  # noqa: E402
+import partparity as _pp  # noqa: E402
+
+
+class PartParityHarvestSmokeTests(unittest.TestCase):
+    """The part parity harvest leg and the partParity row over the REAL run loop
+    (fake runtime; design-part-ghost-parity.md 5.1, 6, 10). The fake KSP answers
+    `PartParitySweep op=reset` by clearing <root>/parsek-partparity/<label>/ and
+    `op=run` by copying a synthetic sweep into it; run.py must move the directory out
+    of the instance into results/<runId>_partparity/<label>/ while the lock is held,
+    judge it there (never through the pipelined private copy), write the verdicts file
+    beside it, archive only the manifest and the sidecars, and classify the three
+    instrument gates as INVALID."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="parsek-harness-pp-")
+        self.instance = os.path.join(self.tmp, "instance")
+        os.makedirs(self.instance, exist_ok=True)
+        _write_manifest(self.instance, "stock-minimal")
+        self.template = os.path.join(self.tmp, "eva2-lko-crewed")
+        os.makedirs(self.template, exist_ok=True)
+        with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
+            fh.write("GAME { }\n")
+        self.src = os.path.join(self.tmp, "sweep-src")
+        self._orig_results = run.RESULTS_DIR
+        run.RESULTS_DIR = os.path.join(self.tmp, "results")
+        self.logger = run.HarnessLogger(os.path.join(run.RESULTS_DIR, "pp_harness.log"))
+
+    def tearDown(self):
+        run.RESULTS_DIR = self._orig_results
+        self.logger.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _spec(self, label="pp1"):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-partparity"
+        spec["driver"]["steps"] = [
+            {"cmd": "LoadGame", "args": {"save": "${runSave}", "name": "persistent"},
+             "expect": "OK", "budget": 30},
+            {"cmd": "PartParitySweep", "args": {"label": label, "op": "reset"},
+             "expect": "OK", "budget": 60},
+            {"cmd": "PartParitySweep", "args": {"label": label, "op": "run", "skins": "all",
+                                                "controls": "true", "maxSeconds": "60"},
+             "expect": "OK", "budget": 60},
+            {"cmd": "FlushAndQuit", "expect": "OK"},
+        ]
+        spec["expectations"]["logContracts"]["required"] = []
+        spec["expectations"]["partParity"] = {"gating": False}
+        spec["retry"] = {"policy": "none"}
+        return spec
+
+    def _run(self, spec, defer=False, source=True, **kwargs):
+        rt = FakeRuntime("pass", part_parity_source=self.src if source else None, **kwargs)
+        out = run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                              prior_boot_crashed=False, logger=self.logger,
+                              defer_post_quit=defer)
+        if defer:
+            self.assertIsInstance(out, run._DeferredAttempt)
+            self.assertIsNotNone(out.post_quit_copy)
+            # The private copy never carries the sweep: it is already under results/.
+            for _root, dirs, files in os.walk(out.post_quit_copy.root):
+                self.assertNotIn(hlib.PARTPARITY_INSTANCE_ROOT, dirs)
+                self.assertFalse(any(f.endswith(_pp.SIDECAR_SUFFIX) for f in files))
+            out = out.finish(self.logger)
+        return out
+
+    def _pp_dir(self, result, label="pp1"):
+        return os.path.join(run.RESULTS_DIR, hlib.partparity_results_dir_name(result["runId"]),
+                            label)
+
+    def _log(self):
+        with open(self.logger.log_path, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_the_sweep_is_moved_judged_in_place_and_reported(self):
+        _ppfx.build_sweep(self.src, parts=3)
+        result = self._run(self._spec())
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("subkind"))
+        label_dir = self._pp_dir(result)
+        self.assertTrue(os.path.isfile(os.path.join(label_dir, _pp.MANIFEST_FILE)))
+        # MOVED, not copied: the instance no longer holds the label dir.
+        self.assertFalse(os.path.isdir(os.path.join(
+            self.instance, hlib.PARTPARITY_INSTANCE_ROOT, "pp1")))
+        row = result["verifiers"]["partParity"]
+        self.assertEqual(_pp.STATUS_REPORT, row["status"])
+        self.assertEqual("moved", row["harvest"]["labels"][0]["result"])
+        self.assertGreater(row["harvest"]["labels"][0]["files"], 20)
+        self.assertEqual(3, row["sweeps"][0]["counts"]["cases"])
+        self.assertEqual(9, row["sweeps"][0]["recomputed"])  # 8 controls + 1 sampled part
+        with open(os.path.join(label_dir, _pp.VERDICTS_FILE), encoding="utf-8") as fh:
+            doc = json.load(fh)
+        self.assertEqual(_pp.VERDICTS_SCHEMA, doc["schema"])
+        self.assertEqual(result["runId"], doc["runId"])
+        log = self._log()
+        self.assertIn("[PartParity] harvest run=%s label=pp1 result=moved" % result["runId"], log)
+        self.assertIn("verify partParity status=REPORT gating=False subkind=- label=pp1", log)
+
+    def test_the_pipelined_path_judges_the_same_dir_with_the_same_verdict(self):
+        _ppfx.build_sweep(self.src, parts=3)
+        result = self._run(self._spec(), defer=True)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("subkind"))
+        self.assertEqual(_pp.STATUS_REPORT, result["verifiers"]["partParity"]["status"])
+        self.assertTrue(os.path.isfile(os.path.join(self._pp_dir(result), _pp.VERDICTS_FILE)))
+
+    def test_a_bad_control_is_invalid_parity_controls(self):
+        _ppfx.build_sweep(self.src, control_outcome="bad")
+        result = self._run(self._spec())
+        self.assertEqual((hlib.VERDICT_INVALID, "parity-controls"),
+                         (result["verdict"], result["subkind"]))
+        self.assertIn("partParity label=pp1 controls: ctl-ghost-flip:bad", self._log())
+
+    def test_a_sweep_that_never_wrote_is_invalid_parity_incomplete(self):
+        # op=reset made the label dir, op=run wrote nothing into it: no manifest.
+        result = self._run(self._spec(), source=False)
+        self.assertEqual((hlib.VERDICT_INVALID, "parity-incomplete"),
+                         (result["verdict"], result["subkind"]))
+        self.assertEqual("moved", result["verifiers"]["partParity"]["harvest"]["labels"][0]["result"])
+
+    def test_a_label_the_instance_never_held_is_recorded_absent(self):
+        record = run._harvest_part_parity(self._spec(label="ghost"), "RID", self.instance,
+                                          self.logger)
+        self.assertEqual([{"label": "ghost", "result": "absent", "files": 0, "bytes": 0}],
+                         record["labels"])
+        self.assertIsNone(run._harvest_part_parity(_make_spec(self.template, 30, 600), "RID",
+                                                   self.instance, self.logger))
+
+    def test_a_tampered_sidecar_is_invalid_parity_instrument(self):
+        _ppfx.build_sweep(self.src)
+        path = os.path.join(self.src, "ctl-ghost-flip" + _pp.SIDECAR_SUFFIX)
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        doc["views"][1]["realPx"] += 3
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh)
+        result = self._run(self._spec())
+        self.assertEqual((hlib.VERDICT_INVALID, "parity-instrument"),
+                         (result["verdict"], result["subkind"]))
+
+    def test_an_armed_lane_reds_parsek_fail_part_parity(self):
+        _ppfx.build_sweep(self.src, parts=2, part_ghost_shift=3)
+        spec = self._spec()
+        self.assertEqual(hlib.VERDICT_PASS, self._run(spec)["verdict"], "report-only")
+        spec["expectations"]["partParity"]["gating"] = True
+        result = self._run(spec)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, "part-parity"),
+                         (result["verdict"], result["subkind"]))
+
+    def test_a_cross_volume_rename_falls_back_to_copy_and_delete(self):
+        _ppfx.build_sweep(self.src, parts=1)
+        orig = os.rename
+
+        def rename(a, b):
+            if hlib.PARTPARITY_INSTANCE_ROOT in str(a):
+                raise OSError(18, "Invalid cross-device link")
+            return orig(a, b)
+        with mock.patch.object(run.os, "rename", rename):
+            result = self._run(self._spec())
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("subkind"))
+        self.assertEqual("copied",
+                         result["verifiers"]["partParity"]["harvest"]["labels"][0]["result"])
+        self.assertFalse(os.path.isdir(os.path.join(
+            self.instance, hlib.PARTPARITY_INSTANCE_ROOT, "pp1")))
+
+    def test_any_other_rename_failure_is_recorded_and_reds_incomplete(self):
+        _ppfx.build_sweep(self.src, parts=1)
+        orig = os.rename
+
+        def rename(a, b):
+            if hlib.PARTPARITY_INSTANCE_ROOT in str(a):
+                raise PermissionError(13, "locked")
+            return orig(a, b)
+        with mock.patch.object(run.os, "rename", rename):
+            result = self._run(self._spec())
+        harvest = result["verifiers"]["partParity"]["harvest"]["labels"][0]
+        self.assertEqual("failed", harvest["result"])
+        self.assertIn("PermissionError", harvest["reason"])
+        self.assertEqual((hlib.VERDICT_INVALID, "parity-incomplete"),
+                         (result["verdict"], result["subkind"]))
+
+    def test_the_archive_takes_the_manifest_and_sidecars_only(self):
+        _ppfx.build_sweep(self.src, parts=2)
+        result = self._run(self._spec())
+        archive = os.path.join(self.tmp, "archive")
+        final = run.archive_run_results(result["runId"], run.RESULTS_DIR, archive,
+                                        self.logger.log_path, self.logger,
+                                        instance_dir=self.instance)
+        self.assertIsNotNone(final)
+        names = sorted(os.listdir(os.path.join(final, "partparity", "pp1")))
+        self.assertEqual(2 + len(_pp.CONTROL_IDS) + 1, len(names))  # sidecars + manifest
+        self.assertIn(_pp.MANIFEST_FILE, names)
+        self.assertTrue(all(n == _pp.MANIFEST_FILE or n.endswith(_pp.SIDECAR_SUFFIX)
+                            for n in names), names)
+        # The archive's own manifest.json is still the run's, and lists the sweep files.
+        with open(os.path.join(final, "manifest.json"), encoding="utf-8") as fh:
+            arch = json.load(fh)
+        self.assertEqual(result["runId"], arch["runId"])
+        self.assertIn("partparity/pp1/manifest.json", [f["name"] for f in arch["files"]])
+
+    def test_retention_prunes_the_oldest_partparity_dirs_and_spares_shots(self):
+        os.makedirs(run.RESULTS_DIR, exist_ok=True)
+        for i in range(hlib.PARTPARITY_KEEP_DIRS + 2):
+            d = os.path.join(run.RESULTS_DIR, "2026-01-0%d_0000_X_partparity" % (i + 1))
+            os.makedirs(os.path.join(d, "pp1"))
+            os.utime(d, (1000 + i, 1000 + i))
+        os.makedirs(os.path.join(run.RESULTS_DIR, "2026-01-01_0000_X_shots"))
+        run._prune_partparity_dirs("2026-01-01_0000_X_partparity", self.logger)
+        left = sorted(n for n in os.listdir(run.RESULTS_DIR) if n.endswith("_partparity"))
+        self.assertEqual(hlib.PARTPARITY_KEEP_DIRS + 1, len(left))
+        self.assertIn("2026-01-01_0000_X_partparity", left)      # protected
+        self.assertNotIn("2026-01-02_0000_X_partparity", left)   # oldest unprotected
+        self.assertTrue(os.path.isdir(os.path.join(run.RESULTS_DIR, "2026-01-01_0000_X_shots")))
+
+    def test_a_lane_with_no_sweep_has_no_row_and_no_dir(self):
+        result = self._run(_make_spec(self.template, 30, 600), source=False)
+        self.assertNotIn("partParity", result["verifiers"])
+        self.assertFalse(any(n.endswith("_partparity") for n in os.listdir(run.RESULTS_DIR)))
+
+    def test_the_dry_run_names_the_harvest_and_the_row(self):
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", buf):
+            run.print_dry_run_plan([self._spec()], lambda _p: "C:/instance", self.logger)
+        out = buf.getvalue()
+        self.assertIn("[HARVEST] move parsek-partparity/pp1 -> results/<runId>_partparity/", out)
+        self.assertIn("partParity(labels: pp1; INVALID(parity-controls|parity-instrument|"
+                      "parity-incomplete|parity-host-damaged|parity-state-press)", out)
+        self.assertIn("parts report-only", out)
+        spec = self._spec()
+        spec["expectations"]["partParity"]["gating"] = True
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", buf):
+            run.print_dry_run_plan([spec], lambda _p: "C:/instance", self.logger)
+        self.assertIn("parts armed -> PARSEK-FAIL(part-parity)", buf.getvalue())
+
+
+class _BootSwitchRuntime(FakeRuntime):
+    """A fake runtime whose LATER boots run another fake mode (``later_mode``): a second
+    boot that crashes, or any per-boot difference a leg needs."""
+
+    def __init__(self, mode, later_mode=None, **kwargs):
+        super().__init__(mode, **kwargs)
+        self.later_mode = later_mode
+        self.boot_modes = []
+
+    def launch(self, exe, args, env, cwd):
+        if self.launch_count >= 1 and self.later_mode is not None:
+            self.mode = self.later_mode
+        self.boot_modes.append(self.mode)
+        return super().launch(exe, args, env, cwd)
+
+
+class TwoBootSmokeTests(unittest.TestCase):
+    """Two-boot lanes (`relaunchAfter`, design-autotest-harness-core.md "Two-boot lanes",
+    lane MRW-4) and the staging clear of the rewatch return points, over the REAL run
+    loop: the fake game answers the Rewatch verb, quits on `op=abandon` with its return
+    point marker left, and at its next boot recovers any marker another process left,
+    which makes the relaunch and the staging clear observable without a game."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="parsek-harness-twoboot-")
+        self.instance = os.path.join(self.tmp, "instance")
+        os.makedirs(self.instance, exist_ok=True)
+        _write_manifest(self.instance, "stock-minimal")
+        self.template = os.path.join(self.tmp, "fresh-career")
+        os.makedirs(self.template, exist_ok=True)
+        with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
+            fh.write("GAME { }\n")
+        self._orig_results = run.RESULTS_DIR
+        run.RESULTS_DIR = os.path.join(self.tmp, "results")
+        self.logger = run.HarnessLogger(os.path.join(run.RESULTS_DIR, "twoboot_harness.log"))
+        self.rewatch_root = os.path.join(self.instance, *hlib.REWATCH_RETURN_POINT_SEGMENTS)
+
+    def tearDown(self):
+        run.RESULTS_DIR = self._orig_results
+        self.logger.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    LOAD = {"cmd": "LoadGame", "args": {"save": "${runSave}", "name": "persistent",
+                                        "scene": "spacecenter"}, "expect": "OK", "budget": 30}
+    START = {"cmd": "Rewatch", "args": {"op": "start", "tree": "latest"}, "expect": "OK"}
+
+    def _spec(self, steps, required=(), forbidden=()):
+        spec = _make_spec(self.template, 30, 600)
+        spec["id"] = "SMOKE-twoboot"
+        spec["driver"]["steps"] = steps
+        spec["expectations"]["logContracts"]["required"] = list(required)
+        spec["expectations"]["logContracts"]["forbidden"] = (
+            ["\\[Parsek\\]\\[ERROR\\]"] + list(forbidden))
+        # Validated as a committed spec would be (the smoke template is an absolute temp
+        # path, which only a committed spec may not use).
+        vspec = copy.deepcopy(spec)
+        vspec["fixture"]["saveTemplate"] = "fixtures/saves/fresh-career"
+        res = hlib.validate_spec(vspec, run.load_registry())
+        self.assertTrue(res.ok, res.errors)
+        return spec
+
+    def _two_boot_spec(self, mode="exit"):
+        last = ({"cmd": "Rewatch", "args": {"op": "abandon"}, "expect": "OK"}
+                if mode == "exit" else
+                {"cmd": "Rewatch", "args": {"op": "status"}, "expect": "OK"})
+        last = dict(last, relaunchAfter=mode)
+        return self._spec(
+            [self.LOAD, self.START, last, self.LOAD, {"cmd": "FlushAndQuit", "expect": "OK"}],
+            required=[
+                "\\[Rewatch\\] Adopted drone=4242 member=rec_fake0",
+                "\\[Rewatch\\] Recovered unfinished rewatch folder=fresh-career restored=1 "
+                "deleted=0 unchanged=3 verified=True",
+                "\\[Rewatch\\] Recovery message shown folder=fresh-career posted=True",
+                "(?s)Adopted drone=.*?\\[harness\\] ---- relaunch: boot 2 .*?"
+                "Recovered unfinished rewatch",
+            ],
+            forbidden=["\\[Rewatch\\] Leave reason="])
+
+    def _run(self, spec, rt):
+        return run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                               prior_boot_crashed=False, logger=self.logger)
+
+    def _harness_log(self):
+        with open(self.logger.log_path, "r", encoding="utf-8") as fh:
+            return fh.read()
+
+    def _assert_two_boot_pass(self, result, rt, mode):
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"],
+                         "expected PASS, got %s (%s)" % (result["verdict"],
+                                                         result.get("subkind")))
+        self.assertEqual(2, rt.launch_count)
+        self.assertTrue(all(s["met"] for s in result["driver"]["steps"]))
+        self.assertEqual(5, len(result["driver"]["steps"]))
+        self.assertEqual(2, result["kspExit"]["boots"])
+        row = result["kspExit"]["relaunches"][0]
+        self.assertEqual(hlib.step_id_for_index(2), row["afterStep"])
+        self.assertEqual(mode, row["mode"])
+        self.assertEqual(2, row["boot"])
+        self.assertIn("KSP.boot1.log", row["setAside"])
+        # The stitch put boot 1 back in front of boot 2 and removed the set-aside file.
+        self.assertFalse(os.path.exists(os.path.join(self.instance, "KSP.boot1.log")))
+        with open(os.path.join(self.instance, "KSP.log"), "r", encoding="utf-8") as fh:
+            log = fh.read()
+        marker = hlib.RELAUNCH_STITCH_MARKER % 2
+        self.assertLess(log.index("Adopted drone="), log.index(marker))
+        self.assertLess(log.index(marker), log.index("Recovered unfinished rewatch"))
+        self.assertEqual(2, log.count("SessionStart runUtc="))
+        # Boot 2 replayed the journal: no id was answered twice.
+        with open(os.path.join(self.instance, "parsek-test-responses.txt"), "r",
+                  encoding="utf-8") as fh:
+            ids = [l.split()[0] for l in fh if l.strip()]
+        self.assertEqual(len(ids), len(set(ids)), ids)
+        # No re-staging between the boots: one stage line in the attempt.
+        self.assertEqual(1, self._harness_log().count("[Stage] stage save="))
+        # Boot 2's recovery consumed the marker boot 1 left.
+        self.assertFalse(os.path.isdir(os.path.join(self.rewatch_root, "fresh-career")))
+
+    def test_an_exit_relaunch_waits_for_the_quit_and_reads_one_log(self):
+        rt = FakeRuntime("pass")
+        result = self._run(self._two_boot_spec("exit"), rt)
+        self._assert_two_boot_pass(result, rt, "exit")
+        self.assertEqual(0, result["kspExit"]["relaunches"][0]["exitCode"])
+
+    def test_the_old_file_is_planted_once_between_the_boots(self):
+        spec = self._two_boot_spec("exit")
+        spec["driver"]["steps"][2]["relaunchOldFile"] = "notes/mrw4-old.txt"
+        rt = FakeRuntime("pass")
+        result = self._run(spec, rt)
+        self._assert_two_boot_pass(result, rt, "exit")
+        path = os.path.join(self.instance, "saves", "fresh-career", "notes", "mrw4-old.txt")
+        self.assertTrue(os.path.isfile(path))
+        self.assertGreater(time.time() - os.path.getmtime(path),
+                           hlib.RELAUNCH_OLD_FILE_AGE_SECONDS - 60)
+        self.assertEqual(1, self._harness_log().count("planted an old file between the boots"))
+
+    def test_an_existing_file_is_never_overwritten(self):
+        save = os.path.join(self.tmp, "a-save")
+        os.makedirs(save)
+        path = os.path.join(save, "mine.txt")
+        with open(path, "w") as fh:
+            fh.write("mine")
+        self.assertFalse(run.plant_old_file(save, "mine.txt", self.logger))
+        with open(path) as fh:
+            self.assertEqual("mine", fh.read())
+        self.assertFalse(run.plant_old_file(os.path.join(self.tmp, "none"), "x", self.logger))
+        self.assertFalse(os.path.exists(os.path.join(self.tmp, "none")))
+
+    def test_a_kill_relaunch_crashes_the_first_boot_and_recovers_in_the_second(self):
+        rt = FakeRuntime("pass")
+        result = self._run(self._two_boot_spec("kill"), rt)
+        self._assert_two_boot_pass(result, rt, "kill")
+        self.assertIn("killing KSP (pid=", self._harness_log())
+
+    def test_without_the_relaunch_the_lane_reads_as_a_crash(self):
+        # Negative control: the same steps with no relaunchAfter. Boot 1 quits after the
+        # abandon and the next LoadGame finds no game: the batch crash it really is.
+        spec = self._two_boot_spec("exit")
+        del spec["driver"]["steps"][2]["relaunchAfter"]
+        rt = FakeRuntime("pass")
+        result = self._run(spec, rt)
+        self.assertNotEqual(hlib.VERDICT_PASS, result["verdict"])
+        self.assertEqual(1, rt.launch_count)
+        self.assertNotIn("boots", result["kspExit"])
+
+    def test_an_abandon_that_never_quits_is_killed_at_the_exit_window(self):
+        rt = FakeRuntime("rewatch-abandon-hang")
+        with mock.patch.object(hlib, "RELAUNCH_EXIT_WAIT_SECONDS", 1.0):
+            result = self._run(self._two_boot_spec("exit"), rt)
+        self.assertEqual(hlib.VERDICT_KILLED, result["verdict"], result.get("subkind"))
+        self.assertEqual(1, rt.launch_count)
+        self.assertIn("scope=%s" % hlib.RELAUNCH_KILL_SCOPE, self._harness_log())
+
+    def test_a_second_boot_that_dies_before_answering_is_a_boot_crash(self):
+        rt = _BootSwitchRuntime("pass", later_mode="bootcrash")
+        result = self._run(self._two_boot_spec("exit"), rt)
+        self.assertEqual(["pass", "bootcrash"], rt.boot_modes)
+        self.assertEqual(hlib.VERDICT_INVALID, result["verdict"])
+        self.assertEqual("boot-crash", result["subkind"])
+        # The crashed attempt still stitched its two boots.
+        with open(os.path.join(self.instance, "KSP.log"), "r", encoding="utf-8") as fh:
+            self.assertIn(hlib.RELAUNCH_STITCH_MARKER % 2, fh.read())
+
+    def test_staging_clears_a_return_point_and_boot_logs_another_lane_left(self):
+        # A lane killed mid-rewatch left its marker (from another process) and a set-aside
+        # boot log. Staging the next lane removes both, so this lane's boot recovers
+        # nothing (the fake recovers any foreign marker at boot: the forbidden line).
+        mdir = os.path.join(self.rewatch_root, "fresh-career")
+        os.makedirs(os.path.join(mdir, "copy"), exist_ok=True)
+        with open(os.path.join(mdir, "rewatch-marker.cfg"), "w") as fh:
+            fh.write("phase = Ready\nsession = another\n")
+        with open(os.path.join(self.instance, "KSP.boot1.log"), "w") as fh:
+            fh.write("another lane's boot\n")
+        spec = self._spec([self.LOAD, {"cmd": "FlushAndQuit", "expect": "OK"}],
+                          forbidden=["Recovered unfinished rewatch"])
+        result = self._run(spec, FakeRuntime("pass"))
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("subkind"))
+        self.assertEqual([], os.listdir(self.rewatch_root))
+        self.assertFalse(os.path.exists(os.path.join(self.instance, "KSP.boot1.log")))
+        self.assertIn("rewatch return points cleared: 1 entry", self._harness_log())
+        self.assertIn("removed 1 set-aside boot log(s)", self._harness_log())
+        self.assertNotIn("boots", result["kspExit"])
+
+    def test_set_aside_and_stitch_on_disk(self):
+        with open(os.path.join(self.instance, "KSP.log"), "w", newline="") as fh:
+            fh.write("boot one\r\n")
+        with open(os.path.join(self.instance, "Player.log"), "w", newline="") as fh:
+            fh.write("unity one\n")
+        moved = run.set_aside_boot_logs(self.instance, 1, self.logger)
+        self.assertEqual(["KSP.boot1.log", "Player.boot1.log"], moved)
+        with open(os.path.join(self.instance, "KSP.log"), "w", newline="") as fh:
+            fh.write("boot two\r\n")
+        # Player.log of boot 2 never written: the stitch still keeps boot 1's.
+        run.stitch_boot_logs(self.instance, 2, self.logger)
+        with open(os.path.join(self.instance, "KSP.log"), "r", newline="") as fh:
+            self.assertEqual("boot one\r\n" + hlib.RELAUNCH_STITCH_MARKER % 2
+                             + "\nboot two\r\n", fh.read())
+        with open(os.path.join(self.instance, "Player.log"), "r", newline="") as fh:
+            self.assertEqual("unity one\n" + hlib.RELAUNCH_STITCH_MARKER % 2 + "\n",
+                             fh.read())
+        self.assertEqual([], [n for n in os.listdir(self.instance)
+                              if hlib.is_relaunch_set_aside_name(n)])

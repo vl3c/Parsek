@@ -131,20 +131,26 @@ namespace Parsek.Tests.Rendering
             Assert.Equal((byte)1, spline.FrameTag);
         }
 
+        // Todo SPLINE-FIT-DUPLICATE-SAMPLE: a section whose frames repeat one sample exactly
+        // (a background structural Dock snapshot at the UT of the last sample) now carries a
+        // spline instead of the "Catmull-Rom fit failed" Warn and the straight-line fallback.
+        // catches: the dedup living only in the pure fit and not reaching the pipeline
         [Fact]
-        public void FitAndStorePerSection_AbsoluteExoBallistic_FitsSpline()
+        public void FitAndStorePerSection_ExactDuplicateFrame_FitsSplineAndLogsTheSkip()
         {
-            // What makes it fail: ExoBallistic dropped from the eligible set
-            // → coast / drifting trajectories never get smoothed (the most
-            // visually noticeable Phase 1 case). Phase 4 regression: FrameTag
-            // must now be 1 (inertial-longitude); a 0 means the inertial fit
-            // path didn't run.
-            var rec = MakeRecording("rec-ball",
-                MakeSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute, frameCount: 10));
+            TrackSection section = MakeSection(SegmentEnvironment.ExoBallistic, ReferenceFrame.Absolute, frameCount: 10);
+            section.frames.Add(section.frames[section.frames.Count - 1]);
+            var rec = MakeRecording("rec-dup", section);
+
             SmoothingPipeline.FitAndStorePerSection(rec);
-            Assert.True(SectionAnnotationStore.TryGetSmoothingSpline("rec-ball", 0, out var spline));
+
+            Assert.True(SectionAnnotationStore.TryGetSmoothingSpline("rec-dup", 0, out var spline));
             Assert.True(spline.IsValid);
-            Assert.Equal((byte)1, spline.FrameTag);
+            Assert.Equal(10, spline.KnotsUT.Length);
+            Assert.DoesNotContain(logLines, l => l.Contains("Catmull-Rom fit failed") && l.Contains("rec-dup"));
+            Assert.Contains(logLines, l => l.Contains("[Pipeline-Smoothing]") && l.Contains("Spline fit:")
+                && l.Contains("recordingId=rec-dup") && l.Contains("sampleCount=11")
+                && l.Contains("knotCount=10") && l.Contains("exactDuplicatesSkipped=1"));
         }
 
         [Fact]

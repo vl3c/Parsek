@@ -97,6 +97,41 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("re-routing by capture UT to 'rec-c'"));
         }
 
+        // The Moho 2 shape (2026-12-20): the tail trim ended the landed ship's row before its
+        // last transmission, and only a debris piece it had dropped in orbit covered that moment.
+        [Fact]
+        public void Tagged_OutsideCoveredByAnotherVessel_KeepsTag()
+        {
+            var tagged = W("rec-ship", "chain-1", 634.8, 719.5);
+            tagged.VesselPersistentId = 770872883;
+            var debris = W("rec-debris", null, 9.4, 4251.7);
+            debris.VesselPersistentId = 1554025964;
+
+            string owner = LedgerOrchestrator.ResolveTaggedScienceOwnerRecordingId(
+                S("rec-ship", 749.8), "rec-ship", tagged, new[] { debris, tagged }, null);
+
+            Assert.Equal("rec-ship", owner);
+            Assert.Contains(logLines, l => l.Contains("[VERBOSE]") && l.Contains("is another vessel's"));
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
+        }
+
+        [Theory]
+        [InlineData(7u, 7u)]
+        [InlineData(0u, 7u)]
+        [InlineData(7u, 0u)]
+        public void Tagged_OutsideCoveredBySameOrUnknownVessel_StillReroutes(uint taggedPid, uint coveringPid)
+        {
+            var tagged = W("rec-a", null, 100.0, 200.0);
+            tagged.VesselPersistentId = taggedPid;
+            var covering = W("rec-c", null, 200.0, 300.0);
+            covering.VesselPersistentId = coveringPid;
+
+            string owner = LedgerOrchestrator.ResolveTaggedScienceOwnerRecordingId(
+                S("rec-a", 250.0), "rec-a", tagged, new[] { tagged, covering }, null);
+
+            Assert.Equal("rec-c", owner);
+        }
+
         [Fact]
         public void Tagged_EmptyChainIds_AreNotSiblings()
         {

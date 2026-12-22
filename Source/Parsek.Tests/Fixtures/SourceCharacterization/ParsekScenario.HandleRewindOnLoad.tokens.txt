@@ -20,6 +20,7 @@ C:RewindLauncher.ResetAllPlaybackState
 C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad: resetting playback state for {standaloneCount} recordings + {treeCount} trees"
+C:LatchRewindMaterializedHistory
 A:protectedCount
 C:MarkRewoundTreeRecordingsAsGhostOnly
 C:ParsekLog.Info
@@ -35,7 +36,7 @@ C:ForeignInventoryTransfer.CollectForeignAdoptedVesselMemberRecordingIds
 C:ParsekLog.Info
 S:"Rewind"
 S:$"OnLoad strip: {foreignAdoptionsExcluded} recording(s) of foreign vessels adopted "
-S:"by inventory transfer or a board / dock left out of the launch-identity match"
+S:"by inventory transfer, a board / dock or a switch left out of the launch-identity match"
 C:StripOrphanedSpawnedVessels
 C:RewindLauncher.ClearPendingCleanupAfterRewindStrip
 A:quicksavePids
@@ -47,6 +48,9 @@ S:"Rewind"
 S:$"Stripped {prelaunchStripped} future vessel(s) not in quicksave whitelist"
 C:RewindContext.SetQuicksaveVesselPids
 C:ApplyRewindVesselHolds
+C:ApplyRestoredWorldStaleVessels
+C:ApplyUnrecordedWorldVessels
+C:ApplyRestoredWorldCarry
 C:LedgerHeldWindow.SetAtRewind
 A:fsReconcile
 C:ReconcileSpawnStateAfterStrip

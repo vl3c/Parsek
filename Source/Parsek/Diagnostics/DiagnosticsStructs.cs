@@ -46,7 +46,9 @@ namespace Parsek
         None = 0,
         RecordingStartSnapshot = 1,
         VesselSnapshot = 2,
-        SphereFallback = 3
+        SphereFallback = 3,
+        // Nothing was built: a chain seam took over the ended piece's ghost.
+        SeamHandover = 4
     }
 
     /// <summary>
@@ -64,6 +66,7 @@ namespace Parsek
                 case HeaviestSpawnBuildType.RecordingStartSnapshot: return "recording-start-snapshot";
                 case HeaviestSpawnBuildType.VesselSnapshot: return "vessel-snapshot";
                 case HeaviestSpawnBuildType.SphereFallback: return "sphere-fallback";
+                case HeaviestSpawnBuildType.SeamHandover: return "seam-handover";
                 default: return "none";
             }
         }
@@ -105,6 +108,13 @@ namespace Parsek
         /// the reader can see overlap fan-out as a separate Phase B signal.
         /// </summary>
         public int overlapGhostIterationCount;
+        /// <summary>
+        /// Garbage collections that ran inside the frame's timed span (GC.CollectionCount(0)
+        /// at the span's end minus at its start). A collection stops the main thread, so a
+        /// spike with a non-zero count is a collection pause landing in the playback span,
+        /// not playback work (todo PLAYBACK-ZERO-GHOST-SPIKES-1207).
+        /// </summary>
+        public int gcCollectionsDuringFrame;
         /// <summary>Number of deferred OnGhostCreated events fired this frame.</summary>
         public int createdEventsFired;
         /// <summary>Number of deferred OnPlaybackCompleted events fired this frame.</summary>
