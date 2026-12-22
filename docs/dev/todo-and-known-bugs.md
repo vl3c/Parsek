@@ -21,6 +21,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND: a dropped booster's ghost comes to rest in the air, by the height of the ground above sea level~~ DONE 2026-12-22 (found by a reviewer the same day, 1.0.6; branch `claude/review-booster-tail`; xUnit in `RecordingFinalizationCacheProducerTests`, `TerrainCorrectorTailLiftTests`, `GhostPositionerUnitTests`, `FlightRecorderTerrainTests`; lane LH-1 extended: red on the old build 2026-12-22, green on the fix)
+
+- What the player saw: a booster that survives its landing near the ship falls slower and slower in the replay over its last 30 s and ends about 64 m above the pad grounds. On high ground it would end higher by the height of that ground (4.2 km at the Mun fixture's landing site).
+- Cause: `RecordingFinalizationCacheProducer.TryBuildSurfaceTerminalCache` cached `vessel.heightFromTerrain` as `TerrainHeightAtEnd`, since the cache was added; every other writer stores a height above sea level. A background recording that ends by itself (`BackgroundRecorder.EndDebrisRecording`) takes its ending from that cache, and the commit leaves a row that has an ending alone, so nothing corrected it. The tail lift (`ParsekFlightGhostPositioner.ResolveTailLiftPlan`) then took current ground minus stored height as a change of the terrain.
+- In committed fixtures: `duna-park-recorded` 8884af4a (stored 0.636, ground 61.3 m), `mun-orbit-recorded` 998cc41e (0.215), `bdock-relative-recorded` f7250fcd (0.298) and 40524342 (0.599), ground 64.5 m. The other 79 recordings with the field hold a height above sea level.
+- Fix: (1) the producer caches the bare ground's height (`LiveGround.ReadAltitude`), unknown when the body has no terrain. Not altitude minus `heightFromTerrain`: that ray also stops on the pad grounds, 3.3 m above the bare ground the lift compares with, and would sink the ghost by it. (2) A saved recording is never rewritten: the lift reads the stored number both ways and is dropped when "height above ground" puts the ground nearer to where it is now (`TerrainCorrector.StoredTerrainIsHeightAboveGround`; log `TailLift inactive: ... reason=stored-height-above-ground`). A splashed end stored by the cache is covered too.
+- Other readers of the field: the landed-ghost floor (`ResolveLandedGhostRecordedClearance`: with the wrong number it falls back to the ordinary floor), the placed-part seating (falls back to its default clearance) and `ShouldCorrectTerrain` (only asks whether it is set). Right with the new value, no harm with the old one.
+- Log: `Finalization source=cache consumer=EndDebrisRecording ...` ends with `terrainAtEnd=`. Flown 2026-12-22 in RF-12L: a booster that landed whole reads 62.5 (the ground), and its replay in the same flight lifts nothing.
+
+---
+
+## END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends [FILED 2026-12-22 by the review of TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND, read and computed, not flown; playback, low]
+
+- Cause: `ParsekFlight.CaptureTerminalPosition` stores the surface under the ship, which at the Space Center is the built grounds, about 3 m above the bare terrain. The tail lift (`ParsekFlightGhostPositioner.TailLift.cs`) compares it with the bare terrain and takes the difference for ground that sank.
+- Computed with the real reader over ground at 64.78 m: `cs-science-flea` 08a7d6e7 (stored 68.50) comes down 3.72 m too low, `cs-career-ts1` 71288de7 (stored 67.31) 2.40 m, until its first point with a ground clearance.
+- Fix (S-M): compare like with like, i.e. read the ground now with the same ray when scenery is loaded there, and never lift by less than the height of the built grounds. The spawn code needs the stored value as it is. Look at a landing beside the pad first: the floor under a landed ghost may already hide it.
+
+---
+
 ## ~~FAR-WATCH-PULLS-A-CLAMPED-SHIP: a far watch that ends before the ship was unloaded pulls a rocket on its launch clamps out of place~~ DONE 2026-12-22 (filed the same day from lane FW-30's INVALID at 7f21d8fad6; far watch, rare in unmodded play; branch `claude/review-clamp-far-watch`, 1.0.6; xUnit `FarWatchClampedShipTests`; lane FW-38 never flown)
 
 - What happened: FW-30's ship is one leftover launch clamp on the pad. The far watch ended at once (`ghost came near the ship`), and after the hand-back the clamp stood 299 m up. The next watch read that as its rest height, found no ground under it (`terrain under the ship never answered in 1500 ticks; releasing the hold`), let go of it, and it moved another 29.6 km.
