@@ -797,6 +797,95 @@ namespace Parsek.Tests.MapRender
             AssertNotMeasured(SeamCrossingTracker.WhyOrbitClock, SeamCrossingTracker.WhyOldLeg);
         }
 
+        private Sample Aimed(double head, OrbitSegment drawn, List<OrbitSegment> legs,
+            string cycle = "u0", double shift = 1000, string rec = "a")
+        {
+            Sample s = At(head, drawn, legs, cycle: cycle, shift: shift, rec: rec);
+            s.Reaimed = true;
+            s.Seed = drawn;
+            return s;
+        }
+
+        private void FlyAimed(List<OrbitSegment> legs, double from, double to, string cycle, double shift)
+        {
+            foreach (double h in Steps(from, to, 7))
+                See(Aimed(h, Displaced(legs[MapRenderProbe.FindCoveringOrbitSegmentIndex(legs, h)]), legs, cycle, shift));
+        }
+
+        // The icon drive writes the last launch's orbit back, moved to the new launch's clock, while
+        // the seed of it is still fresh.
+        [Theory]
+        [InlineData(110, 1, 2)]
+        [InlineData(110, 3, 2)]
+        [InlineData(430, 1, 1)] // a time jump to just before the arrival: one change is left
+        public void AReaimedLaunchThatStillShowsTheLastOnesOrbit_CountsItsOwnChanges(
+            double head, int staleFrames, int changes)
+        {
+            List<OrbitSegment> legs = FlyBy();
+            FlyAimed(legs, 150, 550, "u0", 1000);
+            Assert.Equal(2, tracker.Jumps);
+            for (int i = 0; i < staleFrames; i++)
+                See(Aimed(head + i, legs[2], legs, "u1", 5000));
+            FlyAimed(legs, head + staleFrames, 550, "u1", 5000);
+
+            Assert.Equal((2 + changes, 2 + changes, 0), (tracker.Crossings, tracker.Jumps, tracker.Unmeasured));
+        }
+
+        // Home again: the last launch's orbit is one of the first leg's body, not a leg left.
+        [Fact]
+        public void AReaimedLaunchJumpedInto_IsNotStartedByTheLastOnesOrbitHome()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            legs.Add(Leg(600, 800, "Kerbin", 9e6));
+            FlyAimed(legs, 650, 750, "u0", 1000);
+            See(Aimed(300, legs[3], legs, "u1", 5000));
+            See(Aimed(301, legs[1], legs, "u1", 5000));
+            Assert.Empty(found);
+        }
+
+        [Fact]
+        public void AReaimedLaunchWhoseClockPassesAChangeWhileItShowsTheLastOnesOrbit_CountsIt()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(Aimed(550, legs[2], legs, "u0", 1000));
+            See(Aimed(150, legs[2], legs, "u1", 5000));
+            See(Aimed(250, legs[1], legs, "u1", 5000));
+            AssertNotMeasured(SeamCrossingTracker.WhyOldLeg);
+        }
+
+        // Both launches wait on the same recorded orbit: it is this one's own from its first frame.
+        [Fact]
+        public void AReaimedLaunchOnTheSameRecordedOrbitAsTheLastOne_IsReadAtOnce()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(Aimed(150, legs[0], legs, "u0", 1000));
+            See(Aimed(120, legs[0], legs, "u1", 5000));
+            See(Aimed(201, legs[1], legs, "u1", 5000));
+            Assert.Equal("u1", OneVerdict(SeamCrossingTracker.VerdictClean).Cycle);
+        }
+
+        // An orbit that never turns is the launch's own in the end.
+        [Fact]
+        public void AReaimedLaunchThatKeepsTheLastOnesOrbit_IsTakenOnItAfterTheWait()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(Aimed(550, legs[2], legs, "u0", 1000));
+            for (int i = 0; i < 60; i++) See(Aimed(430 + i * 0.1, legs[2], legs, "u1", 5000));
+            AssertNotMeasured(SeamCrossingTracker.WhyOldLeg);
+        }
+
+        [Fact]
+        public void AReaimedFlightFromARecordingWithNoOrbit_CountsTheNextOnesChanges()
+        {
+            geometry.Next.Add("a>b");
+            List<OrbitSegment> legs = FlyBy();
+            See(Aimed(90, legs[0], new List<OrbitSegment>()));
+            foreach (double h in Steps(110, 550, 7))
+                See(Aimed(h, legs[MapRenderProbe.FindCoveringOrbitSegmentIndex(legs, h)], legs, rec: "b"));
+            Assert.Equal(new[] { "Kerbin>Sun", "Sun>Dres" }, found.Select(c => c.FromBody + ">" + c.ToBody));
+            Assert.Equal(2, tracker.Measured);
+        }
+
         // Conics on a line, each at its own speed (eccentricity), so a chain of legs meets at its
         // recorded instants and nowhere else.
         private sealed class RailGeometry : SeamCrossingTracker.IGeometry

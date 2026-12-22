@@ -983,8 +983,8 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     another one.
   - THE RULE. A ghost's flight is one ordered list of recorded legs: its recording's, then those of
     the vessel's next recordings (`TryResolveNextRecordingOfVessel`, one no ghost was seen in
-    included) as the ghost enters them, each from its own first leg on, so a predicted tail the next
-    recording replaced is not in it. From the first frame the ghost is drawn on an orbit, every body
+    included) as the ghost enters them, each from its own first leg on, so what a predicted tail had
+    after that leg's start is not in it. From the first frame the ghost is drawn on an orbit, every body
     change its clock passes in that list is counted exactly once, wherever the recordings and map
     vessels meet: `crossings` = `measured` + `unmeasured` = the changes passed. The drawn orbit's body
     alone never makes a change (a new launch's first frame still shows the last one's orbit).
@@ -1008,7 +1008,10 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
     which leg it is on. The changes up to the first leg ahead around that body are counted when it is
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
-    `reaimed-seam-instant-unknown`. When the ghost goes, the ones its clock had passed undrawn are
+    `reaimed-seam-instant-unknown`. A map vessel that goes over to another launch can show the last
+    one's orbit, and its seed, for a frame or two: until the orbit changes, or is the one of the leg the
+    new launch is due on, or 30 drawn frames have gone, such a frame places nothing. A change the clock
+    passed meanwhile is `old-leg-not-drawn`. When the ghost goes, the ones its clock had passed undrawn are
     `not-drawn-after-seam`, and the same change drawn later on another map vessel is not measured.
   - KNOWN LIMITS. A ghost placed from its recorded points, or on an orbit built from them, has no
     registered loop shift: its last one stands in, for how far it has come only, and that orbit is not
@@ -1018,7 +1021,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     orbit, live time is taken for recorded time, so it does not go on with an earlier flight before
     that. A recording with no recorded orbit has no legs, so nothing in it is counted; an orbit no leg
     has the epoch of (a terminal coast) is on no leg. A flight reads its recordings' legs once, when it
-    enters them.
+    enters them. A burn inside a hole of up to 600 s before a change is not known, so its distance
+    counts in the gap (toward `jump`), and a predicted tail that changes body before the next
+    recording's first orbit counts its own changes (toward `unmeasured`).
   - REPORT-ONLY: the crossing lines are plain Verbose lines under `mapRenderTracing`, not
     `phase=Anomaly`, so the harness `anomalySweep` does not see them; a lane gates on them only
     through its own `logContracts`. `seam-endpoint-outside-soi` stays in

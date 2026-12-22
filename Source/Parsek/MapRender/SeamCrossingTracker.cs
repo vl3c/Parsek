@@ -162,6 +162,9 @@ namespace Parsek.MapRender
             internal double HeadSeen;
             internal int LateFrames;
             internal bool Reaimed;
+            /// <summary>What the map vessel last showed for another flight, until it shows this
+            /// one's: a kept vessel can carry the old orbit, and its seed, into the first frames.</summary>
+            internal OrbitSegment? Before;
             /// <summary>The flight has gone on to another map vessel while this one is still there.</summary>
             internal bool HandedOver;
         }
@@ -217,6 +220,7 @@ namespace Parsek.MapRender
                 return;
             Sample s = sample;
             bool drawn = s.OnConic && !string.IsNullOrEmpty(s.Conic.bodyName);
+            live.TryGetValue(s.Pid, out GhostTrack own);
             GhostTrack st = Follow(s, output);
             if (st == null)
             {
@@ -227,22 +231,43 @@ namespace Parsek.MapRender
                 st.Leg = LegAt(st.Legs, 0, s.HeadUT);
                 live[s.Pid] = st;
             }
+            if (own != null && own != st)
+                st.Before = own.Last.Conic;
             if (st.HandedOver)
                 return;
             st.HeadSeen = s.HeadUT;
             if (!drawn)
                 return;
             st.Last = s;
+            if (s.Reaimed && StillShowsBefore(st, s))
+                return;
             if (s.Reaimed && !st.Reaimed)
             {
                 st.Reaimed = true;
+                // After a wait a leg ahead was reached by a change: only a leg behind is a start.
                 if (st.DrawnLeg < 0)
-                    st.Leg = NearestLegAround(st.Legs, st.Leg, s.Conic.bodyName);
+                    st.Leg = NearestLegAround(st.Legs, st.Leg, s.Conic.bodyName, ahead: !st.Before.HasValue);
             }
+            st.Before = null;
             if (st.Reaimed)
                 StepReaimed(st, s, output);
             else
                 Step(st, s, output);
+        }
+
+        // Is a re-aimed ghost still drawn on the orbit of the flight before this one? The body of a
+        // re-aimed orbit says which leg it is on, so that one would be taken for a later leg. Not when
+        // the recorded leg it is due on is the same orbit; not past LateBodyChangeFrames.
+        private static bool StillShowsBefore(GhostTrack st, in Sample s)
+        {
+            if (!st.Before.HasValue)
+                return false;
+            int due = LegAt(st.Legs, st.Leg, s.HeadUT);
+            if (SameOrbit(st.Before.Value, s.Conic) && !(due >= 0 && SameOrbit(st.Legs[due], s.Conic))
+                && ++st.LateFrames <= LateBodyChangeFrames)
+                return true;
+            st.LateFrames = 0;
+            return false;
         }
 
         // --- the flight a frame belongs to ---
@@ -334,6 +359,8 @@ namespace Parsek.MapRender
                 }
                 st.Legs.Add(legs[i]);
             }
+            if (st.Leg < 0 && st.Legs.Count > 0)
+                st.Leg = 0;
         }
 
         // The map vessel no longer shows this flight. Changes its clock passed since it was last
@@ -516,12 +543,12 @@ namespace Parsek.MapRender
             return at;
         }
 
-        private static int NearestLegAround(List<OrbitSegment> legs, int from, string body)
+        private static int NearestLegAround(List<OrbitSegment> legs, int from, string body, bool ahead)
         {
             for (int i = from; i >= 0; i--)
                 if (SameName(legs[i].bodyName, body))
                     return i;
-            for (int i = from + 1; i < legs.Count; i++)
+            for (int i = from + 1; ahead && i < legs.Count; i++)
                 if (SameName(legs[i].bodyName, body))
                     return i;
             return from;
