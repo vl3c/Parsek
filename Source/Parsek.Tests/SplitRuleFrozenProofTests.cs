@@ -239,10 +239,16 @@ namespace Parsek.Tests
 
         /// <summary>Every committed tree serialized through the production codecs, sorted by tree
         /// id: the tree node (every recording's metadata, role, version, settings hold, branch
-        /// points) and each recording's trajectory sidecar node, as text.</summary>
+        /// points) as text, and each recording's trajectory as the hash of the bytes the save's
+        /// binary sidecar writer encodes (points, orbit segments, part / flag / segment events and
+        /// track sections, every number bit for bit). The format-2 body is used for every
+        /// recording because it is the one the writer hands out without touching the disk; it is
+        /// lossless on every fixture (TrajectorySidecarV2Tests.LosslessContract_*). Formatting the
+        /// same trajectories as text was most of this class's time and of its memory.</summary>
         internal static string SerializeCommittedTrees()
         {
             var sb = new StringBuilder();
+            using (var sha = SHA256.Create())
             foreach (RecordingTree tree in RecordingStore.CommittedTrees.OrderBy(t => t.Id, StringComparer.Ordinal))
             {
                 var node = new ConfigNode("RECORDING_TREE");
@@ -251,11 +257,13 @@ namespace Parsek.Tests
                 sb.Append('\n');
                 foreach (Recording rec in tree.Recordings.Values.OrderBy(r => r.RecordingId, StringComparer.Ordinal))
                 {
-                    var traj = new ConfigNode("TRAJECTORY");
-                    TrajectoryTextSidecarCodec.SerializeTrajectoryInto(traj, rec);
-                    sb.Append(rec.RecordingId).Append('\n');
-                    AppendNodeText(sb, traj, "");
-                    sb.Append('\n');
+                    // Every writer does this first (it is part of what a save leaves in memory).
+                    RecordingStore.EnsureCheckpointSectionsForTopLevelOrbitSegments(
+                        rec, markDirty: false, context: "SerializeCommittedTrees");
+                    TrajectorySidecarV2.WritePlan plan = TrajectorySidecarV2.PlanWrite(rec);
+                    byte[] body = TrajectorySidecarV2.EncodeBody(rec, plan);
+                    sb.Append(rec.RecordingId).Append(' ').Append(plan.HeaderFlags).Append(' ').Append(body.Length)
+                        .Append(' ').Append(Convert.ToBase64String(sha.ComputeHash(body))).Append('\n');
                 }
             }
             return sb.ToString();
@@ -344,6 +352,8 @@ namespace Parsek.Tests
                 var moved = new List<string>();
                 int fixtures = 0;
                 string root = OptimizerRepeatPassSweepTests.RepoRoot();
+                // Only version 4 judges lines; the other versions never call the encounter test.
+                EncounterMemo memo = forcedVersion == SplitRuleV4.Version ? new EncounterMemo() : null;
                 try
                 {
                     foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
@@ -377,6 +387,7 @@ namespace Parsek.Tests
                 }
                 finally
                 {
+                    memo?.Dispose();
                     OptimizerRepeatPassSweepTests.Reset();
                 }
                 var sweep = new Sweep

@@ -759,8 +759,9 @@ namespace Parsek.Tests
             Ledger.AddAction(Rebuild(2000, LaunchPadId, 2));
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
             var index = CommittedFutureIndexCache.Current;
-            Assert.All(index.FutureEntries(CommittedFutureKind.FacilityUpgrade, LaunchPadId, 500),
-                e => Assert.True(e.CaptureSequence > 0));
+            var entries = index.FutureEntries(CommittedFutureKind.FacilityUpgrade, LaunchPadId, 500).ToList();
+            Assert.NotEmpty(entries);
+            Assert.All(entries, e => Assert.True(e.CaptureSequence > 0));
 
             Assert.True(StockUiReservationPredicates.IsFacilityUpgradeBlocked(index, LaunchPadId, IntactPad(), 500));
             Assert.Equal("Rebuilt to level 2 on D20, blocked by timeline until then.",

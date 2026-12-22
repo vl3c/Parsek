@@ -67,6 +67,8 @@ namespace Parsek.Logistics
         /// <see cref="ShouldRetireAtRewind"/> selects, in order; <paramref name="retired"/>
         /// receives the drop count. A <paramref name="cutoffUT"/> of
         /// <c>double.PositiveInfinity</c> retires nothing (the route-blind rollback contract).
+        /// <paramref name="source"/> may hold folded runs (<see cref="RouteEventLog.StoredRows"/>);
+        /// so may the result, while the retired rows always come back one by one.
         /// </summary>
         internal static List<RouteEvent> RetireFutureEvents(
             IReadOnlyList<RouteEvent> source, double cutoffUT, out int retired)
@@ -94,6 +96,22 @@ namespace Parsek.Logistics
                 RouteEvent e = source[i];
                 if (e == null)
                     continue;
+                if (e.RunTable != null)
+                {
+                    // Folded runs are cut at the cutoff: the rows written up to it stay (still
+                    // folded while enough whole runs remain), the later ones go one by one.
+                    int keptRows = e.RunTable.RowsWrittenUpTo(cutoffUT);
+                    if (keptRows == e.RunTable.RowCount)
+                    {
+                        kept.Add(e);
+                        continue;
+                    }
+                    e.RunTable.AppendPrefix(keptRows, kept);
+                    for (int r = keptRows; r < e.RunTable.RowCount; r++)
+                        retiredEvents.Add(e.RunTable.RowAt(r));
+                    retired += e.RunTable.RowCount - keptRows;
+                    continue;
+                }
                 if (ShouldRetireAtRewind(e, cutoffUT))
                 {
                     retired++;

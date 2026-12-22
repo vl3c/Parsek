@@ -746,6 +746,8 @@ SEGMENT_ROLES = frozenset(("ascent", "space", "aerobraking", "reentry", "approac
                            "surface", "atmosphere", "circularization", "orbit", "transfer",
                            "injection", "deorbit", "descent"))
 SEGMENT_PHASES = frozenset(("atmo", "exo", "surface", "approach"))
+# The rewind spawn-suppression reasons (ParsekScenario.RewindSpawnSuppressionReason*).
+REWIND_SUPPRESSION_REASONS = frozenset(("same-recording", "same-tree-future-recording"))
 CONTROLLER_TYPES = frozenset(("CrewedPod", "ExternalSeat", "ProbeCore", "KerbalEVA"))
 BRANCH_CAUSES = frozenset(("DECOUPLE", "UNDOCK", "EVA", "BROKE_OFF", "CRASH", "OVERHEAT",
                            "STRUCTURAL_FAILURE", "DOCK", "BOARD"))
@@ -765,6 +767,7 @@ _KEY_ENUMS = {
     "breakupCause": BRANCH_CAUSES,
     "mergeCause": BRANCH_CAUSES,
     "terminalCause": BRANCH_CAUSES,
+    "spawnSuppressedByRewindReason": REWIND_SUPPRESSION_REASONS,
 }
 _NODE_KEY_ENUMS = {
     ("MOVE", "side"): MOVE_SIDES,

@@ -117,6 +117,163 @@ Known gaps. Nyan mode is not reproduced. Live RealChute reparents a library mode
 
 **Status:** Field and clip semantics read from RealChute's source (v1.4.10.1: `Parachute.cs`, `RealChuteModule.cs`, `ProceduralChute.cs`, `ChuteTemplate.cs`, `RCUtils.cs`). xUnit-proven (`RealChuteSupportTests`). xUnit-proven library looks (`RealChuteLibraryLooksTests`). In-game cells `RealChuteGhostVisual` (7, FLIGHT, every cell skips without RealChute; two of them pick non-default case, canopy and model ids and check the swapped canopy, its scale and the textures) are written but never flown. The harness install `modded-realchute` (modded-restock plus RealChute 1.4.10.1 with its stock patch) carries it, with two never-flown part parity lanes: PP-16-part-parity-realchute-air runs the in-game cells and photographs every canopy at semi and full in the air beside its ghosts (the sweep presses a canopy through RealChute's own `Parachute.PreDeploy()` by reflection, with the module staged past its arming and charge wait, and a full case raises that canopy's `deploymentAlt` so RealChute's own update deploys it; `PartParityRealChute`), PP-17-part-parity-realchute-stowed photographs the parts stowed in every skin. A real case part is authored with the canopy nodes of its part config, because RealChute loads no canopy from a bare module node, and each RealChute part whose `ProceduralChute` has SIZE nodes or a texture library (RealChute's own case parts and the stock chutes its patch converts) is authored the way the VAB saves a freshly placed one (`RealChuteEditorDefaults`: `initiated`, `originalSize` = the prefab model root scale, the config's `size`, the editor's default `caseId` and `CHUTE` `chuteID` / `modelID` / `typeID`), so the pictures compare its library looks and case size; authored bare, its case was scaled to zero in flight and the real side of every picture was empty (first flights at 9920ae7). The editor fills those ids by RealChute's own rules: `caseId` is `currentCase`'s index among ALL the library's cases (flight then reads it among the cases of the part's type), `chuteID` the texture named by `currentCanopies` (else 0), `modelID` the model named by `currentCanopyModels`, else the model one of whose `PARAMETERS` names the canopy's `parachuteName` (else 0), and `typeID` an ordinal match of `currentTypes` against `MAIN` / `DROGUE` / `DRAG` (so the shipped `Main, Drogue` reads 0).
 
+## TweakScale - resized parts
+Two mods carry the name and cannot be installed together: Lisias' TweakScale (facts from 2.4.8.9)
+and TweakScale Rescaled (3.3.2.1). Both save a PartModule `TweakScale`, set `part.rescaleFactor` to
+the prefab's times the size f, and set the local scale of the part's direct child `model` to f times
+its own, each axis keeping its sign. The part root is not scaled, and child part positions in a
+snapshot already include the size. Todo TWEAKSCALE-SUPPORT.
+
+**What each saves.** Lisias: `type`, `active`, `available`, `currentScale` (-1 when unset),
+`defaultScale` (-1), `defaultTransformScale`, `DryCost`, `OriginalCrewCapacity`; the node of a part
+never resized can be empty, and a duplicate module is renamed `TweakScaleRogueDuplicate`. Rescaled:
+`currentScaleFactor` (already the factor), `defaultTransformScale`, `extraCost`, `extraMass`, plus
+`type`, `defaultScale`, `currentScale`.
+
+**Reading it** (`Ghost/GhostPartScale.cs`, pure). First `TweakScale` module only;
+`currentScaleFactor` when above 0, else `currentScale / defaultScale` when both are, else 1. A
+number that is not finite counts as absent. The fork is Rescaled when `currentScaleFactor` is there,
+Lisias when one of `active`, `available`, `DryCost`, `OriginalCrewCapacity` is, else Unknown (a node
+either could have written). An Unknown node still gets its size; its plumes are left alone.
+
+**On the ghost** (`GhostVisualBuilder.PartScale.cs`). The model node's local scale is multiplied by
+f, on top of variants and B9 subtypes, which act on its children. The spawn overlap box and the
+splash size read the same f. Lights keep range and intensity (neither mod scales them).
+
+| Plume | Lisias | Rescaled (only emitters with `scalingMode` Local) |
+| --- | --- | --- |
+| `ModelMultiParticleFX` | emitter min/max size, shape, local velocity, force x f | emitter x f |
+| `ModelParticleFX` | the same | not changed |
+| `PrefabParticleFX` | not changed | emitter x f squared |
+| legacy `fx_*` groups | not changed | emitter x f |
+| Waterfall | not changed | template scale x f, position offset kept |
+
+**From stock's decompiled code (1.12.5), not assumptions.** `Part.Start` starts the modules before
+`InitializeEffects`, whose instances keep their world scale, so an EFFECTS plume never inherits the
+part's size in either fork. A servo piston writes its extension as the moving transform's local
+position under the scaled model, so the travel follows the size with no correction. A wheel's
+collider radius is `radius * part.rescaleFactor`. A strut or fuel line's drawn length is
+`distance * part.scaleFactor` under the model. Neither mod writes `Part.scaleFactor`, so a resized
+strut's own line is f times too long, live and on the ghost. `ModuleWheelBase` sizes its collider only
+once the part has started and unpacked, after the resize in both forks, so the rolling radius is x f.
+By default neither fork resizes the stock strut, the fuel line or any robotic part (Lisias offers the
+strut and fuel line under `TweakScaleExperimental`). The wheel exponents change forces, torque and
+tolerances, not the look.
+
+**Assumptions, not seen in game.**
+- A strut or fuel line fixed to a resized part: Rescaled patches `CompoundPart.UpdateWorldValues` and
+  `UpdateTargetCoords` so the far end follows the target's size in the editor; Lisias does not. Stock
+  saves the result as `PARTDATA pos` in the strut's own frame, which is what the ghost draws, so both
+  come out right.
+- Rescaled's "x f" lands on the local scale of the emitter's own transform, on the emitter stock
+  drives (the first) for an EFFECTS plume and on every system of a legacy group. The f squared of
+  `PrefabParticleFX` fits stock nesting the emitter itself.
+- Rescaled resizes in `OnStart`, so a legacy `fx_*` group inherits the size only when the engine module
+  stands before the `TweakScale` module in the part.
+- Lisias leaves legacy `fx_*` groups alone (its facts name only the two EFFECTS types).
+- A part with RealChute's `ProceduralChute` and case sizes shows RealChute's own size: its flight
+  `Update` writes the same model scale.
+- `active` and `available` say nothing about the saved size and are ignored.
+
+**Open.** Parts held by a kerbal or stored in an inventory. Lisias' slower throttle, chute, wheel
+and spool animations on large parts and its procedural fairing radii (not reproduced). SmokeScreen's
+`specialScale` under Rescaled (not reproduced). Waterfall effects that scale with their parent could
+come out at f squared. The ghost builder never reads the snapshot's `mirror`, with or without this mod.
+
+**Status:** xUnit-proven (`GhostPartScaleTests`, `PartParitySkinRulesTests`). Lane PP-18
+(`skins=scaled`, `modded-parts`, TweakScale Rescaled) is green since 2026-12-22 (run `2026-12-22_0403`): every part alike by eye
+at half and double size. The other fork is not flown: it needs an install of its own.
+
+## Part modules of Station Parts Expansion Redux, Near Future and SystemHeat
+Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODULE-REPLAY). The modules are matched by name and read by reflection, with no reference to a mod assembly; `ModPartModuleTable` (`Source/Parsek/Recording/ModPartModuleTable.cs`) holds everything that differs between them. Field names, clips and rates come from the decompiled mods (Station Parts Expansion Redux 2.0.11, Near Future Solar 1.3.3, Electrical 2.0.1, Spacecraft 1.4.6, Aeronautics 2.1.2, Launch Vehicles 2.2.2, SystemHeat 0.9.1, read 2026-12-21).
+
+| Module | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleDeployableHabitat` | `Deployed`: DeployableExtended / DeployableRetracted | its `DeployAnimationName` clip, from time 1 (stowed) to time 0 (deployed) |
+| `ModuleDeployableCentrifuge` | the same, and `Rotating`: ModuleSpinStarted / ModuleSpinStopped | the clip, and ring and counterweight turning with their ramp (rates by part name) |
+| `ModuleCurvedSolarPanel` | `SavedState` EXTENDED / RETRACTED: the deploy events | clip `PanelsExtend` |
+| `ModuleMultiJettison` | `isJettisoned` or not `fairingEnabled`: ShroudJettisoned | every `AeroshellPanel` hidden |
+| `ModuleAdvancedColorChanger` | `animState`: LightOn / LightOff | the cabin material white or black |
+| `ModuleSystemHeatColorAnimator` on a part with `ModuleSystemHeatRadiator` | its scalar, in three levels: ThermalAnimationHot / Medium / Cold | the radiator's emissive materials, white with the mod's rising alpha |
+| `ModuleDeployableEngine` | nothing | clip `ShroudOpen` opens on the recorded ignition, closes on the shutdown |
+| `ModuleMultiStateEngine` | nothing | clip `OpenJet` / `ReverseThrust` moves when the other engine mode starts |
+| `WBIPropSpinner` | nothing | rotor and disc turn while the engine runs; the disc replaces the blades from 30% recorded power |
+| `ModuleSystemHeatResourceAnimator`, `RadioactiveStorageContainer` (nuclear fuel containers) | nothing | fuel and waste lamps coloured by the amounts in the snapshot; a transfer during the recording is not followed |
+| `ModuleAdjustableLeg` | nothing | each leg stands at its saved `LegExtension` |
+
+Recording. Both recorders cache the table's modules where they cache engines (`ModPartModulePoll.Cache`) and poll them each physics frame; a vessel without one has no cache and pays one null check, so stock recordings are unchanged. A state between the two ends (EXTENDING, BROKEN) writes nothing. A family is a stock module's where the part has one. Otherwise every deploy module is recorded under its own module index, and of the other families (shroud, light, glow, and the spin) the part's first module. A habitat's own state replaces a `ModuleAnimateGeneric` on the same part. A module without the expected field logs `Mod part module <name> on '<part>' ... has no <field>` once (Warn, rate-limited) and is not recorded.
+
+Spin. `ModuleSpinStarted` (49) and `ModuleSpinStopped` (50) are additive event types: no format bump, and an older Parsek ignores them (the centrifuge stands). Value 1 means the recorder saw the switch and the ghost ramps from it; value 0 is a start seed, a split seed or a change across a rails span, already at full rate. The angle is a function of the playback time, never recorded. The mod does not save the angle, so the ghost's is not the real ship's.
+
+SystemHeat and stock radiators. SystemHeat renames `ModuleActiveRadiator` on stock radiators. Parsek never read that module (and decompiled stock `ModuleActiveRadiator` draws nothing), and the folding stays on stock's `ModuleDeployableRadiator`, so deploy, retract and sun tracking replay as before. Only SystemHeat's own glow was missing.
+
+Adding a module: a mod part that deploys on its own module is one Deploy row in `ModPartModuleTable.Rows` (module name, state field, the state texts when they are not True / False, clip field or clip name, which end is deployed). The recorders, seeds and ghost builder need no change, also when a part carries several such modules.
+
+Several clips on one part (todo SECOND-ANIMATION-OF-A-PART). A part with two or more standalone `ModuleAnimateGeneric` modules (subclasses included, `ModuleDependantAnimation` is one), or two or more Deploy rows, gets one ghost clip per module and each event moves the clip of its `moduleIndex`. `sspx-core-5-1` has two doors on separate bones. On the `sspx-extendable-tube` pair the arm clip (layer 2) and the tube clip (layer 1) both scale `Box001`. The rule for a transform two clips carry (`GhostPlaybackLogic.DeployClips.cs`), per position, rotation and scale among the clips that change it: a clip that holds its pose beats one that released it, then the higher layer, then the later start; when none holds, the one that released last. A clip holds from a load on and while it moves, and releases when its motion ends or when another clip of its layer starts. That much of it is the decompiled stock module (OnStart enables every clip at weight 1 on its `layer`, the toggle calls `Animation.Play`, the end never enables it again); that a higher layer covers a lower one and that a clip at its end stops writing is Unity's documented behaviour, not measured here. PP-23 measures both parts.
+
+Propellers. `WBIPropSpinner` turns `rotorTransformName` about `rotorRotationAxis` (default 0,0,1, the rotor's own frame) at `rotorRPM` * 60 degrees per second. `mirrorRotation` and `reverseThrust` are saved per part and each turn it round. `standardBladesName` is a comma list (propfan and turboprop name eight blades each). The disc shows from `minThrustRotorBlur` percent of maximum thrust, 30 on every Near Future part, and turns itself at `blurredRotorRPM` * 60. Parsek's 30% reads the recorded throttle, so the switch can come slightly earlier or later than live.
+
+Adjustable legs (`ModuleAdjustableLeg`, the ten `sspx-adjusting-base` parts). Only `LegExtension` (0 to 100) is saved, and the saved modules match the prefab's by order. The extender's local position is the base transform's minus Z times (`ExtenderMax` - `ExtenderMin`) * `LegExtension` / 100 + `ExtenderMin`, in the frame of their shared parent; mesh and foot are its children. Off the ground the mod turns each foot to `LookRotation(part up, foot - part)` (`CalculateFootAngle`, `FeetPointOutwards`, set on every leg), and so does the ghost; the tilt to a slope is not followed. At 0 the leg stands up to 6 cm from the model's own pose. `sspx-adjusting-base-25-1` names four legs and its model has two.
+
+SystemHeat glow. The animator's scalar is its 0 to 1 glow: (loop temperature - 650) / (`maxTempAnimation` - 650) while the radiator cools, at most 0.1 per second, never saved. Medium and Hot fall at 950 K and 1250 K on Heat Control's radiators (1030 K and 1410 K on microchannel). The stock radiators' value runs backwards (`maxTempAnimation` 500 is below 650), but their models have no emissive material, so nothing glows live or on the ghost. The mod ramps only the alpha of a white emissive colour, and so does the ghost.
+
+Engine modes. `ModuleMultiStateEngine` (`nfa-turbofan-25-2`, `nfa-multimodal-25-1`) stands at time 0 in stock `MultiModeEngine`'s primary mode and at time 1 in the secondary, following the selected mode even with the engine off. The ghost moves on the next ignition of that mode's engine.
+
+Known gaps. A leg moved during the recording keeps the length it started with, and its foot's tilt is not saved. A recording that starts right after another one of the same flight ends (a split, an undocking) takes every clip as holding its pose, so a transform two clips share can differ there until one of them moves. A ghost antenna whose radio waits for one animation of a part with several counts as opened or closed by any of them (`GhostCommNet`). Values that change continuously are not recorded: storage fill colours, capacitor charge, the hologram, RCS nozzle glow (`ModuleRCSEmissive`), gimbal actuators (`ModuleAdvancedLookAtConstraint`), the old reactor glow, the small lights of heat sinks and exchangers, fuel lights painted by SystemHeat, and lights linked to another module (`ModuleScalarLinkedLight`). A broken curved panel keeps its last pose. The cabin light is plain white. A propeller starts and stops at once, and a hovering rotor under 30% is not blurred. A centrifuge part not in the list of six deploys and does not turn. Ghosts drawn in the Space Center scene deploy and glow and do not turn, like running drills.
+
+**Status:** xUnit-proven (`ModPartModuleTests`, both recorders over stand-in modules). In-game cells `ModPartModules` (8, FLIGHT, each skips without its mod) pass on the `modded-parts` install (lane PP-23, run `2026-12-22_0426`). Lanes PP-20 to PP-25 compare every part of the packs stowed and deployed with the real one, all green 2026-12-22; the end poses are compared, the motion between them is not.
+
+## DMagic Orbital Science - science parts that move on the mod's own modules
+Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. Same table, recorders and ghost code as the section above (`ModPartModuleTable`), matched by name and read by reflection. The mod needs ModuleManager only. Its code is BSD-3-Clause, its assets CC-BY-NC-SA-4.0: nothing of it is committed here.
+
+`IsDeployed` flips at the button press, before the clip plays, so a DMagic row is `startMarked`: the deploy event marks the clip's START, and the clip runs at the module's `animSpeed`.
+
+| Module (parts) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `DMModuleScienceAnimate` and `DMUniversalStorageScience` (GoreSat, imaging platform, magnetometer boom, RPWS, telescope, Universal Storage 2 parts) | `IsDeployed`: DeployableExtended / DeployableRetracted | the `animationName` clip, its colours included, and the bay clip of a Universal Storage part |
+| a module with `oneWayAnimation` (`dmDAN`, `dmsurfacelaser`, `dmXRay`, `dmbioDrill` with either of its two drill clips) | ModuleClipPlayed, value -1, once at the clip's start | the clip runs once and holds its last pose |
+| sample clips (`sampleAnim`, `indicatorAnim`: drill, solar collector, rover goo and materials bays) | ModuleClipPlayed, value = `experimentNumber` / `experimentLimit` | the clip goes to that level |
+| `DMReconScope` | the deploy events | doors, then the scope turning; its turn ends before the doors close |
+| `DMSolarCollector`, `DMUniversalStorageSolarCollector` | the deploy events | the collector and its glowing loop |
+| `DMSoilMoisture`, `DMUniversalStorageSoilMoisture` | the deploy events, and ModuleSpinStarted / ModuleSpinStopped | the array opens, the arm turns at 20 deg/s and unwinds |
+| `DMAnomalyScanner` | the same, and ModuleClipPlayed for `camDeployed` | the dish turns at 40 deg/s and unwinds, the camera swings out |
+| `DMAsteroidScanner` | the deploy events and the spin events | the dish opens, tilts 45 degrees and searches; the yellow lamp blinks |
+| `DMSIGINT` | the deploy events; `broken` is the stock deployable break | the dish opens; its objects are hidden while stowed, as the mod does on load; the shrouds are stock `ModuleJettison` |
+| `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
+| `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
+
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+
+NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
+
+**Parts of the first Universal Storage.** Their wedge model and its bay clip `Take 001` come from that mod, and the instrument sits inside. Read from the mod's code; that mod is not on this PC, so the length of the bay clip is not known and nothing here was seen.
+
+One module, two clips (`secondClipField`: `bayAnimation`, or `USBayAnimation` on `DMAsteroidScanner`; the mod plays it only with `USScience = true`, and so does Parsek). Both clips start with the deploy at the module's speed. On the way back a door shorter than the instrument's clip waits and closes during the last part of it, so both end together; a door that is not shorter starts back at once with it. One event moves both: the ghost has one motion as long as the longer clip, and `DeployClipSpan` says which part of it each clip takes. A model without the bay clip keeps the instrument's (one log line).
+
+| Part | Module index, type | Instrument clip (seconds at speed 1) |
+| --- | --- | --- |
+| `dmUSAsert` | 2, `DMAsteroidScanner` (its other two modules deploy nothing) | `dishDeploy` 5.6 |
+| `dmUSAtmosSense` | 0, `DMModuleScienceAnimate` | `atmosDeploy` 6.0 |
+| `dmUSGoo` | 0, `DMModuleScienceAnimate` | `RollingTop` 3.0, and the looper `RollingGoo` 4.0 at 2.5 times the speed while deployed; its last turn is finished after the retract |
+| `dmUSMat` | 0, `DMModuleScienceAnimate` | `matBayDoors` 2.5 |
+| `dmUSGoreSat` | 0, `DMModuleScienceAnimate` | `USshutterDeploy` 6.2 |
+| `dmUSImagingPlatform` | 2, `DMModuleScienceAnimate` | `Deploy` 6.2 |
+| `dmUSMagBoom` | 1, `DMModuleScienceAnimate` | `magBoom` 10.0, `animSpeed` 2 |
+| `USRPWS` | 0, `DMModuleScienceAnimate` | `rpwsAnimation` 6.8, `animSpeed` 1.5 |
+| `dmUSScope` | 1, `DMModuleScienceAnimate` | `scopeShutter` 6.2 |
+| `dmUSSoilMoisture` | 0, `DMSoilMoisture` | `Deploy` 7.1; the arm unwinds before either clip runs back |
+| `dmUSSolarParticles` | 0, `DMSolarCollector` | `collectorDeploy` 5.3, and `collectorLoop` |
+
+Two modules, one clip. `dmUSAccGrav` (modules 2 and 3, `US_Enviro_Deploy` 1.5 with the bay) and `dmUSPresTemp` (2 and 3, both on `Take 001`) save an `IsDeployed` per sensor. Taking a reading with the second sensor deploys the first and sets the second's flag without playing anything. A retract of either sensor folds the shared clip at once and clears only its own flag: the bay does not wait for the other. On load any set flag poses the bay open. So the first module owns the clip (`TryGetOwningRow`) and stands deployed while any flag is set and the clip's playing speed, which keeps the last command, is not below 0. In a start snapshot two flags that differ give no opinion, and the start seed, read live, decides: an extend at the start of the recording shows the bay open at once (`IsDeployStartSeed`), a later one plays the motion.
+
+Not replayed: the needles and rotors of `DMEnviroSensor` (a live sensor value); a small jump when a part whose bay clip is the longer one is reversed half way; the anomaly scanner's found lamp and its camera aim; the asteroid scanner's green lamp and its aim at the target (the ghost keeps searching under the yellow lamp); the score lamps of the seismic parts; the film canisters the recon scopes drop; the drill emptying its sample (the fill clip plays backwards instead); the reversed hammer clip on an asteroid; the 0.75 s delay before a broken signals dish hides its objects. A dish deployed through its antenna module starts late, because the mod flips `IsDeployed` near the end of that motion. One-shot clips, loops and turning parts stand still on Space Center ghosts, like centrifuges. `dmSeismicPod` has no clip.
+
+Known conflicts, both outside Parsek: CKAN marks the mod as conflicting with ForScience; and its soil moisture sensor is reported to crash the VAB with KSPCommunityFixes 1.41.x (the getter above).
+
+Science: ordinary DMagic results pay through stock and reach the timeline as stock science does. Its asteroid science correction is booked, untagged (todo DMAGIC-ASTEROID-CORRECTION-UNTAGGED).
+
+**Status:** xUnit-proven (`DMagicPartModuleTests`, both recorders over stand-in modules). In-game cells `DMagicPartModules` (5, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-27, run `2026-12-22_0423`), and PP-26 (run `2026-12-22_0358`) finds no difference on the stowed parts. The mod runs there beside KSPCommunityFixes 1.41.1.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
@@ -200,7 +357,7 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
 - Lamp patterns: `ModuleRestockEnhancedLight.cookiePath` is applied to the Lights the part's
   ModuleLight drives, as its `OnStart` does. Read by module and field name, no compile-time reference.
 
-## B9PartSwitch subtypes on ghosts (Utility Weight, PicoPort)
+## B9PartSwitch subtypes on ghosts (Station Parts Expansion Redux, Utility Weight, PicoPort)
 
 The ghost builder clones a part's prefab, which B9PartSwitch never switches (its `OnLoadPrefab`
 only validates; subtypes are applied in `OnStart`; decompiled B9PartSwitch 2.21.0.4). So the
@@ -209,10 +366,32 @@ ghost applies each `ModuleB9PartSwitch` module's shown subtype itself (`Ghost/Gh
 value: the first subtype with the highest `defaultSubtypePriority`), its `TRANSFORM` offsets
 (position added, rotation multiplied in, scale multiplied per axis) and the `transform` enable
 lists (a transform is shown when, for every B9 module, the shown subtype lists it or no other
-subtype does). B9 reads no compile-time reference: everything comes from the part config and the
-snapshot. Not modelled: `TEXTURE`, `MATERIAL` and `MODULE` subtype rules (a subtype carrying any
-is flagged `skin-not-modelled:b9` by the parity sweep), and B9's tank / resource switching, which
-changes nothing visible.
+subtype does). Its `TEXTURE` nodes and its `MATERIAL` nodes' `FLOAT` and `TEXTURE` go on the first
+material of the renderers they pick (`transform` = on the transform, `baseTransform` = on and below
+it, neither = the whole model); `currentTexture` is compared with the prefab's texture, and a property
+belongs to the first module that changes it. Station Parts' default surface (Insulated) and its white,
+metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches the transforms it names
+off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
+the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
+the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
+uses one on a part) and `MODULE` rules; the parity sweep flags a subtype carrying either
+`skin-not-modelled:b9`. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
+only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
+RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
+`ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
+B9's tank / resource switching, which changes nothing visible.
+
+Two B9 modules with one `moduleID` on a part: `CustomPartModule.Start` logs an error and removes the
+second, so its choice is in no later save or snapshot. Near Future has two such parts,
+`orbital-engine-375` (`meshSwitch`: mount and tanks) and `nflv-cluster-mount-upper-5-2` (`shroudLength`:
+length and colour). The real part keeps the second choice until it is next loaded, the ghost shows its
+default: lane PP-21 photographed `orbital-engine-375` with its tanks on the real part and none on the
+ghost, and its four `skin-not-applied` cases are these two parts. A mod defect, left alone.
+
+A stacked engine shroud: stock parents it to the part below, and a switch that recalculates drag cubes
+then leaves a copy there (`<name>(Clone)`) and switches the engine's own object off with `isJettisoned`
+still false (`PartExtensions.FixModuleJettison`, 2.21.0.4). `PartStatePoller.PollJettisons` looks for that
+copy before it reads a switched-off shroud as thrown.
 
 - **Utility Weight 2.0.0** (`UtilityWeight.OsmiumTank`): a probe-cored mass dummy with two NO_FLOW,
   non-transferable resources (`Tons`, `Kilograms`) setting its mass, and, with B9 installed, mass,

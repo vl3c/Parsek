@@ -116,7 +116,7 @@ namespace Parsek.Tests
         {
             string path = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", "VesselCycleReFlySwitchPatch.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
             // The far-watch camera drone is never a cycle target either (DRONE-SAME).
             Assert.Contains("FilterCandidates(candidatePids, GhostMapPresence.IsGhostOrDroneVessel, isAllowed)", src);
         }

@@ -21,7 +21,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(projectRoot, "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
             Assert.True(File.Exists(path), $"MissionLoopUnitBuilder.cs not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         [Fact]

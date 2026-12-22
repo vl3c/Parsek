@@ -553,7 +553,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return File.ReadAllText(Path.Combine(root, "Source", "Parsek", relativePath));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", relativePath)));
         }
 
         private static string MethodBody(string source, string signature)

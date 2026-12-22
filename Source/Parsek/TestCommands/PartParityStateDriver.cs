@@ -326,6 +326,7 @@ namespace Parsek.TestCommands
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero,
                 attachments.Count > 0 ? attachments : null, wc.RealVariant, null);
             if (light) AddCharge(subject);
+            PartParityCaseAuthoring.AuthorScale(subject, info.partPrefab, wc.SkinOption, wc.CaseId);
             AuthorStowedPose(subject, info, run.Option);
             parts.Add(subject);
             for (int i = 0; i < nodes.Count; i++)
@@ -488,6 +489,17 @@ namespace Parsek.TestCommands
             {
                 if (m is ModuleJettison j && j.jettisonTransform != null && !run.JettisonTransforms.Contains(j.jettisonTransform))
                     run.JettisonTransforms.Add(j.jettisonTransform);
+                // B9PartSwitch leaves a copy of a stacked shroud on the part below and switches
+                // the module's own one off: the copy is what the player sees.
+                if (m is ModuleJettison b)
+                {
+                    Transform copy = PartStatePoller.FindShroudCopyOnBottomPart(part, b);
+                    if (copy != null && !run.JettisonTransforms.Contains(copy))
+                    {
+                        run.JettisonTransforms.Add(copy);
+                        ParsekLog.Verbose(Tag, $"case {wc.CaseId}: shroud copy '{copy.name}' on the part below is read as the shroud (B9PartSwitch)");
+                    }
+                }
                 // A deployed fairing's panels leave as free physical objects (D.3, thrown
                 // parts): kept with the jettison transforms, hidden once thrown, destroyed at
                 // teardown.
@@ -570,7 +582,14 @@ namespace Parsek.TestCommands
                 run.WaitSeconds = 0.0;
                 run.EndpointField = "context";
                 run.EndpointValue = run.Option.State;
-                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: context case, nothing pressed");
+                // The recorder's own first poll: a shroud that is still drawn must not be
+                // recorded as thrown. Stamped at the seed UT, so a wrong event is applied to
+                // the ghost and the picture shows the missing shroud.
+                if (run.Sets != null)
+                    PartStatePoller.PollJettisons(wc.Real, run.Sets.jettisonedShrouds, run.Scratch.JettisonNameRaw,
+                        run.Scratch.JettisonNameParsed, run.SeedUT, run.Sink);
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: context case, nothing pressed, " +
+                    $"shroudEvents={run.Sink.Events.Count.ToString(Ic)}");
                 return;
             }
             if (run.ReachedBeforePress)
@@ -629,6 +648,8 @@ namespace Parsek.TestCommands
         private static string PressModules(PartParityStateRun run, Part part, out string detail)
         {
             detail = null;
+            int shroudOwner = run.Option.Family == PartParityStateRules.FamilyJettison ? FindShroudOwner(part) : -1;
+            if (shroudOwner >= 0) return InvokeEvent(run, part, shroudOwner, SigintJettisonEvent, out detail);
             foreach (int idx in run.Option.ModuleIndices)
             {
                 PartModule m = idx >= 0 && idx < part.Modules.Count ? part.Modules[idx] : null;
@@ -654,6 +675,22 @@ namespace Parsek.TestCommands
                 }
             }
             return PartParityStateRules.ActionInvoked;
+        }
+
+        private const string SigintJettisonEvent = "jettison";
+
+        /// <summary>
+        /// The DMagic signals dish on this part whose own button throws the shroud, or -1. The mod
+        /// switches the button of <c>ModuleJettison</c> off (decompiled <c>DMSIGINT.OnStart</c>),
+        /// and its own (<c>DMSIGINT.jettison</c>) also shows the dish it hides under the shroud:
+        /// pressing the stock event leaves the dish hidden, which no player can do.
+        /// </summary>
+        private static int FindShroudOwner(Part part)
+        {
+            for (int i = 0; i < part.Modules.Count; i++)
+                if (part.Modules[i].moduleName == ModPartModuleTable.SigintModuleName
+                    && part.Modules[i].Events[SigintJettisonEvent]?.active == true) return i;
+            return -1;
         }
 
         /// <summary>One module's stock KSPEvent, recording whether the event was visible (the
@@ -1128,7 +1165,7 @@ namespace Parsek.TestCommands
             else
             {
                 wc.Ghost = evGhost;
-                double clip = ClampedClip(evGhost.State, subjectPid);
+                double clip = ClampedClip(evGhost.State, subjectPid, run.Option?.ModuleIndex ?? 0);
                 List<double> primes = run.FourRows
                     ? PartParityStateWave.EventRoutePrimeUTs(run.SeedUT, eventUTs, clip, run.SunTracker)
                     : new List<double> { run.SeedUT };
@@ -1268,10 +1305,11 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The ghost's deployable clip for the subject part, clamped the way playback
-        /// clamps it (the 3 s default when the ghost has no deployable info).</summary>
-        internal static double ClampedClip(GhostPlaybackState state, uint pid)
+        /// clamps it (the 3 s default when the ghost has no deployable info). A part with several
+        /// deploy modules answers for the option's own module.</summary>
+        internal static double ClampedClip(GhostPlaybackState state, uint pid, int moduleIndex)
         {
-            if (state?.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
+            if (GhostPlaybackLogic.FindDeployableClip(state, pid, moduleIndex) is DeployableGhostInfo d)
                 return GhostPlaybackLogic.ClampDeployableClipSeconds(d.clipLengthSeconds);
             // A chute grows each stage from its event over stock's clip time, so the event route
             // is primed after the longer stage has opened (a RealChute part: its slowest canopy).
@@ -1349,7 +1387,7 @@ namespace Parsek.TestCommands
                     }
                     break;
                 default:
-                    if (state.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
+                    if (GhostPlaybackLogic.FindDeployableClip(state, pid, opt.ModuleIndex) is DeployableGhostInfo d)
                     {
                         g.HasInfo = true;
                         g.PoseSampled = GhostPlaybackLogic.HasDeployablePose(d);
@@ -1544,7 +1582,7 @@ namespace Parsek.TestCommands
             foreach (Transform jt in jettison)
             {
                 if (jt == null || jt.GetComponentInParent<Part>() == part) continue;
-                Transform home = prefab.FindModelTransform(jt.name);
+                Transform home = prefab.FindModelTransform(PartStatePoller.ShroudNameOf(jt.name));
                 if (home == null) continue;
                 string prefix = PartParityCaseCapture.RelativePath(prefab.transform, home);
                 for (int i = 0; i < records.Count && i < renderers.Count; i++)

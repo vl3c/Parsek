@@ -215,16 +215,17 @@ namespace Parsek.Tests
 
             // No orphan tombstone: every tombstone still names a live ledger row.
             var ids = new HashSet<string>(Ledger.Actions.Select(a => a.ActionId));
+            Assert.NotEmpty(scenario.LedgerTombstones);
             Assert.All(scenario.LedgerTombstones, t => Assert.Contains(t.ActionId, ids));
 
             // HEAD's crew are handed off Recovered (a finite reservation), TIP keeps the
             // (retired) death.
-            Assert.All(Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment
-                    && a.RecordingId == "rec_origin"),
-                a => Assert.Equal(KerbalEndState.Recovered, a.KerbalEndStateField));
-            Assert.All(Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment
-                    && a.RecordingId == tipId),
-                a => Assert.Equal(KerbalEndState.Dead, a.KerbalEndStateField));
+            Assert.Equal(new[] { KerbalEndState.Recovered, KerbalEndState.Recovered },
+                Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment
+                    && a.RecordingId == "rec_origin").Select(a => a.KerbalEndStateField));
+            Assert.Equal(new[] { KerbalEndState.Dead, KerbalEndState.Dead },
+                Ledger.Actions.Where(a => a.Type == GameActionType.KerbalAssignment
+                    && a.RecordingId == tipId).Select(a => a.KerbalEndStateField));
         }
 
         [Fact]
@@ -1050,6 +1051,7 @@ namespace Parsek.Tests
             Migrate();
             Assert.Empty(AllEffectiveDeathRows());
             var ids = new HashSet<string>(Ledger.Actions.Select(a => a.ActionId));
+            Assert.NotEmpty(scenario.LedgerTombstones);
             Assert.All(scenario.LedgerTombstones, t => Assert.Contains(t.ActionId, ids));
             AssertNoOrphanRows();
         }

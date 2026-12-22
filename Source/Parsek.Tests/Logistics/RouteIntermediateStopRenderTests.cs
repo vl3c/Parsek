@@ -356,6 +356,170 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new HashSet<uint> { 10, 11, 12 }, pids);
         }
 
+        // Two docks at station B before the only stop at C, the station being the dominant vessel
+        // (the merged stack keeps its identity and the undock lists it first), as recorded in
+        // bdock-redock-transfer-recorded. The station's line is then launch, stack1, stationB,
+        // stack2, ...: it carries the transport's second docked stretch too.
+        //   launch   [100..200] -> dock B -> stack1 [200..300] -> undock
+        //   stationB [300..500], tug [300..tugEndUT] -> re-dock (both parents) -> stack2 [500..600]
+        //   -> undock -> stationB2 [600..700], tug2 [600..800] -> dock C -> stackC [800..900] -> undock
+        // transportDominantAtRedock: stack2 keeps the TRANSPORT's identity and the second undock
+        // lists the transport first, so tug2 and stackC are on that one line as well.
+        private static RecordingTree BuildTwoDocksAtBThenCTree(
+            string treeId, bool transportDominantAtRedock = false, double tugEndUT = 500)
+        {
+            Recording R(string id, uint pid, double start, double end, string parentBp, string childBp)
+            {
+                return new Recording
+                {
+                    RecordingId = id, VesselName = pid == 2 ? "B" : "Tug", VesselPersistentId = pid,
+                    ExplicitStartUT = start, ExplicitEndUT = end,
+                    ParentBranchPointId = parentBp, ChildBranchPointId = childBp
+                };
+            }
+            List<RouteConnectionWindow> Window(string id, double dockUT, double undockUT)
+            {
+                return new List<RouteConnectionWindow>
+                {
+                    new RouteConnectionWindow
+                    {
+                        WindowId = id, DockUT = dockUT, UndockUT = undockUT,
+                        TransferKind = RouteConnectionKind.DockingPort,
+                        TransportPartPersistentIds = new List<uint> { 1, 2 },
+                        EndpointPartPersistentIds = new List<uint> { 10, 11, 12 }
+                    }
+                };
+            }
+            var stack1 = R("stack1", 2, 200, 300, "bp-dock1", "bp-undock1");
+            stack1.RouteConnectionWindows = Window("w1", 200, 300);
+            var stack2 = R("stack2", transportDominantAtRedock ? 1u : 2u, 500, 600, "bp-dock2", "bp-undock2");
+            stack2.RouteConnectionWindows = Window("w2", 500, 600);
+            var tree = new RecordingTree { Id = treeId, RootRecordingId = "launch" };
+            foreach (var r in new[]
+            {
+                R("launch", 1, 100, 200, null, "bp-dock1"), stack1,
+                R("stationB", 2, 300, 500, "bp-undock1", "bp-dock2"),
+                R("tug", 1, 300, tugEndUT, "bp-undock1", "bp-dock2"), stack2,
+                R("stationB2", 2, 600, 700, "bp-undock2", null),
+                R("tug2", 1, 600, 800, "bp-undock2", "bp-dockC"),
+                R("stackC", 1, 800, 900, "bp-dockC", "bp-undockC"),
+                R("tugC", 1, 900, 950, "bp-undockC", null),
+                R("stationC", 3, 900, 950, "bp-undockC", null)
+            })
+                tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(BP("bp-dock1", BranchPointType.Dock, new[] { "launch" }, new[] { "stack1" }, 200));
+            tree.BranchPoints.Add(BP("bp-undock1", BranchPointType.Undock, new[] { "stack1" }, new[] { "stationB", "tug" }, 300));
+            BranchPoint redock = BP("bp-dock2", BranchPointType.Dock, new[] { "tug", "stationB" }, new[] { "stack2" }, 500);
+            redock.TargetVesselPersistentId = 2;
+            tree.BranchPoints.Add(redock);
+            tree.BranchPoints.Add(BP("bp-undock2", BranchPointType.Undock, new[] { "stack2" },
+                transportDominantAtRedock ? new[] { "tug2", "stationB2" } : new[] { "stationB2", "tug2" }, 600));
+            tree.BranchPoints.Add(BP("bp-dockC", BranchPointType.Dock, new[] { "tug2" }, new[] { "stackC" }, 800));
+            tree.BranchPoints.Add(BP("bp-undockC", BranchPointType.Undock, new[] { "stackC" }, new[] { "tugC", "stationC" }, 900));
+            return tree;
+        }
+
+        // The loop of an untrimmed route from the pad that ends at lastDockUT, with one stop
+        // there or (keptMiddleDockUT) a middle stop as well.
+        private static GhostPlaybackLogic.LoopUnit BuildPadRouteUnit(
+            RecordingTree tree, double lastDockUT, double? keptMiddleDockUT,
+            out Mission mission, out HashSet<string> members)
+        {
+            RecordingStore.CommittedTrees.Add(tree);
+            var committed = new List<Recording>(tree.Recordings.Values);
+            var builder = new RouteFixtureBuilder()
+                .WithId("route-" + tree.Id)
+                .WithBackingMissionTreeId(tree.Id)
+                .WithSchedule(1000.0, 1000.0)
+                .WithLoopAnchorUT(100.0);
+            if (keptMiddleDockUT.HasValue)
+                builder.WithStop(new RouteStop { RecordedDockUT = keptMiddleDockUT.Value });
+            builder.WithStop(new RouteStop { RecordedDockUT = lastDockUT });
+            Route route = builder.Build();
+            route.RecordedDockUT = lastDockUT;
+            foreach (string key in RouteBackingMission.ComputeExcludedIntervalKeys(
+                         tree, segmentEndUT: lastDockUT, launchUT: 100.0))
+                route.ExcludedIntervalKeys.Add(key);
+            mission = RouteBackingMission.BuildMission(route, currentUT: 100000.0);
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                mission, new List<RecordingTree> { tree }, committed, AutoInterval, null,
+                ParsekSettings.LandingBodyAlignmentMode, false, out GhostPlaybackLogic.LoopUnit unit));
+            members = new HashSet<string>();
+            foreach (int i in unit.MemberIndices)
+                members.Add(committed[i].RecordingId);
+            return unit;
+        }
+
+        private static void AssertTransportDrawnToC(
+            GhostPlaybackLogic.LoopUnit unit, Mission mission, HashSet<string> members)
+        {
+            foreach (string id in new[] { "launch", "stack1", "tug", "stack2", "tug2" })
+                Assert.True(members.Contains(id), id + " must draw");
+            Assert.True(RouteLoopClock.IsDockUTInSpan(unit, 800.0),
+                "the dock at C must stay in the loop, got span end " + unit.SpanEndUT);
+            foreach (string id in new[] { "stack1", "stack2" })
+                Assert.Equal(new HashSet<uint> { 10, 11, 12 }, mission.RouteHiddenPartPidsByRecordingId[id]);
+            Assert.False(members.Contains("stationB2"), "the station's leg after the last undock at B must not draw");
+        }
+
+        // catches: the station's line cut from the FIRST undock on, which also cuts the second
+        // docked stretch the same line carries, so the ship is not drawn from dock 2 to undock 2
+        // (and, with the transport dominant at the re-dock, everything up to the last dock, so
+        // the route never delivers). For an empty two-dock visit before the only stop and for a
+        // re-dock at a kept middle stop (todo ROUTES-FINISH-1-0-6 A7) alike.
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void BuildMission_RedockOnTheStationsLine_SecondDockedStretchStaysDrawn(
+            bool transportDominantAtRedock, bool keptMiddleStop)
+        {
+            RecordingTree tree = BuildTwoDocksAtBThenCTree("t-redock", transportDominantAtRedock);
+
+            GhostPlaybackLogic.LoopUnit unit = BuildPadRouteUnit(
+                tree, 800.0, keptMiddleStop ? 200.0 : (double?)null, out Mission mission, out HashSet<string> members);
+
+            AssertTransportDrawnToC(unit, mission, members);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("IntermediateStopRender:")
+                && l.Contains("carries the transport again after the undock at 300"));
+        }
+
+        // The mirror: the route ends at the second dock at B, so nothing of the transport is on
+        // the station's line after the first undock and that leg is still cut.
+        [Fact]
+        public void BuildMission_RouteEndsAtTheRedock_StationLegStillNotMember()
+        {
+            RecordingTree tree = BuildTwoDocksAtBThenCTree("t-redock-end");
+
+            GhostPlaybackLogic.LoopUnit unit = BuildPadRouteUnit(
+                tree, 500.0, null, out Mission mission, out HashSet<string> members);
+
+            Assert.Equal(new HashSet<string> { "launch", "stack1", "tug" }, members);
+            Assert.True(RouteLoopClock.IsDockUTInSpan(unit, 500.0));
+            Assert.Equal(new HashSet<uint> { 10, 11, 12 }, mission.RouteHiddenPartPidsByRecordingId["stack1"]);
+        }
+
+        // catches: the station's leg cut although it alone reaches the last dock (the
+        // transport's own leg ends a moment before it), which takes the dock out of the loop
+        // and stops the route delivering.
+        [Fact]
+        public void BuildMission_OnlyTheStationLegReachesTheLastDock_DockStaysInSpan()
+        {
+            RecordingTree tree = BuildTwoDocksAtBThenCTree("t-redock-short", tugEndUT: 499.5);
+
+            GhostPlaybackLogic.LoopUnit unit = BuildPadRouteUnit(
+                tree, 500.0, null, out Mission mission, out HashSet<string> members);
+
+            Assert.True(RouteLoopClock.IsDockUTInSpan(unit, 500.0),
+                "the last dock must stay in the loop, got span end " + unit.SpanEndUT);
+            Assert.Contains("stationB", members);
+            Assert.Equal(new HashSet<uint> { 10, 11, 12 }, mission.RouteHiddenPartPidsByRecordingId["stack1"]);
+            Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("IntermediateStopRender:")
+                && l.Contains("would take the last dock out of the loop"));
+        }
+
+        // One stop, and no other dock before it: nothing is hidden or cut.
         [Fact]
         public void BuildMission_SingleStopRoute_NoMaskAndNoExtraKeys()
         {
@@ -367,7 +531,7 @@ namespace Parsek.Tests.Logistics
                 .WithBackingMissionTreeId(treeId)
                 .WithSchedule(1500.0, 1500.0)
                 .WithLoopAnchorUT(1000.0)
-                .WithStop(new RouteStop { RecordedDockUT = 2500 })
+                .WithStop(new RouteStop { RecordedDockUT = 1500 })
                 .Build();
 
             Mission mission = RouteBackingMission.BuildMission(route, currentUT: 100000.0);

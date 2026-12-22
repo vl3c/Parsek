@@ -62,12 +62,15 @@ namespace Parsek.Tests
         [InlineData(true, (int)TerminalState.Orbiting, false, true, true, (int)FarWatchEndSpawnHold.BodyFixed)]
         [InlineData(false, (int)TerminalState.Landed, false, false, true, (int)FarWatchEndSpawnHold.Inertial)]
         [InlineData(false, (int)TerminalState.Orbiting, false, false, false, (int)FarWatchEndSpawnHold.BodyFixed)]
+        // Beside a line-end ghost that coasts, whatever the ending (a line trimmed in orbit), on a clear orbit only.
+        [InlineData(true, (int)TerminalState.Landed, false, false, true, (int)FarWatchEndSpawnHold.Inertial, true)]
+        [InlineData(true, (int)TerminalState.Orbiting, false, false, false, (int)FarWatchEndSpawnHold.BodyFixed, true)]
         public void LoopCopyHold_CoastsOnlyOnAClearOrbit(bool betweenCopies, int? terminal, bool unfinishedClear,
-            bool ghostAtEndSpot, bool droneClear, int want)
+            bool ghostAtEndSpot, bool droneClear, int want, bool ghostCoasts = false)
         {
             TerminalState? t = terminal.HasValue ? (TerminalState?)terminal.Value : null;
             Assert.Equal((FarWatchEndSpawnHold)want, FarWatchGapDecisions.ChooseLoopCopyHold(
-                betweenCopies, t, unfinishedClear, ghostAtEndSpot, droneClear));
+                betweenCopies, t, unfinishedClear, ghostAtEndSpot, droneClear, ghostCoasts));
         }
 
         [Fact]
@@ -77,6 +80,121 @@ namespace Parsek.Tests
                 null, false, true, 3, "abc", "Mun", 12345.6);
             Assert.Equal("loop copy hold: drone hold=Inertial betweenCopies=True terminal=(none) ghostAtEndSpot=False "
                 + "droneOnClearOrbit=True rec=#3 id=abc body=Mun altM=12346", line);
+        }
+
+        // ------------------------------------------------------------------ the ghost at a mission line's end
+
+        private static bool KerbinShape(string body, out double radius, out double top)
+        {
+            radius = 600000.0;
+            top = 70000.0;
+            return body == "Kerbin";
+        }
+
+        private static OrbitSegment Seg(double start, double end, double sma, string body = "Kerbin") =>
+            new OrbitSegment { startUT = start, endUT = end, semiMajorAxis = sma, eccentricity = 0.001, bodyName = body, epoch = start };
+
+        // catches: a looped ship whose line ends in orbit pinned over the ground (nothing chosen), a landed,
+        // destroyed or falling end sent on an orbit, and a line trimmed in orbit judged by the ending of a
+        // recording that goes on past the trim.
+        [Theory]
+        [InlineData((int)TerminalState.Orbiting, 200.0, 750000.0, "Kerbin", true, "orbit-segment")]
+        [InlineData((int)TerminalState.Docked, 200.0, 750000.0, "Kerbin", true, "orbit-segment")]
+        [InlineData(null, 200.0, 750000.0, "Kerbin", true, "orbit-segment")]
+        [InlineData((int)TerminalState.Landed, 200.0, 750000.0, "Kerbin", false, "ending-does-not-coast")]
+        [InlineData((int)TerminalState.Destroyed, 200.0, 750000.0, "Kerbin", false, "ending-does-not-coast")]
+        [InlineData((int)TerminalState.Orbiting, 200.0, 660000.0, "Kerbin", false, "orbit-segment orbit-not-clear")]
+        [InlineData((int)TerminalState.Orbiting, 200.0, 750000.0, "Gone", false, "orbit-segment no-body")]
+        [InlineData((int)TerminalState.Landed, 150.0, 750000.0, "Kerbin", true, "orbit-segment")]
+        [InlineData((int)TerminalState.Orbiting, 90.0, 750000.0, "Kerbin", false, "trimmed-off-orbit")]
+        public void LineEndCoast_TakesTheOrbitTheLineEndsOn(int? terminal, double lineEnd, double sma, string body,
+            bool want, string wantSource)
+        {
+            var rec = new Recording { RecordingId = "line", ExplicitStartUT = 50, ExplicitEndUT = 200,
+                TerminalStateValue = terminal.HasValue ? (TerminalState?)terminal.Value : null };
+            rec.OrbitSegments.Add(Seg(100, 200, sma, body));
+            Assert.Equal(want, ParsekPlaybackPolicy.TryChooseLineEndCoast(rec, rec, lineEnd, KerbinShape,
+                out OrbitSegment segment, out string source));
+            Assert.Equal(wantSource, source);
+            if (want) Assert.Equal(sma, segment.semiMajorAxis);
+        }
+
+        // An end flown in physics stores no segment there: its terminal orbit is the one it ended on.
+        [Fact]
+        public void LineEndCoast_PhysicsEnd_TakesTheTerminalOrbit()
+        {
+            var rec = new Recording { RecordingId = "line", ExplicitStartUT = 50, ExplicitEndUT = 200,
+                TerminalStateValue = TerminalState.Orbiting, TerminalOrbitBody = "Kerbin",
+                TerminalOrbitSemiMajorAxis = 710000.0, TerminalOrbitEccentricity = 0.001, TerminalOrbitEpoch = 200 };
+            Assert.True(ParsekPlaybackPolicy.TryChooseLineEndCoast(rec, rec, 200.0, KerbinShape,
+                out OrbitSegment segment, out string source));
+            Assert.Equal("terminal-orbit", source);
+            Assert.Equal(710000.0, segment.semiMajorAxis);
+        }
+
+        // catches: the engine never moving the ghost on, moving it by the raw game clock, or a coast that
+        // stops being drawn still reported to the drone.
+        [Fact]
+        public void LineEndCoast_MovesOnByTheTimeSinceTheAsk_AndEndsWhenItCannotBeDrawn()
+        {
+            var engine = new GhostPlaybackEngine(null);
+            var calls = new List<string>();
+            bool draws = true;
+            engine.CoastLineEndGhost = (int i, IPlaybackTrajectory t, GhostPlaybackState s, double end, double coast, bool start) =>
+            {
+                calls.Add(string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0} end={1} coast={2} start={3}", i, end, coast, start));
+                return draws;
+            };
+            var state = new GhostPlaybackState();
+            Assert.False(engine.TryCoastLineEnd(3, null, state, 200.0, 9000.0, ask: false));
+            Assert.Empty(calls);
+            Assert.True(engine.TryCoastLineEnd(3, null, state, 200.0, 9000.0, ask: true));
+
+            const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+            var holds = (System.Collections.IDictionary)typeof(GhostPlaybackEngine).GetField("unitLineEndHolds", Private).GetValue(engine);
+            Type holdType = typeof(GhostPlaybackEngine).GetNestedType("UnitLineEndHold", System.Reflection.BindingFlags.NonPublic);
+            object hold = Activator.CreateInstance(holdType);
+            holdType.GetField("AskUT").SetValue(hold, 9000.0);
+            holdType.GetField("Coasts").SetValue(hold, true);
+            holds[3] = hold;
+
+            Assert.True(engine.IsUnitLineEndCoasting(3));
+            // The camera follows the ended copy, never the row's next one (a relaunch inside the hold).
+            holdType.GetField("Cycle").SetValue(hold, 4L);
+            holds[3] = hold;
+            state.loopCycleIndex = 4;
+            engine.ghostStates[3] = state;
+            Assert.True(engine.TryGetCoastingLineEndGhost(3, out GhostPlaybackState followed));
+            Assert.Same(state, followed);
+            engine.ghostStates[3] = new GhostPlaybackState { loopCycleIndex = 5 };
+            Assert.False(engine.TryGetCoastingLineEndGhost(3, out _));
+            engine.ghostStates[3] = state;
+            Assert.True(engine.TryCoastLineEnd(3, null, state, 200.0, 9001.5, ask: false));
+            draws = false;
+            Assert.False(engine.TryCoastLineEnd(3, null, state, 200.0, 9002.0, ask: false));
+            Assert.False(engine.IsUnitLineEndCoasting(3));
+            Assert.False(engine.TryGetCoastingLineEndGhost(3, out _));
+            Assert.True(engine.IsUnitLineEndHeld(3));
+            Assert.Equal(new[] { "3 end=200 coast=0 start=True", "3 end=200 coast=1.5 start=False", "3 end=200 coast=2 start=False" }, calls);
+        }
+
+        // catches: the coast built and not asked, asked after the hold is recorded (the drone would pin
+        // itself on the first tick), or the camera left behind at the end spot.
+        [Fact]
+        public void Wiring_TheLineEndHoldCoastsItsGhost_AndTheCameraAndDroneFollow()
+        {
+            string hold = Body(Read("Ghost/GhostPlaybackEngine.UnitLineEnd.cs"), "private void HoldWatchedLineEnd(");
+            int later = hold.IndexOf("coasts = !ask && TryCoastLineEnd(", StringComparison.Ordinal);
+            int place = hold.IndexOf("if (!coasts)\n                    PositionGhostAtLoopEndUT(", StringComparison.Ordinal);
+            int ask = hold.IndexOf("ctx.currentUT, ask: true);", StringComparison.Ordinal);
+            int record = hold.IndexOf("Coasts = coasts", StringComparison.Ordinal);
+            Assert.True(later > 0 && later < place && place < ask && ask < record && record < hold.IndexOf("OnLoopCameraAction", StringComparison.Ordinal));
+            Assert.Contains("engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;", Read("Controllers/ParsekFlight.cs"));
+            string retarget = Body(Read("Controllers/WatchModeController.cs"), "private bool TryResolveOverlapRetarget(");
+            Assert.Contains("host.Engine.TryGetCoastingLineEndGhost(watchedRecordingIndex, out GhostPlaybackState coasting)", retarget);
+            Assert.Contains("MoveHoldAnchorToGhost(coasting);", retarget);
+            string drone = Body(Read("Controllers/FarWatchController.Gaps.cs"), "private void HoldForLoopCopy(");
+            Assert.Contains("bool ghostAtEndSpot = !ghostCoasts && host.IsWatchedLineEndHeldForFarWatch(index);", drone);
         }
 
         // catches: the rewatch drone in a clear orbit pinned over the ground for the countdown, or
@@ -251,7 +369,7 @@ namespace Parsek.Tests
         private static string Read(string relative)
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return File.ReadAllText(Path.Combine(root, "Source", "Parsek", relative.Replace('/', Path.DirectorySeparatorChar)))
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", relative.Replace('/', Path.DirectorySeparatorChar))))
                 .Replace("\r\n", "\n");
         }
 

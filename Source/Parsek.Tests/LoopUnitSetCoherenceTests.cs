@@ -35,7 +35,7 @@ namespace Parsek.Tests
                 path = Path.Combine(ProjectRoot, Path.Combine(trimmed));
             }
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // The engine is a partial class over GhostPlaybackEngine.cs and its
@@ -46,19 +46,19 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(ProjectRoot, "Parsek", "Ghost", "GhostPlaybackEngine.cs");
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            return GhostPlaybackEngineSourceFiles.ReadAll(Path.GetDirectoryName(path));
+            return SourceScanText.StripCSharpComments(GhostPlaybackEngineSourceFiles.ReadAll(Path.GetDirectoryName(path)));
         }
 
         [Fact]
         public void ParsekFlight_PushesItsCachedSetIntoTheEngine_AndExposesTheSameField()
         {
-            string source = ParsekFlightSourceFiles.ReadAll(Path.Combine(ProjectRoot, "Source", "Parsek"));
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(Path.Combine(ProjectRoot, "Source", "Parsek")));
 
             // One build site: the signature-gated DriveMissionLoopUnits pushes the cached set into the
             // engine every frame...
-            Assert.Contains("host.engine.SetLoopUnits(host.cachedLoopUnits);", source);
+            Assert.Contains("host.engine.SetLoopUnits(host.Lane.cachedLoopUnits);", source);
             // ...and the flight map readers (polyline Driver) get the SAME field back.
-            Assert.Contains("internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;", source);
+            Assert.Contains("internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => Lane.cachedLoopUnits;", source);
         }
 
         [Fact]

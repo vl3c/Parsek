@@ -11,7 +11,7 @@ namespace Parsek.Tests.Logistics
     /// <summary>
     /// The route event log's per-route index (todo ROUTE-TICK-EVENT-LOG-SCANS): after every way
     /// the log changes (append, append range, refused append, replace, rewind retire, window
-    /// removal, removal, cold load, reset), <see cref="RouteEventLog.RowsForRoute"/> and
+    /// removal, removal, cold load, reset), <see cref="RouteEventLog.StoredRowsForRoute"/> and
     /// <see cref="RouteEventLog.RowsForCycle"/> return exactly the rows a full scan of
     /// <see cref="RouteEventLog.Events"/> filtered by ordinal route id (and cycle id) returns,
     /// in the same order, and <see cref="RouteEventLog.IndexMatchesFullScanForTesting"/> agrees.
@@ -77,7 +77,7 @@ namespace Parsek.Tests.Logistics
             foreach (string routeId in RouteIds.Concat(new[] { "route-unknown", "", null }))
             {
                 var expected = all.Where(e => string.Equals(e.RouteId, routeId, StringComparison.Ordinal)).ToList();
-                AssertSameRows(expected, RouteEventLog.RowsForRoute(routeId), step + " route=" + (routeId ?? "(null)"));
+                AssertSameRows(expected, RouteEventLog.StoredRowsForRoute(routeId), step + " route=" + (routeId ?? "(null)"));
                 foreach (string cycleId in CycleIds.Concat(new[] { "cycle-unknown" }))
                 {
                     // Every reader refuses an empty route or cycle id before it scans.
@@ -125,7 +125,7 @@ namespace Parsek.Tests.Logistics
             AssertIndexEqualsFullScan("refused Add");
 
             double cutoff = RouteEventLog.Events[RouteEventLog.Events.Count / 2].UT;
-            RouteEventLog.RetireFutureRouteActionsAtRewind(cutoff, out List<RouteEvent> kept);
+            RouteEventLog.RetireFutureRouteActionsAtRewind(cutoff, out IReadOnlyList<RouteEvent> kept);
             AssertIndexEqualsFullScan("RetireFutureRouteActionsAtRewind");
             Assert.Equal(kept.Count, RouteEventLog.Events.Count);
 
@@ -142,7 +142,7 @@ namespace Parsek.Tests.Logistics
             int removed = RouteEventLog.RemoveWhere(e => e.RouteId == "route-b", "test");
             Assert.True(removed > 0, "the random log held no route-b row");
             AssertIndexEqualsFullScan("RemoveWhere");
-            Assert.Empty(RouteEventLog.RowsForRoute("route-b"));
+            Assert.Empty(RouteEventLog.StoredRowsForRoute("route-b"));
 
             RouteEventLog.RemoveWhere(e => false, "test (nothing)");
             AssertIndexEqualsFullScan("RemoveWhere (nothing removed)");
@@ -298,7 +298,7 @@ namespace Parsek.Tests.Logistics
                         bool full = RouteOrchestrator.IsHoldReasonRecordedInOpenEpisode(
                             RouteEventLog.Events, routeId, kind, detail);
                         bool indexed = RouteOrchestrator.IsHoldReasonRecordedInOpenEpisode(
-                            RouteEventLog.RowsForRoute(routeId), routeId, kind, detail);
+                            RouteEventLog.StoredRowsForRoute(routeId), routeId, kind, detail);
                         Assert.Equal(full, indexed);
                         if (full) held++;
                     }
@@ -315,14 +315,14 @@ namespace Parsek.Tests.Logistics
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string Read(string rel) => System.IO.File.ReadAllText(System.IO.Path.Combine(root, rel));
+            string Read(string rel) => SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(root, rel)));
             string delivery = Read("Source/Parsek/Logistics/RouteOrchestrator.Delivery.cs");
             Assert.Contains("stopIndex * SeqStride + 3, RouteEventLog.RowsForCycle(route.Id, cycleId));", delivery);
             Assert.Equal(3, CountOf(delivery, "RouteEventLog.RowsForCycle(routeId, cycleId);"));
             Assert.Contains("RouteEventLog.RowsForCycle(route.Id, cycleId);", delivery);
             Assert.DoesNotContain("= RouteEventLog.Events;", delivery);
             string holds = Read("Source/Parsek/Logistics/RouteOrchestrator.Holds.cs");
-            Assert.Contains("els = RouteEventLog.RowsForRoute(route.Id);", holds);
+            Assert.Contains("els = RouteEventLog.StoredRowsForRoute(route.Id);", holds);
         }
 
         private static int CountOf(string text, string needle)
@@ -342,10 +342,10 @@ namespace Parsek.Tests.Logistics
             RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 1000.0, "route-a", "cycle-0"));
             RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 1010.0, "route-b", "cycle-1"));
             RouteEventLog.IndexDisabledForTesting = true;
-            Assert.Same(RouteEventLog.Events, RouteEventLog.RowsForRoute("route-a"));
+            Assert.Same(RouteEventLog.StoredRows, RouteEventLog.StoredRowsForRoute("route-a"));
             Assert.Same(RouteEventLog.Events, RouteEventLog.RowsForCycle("route-a", "cycle-0"));
             RouteEventLog.IndexDisabledForTesting = false;
-            Assert.Single(RouteEventLog.RowsForRoute("route-a"));
+            Assert.Single(RouteEventLog.StoredRowsForRoute("route-a"));
         }
     }
 }

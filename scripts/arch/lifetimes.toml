@@ -336,6 +336,10 @@ rowsByRoute = "save: the per-route index derived from the event list; every muta
 rowsByRouteCycle = "save: the per-route, per-cycle half of the same index, kept and rebuilt with it"
 runStampRouteId = "scoped: the run queue sets it around one window and clears it after, so rows the window writes carry the run instant"
 runStampUT = "scoped: set and cleared with runStampRouteId around one window"
+tablesByRoute = "save: the folded-run half of the same index, kept and rebuilt with it"
+eventsView = "save: the expanded view of the event list, built when read; LoadFrom clears it"
+eventsViewVersion = "save: the StateVersion eventsView was built at; cleared with it"
+catchUpUT = "save: the warp catch-up under way, stamped on its runs' rows; LoadFrom ends it"
 
 [[type]]
 name = "Parsek.Logistics.RouteOrchestrator"
@@ -346,6 +350,7 @@ catchUpBacklogOpen = "save: whether the run queue left owed runs for the next ti
 timeJumpDrainPending = "save: a Parsek time jump raised the run budget until the backlog drains; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 noLoopUnitSinceUT = "save: when each route's loop unit went missing, for the no-loop-unit seed grace; RouteStore.LoadRoutesFrom clears it through ResetCatchUpSessionState"
 loopRunPool = "process: pooled per-tick scratch rows of the run queue, refilled on every tick"
+clockRate = "process: the game clock's rate, handed in by the scenario before every route tick"
 
 [[type]]
 name = "Parsek.GroupHierarchyStore"
@@ -446,6 +451,11 @@ reason = "ERS / ELS / suppression / retired / timeline-inactive caches keyed on 
 name = "Parsek.EscapeTrajectoryTerminal"
 default = "process"
 reason = "the spawn carry's path cache, keyed on the seed's elements, the start UT, the boundary suppressions and every body's constants and position at the start UT; a path depends on nothing else, so no load makes an entry wrong"
+
+[[type]]
+name = "Parsek.LoopTurnBack"
+default = "process"
+reason = "the composed drawn-with key of a live anchor vessel, keyed by its pid; a key's text depends on nothing else, so no load makes an entry wrong"
 
 [[type]]
 name = "Parsek.OrbitClearance"
@@ -787,6 +797,7 @@ reason = "watch-mode camera follow"
 CurrentUTNow = "test-hook: clock provider; only the type initialiser writes it in production"
 CurrentWarpRateNow = "test-hook: warp-rate provider; only the type initialiser writes it in production"
 RealtimeNow = "test-hook: real-time clock provider; only the type initialiser writes it in production"
+UnpausedFrameSecondsNow = "test-hook: frame time provider; only the type initialiser writes it in production"
 
 [[type]]
 name = "Parsek.MarkerValidator"
@@ -1015,6 +1026,7 @@ hingePistonTransformsField = "process: reflection cache of a stock field"
 hingePistonTransformsFieldResolved = "process: resolve-once latch for that reflection cache"
 animationRestSampleCache = "process: prefab-derived animation rest-state sample cache, cleared with ClearAnimateHeatCache"
 nozzleGlowSampleCache = "process: prefab-derived nozzle glow clip sample cache, cleared with ClearAnimateHeatCache"
+modClipSampleCache = "process: prefab-derived mod part clip sample cache, cleared with ClearAnimateHeatCache"
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
 waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
@@ -1250,6 +1262,11 @@ default = "scoped"
 reason = "opened by a stock player entry point's Prefix and closed by its Finalizer; the replay bypass is set and cleared in a try/finally"
 
 [[type]]
+name = "Parsek.ClawGrabScope"
+default = "scoped"
+reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch's Prefix (or by KerbalEVA.OnGrapple just before it), closed by its Finalizer; counts only in the frame it opened in"
+
+[[type]]
 name = "Parsek.EvaConstructionPickupScope"
 default = "scoped"
 reason = "opened around one EVAConstructionModeEditor.PickupPart call by EvaConstructionPickupScopePatch's Prefix, closed by its Finalizer"
@@ -1289,6 +1306,13 @@ reason = "Replace installs the save's departures on a cold load (LoadUnrecordedD
 prelaunchSnapshot = "process: the Revert-to-editor target's departures; mirrors stock FlightDriver.PreLaunchState, which survives an F9, as ParsekScenario.prelaunchEntryLedgerActionIds does"
 
 [[type]]
+name = "Parsek.RewatchStockNotices"
+reason = "the open stock notice source of a Mission Rewatch (design-mission-rewatch.md 16)"
+[type.fields]
+sourceDepth = "scoped: opened around one stock call by RewatchStockNoticeSourcePatch, closed by its Finalizer"
+sourceName = "scoped: opened around one stock call by RewatchStockNoticeSourcePatch, closed by its Finalizer"
+
+[[type]]
 name = "Parsek.RewatchReturnMainBodyPatch"
 default = "scene"
 reason = "the frame number of a rewatch return's scene request: valid for that one frame only, cleared by the first FixedUpdate of a later frame"
@@ -1312,15 +1336,23 @@ reason = "the multiplayer race gate: one answer for the whole process, about whi
 current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
 
 [[type]]
+name = "Parsek.RaceFreeze"
+reason = "the multiplayer race freeze: the rewatch's answer, the leftover return point's, and the freeze as last logged"
+[type.fields]
+rewatchRunning = "process: installed once by the race host at the game's start"
+readReturnPoint = "process: the reader of the return point on disk, installed once beside it"
+returnPointOpen = "process: that reader's answer; forgotten at every scene request and after every load, so it never outlives the save it was read for"
+loggedReason = "process: the freeze's reason in the log's last line; it follows the race gate and the rewatch, which outlive a load"
+frozenSince = "process: when that freeze began, a stopwatch reading"
+
+[[type]]
 name = "Parsek.RaceSession"
 reason = "the race of the loaded save, one session per scene"
 [type.fields]
 Current = "scene: attached by the race scenario's OnLoad, detached in its OnDestroy (and by the race host's correction after the load when the race is no longer active)"
 
 [[type]]
-name = "Parsek.RaceFreeze"
-reason = "the multiplayer race freeze: the rewatch's answer, and the freeze as last logged"
+name = "Parsek.ParsekTimeFormat"
+reason = "the calendar is read live on every call; only the log latch is kept"
 [type.fields]
-rewatchRunning = "process: installed once by the race host at the game's start"
-loggedReason = "process: the freeze's reason in the log's last line; it follows the race gate and the rewatch, which outlive a load"
-frozenSince = "process: when that freeze began, a stopwatch reading"
+loggedModLengths = "process: the mod formatter's lengths last written to the log, so each calendar is logged once"

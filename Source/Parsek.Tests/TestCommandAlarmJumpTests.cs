@@ -189,7 +189,7 @@ namespace Parsek.Tests
         {
             var all = new List<string> { AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek" };
             all.AddRange(parts);
-            return File.ReadAllText(Path.Combine(all.ToArray()));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(all.ToArray())));
         }
 
         // ----- Dispatch -----

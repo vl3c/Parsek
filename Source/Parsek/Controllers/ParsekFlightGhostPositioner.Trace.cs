@@ -69,13 +69,11 @@ namespace Parsek
             Vector3d predictedVsActual = ghostWorld - predictedWorld;
             // Parent ghost world position (rendered) so we can log the
             // RENDERED parent-vs-debris distance on screen. Looked up via
-            // the engine's recordingId mapping; returns false when the
+            // the lane's recordingId mapping; returns false when the
             // parent ghost hasn't materialized yet (in which case the
             // distance fields stay NaN in the log).
-            Vector3d parentGhostWorld = Vector3d.zero;
-            bool parentGhostFound = host.engine != null
-                && host.engine.TryGetGhostWorldByRecordingId(
-                    traj.ParentAnchorRecordingId, out parentGhostWorld);
+            bool parentGhostFound = lane.GhostWorlds.TryGetGhostWorldByRecordingId(
+                traj.ParentAnchorRecordingId, out Vector3d parentGhostWorld);
             double renderedParentDist = parentGhostFound
                 ? (ghostWorld - parentGhostWorld).magnitude
                 : double.NaN;
@@ -352,7 +350,7 @@ namespace Parsek
             // expectation decodes the same display
             // substitute (the pre-turn and the seam eases happen after the decode and stay in
             // the residual).
-            GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
+            GhostAttitudeSeams seams = lane.AttitudeSeams;
             bool aligned = seams.TryGetAlignedAxes(
                 state?.ghost, out Quaternion forwardOfr, out Quaternion reversedOfr, out Vector3 noseLocal);
 
@@ -378,7 +376,7 @@ namespace Parsek
                 }
                 return TryResolveSurfaceAttitudeForTrace(
                     section.bodyFixedFrames, playbackUT, shiftSeconds, turnBack, "body-fixed", out expected, out rotRef,
-                    GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId));
+                    GhostPlaybackLogic.TurnBackAnchorKey(section));
             }
 
             // 3. RELATIVE sections: recorded anchor only.

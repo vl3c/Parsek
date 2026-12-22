@@ -22,11 +22,14 @@ file's, and the recompute still reads a real PNG through ``gui_mirror.read_png``
 from __future__ import annotations
 
 import gzip
+import functools
 import json
 import os
+import pickle
 import shutil
 import struct
 import sys
+import tempfile
 from typing import Dict, List, Optional, Sequence, Tuple
 
 _TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools")
@@ -96,6 +99,44 @@ def empty_mask(tile: int) -> Mask:
     return [[False] * tile for _ in range(tile)]
 
 
+def clone(value):
+    """``copy.deepcopy`` for a sidecar: plain data only, about ten times as fast."""
+    return pickle.loads(pickle.dumps(value, pickle.HIGHEST_PROTOCOL))
+
+
+def memo_case(build):
+    """A case builder that builds each set of arguments once and hands every caller its own
+    copy. Arguments that do not pickle (a progress function) are built every time."""
+    built: Dict = {}
+
+    @functools.wraps(build)
+    def wrapper(*args, **kw):
+        try:
+            key = pickle.dumps((args, sorted(kw.items())), pickle.HIGHEST_PROTOCOL)
+        except (pickle.PicklingError, AttributeError, TypeError):
+            return build(*args, **kw)
+        if key not in built:
+            built[key] = pickle.dumps(build(*args, **kw), pickle.HIGHEST_PROTOCOL)
+        return pickle.loads(built[key])
+    return wrapper
+
+
+def memo_pure(measure):
+    """A pure measurement keyed by its first argument (the pixels, or the rows) and the text
+    of the others: the sweeps and tamper tests measure the same unchanged pixels hundreds of
+    times, and only the recorded numbers beside them differ. Every caller gets a copy."""
+    done: Dict = {}
+
+    @functools.wraps(measure)
+    def wrapper(first, *args):
+        key = (bytes(first) if isinstance(first, (bytes, bytearray)) else repr(first), repr(args))
+        if key not in done:
+            done[key] = pickle.dumps(measure(first, *args), pickle.HIGHEST_PROTOCOL)
+        return pickle.loads(done[key])
+    return wrapper
+
+
+@memo_pure
 def reference_measure(real: Mask, ghost: Mask, area: float) -> Dict:
     """``PartParityMetrics.Measure`` (shape half), transcribed pixel by pixel."""
     h = len(real)
@@ -241,6 +282,26 @@ def sidecar(case_id: str, part: str, views: List[Dict], tile: int,
     return {k: doc.get(k) for k in partparity.CASE_KEYS}
 
 
+_REPLAYED: Dict = {}
+
+
+def replay_files(key, write, dest: str) -> None:
+    """The files ``write(dir)`` makes, in ``dest``: produced once per ``key`` in a
+    process, then written again from memory. For a sweep's control cases, which are the
+    same bytes in every sweep a test builds."""
+    files = _REPLAYED.get(key)
+    if files is None:
+        with tempfile.TemporaryDirectory(prefix="pp-replay-") as tmp:
+            write(tmp)
+            files = _REPLAYED[key] = {}
+            for name in sorted(os.listdir(tmp)):
+                with open(os.path.join(tmp, name), "rb") as fh:
+                    files[name] = fh.read()
+    for name, data in files.items():
+        with open(os.path.join(dest, name), "wb") as fh:
+            fh.write(data)
+
+
 def write_case(label_dir: str, case_id: str, part: str, real: Sequence[Mask],
                ghost: Sequence[Mask], tile: int, status: str = "ok",
                skin: Optional[Dict] = None, missing: Sequence[Dict] = (),
@@ -255,7 +316,7 @@ def write_case(label_dir: str, case_id: str, part: str, real: Sequence[Mask],
             fh.write(gui_mirror.write_png(1, 1, 4, b"\x00\x00\x00\x00"))
     with open(os.path.join(label_dir, case_id + partparity.SIDECAR_SUFFIX), "w",
               encoding="utf-8") as fh:
-        json.dump(doc, fh)
+        fh.write(json.dumps(doc))
     return doc
 
 
@@ -306,5 +367,5 @@ def build_sweep(label_dir: str, label: str = "pp1", parts: int = 3, tile: int = 
                      "crashed": []},
     }
     with open(os.path.join(label_dir, partparity.MANIFEST_FILE), "w", encoding="utf-8") as fh:
-        json.dump(manifest, fh)
+        fh.write(json.dumps(manifest))
     return manifest
