@@ -26,7 +26,7 @@ Built here:
   camera half waits with P3b), its gallery mock states and every GUI registration a new window
   trips; the Sync now button and sync status text in R1-18's Settings section. On R1-08's
   `RaceRuntime` facade: `CurrentBoard`, the SHOW setter, the watch stub (if R3W-26 has not landed),
-  `KnownParts` / `KnownBodies`.
+  `KnownBodies`.
 - **R6.** The tool-mark check (a tool marks every milestone its flight reaches afterwards,
   across the recordings of its tree) and the debug-completion drop (OV-34); the "no
   retakes" house rule over `SEEN` receipts and `since`; the end date (last complete standing
@@ -80,17 +80,18 @@ which writes `local.cfg` through the `RaceLocal` codec (read side R1-08, write s
     lands with R4-09), the verdict `RivalStandingVerdict` (declared by R3E-04, filled by
     R3E-18), the witness first-seen times (R3E-19), the kept older
     standings (6.3, R3E-21); R3E-22's driver site posts `SyncResult.Messages` (OV-38);
-    A standing's recording rows sit in one small file per flight beside it (`TreeRows`, R3E-01);
-    `Standing.Recordings` is filled from them before the board is built, so nothing here changes;
+    A standing's recording rows are in the standing itself (`StandingRows`, R3E-01), so the board
+    is built from one whole file per player and never waits for a ghost file (R3E-18);
   - R3 rival world: the scene calls on the facade (R3W-08), the SHOW reader (R3W-13), the
     watch call that fills R4-11's stub (R3W-26).
 - **Look of the window:** owner ruling 2026-12-22, the multiplayer screens must look like stock KSP.
-  How the Space Race window does it is being worked out apart from this plan (R4-09).
-- **Spikes:** S3 (the four look colors) before R4-10 draws final colors (R5-07's table holds
-  placeholder colors until S3a); S8a, S8b before R6-10 (all three run last, after the
-  end-to-end race T-28); S9 before R6-01 is final (it fixes
-  the tool list A3 captures and which debug completions R3E-09 can observe; the check
-  itself does not depend on the list).
+  The setup pages are stock popups (R1-14); the Space Race window stays an IMGUI window on
+  Parsek's table chrome, drawn with a skin copied from stock (R4-09).
+- **Spikes:** S6 before R4-09 (the skin copy, step (g)); S3 (the four look colors) before R4-10
+  draws final colors (R5-07's table holds placeholder colors until S3a); S8a, S8b before R6-10 (all
+  three run last, after the end-to-end race T-28); S9 before R6-01 is final (it fixes the tool list
+  A3 captures and which debug completions R3E-09 can observe; the check itself does not depend on
+  the list).
 
 ## 3. What the code looks like today
 
@@ -215,7 +216,6 @@ Standing                         (one parsed, complete standing; immutable)
   IReadOnlyList<StandingMilestone> Milestones
   IReadOnlyDictionary<string, StandingSeen> Seen        (key: rival player id)
   StandingDisclosure Disclosure
-  IReadOnlyCollection<string> PartManifest               (runtime dot-form names)
   IReadOnlyList<StandingDebugCompletion> DebugCompletions
                             (R3E-09's save-level debug-completion fact; empty if none;
                              wire form: `DISCLOSURE` rows `DEBUG_COMPLETION { id ut
@@ -254,7 +254,7 @@ StandingDisclosure
   string ModDigest; IReadOnlyList<(string id, string version)> Mods
   string DifficultyDigest
   IReadOnlyList<(string key, string value)> Difficulty
-                            (R3E-15's `DIFFICULTY` copy: the forty keys of R1-10's
+                            (R3E-15's `DIFFICULTY` copy: the 43 keys of R1-10's
                              `RaceDifficulty.Keys` in that order, stock difficulty settings
                              only, the stock Advanced and CommNet settings included; empty
                              for an older standing without the copy)
@@ -283,7 +283,7 @@ BoardRules                        (from RaceLink and the manifest)
 
 LocalFacts                        (from the shell, once per board build)
   string LocalPlayerId; DateTime NowRealUtc; double NowUT;
-  IReadOnlyCollection<string> KnownBodies; IReadOnlyCollection<string> KnownParts
+  IReadOnlyCollection<string> KnownBodies
   IReadOnlyCollection<string> UncountedInstalledParts   (R6-12: installed parts outside
                                                          the race's counted sets)
 ```
@@ -460,11 +460,13 @@ Lands in R4-04's pull request.
   `no-flight` / `flight-not-listed`); else any listed recording with the same `TreeId`
   whose `[StartUT - 1, EndUT + 1]` contains the date: verified; else `Unverified`
   (`not-covered`). Skipped (no mark) when the player's `CheckedHere` is false (R4-06).
-- **Proof:** `ClaimChecksCoverTests`: inside the named recording; inside a sibling of the
-  same tree; 0.9 s past the end (verified) and 1.1 s past (unverified); a recording of
-  another tree covering the date does not verify; an empty id; a named id that is not
-  listed (row T4). Board rows: an unverified earlier date holds nothing and the next
-  scoring date holds.
+- **Proof:** `ClaimChecksCoverTests`: inside the named recording; inside a sibling of the same
+  tree; 0.9 s past the end (verified) and 1.1 s past (unverified); a recording of another tree
+  covering the date does not verify; an empty id; a named id that is not listed (row T4); a landing
+  whose flight is debris (a probe thrown at Eeloo with one piece left) is verified like any other,
+  because stock gives it to any vessel of the player's, and its hover names that piece (full
+  review, section 6). Board rows: an unverified earlier date holds nothing and the next scoring
+  date holds.
 - **Registers:** lands with its stage call in `RaceBoard.Compute` (an edit to R4-04's
   file in this pull request, A1).
 - **Size:** S. **Depends on:** R4-04. **PC:** no. **Risk:** low.
@@ -485,7 +487,7 @@ Lands in R4-05's pull request (2026-12-22).
 
 - **Change:** `RaceCore/RaceMessages.cs`: `Diff(previous, next, localPlayerId, displayNames,
   calendar)` returns ordered `RaceMessage { Kind, Text, MilestoneId }`. Rules: no message when
-  `previous` is null (the board built from the cache at load is the baseline); a row is considered
+  `previous` is null (nothing was ever shown on this PC); a row is considered
   only when the local player is a holder before or after AND a rival is a holder before or after;
   kinds `Taken` ("Bogdan took Mun Landing: day 30 beats your day 42"), `Regained` ("Mun Landing is
   yours again: day 42"), `Won` ("Mun Landing is yours: day 31 beats Bogdan's day 40"), `Shared`
@@ -498,18 +500,31 @@ Lands in R4-05's pull request (2026-12-22).
   `RaceBoardResult` on its instance; `RaceSync.Run` (R3E-04), after R4-04's board call in each tick
   (an own export and an import share one tick), diffs against it, appends each message to
   `SyncResult.Messages` (OV-38) and logs `[RaceBoard] Holder changed: milestone=Mun/Landing
-  from=<ids> to=<ids> ut=..` (Info, one per change up to 20, then a summary line). It posts nothing
+  from=<ids> to=<ids> ut=..` (Info, one per change up to 20, then a summary line).
+  **Beaten while you were away** (2026-12-22, second review). With the board of the cache as the
+  baseline, whatever changed while the game was closed, or arrived in the last tick before it
+  closed, would never be told: at the next load the change is already in the cache. So the
+  baseline is what the player was last TOLD: `local.cfg` keeps `TOLD { ROW { id ut holders } }`, the
+  holders of every held row at the last tick whose messages were posted (`RaceLocal`, optional and
+  additive; at most 89 short rows). It is read when the session is built and written after the
+  driver has posted. The first import tick after a load, which runs at the Space Center or Tracking
+  Station entry (R3E-17), diffs against it and posts through the same site; more than two changes
+  read "While you were away 5 firsts changed hands - see the Space Race window". A load straight
+  into a flight keeps them for the first tick after it. No `TOLD` block: the first tick writes it
+  and says nothing (a newcomer, an own history that was rebuilt). It posts nothing
   itself: the driver shows `SyncResult.Messages` with `ParsekLog.ScreenMessage`, the one producer
   site R3E-22 lands and R3E-18 / R3E-20 also use.
 - **Rule:** messages only when a rival is involved (question Q2, owner, 2026-11-15); a first
   no rival had reached shows only on the board.
-- **Proof:** `RaceMessagesTests`, rows M1 to M10 of section 6, asserting the
+- **Proof:** `RaceMessagesTests`, rows M1 to M12 of section 6 (a session closed before the
+  message, and one that changed while the game was closed, are told once at the next first tick and
+  not at the one after), asserting the
   `SyncResult.Messages` content and the log sink for the Info lines (the posting is the
   driver's, tested by R3E's driver tests).
 - **Registers:** no new screen message producer site (design-gui-inventory 3.14: a "Space
   Race" message class under the driver's one site); caller: `RaceSync.Run`'s board step,
   an edit to R3E-04's `RaceSync.cs` in this pull request (A1), with the previous-board
-  field on R1-08's `RaceSession`.
+  field on R1-08's `RaceSession` and the `TOLD` block in its `RaceLocal` codec.
   T-28 RACE-6 and T-32 RACE-7 carry the `Holder changed: milestone=Kerbin/Orbit` line and
   the message-posted line in their `logContract` (OV-07).
 - **Size:** S. **Depends on:** R4-04, R1-08, R3E-04, R3E-22. **PC:** no (the in-game sight of it
@@ -551,10 +566,17 @@ Lands in R4-05's pull request (2026-12-22).
 ### R4-09 The Space Race window: skeleton and registration
 
 **Owner ruling, 2026-12-22: the multiplayer screens must look like stock KSP, and so must this
-window.** The technique is open: another line of work decides between stock's own UI and Parsek's
-window drawn in a stock look, and that decision may change which of the registrations below apply
-(`TableWindowChrome`, the scale gate, the draw-call pins). Settle it before this task starts. What
-the window shows, its texts, its gate and its row model do not depend on it.
+window.** How: it stays an IMGUI window on `TableWindowChrome`, drawn with a skin copied from stock. A
+stock popup would hold about 450 live text objects, jump to the top at every sync, carry no hover
+text and be unreadable for the automated tests, and this window's hover carries every reason why a
+date scores or not. Parsek's other windows keep the plain skin.
+
+- **The skin:** `UI/StockSkin.cs` builds one `GUISkin` from `HighLogic.UISkin` (window, button, box,
+  toggle, text field, label, scroll bars): each `UIStyleState.background` is a `Sprite`, copied to a
+  texture the way `ParsekUI.MakeOpaqueCopy` does, with the sprite's border. `SpaceRaceWindowUI` sets
+  `GUI.skin` before the window call and puts the old one back after it, on every way out.
+  `TableWindowChrome` stays as it is. When a sprite does not copy cleanly the window uses
+  `HighLogic.Skin`, stock's older IMGUI skin. Spike S6 step (g) proves the copy first.
 
 - **Change:** `UI/SpaceRaceWindowUI.cs` on `TableWindowChrome`: title `Parsek - Space Race`,
   window id key `ParsekSpaceRace`, lock id `Parsek_SpaceRaceWindow`, first-open 760 x 420,
@@ -580,7 +602,8 @@ the window shows, its texts, its gate and its row model do not depend on it.
   it names no store. This task adds `RaceRuntime.CurrentBoard` (the last `SyncResult`'s
   board, players and rules) on R1-08's facade, its first caller (OV-39). In R1-18's
   Multiplayer section of Settings it adds a `Sync now` button and the sync status text
-  (the last `SyncResult.Status` of R3E-16: offline, exporting n, up to date), read through
+  (the last `SyncResult.Status` of R3E-16: offline, exporting n, "receiving 120 of 900 files", up to
+  date, and R3E-20's "paused: written from two computers", which Sync now ends), read through
   the facade beside `CurrentBoard` (OV-40). The button is `RequestSyncNow()`'s first
   production caller, so this task adds that member (and its `SyncNow` tick) to R3E-17's
   driver file as an edit in this pull request (A1); R3E-17 specifies it.
@@ -591,17 +614,20 @@ the window shows, its texts, its gate and its row model do not depend on it.
   `ParsekUiScaleTests` (automatic), a launcher-gate test (absent in a single-player save, present
   in a race save) with the facade faked; a header test for the "Test game" words with the facade
   faked; `TooltipEchoBudgetTests` for the `Sync now` hover; a status-text test per
-  `SyncResult.Status` value; a test that the button calls `RequestSyncNow` once. Log: `UI` Verbose
+  `SyncResult.Status` value; a test that the button calls `RequestSyncNow` once; `StockSkinTests` over
+  a fake `UISkinDef` (every style filled, a missing sprite falls back whole, `GUI.skin` put back
+  after an exception in the body). Log: `UI` Verbose
   `Space Race window toggled: open|closed` and `Sync now requested`.
 - **Registers:** design-gui-inventory 3.0 (new row), a new section for the window, 3.1
   (the launcher), the Settings section (the button and the status line), 3.12 / 3.14
   untouched; check that R1-14's `.claude/CLAUDE.md` UI exception names the Space Race
   window (R1-14 owns the edit, OV-42); CHANGELOG entry "Space Race window" (inert outside
   race saves); the lane catalog only if a spec changes.
-- **Size:** M. **Depends on:** R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18,
-  R3E-17, R1-23. **PC:** the window drawn and read through `UiAction op=open` / `op=state` on
-  RACE-9 and RACE-10 (R4-13) and the census (R4-12); the look is on the one owner list.
-  **Risk:** medium; many registration sites, each with a gate that names the miss.
+- **Size:** M. **Depends on:** R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17,
+  R1-23, S6. Built right after MS-1d, with R4-10 (2026-12-22). **PC:** the window drawn and read
+  through `UiAction op=open` / `op=state` on RACE-9 and RACE-10 (R4-13) and the census (R4-12); the
+  look is on the one owner list. **Risk:** medium; many registration sites, each with a gate that
+  names the miss.
 
 ### R4-10 The row model and the drawn board
 
@@ -627,16 +653,20 @@ the window shows, its texts, its gate and its row model do not depend on it.
   blocks (the site line reads "site 2, 520 m"; the time left or "final" and the disclosure marks
   join the header in R6-07); a two-button view switch `By milestone` / `By date`. Colors come from
   R5-07's `RaceLookTable` (look index to UI color, OV-41), whose colors are placeholders until S3a.
+  The line with the view switch ends "41 firsts open": the ladder rows nobody holds, so a player who
+  holds nothing sees what is left. "Shared 5 minutes ago" is in the hover of the player's name, which
+  keeps the header to four lines.
   Each rival's player block carries a show / hide toggle; this task adds the SHOW setter on R1-08's
   facade, its first caller (OV-39): it writes the rival's entry of `RaceLocal`'s `SHOW` block
   (R1-08's codec key, OV-27) to `local.cfg` through the `RaceLocal` writer (R1-10); R3W-13's reader
   applies it at the next scene.
 - **Proof:** `RaceBoardPresentationTests` (grouping, cell choice, chronological order, the watch
-  target, the show state, `ShowTimeOfDay` set on both cells when two players' dates in a row fall on
-  one race day and on neither when they do not, under both calendars), `SpaceRaceTextTests` (every
-  sentence under `de-DE`), the `TooltipEchoBudgetTests` direct assertions for the longest built
-  sentences; a setter test over R1-08's in-memory `IRaceFolder` (hide then show round-trips `SHOW`
-  through the codec). Log: `UI` Verbose `Rival shown: player=.. shown=..`.
+  target, the count of open firsts, the show state, `ShowTimeOfDay` set on both cells when two
+  players' dates in a row fall on one race day and on neither when they do not, under both
+  calendars), `SpaceRaceTextTests` (every sentence under `de-DE`), the `TooltipEchoBudgetTests`
+  direct assertions for the longest built sentences; a setter test over R1-08's in-memory
+  `IRaceFolder` (hide then show round-trips `SHOW` through the codec). Log: `UI` Verbose `Rival
+  shown: player=.. shown=..`.
 - **Registers:** caller: `SpaceRaceWindowUI`. hlib `UIACTION_WINDOW_TABS` gains
   `spacerace: ("milestones", "dates")` with the C# tab handling, so a census can photograph
   both views.
@@ -646,19 +676,19 @@ the window shows, its texts, its gate and its row model do not depend on it.
 
 ### R4-11 Click to watch
 
-- **Change:** `RaceCore/WatchCellDecision.cs` (pure): from the cell's target, the scene,
-  whether the facade reports the ghost live, and `NowUT`: `Watch`, `FliesLater(dayNumber)`,
-  `FlewBefore(dayNumber)` ("rewind to before day 30 to watch it"), `NotInThisScene` (the
-  Space Center shows no rival ghosts in the first build, owner, 2026-11-15; rival buildings
-  show there), `CannotWatchHere`. The window turns a cell into
-  a click target; `Watch` calls `RaceRuntime.TryWatchRivalFlight(playerId, recordingId)`;
-  every other outcome is the hover sentence. `TryWatchRivalFlight` on R1-08's facade is
-  added by whichever of this task and R3W-26 lands first (A1): if this task is first it adds
-  a stub that answers "not available" (OV-39), called by the window, so the hover is shown,
-  and R3W-26 fills it; if R3W-26 is first, this task only calls it. The hover half ships
-  now. The camera half waits with P3b, which is deferred out of R0b and built when watching
-  a rival flight is scheduled (with R3W-26 and R5-06); the first race build has no Watch
-  camera for rivals.
+- **Change:** `RaceCore/WatchCellDecision.cs` (pure): from the cell's target, the scene, whether
+  the facade reports the ghost live, and `NowUT`: `Watch`, `FliesLater(dayNumber)`,
+  `FlewBefore(dayNumber)` ("Rewind, or rewatch one of your flights from day 30, to see it"; full
+  review F15: a Mission Rewatch of an own flight of that day draws the rival's ghost too),
+  `NotInThisScene` (the Space Center shows no rival ghosts in the first build, owner, 2026-11-15;
+  rival buildings show there), `CannotWatchHere`. The window turns a cell into a click target;
+  `Watch` calls `RaceRuntime.TryWatchRivalFlight(playerId, recordingId)`; every other outcome is
+  the hover sentence. `TryWatchRivalFlight` on R1-08's facade is added by whichever of this task
+  and R3W-26 lands first (A1): if this task is first it adds a stub that answers "not available"
+  (OV-39), called by the window, so the hover is shown, and R3W-26 fills it; if R3W-26 is first,
+  this task only calls it. The hover half ships now. The camera half waits with P3b, which is
+  deferred out of R0b and built when watching a rival flight is scheduled (with R3W-26 and R5-06);
+  the first race build has no Watch camera for rivals.
 - **Proof:** `WatchCellDecisionTests` (truth table over scene x live x past / future); a
   stub test when this task adds the stub (the outcome reads "not available"); log
   `[RaceBoard]` Verbose `Watch requested: player=.. rec=.. outcome=..`. The camera half, when
@@ -764,8 +794,13 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   `f.Since <= seen(P@e.Since, R).Seq`. A blocked entry is `SeenFirst` with the proof
   (P's seq, R's seq, R's date). Entries of a `Recorded` or `Ai` player are never blocked and
   never block (7.11, 15.10). The holder is then recomputed from the dates that still score.
+  The rule is only as good as "had seen": R3E-17 imports nothing while an own flight is not shared
+  yet, so `Seen` of the standing a date first appears in never holds a rival's flight that came
+  after it was flown; R3E-11 keeps the first `since`, and R3E-29 brings the history back.
 - **Proof:** `NoRetakesTests`, rows T2, T5, T7, T10, T11, T12, T13 of section 6; a rival
-  standing with no `Seen` entry for P; a pure cycle in forged receipts cannot loop (the
+  standing with no `Seen` entry for P; a landing flown on day 25 and waiting in the merge dialog
+  while the rival's day-30 landing lies in the folder (through R3E-17's driver: not blocked, the
+  same flight flown after the import: blocked); a pure cycle in forged receipts cannot loop (the
   rule is not recursive).
 - **Registers:** called by the pipeline when the flag is on (the stage call lands in this
   pull request); log `[RaceBoard]` Verbose
@@ -822,8 +857,8 @@ Carries R6-06 (2026-12-22).
 - **Change:** `RaceCore/RaceDisclosure.cs`: per player `ModsDiffer` (digest differs from
   the manifest's) with the added and missing mod ids and versions, `DifficultyDiffers` with
   the names of the settings that differ from the manifest's `DIFFICULTY` node, both read as
-  R1-10's race difficulty list (`RaceDifficulty.Keys`: forty stock difficulty settings named
-  field by field, the stock Advanced and CommNet settings included; no other
+  R1-10's race difficulty list (`RaceDifficulty.Keys`: forty-three stock difficulty settings named
+  field by field, quickload and revert, the stock Advanced and CommNet settings included; no other
   `CustomParameterNode`, so Parsek's or another mod's settings never mark a player)
   (owner,
   2026-11-15: a player may change their own difficulty mid-game; nothing is blocked, and a
@@ -847,31 +882,31 @@ Carries R6-06 (2026-12-22).
 
 Lands in R6-05's pull request.
 
-- **Change:** `RaceCore/RaceNotes.cs`: per player `MissingParts` = `PartManifest` minus
-  `LocalFacts.KnownParts` (sorted, capped at 10 in the hover with a count),
-  `NewerParsek` when `CheckedHere` is false or a recording format is newer (R3E-18's
-  verdict status `NewerFormat` reports the latter), bodies not known here. This task adds
-  `KnownParts` and `KnownBodies` on R1-08's `RaceRuntime` facade, their first caller
-  (OV-39): `RaceWorld` fills them from `PartLoader` and `FlightGlobals.Bodies` once per
-  scene, in a `[MethodImpl(NoInlining)]` core, and the board build reads them into
-  `LocalFacts`.
+- **Change:** `RaceCore/RaceNotes.cs`: per player `MissingParts` = the names R3W-21 took out of
+  that player's flights when it opened them, handed in through the facade (sorted, capped at 10 in
+  the hover with a count; the standing carries no part list, 2026-12-22), `NewerParsek` when
+  `CheckedHere` is false or a recording format is newer (R3E-18's verdict status `NewerFormat`
+  reports the latter), bodies not known here. This task adds `MissingPartsOf(playerId)` and
+  `KnownBodies` on R1-08's `RaceRuntime` facade, their first caller (OV-39): `RaceWorld` fills the
+  first from the rival store and the second from `FlightGlobals.Bodies` once per scene, in a
+  `[MethodImpl(NoInlining)]` core, and the board build reads them into `LocalFacts`.
 - **Proof:** `RaceNotesTests`; the window header shows "Carol uses parts you do not have"
   and "Ana runs a newer Parsek" (text tests in `SpaceRaceTextTests`).
 - **Registers:** `RaceNotes` is called by `RaceBoardPresentation.Build` and the facade
   members by the board build; both calls land in this pull request (A1).
-- **Size:** S. **Depends on:** R4-10, R1-08, R3E-18. **PC:** no. **Risk:** low.
+- **Size:** S. **Depends on:** R4-10, R1-08, R3E-18, R3W-21. **PC:** no. **Risk:** low.
 
 ### R6-07 The window at the end and its header
 
 Carries R6-08 (2026-12-22).
 
-- **Change:** `SpaceRaceWindowUI` and the row model: header "12d 4h left" (real time) or
-  "Final" or nothing; with a final board, a winner line ("Ana wins with 14.00 points",
-  "Joint winners: Ana and Carol, 9.50 points each") and a two-button switch `Final board`
-  / `Now`; disclosure marks and notes after each player's name with their hover; the
-  folder note of 7.15 when set. The end date is typed and shown in the player's own local time
-  and stored in UTC (R1-14 writes it), so two players in different countries see the same moment
-  each in their own clock.
+- **Change:** `SpaceRaceWindowUI` and the row model: header "12d 4h left" (real time) or "Final" or
+  nothing; with a final board, a winner line ("Ana wins with 14.00 points", "Joint winners: Ana and
+  Carol, 9.50 points each") and a two-button switch `Final board` / `Now`; disclosure marks and
+  notes after each player's name with their hover; the folder note of 7.15 when set. The end date
+  is typed and shown in the player's own local time and stored in UTC (R1-15 writes it), with the
+  words "your time" beside it, so two players in different countries see the same moment each in
+  their own clock.
 - **Proof:** `RaceBoardPresentationTests` and `SpaceRaceTextTests` additions; a gallery
   state for each (R4-12 builder); live, T-40's RACE-14 reads the header marks through
   `UiAction op=state` on the Space Race window.
@@ -886,14 +921,15 @@ Lands in R6-07's pull request.
 - **Change:** after the end only final results are announced (question Q3, owner, 2026-11-15).
   `RaceMessages`: when the board becomes final, one message "The race is over: Ana wins" (or joint
   winners), once and not once per session: this task adds one optional key to `local.cfg`
-  (`endShown`, the end date it was shown for; additive, no format step), so a game started a week
-  later says nothing again, and an end date the creator moves later says it again when that one
-  passes; when a later sync changes the final board (a late standing), one message: "A late
-  standing changed the final board: Bogdan now wins" when the winners changed, else "A late
+  (`END_SHOWN { end winners }`, the end date and the winners it named; additive, no format step), so
+  it is told at the first sync after the end, however long after, and never again; the end date
+  itself never changes (7.10). A later sync that changes the final board (a late standing) is
+  compared with the winners named there, also in a later session: one message, "A late
+  standing changed the final board: Bogdan now wins", when they changed, else "A late
   standing changed the final board". After the end, holder changes on the present board show in the
   window and send nothing.
-- **Proof:** `RaceMessagesTests` end rows (shown once, silent in the next session, shown again
-  for a new end date).
+- **Proof:** `RaceMessagesTests` end rows (shown at the first sync after the end, a week late too,
+  silent in the next session; other winners found in a later session are told once).
 - **Registers:** appended to `SyncResult.Messages` like R4-07's; the driver's (R3E-22)
   one producer site posts them (no new site, OV-38).
 - **Size:** S. **Depends on:** R6-03, R4-07. **PC:** no. **Risk:** low.
@@ -908,10 +944,10 @@ from the Join button.
 
 ### R6-10 Poll tuning
 
-- **Change:** `RaceCore/RacePollPolicy.cs` (pure): next poll delay from the last poll's
-  outcome: 60 s steady; 5 s while the copy step reports files still arriving (a first large
-  sync, 7.2); doubling from 60 s to 10 min while the folder is unreachable; never in
-  flight. R3E-17's 60 s poll reads it instead of its constant. Numbers from S8a, S8b.
+- **Change:** `RaceCore/RacePollPolicy.cs` (pure): next poll delay from the last poll's outcome: 60
+  s steady; 5 s while listed files are still arriving in the folder (what is there already is
+  copied every frame, R3E-16); doubling from 60 s to 10 min while the folder is unreachable; never
+  in flight. R3E-17's 60 s poll reads it instead of its constant. Numbers from S8a, S8b.
 - **Proof:** `RacePollPolicyTests`; a diagnostics-line budget on a lane (the poll line
   `[RaceSync] Poll: delay=.. reason=..`, the `RaceSync` tag, OV-57, counted per minute on
   RACE-8 against the policy); the measurement with real sync clients on the owner's PC is on
@@ -1006,9 +1042,9 @@ game differs shows "not scoring"; the header counts the installed parts that do 
   depends on no R4 task, so nothing here lands inside R3); then R4-04 (after R3E-11 and R3E-18);
   then R4-05 and R4-07 in parallel; then R6-01; then R6-02, R6-03; R6-12 after
   R6-06 and R3E-25; R6-10 runs last, after S8.
-- **Track B, window (UI):** R4-08 is merged. R4-09 needs R4-04,
-  P11-01, P11-02, R1-14, R1-18 and R3E-17; then R4-10, then R4-11 (hover half), R4-12,
-  R6-05 in parallel, then R6-07. The camera half of R4-11 waits with P3b and R3W-26.
+- **Track B, window (UI):** R4-08 is merged. R4-09 needs R4-04, P11-01, P11-02, R1-14, R1-18 and
+  R3E-17; then R4-10 (both right after MS-1d, with R4-05 and R4-06), then R4-11 (hover half),
+  R4-12, R6-05 in parallel, then R6-07. The camera half of R4-11 waits with P3b and R3W-26.
 - **Track C, folder proof:** R6-11 after R6-02, R6-03 and T-16 / T-17 (headless, no lane).
   The board's log lines ride T-28 RACE-6 and T-32 RACE-7 (OV-07).
 
@@ -1025,7 +1061,7 @@ Hot files (one task at a time):
   button and status text.
 - `RaceWorld/RaceRuntime.cs` (R1-08's facade): R4-09 (`CurrentBoard`), R4-10 (SHOW
   setter), R4-11 or R3W-26, whichever lands first (`TryWatchRivalFlight`), R6-06
-  (`KnownParts` / `KnownBodies`), R6-12 (`UncountedInstalledParts`), beside R3W-08's scene
+  (`MissingPartsOf` / `KnownBodies`), R6-12 (`UncountedInstalledParts`), beside R3W-08's scene
   calls.
 - Other plans' files this plan edits (A1: a member lands with its first production
   caller): `RaceCalendar.cs` (R1-10; R4-01, then R4-04, R4-07, R4-10 for the arithmetic),
@@ -1078,10 +1114,12 @@ Messages (local player A):
 | M3 | A holds day 42 | A and B hold day 42 (the same second) | "Bogdan matched your day 42 on Mun Landing: you share its points" |
 | M4 | B holds day 40 | A holds day 31 (own export) | "Mun Landing is yours: day 31 beats Bogdan's day 40" |
 | M5 | B holds | C holds, A never involved | none |
-| M6 | no previous board (load) | any | none |
+| M6 | nothing ever told on this PC | any | none |
 | M7 | 5 rows change for A | | one summary |
 | M8 | nobody holds | A holds, no rival has a date | none |
 | M9 | B holds day 30, A has 42 | B holds day 29 | none (A did not hold before or after) |
+| M11 | told: A holds; the game is closed; B's day 30 arrives | first tick after the next load | the M1 text, once; the tick after it: none |
+| M12 | told: A holds five rows; closed; B takes all five | first tick after the next load | "While you were away 5 firsts changed hands - see the Space Race window" |
 | M10 | A holds day 42 at 2:00:00 | B holds day 42 at 1:00:05 | "Bogdan took Mun Landing: day 42, 1:00:05 beats your day 42, 2:00:00" |
 
 Other proof:
@@ -1219,7 +1257,9 @@ Other proof:
     compares against, nor whether an uncontested own first is announced. The plan: the
     board built from the rival cache at load is the baseline (no persistence), and only a
     change with a rival involved is announced (Q2). After the end only final-board changes
-    are announced (Q3). Settled: both answered (owner, 2026-11-15).
+    are announced (Q3). Settled: both answered (owner, 2026-11-15). The baseline changed on
+    2026-12-22: it is what the player was last told, kept in `local.cfg`, so a first lost while
+    the game was closed is told at the next load (R4-07).
 12. **A missing `since` standing.** If P's standing named by `since` is not available, the
     receipts cannot be read. The plan does not block and marks "history incomplete".
 13. **Unrounded shares need exact arithmetic.** With doubles, three thirds do not add to 1
@@ -1246,8 +1286,12 @@ Other proof:
     posts it.
 19. **Checked again on 2026-12-22.** "After the end" was decided by a standing's stamp, which the
     plan forced to grow by a second per share; the stamp is now the clock as it is and the share
-    number decides (R6-03). "The race is over" was once per session; it is once per end date
-    (R6-08). The gate is `IsRaceActive`. Cheat marks follow the ledger row that caused them.
+    number decides (R6-03). "The race is over" was once per session; it is told once, with the
+    winners it named remembered (R6-08). The gate is `IsRaceActive`. Cheat marks follow the ledger
+    row that caused them.
+20. **Added by the full review of 2026-12-22:** the stock skin (R4-09), the count of open firsts and
+    the two ways to see a past flight (R4-10, R4-11), a landing by wreckage (R4-05). The part list
+    of a standing is dropped: nobody wrote it, and the missing-parts note reads what R3W-21 found.
 
 ## 10. Questions for the owner
 

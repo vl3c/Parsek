@@ -1,13 +1,14 @@
 # Multiplayer implementation - corrections to the design and open questions
 
-PLAN (2026-11-14). Found while planning. Folded into design v3 on 2026-11-15; this file stays
-as the record of what changed and why, and every design line number in it refers to v2. Two
-corrections were rejected and not folded: DC-037 and DC-062. The analysis document items
-(DC-126 to DC-132) went into the analysis document's addendum "Corrections found while planning
-(2026-11-14)", with the counts of DC-130 re-measured there; the parts of DC-126 and DC-128 that
-name design 15.6 and 15.11 went into v3 with the rest. DC-133 and DC-134 are `.claude/CLAUDE.md`
-items: they wait for the first code pull request that touches those areas (P2a-02 for DC-133;
-DC-134 has no owning task). The owner's answers of 2026-11-15 are marked in Part 2.
+PLAN (2026-11-14). Found while planning. Folded into design v3 on 2026-11-15; this file stays as
+the record of what changed and why, and every design line number in it refers to v2. Two
+corrections were rejected and not folded: DC-037 (accepted after all on 2026-12-22) and DC-062. The
+analysis document items (DC-126 to DC-132) went into the analysis document's addendum "Corrections
+found while planning (2026-11-14)", with the counts of DC-130 re-measured there; the parts of
+DC-126 and DC-128 that name design 15.6 and 15.11 went into v3 with the rest. DC-133 and DC-134 are
+`.claude/CLAUDE.md` items: they wait for the first code pull request that touches those areas
+(P2a-02 for DC-133; DC-134 has no owning task). The owner's answers of 2026-11-15 are marked in
+Part 2.
 
 Note of 2026-12-22: a second review, of the plan against the code of that day, was folded straight
 into the design and the plan files, so it has no DC numbers here; `task-index.md` E.3 lists what it
@@ -63,7 +64,7 @@ REJECTED item carries its check.
 | Where P10's core lives and who calls it | r0b-prep-small.md:793-795 vs r1-mode-and-setup.md:816-819 | DC-102 | R1's: setup composes in Controllers, so the "RaceWorld calls it" reason for LogIO falls away |
 | Who builds the A5 style seam | r3-rival-world.md:563-579 vs r5-looks.md:604-607 | DC-118 | R5-03 owns the type and the engine arguments, R5-04 and R5-05 the sites (base Parsek, lands right after P2c); R3W-15 shrinks to the rival lane's style source |
 | The missing-part strip and DLC suits | r3-rival-world.md:659-665 vs r5-looks.md:608-611 | DC-048 | R5's: R3W-21 keeps kerbal EVA part names for the dresser |
-| The launch-site circle cache | r0b-prep-small.md:784-792 vs r2-sites.md:779-782 | DC-036, DC-037 | The small plan's: the code admits `LaunchPad` and `Runway` names, so the cache can hold the stock KSC |
+| The launch-site circle cache | r0b-prep-small.md:784-792 vs r2-sites.md:779-782 | DC-036, DC-037 | Until 2026-12-22 the small plan's. Then the sites plan's: stock keeps the KSC pad and runway out of the list the cache reads, so nothing needs a filter |
 | Which task fixes the CLAUDE.md "zero Recording references" sentence | r0b-prep-playback.md:823-825 vs r3-rival-world.md:961-964 | DC-133 | P2a-02, the change that removes the reads |
 | Where "test tooling ran" lives | r3-export-and-exchange.md:881-883 vs r4-r6-board-and-rules.md:815-818 | DC-008 | Both: persisted on the race scenario node, exported as `DISCLOSURE testTooling` |
 | Tool time per recording or per tool | r3-export-and-exchange.md:877-880 vs r4-r6-board-and-rules.md:809-814 | DC-079 | Both: the recording keeps a first-use UT per tool; the standing carries `TOOL` children with `ut`, and the codec derives `ToolsFromUT` (their minimum) |
@@ -278,13 +279,17 @@ admits the names `LaunchPad` and `Runway`, so the cache probably also holds the 
 pad and runway, which in a race save at another site would retire flights parked at the stock
 KSC. Check: `Source/Parsek/Controllers/LaunchSiteExclusionZones.cs:79-83` (the name list) and
 `:302-303` (the filter that admits them). Edit: "the stock launch sites, possibly the KSC's own";
-the `runtime=N` log line settles it.
+the `runtime=N` log line settles it. REVERSED 2026-12-22: the read walks
+`PSystemSetup.LaunchSites`, and stock keeps the KSC pad and runway in
+`SpaceCenterFacilityLaunchSites` (decompiled), so the filter never meets those two names and the
+design's own words, "the other stock launch sites", are right.
 
 **DC-037 REJECTED.** Design 7.3 (lines 988-990). Found: r2-sites.md:779-782 says the cache
 needs no reset for the move because "the cached circles are the Making History sites, which do
 not move". Reason: the same read admits `LaunchPad` and `Runway`
 (`Source/Parsek/Controllers/LaunchSiteExclusionZones.cs:302-303`), so that claim is not established;
-keep P1-03's version key until the log check of DC-036 says otherwise.
+keep P1-03's version key until the log check of DC-036 says otherwise. ACCEPTED 2026-12-22 (see
+DC-036): the claim holds; the version key stays because it costs nothing.
 
 **DC-038 OWNER.** Design 7.3 (lines 948-951) and 8 case 21 (line 1640). Found:
 r2-sites.md:775-778. The race's "alternate sites off" maps onto stock `AllowOtherLaunchSites`,

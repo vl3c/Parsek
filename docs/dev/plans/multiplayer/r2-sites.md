@@ -95,7 +95,7 @@ Spikes (planned by another agent; their expected outcomes are what this plan ass
 |-------|-------------------------------------|---------------------------------|
 | S1b (finer scan) | Exact centre longitude for sites 1 to 3 at the KSC footprint latitude, each with the whole footprint on dry ground at the KSC orientation; heights about 135, 520, 676 m | R2-01 (table values and launch-area rows) |
 | S2 (science) | Building mini-biomes and the KSC area are tag-driven and follow the moved objects; copies with retagged colliders give none | R2-09, R2-10, R2-15 |
-| S4a (probe) | The reconcile point (scene load request) has the new `Game` in `HighLogic.CurrentGame`; the KSC origin and spawn points are measured; the P1-03 VERIFY says whether the runtime alternate-site read holds the KSC's own `LaunchPad` / `Runway` | R2-01 (and R1-04, the same hook; the pad and runway footprints for the launch-area rows), R2-05 (the cache answer) |
+| S4a (probe) | The reconcile point (scene load request) has the new `Game` in `HighLogic.CurrentGame`; the KSC origin and spawn points are measured | R2-01 (and R1-04, the same hook; the pad and runway footprints for the launch-area rows). Not R2-05: whether the launch-site circle cache holds the KSC's own pad and runway is answered by the decompile (no, 2026-12-22) |
 | S4b (move) | Moving the "KSC" `PQSCity` before the scene builds, then `SpaceCenter.Start()` and the facility spawn-point refresh, gives a working launch, recovery and Space Center at every site | R2-03, R2-04, R2-08, R2-11, R2-15 |
 | S5 (scenery, terrain) | A KSC copy built from the max-level prefabs, stripped and retagged, is solid and inert; a cloned decal gives identical heights in two processes on one PC (a second machine is a cross-check, not a gate); three copies cost an acceptable load time and frame time | R2-02, R2-03, R2-06, R2-07, R2-15 |
 
@@ -211,7 +211,7 @@ Readers of the space center position or of launch-site names:
 |--------|-------|----------------|
 | `SpawnCollisionDetector` constants `KscPadLatitude/Longitude`, `KscRunwayLatitude/Longitude`, `DefaultKscExclusionRadiusMeters` (SpawnCollisionDetector.cs:216-232) | stock pad and runway threshold | wrong at sites 1-3; P1 routes them through `HomeSpaceCenter` |
 | `SpawnCollisionDetector.IsWithinKscExclusionZone` (:240), `ClassifyKscExclusionZone` (:271), `DecideLaunchSiteEndOfFlightRetirement` (:353) | those constants | follows `HomeSpaceCenter` after P1 |
-| `LaunchSiteExclusionZones.Classify` (LaunchSiteExclusionZones.cs:182), `GetAltSiteCircles` (:236), cache `cachedRuntimeCircles` (:133) | KSC via the detector, Making History sites from `PSystemSetup.LaunchSites` | the alternate sites do not move, but the read admits the names `LaunchPad` / `Runway` (:302-303), so the cache may hold the stock KSC's own pad and runway; S4a decides, and if so R2-05 filters or rebuilds them (OV-52); P1-03 keys the cache on `HomeSpaceCenter`'s version |
+| `LaunchSiteExclusionZones.Classify` (LaunchSiteExclusionZones.cs:182), `GetAltSiteCircles` (:236), cache `cachedRuntimeCircles` (:133) | KSC via the detector, Making History sites from `PSystemSetup.LaunchSites` | the alternate sites do not move, and the KSC's own pad and runway are never in this list: stock keeps them in `SpaceCenterFacilityLaunchSites` (decompiled 2026-12-22, OV-52). Nothing to filter; P1-03 keys the cache on `HomeSpaceCenter`'s version all the same |
 | `VesselSpawner.EvaluateKscEndOfFlightRetirement` (VesselSpawner.KscRetirement.cs:88, :127, :153) | the classifier above | follows `HomeSpaceCenter` |
 | `LaunchSiteOnlyGhost` hidden set (LaunchSiteOnlyGhost.cs:36-39, :274) | classifier, cached against `RecordingStore.StateVersion` and the tree count | stale across a move unless the key also holds `HomeSpaceCenter`'s version; R2-05 adds it (OV-53) |
 | `FlightRecorder.ResolveLandedAtLaunchSite` (FlightRecorder.StartRecording.cs:336-342) and `CaptureStartLocation` (:247-272) | the live `landedAt` name, then `FlightDriver.LaunchSiteName` (:364) | stock names at the own site; a copy with retagged colliders gives no name |
@@ -413,7 +413,11 @@ Logging (tag `RaceSites`, design section 10):
     Nothing). On `Refuse`, or an apply that failed and restored stock, it returns false:
     stock does not load the scene, `HighLogic.CurrentGame` is set back to null (S4a checks
     what the main menu needs), and one screen message names the reason (an event: the load
-    did not happen). A game without a race mark passes after one check, with no log line.
+    did not happen). A game without a race mark passes after one check, with no log line. A
+    mark that is there but newer than this build or unreadable (R1-04's `link-newer`,
+    `link-invalid`) is refused the same way (2026-12-22): its home site is unknown, and a race
+    save never loads on stock Kerbin (question Q-10). Continue greys such a save for the same
+    reason (R1-26).
     R2-04's "restored to stock" outcome becomes this refusal, as an edit to R2-04's file in
     this PR. Log: Warn `Race load refused: reason=.. path=..`. What happens on each way in:
     - main menu, Resume Saved (the load dialog): the player stays at the main menu with the
@@ -542,11 +546,9 @@ Logging (tag `RaceSites`, design section 10):
   `RestoreStock` at the start of restore (the statics ratchet of design 15.14).
   `LaunchSiteOnlyGhost` adds `HomeSpaceCenter`'s version to its cache key
   (LaunchSiteOnlyGhost.cs:36-39, the recompute guard near :90); P1 does not. The circle
-  cache: P1-03 already drops it on a version change; if S4a's P1-03 VERIFY shows the
-  runtime read holds the stock KSC's own `LaunchPad` / `Runway`, this task also edits
-  `LaunchSiteExclusionZones.GetAltSiteCircles` to leave those two names out (the home pad
-  and runway come from `HomeSpaceCenter` through the detector) or rebuilds them from
-  `HomeSpaceCenter` when it is not stock (OV-52); `RaceWorld` still never calls
+  cache needs nothing here: P1-03 already drops it on a version change, and it never holds the
+  stock KSC's own pad and runway (`r0b-prep-small.md` section 9 item 5, OV-52), which come from
+  `HomeSpaceCenter` through the detector. `RaceWorld` still never calls
   `LaunchSiteExclusionZones`.
 - **Proof:** xUnit: the retirement predicate with `HomeSpaceCenter` set to site 2 retires a
   landed end on site 2's pad and not on the stock pad (`DecideLaunchSiteEndOfFlightRetirement`);
@@ -555,8 +557,8 @@ Logging (tag `RaceSites`, design section 10):
   `SpawnCollisionDetector.cs:310`, `LaunchSiteExclusionZones.cs:79` and `:236`,
   `VesselSpawner.KscRetirement.cs:88`) and its two newer readers
   (`ParsekScenario.RewindVesselHold`, `ChainTipStaleVessel`) use the same predicate, so they are
-  covered; with S4a's answer yes, the circle cache holds
-  no circle at the stock pad after `Apply` to site 2 (P1-03's reader seam). In-game
+  covered; `LaunchSiteExclusionZones.Classify` at the stock pad says "outside" after `Apply` to
+  site 2 with P1-03's reader seam handing it the four expansion sites. In-game
   `RaceSitesFlight.RetirementCirclesAtHome` (FLIGHT, race save at slot 1 or above; hosted by
   RACE-10): the KSC zone classifier answers Pad at the home pad's spawn point. The
   single-player suite and lanes EX-1, LF-1, LF-2 stay green (stock value unchanged outside a
@@ -566,8 +568,8 @@ Logging (tag `RaceSites`, design section 10):
   `RaceSites` calls at every scene request that changes the sites") and
   `lifetime_pins.toml` re-pinned; facts pins (statics written by another production type
   stays flat: the write goes through `HomeSpaceCenter`'s own methods).
-- **Size:** S. **Depends on:** R2-04, P1-01, P1-03. **Spike:** S4a (the P1-03 VERIFY decides
-  whether the circle-cache filter is needed).
+- **Size:** S. **Depends on:** R2-04, P1-01, P1-03. **Spike:** none (S4a was named here for
+  the circle cache until 2026-12-22).
 - **PC:** yes (one in-game test).
 - **Risk:** low.
 
@@ -1053,9 +1055,10 @@ PC (flights). Unit tests run anywhere.
 7. **The launch-site circle cache does not need resetting for the move.** Design 7.3 lists
    it among what must follow the move; the cached circles are the Making History sites,
    which do not move (LaunchSiteExclusionZones.cs:236-275). P1's reset still fixes the
-   partial-read freeze, a single-player matter. Settled: not established, because the
-   read admits `LaunchPad` / `Runway` (LaunchSiteExclusionZones.cs:302-303); S4a's P1-03
-   VERIFY decides, and R2-05 filters or rebuilds those circles if they are cached (OV-52).
+   partial-read freeze, a single-player matter. Settled 2026-12-22 by the
+   decompile: right. The KSC's own pad and runway are in another stock list
+   (`SpaceCenterFacilityLaunchSites`), so the name filter that admits them
+   (LaunchSiteExclusionZones.cs:302-303) never meets them (OV-52).
 8. **The optimizer's launch-site rule reads no position** (RecordingOptimizer.cs:648),
    confirmed; design 12 lists it as a reader to check. No work.
 9. **`LaunchSiteOnlyGhost` caches against `RecordingStore.StateVersion` only**

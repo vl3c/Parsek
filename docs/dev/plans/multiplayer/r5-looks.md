@@ -303,6 +303,16 @@ change it.
   clones before this point, the hook moves to a post-pass over the part's renderers).
 - **Risk:** medium; `AddPartVisuals` is long and the color-changer clone of a Future suit
   must see the dressed material, which the in-game test checks.
+- **As built (open as pull request #3405; it differs from the text above):**
+  - The signature gained the ghost's own asset owner: `Material[] DressMaterials(string partName,
+    Part prefab, Renderer source, Material[] materials, GhostAssetOwner owner)`.
+  - Four call sites, not two, each right after a renderer copy: `GhostVisualBuilder.cs`,
+    `GhostVisualBuilder.PartInfoBuilders.cs`, the RealChute canopies and the fairings. The dresser
+    travels with the ghost in a `GhostPartDressing` component on its root, which held parts and
+    inherited shrouds pass on.
+  - A material made for this ghost is made with `owner.Copy(material)`: a new one per renderer,
+    destroyed with the ghost. Any other material the dresser returns is neither registered nor
+    freed. A replacement keeps the source material's name, which later stages match on.
 
 ### R5-03 Engine: per-trajectory build options and style (A4 wiring, A5 type)
 
@@ -462,19 +472,21 @@ Lands only with R3W-26 (watching a live rival ghost).
   here, else to `BasePartFor` plus the replacement. Non-kerbal parts: no substitute.
   Materials: only when the replacement is in use; for the source renderers that are the
   prefab's `KerbalEVA.bodyMesh`, `helmetMesh`, `neckringMesh`, return clones with the
-  replacement's main and normal textures (property names from S3d). One clone per (look,
-  source material), cached on the instance; `DestroyMaterials()` at scene exit. A pure
+  replacement's main and normal textures (property names from S3d), each made with R5-02's
+  `owner.Copy`, so it dies with its ghost: no cache of its own and no `DestroyMaterials()`
+  (2026-12-22; R5-02 as built gives the owner). The textures themselves are shared. A pure
   `DecideSubstitute(recorded, look, installedNames)` carries the logic. Logs:
   `[RaceLooks] Ghost dresser ready: look=N resolution=stock|replacement part=<name>` once
-  per scene per look; `[RaceLooks] Ghost dresser materials destroyed: count=N`.
+  per scene per look.
 - **Proof:** xUnit `RaceLookDresserDecideTests` (8 recorded parts x 4 looks x installed or
   not). In-game `GhostVisuals` `EvaGhostDressedForEachLook` (FLIGHT, H15; synthetic snapshots,
   no race save): for each look and each
   recorded part name, build a ghost from a synthetic snapshot with the dresser; assert a
   ghost (never the sphere), the substituted part, and the body material's main texture
-  name (prefab's for a stock look, Parsek's for a replacement).
+  name (prefab's for a stock look, Parsek's for a replacement), and that after the ghost is
+  destroyed its copies are gone and the prefab's material and the textures are not.
 - **Uncalled-method check (A1):** live through its in-game cell in the same change (the cell
-  constructs the dresser, calls `DestroyMaterials`, and the build reaches `SubstitutePartName`
+  constructs the dresser, and the build reaches `SubstitutePartName`
   and `DressMaterials` through the interface; InGameTests is a root). Its first production
   caller is R5-09. It carries R5-07's members it calls.
 - **Registers:** H15's `total=` re-pinned; writer gate untouched (no save write); lifetimes
@@ -487,21 +499,18 @@ Lands only with R3W-26 (watching a live rival ghost).
 
 ### R5-09 The rival lane wears the looks and colors
 
-- **Change:** in R3's flight composition (`ParsekFlightRivalLane`, R3W-09) and the Tracking
-  Station composition (R3W-20): build one `RaceLookDresser` per look in use and hand the
-  rival engine an `IGhostBuildOptionsSource` that maps a flight to its player's look (from
-  the rival store, which holds each rival's manifest from the cache, R3W-05); R3W-15's
-  rival style source returns the look's color (from `RaceLookTable`, R5-07) and `LabelPrefix =
-  "<display name> - "` (OV-45) in
+- **Change:** in R3's flight composition (`ParsekFlightRivalLane`, R3W-09) and the Tracking Station
+  composition (R3W-20): build one `RaceLookDresser` per look in use and hand the rival engine an
+  `IGhostBuildOptionsSource` that maps a flight to its player's look (from the rival store, which
+  holds each rival's manifest from the cache, R3W-05); R3W-15's rival style source returns the
+  look's color (from `RaceLookTable`, R5-07) and `LabelPrefix = "<display name> - "` (OV-45) in
   place of the neutral placeholder. `RivalMapPresence` (R3W-18) already composes the map name
-  through `GhostMapPresence.ComposeGhostVesselName` and sets the orbit color through R5-04's
-  helper from its tick (OV-44), so the map and Tracking Station show `Ghost: Ana - Kerbal X`
-  and R3W-16's flight label `Ana - Kerbal X` with no change there. `Dispose` calls
-  `DestroyMaterials()`. R3W-21's missing-part strip keeps every part
-  `RaceLookTable.IsKerbalEvaPartName` accepts (OV-56, 9.3); if R3W-21 landed before R5-07,
-  this task adds that kerbal EVA exception to the strip, with R3W-21's kept-part xUnit cell.
-  If rivals are drawn at the KSC scene,
-  the same source goes to that build call (`ParsekKSC.cs:1607`; 9.6).
+  through `GhostMapPresence.ComposeGhostVesselName` and sets the orbit color through R5-04's helper
+  from its tick (OV-44), so the map and Tracking Station show `Ghost: Ana - Kerbal X` and R3W-16's
+  flight label `Ana - Kerbal X` with no change there. R3W-21's missing-part strip keeps every part
+  `RaceLookTable.IsKerbalEvaPartName` accepts (OV-56, 9.3); if R3W-21 landed before R5-07, this
+  task adds that kerbal EVA exception to the strip, with R3W-21's kept-part xUnit cell. If rivals
+  are drawn at the KSC scene, the same source goes to that build call (`ParsekKSC.cs:1607`; 9.6).
 - **Proof:** in-game `RaceLooksFlight` `RivalEvaGhostInRivalLook` (FLIGHT, race save with the
   R3 injected rival folder plus one EVA flight recorded in `kerbalEVAVintage`): on a
   machine without Making History, the ghost is a dressed base kerbal and not a sphere; with

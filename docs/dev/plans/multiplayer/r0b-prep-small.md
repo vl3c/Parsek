@@ -66,10 +66,9 @@ about saves, sites or ghosts beyond the above.
   `LaunchSiteSurfaceDistance(lat1, lon1, lat2, lon2, bodyRadius)`, which the pad, runway and
   alternate-site circles call; `LaunchSiteExclusionZones.ShouldCacheRuntimeRead(runtimeCount,
   fallbackMerged)`; and the test seam `RuntimeAltSiteReaderForTesting`.
-- One VERIFY of P1-03 is folded into spike S4a (OV-52) and gates R2-05 only: whether the runtime
-  alt-site read includes the KSC's own `LaunchPad` and `Runway` spawn points (section 9,
-  item 5). P1-03 is correct either way; only its comment and test wording change. If they
-  are included, R2-05 filters or rebuilds them.
+- The one VERIFY of P1-03 (OV-52: does the runtime alt-site read include the KSC's own
+  `LaunchPad` and `Runway`) is answered by the decompile, 2026-12-22: it does not (section 9,
+  item 5). Nothing waits for S4a on it, and R2-05 needs no filter.
 
 Tasks in other slices that depend on this one:
 
@@ -238,9 +237,11 @@ All read on 2026-11-14 at commit abf7de3.
   filled by `GetAltSiteCircles` (`:230-277`) only when the runtime read returned at least one
   circle, and then kept for the process with any fallback rows merged in (`:257-276`). It is
   cleared only by `ResetForTesting` (`:353-359`). The runtime read keeps every stock site
-  whose name passes `IsStockLaunchSiteName` (`:135-145`), and that list names `LaunchPad`
-  and `Runway` (`:79-83`), so the cache very likely holds the KSC's own spawn points too
-  (VERIFY, section 9 item 5).
+  whose name passes `IsStockLaunchSiteName` (`:135-145`). That list names `LaunchPad` and
+  `Runway` (`:79-83`), but no such row ever comes back: the read walks
+  `PSystemSetup.LaunchSites`, and stock keeps the KSC pad and runway in a separate list,
+  `SpaceCenterFacilityLaunchSites` (decompiled 2026-12-22, section 9 item 5). The cache holds
+  the other stock sites only.
 - The launch pad fixes work changes two things above before P1-02 and P1-03 start: the
   launch-area test wraps the longitude, and a partial first read is no longer cached. The
   line numbers here are from before it.
@@ -630,14 +631,12 @@ Lands in P1-02's pull request (2026-12-22): same file, four lanes in common.
   defect in the plan (only tests write it): re-check with `ilanalysis.py` and `lifetimes.py`
   reports before pushing. No CHANGELOG (no player effect). todo: if the analysis finding
   "cache never reset" was filed, mark it done with this task.
-- **Size.** S. **Depends on.** P1-01 (`Version`, merged); not S4a, whose answer (section 2, OV-52)
-  changes no code here: the comment says the runtime read may hold the KSC's own pad and runway;
+- **Size.** S. **Depends on.** P1-01 (`Version`, merged); not S4a (section 2, OV-52);
   starts after the launch pad fixes are
   on `multiplayer` (they are from the cut; the same `LaunchSiteExclusionZones.cs`; their
   rule of not caching a partial first
-  read stays, and the version key and the main-menu drop sit beside it). P1-03 does not
-  filter the KSC's own pad and runway out of the cache; if S4a finds them there, R2-05
-  filters or rebuilds them.
+  read stays, and the version key and the main-menu drop sit beside it). There is no KSC pad
+  or runway in the cache to filter out (section 9 item 5).
   **PC.** Yes (three lanes).
 - **Risk.** Low: same data re-read; the main-menu hook is additive.
 
@@ -900,17 +899,16 @@ and `python harness/tools/lane_catalog.py` apply in the same commit.
    with its lifetime tag and the `LaunchSiteOnlyGhost` cache key, explicitly.
 4. **The fixed character set is not named by the design.** The plan uses today's Windows set
    (no change on Windows). A race-specific stricter id grammar, if wanted, is RaceCore's.
-5. **The alt-site cache likely holds the KSC's own pad and runway.** Design 7.3 calls it the
-   cache of "the other stock launch sites". `IsStockLaunchSiteName`
-   (`LaunchSiteExclusionZones.cs:79-83`) admits `LaunchPad` and `Runway`, so the runtime read
-   (`:287-351`) probably adds circles at the stock KSC spawn points, which in a race save at
-   another site would still retire flights parked at the stock KSC. VERIFY from any
-   collected KSP.log: `Launch-site retirement circles resolved: runtime=N` with N above the
-   four Making History spawn points means they are included. R2 must then filter them or
-   rebuild them from the moved site; P1-03's version key makes the cache drop when the home
-   moves either way. Settled (OV-52, DC-036, DC-037): the VERIFY is folded into spike S4a,
-   P1-03 keeps its version key, and if the pad and runway are cached R2-05 filters or
-   rebuilds them.
+5. **The alt-site cache does not hold the KSC's own pad and runway.** This plan first said it
+   likely did, because `IsStockLaunchSiteName` (`LaunchSiteExclusionZones.cs:79-83`) admits
+   `LaunchPad` and `Runway`. Corrected 2026-12-22, found while P1-02 and P1-03 were built and
+   checked in the decompile: `PSystemSetup.LaunchSites` is filled only from the stock
+   expansion sites and from sites added at run time, while the KSC pad and runway are
+   space center facilities that stock keeps in `SpaceCenterFacilityLaunchSites`.
+   `ReadRuntimeAltSiteCirclesCore` walks `LaunchSites` only, so the two names in the filter never
+   match anything. Design 7.3's "the other stock launch sites" is right as it stands. Settled
+   (OV-52, DC-036, DC-037): no filter in R2-05, no question for S4a; P1-03's version key stays,
+   because it is the cheap way to keep the cache honest if a mod adds a site at run time.
 6. **P10's module is not named by the design.** It must be on the floor (LogIO) so that
    `RaceWorld` (features) can call it; `Controllers` would create a features-to-entry
    backward pair. Settled (DC-102): the race setup composes in Controllers

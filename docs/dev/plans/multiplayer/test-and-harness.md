@@ -64,7 +64,7 @@ lane (README rule 11).
 | Clock skew between machines | one PC has one clock | design 6.3, 11 |
 | Two operating systems reading one folder | the id and path-length rules are unit-tested, not exercised | R1-08, P7 |
 | A race on two real PCs | way E is two copies on one PC | the owner's play test |
-| UI feel: the main-menu entry and the setup pages by keyboard, look and label legibility, the plaque, the camera of the board's watch cell | T-43, the census and `op=state` prove that the controls draw and act, not how they feel | R1-14, R1-15, R1-17, R1-18, R3W-09, R3W-16, R3W-25, R4-09, R4-10, R4-11 |
+| UI feel: the Start New window and the setup pages by keyboard, whether they and the Space Race window look like stock KSP, look and label legibility, the plaque, the camera of the board's watch cell | T-43, the census and `op=state` prove that the controls draw and act, not how they feel | R1-14, R1-15, R1-17, R1-18, R1-26, R3W-09, R3W-16, R3W-25, R4-09, R4-10, R4-11 |
 | Frame cost with real sync clients running | the diagnostics budget on a lane (R6-10, R3W-32) runs with no sync client | R6-10, S8b |
 | One real normal-game scoring flight | harness games are test games; a normal game's flights are tool-marked when the harness flies them | design 7.12 (owner ruling 2026-11-15) |
 
@@ -107,7 +107,7 @@ expansions, for R5-09), the older-build check of edge 22 (an older DLL through `
   After T-30 and T-48: T-50 (the campaign spec generator), then T-55 (the integration
   variants). T-37 after T-31, R3E-19, R3E-20 and R6-03.
 - After R2-01: T-46 (the sites tolerance comparator). After T-13, R2-02 and R1-20: T-42.
-  After R1-20 and R1-22: T-41. After R1-15, R1-17 and R1-18: T-43. After R6-02, R6-03 and
+  After R1-20 and R1-22: T-41. After R1-15, R1-17, R1-18 and R1-26: T-43. After R6-02, R6-03 and
   R6-12: T-40. After T-53, R6-02 and R4-07: T-56; after T-56 and R2-12: T-57.
 - T-60: at once (T-49 and T-54 are merged); T-53 and T-57 need it.
 - T-34: after T-54, T-21 and T-30. The parallel-flights machinery it builds on (slot copies,
@@ -604,7 +604,9 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   R1, and the race save loaded again turns the gate on with the same `raceId`; from MP-2, B's join
   into a folder that already holds A's race takes slot 1 and the first free look (`[Race] Join: ...
   slot=1 look=..`). Last, B starts over in its seat (`RaceSetup action=join startOverPlayerId=<B>`,
-  R1-11): same slot and look, a fresh save. Added 2026-11-15: `RaceCommand status` reports
+  R1-11): same slot and look, a fresh save. Every create and join is pinned in the order a crash
+  leaves nothing half made: the save, then `player.cfg`, then (create only) `race.cfg` as the last
+  file (R1-10, R1-11). Added 2026-11-15: `RaceCommand status` reports
   `testGame=True` for the created race and every join (R1-23), and, from R2-01 on (soft: added in
   the later pull request of the two), the `[RaceSites] Reconcile:` line on each scene request of a
   race save and at the main menu (each negative assertion of the lane, such as "no `Sites apply
@@ -640,14 +642,17 @@ Dropped: replaced by R1-06 (OV-11).
   incomplete newest standing (half-synced), seq gap, broken chain, pruned middle, deleted latest,
   renumbered or edited standing (edited after seen), newer `raceFormat`, one recording in a newer
   format beside readable ones, conflict copy, placeholder, missing payload, unsafe id, a hash with
-  a capital letter, a standing whose own hash line does not match (R3E-28), a stamp in the future,
-  two machines with one seq. This is the one shared-folder builder of the race work: R3E-05's
-  `SharedFolderBuilder` is dropped and its shapes are listed here, R3E's tests use this builder
-  with R1-08's in-memory `IRaceFolder`, and R3W-05's `RivalCacheBuilder` builds its content through
-  it (OV-17). The R6-11 folders (no retakes, end date) are built with it too (OV-08). It adds no
-  production member: it calls R1-10's manifest writers (first production caller
-  `ParsekRaceSetup.Create`) and R3E-04's `StandingCodec.Write` (first production caller the
-  export), so the uncalled-method ratchet does not move (A1).
+  a capital letter, a payload file that unpacks to more than it declares or than the limit
+  (R3E-30), a newest standing whose files have not all arrived beside an older complete one
+  (R3E-18), two players with one site slot (R1-27), a deleted `race.cfg` (R3E-20), a standing whose
+  own hash line does not match (R3E-28), a stamp in the future, two machines with one seq. This is
+  the one shared-folder builder of the race work: R3E-05's `SharedFolderBuilder` is dropped and its
+  shapes are listed here, R3E's tests use this builder with R1-08's in-memory `IRaceFolder`, and
+  R3W-05's `RivalCacheBuilder` builds its content through it (OV-17). The R6-11 folders (no
+  retakes, end date) are built with it too (OV-08). It adds no production member: it calls R1-10's
+  manifest writers (first production caller `ParsekRaceSetup.Create`) and R3E-04's
+  `StandingCodec.Write` (first production caller the export), so the uncalled-method ratchet does
+  not move (A1).
 - **Proof:** `RaceFolderBuilderTests`: every built folder reads back through the production
   reader; each fault is refused or flagged with the reason 7.15 names; a fault-kind
   completeness cell lists every refusal reason the import declares (the reason enum or table
@@ -694,15 +699,23 @@ Dropped: replaced by R1-06 (OV-11).
   back (seq continuity, own mirror copy-out); partial files never imported; a placeholder
   imported only after it was opened, one per poll;
   conflict copies ignored with a note; a foreign edit to the own subfolder healed
-  (R3E-20); a late joiner; export-before-import in one tick.
+  (R3E-20); a late joiner; export-before-import in one tick; nothing imported while the machine's
+  own new flight is not out (R3E-17, R3E-18), which is the proof that a flight flown before its
+  player could see the rival's is never marked as a retake; a rival who shares faster than his
+  files arrive, whose newest COMPLETE standing still counts (R3E-18); a machine that lost its local
+  race folder and gets its history back (R3E-29); a first sync of a long race (200 recordings)
+  that ends within a bounded number of steps, no step over its budget and the count shown going up
+  each time (R3E-16); a refused rival file that stays refused after the machine reloads its state
+  (R3E-19); the later of two same-moment joiners moving (R1-27).
 - **Proof:** the tests; each seed printed on failure. Anti-vacuity: over the committed seed
   set, a count per fake-store control (delay, reorder, drop, partial, placeholder, conflict
   copy, foreign edit, delete) that it fired at least once, red when one never fires. A
   planted-bug cell runs the simulator with a test-only port wrapper that drops every second
   import and must red the suite's board-equality check.
 - **Registers:** none.
-- **Size:** M. **Depends on:** T-02, R3E-04, R3E-16; R3E-20 for the self-heal case (it
-  joins the suite in R3E-20's pull request if T-18 lands first). **PC:** no.
+- **Size:** M. **Depends on:** T-02, R3E-04, R3E-16; R3E-20 for the self-heal case; R3E-18,
+  R3E-19, R3E-29 and R1-27 for theirs (each case joins the suite in its task's pull request when
+  T-18 lands first). **PC:** no.
 - **Risk:** medium; if `SyncPorts` or `SyncInputs` holds a live type, the binding cannot be
   built, which is a 15.3 contract break to report, not to work around.
 
@@ -1155,18 +1168,22 @@ so it is flown last, and only in such a window (2026-12-22).
 ### T-43 Lane RACE-19-setup-screens: setup screens through the seam
 
 - **Change:** UiAction coverage of R1's screens: the Singleplayer / Multiplayer window that Start
-  New opens (R1-14; `UiAction op=raise` and `op=state` from a MAINMENU seam step, and
-  Singleplayer reaching stock's own career type dialog), the setup dialog's Create
-  and Join pages and the content warning (`op=dialog` and `op=state` per page, field values
-  read back), the Settings Multiplayer section (`op=state` keys); gallery mock states for
-  the setup dialog (`UI/Gallery/` builders through the real `RaceSetupForm`). Lane
-  `RACE-19-setup-screens`, operator, seam-only, walks them and creates one race through the
-  dialog path, which must not carry `testGame` (R1-23).
+  New opens (R1-14; `UiAction op=raise` calls the method `ParsekRaceMenu` puts on the button, not a
+  second way to open the window, `op=state` from a MAINMENU seam step, and Singleplayer reaching
+  stock's own career type dialog), the setup dialog's Create and Join pages (`op=dialog` and
+  `op=state` per page, field values read back; Next, Back and Cancel; the main menu lock gone after
+  every way out), the Continue page (R1-26: three saves listed, one good, one whose race folder was
+  removed and one with a link this build cannot read; the good one opened through stock's load
+  path, the second opened offline, the third greyed with its reason), the Settings Multiplayer
+  section (`op=state` keys); gallery mock states for the setup dialog (`UI/Gallery/` builders
+  through the real `RaceSetupForm`). Lane `RACE-19-setup-screens`, operator, seam-only, walks them
+  and creates one race through the dialog path, which must not carry `testGame` (R1-23).
 - **Proof:** `TestCommandUiAction` token cells; `GuiCensusSeamVerbTests` mirror; the lane.
-  The keyboard feel stays on the owner list.
+  The keyboard feel stays on the owner list. The step that shows the content warning (R1-20's
+  dialog) joins the lane in R1-20's pull request, so the lane does not wait for that task.
 - **Registers:** seam doc, hlib UiAction tables, `design-gui-state-gallery.md`, catalog, D19
   `setup-ui`, status.
-- **Size:** M. **Depends on:** R1-15, R1-17, R1-18. **PC:** yes.
+- **Size:** M. **Depends on:** R1-15, R1-17, R1-18, R1-26. **PC:** yes.
 - **Risk:** medium; a stock `PopupDialog` at the main menu is new to the seam.
 
 ### T-44 Single-player negative contract and lane RACE-20-single-player-hosts
@@ -1274,8 +1291,10 @@ so it is flown last, and only in such a window (2026-12-22).
   CS-4b's and CS-6b's pins on the predecessor's own Flea guid and UT were regexed so a chained
   stage can pass; CS-6b's exact count and science pins remain (todo CS-LADDER-CHAIN-PINS).
   The handover reads the run's produced-save snapshot, never the instance save, and
-  `run.py --stage-from` is accepted only in a runner's `--slot` child whose token the stage's
-  handover marker carries. Contract: `harness/README.md` "Campaign chains".
+  `run.py --stage-from` is accepted only from a campaign runner that owns the flight: in a `--slot`
+  child whose token the stage's handover marker carries, and, since T-60, in a `--lease` child of
+  a campaign running under this worktree's copy lease (the token must match its live
+  `.lease-runner.lock`). By hand it is refused. Contract: `harness/README.md` "Campaign chains".
 - **Proof:** `test_campaign.py` (ladder parse, resume point, the two-chain pipeline schedule,
   refusal of `--stage-from` outside the runner, and a shell smoke of the real runner: the
   handover, a middle stage that fails, a resume, every snapshot overwritten mid-chain); one
@@ -1851,7 +1870,7 @@ whose context H15 lacks; playback plan).
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-minimal) | no (launch) | unestimated | The content warning and the launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | unestimated | Refused loads (edges 24, 32) |
-| RACE-19-setup-screens | T-43 | operator | yes | unestimated | The menu entry, setup pages and Settings section drawn and driven |
+| RACE-19-setup-screens | T-43 | operator | yes | unestimated | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceLooks`, `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |
@@ -1892,7 +1911,7 @@ No task relies on a manual check where a headless test, an in-game test or a lan
 | Task | Was | Proved by | Left on the owner list |
 |---|---|---|---|
 | P2b-07 | two categories run by hand | host steps on H15 (GS-8 as the fallback) | - |
-| R1-14, R1-15, R1-17, R1-18 | menu entry, pages and Settings section checked by hand | T-43 (RACE-19) | keyboard feel, legibility |
+| R1-14, R1-15, R1-17, R1-18, R1-26 | the Start New window, pages and Settings section checked by hand | T-43 (RACE-19) | keyboard feel, legibility |
 | R1-19 | the content dump checked by hand | `ContentProbeMatchesRnD` on RACE-9 (wave 8) | - |
 | R1-22 | the launch warning checked by hand | T-41 (RACE-15) | - |
 | R2-02 | a refused load checked by hand | T-42 (RACE-16) | - |

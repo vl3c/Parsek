@@ -404,6 +404,20 @@ cells and stay their own pull requests; the one member that waits for a later ta
   pull request. The category `RaceRivalLane` already exists: R3W-17 created it (one FLIGHT cell,
   lane catalog and inventory regenerated there), so this cell only adds a declaration.
 - **Risk:** low; a value type with no callers yet beyond its tests and R3W-03.
+- **As built (open as pull request #3406; the tasks below follow it):**
+  - `RivalFlight.RecordingId` is the pair `<recording id>/<player id>`, unique over players and what
+    the engine keys on; the bare id is `Header.RecordingId`, which every file name, standing row
+    and cache path uses.
+  - `QuietDestroyedEnd` is true when the header flag is set AND the terminal state is `Destroyed`.
+  - `AttachPayload(payload, bodies, out reason)` refuses `already-attached`, `no-payload`,
+    `unplayable` and `relative-section`: a payload that still holds a `Relative` section never gets
+    in, so R3W-04 flattens first and attaches after.
+  - Coast bridges are laid at the attach (`RaceWorld/RivalCoastHoles.cs`), from the bodies handed in.
+  - `IsNotDrawnAt(ut)` answers for the not-drawn windows; both ends of a window are drawn.
+  - The source gate is `TrajectoryRecordingCastGateTests`. Accepted losses for a rival: a held part,
+    the glow a nozzle carries over, a placed ground part before its first sample.
+  - `scripts/race-loader-files-allowlist.txt` exists with this file's line. The in-game cell has
+    not flown yet.
 
 ### R3W-03 Header loader from the tree file
 
@@ -411,8 +425,8 @@ cells and stay their own pull requests; the one member that waits for a later ta
   allowed to name `Recording` module types. `TryReadHeaders(treeNode, Standing, treeRow, out
   List<RivalFlightHeader>, out reason)`, where `treeRow` is a `Standing.Trees` row (`TREE { id hash
   proof }`): calls `RecordingTree.Load` on the rival's tree file, copies the header fields of each
-  recording that has a `Standing.Recordings` row (from the `ROWS` of the same tree file, R3E-01)
-  with that `treeId`, and drops the `Recording` objects before returning. The tree file is the one
+  recording that has a `Standing.Recordings` row (`REC` in the standing, R3E-01) with that `treeId`,
+  and drops the `Recording` objects before returning. The tree file is the one
   R3E-02 exports: a filtered tree in the production `RecordingTree` node shape, written by the
   production writer with the terminal and endpoint keys included, so this production reader loads
   it (OV-35). The key list is one list, agreed with R3E-02 in R3E-02's pull request; the header
@@ -453,31 +467,35 @@ cells and stay their own pull requests; the one member that waits for a later ta
     does every stretch of a parent-anchored piece that its own surfaces do not cover: the rival's
     `ParentAnchorRecordingId` is null, so main's retire rule
     (`DebrisRelativePlaybackPolicy`) never runs for it;
-  - an unrecorded coast is bridged here: `CoastBridgePlayback` answers only for a `Recording`, so
-    the loader, which still holds its private one, asks `UnrecordedCoastBridge` for the bridges
-    and appends them to the flight's orbit segments (otherwise the ghost is drawn through the
-    planet, which main fixed for own ghosts);
+  - an unrecorded coast is bridged by R3W-02's `AttachPayload`, not here: the loader passes it
+    `CoastBridgePlayback.LiveBodies` (without the bridges the ghost is drawn through the planet,
+    which main fixed for own ghosts);
   - the flat points and orbit segments are rebuilt from the sections by the rule of the
     recording's own layout: `TrajectoryTextSidecarCodec.RebuildPointsFromTrackSections` for
     format 1, `TrajectorySidecarV2`'s frozen rebuild for format 2, each with its orbit sibling;
   - flag events and segment events are not copied into the flight (R3W-23 reads them for
     flags);
   - the ghost snapshot is read from the payload's `_ghost.craft` and its missing parts
-    stripped (R3W-21 adds the strip; here it is passed through).
+    stripped (R3W-21 adds the strip; here it is passed through). Its unpacked size is bounded by
+    R3E-30, the trajectory's by its codec (`MaxBodyBytes`); a file over either is
+    `unplayable:too-large`, and the flight is kept out, never half read;
+  - last, with no `Relative` section left, `RivalFlight.AttachPayload` is called; one of its
+    refusals makes the flight unplayable with that reason.
   Logs one line per load: sections, flattened count, not-drawn count, point count.
-- **Proof:** xUnit `RivalFlightFlattenTests`: a recording with a relative docking stretch
-  that has a full body-fixed copy plays positions equal to the copy; one with a one-sample
-  copy yields a not-drawn window; a parent-anchored piece with a hole is not drawn in it; a coast
-  hole is bridged as main bridges it for the same recording; both layouts give the points main
-  gives; no `Relative` frame survives; `FlagEvents` stays empty
-  when the file has flags. A source gate pins that the loader files never call the
-  `TryHeal...` path with `markDirty: true` and never write a file.
+- **Proof:** xUnit `RivalFlightFlattenTests`: a recording with a relative docking stretch that has
+  a full body-fixed copy plays positions equal to the copy; one with a one-sample copy yields a
+  not-drawn window; a parent-anchored piece with a hole is not drawn in it; a coast hole is bridged
+  as main bridges it for the same recording; both layouts give the points main gives; no `Relative`
+  frame survives; `FlagEvents` stays empty when the file has flags; a ghost file that unpacks past
+  its declared length and a trajectory over its limit are refused with a reason and the rest of the
+  rival's flights load. A source gate pins that the loader files never call the `TryHeal...` path
+  with `markDirty: true` and never write a file.
 - **Registers:** CHANGELOG nothing yet (inert); `RaceWorld/RivalFlightLoader.Payload.cs` in
   `scripts/race-loader-files-allowlist.txt` (same reason as R3W-03).
 - **Live:** in-game cell `RaceRivalLane.RivalPayloadFromScratchCache`: `TryLoadPayload` on the
   scratch cache's `.prec` and `_ghost.craft`; no `Relative` section survives and the point
   count is the own recording's.
-- **Size:** M. **Depends on:** R3W-02, P6-05 (or its fallback), spikes S10a, S10b.
+- **Size:** M. **Depends on:** R3W-02, R3E-30, P6-05 (or its fallback), spikes S10a, S10b.
   **PC:** yes (one run of the cell). Its own pull request. P6-05's
   `RecordingSidecarStore.TryLoadTrajectoryPayloadFromPath` already has a production caller
   (`TrySummarizeExistingTrajectorySidecar`), so P6-05 does not wait for this task.
@@ -492,9 +510,12 @@ cells and stay their own pull requests; the one member that waits for a later ta
   plus the tree headers of R3W-03. The verdicts come from the local rival cache, not from
   a sync: this task adds `RaceCore/RivalCache.cs` with
   `ReadVerdicts(IRaceFolder) -> IReadOnlyList<RivalStandingVerdict>`, pure over the port:
-  it reads `rivals/index.cfg`, and per rival the cached `player.cfg` and the highest
-  standing in `standings/` (only complete standings are ever moved there), and returns one
-  verdict per rival with status Applied and its `manifest` (display name, look, slot). A
+  it reads `rivals/index.cfg`, and per rival the cached `player.cfg`, the `REFUSED` rows of
+  `witness.cfg` (R3E-19) and the highest standing in `standings/` that no such row names (only
+  complete standings are ever moved there), and returns one
+  verdict per rival with status Applied, or KeptPrevious with the refusal's mark when a newer one
+  was refused, and its `manifest` (display name, look, slot). So a file refused once stays refused
+  after a scene load, with no shared folder at hand (2026-12-22, second review). A
   scene load in FLIGHT, or a session that starts offline, has no import to ask; the cache
   is the one source, and R3E-18's import builds its Applied verdicts through the same
   reader. The rival cache layout of `RacePaths` (R3E-01 specified it) lands with whichever
@@ -515,7 +536,9 @@ cells and stay their own pull requests; the one member that waits for a later ta
   whose content is built through T-16's `RaceFolderBuilder` (production codec writers,
   `RecordingBuilder` / `VesselSnapshotBuilder` payload), so no second folder builder exists
   (OV-17).
-- **Proof:** xUnit `RivalStoreBuildTests`: two rivals, ordering, a removed recording absent,
+- **Proof:** xUnit `RivalStoreBuildTests`: two rivals, ordering, a removed recording absent, a refused
+  newest standing skipped twice in a row with its mark kept, a standing whose payload is still on
+  its way (verdict there, flight kept out),
   key collision across players kept apart, zero `.prec` / `.craft` opens during the build
   (counting port), one summary line `[RivalStore] built rivals=N flights=M
   unplayable=K`. xUnit `RivalCacheBuilderTests`: the built folder round-trips through
@@ -561,12 +584,12 @@ cells and stay their own pull requests; the one member that waits for a later ta
 
 - **Change:** new `RaceWorld/RivalLaneFrame.cs`, pure. `ComputeFlags(IReadOnlyList<RivalFlight>,
   double ut, Func<string,bool> isShown, TrajectoryPlaybackFlags[] into)`: for each flight,
-  `skipGhost = true, skipReason = HostFiltered` with detail `unplayable`, `hidden`,
-  `window` (ut outside [start - lead, displayEnd]), `pending` (payload not attached) or
-  `not-drawn` (ut in a not-drawn window); otherwise unskipped with `needsSpawn = false`,
-  `isMidChain = false`, `chainEndUT = EndUT`, all session flags false, `recordingId` set.
-  `SelectOpens(flights, ut, lead, max)` returns at most `max` unopened flights whose window
-  starts within `lead`, nearest first.
+  `skipGhost = true, skipReason = HostFiltered` with detail `unplayable`, `hidden`, `window` (ut
+  outside [start - lead, displayEnd]), `pending` (payload not attached) or `not-drawn`
+  (`RivalFlight.IsNotDrawnAt(ut)`, the one reader of the not-drawn windows); otherwise unskipped
+  with `needsSpawn = false`, `isMidChain = false`, `chainEndUT = EndUT`, all session flags false,
+  `recordingId` set. `SelectOpens(flights, ut, lead, max)` returns at most `max` unopened flights
+  whose window starts within `lead`, nearest first.
 - **Proof:** xUnit `RivalLaneFrameTests`: a truth table over the five details; no flag ever
   sets `needsSpawn`; `SelectOpens` respects `max` and order; zero allocation per call
   after warm-up (array reused).
@@ -876,7 +899,8 @@ cells and stay their own pull requests; the one member that waits for a later ta
   id). Pure `Decide(flight, ut, shown)` returns `None`, `Orbit(segment)` (a live flight inside an
   orbit segment, or an orbit leftover from its terminal orbit) or `Placed(pose)` (everywhere else
   from the pad to the landing, and a landed leftover: the pose R3W-33 hands to main's icon pass); a
-  hidden rival or a filtered leftover is `None`. `Tick(ut)` diffs the decisions against what exists
+  hidden rival, a filtered leftover or a flight whose `IsNotDrawnAt(ut)` is true (R3W-02) is `None`,
+  so no icon stands where the ghost is not drawn. `Tick(ut)` diffs the decisions against what exists
   and creates or removes through the P3 service `GhostMapVessels` (the orbit build, or for a placed
   pose the build R3W-33 settles on). The style comes from R3W-15's source: the name is composed by
   `GhostMapPresence.ComposeGhostVesselName` (R5-04, beside `GhostVesselNamePrefix`; live through
@@ -897,9 +921,10 @@ cells and stay their own pull requests; the one member that waits for a later ta
   10.2, settled 2026-12-22); it draws no path line inside an atmosphere in the first build. The
   pose needs the trajectory, so there is no icon until R3W-10 has opened the file.
 - **Proof:** xUnit `RivalMapPresenceDecideTests` (truth table: pad, ascent, orbit, descent, landed
-  leftover, filtered) and a throttle case (more creates than the per-tick budget spread over
-  ticks). In-game `RaceRivalLane.RivalMapVesselIsGuarded`: `IsGhostMapVessel` true; not in the
-  saved `FLIGHTSTATE` after a quicksave; not a CommNet node; targetable (both owner, 2026-11-15).
+  leftover, filtered, inside a not-drawn window and at its two ends) and a throttle case (more
+  creates than the per-tick budget spread over ticks). In-game
+  `RaceRivalLane.RivalMapVesselIsGuarded`: `IsGhostMapVessel` true; not in the saved `FLIGHTSTATE`
+  after a quicksave; not a CommNet node; targetable (both owner, 2026-11-15).
 - **Registers:** todo entry; CHANGELOG entry updated.
 - **Size:** M. **Depends on:** R3W-09, R3W-11, R3W-15, R3W-17, R3W-33, P3-04, P3-05, R5-04.
   **PC:** yes.
