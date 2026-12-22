@@ -186,8 +186,9 @@ was left out for four reasons:
 
 ## 8. Build steps
 
-1. **Fixture and lanes** (section 11), with the refusal pinned as flown. AUTHORED 2026-12-22, NOT
-   FLOWN: the recording lanes B49, B49K and B50. Left: fly them, harvest the three fixtures, then the
+1. **Fixture and lanes** (section 11), with the refusal pinned as flown. AUTHORED 2026-12-22:
+   the recording lanes B49, B49K and B50. B49 flew twice the same day, INVALID both times (the
+   mission never targeted Duna; fixed, section 11). Left: fly them, harvest the three fixtures, then the
    loop lanes V49M, V49K and V50M.
 2. **Classifier.** `LaunchMoon` and the refusals of section 2, reported but not acted on: the builder
    keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
@@ -283,9 +284,24 @@ against 216.9 m/s):
 | Moon exit | 5,290,911 | 5,287,999 | 5,298,725 |
 | Kerbin periapsis | 5,475,344 | 5,472,432, brake 101 m/s | 5,317,927 |
 | Escape burn | at the periapsis, 152 m/s | 5,573,820, 264 m/s | at the periapsis, 214 m/s |
-| Kerbin exit | 5,556,747 | 5,652,634 | 5,402,468 |
-| Duna entry, about | 11,630,000 | 11,674,000 | 10,963,000 |
-| Duna capture | 530 m/s | 538 m/s | 482 m/s |
+| Speed at Kerbin's SOI edge | 941.4 m/s | 976 m/s | 898.2 m/s |
+| Kerbin exit | 5,556,671 | 5,652,636 | 5,402,613 |
+| First correction (MechJeb's place for it) | 7,258,000, 15 m/s | 7,362,000, 3 m/s | 7,305,000, 21 m/s |
+| Duna entry, about | 11,555,000 | 11,679,000 | 11,091,000 |
+| Duna capture | 524 m/s | 533 m/s | 475 m/s |
+
+**First flight and what it changed** (2026-12-22, `2026-12-22_1232_B49-minmus-duna-transfer` and
+its retry `2026-12-22_1248_B49-minmus-duna-transfer_a2`, both driver-INVALID). The burns were on
+plan and the Sun orbit was right: the model gives its high point to 2,000 km in 20 million (escape
+speed 940.2 for a planned 940). No correction got a node, because the ship still had the target its
+save holds, Minmus. The mission now targets Duna. The same model, which also gives B17's two flown
+Duna periapsides (716 and 863 km against 718 and 864), was then run on to Duna:
+
+- A correction leaves up to 2 m/s. With B17's two rounds that put 20 to 80 percent of B49's arrivals
+  under 120 km or into the ground. A third round 20,000 s before Duna gives 176 to 438 km on all three.
+- When the ship reaches Duna follows the speed at Kerbin's SOI edge, one Ike orbit per 4.1 m/s. The
+  900 m/s first written for B50 meets Ike; 898.2 does not. B49 moved from 940 to 941.4, the middle of
+  its clear stretch.
 
 The wait for the window comes BEFORE the recording starts, or 1,600 Minmus revolutions go into it. It
 is the seam's `TimeJump`, not `WarpToUT`: stock holds warp to 1,000x at 38 km over Minmus, so the 5
@@ -294,8 +310,8 @@ million seconds would take 5,000 s of wall time.
 Each lane must log `SOI change boundary suppressed in tree mode: <moon> to Kerbin`, `... Kerbin to
 Sun`, `... Sun to Duna`, `terminalState=Orbiting terminalOrbitBody=Duna`, and `Organized:` with
 nothing pending. Expected rows: 1 for B49 and B50 (no cut), 2 for B49K; the specs take a window until
-the first flight, then the number is pinned. About 1 pass in 10 at Duna meets Ike; the lane forbids
-that and is flown again.
+the first flight, then the number is pinned. The lane forbids a pass through Ike; the escape speeds
+above are chosen clear of it, and a flight that still meets it needs another speed, not a retry.
 
 **Loop lanes** (V46M's shape: load, `MissionConfig loop=true`, `StartLoopPlayback`, warp, quit). L, E,
 D, A, F are the recording's start, moon exit, Kerbin exit, Duna entry and end; the numbers are the

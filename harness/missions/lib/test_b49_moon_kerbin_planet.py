@@ -38,6 +38,8 @@ B49, B49K, B50 = ("B49-minmus-duna-transfer", "B49K-minmus-kerbin-park-duna-tran
                   "B50-mun-duna-transfer")
 LANES = (B49, B49K, B50)
 SUN_MU = 1.1723328e18
+# Each body's parent: what MechJeb compares a target's orbit with.
+PARENT = {"Mun": "Kerbin", "Minmus": "Kerbin", "Kerbin": "Sun", "Duna": "Sun"}
 
 
 def _spec(name):
@@ -90,10 +92,14 @@ class SpecParamTests(unittest.TestCase):
             b17 = tomllib.load(fh)["driver"]["missionParams"]
         leg = _raw(B49)["legs"][-1]
         for key in ("courseCorrectPeriapsisMeters", "maxCorrectionDvMps",
-                    "correctionTriggerTimeToSoiSeconds", "coastTimeoutSeconds",
+                    "coastTimeoutSeconds",
                     "coastWarpFactor", "soiLeadSeconds", "correctionThrottle",
                     "parkMinPeriapsisMeters", "targetPeriapsisFloorMeters"):
             self.assertEqual(b17[key], leg[key], key)
+        # B17's two rounds plus one close to Duna: up to 2 m/s left over at 500,000 s moves
+        # this arrival's periapsis under the ground (the B49 header has the numbers).
+        self.assertEqual(b17["correctionTriggerTimeToSoiSeconds"] + [20000],
+                         leg["correctionTriggerTimeToSoiSeconds"])
 
     def test_the_duna_park_stays_under_ike(self):
         # Ike: SMA 3,200,000 m, ecc 0.03, SOI 1,049,599 m; Duna radius 320,000 m.
@@ -262,8 +268,12 @@ class World(FakeMissionControl):
     """A scalar patched-conic world: one conic at a time (body, SMA, eccentricity, a
     periapsis UT), a node list, MechJeb's executor and the warp service. A burn is an
     impulse along the velocity. What scalars cannot give (where the next sphere is) is
-    the lane's own headless reading: the return plan, the Sun leg's correction and its
-    Duna excess speed."""
+    the lane's own headless reading: the return plan, the Sun leg's corrections, when it
+    meets Duna and its excess speed there.
+
+    THE TARGET is the save's own (the moon the ship was flown to) until the mission sets
+    another. MechJeb's course correction refuses a target that does not orbit the body of
+    one of the ship's coming conics, and the runner logs that and leaves no node."""
 
     def __init__(self, lane):
         super().__init__([snap()])
@@ -274,6 +284,8 @@ class World(FakeMissionControl):
         self.t_pe = self.ut + 0.37 * self.period(mu)
         self.nodes, self.executor, self.warp = [], False, None
         self.target_soi_ut = None
+        self.target, self.refused, self.corrections = c["moon"], [], 0
+        self.rails, self.exited_ut = 0, None
         self.throttle, self.pointing, self.commit = 0.0, False, ""
         self.burns, self.frames = [], 0
 
@@ -359,6 +371,9 @@ class World(FakeMissionControl):
         elif self.body == "Kerbin":
             self.exit_speed = math.sqrt(self.mu() * (2.0 / self.soi() - 1.0 / self.sma))
             self.body, self.sma, self.ecc, self.t_pe = "Sun", 1.7e10, 0.2, self.ut - 1e6
+            self.exited_ut = self.ut
+            if c["meets_duna"]:
+                self.target_soi_ut = c["entry"]
         elif self.body == "Sun":
             self.body, self.target_soi_ut = "Duna", None
             peri = 620_000.0
@@ -378,10 +393,13 @@ class World(FakeMissionControl):
         elif self.executor and self.nodes:
             self.advance(self.nodes[0]["ut"] + 1.0)
         else:
-            self.advance(self.ut + 5.0)
+            self.advance(self.ut + max(5.0, 0.5 * mlib.RAILS_WARP_RATES[self.rails]
+                                       if self.rails else 0.0))
         if self.throttle > 0 and self.nodes:
             node = self.nodes[0]
             node["dv"] = max(0.0, node["dv"] - 3.0)
+            if self.c["corrections_work"]:
+                self.target_soi_ut = self.c["entry"]
         node = self.nodes[0] if self.nodes else None
         ap = self.sma * (1.0 + self.ecc) - self.radius()
         exit_ut = self.exit_ut()
@@ -400,6 +418,8 @@ class World(FakeMissionControl):
             node_dv=abs(node["dv"]) if node else float("nan"),
             node_executor_enabled=1 if self.executor else 0,
             ap_error=1.0 if self.pointing else 90.0, throttle=self.throttle,
+            warp_mode=mlib.WARP_RAILS if self.rails else mlib.WARP_NONE,
+            warp_rate=float(mlib.RAILS_WARP_RATES[self.rails]) if self.rails else 1.0,
             available_thrust=250_000.0, vessel_mass=13_000.0, liquid_fuel=400.0,
             angular_velocity=0.001, seam_commit_result=self.commit)
 
@@ -412,8 +432,22 @@ class World(FakeMissionControl):
         elif kind == mlib.ACTION_ADD_MANEUVER_NODE:
             self.nodes.append({"ut": action.node_ut, "dv": action.value})
         elif kind == mlib.ACTION_MJ_PLAN_COURSE_CORRECT:
-            self.nodes.append({"ut": self.ut + 5000.0, "dv": self.c["correction"]})
-            self.target_soi_ut = self.target_soi_ut or self.ut + self.c["tof"]
+            coming = {self.body} | ({"Duna"} if self.target_soi_ut else set())
+            if PARENT[self.target] not in coming:
+                self.refused.append((self.ut, self.target))
+                return
+            # The cheapest burn on the way: far ahead for the first, now for the later ones.
+            ut, dv = ((self.c["node"], self.c["correction"]) if not self.corrections
+                      else (self.ut + 20.0, 12.0))
+            self.corrections += 1
+            self.nodes.append({"ut": max(ut, self.ut + 20.0), "dv": dv})
+        elif kind == mlib.ACTION_SET_TARGET_BODY:
+            if not self.c["deaf"]:
+                self.target = action.text
+        elif kind == mlib.ACTION_SET_RAILS_WARP:
+            self.rails = int(action.value)
+        elif kind in (mlib.ACTION_SET_PHYSICS_WARP, mlib.ACTION_CANCEL_WARP):
+            self.rails = 0
         elif kind == mlib.ACTION_MJ_EXECUTE_NODES:
             self.executor = True
         elif kind == mlib.ACTION_MJ_ABORT_AND_CLEAR_NODES:
@@ -434,13 +468,14 @@ def _lane(name):
     """The world's inputs: the fixture's park and the spec header's numbers."""
     mun = name == B50
     return {
-        B49: dict(burn=5_281_193.0, return_dv=157.5, correction=7.0, tof=6_073_918.0,
-                  v_inf=967.0),
-        B49K: dict(burn=5_278_281.0, return_dv=157.5, correction=2.1, tof=6_021_722.0,
-                   v_inf=979.0),
-        B50: dict(burn=5_292_373.0, return_dv=224.3, correction=19.5, tof=5_561_012.0,
-                  v_inf=898.0)}[name] | dict(
-        jump=_jump_ut(name), moon="Mun" if mun else "Minmus",
+        B49: dict(burn=5_281_193.0, return_dv=157.5, correction=15.0, node=7_258_396.0,
+                  entry=11_555_429.0, v_inf=959.0, meets_duna=False),
+        # B49K's escape already passes 18,000 km from Duna, inside its sphere.
+        B49K: dict(burn=5_278_281.0, return_dv=157.5, correction=2.5, node=7_361_840.0,
+                   entry=11_679_237.0, v_inf=972.0, meets_duna=True),
+        B50: dict(burn=5_292_373.0, return_dv=224.3, correction=21.4, node=7_304_673.0,
+                  entry=11_091_430.0, v_inf=887.0, meets_duna=False)}[name] | dict(
+        jump=_jump_ut(name), deaf=False, corrections_work=True, moon="Mun" if mun else "Minmus",
         sma=339_568.969 if mun else 98_463.595, ecc=0.00013 if mun else 0.00029,
         # The fall to Kerbin: its apoapsis and the radius it starts at (the moon's SOI edge).
         fall_top=11_238_573.0 if mun else 46_871_909.0,
@@ -455,8 +490,8 @@ def _fly(name, **over):
 
 class WholeFlightTests(unittest.TestCase):
     # (first Kerbin burn UT, escape m/s, Duna capture m/s) as the spec headers state them.
-    HEADER = {B49: (5_475_344.0, 152.0, 530.0), B49K: (5_472_432.0, 264.0, 538.0),
-              B50: (5_317_927.0, 214.0, 482.0)}
+    HEADER = {B49: (5_475_344.0, 152.0, 524.0), B49K: (5_472_432.0, 264.0, 533.0),
+              B50: (5_317_927.0, 213.0, 475.0)}
 
     def test_every_lane_flies_to_the_commit(self):
         for name in LANES:
@@ -469,7 +504,7 @@ class WholeFlightTests(unittest.TestCase):
                 kinds = [a.kind for a in world.actions]
                 self.assertEqual(1, kinds.count(mlib.ACTION_PARSEK_COMMIT_TREE))
                 self.assertEqual(1, kinds.count(mlib.ACTION_MJ_PLAN_MOON_RETURN))
-                self.assertEqual(2, kinds.count(mlib.ACTION_MJ_PLAN_COURSE_CORRECT))
+                self.assertEqual(3, kinds.count(mlib.ACTION_MJ_PLAN_COURSE_CORRECT))
                 for refused in (mlib.ACTION_MJ_PLAN_TRANSFER,
                                 mlib.ACTION_MJ_PLAN_INTERPLANETARY_TRANSFER,
                                 mlib.ACTION_MJ_PLAN_CAPTURE):
@@ -511,6 +546,48 @@ class WholeFlightTests(unittest.TestCase):
         world, _code, result = _fly(B49, pe=500_000.0)
         self.assertNotEqual(mlib.MISSION_OK, result["verdict"])
         self.assertEqual(1, len(world.burns))
+
+    def test_the_planet_is_targeted_before_every_correction_plan(self):
+        for name in LANES:
+            with self.subTest(name):
+                world, _code, _result = _fly(name)
+                self.assertEqual("Duna", world.target)
+                self.assertEqual([], world.refused)
+                seen = [a for a in world.actions
+                        if a.kind in (mlib.ACTION_SET_TARGET_BODY,
+                                      mlib.ACTION_MJ_PLAN_COURSE_CORRECT)]
+                self.assertTrue(all(a.text == "Duna" for a in seen
+                                    if a.kind == mlib.ACTION_SET_TARGET_BODY))
+                kinds = [a.kind for a in seen]
+                # Once when the planet leg starts, then once with each plan.
+                self.assertEqual([mlib.ACTION_SET_TARGET_BODY]
+                                 + [mlib.ACTION_SET_TARGET_BODY,
+                                    mlib.ACTION_MJ_PLAN_COURSE_CORRECT] * 3, kinds)
+
+    def test_a_correction_with_no_node_and_no_encounter_ends_the_flight_at_once(self):
+        # Flight 1 (2026-12-22_1232): the target stays the save's moon, MechJeb refuses.
+        for name in (B49, B50):
+            with self.subTest(name):
+                world, _code, result = _fly(name, deaf=True)
+                self.assertEqual(mlib.MISSION_FLAKE, result["verdict"])
+                self.assertIn(mlib.MKP_NO_CORRECTION_GIVEUP, result["reason"])
+                self.assertEqual(mlib.PLAN_MAX_ATTEMPTS, len(world.refused))
+                self.assertEqual({_lane(name)["moon"]}, {t for _ut, t in world.refused})
+                self.assertLess(world.ut - world.refused[0][0], 60.0)
+                self.assertLess(world.ut - world.exited_ut, 200_000.0)
+
+    def test_a_refused_correction_does_not_end_a_flight_that_meets_the_planet(self):
+        world, _code, result = _fly(B49K, deaf=True)
+        self.assertTrue(world.refused)
+        self.assertEqual(mlib.MISSION_OK, result["verdict"], result)
+
+    def test_corrections_that_never_meet_the_planet_end_the_flight(self):
+        world, _code, result = _fly(B49, corrections_work=False)
+        self.assertEqual(mlib.MISSION_FLAKE, result["verdict"])
+        self.assertIn(mlib.MKP_NO_ENCOUNTER_GIVEUP, result["reason"])
+        self.assertEqual(3, world.corrections)
+        self.assertEqual("Sun", world.body)
+        self.assertLess(world.ut, _lane(B49)["entry"])
 
     def test_the_escape_report_names_the_sun_as_the_frame(self):
         _world, _code, result = _fly(B49)
@@ -593,6 +670,9 @@ class ShellAndSpecTests(unittest.TestCase):
                 text = fh.read()
             smas = [float(x) for x in re.findall(r"\bSMA = ([0-9.Ee+-]+)", text)]
             self.assertTrue(any(abs(x - lane["sma"]) < 1.0 for x in smas), name)
+            # The target the ship starts with, and the mission must replace.
+            self.assertEqual([lane["moon"]], re.findall(
+                r"TARGET\s*\{\s*type = CelestialBody\s*tgtId = (\w+)", text), name)
 
     def test_the_log_pins(self):
         for name in LANES:

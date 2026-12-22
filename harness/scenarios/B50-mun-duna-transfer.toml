@@ -14,10 +14,12 @@
 # WARP TARGETS AND BURNS (same calculation as B49):
 #   wait          TimeJump to UT 5,289,500
 #   depart        node UT 5,292,373, 224.3 m/s; Mun SOI exit 5,298,725
-#   escape        Kerbin periapsis 5,317,927: 214 m/s for 900 m/s at the SOI edge; exit
-#                 5,402,468
-#   correction    20 m/s, then one 500,000 s out
-#   capture       Duna about UT 10,963,000, v_inf 898 m/s: 482 m/s into 300 x 1,500 km
+#   escape        Kerbin periapsis 5,317,927: 213 m/s for 898.2 m/s at the SOI edge;
+#                 exit 5,402,613
+#   corrections   21 m/s at UT 7,305,000, then 500,000 s and 20,000 s before Duna, as B49
+#   capture       Duna SOI UT 11,091,000, v_inf 887 m/s: 475 m/s into 300 x 1,500 km
+#   Ike           met at 895.7 to 896.5 and 899.9 to 900.5 m/s at the SOI edge, so the 900
+#                 first written here would have met it; 898.2 is between the two
 #   total         939 m/s; worst case with two full corrections 1,820 m/s
 # THE DATE IS TIGHTER THAN B49's: the Mun moves 12.6 deg per park orbit (4,871 s), so a
 # burn one park orbit early costs 110 m/s more and one late 118 m/s more. Hence the node
@@ -89,7 +91,7 @@ targetBodyName                    = "Duna"
 interplanetaryTransfer            = true
 parentRelayTransfer               = true
 relayParkAtParent                 = true
-escapeSoiSpeedMps                 = 900
+escapeSoiSpeedMps                 = 898.2
 escapeMaxDeltaVMps                = 300
 escapeNodeMinLeadSeconds          = 300
 escapeTimeoutSeconds              = 8000
@@ -101,7 +103,7 @@ transferBurnTimeoutSeconds        = 60000
 courseCorrectPeriapsisMeters      = 300000
 maxCorrectionDvMps                = 450
 correctionTriggerAltsMeters       = []
-correctionTriggerTimeToSoiSeconds = [20000000, 500000]
+correctionTriggerTimeToSoiSeconds = [20000000, 500000, 20000]
 planTimeoutSeconds                = 300
 planRetrySeconds                  = 10
 planWarpFactor                    = 2

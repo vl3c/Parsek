@@ -38584,6 +38584,18 @@ def evaluate_mtour_assertions(frames, params: MtourParams,
 #             the target SOI on the frame it takes over.
 #
 # The K-leg's revolutions are escapeExtraParkOrbits + 1 of the last leg.
+#
+# THE TARGET. B5 sets the transfer target at PLAN-TRANSFER only, a phase this flight never
+# enters, and MechJeb's moon return sets none, so the ship keeps the target its save holds
+# (the moon it was flown to). MechJeb's course correction then refuses with "target for
+# course correction must be in the same sphere of influence" (B49 2026-12-22_1232 and
+# _1248_a2). So LEGS targets the planet when the planet leg starts and again with every
+# correction plan.
+#
+# TWO STOPS B5 does not have, both on the planet leg: B5 lets a failed correction pass,
+# because its transfer plan aimed at the planet already. Here nothing did.
+#   - a correction round that began with no encounter ends without a node;
+#   - every round is spent and the Sun orbit still meets nothing.
 # ---------------------------------------------------------------------------
 
 MKP_GATE = "DEPART-GATE"
@@ -38595,6 +38607,10 @@ MKP_BLOCKS: Tuple[str, ...] = (MKP_GATE, MKP_DEPART, MKP_ARRIVAL, MKP_LEGS)
 MKP_ARRIVAL_UNREAD_FRAMES = 40
 MKP_NODE_OFF_DATE_GIVEUP = "depart-node-off-date"
 MKP_PERIAPSIS_GIVEUP = "parent-periapsis-out-of-window"
+MKP_NO_CORRECTION_GIVEUP = "no-correction-node"
+MKP_NO_ENCOUNTER_GIVEUP = "no-encounter-after-corrections"
+# Unwarped frames the last correction's result may read "no encounter" before it counts.
+MKP_NO_ENCOUNTER_FRAMES = 5
 
 
 @dataclass(frozen=True)
@@ -38765,6 +38781,10 @@ class MkpState:
     depart_coast_warp_done: bool = False
     depart_home_ut: Optional[float] = None
     arrival_periapsis: float = float("nan")
+    target_commanded: str = ""
+    # The planet leg's Sun orbit was seen to meet the planet since the last burn there.
+    encounter_seen: bool = False
+    no_encounter_frames: int = 0
     warp_to_cmd: Optional[float] = None
     verdict: Optional[str] = None
     flake_phase: Optional[str] = None
@@ -38882,14 +38902,58 @@ def _mkp_arrival(state: MkpState, snapshot: TelemetrySnapshot
     return _mfr_enter(replace(st, tour=tour), MKP_LEGS, tour.phase, snapshot.ut), []
 
 
+def _mkp_meets_planet(leg: B5Params, snapshot: TelemetrySnapshot) -> bool:
+    """True when this frame's SOI clock is the planet's (a blank name passes, as in B5)."""
+    return bool(_is_finite(snapshot.time_to_soi)
+                and soi_clock_describes_target(snapshot.next_body, leg.target_body))
+
+
 def _mkp_legs(state: MkpState, snapshot: TelemetrySnapshot
               ) -> Tuple[MkpState, List[Action]]:
-    tour, actions = mtour_decide(state.tour, snapshot)
-    st = _mfr_report(replace(state, tour=tour, warp_to_cmd=tour.warp_to_cmd),
+    planet = state.params.legs.legs[-1]
+    was = state.tour.flight
+    on_planet_leg = state.tour.leg_index == len(state.params.legs.legs) - 1
+    st = state
+    if (on_planet_leg and was.phase == B5_COAST_TO_TARGET and not was.done
+            and not snapshot.vessel_lost and snapshot.body == _b5_return_body(planet)):
+        if _mkp_meets_planet(planet, snapshot):
+            st = replace(st, encounter_seen=True, no_encounter_frames=0)
+        elif (not st.encounter_seen and not _b5_rounds_pending(was)
+              and snapshot.node_count == 0):
+            # HOLD the coast while judging: B5 would warp at once, and the SOI clock reads
+            # blank under warp whether or not there is an encounter.
+            frames = st.no_encounter_frames + 1
+            st = replace(st, no_encounter_frames=frames)
+            if frames < MKP_NO_ENCOUNTER_FRAMES:
+                return st, []
+            return (_mfr_flake(st, "%s: all %d correction rounds are spent and the Sun orbit "
+                                   "does not meet %s (ap %s pe %s)"
+                               % (MKP_NO_ENCOUNTER_GIVEUP, was.correction_rounds_done,
+                                  planet.target_body, _obs_fmt(snapshot.apoapsis),
+                                  _obs_fmt(snapshot.periapsis))), [])
+    tour, actions = mtour_decide(st.tour, snapshot)
+    st = _mfr_report(replace(st, tour=tour, warp_to_cmd=tour.warp_to_cmd),
                      tour.phase, tour.phase_entry_ut)
     if tour.done:
-        st = replace(st, done=True, verdict=tour.verdict, flake_phase=tour.flake_phase,
-                     flake_reason=tour.flake_reason, loss_reason=tour.loss_reason)
+        return (replace(st, done=True, verdict=tour.verdict, flake_phase=tour.flake_phase,
+                        flake_reason=tour.flake_reason, loss_reason=tour.loss_reason),
+                actions)
+    if not on_planet_leg:
+        return st, actions
+    if was.phase == B5_PLAN_CORRECTION and tour.phase == B5_COAST_TO_TARGET:
+        if not st.encounter_seen:
+            return (_mfr_flake(st, "%s: correction round %d got no node in %d plans and the "
+                                   "Sun orbit does not meet %s, so the coast has nowhere to "
+                                   "go (the planner's own reason is on its [Plan] lines)"
+                               % (MKP_NO_CORRECTION_GIVEUP, was.correction_rounds_done + 1,
+                                  was.plan_attempts, planet.target_body)), actions)
+    elif was.phase == B5_CORRECTION_BURN and tour.phase == B5_COAST_TO_TARGET:
+        # The burn moved the orbit: what was seen before it proves nothing now.
+        st = replace(st, encounter_seen=False, no_encounter_frames=0)
+    if (st.target_commanded != planet.target_body
+            or any(a.kind == ACTION_MJ_PLAN_COURSE_CORRECT for a in actions)):
+        st = replace(st, target_commanded=planet.target_body)
+        actions = [Action(ACTION_SET_TARGET_BODY, text=planet.target_body)] + actions
     return st, actions
 
 

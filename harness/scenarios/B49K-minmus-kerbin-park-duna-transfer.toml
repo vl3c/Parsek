@@ -1,6 +1,6 @@
 # =====================================================================================
 # B49K: B49 with a loose Kerbin orbit held for 3 revolutions before the escape burn.
-# AUTHORED 2026-12-22, NEVER FLOWN. Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
+# AUTHORED 2026-12-22, NEVER FLOWN (B49 flew first and found the target fault). Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
 # (todo REAIM-MOON-LAUNCH). READ B49's HEADER FIRST: ship, method, Ike, coasts, checklist
 # and the reasons for each gate are there. Only what differs is here.
 #
@@ -17,8 +17,10 @@
 #   brake         Kerbin periapsis 5,472,432: 101 m/s retrograde to the 8,000 km ellipse
 #   park          3 revolutions (escapeExtraParkOrbits = 2 past the next periapsis)
 #   escape        5,573,820: 264 m/s for 976 m/s at the SOI edge; exit 5,652,634
-#   correction    2 m/s, then one 500,000 s out
-#   capture       Duna about UT 11,674,000, v_inf 979 m/s: 538 m/s into 300 x 1,500 km
+#   corrections   about 3 m/s at UT 7,362,000 (the escape already passes inside Duna's SOI),
+#                 then 500,000 s and 20,000 s before Duna, as B49
+#   capture       Duna SOI UT 11,679,000, v_inf 972 m/s: 533 m/s into 300 x 1,500 km
+#   Ike           met at 972.3 to 973.3 and 977.9 to 978.5 m/s at the SOI edge; 976 is clear
 #   total         1,063 m/s of 2,110. The Mun stays 3.4 SOI radii off on the way in, 4.5
 #                 on the way out. A park orbit of Minmus either side costs 5 m/s more.
 #                 Dates to avoid: near 5,247,900 (way out) and 5,261,750 (way in).
@@ -134,7 +136,7 @@ transferBurnTimeoutSeconds        = 160000
 courseCorrectPeriapsisMeters      = 300000
 maxCorrectionDvMps                = 450
 correctionTriggerAltsMeters       = []
-correctionTriggerTimeToSoiSeconds = [20000000, 500000]
+correctionTriggerTimeToSoiSeconds = [20000000, 500000, 20000]
 planTimeoutSeconds                = 300
 planRetrySeconds                  = 10
 planWarpFactor                    = 2

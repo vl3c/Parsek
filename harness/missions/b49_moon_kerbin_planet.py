@@ -14,7 +14,8 @@ REUSE. The departure is mor's three functions verbatim (MechJeb's moon-return pl
 the NodeExecutor, the coast to the SOI edge; flown by CS-6) aimed at a periapsis above
 the air. The rest is one or two B5 param tables through b47's composer: the parent
 relay's own escape node (B26 / B29), flown at Kerbin's periapsis, B17's Sun-frame
-corrections and B29's elliptical capture. mlib's MKP block note has the phase plan.
+corrections and B29's elliptical capture. The planet is targeted here, because the B5
+phase that does it is not flown. mlib's MKP block note has the phase plan.
 
 WHAT IT ASSERTS: the moon park, the departure, the Kerbin periapsis inside its window,
 on B49K the revolutions held in the Kerbin park, each leg's B5 rows (prefixed
