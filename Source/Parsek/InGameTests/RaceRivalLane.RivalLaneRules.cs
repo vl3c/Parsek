@@ -1,9 +1,11 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek.InGameTests
 {
-    // The rival lane's rules on an engine of their own: what the policy does around a ghost's life.
+    // The rival lane's rules on an engine of their own: what the policy does around a ghost's
+    // life, and which flights a frame plays, leaves out and opens.
     public partial class RaceRivalLane
     {
         private const int RivalMaxBuildFrames = 240;
@@ -62,6 +64,49 @@ namespace Parsek.InGameTests
                 policy.Dispose();
                 engine.Dispose();
             }
+        }
+
+        [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
+            Description = "RivalLaneFrame over a RivalFlight made from one of the save's own recordings: before, inside and after its window, without and with its payload, shown and hidden; what it opens is what it waits for")]
+        public void RivalFrameFlagsAndOpens()
+        {
+            Recording own = FirstOwnRecordingForARival();
+            if (own == null)
+            {
+                InGameAssert.Skip(NeedsOwnRecording);
+                return;
+            }
+            const double lead = 60.0;
+            RivalFlight flight = RivalFlightWithoutPayload(own);
+            var flights = new[] { flight };
+            var flags = new TrajectoryPlaybackFlags[1];
+            var verdicts = new RivalLaneVerdict[1];
+            var opens = new List<RivalFlight>();
+            string hidden = null;
+
+            void Expect(double ut, RivalLaneVerdict verdict, string when)
+            {
+                RivalLaneFrame.ComputeFlags(flights, ut, lead, p => p != hidden, flags, verdicts);
+                RivalLaneFrame.SelectOpens(flights, ut, lead, p => p != hidden, 1, opens);
+                InGameAssert.AreEqual(verdict, verdicts[0], when);
+                InGameAssert.AreEqual(verdict != RivalLaneVerdict.Play, flags[0].skipGhost, when + ": skipped");
+                InGameAssert.AreEqual(verdict == RivalLaneVerdict.Pending ? 1 : 0, opens.Count, when + ": opened");
+                InGameAssert.IsFalse(flags[0].needsSpawn, when + ": a rival never asks for a vessel");
+            }
+
+            double recorded = own.Points[0].ut;
+            Expect(flight.StartUT - lead - 1.0, RivalLaneVerdict.Window, "Long before the flight");
+            Expect(flight.StartUT - lead + 1.0, RivalLaneVerdict.Pending, "Just before the flight, not opened");
+            Expect(recorded, RivalLaneVerdict.Pending, "During the flight, not opened");
+            Expect(flight.EndUT + 1.0, RivalLaneVerdict.Window, "After the flight, never opened");
+
+            InGameAssert.IsTrue(flight.AttachPayload(PayloadCopyOf(own), CoastBridgePlayback.LiveBodies, out string reason),
+                "The payload must attach, got " + reason);
+            Expect(recorded, RivalLaneVerdict.Play, "During the flight, opened");
+            Expect(flight.EndUT + 1.0, RivalLaneVerdict.Play, "Past its end the engine ends an opened flight");
+            hidden = flight.Header.PlayerId;
+            Expect(recorded, RivalLaneVerdict.Hidden, "The rival is hidden");
+            ParsekLog.Info(LandedTag, "RaceRivalLane rival frame OK: source=" + own.RecordingId);
         }
 
         private static bool RivalGhostIsBuilt(GhostPlaybackEngine engine)

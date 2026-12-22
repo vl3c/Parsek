@@ -1,0 +1,226 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEngine;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// <see cref="RivalLaneFrame"/> (multiplayer R3W-07): which rival flights a frame plays, which it
+    /// leaves out and why, and which payloads it opens next.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RivalLaneFrameTests : IDisposable
+    {
+        private const double Lead = 30.0;
+        private readonly List<string> logLines = new List<string>();
+
+        public RivalLaneFrameTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            // Test classes outside this collection run beside it and share the sink: keep this thread's lines.
+            int testThread = Environment.CurrentManagedThreadId;
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (Environment.CurrentManagedThreadId == testThread)
+                    logLines.Add(line);
+            };
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.ResetRateLimitsForTesting();
+            // Lets a headless engine frame run to its end.
+            GhostPlaybackEngine.RealtimeSinceStartupOverrideForTesting = () => 1f;
+        }
+
+        public void Dispose()
+        {
+            GhostPlaybackEngine.RealtimeSinceStartupOverrideForTesting = null;
+            DiagnosticsState.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static readonly Func<string, bool> AllShown = p => true;
+
+        private static RivalFlight Closed(string rec, double startUT, double endUT, string player = "ana", bool playable = true)
+            => RivalPlaybackPolicyTests.RivalFlightHeaderOnly(player, rec, startUT, endUT, playable);
+
+        /// <summary>An opened flight of [100, 200] with nothing to draw inside (140, 160).</summary>
+        private static RivalFlight OpenWithAGap()
+        {
+            RivalFlight f = Closed("rec1", 100, 200);
+            Assert.True(f.AttachPayload(new RivalFlightPayload
+            {
+                Points = new[] { 100.0, 200.0 }.Select(ut => new TrajectoryPoint
+                {
+                    ut = ut, bodyName = "Kerbin", rotation = new Quaternion(0f, 0f, 0f, 1f),
+                    recordedGroundClearance = double.NaN,
+                }).ToList(),
+                NotDrawnWindows = new List<RivalUtWindow> { new RivalUtWindow { StartUT = 140, EndUT = 160 } },
+            }, name => null, out string reason), reason);
+            return f;
+        }
+
+        private static TrajectoryPlaybackFlags FlagsAt(RivalFlight flight, double ut, bool shown, out RivalLaneVerdict verdict)
+        {
+            var flags = new TrajectoryPlaybackFlags[1];
+            var verdicts = new RivalLaneVerdict[1];
+            RivalLaneFrame.ComputeFlags(new[] { flight }, ut, Lead, p => shown, flags, verdicts);
+            verdict = verdicts[0];
+            return flags[0];
+        }
+
+        private static string VerdictAt(RivalFlight flight, double ut, bool shown = true)
+        {
+            FlagsAt(flight, ut, shown, out RivalLaneVerdict verdict);
+            return verdict.ToString();
+        }
+
+        [Fact]
+        public void TruthTable()
+        {
+            RivalFlight closed = Closed("rec1", 100, 200), open = OpenWithAGap();
+            RivalFlight unplayable = Closed("rec2", 100, 200, playable: false);
+
+            // A payload not attached: the window is [start - lead, end], both ends inside.
+            Assert.Equal("Window", VerdictAt(closed, 69.9));
+            Assert.Equal("Pending", VerdictAt(closed, 70));
+            Assert.Equal("Pending", VerdictAt(closed, 150));
+            Assert.Equal("Pending", VerdictAt(closed, 200));
+            Assert.Equal("Window", VerdictAt(closed, 200.1));
+
+            // Attached: played from the lead on, and past the end, where the engine ends it.
+            Assert.Equal("Window", VerdictAt(open, 69.9));
+            Assert.Equal("Play", VerdictAt(open, 70));
+            Assert.Equal("Play", VerdictAt(open, 140));
+            Assert.Equal("NotDrawn", VerdictAt(open, 150));
+            Assert.Equal("Play", VerdictAt(open, 160));
+            Assert.Equal("Play", VerdictAt(open, 500));
+
+            // Hidden wins over the clock, unplayable over hidden.
+            Assert.Equal("Hidden", VerdictAt(open, 150, shown: false));
+            Assert.Equal("Hidden", VerdictAt(closed, 0, shown: false));
+            Assert.Equal("Unplayable", VerdictAt(unplayable, 150, shown: false));
+            Assert.Equal("Unplayable", VerdictAt(unplayable, 0));
+        }
+
+        [Fact]
+        public void EveryFlagButTheSkipIsTheSameInEveryVerdict()
+        {
+            RivalFlight closed = Closed("rec1", 100, 200), open = OpenWithAGap();
+            var seen = new HashSet<RivalLaneVerdict>();
+            foreach (RivalFlight f in new[] { closed, open, Closed("rec1", 100, 200, playable: false) })
+            foreach (bool shown in new[] { true, false })
+            foreach (double ut in new[] { 0.0, 120.0, 150.0, 500.0 })
+            {
+                TrajectoryPlaybackFlags flags = FlagsAt(f, ut, shown, out RivalLaneVerdict verdict);
+                seen.Add(verdict);
+                bool skip = verdict != RivalLaneVerdict.Play;
+                Assert.Equal(new TrajectoryPlaybackFlags
+                {
+                    skipGhost = skip,
+                    skipReason = skip ? GhostPlaybackSkipReason.HostFiltered : GhostPlaybackSkipReason.None,
+                    chainEndUT = 200,
+                    recordingId = "rec1/ana",
+                }, flags);
+            }
+            Assert.Equal(6, seen.Count);
+        }
+
+        [Fact]
+        public void ShownIsAskedPerPlayer()
+        {
+            var flights = new[] { Closed("rec1", 100, 200), Closed("rec1", 100, 200, player: "bob") };
+            var verdicts = new RivalLaneVerdict[2];
+            RivalLaneFrame.ComputeFlags(flights, 150, Lead, p => p == "bob", new TrajectoryPlaybackFlags[2], verdicts);
+            Assert.Equal(new[] { RivalLaneVerdict.Hidden, RivalLaneVerdict.Pending }, verdicts);
+        }
+
+        [Fact]
+        public void TheCauseIsLoggedWhenItChangesAndOnlyThen()
+        {
+            var flights = new[] { OpenWithAGap(), Closed("rec2", 5000, 6000) };
+            var flags = new TrajectoryPlaybackFlags[2];
+            var verdicts = new RivalLaneVerdict[2];
+            logLines.Clear();
+            foreach (double ut in new[] { 120.0, 121.0, 150.0, 151.0, 170.0 })
+                RivalLaneFrame.ComputeFlags(flights, ut, Lead, AllShown, flags, verdicts);
+
+            Assert.Equal(3, logLines.Count);
+            Assert.Contains("[RivalLane] lane verdicts: flights=2 new=2 play=1 unplayable=0 hidden=0 window=1 pending=0 not-drawn=0 ut=120.00", logLines[0]);
+            Assert.Contains("[RivalLane] lane verdict player=ana rec=rec1 play->not-drawn ut=150.00", logLines[1]);
+            Assert.Contains("[RivalLane] lane verdict player=ana rec=rec1 not-drawn->play ut=170.00", logLines[2]);
+        }
+
+        [Fact]
+        public void Opens_TheMostUrgentFirstAndNeverMoreThanMax()
+        {
+            var flights = new[]
+            {
+                Closed("in20", 1020, 2000), Closed("in5", 1005, 2000), Closed("running-a", 100, 2000),
+                Closed("over", 100, 999), Closed("far", 1031, 2000), Closed("broken", 100, 2000, playable: false),
+                OpenWithAGap(), Closed("hidden", 900, 2000, player: "bob"), Closed("running-b", 990, 2000),
+                Closed("in10", 1010, 2000),
+            };
+            Func<string, bool> notBob = p => p != "bob";
+            string Opens(int max)
+            {
+                var into = new List<RivalFlight> { flights[3] };
+                RivalLaneFrame.SelectOpens(flights, 1000, Lead, notBob, max, into);
+                return string.Join(" ", into.Select(f => f.Header.RecordingId));
+            }
+            Assert.Equal("running-a running-b in5 in10 in20", Opens(99));
+            Assert.Equal("running-a running-b in5", Opens(3));
+            Assert.Equal("running-a", Opens(1));
+            Assert.Equal("", Opens(0));
+        }
+
+        [Fact]
+        public void ASteadyFrameAllocatesNothing()
+        {
+            RivalFlight[] flights = Enumerable.Range(0, 200)
+                .Select(i => i % 2 == 0 ? OpenWithAGap() : Closed("c" + i, 100, 200)).ToArray();
+            var flags = new TrajectoryPlaybackFlags[flights.Length];
+            var verdicts = new RivalLaneVerdict[flights.Length];
+            var opens = new List<RivalFlight>(4);
+            void Frame()
+            {
+                RivalLaneFrame.SelectOpens(flights, 120, Lead, AllShown, 2, opens);
+                RivalLaneFrame.ComputeFlags(flights, 120, Lead, AllShown, flags, verdicts);
+            }
+            Frame();
+            // The per-thread counter exists on mono (CI) and not in the Windows .NET Framework host,
+            // where this cell asserts nothing.
+            MethodInfo method = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread",
+                BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+            if (method == null) return;
+            var allocatedBytes = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), method);
+            allocatedBytes();
+            long before = allocatedBytes();
+            for (int n = 0; n < 100; n++) Frame();
+            Assert.Equal(0L, allocatedBytes() - before);
+        }
+
+        [UnityEntryFact]
+        public void PastItsEnd_AnOpenedFlightEndsThroughTheEngineAndThePolicy()
+        {
+            var flights = new[] { OpenWithAGap() };
+            var flags = new TrajectoryPlaybackFlags[1];
+            var verdicts = new RivalLaneVerdict[1];
+            GhostPlaybackEngine engine = RivalPlaybackPolicyTests.NewEngine();
+            var completed = new List<int>();
+            engine.OnPlaybackCompleted += e => completed.Add(e.Index);
+            new RivalPlaybackPolicy(engine);
+            engine.ghostStates[0] = new GhostPlaybackState { vesselName = "Kerbal X" };
+
+            RivalLaneFrame.ComputeFlags(flights, 201, Lead, AllShown, flags, verdicts);
+            engine.UpdatePlayback(flights, flags,
+                new FrameContext { currentUT = 201, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 });
+
+            Assert.Equal(new[] { 0 }, completed);
+            Assert.Empty(engine.ghostStates);
+            Assert.Contains(logLines, l => l.Contains("destroyed (rival flight over)"));
+        }
+    }
+}
