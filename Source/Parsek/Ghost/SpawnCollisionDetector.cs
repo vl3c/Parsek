@@ -926,22 +926,6 @@ namespace Parsek
                 Func<double, double, double, Vector3d> latLonAltToWorldPos,
                 Func<Vector3d, bool> isOverlapping)
         {
-            return WalkbackAlongTrajectorySubdivided(points, bodyRadius, stepMeters,
-                latLonAltToWorldPos, (worldPos, ut) => isOverlapping(worldPos));
-        }
-
-        /// <summary>
-        /// Subdivided walkback whose overlap predicate also receives the candidate's recorded UT
-        /// (linearly interpolated between the segment's points like its position).
-        /// </summary>
-        internal static (bool found, double lat, double lon, double alt, Vector3d worldPos)
-            WalkbackAlongTrajectorySubdivided(
-                List<TrajectoryPoint> points,
-                double bodyRadius,
-                float stepMeters,
-                Func<double, double, double, Vector3d> latLonAltToWorldPos,
-                Func<Vector3d, double, bool> isOverlapping)
-        {
             var result = WalkbackAlongTrajectorySubdividedDetailed(
                 points,
                 bodyRadius,
@@ -963,31 +947,16 @@ namespace Parsek
                 Func<Vector3d, bool> isOverlapping)
         {
             return WalkbackAlongTrajectorySubdividedDetailed(points, bodyRadius, stepMeters,
-                latLonAltToWorldPos, (worldPos, ut) => isOverlapping(worldPos));
+                latLonAltToWorldPos, (worldPos, ut, rotation) => isOverlapping(worldPos));
         }
 
         /// <summary>
         /// Subdivided walkback whose overlap predicate also receives the candidate's recorded UT
         /// (linearly interpolated between the segment's points like its position), so a
         /// time-dependent exemption (<see cref="CoexistingTreeSiblingSpawn"/>) is judged at the
-        /// moment the spawning vessel stood at the candidate.
-        /// </summary>
-        internal static (bool found, TrajectoryPoint point, Vector3d worldPos)
-            WalkbackAlongTrajectorySubdividedDetailed(
-                List<TrajectoryPoint> points,
-                double bodyRadius,
-                float stepMeters,
-                Func<double, double, double, Vector3d> latLonAltToWorldPos,
-                Func<Vector3d, double, bool> isOverlapping)
-        {
-            return WalkbackAlongTrajectorySubdividedDetailed(points, bodyRadius, stepMeters,
-                latLonAltToWorldPos, (worldPos, ut, rotation) => isOverlapping(worldPos, ut));
-        }
-
-        /// <summary>
-        /// Subdivided walkback whose overlap predicate also receives the candidate's recorded UT
-        /// and rotation (the rotation of the point it returns), for a spawn that takes the
-        /// attitude recorded at the point it walked back to. <paramref name="spawnAltitude"/>
+        /// moment the spawning vessel stood at the candidate, and its rotation (the rotation of
+        /// the point it returns), for a spawn that takes the attitude recorded at the point it
+        /// walked back to. <paramref name="spawnAltitude"/>
         /// (lat, lon, recorded altitude, rotation) gives the altitude the spawn is put at there:
         /// the spot is tested, and returned, at that altitude. Null keeps the recorded one.
         /// </summary>
