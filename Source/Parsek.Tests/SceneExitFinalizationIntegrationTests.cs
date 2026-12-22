@@ -1516,6 +1516,33 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("clipped re-entering"));
         }
 
+        // Mirror: a flyby with its low point between the ground and the highest peak is clipped
+        // and handed to the extrapolator, which meets no ground and carries it out of the Mun.
+        [Fact]
+        public void AirlessFlyby_LowPointUnderTheHighestPeakButOverItsGround_GoesOnToKerbin()
+        {
+            const double munOrbitRadius = 12000000.0;
+            Dictionary<string, ExtrapolationBody> bodies = MunAndKerbin();
+            bodies["Mun"].ParentBodyName = "Kerbin";
+            bodies["Mun"].ParentFrameState = (double ut, out Vector3d position, out Vector3d velocity) =>
+            {
+                double rate = Math.Sqrt(KerbinMu / (munOrbitRadius * munOrbitRadius * munOrbitRadius));
+                position = new Vector3d(Math.Cos(rate * ut), Math.Sin(rate * ut), 0.0) * munOrbitRadius;
+                velocity = new Vector3d(-Math.Sin(rate * ut), Math.Cos(rate * ut), 0.0) * (munOrbitRadius * rate);
+            };
+            OrbitSegment[] patches = MunFlybyThenKerbin(-697372.7, 1.2911);
+            double periapsisAltitude = patches[0].semiMajorAxis * (1.0 - patches[0].eccentricity) - MunRadius;
+            Assert.InRange(periapsisAltitude, 2500.0, 3500.0);
+
+            IncompleteBallisticFinalizationResult result = FinalizePatches(bodies, patches);
+
+            Assert.NotEqual(TerminalState.Destroyed, result.terminalState);
+            Assert.Contains(logLines, l => l.Contains("clipped re-entering") && l.Contains("body=Mun"));
+            Assert.Equal("Kerbin", result.appendedOrbitSegments.Last().bodyName);
+            // The Mun leg runs past the low point (UT 5167) to the edge of the Mun's sphere.
+            Assert.InRange(result.appendedOrbitSegments.Last().startUT, 10000.0, 11500.0);
+        }
+
         // Mirror: an orbit whose low point is under the highest peaks but over the ground it
         // passes is handed to the extrapolator and does not end in a crash.
         [Fact]

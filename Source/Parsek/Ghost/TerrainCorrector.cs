@@ -40,8 +40,9 @@ namespace Parsek
         // the raw planetary surface UNDER placed colliders. Replaced by
         // "trust the recorded altitude + underground safety floor" semantics in
         // VesselSpawner.ClampAltitudeForLanded and ParsekFlight.ApplyLandedGhostClearance.
-        // The recorded altitude is the authoritative surface position — KSP's own
-        // CheckGroundCollision will settle against real colliders on load.
+        // The recorded altitude is the authoritative surface position, and stock does
+        // not repair a wrong one: a LANDED vessel of two or more parts whose saved PQSMin /
+        // PQSMax match the body's skips Vessel.CheckGroundCollision (stock Vessel.GoOffRails).
 
         /// <summary>
         /// Clamps a ghost altitude so it stays above terrain surface.
