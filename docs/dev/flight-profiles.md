@@ -2213,7 +2213,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | RACE-0-stock-sites-baseline | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-17 |
 | RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | AUTHORED 2026-12-22, NEVER FLOWN |
+| RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | AUTHORED 2026-12-22, FLOWN RED ONCE (2026... |
 
 ### RB (4)
 

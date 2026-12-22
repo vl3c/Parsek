@@ -5657,7 +5657,7 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
-## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed, lane RACE-21]
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
 
 What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
 Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
@@ -5678,6 +5678,20 @@ Decided in it:
 - **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
   version without it greys `Load` and points at Resume Saved.
 - **Names other players typed are never read as text styles.**
+
+Fixed after the review and the first flight of RACE-21 (`2026-12-22_2300`, PARSEK-FAIL "locks after
+Cancel", build c09702588), not flown again yet:
+
+- A greyed save could be loaded: Unity's `ToggleGroup.Start` turns its first toggle on when none is,
+  greyed or not. A row that does not load is never picked, and a group with nothing picked stays so.
+- With no or one folder in `saves/` the search ended inside stock's `SpawnPopupDialog` (it updates the
+  new window before it returns it) and left a window whose buttons were dead. It now waits for the
+  window's next update.
+- The search window stayed open when the list after it could not be built.
+- The list opened part way down: stock scrolls a new list to its top before the rows have their size.
+- The red itself was the test's: it counted stock's own lock `MenuNavigation`, which every window with
+  keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
+  compares the names of the locks without that one and `applicationFocus`, and prints them.
 
 Left for R1-26: whether the shared folder is there and when it was last shared, the note for a copied
 save whose sharing is paused, and the ` - Test game` suffix.

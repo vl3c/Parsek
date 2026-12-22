@@ -1216,7 +1216,7 @@ self-heal and the whole rival world, although nothing in those is needed to try 
 
 Exit proof: lane RACE-19-setup-screens (T-43) over the setup screens, Continue and the Settings
 section of R1-14, R1-15, R1-17, R1-18 and R1-26; the R1 form and model tests
-(`RaceSetupDialogModelTests`, `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSaveListingTests`,
+(`RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSaveListingTests`,
 `RacePlayerSettingsTests`); `RaceBoardPresentationTests`, `ClaimChecksCoverTests`; R4-09's
 window-set, header and skin tests; `GameplayFingerprintTests` (R1-19). Then the evening itself: the
 owner's play test (test-and-harness section 1), which gates nothing.
