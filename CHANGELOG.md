@@ -85,6 +85,8 @@ Not released yet.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9,** and so does a part
   that broke before it. (FLT-2)
+- **A part a kerbal took off the ship no longer comes back on its ghost** later in the same flight.
+  (CUT-BRINGS-BACK-REMOVED-PARTS)
 
 ### Mission Rewatch
 

@@ -1893,6 +1893,7 @@ namespace Parsek
                 List<OrbitSegment> tailClones = CreateTailHalfOrbitSegmentsAtSplit(
                     original.OrbitSegments, splitUT);
 
+            SeedRemovedInventoryParts(original.PartEvents, second.PartEvents, splitUT);
                 int wholeMoved = 0;
                 for (int i = original.OrbitSegments.Count - 1; i >= 0; i--)
                 {

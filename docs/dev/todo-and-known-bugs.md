@@ -403,8 +403,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CUT-BRINGS-BACK-REMOVED-PARTS: after a flight is cut, a part a kerbal removed or moved shows again on the ghost [FILED 2026-12-22 from the project review, finding REC4-2; ghosts, low-medium]
+## ~~CUT-BRINGS-BACK-REMOVED-PARTS: after a flight is cut, a part a kerbal removed or moved shows again on the ghost~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding REC4-2; ghosts, low-medium]
 
+- Built: `RecordingOptimizer.SeedRemovedInventoryParts` writes a Removed event at the cut into the second half for each part whose last inventory event before the cut is a removal; a part last placed gets nothing. New cuts only, rows already cut stay as they are. Test: `SplitAtUT_PartsRemovedBeforeTheCut_AreRemovedInTheSecondHalf`.
+- Flight owed: remove a part with EVA construction, fly on through a cut (takeoff to space), watch the replay; log `Seeded N removed part(s) at the cut`.
 - Cause: `RecordingOptimizer.SeedEvents.cs` (34-47) does not carry InventoryPartRemoved to the second half, which keeps the first snapshot.
 - Proof: test `REC4-2`. Fix (S): seed Removed for each part whose last state is removed. Do not seed Placed blindly: a part whose first event is Placed is hidden.
 
