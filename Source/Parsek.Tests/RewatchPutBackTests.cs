@@ -14,7 +14,7 @@ namespace Parsek.Tests
     /// loadmeta, a GameState mirror, a new backup).
     /// </summary>
     [Collection("Sequential")]
-    public class RewatchPutBackTests : IDisposable
+    public partial class RewatchPutBackTests : IDisposable
     {
         private readonly List<string> logLines = new List<string>();
         private readonly List<string> screen = new List<string>();
@@ -54,7 +54,25 @@ namespace Parsek.Tests
             File.WriteAllText(path, text);
         }
 
-        private static string R(string path) => File.Exists(path) ? File.ReadAllText(path) : "(gone)";
+        // A save file reads as the name of its world.
+        private static string R(string path)
+        {
+            if (!File.Exists(path)) return "(gone)";
+            string text = File.ReadAllText(path);
+            return text.StartsWith("GAME") ? ConfigNode.Load(path).GetNode("GAME").GetValue("Title") : text;
+        }
+
+        // The parts of a career file the put-back reads, as the game writes them: the Parsek node with
+        // the clock of Parsek's last save and, inside a visit, the visit's stamp; stock's own clock.
+        private static string Sfs(string world, double clock, double? savedAt = null, long visit = 0) =>
+            "GAME\n{\n\tversion = 1.12.5\n\tTitle = " + world + "\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t\tscene = 7, 8, 5, 6\n"
+            + (savedAt.HasValue ? "\t\tsavedAtUT = " + savedAt.Value.ToString("R", IC) + "\n" : "")
+            + (visit != 0 ? "\t\trewatchVisit = " + visit.ToString(IC) + "\n" : "")
+            + "\t}\n\tFLIGHTSTATE\n\t{\n\t\tversion = 1.12.5\n\t\tUT = " + clock.ToString("R", IC) + "\n\t}\n}\n";
+
+        private static readonly System.Globalization.CultureInfo IC = System.Globalization.CultureInfo.InvariantCulture;
+        private static readonly string Career = Sfs("CAREER", 5000.25, 5000.25);
+        private static string Rewound(long visit) => Sfs("REWOUND", 101.64000000000001, 101.64000000000001, visit);
         private string InSave(string name, string rel) => R(Path.Combine(SaveDir(name), rel));
 
         private static readonly string Mirror = Path.Combine("Parsek", "GameState", "events.pgse");
@@ -65,7 +83,7 @@ namespace Parsek.Tests
         private string CrashedVisit(string name, params string[] extraFiles)
         {
             string s = SaveDir(name);
-            W(Path.Combine(s, "persistent.sfs"), "CAREER");
+            W(Path.Combine(s, "persistent.sfs"), Career);
             W(Path.Combine(s, "persistent.loadmeta"), "career-meta");
             W(Path.Combine(s, "quicksave.sfs"), "CAREER-quick");
             W(Path.Combine(s, Mirror), "career-events");
@@ -80,7 +98,7 @@ namespace Parsek.Tests
                 File.SetLastWriteTimeUtc(Path.Combine(s, extraFiles[i]), started.AddDays(-2 - i));
             var marker = new RewatchMarker { SaveFolder = name, ProcessSessionId = "crashed", StartedUtcTicks = started.Ticks };
             Assert.Null(RewatchReturnPoint.Prepare(s, PointDir(name), marker, null));
-            W(Path.Combine(s, "persistent.sfs"), "REWOUND");
+            W(Path.Combine(s, "persistent.sfs"), Rewound(started.Ticks));
             W(Path.Combine(s, "persistent.loadmeta"), "rewound-meta");
             W(Path.Combine(s, Mirror), "rewound-events");
             W(Path.Combine(s, VisitBackup), "REWOUND-backup");
@@ -90,7 +108,7 @@ namespace Parsek.Tests
         private void PlayAnEvening(string name)
         {
             string s = SaveDir(name);
-            W(Path.Combine(s, "persistent.sfs"), "EVENING");
+            W(Path.Combine(s, "persistent.sfs"), Sfs("EVENING", 5600.5, 5600.5));
             W(Path.Combine(s, "my named save.sfs"), "EVENING-named");
             W(Path.Combine(s, "Parsek", "Recordings", "newflight.prec"), "newflight");
         }
@@ -187,7 +205,7 @@ namespace Parsek.Tests
             CrashedVisit("zero1");
             string copy = CopyOf("zero1", "persistent.sfs");
             DateTime t = File.GetLastWriteTimeUtc(copy);
-            File.WriteAllBytes(copy, new byte["CAREER".Length]);
+            File.WriteAllBytes(copy, new byte[Career.Length]);
             File.SetLastWriteTimeUtc(copy, t);
             Assert.Equal(0, Recover());
             Assert.Equal("REWOUND", InSave("zero1", "persistent.sfs"));
@@ -318,10 +336,8 @@ namespace Parsek.Tests
             Assert.True(ClickLoad("stuck1", 71f));
             Assert.Equal("CAREER", InSave("stuck1", "persistent.sfs"));
             Assert.Equal("career-events", InSave("stuck1", Mirror));
-            string kept = Assert.Single(Kept());
-            Assert.Equal("CAREER", R(Path.Combine(kept, "copy", "persistent.sfs")));
-            Assert.Equal("'stuck1' was put back as it was before the rewatch, but for persistent.loadmeta. A full copy is in "
-                + "GameData/Parsek/PluginData/RewatchKept/" + Path.GetFileName(kept) + ".", screen.Last());
+            Assert.Equal("'stuck1' was put back as it was before the rewatch, but for persistent.loadmeta. A full copy is now the save '"
+                + AssertOneOwnSave("stuck1") + "'.", screen.Last());
             Assert.True(ClickLoad("stuck1", 72f));
             Assert.Equal(0, Recover("p3"));
             Assert.Equal("CAREER", InSave("stuck1", "persistent.sfs"));
@@ -338,10 +354,8 @@ namespace Parsek.Tests
             for (int i = 0; i < 3; i++)
                 Assert.False(ClickLoad("stuck2", 10f + 20f * i));
             Assert.False(ClickLoad("stuck2", 90f));
-            string kept = Assert.Single(Kept());
-            Assert.Equal("CAREER", R(Path.Combine(kept, "copy", "persistent.sfs")));
-            Assert.Contains("'stuck2' could not be put back", screen.Last());
-            Assert.Contains("RewatchKept/" + Path.GetFileName(kept), screen.Last());
+            Assert.Equal("'stuck2' could not be put back as it was before the rewatch. It loads as it is now. Your save from before is now '"
+                + AssertOneOwnSave("stuck2") + "'.", screen.Last());
             Assert.True(ClickLoad("stuck2", 91f));
             Assert.Equal(4, screen.Count);
             Unblock("stuck2", "persistent.sfs");
@@ -377,10 +391,13 @@ namespace Parsek.Tests
             Directory.Delete(s, true);
             W(Path.Combine(s, "persistent.sfs"), "NEWGAME");
             RewatchPutBackGate.OnNewGameStarted("over1");
+            Assert.Empty(screen);
+            RewatchPutBackGate.TickNotice();
+            RewatchPutBackGate.TickNotice();
+            Assert.Equal("Your old 'over1' from before its rewatch is now '" + AssertOneOwnSave("over1") + "'.", Assert.Single(screen));
             Assert.True(RewatchPutBackGate.AllowSceneLoad("SPACECENTER", "over1"));
             Assert.Equal(0, Recover("p3"));
             Assert.Equal("NEWGAME", InSave("over1", "persistent.sfs"));
-            Assert.Equal("CAREER", R(Path.Combine(Assert.Single(Kept()), "copy", "persistent.sfs")));
         }
 
         // A marker that cannot be read keeps its save waiting too, and its copy is kept in the end.
@@ -401,10 +418,19 @@ namespace Parsek.Tests
 
         private string MarkerOf(string name) => Path.Combine(PointDir(name), RewatchReturnPoint.MarkerFileName);
         private string UndatedNote(string name) => Path.Combine(SaveDir(name), "Parsek", "rewatch-skipped.txt");
-        // A file under the kept folder's name refuses every move; a folder under the marker's temp
-        // name refuses every write of it.
-        private void RefuseTheMove() => W(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName), "");
-        private void AllowTheMove() => File.Delete(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName));
+        // A file under the kept folder's name refuses every move there, and the copy cannot become a
+        // save of its own; a folder under the marker's temp name refuses every write of it.
+        private void RefuseTheMove()
+        {
+            W(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName), "");
+            RewatchOwnSave.StepForTesting = step => throw new IOException("refused " + step);
+        }
+
+        private void AllowTheMove()
+        {
+            File.Delete(Path.Combine(tempDir, RewatchReturnPoint.KeptDirName));
+            RewatchOwnSave.StepForTesting = null;
+        }
         private void RefuseTheMarkerWrite(string name) => Directory.CreateDirectory(MarkerOf(name) + ".tmp");
 
         // catches: the give-up of a marker that cannot be read recorded nowhere when the copy could
@@ -427,12 +453,12 @@ namespace Parsek.Tests
             AllowTheMove();
             Assert.Equal(0, Recover("p5"));
             Assert.Equal("EVENING", InSave("nm1", "persistent.sfs"));
-            Assert.Equal("CAREER", R(Path.Combine(Assert.Single(Kept()), "copy", "persistent.sfs")));
+            AssertOneOwnSave("nm1");
             // The note never speaks for a later visit of the same save.
             var again = new RewatchMarker { SaveFolder = "nm1", ProcessSessionId = "p5", StartedUtcTicks = DateTime.UtcNow.Ticks };
             Assert.Null(RewatchReturnPoint.Prepare(s, PointDir("nm1"), again, null));
             Assert.False(File.Exists(UndatedNote("nm1")));
-            W(Path.Combine(s, "persistent.sfs"), "REWOUND AGAIN");
+            W(Path.Combine(s, "persistent.sfs"), Rewound(again.StartedUtcTicks));
             Assert.Equal(1, Recover("p6"));
             Assert.Equal("EVENING", InSave("nm1", "persistent.sfs"));
         }
@@ -525,8 +551,7 @@ namespace Parsek.Tests
             Directory.Move(s, SaveDir("ren1 mine"));
             var kept = new List<KeyValuePair<string, string>>();
             Assert.Equal(0, RewatchRecoveryAddon.RunRecovery(root, "p2", false, SaveDir, null, kept));
-            string dir = Assert.Single(Kept());
-            Assert.Equal("CAREER", R(Path.Combine(dir, "copy", "persistent.sfs")));
+            string own = AssertOneOwnSave("ren1");
             Assert.False(Directory.Exists(s));
             Assert.Equal("REWOUND", InSave("ren1 mine", "persistent.sfs"));
             // Renamed back and played on: the kept copy is never put over it.
@@ -534,8 +559,7 @@ namespace Parsek.Tests
             PlayAnEvening("ren1");
             Assert.Equal(0, Recover("p3"));
             Assert.Equal("EVENING", InSave("ren1", "persistent.sfs"));
-            Assert.Equal("The save folder 'ren1' is gone. Your save from before its rewatch is in GameData/Parsek/PluginData/RewatchKept/"
-                + Path.GetFileName(dir) + ".", Assert.Single(kept).Value);
+            Assert.Equal("The save folder 'ren1' is gone. Your save from before its rewatch is now '" + own + "'.", Assert.Single(kept).Value);
         }
 
         // The folder is away and nothing can be written: no folder is made in its place, and when it
@@ -581,7 +605,7 @@ namespace Parsek.Tests
         // the evening played since was still overwritten by the first start of this build.
         [Theory]
         [InlineData(2, false)]
-        [InlineData(RewatchMarker.CurrentRecoveryRule, true)]
+        [InlineData(RewatchMarker.RecoveryRuleDates, true)]
         public void A105MarkerWithPlaySinceIsNotPutBack(int rule, bool putBack)
         {
             CrashedVisit("r105");
