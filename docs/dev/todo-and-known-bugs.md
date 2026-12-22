@@ -4159,7 +4159,8 @@ Decided in it:
   files, the race mark, `persistent.sfs` read back), then the shared folder, `race.cfg` last because
   it is what makes the folder a race. A step that fails removes the save and this create's own shared
   files; `left-behind` is added to the reason when it could not, a drive or share that dropped
-  included. A lock a sync program holds for a moment is waited out, 150 ms at most.
+  included. A lock a sync program holds for a moment is waited out on the main thread, which stands
+  still for at most 150 ms per rename and per undo (the main menu, never a flight).
 - **What a crash of the game leaves**, because nothing undoes it. Before our write of
   `persistent.sfs`: an ordinary save with no race. After it: a race save whose race is not in the
   folder (`no-race:not-found`); the player deletes it, or creates again under another name. After the

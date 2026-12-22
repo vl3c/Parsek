@@ -14,7 +14,11 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceWriteTrail
     {
-        /// <summary>The most one rename, or one whole undo, waits: this is the main thread.</summary>
+        /// <summary>
+        /// The most one rename, or one whole undo, waits. The main thread stands still meanwhile: a create
+        /// or join is one uninterrupted step at the main menu, so that no click there can come between
+        /// its writes and their undoing.
+        /// </summary>
         internal const int MaxWaitMs = 150;
 
         private const int FirstWaitMs = 10;
@@ -90,7 +94,8 @@ namespace Parsek
                 if (Retried(files[i], RemoveFile))
                     files.RemoveAt(i);
             }
-            for (int i = Directories.Count - 1; i >= 0; i--)
+            // A folder with one of our own files still in it stays noted: it is not somebody else's.
+            for (int i = files.Count == 0 ? Directories.Count - 1 : -1; i >= 0; i--)
             {
                 if (Retried(Directories[i], RemoveDirectory))
                     Directories.RemoveAt(i);

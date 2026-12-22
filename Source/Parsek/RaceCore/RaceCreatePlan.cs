@@ -153,7 +153,7 @@ namespace Parsek
                 && RaceCfgText.TryParse(bytes, out back, out reason);
         }
 
-        private static bool IsSame(string key, string written, string back, out string reason)
+        internal static bool IsSame(string key, string written, string back, out string reason)
         {
             reason = string.Equals(written, back, StringComparison.Ordinal) ? null : "differs:" + key;
             return reason == null;
