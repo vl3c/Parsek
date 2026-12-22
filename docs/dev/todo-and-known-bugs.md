@@ -4694,7 +4694,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS on branch `mp/p2b-02-playback-lane`: P2b-02 to P2b-06 done; P2b-07 to P2b-10 open; refactor, no product change]
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`; P2b-09 and P2b-10 open; refactor, no product change]
 
 `ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
 one playback engine positions its ghosts with:
@@ -4713,9 +4713,21 @@ one playback engine positions its ghosts with:
 - P2b-06: `ParsekFlightGhostPositioner(host, lane, catalog)` holds its lane as a field, and every
   `host.Lane.` read in it became `lane.`; the proof adds
   `--alias-field Parsek.ParsekFlightGhostPositioner::lane=host`.
+- P2b-07: the late-update re-apply and the terrain clamp take the lane, and the re-apply also the
+  positioner built on that lane (its attitude seams, catalog and log-once sets decide the pose, so
+  another engine's entries must not go through `ParsekFlight.Positioner`). The attitude seam ease
+  (`AttitudeSeams`, was on the playback host) moves to the lane: it follows one watched ghost and
+  caches coast plans by recording id. The two late-update in-game categories (`GhostReapplyFrame`,
+  `ChainTipBlockedGhost`) already fly in LT-5.
+- P2b-08: the positioner's watch and ghost reads go through the lane: `Watch` (`IGhostLaneWatch`: the
+  watched ghost's anchor for the render distance, the watched ghost object for the attitude hand-off,
+  and the zone rendering with its watch cutoff and protection) and `GhostWorlds`
+  (`IGhostWorldLookup`: a ghost's position by recording id, for the trace). `ParsekFlight` implements
+  both for its own lane. The positioner now reads nothing but `Log` from its host.
 
 Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
-reports no moved-body difference. The clears stay where they were until P2b-10. Lanes are owed after
+reports no moved-body difference; P2b-07 replaces field reads with parameters, which no fold covers,
+so its bodies are compared with those reads normalized to one token. The clears stay where they were until P2b-10. Lanes are owed after
 P2b-07 with P2b-08 and after P2b-10 (section 6.4 of the plan), none before.
 
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]

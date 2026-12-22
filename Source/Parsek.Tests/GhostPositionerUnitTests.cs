@@ -594,8 +594,8 @@ namespace Parsek.Tests
         [Fact]
         public void ClearOrbitPlaybackCaches_ClearsOnlyThePositionersOwnLane()
         {
-            var own = new ParsekFlightPlaybackLane();
-            var other = new ParsekFlightPlaybackLane();
+            var own = new ParsekFlightPlaybackLane(null, null);
+            var other = new ParsekFlightPlaybackLane(null, null);
             foreach (ParsekFlightPlaybackLane lane in new[] { own, other })
             {
                 lane.orbitCache[40000] = null;
@@ -620,6 +620,115 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", "..", "Source", "Parsek")));
             Assert.Contains("lane.AddOrReplaceGhostPosEntry(", source);
             Assert.DoesNotMatch(@"\bhost\s*\??\.\s*Lane\b", source);
+            // The attitude seams are the lane's too; the playback host is the own engine's.
+            Assert.Contains("lane.AttitudeSeams", source);
+            Assert.DoesNotMatch(@"\bhost\s*\??\.\s*PlaybackHost\b", source);
+            // So are the watch and the ghost lookup: the host's name the own engine's indices.
+            Assert.DoesNotMatch(@"\bhost\s*\??\.\s*([wW]atchMode|[eE]ngine|ApplyZoneRenderingImpl)\b", source);
+        }
+
+        private sealed class FakeWatch : IGhostLaneWatch
+        {
+            internal int ZoneCalls;
+            internal int WatchedReads;
+            internal (int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double ut, int prot) Zone;
+
+            public bool TryGetWatchedGhostAnchorWorldPosition(out Vector3d anchorWorldPosition)
+            {
+                anchorWorldPosition = Vector3d.zero;
+                return false;
+            }
+
+            public UnityEngine.GameObject WatchedGhostObject
+            {
+                get { WatchedReads++; return null; }
+            }
+
+            public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state,
+                IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
+            {
+                ZoneCalls++;
+                Zone = (index, state, traj, distance, playbackUT, protectedIndex);
+                return new ZoneRenderingResult { hiddenByZone = true, reduceFidelity = true };
+            }
+        }
+
+        [Fact]
+        public void ZoneRendering_AsksTheLanesWatch_WithTheSameArguments()
+        {
+            var watch = new FakeWatch();
+            IGhostPositioner positioner =
+                new ParsekFlightGhostPositioner(null, new ParsekFlightPlaybackLane(watch, null));
+            var state = new GhostPlaybackState();
+            var rec = new Recording { RecordingId = "zone" };
+
+            ZoneRenderingResult result = positioner.ApplyZoneRendering(3, state, rec, 1500.0, 42.5, 7);
+
+            Assert.Equal(1, watch.ZoneCalls);
+            Assert.Equal(3, watch.Zone.index);
+            Assert.Same(state, watch.Zone.state);
+            Assert.Same(rec, watch.Zone.traj);
+            Assert.Equal(1500.0, watch.Zone.distance);
+            Assert.Equal(42.5, watch.Zone.ut);
+            Assert.Equal(7, watch.Zone.prot);
+            Assert.True(result.hiddenByZone && result.reduceFidelity);
+            Assert.False(result.skipPartEvents || result.suppressVisualFx);
+        }
+
+        [Fact]
+        public void AttitudeFrame_TakesTheWatchedGhostFromTheLanesWatch()
+        {
+            var watch = new FakeWatch();
+            var positioner = new ParsekFlightGhostPositioner(null, new ParsekFlightPlaybackLane(watch, null));
+
+            // The seams then read Unity's clock, which the test host does not have.
+            Record.Exception(() => positioner.BeginAttitudeFrame());
+
+            Assert.Equal(1, watch.WatchedReads);
+        }
+
+        // An uninitialized host has no watch controller and no engine: the own lane answers "not
+        // watched" and "no such ghost", as the positioner's null checks did.
+        [Fact]
+        public void OwnLane_WithoutAWatchOrAnEngine_AnswersNotWatchedAndNoGhost()
+        {
+            var flight = (ParsekFlight)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(ParsekFlight));
+            ParsekFlightPlaybackLane own = flight.Lane;
+
+            Assert.Same(flight, own.Watch);
+            Assert.Same(flight, own.GhostWorlds);
+            Assert.False(own.Watch.TryGetWatchedGhostAnchorWorldPosition(out Vector3d anchor));
+            Assert.Equal(0.0, anchor.sqrMagnitude);
+            Assert.True(own.Watch.WatchedGhostObject is null);
+            Assert.False(own.GhostWorlds.TryGetGhostWorldByRecordingId("any", out Vector3d world));
+            Assert.Equal(0.0, world.sqrMagnitude);
+        }
+
+        // The late-update pass re-applies the entries of the lane it is handed, through the
+        // positioner built on it. A read of host.Lane or host.Positioner in it would re-apply one
+        // engine's ghosts with another engine's orbits and attitude seams.
+        [Fact]
+        public void LateUpdatePass_ReadsTheLaneAndPositionerItIsHanded_NeverTheHosts()
+        {
+            string host = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlightPlaybackHost.cs"));
+            foreach (string head in new[]
+                {
+                    "internal void ApplyGhostPosEntries(",
+                    "private void ReapplyPointInterpEntry(",
+                    "private void ReapplySinglePointEntry(",
+                    "private void ReapplyOrbitEntry(",
+                    "private void ReapplyCheckpointPointEntry(",
+                    "private void ReapplySurfaceEntry(",
+                    "private void ReapplyRelativeEntry(",
+                    "private void ApplyGhostReapplyTransform(",
+                    "internal void ClampGhostsToTerrain(",
+                })
+            {
+                string body = FarWatchSource.Body(host, head);
+                Assert.Matches(@"\b(lane|positioner)\b", body);
+                Assert.False(System.Text.RegularExpressions.Regex.IsMatch(body, @"\bhost\b"), head);
+            }
         }
 
         // The map, the far watch and the late-update pass read the host's lane: a positioner built

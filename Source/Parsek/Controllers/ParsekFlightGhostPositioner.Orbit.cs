@@ -312,7 +312,7 @@ namespace Parsek
             // toward the tail's (aligned for a controllable ghost), so it is marked with the
             // tail's source: the seam ease then sees no jump at either end of the slide.
             RegisterBodyFixedPoseEntry(state.ghost, body, worldPos, traj.RecordingId, ut,
-                host.PlaybackHost.AttitudeSeams.TryGetAlignedFrameRotation(state.ghost, out _), startCoast);
+                lane.AttitudeSeams.TryGetAlignedFrameRotation(state.ghost, out _), startCoast);
 
             // Body and altitude for the FX readers, and no velocity: the slide is not a flight
             // path, so re-entry flames fade instead of burning on the last point's velocity.
@@ -703,7 +703,7 @@ namespace Parsek
             // A spinning segment keeps its recorded spin (real motion, e.g. PersistentRotation).
             if (TrajectoryMath.IsSpinning(segment))
                 return false;
-            GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
+            GhostAttitudeSeams seams = lane.AttitudeSeams;
             if (!seams.TryGetAlignedAxes(ghost, out Quaternion forwardOfr, out Quaternion reversedOfr,
                     out Vector3 noseLocal))
                 return false;
@@ -772,15 +772,7 @@ namespace Parsek
         /// </summary>
         internal void BeginAttitudeFrame()
         {
-            GameObject watched = null;
-            WatchModeController watch = host.WatchMode;
-            if (watch != null && watch.IsWatchingGhost && host.Engine != null
-                && host.Engine.TryGetGhostState(watch.WatchedRecordingIndex, out GhostPlaybackState ws)
-                && ws != null)
-            {
-                watched = ws.ghost;
-            }
-            host.PlaybackHost.AttitudeSeams.BeginLiveFrame(watched);
+            lane.AttitudeSeams.BeginLiveFrame(lane.Watch.WatchedGhostObject);
         }
 
         /// <summary>
@@ -809,7 +801,7 @@ namespace Parsek
                 PlaybackUT = entry.mode == ParsekFlight.GhostPosMode.Orbit ? entry.orbitUT : entry.pointUT,
                 Coast = entry.attitudeAligned ? entry.coast : default(GhostCoastPlacement),
             };
-            return host.PlaybackHost.AttitudeSeams.ResolveLive(entry.ghost, frame);
+            return lane.AttitudeSeams.ResolveLive(entry.ghost, frame);
         }
 
         internal static Vector3d ResolveOrbitContinuityOffset(ParsekFlightPlaybackLane.GhostPosEntry entry, double playbackUT)

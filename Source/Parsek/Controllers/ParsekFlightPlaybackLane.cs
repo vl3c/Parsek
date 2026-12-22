@@ -11,6 +11,17 @@ namespace Parsek
     // from one engine to the next.
     internal sealed class ParsekFlightPlaybackLane
     {
+        // The watch and the ghosts the positioner asks about: this lane's own, never null on a lane
+        // that positions ghosts.
+        internal readonly IGhostLaneWatch Watch;
+        internal readonly IGhostWorldLookup GhostWorlds;
+
+        internal ParsekFlightPlaybackLane(IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds)
+        {
+            Watch = watch;
+            GhostWorlds = ghostWorlds;
+        }
+
         // Cache to avoid reconstructing Orbit objects every frame
         internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
         // The elements each orbitCache entry was built from (same keys); a key whose segment
@@ -40,6 +51,10 @@ namespace Parsek
         // the positioner's member lookup and the map's per-instance reads. The playback host keeps
         // the signature-cached build behind it (builtLoopUnits).
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+
+        // The attitude seam ease the final writer applies (design-ghost-attitude-seams.md). It follows
+        // the ghost this lane's watch names and caches coast plans by recording id.
+        internal readonly GhostAttitudeSeams AttitudeSeams = new GhostAttitudeSeams();
 
         // One ghost's last positioning inputs (ParsekFlight's floating-origin correction).
         internal struct GhostPosEntry
