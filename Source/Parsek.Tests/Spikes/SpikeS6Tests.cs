@@ -7,7 +7,7 @@ using Parsek.InGameTests.Spikes;
 using Parsek.InGameTests.Spikes.S6;
 using UnityEngine;
 using Xunit;
-using A = Parsek.InGameTests.Spikes.S6.SpikeS6Act;
+using Act = Parsek.InGameTests.Spikes.S6.SpikeS6Act;
 using P = Parsek.InGameTests.Spikes.S6.SpikeS6Page;
 
 namespace Parsek.Tests.Spikes
@@ -20,11 +20,11 @@ namespace Parsek.Tests.Spikes
         {
             foreach (P page in Enum.GetValues(typeof(P)).Cast<P>().Where(SpikeS6Flow.HoldsLock))
             {
-                foreach (A way in new[] { A.Cancel, A.Escape, A.Leave })
+                foreach (Act way in new[] { Act.Cancel, Act.Escape, Act.Leave })
                 {
                     P after = SpikeS6Flow.Next(page, way);
                     // The panel is stock's: its own buttons lead back to the page first.
-                    if (page == P.Difficulty) after = SpikeS6Flow.Next(SpikeS6Flow.Next(page, A.PanelClosed), way);
+                    if (page == P.Difficulty) after = SpikeS6Flow.Next(SpikeS6Flow.Next(page, Act.PanelClosed), way);
                     Assert.Equal(P.Closed, after);
                     Assert.False(SpikeS6Flow.HoldsLock(after));
                 }
@@ -34,30 +34,30 @@ namespace Parsek.Tests.Spikes
         [Fact]
         public void Back_StepsToTheFirstPage()
         {
-            Assert.Equal(P.CreateOne, SpikeS6Flow.Next(P.CreateTwo, A.Back));
-            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.CreateOne, A.Back));
-            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.Join, A.Back));
-            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.Continue, A.Back));
-            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.Multiplayer, A.Back));
-            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.StartNew, A.Back));
+            Assert.Equal(P.CreateOne, SpikeS6Flow.Next(P.CreateTwo, Act.Back));
+            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.CreateOne, Act.Back));
+            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.Join, Act.Back));
+            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.Continue, Act.Back));
+            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.Multiplayer, Act.Back));
+            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.StartNew, Act.Back));
         }
 
         [Fact]
         public void Singleplayer_LeavesTheLockToStock_AndStartNewOpensAgain()
         {
-            P stock = SpikeS6Flow.Next(P.StartNew, A.Singleplayer);
+            P stock = SpikeS6Flow.Next(P.StartNew, Act.Singleplayer);
             Assert.Equal(P.Stock, stock);
             Assert.False(SpikeS6Flow.HoldsLock(stock));
-            Assert.Equal(P.StartNew, SpikeS6Flow.Next(stock, A.Open));
-            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.Closed, A.Open));
+            Assert.Equal(P.StartNew, SpikeS6Flow.Next(stock, Act.Open));
+            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.Closed, Act.Open));
         }
 
         [Fact]
         public void AButtonThatIsNotOnThePage_DoesNothing()
         {
-            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.Multiplayer, A.Singleplayer));
-            Assert.Equal(P.Closed, SpikeS6Flow.Next(P.Closed, A.PanelClosed));
-            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.StartNew, A.Difficulty));
+            Assert.Equal(P.Multiplayer, SpikeS6Flow.Next(P.Multiplayer, Act.Singleplayer));
+            Assert.Equal(P.Closed, SpikeS6Flow.Next(P.Closed, Act.PanelClosed));
+            Assert.Equal(P.StartNew, SpikeS6Flow.Next(P.StartNew, Act.Difficulty));
         }
     }
 
