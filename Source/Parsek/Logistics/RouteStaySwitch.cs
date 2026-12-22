@@ -190,6 +190,11 @@ namespace Parsek.Logistics
                     runLength = cutRun;
                 return true;
             }
+            // A scheduled unit takes no cuts at any run length. A dry build of one would announce
+            // its launches at the cut spacing under this route's name, and the live build would
+            // then find none of the launches it has flown or announced.
+            if (current.Value.RelaunchSchedule != null)
+                return true;
             RouteStaySwitchState state = StateOf(route);
             string key = (route.LoopUnitBuilderSignature ?? "") + "|" + route.StayCutPlanSignature;
             if (!string.Equals(state.ProbeKey, key, StringComparison.Ordinal))

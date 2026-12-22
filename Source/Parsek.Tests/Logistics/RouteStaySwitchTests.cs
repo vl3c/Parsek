@@ -615,6 +615,85 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(line, after);
         }
 
+        // catches: a wait kept, or left out, at a stop called by its place or its pid while a
+        // recording names it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TrimWindow_NamesTheStopOfAWaitByItsVessel(bool kept)
+        {
+            Route route = StoreRelay(RouteStatus.Paused, change: kept ? DriveWhileDocked : (Action<RecordingTree>)null);
+            // A's name is in its own flight's recording: the dock window holds the pid it had before.
+            foreach (RecordingTree other in StructureListBdockFixtureTests.LoadFixtureTrees("rover-relay-c-recorded", -1))
+                if (other.Id != RoverRelayCOracleTests.TreeId)
+                    foreach (Recording rec in other.Recordings.Values)
+                        RecordingStore.AddCommittedInternal(rec);
+            RouteTrimPreview preview = RouteTrimService.Preview(
+                RecordingStore.CommittedTrees.Single(), RouteTrimService.CurrentChoice(route));
+            List<RouteTrimSection> rows = RouteTrimService.BuildSections(route).Rows;
+            Func<RouteEndpoint, string> name = e => RouteCreationFormatters.EndpointVesselName(e);
+            string line = RouteTrimPresentation.SummaryLine(RouteTrimPresentation.NowPrefix, preview, null,
+                RouteTrimPresentation.DockedClause(rows, preview, name));
+            Assert.StartsWith("Now: KSC -> A. Picks up ", line);
+            Assert.Contains(" at B, delivers ", line);
+            Assert.EndsWith(kept ? "One run takes 2m 42s, 56s of it docked at B." : "One run takes 1m 56s.", line);
+            Assert.Equal(kept ? "The route keeps the recorded wait at B (56s)." : null,
+                RouteTrimPresentation.KeptStayLine(rows, preview, name));
+            RouteTrimRowView docked = RouteTrimPresentation.BuildRows(rows, new[] { true, false, true, false }, name, null, null, preview)
+                .Single(v => v.Label == "Docked at B");
+            Assert.StartsWith("Docked at B for 56s. ", docked.Hover);
+        }
+
+        // catches: the dry build of a route timed to a station. It announces launches at the cut
+        // spacing under the route's name, so the launches the live build kept are gone.
+        [Fact]
+        public void ScheduledRoute_IsNeverBuiltDry_AndKeepsItsAnnouncedLaunches()
+        {
+            Route route = StoreRelay(RouteStatus.Paused);
+            double span = Recorded;
+            int cutBuilds = 0;
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) =>
+            {
+                if (r.HasCutRun)
+                    cutBuilds++;
+                Mission mission = RouteBackingMission.BuildMission(r, ut);
+                Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
+                    new List<PhaseConstraint>
+                    {
+                        Station(StationRole.Destination, 2100.0, 200u), Station(StationRole.Origin, 2000.0, 100u),
+                    },
+                    Support.Supported, 0.0, Anchor, null, out MissionRelaunchSchedule s, r.DispatchInterval,
+                    committedLaunches: StationLaunchCommitment.For(mission.Id, r.DispatchInterval),
+                    ladderTag: mission.Id, ladderBuildUT: ut));
+                StationLaunchCommitment.Publish(mission.Id, r.DispatchInterval, s.ResolvedStationLaunches);
+                return new LoopUnit(0, new[] { 0 }, 0.0, span, r.DispatchInterval, s.FirstLaunchUT, r.DispatchInterval, null, s);
+            };
+            try
+            {
+                Tick(9000.0, 9000.0);
+                Assert.True(route.StayCutPlan.Cuts.Count > 0);
+                Assert.True(route.StaySwitch.IdleChecked);
+                Assert.False(route.HasCutRun);
+                Assert.Equal(0, cutBuilds);
+                Assert.NotNull(StationLaunchCommitment.For(
+                    RouteBackingMission.BuildMission(route, 9000.0).Id, route.DispatchInterval));
+            }
+            finally
+            {
+                StationLaunchCommitment.ResetForTesting();
+            }
+        }
+
+        private static PhaseConstraint Station(StationRole role, double period, uint pid)
+        {
+            return new PhaseConstraint
+            {
+                Kind = ConstraintKind.VesselOrbital, BodyName = "Kerbin", PeriodSeconds = period,
+                PhaseOffsetSeconds = 100.0, AnchorVesselPid = pid, StationLocked = true,
+                LivePhaseBiasSeconds = 0.0, StationToleranceSeconds = 10.0, Role = role,
+            };
+        }
+
         // catches: the candidate row promising the recorded run while the Create Route window and
         // the route made from it fly the shorter one.
         [Fact]

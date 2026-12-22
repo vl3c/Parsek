@@ -78,12 +78,12 @@ namespace Parsek.Tests
         private static MissionRelaunchSchedule Build(
             List<PhaseConstraint> constraints, StationLadderStay stay, StationLadderCoast coast = null,
             double minSpacing = 2 * Span, StationLadderBase ladderBase = default,
-            IReadOnlyList<StationCommittedLaunch> committed = null)
+            IReadOnlyList<StationCommittedLaunch> committed = null, double now = double.NaN)
         {
             Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
                 constraints, Support.Supported, 0.0, 30000.0, null, out MissionRelaunchSchedule s,
                 minSpacing, committedLaunches: committed, ladderBase: ladderBase, ladderTag: "m-stay",
-                ladderCoast: coast, ladderStay: stay));
+                ladderCoast: coast, ladderBuildUT: now, ladderStay: stay));
             Assert.True(s.IsStationLadder);
             return s;
         }
@@ -356,6 +356,37 @@ namespace Parsek.Tests
             Assert.Equal(LadderLaunchSource.Commitment, Get(b, 1).Source);
             Assert.Equal(second.LaunchUT, Get(b, 1).LaunchUT, 6);
             Assert.Equal(played, Timing(b, 1).EffectiveSpanSeconds, 6);
+        }
+
+        // The destination drifted and the announced launch lines up no more. The new one is
+        // searched from the build's clock on, the wait still shortened; a launch that has flown
+        // keeps its instant and its shortened wait. catches: a launch in the past (76000 lines up
+        // again), or the search from the clock meeting the start station as if the wait were whole.
+        [Theory]
+        [InlineData(90000.0, 118000.0, false)]
+        [InlineData(94001.0, 94000.0, true)]
+        public void ALetGoLaunch_IsSearchedFromTheBuildsClock_WithTheShortenedWait(double now, double expected, bool flown)
+        {
+            const double tB = 2100.0, played = Span - tB;
+            List<PhaseConstraint> At(double biasB) => RoundTrip(tB: tB, biasB: biasB, tolB: 10.0, tolBack: 150.0);
+            var a = Build(At(500.0), Stay(lap: tB), minSpacing: played);
+            Assert.Equal(new[] { 52000.0, 94000.0 }, new[] { Get(a, 0).LaunchUT, Get(a, 1).LaunchUT });
+            var ladderBase = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = 52000.0, Rung = 1 };
+            Assert.Equal(76000.0, Get(Build(At(1700.0), Stay(lap: tB), minSpacing: played, ladderBase: ladderBase,
+                committed: a.ResolvedStationLaunches), 1).LaunchUT);
+
+            var b = Build(At(1700.0), Stay(lap: tB), minSpacing: played, ladderBase: ladderBase,
+                committed: a.ResolvedStationLaunches, now: now);
+            LadderLaunch l = Get(b, 1);
+            Assert.Equal(expected, l.LaunchUT);
+            Assert.Equal(flown ? LadderLaunchSource.Commitment : LadderLaunchSource.Scan, l.Source);
+            Assert.Equal(1, l.Rung);
+            Assert.Equal(-100.0, l.ReturnErrorSeconds, 6);
+            Assert.Equal(played, Timing(b, 1).EffectiveSpanSeconds, 6);
+            Assert.Equal(DockA, Drawn(b, l.LaunchUT + DockA - tB, out _), 5);
+            LadderLaunch next = Get(b, 2);
+            Assert.True(next.LaunchUT >= Math.Max(now, l.LaunchUT + played));
+            Assert.Equal(0.0, next.DestinationErrorSeconds, 6);
         }
     }
 }

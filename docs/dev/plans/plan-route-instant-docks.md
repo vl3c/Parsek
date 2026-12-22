@@ -635,6 +635,12 @@ shown and flown.
 `rover-relay-recorded`: 151.44 -> 103.66 s. No other committed route fixture holds a middle stop on the
 ground.
 
+Merged with the direct hop on 2026-12-22. A route on a relaunch schedule (timed to a station) is never
+built dry: its unit takes no cuts at any run length, and that build published its launches at the cut
+spacing under the route's name, so the next live build found none of the launches it had flown or announced
+(xUnit `RouteStaySwitchTests.ScheduledRoute_IsNeverBuiltDry_AndKeepsItsAnnouncedLaunches`). The Trim window's
+wait texts name the stop by its vessel (todo ROUTES-FINISH-1-0-6 D14, `TrimWindow_NamesTheStopOfAWaitByItsVessel`).
+
 ### 9.4 Step 3, the inert core for a round trip (2026-12-22)
 
 `Missions/StationLadderStay.cs` and the station ladder take a docked wait at the destination of a round
@@ -657,6 +663,8 @@ unchanged.
 - Refused, flown as recorded, with the reason on the schedule's line (`stay=[... skipped=0 why=...]`): no
   timed return dock, a later dock at another station (R8), a dock inside the stretch, a wait at another
   station than the destination, a stretch that overlaps the way out's coast, no lap that fits.
+- A rebuild (lock plan 4.6 items 3 and 4): a launch let go is searched from the build's clock on with the
+  wait still shortened, and a launch that has flown keeps its instant and its shortened wait.
 - xUnit `StationLadderStayTests`.
 
 Owed before it can be switched on:
