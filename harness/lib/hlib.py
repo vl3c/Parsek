@@ -6506,8 +6506,9 @@ RACESETUP_ARG_INVALID_REASON = "racesetup-arg-invalid"
 RACESETUP_NOT_ACTIVE_REASON = "racesetup-not-active"
 # RaceSetupReasons.All (RaceCore/RaceSetupReasons.cs), the setup dialog's own words, in order.
 RACESETUP_CREATE_REASONS: Tuple[str, ...] = (
-    "race-name-empty", "race-name-too-long", "race-name-characters",
+    "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
     "display-name-empty", "display-name-too-long", "display-name-characters",
+    "display-name-invisible",
     "look-invalid", "mode-unsupported", "end-date-past", "part-set-unknown",
     "making-history-missing", "date-unit-not-second", "file-not-readable",
     "folder-path-unsafe", "folder-characters", "folder-path-too-long", "folder-missing",
@@ -16609,9 +16610,11 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "race-name-empty": "driver-arg",
     "race-name-too-long": "driver-arg",
     "race-name-characters": "driver-arg",
+    "race-name-invisible": "driver-arg",
     "display-name-empty": "driver-arg",
     "display-name-too-long": "driver-arg",
     "display-name-characters": "driver-arg",
+    "display-name-invisible": "driver-arg",
     "look-invalid": "driver-arg",
     "mode-unsupported": "driver-arg",
     "end-date-past": "driver-arg",

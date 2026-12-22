@@ -27,6 +27,9 @@ namespace Parsek
         /// <summary><see cref="RacePlayerFolders.Refused"/>.</summary>
         internal List<string> Refused = new List<string>();
 
+        /// <summary><see cref="RacePlayerFolders.OtherRace"/>.</summary>
+        internal List<string> OtherRace = new List<string>();
+
         internal int FreeSlot = -1;
         internal List<int> FreeLooks = new List<int>();
 
@@ -70,9 +73,10 @@ namespace Parsek
             if (status.Folder == RaceSession.ReasonOtherRace)
                 return status;
 
-            RacePlayerFolders folders = RacePlayerFolders.Read(shared);
+            RacePlayerFolders folders = RacePlayerFolders.Read(shared, Session.Link.RaceId);
             status.PlayersReason = folders.ListReason;
             status.Refused = folders.Refused;
+            status.OtherRace = folders.OtherRace;
             List<PlayerManifest> players = folders.Players;
             for (int i = 0; i < players.Count; i++)
             {
@@ -97,7 +101,7 @@ namespace Parsek
             return new PlayerManifest(record.PlayerId,
                 Session.DisplayName ?? record.DisplayName,
                 Session.Look >= 0 ? Session.Look : record.Look,
-                Session.Link.SiteSlot, record.JoinedRealTime);
+                Session.Link.SiteSlot, record.JoinedRealTime, record.RaceId);
         }
 
         private string ReadFolderState(IRaceSharedFolder shared)

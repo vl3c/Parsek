@@ -102,6 +102,7 @@ namespace Parsek.Tests
             Assert.Equal(race.PartSets, plan.Link.PartSets);
             Assert.Null(race.EndRealTime);
 
+            Assert.Equal(plan.Link.RaceId, player.RaceId);
             Assert.Equal(plan.Link.PlayerId, player.PlayerId);
             Assert.Equal("Vera", player.DisplayName);
             Assert.Equal(2, player.Look);
@@ -148,6 +149,12 @@ namespace Parsek.Tests
                 Assert.Equal("race-name-characters", Refused(r => r.RaceName = bad));
                 Assert.Equal("display-name-characters", Refused(r => r.DisplayName = bad));
             }
+            // Zero-width, joiner, direction, byte order mark, line and paragraph separator, tag.
+            foreach (string bad in new[] { "a\u200bb", "a\u200db", "a\u202eb", "\ufeffa", "a\u2028b", "a\u2029b", "a\udb40\udc41", "\u200b" })
+            {
+                Assert.Equal("race-name-invisible", Refused(r => r.RaceName = bad));
+                Assert.Equal("display-name-invisible", Refused(r => r.DisplayName = bad));
+            }
             Assert.Equal("look-invalid", Refused(r => r.Look = -1));
             Assert.Equal("look-invalid", Refused(r => r.Look = RaceSlots.LookCount));
             Assert.Equal("end-date-past", Refused(r => r.EndRealTime = Now));
@@ -164,6 +171,24 @@ namespace Parsek.Tests
             Assert.Equal("save-path-too-long",
                 Refused(r => r.SaveName = new string('a', 31), i => i.SavesRootLength = 101));
             Assert.StartsWith("file-not-readable race.cfg:", Refused(r => { }, i => i.ParsekVersion = "1//2"));
+        }
+
+        [Fact]
+        public void EveryAcceptedName_ReadsBackAsTyped()
+        {
+            foreach (string name in new[] { "V\u00e9ra \ud83d\ude80", "= a = b", "a=", "#autoLOC_1", "\\n", "a / b", "a  b", "a\u00a0b", "\u2764\ufe0f" })
+            {
+                RaceCreateRequest request = Request();
+                request.RaceName = request.DisplayName = "\u00a0" + name + " ";
+                request.SharedFolderPath = "C:\\" + name.Replace("/", "_").Replace("\\", "_");
+                RaceCreatePlan plan;
+                string reason;
+                Assert.True(RaceCreatePlan.TryBuild(request, Install(), out plan, out reason), reason);
+                Assert.Equal(name, Parse(plan.RaceFile).GetValue("name"));
+                Assert.Equal(name, Parse(plan.PlayerFile).GetValue("displayName"));
+                Assert.Equal(name, Parse(plan.LocalFile).GetValue("displayName"));
+                Assert.Equal(request.SharedFolderPath, Parse(plan.LocalFile).GetValue("sharedFolderPath"));
+            }
         }
 
         [Fact]
