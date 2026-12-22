@@ -274,9 +274,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Stock puts a new list at its top before the rows have their size, and the content then grows
-        /// about its middle: the first rows end above the edge. So it grows from its top here, and goes
-        /// to the top once it has its size.
+        /// Stock puts a new list at its top before the rows have their size (decompiled KSP 1.12.5,
+        /// <c>DialogGUIScrollList.Create</c>), and the content then grows about its pivot, so the first
+        /// rows can end above the edge. Here it grows down from its top, and goes there once it has its size.
         /// </summary>
         private static void ListsToTop(PopupDialog window)
         {
