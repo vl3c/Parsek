@@ -17,11 +17,15 @@ namespace Parsek
         /// Used by <see cref="DrawGroupTree"/> to decide where to nest the
         /// virtual Unfinished Flights subgroup. Returns an empty list (not
         /// null) if the group isn't any tree's root, or if no tree has
-        /// unfinished members right now.
+        /// unfinished members right now. <paramref name="allMembers"/> is this draw's
+        /// <see cref="UnfinishedFlightsGroup.ComputeMembers"/>: computed once per draw,
+        /// never per folder.
         /// </summary>
-        private static IReadOnlyList<Recording> CollectUnfinishedFlightsForTreeGroup(string groupName)
+        internal static IReadOnlyList<Recording> CollectUnfinishedFlightsForTreeGroup(
+            string groupName, IReadOnlyList<Recording> allMembers)
         {
             if (string.IsNullOrEmpty(groupName)) return null;
+            if (allMembers == null || allMembers.Count == 0) return null;
 
             var trees = RecordingStore.CommittedTrees;
             if (trees == null) return null;
@@ -38,9 +42,6 @@ namespace Parsek
                 }
             }
             if (string.IsNullOrEmpty(treeId)) return null;
-
-            var allMembers = UnfinishedFlightsGroup.ComputeMembers();
-            if (allMembers == null || allMembers.Count == 0) return null;
 
             var filtered = new List<Recording>();
             for (int i = 0; i < allMembers.Count; i++)
@@ -355,7 +356,7 @@ namespace Parsek
             if (route == UnfinishedFlightRewindRoute.MissingSlot)
             {
                 DrawDisabledUnfinishedFlightRewindButton(
-                    rec, ri, routeReason ?? "Rewind point slot not found");
+                    rec, ri, routeReason ?? RewindInvoker.SeparationGoneReason);
                 return true;
             }
 
@@ -363,7 +364,7 @@ namespace Parsek
                 || slotListIndex >= rp.ChildSlots.Count)
             {
                 DrawDisabledUnfinishedFlightRewindButton(
-                    rec, ri, "Rewind point slot not found");
+                    rec, ri, RewindInvoker.SeparationGoneReason);
                 return true;
             }
 
@@ -384,7 +385,7 @@ namespace Parsek
 
             string tooltip = canInvoke
                 ? "Re-fly this unfinished flight from the separation moment"
-                : (reason ?? "Re-Fly unavailable");
+                : (reason ?? ReFlyUnavailableText);
             bool flyClicked;
             bool sealClicked;
             bool sealLocked = RewatchEditLock.IsLocked;
@@ -392,7 +393,7 @@ namespace Parsek
                 new GUIContent(kReFlyLabel, tooltip), canInvoke,
                 sealLocked
                     ? new GUIContent("Seal", RewatchEditLock.DisabledReason(true))
-                    : new GUIContent("Seal", "Close this re-fly slot permanently without changing the recording"),
+                    : new GUIContent("Seal", SealFlightTooltip),
                 !sealLocked,
                 reFlyCellWidth, out flyClicked, out sealClicked, reFlyCellLeftInset);
             if (flyClicked)
@@ -412,7 +413,7 @@ namespace Parsek
         private void DrawDisabledUnfinishedFlightRewindButton(
             Recording rec, int ri, string reason)
         {
-            reason = string.IsNullOrEmpty(reason) ? "Re-Fly unavailable" : reason;
+            reason = string.IsNullOrEmpty(reason) ? ReFlyUnavailableText : reason;
             string recId = rec?.RecordingId ?? "<no-id>";
             string key = "disabled/" + recId + "/" + reason;
             bool prev;
@@ -456,7 +457,7 @@ namespace Parsek
                 !stashSealLocked,
                 stashSealLocked
                     ? new GUIContent("Seal", RewatchEditLock.DisabledReason(true))
-                    : new GUIContent("Seal", SealStableSlotTooltip),
+                    : new GUIContent("Seal", SealFlightTooltip),
                 !stashSealLocked,
                 reFlyCellWidth, out stashClicked, out sealClicked, reFlyCellLeftInset);
 
@@ -490,7 +491,7 @@ namespace Parsek
                     $"Stash button failed rec={rec.RecordingId ?? "<no-id>"} reason={stashReason ?? "<none>"}");
                 ParsekLog.ScreenMessage(
                     $"Cannot stash '{rec.VesselName ?? rec.RecordingId ?? "<unnamed>"}': " +
-                    (stashReason ?? "slot is unavailable"),
+                    "this flight can no longer be flown again.",
                     4f);
             }
         }
@@ -531,7 +532,7 @@ namespace Parsek
 
             if (!TryResolveRewindPointForRecording(rec, out rp, out slotListIndex))
             {
-                reason = "Rewind point slot not found";
+                reason = RewindInvoker.SeparationGoneReason;
                 return UnfinishedFlightRewindRoute.MissingSlot;
             }
 
@@ -568,8 +569,7 @@ namespace Parsek
             string plural = unfinishedCount == 1 ? "" : "s";
             return string.Format(ic,
                 "Cannot archive '{0}' - {1} Unfinished Flight{2} inside. "
-                + "Re-fly the rewind point or merge as Immutable, or archive the other rows "
-                + "one at a time.",
+                + "Fly or Seal them first, or archive the other rows one at a time.",
                 groupName ?? "",
                 unfinishedCount.ToString(ic),
                 plural);

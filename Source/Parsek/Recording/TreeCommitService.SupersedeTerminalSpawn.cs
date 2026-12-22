@@ -191,6 +191,86 @@ namespace Parsek
             return cleared;
         }
 
+        /// <summary>
+        /// What <see cref="ClassifyDanglingSupersedeMark"/> decided about one recording's mark.
+        /// </summary>
+        internal enum DanglingSupersedeMark
+        {
+            /// <summary>The recording carries no mark.</summary>
+            None,
+            /// <summary>The marking recording exists: the mark stands.</summary>
+            TargetExists,
+            /// <summary>The marking recording is gone, but the loaded world may still hold the
+            /// joined ship (a discard in flight does not undo a docking): the mark stands.</summary>
+            WorldHoldsTheDocking,
+            /// <summary>The marking recording is gone and the loaded world is older than the
+            /// docking, so the ship is needed again: the mark goes.</summary>
+            Clear
+        }
+
+        /// <summary>
+        /// Whether a terminal spawn supersede mark still says something true (todo
+        /// DOCK-MARK-SURVIVES-UNDONE-DOCK). Pure.
+        /// </summary>
+        internal static DanglingSupersedeMark ClassifyDanglingSupersedeMark(
+            string supersededById, bool targetExists, bool worldPredatesMark)
+        {
+            if (string.IsNullOrEmpty(supersededById))
+                return DanglingSupersedeMark.None;
+            if (targetExists)
+                return DanglingSupersedeMark.TargetExists;
+            return worldPredatesMark
+                ? DanglingSupersedeMark.Clear
+                : DanglingSupersedeMark.WorldHoldsTheDocking;
+        }
+
+        /// <summary>
+        /// Clears the terminal spawn supersede marks whose docking a load undid: the recording
+        /// the mark names exists nowhere (<paramref name="recordingExists"/>) and the loaded
+        /// world is older than the mark (<paramref name="worldPredatesMark"/>). Without it the
+        /// marked ship never spawns again in any replay (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).
+        /// A mark is .sfs metadata, not recording content. One Info line per cleared mark and one
+        /// summary when any recording carried a dangling one. Returns how many were cleared.
+        /// </summary>
+        internal static int ClearDanglingTerminalSpawnSupersedeMarks(
+            IReadOnlyList<Recording> recordings,
+            Func<string, bool> recordingExists,
+            Func<Recording, bool> worldPredatesMark,
+            string logContext)
+        {
+            if (recordings == null)
+                return 0;
+            int cleared = 0, kept = 0;
+            for (int i = 0; i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                string by = rec?.TerminalSpawnSupersededByRecordingId;
+                if (string.IsNullOrEmpty(by))
+                    continue;
+                bool exists = recordingExists(by);
+                DanglingSupersedeMark verdict = ClassifyDanglingSupersedeMark(
+                    by, exists, !exists && worldPredatesMark(rec));
+                if (verdict == DanglingSupersedeMark.WorldHoldsTheDocking)
+                    kept++;
+                if (verdict != DanglingSupersedeMark.Clear)
+                    continue;
+                rec.TerminalSpawnSupersededByRecordingId = null;
+                cleared++;
+                ParsekLog.Info("RecordingStore",
+                    $"{logContext}: terminal spawn of recording '{rec.RecordingId ?? "<no-id>"}' " +
+                    $"vessel='{rec.VesselName ?? "<unnamed>"}' is no longer superseded by '{by}': " +
+                    "that recording is gone and the loaded world is older than the docking");
+            }
+            if (cleared > 0 || kept > 0)
+                ParsekLog.Info("RecordingStore",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "{0}: dangling terminal spawn supersede marks cleared={1} kept={2}",
+                        logContext, cleared, kept));
+            if (cleared > 0)
+                RecordingStore.BumpStateVersion();
+            return cleared;
+        }
+
         internal static int MarkSupersededTerminalSpawnsForCommittedContinuations(
             string logContext = "CommittedContinuationRepair")
         {

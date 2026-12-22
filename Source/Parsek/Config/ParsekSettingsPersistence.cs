@@ -889,9 +889,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Test-only: clears the static store so LoadIfNeeded re-reads the file.
+        /// Forgets the in-memory store so the next access re-reads the file. The harness's
+        /// shared boot calls it between lanes, whose settings sidecar is staged anew.
         /// </summary>
-        internal static void ResetForTesting()
+        internal static void ForgetLoadedState()
         {
             storedReadableSidecarMirrors = null;
             storedGhostRenderTracing = null;
@@ -901,7 +902,6 @@ namespace Parsek
             storedVerboseLogging = null;
             storedSamplingDensity = null;
             storedGhostAudioVolume = null;
-            filePathOverrideForTesting = null;
             storedUiComplexityMode = null;
             storedWarpYear = null;
             storedWarpDay = null;
@@ -912,6 +912,15 @@ namespace Parsek
             storedToggleMenusKeyPrimary = null;
             storedToggleMenusKeySecondary = null;
             loaded = false;
+        }
+
+        /// <summary>
+        /// Test-only: clears the static store so LoadIfNeeded re-reads the file.
+        /// </summary>
+        internal static void ResetForTesting()
+        {
+            ForgetLoadedState();
+            filePathOverrideForTesting = null;
         }
 
         /// <summary>
@@ -943,9 +952,7 @@ namespace Parsek
         /// <summary>Test-only: forgets the in-memory store so the next access re-reads the file, keeping the path override.</summary>
         internal static void ForgetLoadedStateForTesting()
         {
-            string keep = filePathOverrideForTesting;
-            ResetForTesting();
-            filePathOverrideForTesting = keep;
+            ForgetLoadedState();
         }
 
         internal static void SetStoredVerboseLoggingForTesting(bool? value)

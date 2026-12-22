@@ -716,6 +716,80 @@ class ParkPhysicsDwellTests(unittest.TestCase):
         self.assertEqual(0, state.phys_warp_cmd)
 
 
+class ParkRailsDwellTests(unittest.TestCase):
+    """parkDwellOnRails (owner, 2026-12-21, watching B17L wait at 4x physics warp)."""
+
+    DWELL = 5700.0
+    TARGET = DWELL - mlib.PHYSICS_DWELL_TAIL_SECONDS
+
+    def _state(self, **over):
+        st = _park_state(**over)
+        return replace(st, params=replace(st.params, park_rails_dwell=True,
+                                          park_dwell=self.DWELL, park_timeout=7200.0))
+
+    def _issued(self):
+        state = self._state()
+        for i in range(B11_PARAMS.park_debounce - 1):
+            state, actions = mlib.b5_decide(state, _parked(ut=10.0 + i))
+            self.assertEqual([], actions)       # not proven stable yet
+        return mlib.b5_decide(state, _parked(ut=20.0))
+
+    def test_a_proven_park_waits_on_one_rails_warp(self):
+        state, actions = self._issued()
+        self.assertEqual([(mlib.ACTION_WARP_TO_UT, self.TARGET)],
+                         [(a.kind, a.value) for a in actions])
+        self.assertIn("park dwell: rails warp", actions[0].text)
+        state, actions = mlib.b5_decide(state, _parked(
+            ut=900.0, warping_to=self.TARGET, warp_mode="RAILS", warp_rate=1000.0))
+        self.assertEqual([], actions)           # in flight: neither healed nor re-issued
+
+    def test_a_tumbling_park_never_warps(self):
+        state = self._state()
+        for i in range(6):
+            state, actions = mlib.b5_decide(state, _parked(ut=10.0 + i, angular_velocity=0.5))
+            self.assertEqual([], actions)
+
+    def test_the_exit_needs_a_debounce_read_off_rails(self):
+        state, _ = self._issued()
+        state, actions = mlib.b5_decide(state, _parked(
+            ut=self.DWELL + 1.0, warping_to=self.TARGET, warp_mode="RAILS", warp_rate=50.0))
+        self.assertEqual([mlib.ACTION_CANCEL_WARP], kinds(actions))
+        self.assertEqual(mlib.B5_PARK, state.phase)
+        for i in range(B11_PARAMS.park_debounce - 1):
+            state, actions = mlib.b5_decide(state, _parked(ut=self.DWELL + 2.0 + i))
+            self.assertEqual([], actions)
+        state, actions = mlib.b5_decide(state, _parked(ut=self.DWELL + 9.0))
+        self.assertEqual([mlib.ACTION_PARSEK_COMMIT_TREE], kinds(actions))
+
+    def test_a_warp_that_ends_early_is_issued_again(self):
+        state, _ = self._issued()
+        state, actions = mlib.b5_decide(state, _parked(ut=22.0))
+        self.assertEqual(self.TARGET, state.warp_to_cmd)    # it may still be starting
+        state, actions = mlib.b5_decide(state, _parked(ut=400.0))
+        self.assertIsNone(state.warp_to_cmd)
+        for i in range(B11_PARAMS.park_debounce):
+            state, actions = mlib.b5_decide(state, _parked(ut=401.0 + i))
+        self.assertEqual([mlib.ACTION_WARP_TO_UT], kinds(actions))
+
+    def test_the_phase_budget_still_ends_a_warped_park(self):
+        state, _ = self._issued()
+        state, actions = mlib.b5_decide(state, _parked(
+            ut=7201.0, angular_velocity=0.5, warping_to=self.TARGET, warp_mode="RAILS",
+            warp_rate=50.0))
+        self.assertTrue(state.done)
+        self.assertEqual([mlib.ACTION_CANCEL_WARP], kinds(actions))
+
+    def test_a_vessel_lost_on_the_way_cancels_the_warp(self):
+        state, _ = self._issued()
+        state, actions = mlib.b5_decide(state, snap(ut=900.0, vessel_lost=True))
+        self.assertTrue(state.done)
+        self.assertEqual([mlib.ACTION_CANCEL_WARP], kinds(actions))
+
+    def test_the_key_defaults_off(self):
+        self.assertFalse(mlib.b5_params_from_dict({}).park_rails_dwell)
+        self.assertTrue(mlib.b5_params_from_dict({"parkDwellOnRails": True}).park_rails_dwell)
+
+
 def _descent_state(**over):
     base = mlib.b5_initial_state(replace(B13_PARAMS, descent_coast_warp=True))
     fields = {**base.__dict__, "phase": mlib.B5_DESCENT, "phase_entry_ut": 0.0,

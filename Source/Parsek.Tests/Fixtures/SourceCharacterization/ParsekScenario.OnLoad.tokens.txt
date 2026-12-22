@@ -61,6 +61,8 @@ S:"reset-dialog"
 A:mergeDialogPending
 C:InputLockManager.RemoveControlLock
 S:"ParsekMergeDialog"
+C:InputLockManager.RemoveControlLock
+C:InputLockManager.RemoveControlLock
 C:ParsekLog.Warn
 S:"Scenario"
 S:"GuiMock session found LIVE at OnLoad: state="
@@ -416,6 +418,7 @@ C:int.TryParse
 A:LastAppliedResourceIndex
 C:RestorePersistedTerminalAbandon
 C:RestorePersistedSpawnedDebrisGone
+C:ClearDockMarksUndoneByLoad
 A:flightStateForReconcile
 C:ReconcileSpawnStateAfterStrip
 C:CollectSurvivingVesselIdentities

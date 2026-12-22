@@ -44,6 +44,21 @@ namespace Parsek.Tests
             ParsekScenario.ResetInstanceForTesting();
         }
 
+        [Theory]
+        [InlineData("button")]
+        [InlineData("escape")]
+        public void CancelConfirmation_GivesTheControlsBackAndSealsNothing(string via)
+        {
+            InputLockManager.lockStack[UnfinishedFlightSealHandler.DialogLockId] = (ulong)ControlTypes.All;
+
+            UnfinishedFlightSealHandler.CancelConfirmation(Rec("rec_kept"), via);
+
+            Assert.False(InputLockManager.lockStack.ContainsKey(UnfinishedFlightSealHandler.DialogLockId));
+            Assert.False(UnfinishedFlightSealHandler.DialogLockActiveForTesting);
+            Assert.Contains(logLines, l => l.Contains("[UnfinishedFlights]")
+                && l.Contains("Seal cancelled rec=rec_kept via=" + via));
+        }
+
         private static Recording Rec(string id, MergeState state = MergeState.CommittedProvisional)
         {
             return new Recording

@@ -29,16 +29,18 @@ namespace Parsek
         /// MAP-FORWARD-LINE-OF-LIVE-VESSEL): <see cref="GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording"/>
         /// over the active Re-Fly session marker (its own tree is exempt from the historical gate,
         /// as in the flight engine) and the live vessel lookup. The polyline walk and the Tracking
-        /// Station marker both read it, so line and marker agree.
+        /// Station marker both read it, so line and marker agree, each with the pass's own
+        /// <paramref name="loopingChainIds"/>.
         /// </summary>
         internal static MapLineGhostHideReason ResolveMapLineGhostHideReasonNow(
             Recording rec, int index, IReadOnlyList<Recording> committed,
-            GhostPlaybackLogic.LoopUnitSet loopUnits, double currentUT)
+            GhostPlaybackLogic.LoopUnitSet loopUnits, double currentUT,
+            HashSet<string> loopingChainIds = null)
         {
             if (rec == null) return MapLineGhostHideReason.None;
             return GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
                 rec, index, committed, loopUnits, currentUT, SessionSuppressionState.ActiveMarker,
-                GhostPlaybackLogic.RealVesselExistsForRecording);
+                GhostPlaybackLogic.RealVesselExistsForRecording, loopingChainIds);
         }
 
         /// <summary>

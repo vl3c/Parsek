@@ -163,6 +163,7 @@ contractParameterStateField = "process: reflection cache of a stock field"
 contractParameterStateReflectionWarnEmitted = "process: once-per-process Warn latch"
 contractDateFinishedField = "process: reflection cache of a stock field"
 contractStateField = "process: reflection cache of a stock field"
+partTestTargetPartField = "process: reflection cache of a stock field"
 contractStateReflectionWarnEmitted = "process: once-per-process Warn latch"
 ContractReEvaluationDeferForTesting = "test-hook"
 IC = "process: constant culture"
@@ -1238,6 +1239,11 @@ PostInitStateForTesting = "test-hook"
 name = "Parsek.Patches.CheatTeleportPlayerScope"
 default = "scoped"
 reason = "opened by a stock player entry point's Prefix and closed by its Finalizer; the replay bypass is set and cleared in a try/finally"
+
+[[type]]
+name = "Parsek.ClawGrabScope"
+default = "scoped"
+reason = "opened around one ModuleGrappleNode.Grapple call by ClawGrabScopePatch's Prefix (or by KerbalEVA.OnGrapple just before it), closed by its Finalizer; counts only in the frame it opened in"
 
 [[type]]
 name = "Parsek.EvaConstructionPickupScope"
