@@ -34,6 +34,8 @@ This timing window is why we capture the pre-couple partner snapshot at the top 
 
 **A couple between two other ships.** Stock docks any two loaded ships whose ports meet, flown or not. When both sides are known and neither is the recorded vessel, `OnPartCouple` logs `neither ship is the recorded vessel` and arms nothing (`ParsekFlight.IsCoupleBetweenOtherVessels`). A second couple while a merge is already pending is exempt: it can absorb the ship the first one merged into, and the pending merge follows it.
 
+**The claw moves the focus first.** A docking port couples and then switches the active vessel (`ModuleDockingNode.DockToVessel`). `ModuleGrappleNode.Grapple` does the opposite when the active vessel is the absorbed side, and for a grabbed kerbal the switch comes even before `Grapple`. `ClawGrabScope` (opened by `Patches/ClawGrabScopePatches.cs`) marks that call, so `OnVesselSwitchComplete` keeps the recorder live for the `onPartCouple` that follows in it.
+
 ### 2.2 Undock event
 
 KSP fires `GameEvents.onPartUndock(undockedPart)` where `undockedPart` is the docking port that decoupled.

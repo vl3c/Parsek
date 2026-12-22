@@ -9,8 +9,9 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// What a couple event does to the flown recording, by which side of it is the recorded
-    /// vessel (todo TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING). Drives the real OnPartCouple with stub
-    /// vessels and parts.
+    /// vessel (todo TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING), and the claw's order, where the focus
+    /// moves before the couple (todo CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED). Drives the real
+    /// OnPartCouple, OnVesselSwitchComplete and patch bodies with stub vessels and parts.
     /// </summary>
     [Collection("Sequential")]
     public class CoupleEventRecordedVesselTests : IDisposable
@@ -29,11 +30,15 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RecordingStore.ResetForTesting();
             savedPlanetarium = InstallPlanetarium(500.0);
+            ClawGrabScope.ResetForTesting();
+            ClawGrabScope.FrameCountForTesting = 7;
         }
 
         public void Dispose()
         {
             Planetarium.fetch = savedPlanetarium;
+            Parsek.Patches.PhysicsFramePatch.ActiveRecorder = null;
+            ClawGrabScope.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.ResetForTesting();
@@ -196,6 +201,103 @@ namespace Parsek.Tests
             uint from, uint to, uint recorded, bool expected)
         {
             Assert.Equal(expected, ParsekFlight.IsCoupleBetweenOtherVessels(from, to, recorded));
+        }
+
+        // ---------------------------------------------------------------
+        // The claw (KSP 1.12.5 ModuleGrappleNode.Grapple).
+        // ---------------------------------------------------------------
+
+        private static void SwitchDuringGrab(ParsekFlight host, uint newActivePid)
+            => host.OnVesselSwitchComplete(Vessel(newActivePid, true, Body("Kerbin", true, 70000.0)));
+
+        private static ParsekFlight RecordingTugHost()
+        {
+            ParsekFlight host = Host();
+            host.watchMode = new WatchModeController(host);
+            host.activeTree = Tree();
+            host.activeTree.ActiveRecordingId = "tug";
+            host.activeTree.BackgroundMap.Remove(TugPid);
+            host.recorder = new FlightRecorder();
+            typeof(FlightRecorder).GetProperty("RecordingVesselId").SetValue(host.recorder, TugPid);
+            host.recorder.IsRecording = true;
+            Parsek.Patches.PhysicsFramePatch.ActiveRecorder = host.recorder;
+            return host;
+        }
+
+        [UnityEntryFact]
+        public void ClawTugAbsorbed_TheFocusSwitchKeepsTheRecorderForTheCouple()
+        {
+            ParsekFlight host = RecordingTugHost();
+            FlightRecorder recorder = host.recorder;
+            Part claw = Port(1u, Vessel(TugPid, true, null));
+            Part grabbed = Port(2u, Vessel(StationPid, true, null));
+
+            Parsek.Patches.ClawGrabScopePatch.OpenFor(claw, grabbed, dockerSide: claw);
+            SwitchDuringGrab(host, StationPid);
+
+            Assert.Same(recorder, host.recorder);
+            Assert.True(recorder.IsRecording);
+            Assert.False(host.activeTree.BackgroundMap.ContainsKey(TugPid));
+            Assert.Equal("tug", host.activeTree.ActiveRecordingId);
+            Assert.Contains(logLines, l => l.Contains("[Flight]")
+                && l.Contains("claw grab in progress (recordedPid=6002, newPid=6003)"));
+        }
+
+        [Fact]
+        public void ClawPatch_NamesTheAbsorbedSideFromTheDockerSide()
+        {
+            Part claw = Port(1u, Vessel(TugPid, true, null));
+            Part grabbed = Port(2u, Vessel(StationPid, true, null));
+
+            // The claw's ship is absorbed: its own switch is covered, the other way is not.
+            Parsek.Patches.ClawGrabScopePatch.OpenFor(claw, grabbed, dockerSide: claw);
+            Assert.True(ClawGrabScope.CoversSwitch(TugPid, StationPid));
+            Assert.False(ClawGrabScope.CoversSwitch(StationPid, TugPid));
+
+            // The mirror: the player flies the ship a heavier claw tug grabs.
+            Parsek.Patches.ClawGrabScopePatch.OpenFor(claw, grabbed, dockerSide: grabbed);
+            Assert.True(ClawGrabScope.CoversSwitch(StationPid, TugPid));
+            Assert.False(ClawGrabScope.CoversSwitch(TugPid, StationPid));
+
+            // A switch to or from a third ship is an ordinary one.
+            Assert.False(ClawGrabScope.CoversSwitch(KerbalPid, TugPid));
+            Assert.False(ClawGrabScope.CoversSwitch(StationPid, KerbalPid));
+
+            ClawGrabScope.Close();
+            Assert.False(ClawGrabScope.CoversSwitch(StationPid, TugPid));
+        }
+
+        [Fact]
+        public void ClawGrabsAKerbal_CoversTheSwitchBeforeTheClawIsKnown_ThisFrameOnly()
+        {
+            ClawGrabScope.Open(KerbalPid, 0u, 7);
+            Assert.True(ClawGrabScope.CoversSwitch(KerbalPid, TugPid));
+            Assert.False(ClawGrabScope.CoversSwitch(TugPid, StationPid));
+
+            // Left open by a throw: a later real switch is not hidden.
+            ClawGrabScope.FrameCountForTesting = 8;
+            Assert.False(ClawGrabScope.CoversSwitch(KerbalPid, TugPid));
+        }
+
+        [Fact]
+        public void ClawPatches_TargetTheStockMethods_AndTheFinalizerClosesTheScope()
+        {
+            const BindingFlags any = BindingFlags.Instance | BindingFlags.Static
+                | BindingFlags.Public | BindingFlags.NonPublic;
+            MethodInfo grapple = typeof(ModuleGrappleNode).GetMethod(
+                "Grapple", any, null, new[] { typeof(Part), typeof(Part) }, null);
+            Assert.NotNull(grapple);
+            // The prefix binds by these names.
+            Assert.Equal(new[] { "other", "dockerSide" },
+                Array.ConvertAll(grapple.GetParameters(), p => p.Name));
+            Assert.NotNull(typeof(KerbalEVA).GetMethod("OnGrapple", any, null, Type.EmptyTypes, null));
+
+            var thrown = new InvalidOperationException("stock threw");
+            ClawGrabScope.Open(TugPid, StationPid, 7);
+            object result = typeof(Parsek.Patches.ClawGrabScopePatch).GetMethod("Finalizer", any)
+                .Invoke(null, new object[] { thrown });
+            Assert.Same(thrown, result);
+            Assert.False(ClawGrabScope.IsOpen);
         }
     }
 }

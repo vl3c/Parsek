@@ -82,12 +82,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
+## ~~CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED: grabbing a heavier ship with the claw is not recorded as a docking~~ BUILT 2026-12-22, PROOF FLIGHT OWED (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding GAP1-1; docking, high]
 
 - What: the tug's recording breaks off at the grab with no Docked ending. Leaving the scene can later place a second tug; committing in flight marks its living crew Dead.
 - Cause: when the other ship is dominant, stock `ModuleGrappleNode.Grapple` switches focus before it couples (a port does the opposite). `ParsekFlight.OnVesselSwitchComplete` moves the recorder to the background, so `OnPartCouple` finds none ("no dock merge armed").
 - Proof: by reading; the second tug needs a flight: a claw tug that has dropped a stage grabs a heavier derelict, then Space Center.
-- Fix (M): a scope around `Grapple` that makes the switch handler return early; the kerbal grab switches earlier and needs it too. First step: close an absorbed background ship in `OnPartCouple` whatever the recorder state (shared with TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING).
+- Built: `ClawGrabScope`, open for the length of stock's `Grapple` call (from `KerbalEVA.OnGrapple` for a grabbed kerbal), names who is about to absorb whom; `OnVesselSwitchComplete` keeps the recorder when the focus moves from the recorded ship to that absorber, and `OnPartCouple`, in the same call, arms the usual merge. Both directions covered: your claw grabs a bigger ship, a bigger claw ship grabs yours. Tests `CoupleEventRecordedVesselTests`.
+- Owed: `DKN-1-claw-grabs-heavier-ship` first on a build WITHOUT this fix (expected `onPartCouple: no dock merge armed`, the proof that the defect is real), then with it (`claw grab in progress`, `Tree merge created: type=Dock`). The kerbal grab has no lane.
 
 ---
 
