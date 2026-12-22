@@ -554,6 +554,7 @@ namespace Parsek
         private string renamingRouteText;
         private bool renamingRouteFocused;
         private Rect renamingRouteRect;
+        private string renameCommitQueuedFor;
 
         // M4c round-trip link picker (synchronous IMGUI popup over its host window).
         // Persistent state (deliberately NOT in the frame-top pending reset): armed by
@@ -913,9 +914,11 @@ namespace Parsek
         /// Commits an active inline edit (M1 interval field / M2 rename field) when
         /// the player clicks OUTSIDE its field rect, mirroring
         /// <c>RecordingsTableUI.HandleRecordingsDefocus</c> and the SettingsWindowUI
-        /// click-outside-commit. Only acts on a MouseDown whose position is outside
-        /// the captured field rect (a non-zero-width rect from the previous frame's
-        /// draw). The route is resolved by the stored edit id from
+        /// click-outside-commit. Only a MouseDown outside the captured field rect ends an
+        /// edit. The rename commits on the Layout pass after it
+        /// (<see cref="EditFieldClickAway.TakeCommitOnLayout(ref string, string, Rect)"/>),
+        /// because it removes the Name line; the interval swaps one text field for another
+        /// and commits at once. The route is resolved by the stored edit id from
         /// <paramref name="routes"/>; both commit helpers run their action directly,
         /// so a resolved-null id just clears the edit state.
         /// </summary>
@@ -926,18 +929,18 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            if (Event.current.type != EventType.MouseDown)
-                return;
-
-            Vector2 mouse = Event.current.mousePosition;
-
-            if (renamingRouteId != null && renamingRouteRect.width > 0
-                && !renamingRouteRect.Contains(mouse))
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref renameCommitQueuedFor, renamingRouteId, renamingRouteRect))
             {
-                CommitRouteRename(FindRouteById(routes, renamingRouteId));
+                // The press already released the keyboard; by now another field may hold it.
+                CommitRouteRename(FindRouteById(routes, renamingRouteId), releaseKeyboard: false);
             }
-            else if (intervalEditRouteId != null && intervalEditRect.width > 0
-                && !intervalEditRect.Contains(mouse))
+            else if (renameCommitQueuedFor != null && Event.current.type == EventType.MouseDown)
+            {
+                GUIUtility.keyboardControl = 0;
+            }
+
+            if (intervalEditRouteId != null && EditFieldClickAway.IsPressOutside(intervalEditRect))
             {
                 Route route = FindRouteById(routes, intervalEditRouteId);
                 if (route != null)

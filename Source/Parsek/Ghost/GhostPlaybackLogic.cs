@@ -521,7 +521,7 @@ namespace Parsek
             // the vessel is part of the tree's own flight history — always show the ghost
             // so the user can see the recorded trajectory replayed. The real vessel may sit
             // at its save-time position, which is different from the ghost's interpolated path.
-            if (IsVesselRecordedByTree(treeId, vesselPersistentId))
+            if (IsVesselRecordedByTree(treeId, vesselPersistentId, launchGateRecording))
                 return false;
 
             bool realVesselExists = launchGateRecording != null
@@ -540,19 +540,19 @@ namespace Parsek
         /// <summary>
         /// Checks whether the given vessel PID appears anywhere in the same tree's recordings.
         /// This is tree-local recorded-history membership, not a global ownership claim.
-        /// Uses the cached RecordedVesselPids set on RecordingTree for O(1) lookup.
+        /// Uses the cached RecordedVesselPids set on RecordingTree for O(1) lookup. A caller
+        /// asking for a recording of that tree passes it as <paramref name="ofRecording"/>, which
+        /// saves the scan for the tree.
         /// </summary>
-        internal static bool IsVesselRecordedByTree(string treeId, uint vesselPersistentId)
+        internal static bool IsVesselRecordedByTree(
+            string treeId, uint vesselPersistentId, Recording ofRecording = null)
         {
             if (string.IsNullOrEmpty(treeId) || vesselPersistentId == 0) return false;
 
-            var trees = RecordingStore.CommittedTrees;
-            for (int i = 0; i < trees.Count; i++)
-            {
-                if (trees[i].Id == treeId)
-                    return trees[i].RecordedVesselPids.Contains(vesselPersistentId);
-            }
-            return false;
+            RecordingTree tree = ofRecording != null && ofRecording.TreeId == treeId
+                ? RecordingStore.FindCommittedTreeOf(ofRecording)
+                : RecordingStore.FindCommittedTreeById(treeId);
+            return tree != null && tree.RecordedVesselPids.Contains(vesselPersistentId);
         }
 
         /// <summary>

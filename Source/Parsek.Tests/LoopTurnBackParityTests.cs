@@ -268,12 +268,12 @@ namespace Parsek.Tests
             LoopTurnBack live = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 1077650.0, 1077650.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.False(live.IsActive);
-            Assert.Equal(0.0, live.TurnBackOnlyFor("Kerbin"));
+            Assert.Equal(0.0, live.BodyFixedShiftFor("Kerbin"));
 
             LoopTurnBack loop = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 150.0 + LoopOffsetSeconds, 150.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.True(loop.IsActive);
-            Assert.Equal(LoopOffsetSeconds, loop.TurnBackOnlyFor("Kerbin"), 6);
+            Assert.Equal(LoopOffsetSeconds, loop.BodyFixedShiftFor("Kerbin"), 6);
         }
 
         // ---- Space Center ----
@@ -411,6 +411,16 @@ namespace Parsek.Tests
             Assert.Contains("loopTurnBack))", ksc);
             string kscPlayback = Src("Controllers", "ParsekKSC.Playback.cs");
             Assert.Equal(3, Count(kscPlayback, "&& ApplyKscLoopTurnBack(ref pose, rec,"));
+        }
+
+        [Fact]
+        public void EngineStampsTheTurnedConicBody_OnEveryStatePath()
+        {
+            string src = Src("Ghost", "GhostPlaybackEngine.LoopTurnBack.cs");
+            Assert.Contains("turnedConicScopeBody = Reaim.ReaimedPieceTrajectory.TurnedConicBodyOf(traj);", src);
+            Assert.Contains("StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);", src);
+            Assert.Contains("StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);", src);
+            Assert.Contains("loopTurnBackScopeLiveUT,\n                turnedConicScopeBody);", src.Replace("\r\n", "\n"));
         }
     }
 }

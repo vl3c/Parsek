@@ -121,6 +121,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The transfer member a switched-on later-piece set turns with (W1 step E2): the committed
+        /// recording at <paramref name="transferMemberIndex"/> when the plan's set is switched on,
+        /// else null. The landing turn leaves the unit's S4 transfer id unset, so the piece readers
+        /// need their own link to the window they turn by. Pure.
+        /// </summary>
+        internal static Recording ResolveLaterPieceTransfer(
+            IReadOnlyList<Recording> committed, int transferMemberIndex, ReaimMissionPlan? plan)
+        {
+            if (!plan.HasValue || plan.Value.LaterPieces == null || !plan.Value.LaterPieces.SwitchOn)
+                return null;
+            if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+                return null;
+            Recording transfer = committed[transferMemberIndex];
+            return transfer != null && !string.IsNullOrEmpty(transfer.RecordingId) ? transfer : null;
+        }
+
+        /// <summary>
         /// The set the unit keeps after its turn decisions: switched on (substituted at playback)
         /// when the use's switch is on, the set was accepted with at least one turned piece, and the
         /// use's turn is eligible; else as identified (off). While the switch is off, an accepted set
@@ -134,7 +151,20 @@ namespace Parsek
             if (set == null || set.Use == LaterPieceUse.None || !set.Accepted || set.TurnedIds.Length == 0)
                 return set;
             if (OrbitArrivalTurn.IsPieceSwitchOn(set.Use))
-                return turnEligible ? set.WithSwitch(true, new ulong[set.TurnedIds.Length]) : set;
+            {
+                if (!turnEligible)
+                    return set;
+                if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
+                {
+                    if (!SuppressLogging)
+                        ParsekLog.Info("Reaim",
+                            $"MissionLoopUnit: mission='{missionName}' later pieces not switched on: " +
+                            $"use={OrbitArrivalTurn.PieceUseToken(set.Use)} reason=rotation-period-unknown " +
+                            $"period={set.TargetRotationPeriodSeconds.ToString("R", CultureInfo.InvariantCulture)}");
+                    return set;
+                }
+                return set.WithSwitch(true, new ulong[set.TurnedIds.Length]);
+            }
             if (wouldTurnWithPieces && !SuppressLogging)
             {
                 string use = OrbitArrivalTurn.PieceUseToken(set.Use);

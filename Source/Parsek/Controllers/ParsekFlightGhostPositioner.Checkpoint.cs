@@ -74,15 +74,22 @@ namespace Parsek
         /// The planet turn (seconds of spin, the
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) a checkpoint
         /// section drawn from its orbit takes, so it sits where its correct body-fixed frames would:
-        /// in a loop a frame is drawn turned with the planet by the replay offset, less the
-        /// turn-back an orbit-only body takes (<see cref="LoopTurnBack.TurnBackOnlyFor"/>). 0 outside
-        /// a loop and on an orbit-only body; minus the replay offset on a surface-coupled body. Pure.
+        /// in a loop a frame is drawn turned with the planet by the replay offset, less the shift
+        /// it is drawn with (<see cref="LoopTurnBack.BodyFixedShiftFor"/>). 0 outside a loop and on
+        /// an orbit-only body; the phasing knob's shift less the replay offset on a surface-coupled
+        /// body, one value for a whole launch before, in and after its added laps. Also 0
+        /// on the body whose conics the trajectory already hands out turned with the arrival (a
+        /// turned later piece, <see cref="LoopTurnBack.TurnedConicBody"/>): that turn IS the planet's
+        /// over the held clock, so the loop turn on top would place the ghost at twice it. Pure.
         /// </summary>
         internal static double ResolveCheckpointOrbitTurnSeconds(LoopTurnBack turnBack, string bodyName)
         {
             if (!turnBack.IsActive)
                 return 0.0;
-            return turnBack.TurnBackOnlyFor(bodyName) - turnBack.ReplayOffsetSeconds;
+            if (turnBack.TurnedConicBody != null
+                && string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal))
+                return 0.0;
+            return turnBack.BodyFixedShiftFor(bodyName) - turnBack.ReplayOffsetSeconds;
         }
 
         /// <summary>
@@ -169,8 +176,8 @@ namespace Parsek
             {
                 // A direct hop's held coast is flown on round this orbit. The conic turn below takes
                 // no share of the lead: it is 0 on an orbit-only body, and on a surface-coupled one
-                // the replay offset grows through the hold to the value it keeps after it, so the
-                // turn never steps.
+                // the replay offset and the phasing knob's shift grow together through the hold, so
+                // the turn is one value for the whole launch.
                 rawOrbitPos = orbit.getPositionAtUT(turnBack.OrbitUT(playbackUT));
                 velocity = orbit.getOrbitalVelocityAtUT(turnBack.OrbitUT(playbackUT));
             }
@@ -186,7 +193,7 @@ namespace Parsek
                 velocity = Vector3d.zero;
 
             // A loop draws a body-fixed frame turned with the planet by the replay offset (less
-            // the turn-back of an orbit-only body); the conic takes the same turn so a looped
+            // the shift the frame is drawn with); the conic takes the same turn so a looped
             // coast keeps its place over the ground.
             double turnSeconds = ResolveCheckpointOrbitTurnSeconds(turnBack, orbitBody.bodyName);
             // A turned landing rider (todo REAIM-LANDING-DROPPED-STAGE-TURN) takes the rider turn

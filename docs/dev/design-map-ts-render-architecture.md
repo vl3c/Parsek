@@ -555,11 +555,22 @@ the others are sequenced by the span clock and the existing presence lifecycle.
 
 ### 11.3 Composition & playback
 
-- **Overlap (N simultaneous instances of one looping mission):** `PhaseChain` carries an `InstanceKey`,
-  but map/TS render exactly **one** ghost for the whole overlapping mission at the **selected cycle's**
-  span-clock head-UT (N-instance is flight-mesh-only; the model leaves the slot for flight adoption).
-  Caveat: an overlap member sitting at a seam gap holds prior intent, so the single rendered ghost can
-  appear frozen — the "overlap renders nothing (gap-hold)" symptom.
+- **Overlap (N simultaneous copies of one looping mission):** map and TS have one ghost ProtoVessel per
+  live copy (`GhostMapPresence.overlapInstanceVessels`, keyed by committed index and launch cycle), so N
+  icons match the N flight meshes. Each copy has its own clock: the driver samples it at its own cycle's
+  recorded instant (`TryResolveOverlapCopySampleUT`: live UT minus the copy's registered loop shift, or
+  the schedule that created it), and the sweep re-seeds its applied orbit when it flies into the next
+  recorded segment (`RefreshOverlapCopyOrbit`). The span clock
+  (`GhostPlaybackLogic.ResolveTrackingStationSampleUT`) has ONE head per recording: it drives the
+  recording's one map vessel and the one shared polyline, never a copy. A copy whose clock does not
+  resolve is drawn hidden, not at the head. The drawn-leg set is per recording, so it hides a copy's own
+  icon and line only while that copy is itself on a traced leg. Such a copy has a plain marker instead, in
+  both scenes: on the shared line while the line is drawn at the copy's instant, else at the copy's own
+  recorded place, the position its flight ghost has (`DecideOverlapCopyMarkerPlace`). A copy with no map
+  vessel (a climb has no orbit) is marked the same way, except where it is hidden on purpose
+  (`MayMarkOverlapCopyOffLine`). A copy is drawn on the recorded segments,
+  never on a re-aim window's (that window is the primary cycle's; self-overlapping units are not re-aimed,
+  and the boundary-overlap secondary is the next launch). `PhaseChain.InstanceKey` stays unused.
 - **v1 cross-member story (concrete):** a looped multi-member mission renders as **N independent
   `PhaseChain`s sequenced by the span clock**; the **only** cross-member geometric seam built in v1 is
   descent re-stitch (§9.1). Launch-rotation, switch-continuation, and SOI-straddle ride the existing
@@ -634,7 +645,7 @@ Demonstrates completeness; "where" names the owning phase/treatment/seam/lifecyc
 | Loop a single recording | covered | span clock |
 | Loop a whole multi-member mission | covered | N independent `PhaseChain`s on the span clock (§11.3) |
 | Looping mission while player flies live nearby | covered | disjoint tree indices |
-| Overlap (N instances) | partial | one ghost at the selected cycle head; gap-hold caveat (§11.3) |
+| Overlap (N copies) | covered | one map vessel per live copy, each at its own cycle's clock; one shared polyline at the recording's head; a copy off its orbit has a marker, on that line or at its own recorded place (§11.3) |
 | Loiter compression / arrival hold / loiter trim | covered | span-clock transforms |
 | Chain continuation across vessel switches | partial | `SwitchContinuation` seam — deferred to MissionComposite (§6.1, §17) |
 | Mixed faithful + re-aimed members | covered | provenance per-phase by the producer (§7) |
@@ -1813,9 +1824,11 @@ forward arcs, bridge samples and conic anchor seams, the probe references) seeds
 longitude (`ShiftLongitudeDegrees(LAN, drawnUT - liveUT)`), which is the same rigid turn about the
 spin axis, and the placement resolver's orbit-tail and slide placements (plain markers, icon
 fallback) take the same turn (`ResolveMapTailPlanetTurnSeconds`, 2026-12-10, options A and B).
-The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds`, the loop
-turn-back alone, 0 on a fall's own body), never the phasing knob, so the conics, the markers and
-the polyline fill agree (todo LOOP-MAP-POLYLINE-PHASING-KNOB for the knob). Stored segments,
+The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds`), which since
+2026-12-22 is the flight positioner's: the replay offset on an orbit-only body, else the phasing
+knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body takes), never both.
+So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
+knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.
 
 **The coast lead (a direct hop's extra laps, todo ROUTES-FINISH-1-0-6 C3).** During such a run the

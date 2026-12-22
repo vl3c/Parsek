@@ -129,6 +129,23 @@ namespace Parsek.Tests
             Assert.Equal(-7200.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
         }
 
+        [Theory]
+        [InlineData(1000.0)]
+        [InlineData(-1000.0)]
+        public void OrbitTurn_PastARetimedCoast_KeepsTheConicBesideTheStretchesNextToIt(double knobShift)
+        {
+            var bodies = new LoopTurnBackBodies(
+                new HashSet<string>(StringComparer.Ordinal) { "Kerbin" }, null, null);
+            var turnBack = new LoopTurnBack(7200.0, bodies) { KnobShiftSeconds = knobShift };
+
+            // A body-fixed frame rides the planet by the replay offset, less the shift it is drawn with.
+            Assert.Equal(turnBack.BodyFixedShiftFor("Kerbin") - 7200.0,
+                ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
+            Assert.Equal(knobShift - 7200.0,
+                ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
+            Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Mun"));
+        }
+
         [Fact]
         public void Gate_TheSingleFrameHoldIsGoneFromTheCheckpointPositioner()
         {

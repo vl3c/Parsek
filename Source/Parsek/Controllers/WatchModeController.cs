@@ -3929,6 +3929,7 @@ namespace Parsek
                 return;
             }
 
+            ReassertWatchModeControlLock();
             HandleRewatchTabRecenter();
             UpdateMapFocusRestore();
             TrackWatchMapViewCamera();
@@ -5084,7 +5085,10 @@ namespace Parsek
             // non-looping watch return false here and fall through to the unchanged path below.
             if (recordingIndex >= 0 && rec != null
                 && host.TryResolveUnitMemberPlaybackUTForWatch(
-                    recordingIndex, fallbackUT, rec.StartUT, rec.EndUT, out double spanLoopUT))
+                    recordingIndex, fallbackUT, rec.StartUT, rec.EndUT, out double spanLoopUT,
+                    // Of overlapping copies, the state's own: a launch is due on a physics tick
+                    // before the engine has moved the slot on to the new copy.
+                    currentState != null ? currentState.loopCycleIndex : -1))
             {
                 // Per frame from the watch camera and the far-watch follow: one line per
                 // recording every 5 s.

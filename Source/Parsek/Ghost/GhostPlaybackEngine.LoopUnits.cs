@@ -130,6 +130,20 @@ namespace Parsek
             int recordingIndex, double currentUT, double memberStartUT, double memberEndUT,
             out double loopUT, out bool betweenLaunches)
         {
+            return TryResolveUnitMemberPlaybackUT(
+                recordingIndex, currentUT, memberStartUT, memberEndUT, -1, out loopUT, out betweenLaunches);
+        }
+
+        /// <summary>
+        /// The same, on the clock of one copy (<paramref name="copyCycle"/>, a ghost state's
+        /// <c>loopCycleIndex</c>) while the member's copies overlap and that copy is in flight; the newest
+        /// copy's clock otherwise (a negative cycle, one not launched yet, one that has ended). The newest
+        /// launch moves with the clock, a ghost state only on the engine's next frame.
+        /// </summary>
+        internal bool TryResolveUnitMemberPlaybackUT(
+            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT,
+            long copyCycle, out double loopUT, out bool betweenLaunches)
+        {
             loopUT = currentUT;
             betweenLaunches = false;
             if (!currentLoopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit))
@@ -157,6 +171,16 @@ namespace Parsek
             {
                 double memberScheduleStartUT = unit.PhaseAnchorUT + (memberStartUT - unit.SpanStartUT);
                 double memberDuration = memberEndUT - memberStartUT;
+                if (memberDuration > 0 && copyCycle >= 0)
+                {
+                    double phase = currentUT - (memberScheduleStartUT + copyCycle
+                        * GhostPlaybackLogic.MemberOverlapCycleSeconds(unit, memberDuration, memberHasFall));
+                    if (phase >= 0 && phase <= memberDuration)
+                    {
+                        loopUT = memberStartUT + phase;
+                        return true;
+                    }
+                }
                 if (memberDuration > 0
                     && GhostPlaybackLogic.TryComputeNewestOverlapPlaybackUT(
                         currentUT,

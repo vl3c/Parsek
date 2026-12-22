@@ -567,25 +567,6 @@ namespace Parsek.Logistics
 
             double loopAnchorUT = initialStatus == RouteStatus.Active ? spanStartUT : -1.0;
 
-            // (M-MIS-9-R1) Creation-time tree-membership snapshot scoping the
-            // recovery-credit sum: every recording id in the source tree RIGHT
-            // NOW, including the post-undock fly-home-and-recover leg (gotcha
-            // G1). Post-creation branches mint new ids outside this set, so the
-            // per-cycle credit cannot inflate. The defensive null-tree path
-            // (production dialog/candidate sources always pass a committed
-            // tree) leaves the snapshot EMPTY so the run-cost resolver fails
-            // open to the whole current tree: a member-id fallback would
-            // exclude the recover leg if the tree id resolved later (G1).
-            var creationTreeRecordingIds = new HashSet<string>(StringComparer.Ordinal);
-            if (committedTree?.Recordings != null)
-            {
-                foreach (string treeRecId in committedTree.Recordings.Keys)
-                {
-                    if (!string.IsNullOrEmpty(treeRecId))
-                        creationTreeRecordingIds.Add(treeRecId);
-                }
-            }
-
             var route = new Route
             {
                 Id = routeId,
@@ -618,7 +599,6 @@ namespace Parsek.Logistics
                 // Backing-mission definition (design §0; Phase 5 capture).
                 BackingMissionTreeId = source.TreeId,
                 ExcludedIntervalKeys = excludedIntervalKeys,
-                CreationTreeRecordingIds = creationTreeRecordingIds,
                 RecordedDockUT = recordedDockUT,
                 // A2 review fold: the route-span pair (RecordedDockUT /
                 // DockMemberRecordingId) must reference the SAME leaf - the
@@ -652,7 +632,7 @@ namespace Parsek.Logistics
 
             LogBuiltRoute(routeId, originLabel, origin, source, spanStartUT, undockUT,
                 recordedDockUT, transitDuration, dispatchInterval, cadenceMultiplier,
-                recordingIds, excludedIntervalKeys, creationTreeRecordingIds, stops,
+                recordingIds, excludedIntervalKeys, stops,
                 isMultiStop, mode, ic);
             if (isStopStart)
             {
@@ -1281,7 +1261,6 @@ namespace Parsek.Logistics
             int cadenceMultiplier,
             List<string> recordingIds,
             HashSet<string> excludedIntervalKeys,
-            HashSet<string> creationTreeRecordingIds,
             List<RouteStop> stops,
             bool isMultiStop,
             Game.Modes mode,
@@ -1318,7 +1297,6 @@ namespace Parsek.Logistics
                 $"cadenceN={cadenceMultiplier.ToString(ic)} " +
                 $"members={recordingIds.Count.ToString(ic)} " +
                 $"excluded={excludedIntervalKeys.Count.ToString(ic)} " +
-                $"creationTreeRecordings={creationTreeRecordingIds.Count.ToString(ic)} " +
                 $"stops={stops.Count.ToString(ic)} " +
                 $"stop-resources={stopResources.ToString(ic)} " +
                 $"stop-inventory={stopInventory.ToString(ic)} " +

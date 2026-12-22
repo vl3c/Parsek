@@ -458,6 +458,7 @@ namespace Parsek.Logistics
             {
                 originRec = rootRec;
             }
+            ordered = ReadFromTheShipsSide(ordered, originRec, logMode);
 
             // A trim choice other than Default takes its own path; Default (or
             // no choice) runs exactly the untrimmed analysis.
@@ -678,6 +679,8 @@ namespace Parsek.Logistics
                     $"recording={recording.RecordingId ?? "<none>"}",
                     out List<WindowOnRecording> ordered, out RouteAnalysisResult unorderable))
                 return unorderable;
+
+            ordered = ReadFromTheShipsSide(ordered, recording, logMode);
 
             // Single-recording analysis: the recording IS the origin recording.
             // No tree: the M2 gain check engages only when the recording is its

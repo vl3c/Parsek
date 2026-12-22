@@ -155,13 +155,13 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 
 | Task | Todo | Content | State |
 |---|---|---|---|
-| T6.1 | `ROUTE-VISIT-ORIGIN-REDOCK-SPAN` | A route from a depot the transport docked to twice before leaving cannot be created; the fix owes a fixture and a lane. | open, low; sequence step R11 |
+| ~~T6.1~~ | ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~ | A route from a depot the transport docked to twice before leaving could not be created. | FIXED 2026-12-21 by the station-ghost fix (73af523d: the depot's own line is cut in every new Default route), pinned 2026-12-22 with recorded-shape ids; owed: a recorded flight that docks twice at its depot origin, and a lane on it; sequence step R11 |
 | ~~T6.2~~ | `ROUTE-VISIT-EARLY-DOCK-RENDER` | A dock skipped before the first stop, or on a one-stop route, may not draw like a middle stop. | FIXED 2026-12-21 with `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST` (one cause); sequence step R11; no lane yet |
 | T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | DONE, PR #3332 |
-| T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open; sequence step R11 |
-| T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open; sequence step R11 |
-| T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | RULED 2026-12-20 "Same station stop": map the flipped window to its station by part set and fold it like any re-dock there; to build; sequence step R11 |
-| T6.7 | `ROUTE-CREATION-TREE-IDS-UNREAD`, `LOOPED-DOCK-LIVE-STATION` leftovers, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE` | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
+| ~~T6.4~~ | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | FIXED 2026-12-22: the ghost remembers what the mask hid and shows it again, and the signature carries the mask when there is one; sequence step R11 |
+| ~~T6.5~~ | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | FIXED 2026-12-22 from the code (not reproduced): a rename's commit waits for the next Layout pass (`EditFieldClickAway.TakeCommitOnLayout`), in the Recordings and Missions windows too; sequence step R11 |
+| ~~T6.6~~ | A7's D6 | A re-dock flown from the station half became a second stop, at the transport ship itself. | RULED 2026-12-20 "Same station stop"; BUILT 2026-12-22: the flipped window is mapped to its station by the crossed part sets and folds like any re-dock there (`RD_RoleFlippedRedock_IsThatStationsStop`); owed: a recorded flight with such a re-dock and a dispatch lane on it; sequence step R11 |
+| T6.7 | ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~ (fixed 2026-12-22), `LOOPED-DOCK-LIVE-STATION` leftovers, ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~ (built 2026-12-22, step L2), ~~`WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`~~ (closed 2026-12-22) | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
 
 ## 7. F5 Proving lanes (section B; owner card C6: every item gets a lane)
 
@@ -228,6 +228,7 @@ Owner questions:
   transfer between two stations round one planet; moon systems keep the "no per-leg Lambert" ban.
 - ~~T6.6~~ RULED 2026-12-20 14:57Z (card "Same station stop"): a re-dock flown from the station
   half is the same station; the flipped window maps to it by part set and folds like any re-dock.
+  Built 2026-12-22.
 
 ## 10. Changes from rev 1 (Fable review 2026-12-19)
 

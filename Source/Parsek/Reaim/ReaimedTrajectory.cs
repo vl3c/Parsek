@@ -135,6 +135,36 @@ namespace Parsek.Reaim
         /// <summary>The recorded trajectory this window wraps (a Recording, or another window).</summary>
         internal IPlaybackTrajectory Inner => inner;
 
+        /// <summary>
+        /// True when <paramref name="traj"/> is a per-window re-aim surface: the transfer member's
+        /// window (this type) or a turned later piece of its vessel line
+        /// (<see cref="ReaimedPieceTrajectory"/>, todo REAIM-LATER-PIECE-TURN). The one test every
+        /// reader that asks "is this a re-aim window" uses, so a piece is never read as a plain
+        /// recording. Pure.
+        /// </summary>
+        internal static bool IsReaimWindow(IPlaybackTrajectory traj)
+            => traj is ReaimedTrajectory || traj is ReaimedPieceTrajectory;
+
+        /// <summary>
+        /// The recorded trajectory under any stack of re-aim windows (transfer windows and turned
+        /// later pieces), or <paramref name="traj"/> itself when it is none. Readers that need the
+        /// recording's own sections, chain or history (the loop turn-back, the nozzle glow history)
+        /// unwrap through this. Pure.
+        /// </summary>
+        internal static IPlaybackTrajectory UnwrapRecorded(IPlaybackTrajectory traj)
+        {
+            for (int guard = 0; traj != null && guard < 8; guard++)
+            {
+                IPlaybackTrajectory next = traj is ReaimedTrajectory window ? window.Inner
+                    : traj is ReaimedPieceTrajectory piece ? piece.Inner
+                    : null;
+                if (next == null)
+                    return traj;
+                traj = next;
+            }
+            return traj;
+        }
+
         /// <summary>The target body of a landing-turned window, whose recorded post-arrival
         /// sections the window names; null on every other window.</summary>
         internal string LandingTurnBody => landingTurnBody;

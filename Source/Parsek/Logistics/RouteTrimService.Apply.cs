@@ -460,7 +460,6 @@ namespace Parsek.Logistics
             to.PendingStopIndex = from.PendingStopIndex;
             to.BackingMissionTreeId = from.BackingMissionTreeId;
             to.ExcludedIntervalKeys = from.ExcludedIntervalKeys;
-            to.CreationTreeRecordingIds = from.CreationTreeRecordingIds;
             to.RecordedDockUT = from.RecordedDockUT;
             to.RecordedOriginUndockUT = from.RecordedOriginUndockUT;
             to.SpanStartFloorUT = from.SpanStartFloorUT;

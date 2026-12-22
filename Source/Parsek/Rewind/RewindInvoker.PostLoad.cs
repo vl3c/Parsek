@@ -103,6 +103,9 @@ namespace Parsek
                     // Live-only income (design 3.15 step 9): the bundle was captured before the
                     // invoke, so it brings back the income OnLoad's drop just removed.
                     LiveOnlyIncome.DropAfterReFlyBundleRestore(loadedClockUT, retireCutoffUT);
+                    // Only now is every committed mission back in the list, so a dock mark whose
+                    // recording is missing really names a docking this load undid.
+                    ParsekScenario.ClearDockMarksUndoneByReFlyStart(loadedScenarioNode);
                     if (loadedSaveRoutes != null)
                         Logistics.RouteLoadReconcile.InstallFloorAfterLoad(
                             loadedClockUT, loadedFloorUT, InvokeTag, "ConsumePostLoad");

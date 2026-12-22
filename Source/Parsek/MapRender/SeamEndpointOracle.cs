@@ -92,9 +92,9 @@ namespace Parsek.MapRender
         /// over the DESTINATION body's sphere. And on that departure seam the destination is the Sun,
         /// whose sphere is not a finite encounter target, so the sample returns no measurement and is
         /// bucketed <c>skip.no-usable-ratio</c> - it reports nothing at all rather than reading healthy.
-        /// The departure half of the 2026-06-15 defect is therefore NOT covered by this lens, and it is
-        /// not a raise class awaiting demonstration; it is one the lens cannot construct. Full
-        /// statement: the M-06 entry in todo-and-known-bugs.md.</para>
+        /// The departure half of the 2026-06-15 defect is therefore NOT covered by this lens, which
+        /// cannot construct it; <see cref="SeamCrossingTracker"/> measures it, report-only, when the
+        /// change is drawn. Full statement: the M-06 entry in todo-and-known-bugs.md.</para>
         /// </summary>
         internal const double DefaultRatioTolerance = 1.005;
 
@@ -319,6 +319,24 @@ namespace Parsek.MapRender
         }
 
         /// <summary>
+        /// PURE: which clock a drawn orbit's epoch is on. True when it is the recorded segment's epoch
+        /// moved by the ghost's loop shift (the icon drive's bake; also a shift of 0, where the two
+        /// clocks coincide). <paramref name="onRecordedClock"/>: it is still the recorded epoch. Both
+        /// false: neither. The full contract is on <c>MapRenderProbe.IsSynthEpochConventionBaked</c>.
+        /// </summary>
+        internal static bool IsEpochOnLiveClock(
+            double renderedEpoch, double segEpoch, double loopShift, out bool onRecordedClock)
+        {
+            const double EpochSlackSeconds = 0.5;
+            double shift = IsFinite(loopShift) ? loopShift : 0.0;
+            bool live = IsFinite(renderedEpoch)
+                && Math.Abs(renderedEpoch - (segEpoch + shift)) <= EpochSlackSeconds;
+            onRecordedClock = !live && IsFinite(renderedEpoch)
+                && Math.Abs(renderedEpoch - segEpoch) <= EpochSlackSeconds;
+            return live;
+        }
+
+        /// <summary>
         /// PURE: the distance (seconds) from <paramref name="deltaSeconds"/> to the nearest whole
         /// multiple of <paramref name="period"/>. The same arithmetic as
         /// <c>MissionPeriodicity.CircularPhaseError</c>, restated here so this primitive-only oracle
@@ -408,6 +426,32 @@ namespace Parsek.MapRender
             return evaluated > 0 ? PassSummaryRateKeyMeasured : PassSummaryRateKeySkipOnly;
         }
 
+        /// <summary>Rate-limit key for a pass whose every ghost was turned away before the lens (no
+        /// orbit, icon hidden, ...): it must not shadow the first pass the lens looked at one.</summary>
+        internal const string PassSummaryRateKeyNotOffered = "seam-endpoint-summary-not-offered";
+
+        /// <summary>The key above, split once more by whether any ghost reached the lens at all.</summary>
+        internal static string ResolvePassSummaryRateKey(int evaluated, int skipped, int notOffered)
+        {
+            return evaluated == 0 && notOffered > 0 && skipped <= notOffered
+                ? PassSummaryRateKeyNotOffered
+                : ResolvePassSummaryRateKey(evaluated);
+        }
+
+        // Ghosts the pass looked at whose orbit the lens was not asked about.
+        internal const string SkipVesselUnresolved = "vessel-unresolved";
+        internal const string SkipNoReferenceBody = "no-reference-body";
+        internal const string SkipNoOrbit = "no-orbit";
+        internal const string SkipIconHidden = "icon-hidden";
+        internal const string SkipIconLiftFrame = "icon-lift-frame";
+
+        /// <summary>Why a ghost with a reference body was not offered to the lens
+        /// (<c>MapRenderTrace.IconPositionCheck.None</c>).</summary>
+        internal static string ResolveNotOfferedReason(bool hasOrbit, bool iconSuppressed)
+        {
+            return !hasOrbit ? SkipNoOrbit : iconSuppressed ? SkipIconHidden : SkipIconLiftFrame;
+        }
+
         /// <summary>
         /// Render one pass summary. Field grammar mirrors the faithful-parity line exactly
         /// (<c>&lt;lens&gt; summary &lt;counter&gt;=&lt;n&gt; ... skip.&lt;reason&gt;=&lt;n&gt;</c>) so a
@@ -416,8 +460,8 @@ namespace Parsek.MapRender
         /// <para><paramref name="evaluated"/> counts destination-approach checks the lens ACTUALLY
         /// PERFORMED - a sample that reached the oracle and got a usable ratio back. Every other outcome
         /// lands in exactly one <c>skip.</c> bucket, so <c>evaluated + sum(skips)</c> is the number of
-        /// ghost-frames offered to the lens this pass. <paramref name="outsideSoi"/> is a strict subset
-        /// of <paramref name="evaluated"/>: the checks that read over tolerance.</para>
+        /// ghosts on the map this pass, those with no shown icon on an orbit included.
+        /// <paramref name="outsideSoi"/> is a strict subset of <paramref name="evaluated"/>: the checks that read over tolerance.</para>
         ///
         /// <para>Enumeration ORDER is the caller's (the parity sibling iterates its dictionary the same
         /// way); nothing downstream depends on the reasons being sorted.</para>

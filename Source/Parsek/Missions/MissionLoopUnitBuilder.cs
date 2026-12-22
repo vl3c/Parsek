@@ -736,6 +736,7 @@ namespace Parsek
             reaimPlan = StampLaterPieceDigests(committed, reaimPlan, reaimSchedule);
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
                 BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
+            Recording laterPieceTransfer = ResolveLaterPieceTransfer(committed, transferMemberIndex, reaimPlan);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
                 effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
@@ -765,7 +766,10 @@ namespace Parsek
                 // clamps read each window's applied capture shift (W1 landings PR A3).
                 descentCaptureShiftSource: BuildDescentCaptureShiftSource(
                     mission.Name, committed, transferMemberIndex, descentMemberIndices,
-                    descentCaptureShift, reaimPlan, reaimSchedule, reaimMemberKeys));
+                    descentCaptureShift, reaimPlan, reaimSchedule, reaimMemberKeys),
+                // The transfer member every switched-on later piece turns with (W1 step E2).
+                laterPieceTransferRecordingId: laterPieceTransfer?.RecordingId,
+                laterPieceTransferSegments: laterPieceTransfer?.OrbitSegments);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -2913,6 +2917,7 @@ namespace Parsek
                     if (m.SpanStartFloorUT > 0.0)
                         sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
                     AppendRouteStayCuts(sb, m);
+                    AppendHiddenPartDigest(sb, m, ic);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold
                     // them in (a start/end-trim change must rebuild).
@@ -3022,6 +3027,36 @@ namespace Parsek
             }
             sb.Append(rollingHash.ToString(ic));
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Appends a route-owned mission's hidden part map (recording id: its part pids), sorted, so
+        /// a changed middle-stop mask rebuilds the unit that carries it. Nothing is appended for a
+        /// mission that hides no part, which keeps its signature byte-identical.
+        /// </summary>
+        private static void AppendHiddenPartDigest(System.Text.StringBuilder sb, Mission mission, CultureInfo ic)
+        {
+            Dictionary<string, HashSet<uint>> map = mission.RouteHiddenPartPidsByRecordingId;
+            if (map == null)
+                return;
+            var ids = new List<string>();
+            foreach (var kv in map)
+                if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null && kv.Value.Count > 0)
+                    ids.Add(kv.Key);
+            if (ids.Count == 0)
+                return;
+            ids.Sort(StringComparer.Ordinal);
+            sb.Append("HP:");
+            for (int i = 0; i < ids.Count; i++)
+            {
+                var pids = new List<uint>(map[ids[i]]);
+                pids.Sort();
+                sb.Append(ids[i]).Append('=');
+                for (int p = 0; p < pids.Count; p++)
+                    sb.Append(pids[p].ToString(ic)).Append(',');
+                sb.Append('~');
+            }
+            sb.Append('|');
         }
 
         /// <summary>

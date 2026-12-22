@@ -191,7 +191,7 @@ namespace Parsek
                         {
                             LogCheckpointPointPlayback(traj, sectionIdx, section, playbackUT, worldPos);
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, section.frames[0].bodyName,
-                                worldPos);
+                                worldPos, state != null ? state.bodyFixedShiftSeconds : 0.0);
                             return true;
                         }
                     }
@@ -215,7 +215,7 @@ namespace Parsek
                             return false;
                         if (bodyFixedFrames.Count > 0)
                             worldPos = TurnLoopWorldPositionBack(state, playbackUT, bodyFixedFrames[0].bodyName,
-                                worldPos);
+                                worldPos, state != null ? state.bodyFixedShiftSeconds : 0.0);
                         return true;
                     }
                 }
@@ -237,6 +237,10 @@ namespace Parsek
             {
                 return true;
             }
+            // No assembled segment covers the UT: a landing-turned re-aim window presents no points
+            // or sections of its own, so read the recorded section the draw places it on.
+            if (TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos))
+                return true;
             int flatCachedIndex = cachedIndex;
             if (TryResolveInterpolatedWorldPosition(
                     traj.Points, traj.OrbitSegments, ref cachedIndex,
@@ -249,7 +253,7 @@ namespace Parsek
                     TrajectoryMath.InterpolatePoints(traj.Points, ref flatCachedIndex, playbackUT,
                         out TrajectoryPoint flatBefore, out _, out _);
                     worldPos = TurnLoopWorldPositionBack(state, playbackUT, flatBefore.bodyName,
-                        worldPos);
+                        worldPos, state.bodyFixedShiftSeconds);
                 }
                 return true;
             }
@@ -276,35 +280,66 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Where <see cref="TryPositionLandingTurnSection"/> draws a landing-turned re-aim window
+        /// between its conics, read without placing anything (todo
+        /// FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS): the recorded Absolute section the window names,
+        /// through the same section frames, under the loop turn-back every other point read here
+        /// takes. False for every other trajectory and UT, as in the draw. The far watch's follow
+        /// reads it: without it the drone never moved over those sections and, on a direct far
+        /// start, watch mode was never entered.
+        /// </summary>
+        internal bool TryResolveLandingTurnSectionWorldPosition(
+            IPlaybackTrajectory traj, double playbackUT, GhostPlaybackState state, out Vector3d worldPos)
+        {
+            worldPos = Vector3d.zero;
+            var reaimed = traj as Parsek.Reaim.ReaimedTrajectory;
+            if (reaimed == null || !reaimed.TryFindLandingTurnSection(playbackUT, out int sectionIdx))
+                return false;
+            List<TrackSection> sections = reaimed.Inner.TrackSections;
+            if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _))
+                return false;
+            int sectionCachedIndex = 0;
+            if (!TryResolvePointWorldPosition(
+                    frames,
+                    ref sectionCachedIndex,
+                    playbackUT,
+                    out worldPos,
+                    coastScope: CoastArcScope.ForSection(sections[sectionIdx])))
+                return false;
+            worldPos = TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos,
+                state != null ? state.bodyFixedShiftSeconds : 0.0);
+            return true;
+        }
+
+        /// <summary>
         /// The world position of a body-fixed sample on an orbit-only body of a looping ghost,
         /// turned back about the body's spin axis by the replay offset, as the positioner draws
-        /// it (the loop turn-back). Identity for a null state, a state the engine did not stamp
-        /// as looping, and every other body (this resolver never applied the phasing knob).
+        /// it (the loop turn-back); on any other body by <paramref name="knobShiftSeconds"/>, the
+        /// phasing knob's shift the sample is drawn with. Identity for a null state and a state the engine did not stamp as looping.
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
-            string bodyName, Vector3d worldPos)
+            string bodyName, Vector3d worldPos, double knobShiftSeconds)
         {
             if (state == null || state.loopTurnBackBodies == null)
                 return worldPos;
             double offset = state.loopTurnBackLiveUT - playbackUT;
             double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
-                bodyName, 0.0, offset, state.loopTurnBackBodies);
+                bodyName, knobShiftSeconds, offset, state.loopTurnBackBodies);
             return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
         }
 
         /// <summary>
         /// The world position of a Relative section's body-fixed sample turned back as the
         /// positioner draws it: by the replay offset when the section's anchor
-        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>
-        /// (LoopTurnBack.AnchoredTurnBackFor), identity otherwise.
+        /// <paramref name="anchorRecordingId"/> is drawn turned on <paramref name="bodyName"/>,
+        /// else by the phasing knob's shift (LoopTurnBack.AnchoredBodyFixedShiftFor).
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(LoopTurnBack turnBack, string bodyName,
             Vector3d worldPos, string anchorRecordingId)
         {
-            if (!turnBack.IsActive)
-                return worldPos;
             return TurnWorldPositionAboutBody(
-                bodyName, turnBack.AnchoredTurnBackFor(anchorRecordingId, bodyName), worldPos);
+                bodyName, turnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName), worldPos);
         }
 
         /// <summary>The loop turn-back a world-position read of <paramref name="state"/> at
@@ -322,8 +357,10 @@ namespace Parsek
                 || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+            turnBack.KnobShiftSeconds = state.bodyFixedShiftSeconds;
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
+            turnBack.TurnedConicBody = state.turnedConicBody;
             return turnBack;
         }
 

@@ -483,6 +483,63 @@ namespace Parsek.Tests
             Assert.Equal(0.0, At(After).CoastLeadSeconds);
         }
 
+        /// <summary>A member launched from the pad, so its launch body is coupled to the ground for
+        /// the whole replayed set and body-fixed points there take the added laps' shift.</summary>
+        private static MockTrajectory PadLaunched()
+        {
+            MockTrajectory t = Tug("pad", section: null, flatSegment: false);
+            t.TrackSections.Add(new TrackSection
+            {
+                startUT = D.UndockUT, endUT = D.DockUT, referenceFrame = ReferenceFrame.Absolute,
+                environment = SegmentEnvironment.Atmospheric,
+                frames = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = D.UndockUT, bodyName = "Kerbin" },
+                    new TrajectoryPoint { ut = D.DockUT, bodyName = "Kerbin" },
+                },
+                checkpoints = new List<OrbitSegment>(),
+            });
+            return t;
+        }
+
+        [Theory]
+        [InlineData(Before, 0.0, 0.0)]
+        [InlineData(Held, 964.5, 964.5)]
+        [InlineData(HeldLate, 1864.5, 1864.5)]
+        [InlineData(After, 0.0, Lap)]
+        public void EveryPlacement_TakesTheLeadOnItsOrbit_AndTheLapsShiftOnItsPoints_OnceEach(
+            double liveUT, double wantLead, double wantShift)
+        {
+            GhostPlaybackLogic.LoopUnitSet units = Set(Unit());
+            var trajectories = new List<IPlaybackTrajectory> { PadLaunched(), Tug() };
+            double loopUT = LoopUT(liveUT);
+            LoopTurnBack sample = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                1, liveUT, loopUT, trajectories, units, new LoopTurnBackBodiesCache());
+
+            // The flight ghost's stamps, and the placement and the position query made from them.
+            var state = new GhostPlaybackState();
+            GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(
+                new LoopTurnBackBodiesCache(), 1, trajectories, units), liveUT);
+            state.coastLeadSeconds = GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                1, liveUT, loopUT, units, trajectories[1]);
+            state.bodyFixedShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                1, liveUT, loopUT, units);
+            LoopTurnBack placed = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, loopUT);
+            LoopTurnBack read = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(
+                state, loopUT, state.coastLeadSeconds);
+
+            foreach (LoopTurnBack turnBack in new[] { sample, placed, read })
+            {
+                Assert.True(turnBack.IsActive);
+                Assert.Equal(wantLead, turnBack.OrbitUT(loopUT) - loopUT, 1);
+                Assert.Equal(wantShift, turnBack.BodyFixedShiftFor("Kerbin"), 1);
+                // A coast section's conic turns by the launch's own share of the planet's spin, one
+                // value before, in and after the hold.
+                Assert.Equal(D.UndockUT - launch, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                    turnBack, "Kerbin"), 3);
+            }
+        }
+
         [Fact]
         public void TheSpaceCentersOrbitPose_IsReadAtTheLead_AndIsTheOldPoseWithoutOne()
         {
