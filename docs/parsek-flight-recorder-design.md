@@ -1976,6 +1976,8 @@ For surface spawns, KSP's procedural terrain can shift by a few meters between s
 
 The blocked-spawn resolution of Section 13.5 applies here too. A blocked surface spawn recovers a same-name blocker or walks back to a clear earlier surface point, and the raycast correction runs at the spawn position actually used. If the spawn is held (single-point recording, failed spawn), a retry within the 5-second hold uses the terrain height at that moment.
 
+**The ghost's last 30 seconds** follow a change of the terrain too: the tail lift moves them by the bare terrain now minus the stored height, when that is 2 m or more (`ParsekFlightGhostPositioner.ResolveTailLiftPlan`). The stored height is the surface the ship stood on, built things included, about 3 m over the bare terrain on the Space Center's grounds. So a lift that LOWERS the ghost is settled in the ramp by a down ray onto the scenery at the recording's end: something built there, nearer to the stored height than the bare terrain, is what the ship stood on, and the ghost moves only by what it moved (`TerrainCorrector.LiftOverBuiltGround`, log `TailLift ground read: ... built=True`; todo END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS). With no scenery loaded there the ray is asked again on the next draw.
+
 ### 13.7 Trajectory Walkback
 
 The standard spawn collision system assumes the player can move to clear the overlap. This fails when the blocking vessel is immovable infrastructure (surface base, ground-anchored station).

@@ -2123,7 +2123,7 @@ namespace Parsek
         /// (<see cref="SceneryLayerMask"/>); NaN when nothing is hit or the start is not finite.
         /// </summary>
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static double CastDownOntoScenery(CelestialBody body,
+        internal static double CastDownOntoScenery(CelestialBody body,
             double lat, double lon, double startAlt, double length, out string colliderInfo)
         {
             colliderInfo = null;
