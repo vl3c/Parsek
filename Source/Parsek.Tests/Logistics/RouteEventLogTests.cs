@@ -246,7 +246,7 @@ namespace Parsek.Tests.Logistics
             RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 1000.0));
             int version = RouteEventLog.StateVersion;
 
-            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(1000.0, out List<RouteEvent> kept);
+            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(1000.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(0, retired);
             Assert.Single(kept);
@@ -260,11 +260,12 @@ namespace Parsek.Tests.Logistics
             RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 1000.0));
             RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 2000.0, cycle: "cycle-1"));
 
-            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(1500.0, out List<RouteEvent> kept);
+            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(1500.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(1, retired);
-            kept.Clear();
-            Assert.Single(RouteEventLog.Events);
+            RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 1100.0, cycle: "cycle-1"));
+            Assert.Single(kept);
+            Assert.Equal(2, RouteEventLog.Events.Count);
             Assert.False(RouteEventLog.HasEventsAfterUT(1500.0));
             Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains("[RouteEventLog]")
                 && l.Contains("RetireFutureRouteActionsAtRewind: removed 1 free-standing route action(s) after UT 1500"));
@@ -285,7 +286,7 @@ namespace Parsek.Tests.Logistics
             });
             RouteEventLog.Add(Ev(RouteEventType.RouteDispatched, 300.0, cycle: "cycle-1"));
 
-            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(100.0, out List<RouteEvent> kept);
+            int retired = RouteEventLog.RetireFutureRouteActionsAtRewind(100.0, out IReadOnlyList<RouteEvent> kept);
 
             Assert.Equal(1, retired);
             Assert.Equal(2, RouteEventLog.Events.Count);

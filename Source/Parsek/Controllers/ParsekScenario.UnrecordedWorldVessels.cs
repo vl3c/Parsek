@@ -63,7 +63,10 @@ namespace Parsek
             }
         }
 
-        /// <summary>A loaded vessel is about to be destroyed in flight.</summary>
+        /// <summary>
+        /// A vessel is about to be destroyed in flight, or a clock jump made outside flight has
+        /// just lost it (<c>TimeJumpManager.ApplyShipLoss</c>, with the clock at the loss).
+        /// </summary>
         internal static void NoteUnrecordedVesselDestroyed(Vessel v, string source)
         {
             if (v == null)

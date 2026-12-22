@@ -576,6 +576,13 @@ namespace Parsek
                         return;
                     }
 
+                    // Refused for good (an EVA with no kerbal left): settled, nothing to fall back to.
+                    if (rec.SpawnAbandoned)
+                    {
+                        rec.VesselSpawned = true;
+                        return;
+                    }
+
                     // SpawnAtPosition failed — fall through to RespawnVessel as last-resort.
                     // The earlier OverrideSnapshotPosition call on this path wrote the resolved
                     // spawn coordinates (endpoint, or the collision-walkback correction) into the
@@ -757,7 +764,7 @@ namespace Parsek
             {
                 if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
                     return SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index, site);
-                return ClampAltitudeForLanded(alt, body.TerrainAltitude(lat, lon), index, rec.VesselName);
+                return ClampAltitudeForLanded(alt, LiveGround.ReadAltitude(body, lat, lon), index, rec.VesselName);
             }
             if (rec.TerminalStateValue == TerminalState.Splashed)
                 return ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),
@@ -1293,7 +1300,7 @@ namespace Parsek
                     }
                     else
                     {
-                        double pqsTerrain = body.TerrainAltitude(walkLat, walkLon);
+                        double pqsTerrain = LiveGround.ReadAltitude(body, walkLat, walkLon);
                         ParsekLog.VerboseRateLimited("Spawner", $"walkback-pqs-fallback-{index}",
                             $"Walkback raycast missed for #{index} ({rec.VesselName}) — " +
                             $"falling back to PQS safety floor (pqsTerrain={pqsTerrain.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)})");
@@ -1362,9 +1369,9 @@ namespace Parsek
             // recording — rare, e.g. KSP version change or terrain-mod changes). Do NOT
             // clamp DOWN to PQS terrain — that would bury vessels recorded on mesh objects
             // (Island Airfield, launchpad, KSC buildings) since body.TerrainAltitude() is
-            // PQS-only and ignores placed colliders. KSP's Vessel.CheckGroundCollision will
-            // fire once the vessel loads and adjust using getLowestPoint() against real
-            // colliders (including buildings), handling any residual clipping properly.
+            // PQS-only and ignores placed colliders. Stock does not repair a wrong height here:
+            // a LANDED vessel of two or more parts whose saved PQSMin / PQSMax match the body's
+            // skips Vessel.CheckGroundCollision (stock Vessel.GoOffRails), so it would fall.
             if (rec.TerminalStateValue == TerminalState.Splashed)
             {
                 double seaFloor = TryReadSeaFloorAltitude(endpointBodyName, lat, lon);
@@ -1383,7 +1390,7 @@ namespace Parsek
                     }
                     else
                     {
-                        double pqsTerrain = body.TerrainAltitude(lat, lon);
+                        double pqsTerrain = LiveGround.ReadAltitude(body, lat, lon);
                         alt = ClampAltitudeForLanded(alt, pqsTerrain, index, rec.VesselName);
                     }
                 }
@@ -1684,9 +1691,8 @@ namespace Parsek
         /// <para>The only case where clamping is needed: the PQS terrain has shifted UP
         /// since recording (KSP update, terrain mod change). Then the recorded altitude may
         /// be below the current terrain, and we push up by <see cref="UndergroundSafetyFloorMeters"/>.
-        /// Otherwise we return the recorded altitude unchanged and let KSP's
-        /// <c>Vessel.CheckGroundCollision</c> handle any remaining part-geometry clipping
-        /// via <c>getLowestPoint()</c> against real colliders (including buildings).</para>
+        /// Otherwise we return the recorded altitude unchanged: stock does not repair a wrong
+        /// one for a landed ship (see the note in <see cref="ResolveSpawnPosition"/>).</para>
         /// </summary>
         internal static double ClampAltitudeForLanded(double alt, double pqsTerrainAlt,
             int index, string vesselName)
@@ -1895,7 +1901,7 @@ namespace Parsek
         {
             if (rec == null || body == null)
                 return candidateAlt;
-            double pqsTerrain = body.TerrainAltitude(lat, lon);
+            double pqsTerrain = LiveGround.ReadAltitude(body, lat, lon);
             double recordedRest = PlacedGroundPartClearanceSourceAltitude(rec, candidateAlt);
             double clearance = ResolvePlacedGroundPartClearance(recordedRest, rec.TerrainHeightAtEnd);
             string colliderInfo;

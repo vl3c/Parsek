@@ -655,7 +655,7 @@ namespace Parsek.Logistics
                 ? cutoffUT
                 : double.NaN;
             int retiredRouteRows = RouteEventLog.RetireFutureRouteActionsAtRewind(
-                cutoffUT, out List<RouteEvent> keptEvents);
+                cutoffUT, out IReadOnlyList<RouteEvent> keptEvents);
             ParsekLog.Info("Rewind",
                 "OnLoad: go-back route reconcile at cutoff=" + cutoffUT.ToString("R", IC) +
                 " retiredRouteRows=" + retiredRouteRows.ToString(IC) +
@@ -721,7 +721,7 @@ namespace Parsek.Logistics
             // route copy describes the later moment.
             double carriedFloor = RouteStore.ReadSavedRouteStateFloorUTFromScenarios(scenarios);
             double routeStateUT = ApplyRouteStateFloor(rewindSaveUT, carriedFloor);
-            List<RouteEvent> savedEvents = null;
+            IReadOnlyList<RouteEvent> savedEvents = null;
             if (saved != null)
             {
                 try
@@ -750,7 +750,7 @@ namespace Parsek.Logistics
         /// <see cref="RouteEventLog.ReadSavedEvents"/> over a parsed game's own
         /// <c>ParsekScenario</c> proto (the go-back rewind's parsed save); null without one.
         /// </summary>
-        internal static List<RouteEvent> ReadSavedEventsFromScenarios(IList<ProtoScenarioModule> scenarios)
+        internal static IReadOnlyList<RouteEvent> ReadSavedEventsFromScenarios(IList<ProtoScenarioModule> scenarios)
         {
             if (scenarios == null)
                 return null;
@@ -851,7 +851,7 @@ namespace Parsek.Logistics
                 windowRowsRetired = RouteEventLog.RetireUnheldWindowRows(
                     window.SaveUT, window.FloorUT, window.SavedEvents, out _);
             int retiredRouteRows = RouteEventLog.RetireFutureRouteActionsAtRewind(
-                cutoffUT, out List<RouteEvent> keptEvents);
+                cutoffUT, out IReadOnlyList<RouteEvent> keptEvents);
             int dormantBefore = RouteStore.DormantRoutes.Count;
             RouteRewindClassifier.ReconcileStoreAtRewind(
                 new List<Route>(RouteStore.CommittedRoutes),

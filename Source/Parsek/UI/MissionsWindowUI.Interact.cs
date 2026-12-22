@@ -412,7 +412,7 @@ namespace Parsek
             Mission backing, MissionThroughLineView view, List<MissionCompositionNode> compRoots,
             IReadOnlyList<Recording> committed)
         {
-            return MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            return MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, backing.ExcludedIntervalKeys,
                 null, out _, out _, backing.SpanStartFloorUT);
         }
@@ -542,8 +542,9 @@ namespace Parsek
             string missionName = mission != null ? mission.Name : "mission";
             string label = string.Format(ic, "next launch of \"{0}\"", missionName);
             double previewNow = Planetarium.GetUniversalTime();
-            double previewDelta = TimeJumpManager.ApplyJumpLead(relaunchUT, previewNow) - previewNow;
-            string message = string.Format(ic,
+            double previewTarget = TimeJumpManager.ApplyJumpLead(relaunchUT, previewNow);
+            double previewDelta = previewTarget - previewNow;
+            string message = TimeJumpManager.LossWarningBeforeJump(previewTarget, runsAtSpaceCenter: false) + string.Format(ic,
                 "Fast-forward to just before \"{0}\" next launch at {1}?\n\nTime will advance by {2}.",
                 missionName, KSPUtil.PrintDateCompact(relaunchUT, true),
                 ParsekTimeFormat.FormatSpanWords(previewDelta));
@@ -637,7 +638,7 @@ namespace Parsek
             // MissionLoopUnitBuilder actually spawns - so a watch target (and the "watching this
             // mission" check) never picks a vessel that the interval-level trim dropped from the
             // loop.
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, mission.ExcludedIntervalKeys,
                 null, out _, out _);
 

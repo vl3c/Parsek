@@ -8,14 +8,16 @@ namespace Parsek
 {
     /// <summary>
     /// The live shell of <see cref="PredictedCrashReconciler"/> (owner rulings P-STOCK /
-    /// P-LEAVE / Q1b): in FLIGHT, the one scene where stock's <c>Vessel.CheckKill</c> runs, once
+    /// P-LEAVE / Q1b): in FLIGHT, the one scene where all of stock's <c>Vessel.CheckKill</c> runs, once
     /// the scene has settled, it compares the committed recordings that end in a predicted crash,
     /// touchdown or final orbit with the live vessel list and moves each toward what stock did.
     /// <para>FLIGHT only (decompiled): <c>FlightGlobals.FixedUpdate</c> sets
-    /// <c>FlightGlobals.ready</c> only with an active vessel, and both <c>Vessel.CheckKill</c>
-    /// and this host gate on it, so in the Tracking Station and the Space Center stock deletes
-    /// nothing and a host there would never run a pass. A vessel stock deleted in flight is
-    /// reconciled on the next FLIGHT entry.</para>
+    /// <c>FlightGlobals.ready</c> only with an active vessel, and this host gates on it, so a
+    /// host in the Tracking Station or at the Space Center would never run a pass. Of
+    /// <c>Vessel.CheckKill</c> only the half for air over 1 kPa needs <c>ready</c>; by stock's
+    /// code the terrain half also deletes a ship in those two scenes (lane SOI-4's cell
+    /// <c>impact</c> is its live proof). A vessel stock deleted anywhere is reconciled on the
+    /// next FLIGHT entry.</para>
     /// <para>Cost: one pass at the settle, then a pass only when the committed list changed,
     /// the clock passed the earliest predicted crash still ahead, or a candidate needs a second
     /// look (awaiting confirmation, or still falling toward stock's deletion line). A pass walks

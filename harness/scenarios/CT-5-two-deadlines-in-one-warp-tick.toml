@@ -42,7 +42,8 @@ id = "CT-5-two-deadlines-in-one-warp-tick"
 #
 # STATUS: LIVE-PROVEN 2026-12-22. Red on b4815247f (one contract charged, the other `closed
 # silently`), green on 9276f368d (both charged). The penalties and the mark's UT were re-pinned
-# from those flights (reputation 3 and 9; the warp ends at 9399999.9).
+# from those flights (reputation 3 and 9; the warp ends a fraction of a
+# second under 9400000, at 9399999.9 and 9399999.87).
 # =====================================================================================
 tier = "operator"
 description = "Two contract deadlines inside one warp tick (todo WARP-LOSES-DEADLINE-PENALTY): on cs-career-mun3 two part tests with the same deadline length are accepted back to back at the Space Center, and one 100000x warp crosses both deadlines in one tick. Stock expires and charges both: the ledger walk the first expiry triggers leaves the second contract in stock's list instead of filing it silently without its penalty."
@@ -96,7 +97,7 @@ required = [
   # ---- both charged by stock itself ----
   "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=(?:5670|5669\\.9)[0-9]*, repPenalty=3, deadline expiry, filed untagged\\)",
   "MISSIONMARK label=ct5-accepted ut=(?:(?!MISSIONMARK label=ct5-crossed )[\\s\\S])*?Game state: ContractFailed '[^\\r\\n]*\\(fundsPenalty=20418(?:\\.[0-9]+)?, repPenalty=9, deadline expiry, filed untagged\\)",
-  "MISSIONMARK label=ct5-crossed ut=(?:9399999\\.9|940[0-9]{4}\\.)",
+  "MISSIONMARK label=ct5-crossed ut=(?:9399999|940[0-9]{4})\\.",
 ]
 forbidden = [
   # Neither contract is filed by Parsek: that is the lost penalty.

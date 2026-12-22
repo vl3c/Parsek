@@ -247,6 +247,10 @@ namespace Parsek
             RewindTarget target, Action onConfirm)
         {
             string message = BuildConfirmMessage(plan, targetUT, currentUT, target);
+            // A forward warp always jumps at the Space Center. After a rewind the world is another
+            // one, so nothing can be said about it here.
+            if (plan.Kind == WarpToTimeMath.WarpPlanKind.ForwardOnly)
+                message = TimeJumpManager.LossWarningBeforeJump(targetUT, runsAtSpaceCenter: true) + message;
 
             PopupDialog.SpawnPopupDialog(
                 new Vector2(0.5f, 0.5f),

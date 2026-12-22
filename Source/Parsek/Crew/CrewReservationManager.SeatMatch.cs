@@ -622,6 +622,8 @@ namespace Parsek
         /// Overload exposing how many seats were left empty because the
         /// stand-in was not placeable, so callers (KSC spawn log) can report
         /// "0 swapped" and "N seats cleared" as distinct outcomes.
+        /// In the snapshot of a kerbal on EVA (<see cref="VesselSnapshotOps.IsEvaVesselSnapshot"/>:
+        /// the vessel is the kerbal) the recorded kerbal keeps his seat instead, so none is cleared.
         /// </summary>
         internal static int SwapReservedCrewInSnapshot(
             ConfigNode snapshot, IReadOnlyDictionary<string, string> replacements,
@@ -632,6 +634,7 @@ namespace Parsek
             if (snapshot == null || replacements == null || replacements.Count == 0)
                 return 0;
 
+            bool isEvaVessel = VesselSnapshotOps.IsEvaVesselSnapshot(snapshot);
             int swapCount = 0;
             int partIndex = 0;
             var swappedNames = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -654,6 +657,15 @@ namespace Parsek
                             && (status == null
                                 || status.Value == ProtoCrewMember.RosterStatus.Assigned
                                 || status.Value == ProtoCrewMember.RosterStatus.Dead);
+                        if (blocked && isEvaVessel)
+                        {
+                            ParsekLog.Info("CrewReservation",
+                                $"Snapshot swap: stand-in '{replacementName}' for reserved " +
+                                $"'{crewNames[i]}' is {(status?.ToString() ?? "not in roster")} " +
+                                $"- '{crewNames[i]}' keeps his own seat in PART[{partIndex}] (EVA kerbal)");
+                            updated.Add(crewNames[i]);
+                            continue;
+                        }
                         if (blocked)
                         {
                             ParsekLog.Warn("CrewReservation",
