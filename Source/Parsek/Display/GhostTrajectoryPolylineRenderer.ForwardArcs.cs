@@ -814,7 +814,7 @@ namespace Parsek.Display
             {
                 (int index, Recording rec) member = members[mi];
                 if (member.rec == null || !member.rec.LoopPlayback) continue;
-                if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed))
+                if (GhostMapPresence.IsStandaloneOverlapRecording(member.rec, member.index, committed, loopUnits))
                     facts.Overlap = true;
             }
             return facts;

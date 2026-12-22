@@ -2939,16 +2939,15 @@ namespace Parsek
 
             if (recIdx >= 0)
             {
-                cachedTrajectories.Clear();
-                var committed = RecordingStore.CommittedRecordings;
-                for (int i = 0; i < committed.Count; i++)
-                    cachedTrajectories.Add(committed[i]);
-
+                // The queue the engine draws: without the members of a looped mission, which their
+                // unit schedules. Read off the committed list, never through this frame's
+                // cachedTrajectories, which hold the re-aimed members.
                 if (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule(
-                        cachedTrajectories,
+                        RecordingStore.CommittedRecordings,
                         recIdx,
                         baseIntervalSeconds,
-                        out var autoSchedule))
+                        out var autoSchedule,
+                        host.cachedLoopUnits?.OwnerByIndex))
                 {
                     scheduleStartUT = autoSchedule.LaunchStartUT;
                     intervalSeconds = autoSchedule.LaunchCadenceSeconds;

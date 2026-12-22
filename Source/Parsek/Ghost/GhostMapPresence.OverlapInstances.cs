@@ -509,7 +509,7 @@ namespace Parsek
             bool autoOverlap = false;
             if (recLoopPlayback && !double.IsNaN(autoDuration) && autoDuration > LoopTiming.MinLoopDurationSeconds)
             {
-                autoInterval = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed);
+                autoInterval = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed, loopUnits);
                 autoOverlap = GhostPlaybackLogic.IsOverlapLoop(autoInterval, autoDuration);
             }
 
