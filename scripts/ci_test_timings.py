@@ -403,8 +403,8 @@ def render_budget(result, allowlist_path):
         for name, seconds in result["offenders"]:
             note = ""
             if name in again:
-                note = ("   (on its own: did not run or did not pass)" if again[name] is None
-                        else "   (on its own: %.2f s)" % again[name])
+                note = ("   (second run: did not run or did not pass)" if again[name] is None
+                        else "   (second run: %.2f s)" % again[name])
             lines.append("  %9.2f s  %s%s" % (seconds, name, note))
         lines.append("  Make the test faster, or pin it: add `<display name><TAB><seconds>` to %s." % listed)
     else:

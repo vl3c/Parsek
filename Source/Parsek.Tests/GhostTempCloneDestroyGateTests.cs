@@ -30,11 +30,7 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string text)
-            => string.Join("\n", text.Split('\n').Select(l =>
-            {
-                int i = l.IndexOf("//", StringComparison.Ordinal);
-                return i >= 0 ? l.Substring(0, i) : l;
-            }));
+            => SourceScanText.StripCSharpComments(text);
 
         [Fact]
         public void EveryTempCloneIsDestroyedImmediately()

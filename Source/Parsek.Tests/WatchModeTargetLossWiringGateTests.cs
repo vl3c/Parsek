@@ -324,21 +324,12 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(ParsekSourceDir(), relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
-        // Strip line comments (XML doc comments included - they start with //) so the fix's
+        // Blank the comments so the fix's
         // own notes, which name the pre-fix shapes deliberately, do not satisfy or trip a scan.
         private static string StripComments(string source)
-        {
-            var sb = new StringBuilder(source.Length);
-            foreach (string line in source.Split('\n'))
-            {
-                int idx = line.IndexOf("//", StringComparison.Ordinal);
-                sb.Append(idx >= 0 ? line.Substring(0, idx) : line);
-                sb.Append('\n');
-            }
-            return sb.ToString();
-        }
+            => SourceScanText.StripCSharpComments(source);
     }
 }

@@ -268,6 +268,9 @@ namespace Parsek.Tests
             tip.CrewDeathRespawns = true;
             tip.CrewDeathRespawnSeconds = 42;
             tip.SpawnedVesselPersistentId = 777u;
+            tip.VesselSpawned = true;
+            tip.SpawnAttempts = 2;
+            tip.SpawnAbandoned = true;
 
             string carried = TreeCommitService.CarryTipOwnedStateOnFold(tip, head);
 
@@ -279,7 +282,12 @@ namespace Parsek.Tests
             Assert.True(head.CrewDeathRespawns);
             Assert.Equal(42, head.CrewDeathRespawnSeconds);
             Assert.Equal(777u, head.SpawnedVesselPersistentId);
+            Assert.True(head.VesselSpawned);
+            // Without the counters the survivor would try a spawn the player's tip had given up on.
+            Assert.Equal(2, head.SpawnAttempts);
+            Assert.True(head.SpawnAbandoned);
             Assert.Contains("MergeState", carried);
+            Assert.Contains("spawnCounters=2", carried);
             Assert.DoesNotContain("Loop", carried);
             Assert.DoesNotContain("Hidden", carried);
             Assert.Equal("", TreeCommitService.CarryTipOwnedStateOnFold(null, head));

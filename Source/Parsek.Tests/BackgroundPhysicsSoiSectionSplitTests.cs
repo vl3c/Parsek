@@ -382,7 +382,7 @@ namespace Parsek.Tests
             string path = Path.Combine(root, "Source", "Parsek", file);
             Assert.True(File.Exists(path), "Source file not found at " + path);
             var sb = new StringBuilder();
-            foreach (string line in File.ReadAllText(path).Split('\n'))
+            foreach (string line in SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)).Split('\n'))
             {
                 int idx = line.IndexOf("//", StringComparison.Ordinal);
                 sb.Append(idx >= 0 ? line.Substring(0, idx) : line).Append('\n');

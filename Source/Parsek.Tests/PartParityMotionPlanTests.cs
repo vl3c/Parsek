@@ -355,7 +355,7 @@ namespace Parsek.Tests
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(root, "Source", "Parsek", "TestCommands", "PartParityMotionDriver.cs");
             Assert.True(File.Exists(path), path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         [Fact]

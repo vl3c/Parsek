@@ -207,7 +207,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(File.Exists(scenarioPath),
                 $"ParsekScenario.cs not found at {scenarioPath}");
 
-            string source = ParsekScenarioSourceFiles.ReadText(scenarioPath);
+            string source = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(scenarioPath));
 
             // Save-side hookup: presence gate (no ordering constraint exists
             // on the save side).

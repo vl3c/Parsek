@@ -361,8 +361,8 @@ namespace Parsek.Tests
 
         private static string Source(string file)
         {
-            return File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", file));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", file)));
         }
 
         [Fact]

@@ -484,6 +484,7 @@ namespace Parsek.Tests
             var reasons = new List<string>(TestCommandDriveVessel.Reasons);
             int invalid = reasons.IndexOf("drivevessel-crash-arg-invalid");
             int conflict = reasons.IndexOf("drivevessel-crash-arg-conflict");
+            Assert.Contains("drivevessel-maxspeed-arg-unexpected", reasons);
             Assert.True(invalid > reasons.IndexOf("drivevessel-maxspeed-arg-unexpected"));
             Assert.Equal(invalid + 1, conflict);
             Assert.True(conflict < reasons.IndexOf("drivevessel-no-active-vessel"));

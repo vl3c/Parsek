@@ -380,7 +380,7 @@ namespace Parsek.Tests
             int scanned = 0;
             foreach (string dir in dirs)
             {
-                if (!Directory.Exists(dir)) continue;
+                Assert.True(Directory.Exists(dir), "fixture folder not found: " + dir);
                 foreach (string path in Directory.GetFiles(dir, "*", SearchOption.AllDirectories))
                 {
                     string ext = Path.GetExtension(path).ToLowerInvariant();

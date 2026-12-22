@@ -25,7 +25,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Patches", "FarWatchCareerFencePatches.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int cls = src.IndexOf("internal static class FarWatchRendezvousFencePatch", StringComparison.Ordinal);
             Assert.True(cls >= 0);
             int prefix = src.IndexOf("static bool Prefix(Vessel __0)", cls, StringComparison.Ordinal);

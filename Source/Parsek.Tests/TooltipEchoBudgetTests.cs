@@ -1106,7 +1106,7 @@ namespace Parsek.Tests
         internal static List<int> ExtractTooltipEchoBoxLineArgs(string src)
         {
             var result = new List<int>();
-            string code = StripLineComments(src);
+            string code = SourceScanText.StripCSharpComments(src);
             const string Needle = "new TooltipEchoBox(";
             int i = 0;
             while (true)

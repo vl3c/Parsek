@@ -301,8 +301,9 @@ namespace Parsek.Tests
             Assert.Equal(2, Regex.Matches(frame, @"DriveLaunchDustSurface\(").Count);
             // A surface at zero strength stops its emitter before any build.
             string one = Body(text, "private static void DriveLaunchDustSurface(");
-            Assert.True(one.IndexOf("if (fxScale <= 0f)", StringComparison.Ordinal)
-                < one.IndexOf("GhostVisualBuilder.TryBuildLaunchDust(", StringComparison.Ordinal));
+            int zeroStrength = one.IndexOf("if (fxScale <= 0f)", StringComparison.Ordinal);
+            Assert.True(zeroStrength >= 0
+                && zeroStrength < one.IndexOf("GhostVisualBuilder.TryBuildLaunchDust(", StringComparison.Ordinal));
             Assert.Contains("lazyBuildCount >= GhostPlayback.MaxLazyReentryBuildsPerFrame", one);
             // Each engine casts its own thrust axis for its own reach on stock's layers, classified
             // by stock's rule; a pad hit is counted and raises no dust.
@@ -326,8 +327,8 @@ namespace Parsek.Tests
             Assert.Empty(Regex.Matches(frame, @"ParsekLog\.").Cast<Match>());
             Assert.Single(Regex.Matches(one, @"ParsekLog\.").Cast<Match>());
             string log = Body(text, "private static void LogLaunchDustOnChange(");
-            Assert.True(log.IndexOf("if (signature == state.launchDustLogSignature) return;", StringComparison.Ordinal)
-                < log.IndexOf("ParsekLog.VerboseRateLimited(", StringComparison.Ordinal));
+            int unchanged = log.IndexOf("if (signature == state.launchDustLogSignature) return;", StringComparison.Ordinal);
+            Assert.True(unchanged >= 0 && unchanged < log.IndexOf("ParsekLog.VerboseRateLimited(", StringComparison.Ordinal));
             Assert.DoesNotContain("UpdateLaunchDust(", Read("Ghost", "GhostPlaybackEngine.ReentryFx.cs"));
         }
 
@@ -467,7 +468,8 @@ namespace Parsek.Tests
             // used now goes through the fallback, which tries the kept stock copy first.
             string fx = Read("Ghost", "GhostVisualBuilder.TransientFx.cs");
             string fallback = Body(fx, "internal static GameObject SpawnFallbackExplosionFx(");
-            Assert.True(fallback.IndexOf("StockExplosionPrefabCache.TrySpawn(", StringComparison.Ordinal)
+            int stockCopy = fallback.IndexOf("StockExplosionPrefabCache.TrySpawn(", StringComparison.Ordinal);
+            Assert.True(stockCopy >= 0 && stockCopy
                 < fallback.IndexOf("SpawnExplosionFx(worldPosition, vesselLength, power)", StringComparison.Ordinal));
             Assert.Contains("GhostVisualBuilder.SpawnFallbackExplosionFx(worldPos, power, vesselLength);",
                 Read("Ghost", "GhostPlaybackEngine.SpawnDestroy.cs"));
