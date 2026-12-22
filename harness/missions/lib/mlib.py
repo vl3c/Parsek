@@ -39029,6 +39029,8 @@ class MkpParams:
     depart_burn_timeout: float
     depart_coast_timeout: float
     depart_soi_lead: float
+    # mor's executor hand-off hold reads it; no lane of this flight arms it.
+    node_wait_phases: Tuple[str, ...] = ()
 
     @property
     def parent_park(self) -> Optional[B5Params]:
@@ -39170,6 +39172,9 @@ class MkpState:
     depart_coast_issues: int = 0
     depart_coast_stall_frames: int = 0
     depart_coast_warp_done: bool = False
+    node_hold_ut: Optional[float] = None
+    node_hold_issues: int = 0
+    node_hold_stall_frames: int = 0
     depart_home_ut: Optional[float] = None
     arrival_periapsis: float = float("nan")
     target_commanded: str = ""
