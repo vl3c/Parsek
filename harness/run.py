@@ -2396,6 +2396,28 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
         for note in intro_notes:
             logger.info("Stage", "trackingStationIntroDone patched %s" % note)
 
+    # `[fixture.rewindPointClock]`: a file of its own, the staged rewind point quicksave.
+    rp_clock = savepatch.declared_rewind_point_clock(fixture)
+    if rp_clock is not None:
+        rp_id, later_seconds = rp_clock
+        rp_path = os.path.join(target_save, "Parsek", "RewindPoints", rp_id + ".sfs")
+        if not _is_strictly_inside(rp_path, saves_dir) or not os.path.isfile(rp_path):
+            logger.error("Stage", "rewindPointClock: staged save %s has no plain %s.sfs; "
+                                  "aborting pre-boot (INVALID staging)"
+                         % (run_save_name, rp_id))
+            return False, run_save_name, "staging"
+        try:
+            with open(rp_path, "rb") as fh:
+                rp_text = fh.read().decode("utf-8")
+            rp_text, clock_note = savepatch.apply_rewind_point_clock(rp_text, later_seconds)
+            with open(rp_path, "wb") as fh:
+                fh.write(rp_text.encode("utf-8"))
+        except (savepatch.LiveStatePatchError, OSError, UnicodeDecodeError) as ex:
+            logger.error("Stage", "rewindPointClock: %s; aborting pre-boot (INVALID "
+                                  "staging) save=%s" % (ex, run_save_name))
+            return False, run_save_name, "staging"
+        logger.info("Stage", "rewindPointClock patched rp=%s %s" % (rp_id, clock_note))
+
     # (4) stage craft files.
     craft = fixture.get("craft", []) or []
     ships_dir = os.path.join(instance_dir, "Ships")

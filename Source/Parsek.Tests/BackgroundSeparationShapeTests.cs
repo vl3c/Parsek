@@ -114,6 +114,28 @@ namespace Parsek.Tests
             Assert.Equal(expected, BackgroundRecorder.IsCoalescedBackgroundSeparationCause(cause));
         }
 
+        // REC2-5: the parent's joint break at 150.2 is of part 9001, inside the window 150..150.5.
+        [Theory]
+        [InlineData(1, 0.05f, 0, 2, 9001u, 150.2, true)]    // a strut torn off
+        [InlineData(3, 0.05f, 0, 2, 9001u, 150.2, false)]   // big enough
+        [InlineData(1, 0.05f, 1, 2, 9001u, 150.2, false)]   // a kerbal aboard
+        [InlineData(1, 0.05f, 0, 1, 9001u, 150.2, false)]   // a decoupler fired
+        [InlineData(1, 0.05f, 0, 0, 9001u, 150.2, false)]   // fire state not recorded
+        [InlineData(1, 0.05f, 0, 2, 9002u, 150.2, false)]   // another piece's break
+        [InlineData(1, 0.05f, 0, 2, 9001u, 140.0, false)]   // an earlier break
+        public void IsSmallCrashFragment_DropsOnlyAProvenSmallFragment(
+            int parts, float mass, int crew, int fire, uint brokenPart, double breakUT, bool expected)
+        {
+            var broken = DecoupleFire.With(
+                FlightRecorder.BuildDecoupledPartEvent(brokenPart, "strut", breakUT),
+                fire == 1 ? DecoupleFireState.Fired
+                    : fire == 2 ? DecoupleFireState.NotFired : DecoupleFireState.Unrecorded);
+            var bp = new BranchPoint { Type = BranchPointType.Breakup, UT = 150.0, BreakupDuration = 0.5 };
+
+            Assert.Equal(expected, BackgroundRecorder.IsSmallCrashFragment(
+                parts, mass, crew, bp, new List<PartEvent> { broken }, new List<uint> { 9001u }));
+        }
+
         [Fact]
         public void Decouple_ParentContinues_OneBranchPoint_NoContinuation()
         {
@@ -607,6 +629,29 @@ namespace Parsek.Tests
             int continuation = body.IndexOf("BuildBackgroundSplitParentContinuation(", StringComparison.Ordinal);
             Assert.True(feed > 0 && undockFlush > feed && close > undockFlush && continuation > close,
                 $"feed={feed} undockFlush={undockFlush} close={close} continuation={continuation}");
+        }
+
+        /// <summary>REC2-5: the size filter sits in front of the recording it stops.</summary>
+        [Fact]
+        public void RegisterSeparationChildren_AsksTheSizeFilterBeforeItMakesARecording()
+        {
+            string body = MethodBody(
+                ReadSource(Path.Combine("Recording", "BackgroundRecorder.SeparationWindows.cs")),
+                "private int RegisterBackgroundSeparationChildren(");
+            Assert.Matches(
+                @"if \(!controlled && childVessel != null && SkipSmallCrashFragment\(bp, parentRec, childVessel\)\)\s*"
+                + @"continue;[\s\S]*ParsekFlight\.CreateBreakupChildRecording\(", body);
+        }
+
+        /// <summary>REC2-6: the live post-split parent's snapshot reaches the continuation.</summary>
+        [Fact]
+        public void ParentContinuation_IsBuiltWithTheLiveParentsSnapshot()
+        {
+            string body = MethodBody(
+                ReadSource(Path.Combine("Recording", "BackgroundRecorder.SplitDetection.cs")),
+                "private Recording BuildBackgroundSplitParentContinuation(");
+            Assert.Matches(
+                @"liveParentSnapshot:\s*parentVessel != null\s*\?\s*FlightRecorder\.TryBackupSnapshot\(parentVessel\)", body);
         }
     }
 }
