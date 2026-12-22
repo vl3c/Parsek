@@ -64,6 +64,12 @@ Not released yet.
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
+- **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
+  both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
+- **Your recording no longer ends when two other ships dock near you:** it goes on as the ship
+  or kerbal you fly. (TWO-OTHER-SHIPS-DOCK-ENDS-RECORDING)
+- **Grabbing a bigger ship with the claw is now recorded as a docking,** like any other grab.
+  (CLAW-GRAB-OF-HEAVIER-SHIP-NOT-RECORDED)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
   coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 
@@ -71,6 +77,8 @@ Not released yet.
   you dropped earlier and switch to next. (TREE-LEAF-SPAWN-RECOVERS-OWN-SHIP)
 - **A big ship's ghost no longer vanishes as a load or staging finishes,** and its undocks show as
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
+- **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
+- **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 
 ### Mission Rewatch
 
@@ -147,6 +155,10 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
+  and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
+- **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
+  for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
 
 ### Installing Parsek into a running career
 
@@ -217,6 +229,8 @@ Not released yet.
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.
+- **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
+  (LOGISTICS-LOCKS-CAMERA)
 
 ### Performance
 

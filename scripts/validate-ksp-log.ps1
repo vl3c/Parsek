@@ -74,6 +74,8 @@ $formattedAttempts
 
 $env:PARSEK_LIVE_VALIDATE_REQUIRED = "1"
 $env:PARSEK_LIVE_KSP_LOG_PATH = $resolvedLogPath
+# Discover this one class instead of the whole suite (TestShardFramework.cs).
+$env:PARSEK_TEST_ONLY_CLASS = "Parsek.Tests.LiveKspLogValidationTests"
 
 # Build the run-shape suppression list from the switches. Order does not matter
 # (the C# checker normalizes + dedupes); FMT/FMT/WRN are never suppressible.
@@ -112,6 +114,8 @@ try {
     if ($NoBuild) {
         $testArgs += "--no-build"
     }
+    # A filter that matches nothing exits 0, which would read as a validation PASS.
+    $testArgs += @("--", "RunConfiguration.TreatNoTestsAsError=true")
 
     # `dotnet test --no-build` exits 0 WITHOUT running anything when the test
     # assembly is missing, which would read as a validation PASS. Refuse instead.
@@ -131,6 +135,7 @@ finally {
     if ($suppressWasSet) { Remove-Item Env:\PARSEK_LIVE_SUPPRESS_RULES -ErrorAction SilentlyContinue }
     Remove-Item Env:\PARSEK_LIVE_VALIDATE_REQUIRED -ErrorAction SilentlyContinue
     Remove-Item Env:\PARSEK_LIVE_KSP_LOG_PATH -ErrorAction SilentlyContinue
+    Remove-Item Env:\PARSEK_TEST_ONLY_CLASS -ErrorAction SilentlyContinue
 }
 
 if ($exitCode -ne 0) {

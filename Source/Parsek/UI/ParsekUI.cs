@@ -2066,6 +2066,8 @@ namespace Parsek
             routeHistoryUI.ReleaseInputLock();
             missionProfileUI.ReleaseInputLock();
             routeTrimUI.ReleaseInputLock();
+            logisticsUI.ReleaseInputLock();
+            testRunnerUI.ReleaseInputLock();
             ResetCachedWindowStylesForSceneChange();
             // Map marker resources (icon atlas, fallback diamond, label style) are
             // owned by MapMarkerRenderer and reset per scene via ResetForSceneChange.
