@@ -226,6 +226,25 @@ namespace Parsek.Tests
             Assert.Contains("walkPt = walkPoints[validIdx];", chainWalk);
         }
 
+        [Fact]
+        public void Wiring_BothWalkbacks_TestEachSpotAtTheAltitudeTheySpawnAt()
+        {
+            string eor = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Controllers", "VesselSpawner.EndOfRecording.cs")));
+            string ghoster = StripLineComments(SourceTextCache.ReadAllText(ParsekSource("Ghost", "VesselGhoster.cs")));
+            string eorWalk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
+            string chainWalk = ExtractMethodBody(ghoster, "private uint TryWalkbackSpawn(");
+            foreach (string walk in new[] { eorWalk, chainWalk })
+            {
+                Assert.Contains("BuildWalkbackAltitudeRule(", walk);
+                Assert.Contains("spot.LogChosen(", walk);
+                Assert.Matches(new Regex(@"\(lat, lon, alt, candidateRotation\) =>\s*\(spot = spotAt\(lat, lon, alt, "), walk);
+            }
+            // Nothing moves the ship after its spot was tested.
+            Assert.Single(Regex.Matches(eorWalk, @"walkAlt = walkResult\.point\.altitude;"));
+            Assert.Equal(2, Regex.Matches(eorWalk, @"walkAlt = ").Count);
+            Assert.Contains("walkedBack: true);", chainWalk);
+        }
+
         // ---- Splashed spawns keep their recorded depth (owner ruling 2026-11-17), on every path ----
 
         [Fact]
@@ -273,8 +292,10 @@ namespace Parsek.Tests
             string walk = ExtractMethodBody(eor, "internal static bool TryWalkbackForEndOfRecordingSpawn(");
             string endpoint = ExtractMethodBody(eor, "internal static void ResolveSpawnPosition(");
             string refloor = ExtractMethodBody(eor, "internal static double ReFloorNudgedSurfaceSpawnAltitude(");
-            Assert.Contains("ResolveSplashedSpawnAltitude(walkAlt,\n                        body.TerrainAltitude(walkLat, walkLon, true)",
-                walk.Replace("\r", ""));
+            string rule = ExtractMethodBody(eor, "WalkbackSpot> BuildWalkbackAltitudeRule(");
+            Assert.Contains("double seaFloor = body.TerrainAltitude(lat, lon, true);", rule);
+            Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", rule);
+            Assert.Contains("BuildWalkbackAltitudeRule(", walk);
             Assert.DoesNotContain("walkAlt > 0", walk);
             Assert.Contains("TryReadSeaFloorAltitude(endpointBodyName, lat, lon)", endpoint);
             Assert.Contains("ResolveSplashedSpawnAltitude(alt, seaFloor,", endpoint);
@@ -329,6 +350,110 @@ namespace Parsek.Tests
             Assert.True(gate >= 0 && apply > gate,
                 "the chain tip's terrain correction must stay behind ShouldCorrectTerrain");
             Assert.Equal(1, Regex.Matches(ghoster, @"ApplyTerrainCorrection\(").Count - 1);
+        }
+
+        // ---- a chain tip that walked back keeps the height its spot was tested at ----
+
+        private static ConfigNode respawned;
+
+        // ApplyTerrainCorrection reads FlightGlobals, which cannot load headless: its floor over the
+        // recorded end is written by this stand-in, and everything around it is the real spawn.
+        public static void TerrainFloorPrefix(Recording rec, ConfigNode vesselSnapshot)
+        {
+            vesselSnapshot.SetValue("alt", (rec.TerrainHeightAtEnd + VesselSpawner.UndergroundSafetyFloorMeters)
+                .ToString("R", System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        public static IEnumerable<CodeInstruction> EmptyBody(IEnumerable<CodeInstruction> instructions)
+        {
+            yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ret);
+        }
+
+        public static bool RespawnVesselPrefix(ConfigNode vesselNode, ref uint __result)
+        {
+            respawned = vesselNode;
+            __result = 77u;
+            return false;
+        }
+
+        /// <summary>Runs the real chain-tip spawn of a landed rover up to stock's vessel load and
+        /// returns the altitude it would load at. The ground under the recorded end is
+        /// <paramref name="endGround"/> and the rover's root ended 0.6 m over it.</summary>
+        private static double SpawnChainTipRover(double endGround, double spawnLat, double spawnAlt, bool walkedBack)
+        {
+            const string owner = "parsek.tests.chaintipheight";
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("sit", "LANDED");
+            snapshot.AddNode("PART").AddValue("name", "roverBody");
+            var tip = new Recording
+            {
+                RecordingId = "tip-rover", VesselName = "Rover", VesselSnapshot = snapshot,
+                TerminalStateValue = TerminalState.Landed, TerrainHeightAtEnd = endGround,
+                TerminalPosition = new SurfacePosition
+                {
+                    body = "Mun", latitude = 1.0, longitude = 2.0, altitude = endGround + 0.6,
+                },
+            };
+            var harmony = new Harmony(owner);
+            harmony.Patch(AccessTools.Method(typeof(VesselGhoster), "ApplyTerrainCorrection"),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(TerrainFloorPrefix)),
+                transpiler: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(EmptyBody)));
+            harmony.Patch(AccessTools.Method(typeof(VesselSpawner), nameof(VesselSpawner.RespawnVessel)),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(RespawnVesselPrefix)));
+            harmony.Patch(AccessTools.Method(typeof(VesselSpawner), nameof(VesselSpawner.BuildValidatedRespawnSnapshot),
+                    new[] { typeof(ConfigNode), typeof(Recording), typeof(double), typeof(string), typeof(string).MakeByRefType() }),
+                prefix: new HarmonyMethod(typeof(TipSpawnPlacementTests), nameof(ValidatePrefix)));
+            respawned = null;
+            try
+            {
+                return WithGround(endGround, mun =>
+                {
+                    MethodInfo spawn = AccessTools.Method(typeof(VesselGhoster), "SpawnChainTipWithResolvedState");
+                    ParameterInfo[] wanted = spawn.GetParameters();
+                    var args = new object[wanted.Length];
+                    for (int i = 0; i < wanted.Length; i++)
+                        args[i] = wanted[i].Name == "tipRecording" ? tip
+                            : wanted[i].Name == "vesselSnapshot" ? snapshot
+                            : wanted[i].Name == "logContext" ? "test"
+                            : wanted[i].Name == "spawnUT" ? 1000.0
+                            : wanted[i].Name == "spawnLat" ? spawnLat
+                            : wanted[i].Name == "spawnLon" ? 2.0
+                            : wanted[i].Name == "spawnAlt" ? spawnAlt
+                            : wanted[i].Name == "spawnVelocity" ? Vector3d.zero
+                            : wanted[i].Name == "body" ? mun
+                            : wanted[i].Name == "walkedBack" ? walkedBack
+                            : (object)null;
+                    Assert.Equal(77u, spawn.Invoke(new VesselGhoster(), args));
+                    return double.Parse(respawned.GetValue("alt"), System.Globalization.CultureInfo.InvariantCulture);
+                });
+            }
+            finally
+            {
+                harmony.UnpatchAll(owner);
+            }
+        }
+
+        public static bool ValidatePrefix(ConfigNode sourceSnapshot, ref ConfigNode __result)
+        {
+            __result = sourceSnapshot;
+            return false;
+        }
+
+        // catches: the 2 m floor over the ground at the RECORDED end written at the spot the rover
+        // walked back to, which stands 10 m lower (dropped) or 10 m higher (buried).
+        [Theory]
+        [InlineData(100.0)]
+        [InlineData(80.0)]
+        public void ChainTipThatWalkedBack_SpawnsAtTheHeightItsSpotWasTestedAt(double endGround)
+        {
+            Assert.Equal(90.6, SpawnChainTipRover(endGround, 1.001, 90.6, walkedBack: true), 6);
+        }
+
+        // Mirror: a tip that did not move keeps its floor over the ground it ended on.
+        [Fact]
+        public void ChainTipAtItsRecordedEnd_IsStillFlooredOverTheGroundThere()
+        {
+            Assert.Equal(102.0, SpawnChainTipRover(100.0, 1.0, 100.6, walkedBack: false), 6);
         }
 
         // ---- S2: a sea spawn is seen as over water and written SPLASHED ----

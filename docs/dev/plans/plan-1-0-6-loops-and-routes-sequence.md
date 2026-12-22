@@ -35,7 +35,7 @@ Nothing on this page waits on the owner now.
 Ruled 2026-12-20 14:57Z (card "Same station stop"): T6.6, a re-dock flown from the station half
 (the player flies the station back onto the tanker) is the same station: the flipped dock window is
 mapped to its station by the part sets and treated like any re-dock there (folded into that
-visit by the repeated-docking rules), never a stop named after the tanker itself.
+visit by the repeated-docking rules), never a stop named after the tanker itself. Built 2026-12-22.
 
 Ruled 2026-12-20 14:57Z (card "Yes, at one planet only"): F3, when two stations round one planet
 are out of step, the route may fly a new transfer the solver computes (a Lambert solve) from the
@@ -48,7 +48,7 @@ Lambert" ruling still holds.
 | Work | Where | Next |
 |---|---|---|
 | Dropped stages turn with a looped landing ship (W1 riders) | MERGED, PR #3358 | the PARSEK-FAIL (anomaly) of lane W1E-eve3-landing-loop flown 2026-12-20 on an earlier head is still to be read and filed if it is real |
-| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` flown green `2026-12-22_0559`, fixture `station-direct-recorded` follows with its route lane |
+| Fixture T5.0f, two stations with a whole-lap phasing coast | MERGED, PR #3359 (fixture `station-phasing-recorded`) | the direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` flown green `2026-12-22_0559`, fixture `station-direct-recorded` committed, its route lane follows |
 | Close `SPLIT-RULE-MUTATIONS-UNCAUGHT` (docs only) | MERGED, PR #3361 | nothing |
 | A two-station route's ghost docks a few hundred metres off the destination port | todo `ROUTE-APPROACH-ANCHORED-TO-START-STATION` | its own thread; fix and lane |
 | A faithful looped Eve mission's map icons jump after a short time jump | todo `V8F-ICON-TELEPORT-AFTER-INERTIAL-JUMP` | its own thread; lane V8F red on main since #3298 |
@@ -73,8 +73,8 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R7 | T5.0d, T3.4 | instant docks step 4: one up-front schedule over every wait place; one design pass shared with track S step S6 | R6 |
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1) | R4, R7 |
 | R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, then rung 3a (a new transfer round one planet, F3 ruled yes) | R4 |
-| R10 | ~~T4.1d~~ (built 2026-12-21), T4.2 | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
-| R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), T6.1, ~~T6.2~~ (same fix), T6.4, T6.5, T6.6, T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
+| R10 | ~~T4.1d~~ (built 2026-12-21), ~~T4.2~~ (built 2026-12-22, lane RVR-26 owed a flight) | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
+| R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), ~~T6.1~~ (same fix, pinned 2026-12-22; fixture and lane owed), ~~T6.2~~ (same fix), ~~T6.4~~, ~~T6.5~~ (both fixed 2026-12-22), ~~T6.6~~ (built 2026-12-22, fixture and lane owed), T6.7 | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |
 | R13 | T7.1 to T7.3 | docs, PDFs, the owner's career play (A6) | the rest |
 
@@ -115,8 +115,8 @@ catch-up, R5.
 | Step | Work | What the player gets | Waits on |
 |---|---|---|---|
 | L1 | `WATCH-HOLD-FAMILY-LEFTOVERS`, `LOOP-WATCH-HOLD-HAS-NO-LIMIT`, `FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL` | a watched loop never pins a ship to the ground or holds forever | BUILT 2026-12-21 (branch `claude/project-thread-3n1blr`), lane FW-37 (2026-12-22) proves the end-orbit coast; and its 45 s limit (`2026-12-22_0512`), the third fix has unit tests only (the todo entries) |
-| L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | nothing |
-| L3 | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | nothing |
+| L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | BUILT 2026-12-22 (branch `claude/loop-map-knob-local`), unit tests only; a lane that loops a pad-launched station mission past added laps is owed. New entry `LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED` |
+| ~~L3~~ | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | CLOSED 2026-12-22 without a build: only an old save's `loopAnchorPid` reaches it |
 | L4 | `LOOPED-DOCK-LIVE-STATION` leftovers | a looped dock with an outside station meets it where it is | nothing |
 | L5 | T3.5, instant docks step 5 | looped missions that are not routes leave docked time out too | R7 |
 | L6 | `ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP` | asteroid captures and multi-SOI looped tails checked | nothing |

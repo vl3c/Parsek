@@ -108,7 +108,8 @@ namespace Parsek.Logistics
         /// window first when the Default origin is one, then every stop's window.</summary>
         public List<string> CargoWindowIds = new List<string>();
 
-        /// <summary>The Default analysis the rows came from.</summary>
+        /// <summary>The Default analysis of the flight; refused when only a part of it can be
+        /// a route (the rows then come from <see cref="RouteAnalysisEngine.DescribeRecordedRun"/>).</summary>
         public RouteAnalysisResult DefaultAnalysis;
 
         /// <summary>Why no rows were built (<see cref="RouteTrimRefusals"/> token); null on success.</summary>
@@ -190,7 +191,8 @@ namespace Parsek.Logistics
                 set.Refusal = RouteTrimRefusals.SourceMissing;
                 return set;
             }
-            if (defaultAnalysis == null || !defaultAnalysis.IsEligible)
+            RouteAnalysisResult run = RecordedRunOf(tree, defaultAnalysis);
+            if (run == null)
             {
                 set.Refusal = RouteTrimRefusals.NotEligible;
                 ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} refused " +
@@ -198,7 +200,7 @@ namespace Parsek.Logistics
                 return set;
             }
 
-            List<CargoWindow> windows = CollectCargoWindows(defaultAnalysis);
+            List<CargoWindow> windows = CollectCargoWindows(run);
             for (int i = 0; i < windows.Count; i++)
                 set.CargoWindowIds.Add(windows[i].Window.WindowId);
             Dictionary<string, string> stopIdOfWindow = StopIdOfWindow(windows);
@@ -208,9 +210,9 @@ namespace Parsek.Logistics
                 return set;
             }
 
-            bool midTree = defaultAnalysis.IsMidTreeDockedOrigin;
+            bool midTree = run.IsMidTreeDockedOrigin;
             if (!midTree)
-                set.Rows.Add(LaunchLegRow(tree, defaultAnalysis, windows[0], 1));
+                set.Rows.Add(LaunchLegRow(tree, run, windows[0], 1));
             // The last window gets no docked row: no leg leaves it, the Tail starts at its dock.
             for (int i = 0; i + 1 < windows.Count; i++)
             {
@@ -232,18 +234,29 @@ namespace Parsek.Logistics
             }
             ParsekLog.Info(Tag, $"Trim sections: tree={RouteIds.Short(tree.Id)} rows={set.Rows.Count.ToString(IC)} " +
                 $"cargoWindows={windows.Count.ToString(IC)} midTreeOrigin={midTree} startable={startable.ToString(IC)} " +
-                $"ticked={ticked.ToString(IC)} docked={docked.ToString(IC)} {RouteTrimChoice.Describe(currentTrim)}");
+                $"ticked={ticked.ToString(IC)} docked={docked.ToString(IC)} " +
+                RouteTrimChoice.Describe(currentTrim) + " whole=" + defaultAnalysis.Status);
             return set;
         }
 
-        /// <summary>The Default run's cargo window ids in dock order (the seam's
-        /// <c>stop:&lt;n&gt;</c> numbering); empty when the analysis is not eligible.</summary>
-        internal static List<string> CargoWindowIds(RouteAnalysisResult defaultAnalysis)
+        /// <summary>What the rows of <paramref name="tree"/> describe: its Default analysis, or,
+        /// when that is refused, the flight as recorded. Null when neither has a stop.</summary>
+        private static RouteAnalysisResult RecordedRunOf(RecordingTree tree, RouteAnalysisResult defaultAnalysis)
+        {
+            if (defaultAnalysis == null || defaultAnalysis.IsEligible)
+                return defaultAnalysis;
+            return RouteAnalysisEngine.DescribeRecordedRun(tree, defaultAnalysis);
+        }
+
+        /// <summary>The cargo window ids of <paramref name="tree"/>'s rows in dock order (the
+        /// seam's <c>stop:&lt;n&gt;</c> numbering); empty when the flight has no stop.</summary>
+        internal static List<string> CargoWindowIds(RecordingTree tree, RouteAnalysisResult defaultAnalysis)
         {
             var ids = new List<string>();
-            if (defaultAnalysis == null || !defaultAnalysis.IsEligible)
+            RouteAnalysisResult run = RecordedRunOf(tree, defaultAnalysis);
+            if (run == null)
                 return ids;
-            List<CargoWindow> windows = CollectCargoWindows(defaultAnalysis);
+            List<CargoWindow> windows = CollectCargoWindows(run);
             for (int i = 0; i < windows.Count; i++)
                 ids.Add(windows[i].Window.WindowId);
             return ids;
@@ -255,7 +268,7 @@ namespace Parsek.Logistics
         /// stop's id, endpoint and arrival), <see cref="LastWindow"/> the last (its undock is
         /// where the next leg leaves); both are the one window of a single dock.
         /// </summary>
-        private struct CargoWindow
+        internal struct CargoWindow
         {
             public RouteConnectionWindow Window;
             public RouteConnectionWindow LastWindow;
@@ -514,7 +527,7 @@ namespace Parsek.Logistics
                         RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
                             startChoice);
                         row.StartRefusal = ProbeRefusal(tree, probe, startChoice);
-                        if (row.StartRefusal == RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing
+                        if (AsksEarlierEnd(set, row.StartRefusal)
                             && TryProbeEarlierEnd(set, tree, startChoice.Start, out _, out _))
                             row.StartRefusal = null;
                         row.CanStartHere = row.StartRefusal == null;
@@ -557,7 +570,7 @@ namespace Parsek.Logistics
             RouteAnalysisResult probe = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet,
                 harvestChoice);
             string refusal = ProbeRefusal(tree, probe, harvestChoice);
-            if (refusal == RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing
+            if (AsksEarlierEnd(set, refusal)
                 && TryProbeEarlierEnd(set, tree, harvestChoice.Start, out RouteAnalysisResult earlier, out _))
             {
                 probe = earlier;
@@ -659,10 +672,20 @@ namespace Parsek.Logistics
             return Math.Min(departure, arrivalUT);
         }
 
+        // Whether a refused start probe (it ends at the flight's last stop) says nothing about an
+        // earlier end: the last stop only loads, or the whole flight is refused, where the
+        // reason can lie at any stop after that end.
+        private static bool AsksEarlierEnd(RouteTrimSectionSet set, string refusal)
+        {
+            return refusal == RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing
+                || (refusal != null && !set.DefaultAnalysis.IsEligible && !RouteAnalysisEngine.TrimRefusal.IsAboutStart(refusal));
+        }
+
         /// <summary>
         /// A start whose probe ends at the flight's last stop is refused
         /// <c>end-stop-delivers-nothing</c> when that stop only loads, though a route
-        /// from the same start ending at an earlier stop may build. Tries the ends from
+        /// from the same start ending at an earlier stop may build
+        /// (<see cref="AsksEarlierEnd"/>). Tries the ends from
         /// the latest stop before the last back to the first stop after the start, and
         /// returns the first that analyses eligible and builds (its probe and end). Only
         /// the rows read it (a Flight row's start hint, the Mining row's place): the
@@ -694,7 +717,7 @@ namespace Parsek.Logistics
                 endWindowId = ids[k];
                 ParsekLog.Verbose(Tag, $"Trim sections: tree={RouteIds.Short(tree?.Id)} start offered with an earlier end " +
                     $"start={start?.Kind.ToString() ?? "Default"} startWindow={start?.WindowId ?? "<none>"} " +
-                    $"end={endWindowId} (the open end refused reason={RouteAnalysisEngine.TrimRefusal.EndStopDeliversNothing}) " +
+                    $"end={endWindowId} (the open end refused) " +
                     $"tried={tried.ToString(IC)}");
                 return true;
             }
