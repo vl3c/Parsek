@@ -4,7 +4,7 @@ baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbr
 instanceDir = "automation/modded-planets"   # created by CLONE
 
 # modded-planets = modded-compat PLUS Outer Planets Mod (PINNED in pins.toml; its zip
-# bundles the terrain texture pack it reads), the install that shows whether Parsek works
+# bundles the terrain texture pack it reads) and the calendar mod Kronometer, the install that shows whether Parsek works
 # on a planet pack (todo PLANET-MOD-SUPPORT-PRIORITY, plan docs/dev/plans/planet-mod-support-priority.md
 # rank 1; owner approval 2026-12-21). Outer Planets Mod adds the planets Sarnus, Urlum,
 # Neidon and Plock with their moons through Kopernicus and moves Eeloo into orbit around
@@ -83,6 +83,12 @@ name = "OuterPlanetsMod"
 required = true
 pin = "outerplanetsmod"
 reason = "Owner approval 2026-12-21: Outer Planets Mod 2.2.12 with its bundled CTTP and Nereid folders, pinned in pins.toml; lane OPM-1."
+
+[[optionalMods]]
+name = "Kronometer"
+required = true
+pin = "kronometer"
+reason = "Todo PLANET-MOD-SUPPORT-PRIORITY, calendar mods: Kronometer 1.12.0.2 replaces the game's date formatter, pinned in pins.toml; lane OPM-1's ModdedCalendar cells."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

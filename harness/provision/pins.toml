@@ -243,6 +243,21 @@ downloadUrl = "https://github.com/Poodmund/Outer-Planets-Mod/releases/download/2
 sha256 = "092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e"
 gamedataFolders = ["OPM", "CTTP", "Nereid"]
 
+[kronometer]
+# Kronometer 1.12.0.2 (linuxgurugamer's build, the newest CKAN lists for 1.12), the calendar mod
+# planet packs use; installed by the modded-planets profile only so a lane can show that Parsek
+# counts time as the game does (todo PLANET-MOD-SUPPORT-PRIORITY, calendar mods). Downloaded and
+# hashed on the owner's PC 2026-12-22 (16097 bytes); the digest matches CKAN's recorded hash. It
+# needs Kopernicus, dev-sourced on the profile. Its shipped Settings.cfg names no day or year
+# length, so it replaces the game's formatter but keeps stock's lengths; the in-game cell starts it
+# again on other lengths (ModdedCalendarInGameTests).
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.0.2"
+downloadUrl = "https://github.com/linuxgurugamer/Kronometer/releases/download/1.12.0.2/Kronometer-1.12.0-1.12.0.2.zip"
+sha256 = "f9a18d3744cc52474029ad663a212ce038486e01ace66bb97842d49aaf8a96df"
+gamedataFolders = ["Kronometer"]
+
 # ---------------------------------------------------------------------------
 # The part mods of the modded-parts profile (owner request 2026-12-21, todo
 # PART-MOD-SUPPORT-PRIORITY). Every zip below was downloaded and hashed on the owner's PC on

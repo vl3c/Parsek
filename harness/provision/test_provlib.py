@@ -263,16 +263,16 @@ class ModdedPartsProfileTests(unittest.TestCase):
 
 class ModdedPlanetsProfileTests(unittest.TestCase):
     """modded-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lane OPM-1) is modded-compat plus
-    EXACTLY the pinned planet pack, appended after modded-compat's own optional mods, so a
-    red lane there can only be about the planet pack."""
+    EXACTLY the pinned planet pack and calendar mod, appended after modded-compat's own optional mods, so a
+    red lane there can only be about those two."""
 
-    ADDED = [("OuterPlanetsMod", "outerplanetsmod")]
+    ADDED = [("OuterPlanetsMod", "outerplanetsmod"), ("Kronometer", "kronometer")]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
             return tomllib.load(fh)
 
-    def test_modded_planets_adds_exactly_the_planet_pack_pin(self):
+    def test_modded_planets_adds_exactly_the_planet_pack_and_calendar_pins(self):
         mc = self._load("modded-compat.toml")
         pl = self._load("modded-planets.toml")
         n = len(mc["optionalMods"])
