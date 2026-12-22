@@ -130,7 +130,9 @@ namespace Parsek
         // rover without the part the construction took). The ghost that stands in for a held
         // vessel therefore draws the rewind save's own copy, captured here while the save is
         // preprocessed, for the claimed vessels only (vessel nodes are large), whichever world
-        // the load landed in. Replaced by every Rewind-to-Launch.
+        // the load landed in. Replaced by every Rewind-to-Launch, and dropped
+        // where the world is no longer that rewind's: at a Re-Fly's load (its holds despawn
+        // vessels of the rewind point's own world, whose snapshots are right) and at a Cold load.
         private static Dictionary<uint, ConfigNode> rewindSaveVessels;
 
         internal static int RewindSaveVesselCount => rewindSaveVessels != null ? rewindSaveVessels.Count : 0;
@@ -174,6 +176,16 @@ namespace Parsek
                     VesselLaunchIdentity.TryReadVesselGuid(node), launchGuid))
                 return null;
             return node;
+        }
+
+        /// <summary>Forgets the last Rewind-to-Launch's copies: the loaded world is not its world.</summary>
+        internal static void DropRewindSaveVessels(string reason)
+        {
+            if (RewindSaveVesselCount > 0)
+                ParsekLog.Info(Tag, "Rewind-save copies dropped: count="
+                    + RewindSaveVesselCount.ToString(CultureInfo.InvariantCulture)
+                    + " reason=" + (reason ?? "unspecified"));
+            rewindSaveVessels = null;
         }
 
         internal static void ResetRewindSaveVesselsForTesting()

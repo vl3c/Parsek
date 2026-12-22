@@ -126,6 +126,10 @@ namespace Parsek
                     "ConsumePostLoad: no captured bundle — skipping reconciliation");
             }
 
+            // The Re-Fly's holds despawn vessels of the rewind point's world: an earlier
+            // Rewind-to-Launch's copy of the same vessel shows another time's shape and orbit.
+            ClaimedVesselHoldGhost.DropRewindSaveVessels("refly-start");
+
             // The pre-rewind flight is gone with the scene: drop a copy-on-write restore
             // attempt it armed (CI-3), after the bundle restore so its purge sticks.
             DiscardRestoreAttemptOfAbandonedFlight(sessionId);
