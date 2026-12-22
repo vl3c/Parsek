@@ -700,7 +700,11 @@ with no behaviour change, because the Recording module may not call up into Reai
   300 s and at least 60 s apart, each at least 2 s from the coast's ends and from any engine, RCS,
   decouple, undock or dock part event (a tap under the 1 s thrust debounce never leaves the coast
   label; a decoupler's ejection force, a port's push and the mass a dock joins move the vessel off
-  the coast's conic the same way, todo PROFILE-STEP3-REVIEW-LEFTOVERS item 4). The coast's points
+  the coast's conic the same way, todo PROFILE-STEP3-REVIEW-LEFTOVERS item 4), and never inside a
+  firing span: an engine or RCS module fires from its start to its stop, and a steady firing writes
+  events only at its start, a throttle change and its stop, so an RCS burn that never leaves the
+  coast label (an RCS firing does not make a section `ExoPropulsive`) would otherwise put its
+  middle in the pair (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, the rules in 10.4). The coast's points
   are read as one de-duplicated list over the whole line, across piece and section boundaries, so a
   re-cut row cannot change the pair (row independence, 4.1). By 4.8.2 every coast that needs a
   measurement is at least 120 s long, so the 60 s are there unless events eat them. On a coast
@@ -1593,7 +1597,9 @@ section 10): every flight flown after it ships carries real figures.
 - `[Profile]` Verbose, one summary per build: `lines=N phases=N events=N burns=N dvEstimated=a/b
   inferred=N orbitUnknown=N unclassified=N reflown=N clippedByInclude=N` (batch counters), and since
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
-  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4).
+  `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
+  `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
+  firing span).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
@@ -1880,6 +1886,27 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   decoupled, undocked, docked), sorted once per line and cut to the coast's window by binary
   search. One measured slot serves both ends when only one
   pair was measured (a coast is thrust-free).
+- Firing spans (2026-12-21, todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN): the line's engine and RCS
+  events are also read once into firing spans (`MeasuredOrbit.BuildFiringSpans`, `Ctx.FiringSpans`)
+  and every point inside one is dropped, both ends included, however far from its events
+  (`TryMeasureCoast` / `SelectUsable` optional `firingSpans`). A module is keyed by kind, part and
+  module index; an engine fires from an `EngineIgnited` or `EngineThrottle` at a positive throttle
+  to an `EngineShutdown` or a zero throttle, an RCS module from an `RCSActivated` at a positive
+  power to an `RCSStopped` (or a zero `RCSThrottle`). An `RCSThrottle` never opens a span: the
+  current recorder writes it only inside an activated firing, and an older recorder's
+  `RCSActivated` at power 0 (the RCS action group going on) and 0.05-step powers say when a burst
+  began, never when it ended (fixture mun-landing-recorded's pod). A span with no closing event
+  ends at its module's last event: a part that leaves the vessel while firing (a stage dropped
+  before burnout) gets no stop event, and the module stays "on", so every later optimizer cut
+  writes its activation again (`RecordingOptimizer.BuildTransientStateSeeds`). An activation of a
+  module already left on is therefore a restatement: it neither opens a span nor moves the end of
+  one, and a cut never changes the spans (row independence, 4.1). In player terms: dropping a
+  stage that is still burning never costs a later coast its orbit. Split rule version 4 keeps its own frozen copy
+  (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
+  toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
+  stays open to the module's next throttle or stop event: points are dropped and a measurement may
+  be refused, never misread. A part that leaves while firing and docks back later can do the same. Not changed: a coast that holds a firing is still one coast, and a pair may
+  straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
   or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints

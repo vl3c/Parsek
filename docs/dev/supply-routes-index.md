@@ -32,7 +32,7 @@ project files, `routes-audit-2026-12-19/`, outside git).
   merged (#3323, #3349, #3351, #3353, #3356; lanes LSD-7, LSD-8, LSD-10 green 2026-12-20); the owner
   ruled the station timing a per-run fallback ladder on 2026-12-19 (as recorded when both stations
   line up, else free extra laps, then a solver near-copy, past about 2 Kerbin days timed to the
-  destination only); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Every
+  destination only); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
   remaining step is in 1.0.6 (owner, 2026-12-20); the order is
   `plans/plan-1-0-6-loops-and-routes-sequence.md`. Section B: B1 (LSD-5) green `2026-12-19_1702`; the other B lanes are not
   started.

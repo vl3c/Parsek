@@ -350,7 +350,7 @@ namespace Parsek.Tests
             string recorded = Src("Controllers", "ParsekFlightGhostPositioner.RecordedRelative.cs");
             Assert.Contains("BeginLoopTurnBack(state, ut, traj.RecordingId)", recorded);
             Assert.Equal(2, Count(recorded, "relativeLoopTurnBack = activeLoopTurnBack"));
-            Assert.Contains("activeRelativeAnchorRecordingId =\n                GhostPlaybackLogic.NormalizeTurnBackAnchorId(target.Section.anchorRecordingId);", recorded.Replace("\r\n", "\n"));
+            Assert.Contains("activeRelativeAnchorRecordingId =\n                GhostPlaybackLogic.TurnBackAnchorKey(target.Section);", recorded.Replace("\r\n", "\n"));
             string anchor = Src("Controllers", "ParsekFlightGhostPositioner.RelativeAnchor.cs");
             Assert.Contains("TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,", anchor);
             Assert.Contains("e.relativeLoopTurnBack", Src("Controllers", "ParsekFlightPlaybackHost.cs"));
