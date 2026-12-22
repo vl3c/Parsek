@@ -858,15 +858,15 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 24 | 0% | 0% | 0% | 1,087 | 0% | 0% | 0 |
+| RaceCore * | 30 | 0% | 0% | 0% | 1,212 | 0% | 0% | 0 |
 | RaceWorld | 49 | 0% | 0% | 0% | 949 | 0% | 0% |  |
-| Core * | 297 | 5% | 2% | 3% | 15,137 | 6% | 2% | 14 |
+| Core * | 304 | 5% | 2% | 3% | 15,468 | 6% | 2% | 14 |
 | LogIO | 293 | 9% | 6% | 3% | 10,756 | 14% | 9% |  |
 | Missions * | 1,337 | 9% | 4% | 5% | 122,088 | 19% | 4% | 173 |
 | Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
 | Timeline * | 121 | 9% | 0% | 9% | 9,286 | 26% | 0% | 5 |
 | GameActions | 2,726 | 19% | 9% | 10% | 193,931 | 30% | 16% |  |
-| Recording | 4,378 | 21% | 14% | 7% | 346,164 | 31% | 18% |  |
+| Recording | 4,380 | 21% | 14% | 7% | 346,265 | 31% | 18% |  |
 | SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
 | Logistics | 1,407 | 17% | 7% | 10% | 129,899 | 32% | 11% |  |
 | MapRender | 753 | 15% | 7% | 8% | 30,992 | 34% | 20% |  |
@@ -876,8 +876,8 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
 | UI | 2,396 | 35% | 23% | 12% | 134,363 | 56% | 42% |  |
-| Ghost | 4,111 | 33% | 24% | 9% | 318,035 | 56% | 45% |  |
-| Controllers | 4,962 | 41% | 28% | 13% | 370,174 | 63% | 48% |  |
+| Ghost | 4,117 | 33% | 25% | 9% | 317,500 | 56% | 45% |  |
+| Controllers | 4,965 | 41% | 28% | 13% | 370,347 | 63% | 48% |  |
 | Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,239 | 66% | 49% | 17% | 55,686 | 80% | 65% |  |
 At the pin: 314 leaks in 140 methods, 36 seam calls.
@@ -912,7 +912,7 @@ rules is headless however long its leak list.
   leaks.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
   its read codec over ConfigNode, the race format constants, the child
-  handler contract and the race gate's decision. It names no game type and has no leaks. Only the floor,
+  handler contract, the race gate's decision and the race freeze. It names no game type and has no leaks. Only the floor,
   the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).
 
