@@ -59,6 +59,7 @@ namespace Parsek
         private readonly GhostMarkerPopup ghostPopup =
             new GhostMarkerPopup(Tag, "Tracking Station ghost popup");
         private string currentGhostPopupKey;
+        internal const string GhostPopupDialogName = "ParsekTrackingStationGhostMenu";
         private MapObject atmosphericFocusTarget;
         private string atmosphericFocusRecordingId;
         private int atmosphericFocusCachedIndex = -1;
@@ -1738,7 +1739,7 @@ namespace Parsek
 
             ghostPopup.Show(
                 new MultiOptionDialog(
-                    "ParsekTrackingStationGhostMenu",
+                    GhostPopupDialogName,
                     BuildGhostPopupText(selection, currentUT),
                     "Ghost",
                     HighLogic.UISkin,
