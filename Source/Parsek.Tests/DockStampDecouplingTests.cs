@@ -110,9 +110,9 @@ namespace Parsek.Tests
         {
             // Both OnPartCouple paths must feed the stamp the partner-side flag, never the
             // either-side coupleInvolvesEva the route window keys on.
-            string src = ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(
+            string src = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(System.IO.Path.Combine(
                 System.AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek"));
+                "..", "..", "..", "..", "..", "Source", "Parsek")));
             Assert.DoesNotContain("RecordingVesselId, coupleInvolvesEva)", src);
             Assert.Contains("partnerPidFromEvent, host.recorder.RecordingVesselId, partnerIsEva);", src);
             Assert.Contains("partnerPidFromEventR, host.recorder.RecordingVesselId, partnerIsEvaR);", src);

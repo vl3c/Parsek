@@ -119,6 +119,68 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// Reads the start station again at a round trip's return dock
+        /// (<see cref="Mission.RouteReturnDockUT"/>, lock plan 5.4): the recorded dock with it
+        /// after the destination, found and read the way the destination's is
+        /// (<see cref="StationMeetingDiagnostic.TryFindFocusedStation"/>), against the live
+        /// station. <see cref="StationLockState.NotEvaluated"/> when the route does not come back;
+        /// <see cref="StationLockState.NoStation"/> or <see cref="StationLockState.NoMeetingPoint"/>
+        /// when the dock or its recorded data does not resolve;
+        /// <see cref="StationLockState.NotMatched"/> when the live station does not pass it;
+        /// <see cref="StationLockState.NoConstraint"/> when it does (the caller builds the
+        /// constraint, <see cref="StationLadder.TryAppendReturnConstraint"/>).
+        /// </summary>
+        internal static StationLockResult ReadReturn(
+            Mission mission, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows,
+            IReadOnlyList<Recording> committed, IStationGeometrySource source)
+        {
+            var result = new StationLockResult
+            {
+                State = StationLockState.NotEvaluated,
+                LeadSeconds = double.NaN,
+                ToleranceSeconds = double.NaN,
+                BiasSeconds = double.NaN,
+            };
+            if (source == null || tree == null || !HasOriginStation(mission)
+                || double.IsNaN(mission.RouteReturnDockUT) || double.IsInfinity(mission.RouteReturnDockUT))
+                return result;
+            var focus = new StationLockFocus
+            {
+                StationPid = mission.RouteOriginStationPid,
+                StationGuid = mission.RouteOriginStationGuid,
+                DockUT = mission.RouteReturnDockUT,
+            };
+            if (!StationMeetingDiagnostic.TryFindFocusedStation(
+                    tree, timingWindows, committed, focus, out StationMeetingCandidate candidate,
+                    out _, out _, out string notFound))
+            {
+                result.State = StationLockState.NoStation;
+                result.Reason = notFound;
+                return result;
+            }
+            result.HaveCandidate = true;
+            result.Candidate = candidate;
+            if (!StationMeetingDiagnostic.TryReadMeetingPoint(
+                    candidate, source.BodyRotationOf, out StationMeetingPoint meeting))
+            {
+                result.State = StationLockState.NoMeetingPoint;
+                result.Reason = "return dock point unresolved";
+                return result;
+            }
+            result.HaveMeeting = true;
+            result.Meeting = meeting;
+            StationLiveOrbit live = source.ReadStationOrbit(focus.StationPid, focus.StationGuid);
+            result.LiveRead = true;
+            result.Match = StationOrbitMatch.Classify(meeting, focus.StationGuid, live);
+            result.StationName = live.Found ? live.VesselName : null;
+            result.State = result.Match.Class == StationOrbitClass.Match
+                ? StationLockState.NoConstraint : StationLockState.NotMatched;
+            result.Reason = result.Match.Reason;
+            return result;
+        }
+
         /// <summary>The Undock branch point nearest <paramref name="undockUT"/> within
         /// <see cref="UndockMatchSeconds"/>, or null. Ties keep the first. Pure.</summary>
         internal static BranchPoint FindOriginUndock(RecordingTree tree, double undockUT)

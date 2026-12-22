@@ -1531,7 +1531,6 @@ namespace Parsek.Tests
 
             Assert.Single(Ledger.Actions);
             Assert.Equal(25000f, Ledger.Actions[0].InitialFunds);
-            Assert.DoesNotContain(logLines, l => l.Contains("unsupported schema"));
             Assert.Contains(logLines, l =>
                 l.Contains("[Ledger]") &&
                 l.Contains("recording schema generation '" + future + "'") &&

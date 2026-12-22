@@ -513,6 +513,73 @@ namespace Parsek
             return clear;
         }
 
+        /// <summary>
+        /// The orbit a watched mission line's ended ghost coasts on while the watch holds there
+        /// (todo WATCH-HOLD-FAMILY-LEFTOVERS): the played trajectory's own orbit segment at the line's end
+        /// (a re-aimed or trimmed member included), else, at the recording's own end, the orbit a watch
+        /// hold past that end takes (<see cref="TryChooseContinuationCoastSegment"/>, never the spawn seed,
+        /// which is built for the body's rotation now). Only an orbit that clears the body
+        /// (<see cref="IsUnfinishedEndOnClearOrbit"/>), and at the recording's end only an ending that
+        /// coasts (<see cref="FarWatchGapDecisions.ChoosePastEndHold"/>).
+        /// </summary>
+        internal static bool TryChooseLineEndCoast(IPlaybackTrajectory traj, Recording rec, double endUT,
+            BodyShapeReader readBodyShape, out OrbitSegment segment, out string source)
+        {
+            segment = default(OrbitSegment);
+            source = "no-recording";
+            if (traj == null || rec == null)
+                return false;
+            bool atRecordingEnd = endUT >= rec.EndUT - LineEndToleranceSeconds;
+            if (atRecordingEnd && FarWatchGapDecisions.ChoosePastEndHold(rec.TerminalStateValue, true)
+                != FarWatchEndSpawnHold.Inertial)
+            {
+                source = "ending-does-not-coast";
+                return false;
+            }
+            bool found = false;
+            var segments = traj.OrbitSegments;
+            for (int i = segments != null ? segments.Count - 1 : -1; i >= 0 && !found; i--)
+            {
+                OrbitSegment s = segments[i];
+                if (endUT < s.startUT || endUT > s.endUT + LineEndToleranceSeconds
+                    || !TrajectoryMath.HasUsableOrbitSegmentElements(s))
+                    continue;
+                segment = s;
+                source = "orbit-segment";
+                found = true;
+            }
+            if (!found)
+            {
+                if (!atRecordingEnd)
+                {
+                    source = "trimmed-off-orbit";
+                    return false;
+                }
+                bool onSegment = RecordingEndpointResolver.TryGetOrbitEndpointUT(rec, out _);
+                if (!TryChooseContinuationCoastSegment(rec, onSegment, out segment, out _, out source,
+                        allowUnfinished: true))
+                    return false;
+            }
+            double radius, atmosphereTop;
+            if (!readBodyShape(segment.bodyName, out radius, out atmosphereTop))
+            {
+                source += " no-body";
+                return false;
+            }
+            if (IsUnfinishedEndOnClearOrbit(null, true, segment.semiMajorAxis, segment.eccentricity, radius, atmosphereTop))
+                return true;
+            source += " orbit-not-clear";
+            return false;
+        }
+
+        internal delegate bool BodyShapeReader(string bodyName, out double radius, out double atmosphereTop);
+
+        /// <summary>How far a line's end may lie from the recording's end, or past its last segment.</summary>
+        internal const double LineEndToleranceSeconds = 0.5;
+
+        internal static bool ReadBodyShape(string bodyName, out double radius, out double atmosphereTop) =>
+            TryReadBodyShapeCore(bodyName, out radius, out atmosphereTop);
+
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static bool TryReadBodyShapeCore(string bodyName, out double radius, out double atmosphereTop)
         {

@@ -31,6 +31,10 @@ namespace Parsek.Logistics
         internal const string SourceMissing = "trim-source-missing";
         internal const string BreaksLink = "trim-breaks-link";
 
+        /// <summary>The detail behind <see cref="NotEligible"/> when the trimmed route's loop
+        /// cannot be built or ends before a stop's dock (<c>RouteTrimService.LoopUnitRefusal</c>).</summary>
+        internal const string LoopNotBuildable = "trim-loop-not-buildable";
+
         /// <summary>The sentence of a token this table does not know.</summary>
         internal const string UnknownSentence = "The recorded flight cannot be repeated that way.";
 
@@ -64,6 +68,7 @@ namespace Parsek.Logistics
                 case RouteDormant: return "This route does not exist yet at this point in time.";
                 case SourceMissing: return "The mission this route was built from no longer exists.";
                 case BreaksLink: return "The trim moves where this linked route starts or ends; unlink it first.";
+                case LoopNotBuildable: return "That part of the flight cannot be repeated: the ship would never reach every stop.";
                 default:
                     return null;
             }

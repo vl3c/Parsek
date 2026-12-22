@@ -13,7 +13,7 @@ namespace Parsek
     {
         /// <summary>Real seconds the lost watch is retried before the end runs.</summary>
         internal const double LostWatchRealSeconds = 5.0;
-        private const string LostWatchVia = "lost-watch";
+        internal const string LostWatchVia = "lost-watch";
 
         private static bool lostWatchActive;
         private static string lostWatchFromId;

@@ -573,6 +573,7 @@ namespace Parsek.TestCommands
                     commandFilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 {
                     long length = fs.Length;
+                    TakeRestartedChannel(length); // shared boot only; see .SharedBoot.cs
                     if (length <= commandByteOffset)
                         return lines; // nothing new since the last poll
                     fs.Seek(commandByteOffset, SeekOrigin.Begin);
@@ -1092,6 +1093,13 @@ namespace Parsek.TestCommands
             if (completionVerb == TestCommandExitToMainMenu.Verb)
             {
                 TryCompleteExitToMainMenu(now);
+                return;
+            }
+            // FlushAndQuit stay=menu, in the .SharedBoot.cs partial: a settled main menu. The
+            // quit and stay=flush forms are single-phase and never get here.
+            if (completionVerb == TestCommandFlushAndQuit.Verb)
+            {
+                TryCompleteSharedBootMenuReturn(now);
                 return;
             }
             // The D18 player-action pair, in the ParsekTestCommandAddon.RealSpawn.cs /
@@ -2203,8 +2211,22 @@ namespace Parsek.TestCommands
         // MaybeScheduleQuit only AFTER the response + journal DONE are written and flushed
         // (WriteDoneAndAdvance), so a killed process never loses this command's ack.
         // Deliberately NEVER auto-commits an in-flight recorder (a bare quit never did).
+        // The optional stay argument (shared boot) saves the same way and keeps the process.
         private void FlushAndQuitImpl(ParsedCommand cmd)
         {
+            string rawStay = ArgOrNull(cmd, TestCommandFlushAndQuit.StayArgKey);
+            if (!TestCommandFlushAndQuit.TryParseStay(rawStay, out FlushStayMode stay))
+            {
+                ParsekLog.Warn(Tag, $"flushandquit refused reason={TestCommandFlushAndQuit.StayInvalidReason} stay={rawStay}");
+                SetExecResult("REJECTED", null, $"{TestCommandFlushAndQuit.StayInvalidReason} stay={rawStay}");
+                return;
+            }
+            if (stay == FlushStayMode.Menu)
+            {
+                StartSharedBootMenuReturn();
+                return;
+            }
+
             // GUI state gallery: clear any live mock scope BEFORE the save below. Nothing
             // injected is reachable from a save path, so this cannot change what gets
             // written (design-gui-state-gallery.md 7.5 layer 1) - it is the unconditional
@@ -2247,9 +2269,16 @@ namespace Parsek.TestCommands
                 }
             }
 
-            ParsekLog.Info(Tag, $"flushandquit: saved={Bool(saved)} game-loaded={Bool(gameLoaded)}; quitting");
-            pendingQuit = true;
-            quitId = cmd.Id;
+            if (stay == FlushStayMode.Flush)
+            {
+                ParsekLog.Info(Tag, $"flushandquit: saved={Bool(saved)} game-loaded={Bool(gameLoaded)}; staying (shared boot)");
+            }
+            else
+            {
+                ParsekLog.Info(Tag, $"flushandquit: saved={Bool(saved)} game-loaded={Bool(gameLoaded)}; quitting");
+                pendingQuit = true;
+                quitId = cmd.Id;
+            }
             SetExecResult("OK", TestCommandFlushAndQuit.BuildPayload(saved), null);
         }
 

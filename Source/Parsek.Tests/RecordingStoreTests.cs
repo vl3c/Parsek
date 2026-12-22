@@ -1618,8 +1618,8 @@ namespace Parsek.Tests
             string mergeDialogPath = System.IO.Path.Combine(
                 projectRoot, "Source", "Parsek", "Rewind", "MergeDialog.cs");
 
-            string sceneExitSrc = System.IO.File.ReadAllText(sceneExitPath);
-            string mergeDialogSrc = System.IO.File.ReadAllText(mergeDialogPath);
+            string sceneExitSrc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(sceneExitPath));
+            string mergeDialogSrc = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(mergeDialogPath));
 
             Assert.Contains(
                 "RecordingStore.TryResolveTreeById", sceneExitSrc);

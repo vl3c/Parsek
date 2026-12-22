@@ -1,5 +1,8 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Reflection;
+using HarmonyLib;
+using KSP.UI.Screens;
 
 namespace Parsek.TestCommands
 {
@@ -358,6 +361,39 @@ namespace Parsek.TestCommands
             return null;
         }
 
+        /// <summary>
+        /// Posts one message through a listed stock source and one through the stock mailbox, and
+        /// says whether each showed; what showed is removed again. False with no lab part or no
+        /// stock message UI.
+        /// </summary>
+        private static bool TryProbeScienceNotice(out bool screenShown, out bool mailShown)
+        {
+            screenShown = false;
+            mailShown = false;
+            AvailablePart labPart = PartLoader.getPartInfoByName("Large.Crewed.Lab");
+            ModuleScienceLab lab = labPart != null && labPart.partPrefab != null
+                ? labPart.partPrefab.FindModuleImplementing<ModuleScienceLab>() : null;
+            MethodInfo post = AccessTools.Method(typeof(ModuleScienceLab), "TransmissionErrorScreenMessage");
+            MessageSystem mailbox = MessageSystem.Instance;
+            ScreenMessages screen = ScreenMessages.Instance;
+            if (lab == null || post == null || mailbox == null || screen == null)
+                return false;
+            const string text = TestCommandRewatch.ScienceNoticeProbeText;
+            post.Invoke(lab, new object[] { text });
+            ScreenMessage shown = screen.ActiveMessages.Find(m => m != null && m.message != null && m.message.Contains(text));
+            screenShown = shown != null;
+            if (shown != null)
+                ScreenMessages.RemoveMessage(shown);
+            mailbox.AddMessage(new MessageSystem.Message(text, text,
+                MessageSystemButton.MessageButtonColor.GREEN, MessageSystemButton.ButtonIcons.MESSAGE), false);
+            List<MessageSystem.Message> mails = mailbox.FindMessages(m => m.messageTitle == text);
+            mailShown = mails.Count > 0;
+            foreach (MessageSystem.Message mail in mails)
+                if (mail.button != null)
+                    mailbox.DiscardMessage(mail.button);
+            return true;
+        }
+
         private static Vessel FindRewatchProbeVessel(string target)
         {
             if (!uint.TryParse(target, NumberStyles.None, CultureInfo.InvariantCulture, out uint pid) || pid == 0u)
@@ -618,6 +654,17 @@ namespace Parsek.TestCommands
                     if (shown != null)
                         ScreenMessages.RemoveMessage(shown);
                     TestCommandRewatch.AddModNoticePayload(payload, text, rewatching, shown != null);
+                    break;
+                }
+                case RewatchProbeCheck.ScienceNotice:
+                {
+                    if (!TryProbeScienceNotice(out bool screenShown, out bool mailShown))
+                    {
+                        RejectRewatch(TestCommandRewatch.NoStockNoticeSourceReason, "check=science-notice");
+                        return;
+                    }
+                    TestCommandRewatch.AddScienceNoticePayload(payload, RewatchHooks.CallIsInVisitFlight(),
+                        screenShown, mailShown);
                     break;
                 }
                 case RewatchProbeCheck.Gates:

@@ -300,6 +300,7 @@ namespace Parsek.Tests
             // to be APPENDED after it or those regexes break.
             var keys = new List<string>();
             foreach (KeyValuePair<string, string> kv in p) keys.Add(kv.Key);
+            Assert.Contains("via", keys);
             Assert.True(keys.IndexOf("via") < keys.IndexOf("focus"));
             Assert.True(keys.IndexOf("via") < keys.IndexOf("tooltip"));
         }
@@ -1396,7 +1397,7 @@ namespace Parsek.Tests
             foreach (string file in EnumerateSeamSourceFiles())
             {
                 string body = StripCommentLinesForCensus(
-                    System.IO.File.ReadAllText(file).Replace("\r\n", "\n"));
+                    SourceTextCache.ReadAllText(file).Replace("\r\n", "\n"));
                 setSites += CountOccurrencesForCensus(body, "detachedBatchArmed = true");
                 clearSites += CountOccurrencesForCensus(body, "detachedBatchArmed = false");
             }
@@ -1517,7 +1518,7 @@ namespace Parsek.Tests
                 System.AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", relPath);
             Assert.True(System.IO.File.Exists(path), "missing source file: " + path);
-            return System.IO.File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // =============================================== the global runner as a window row

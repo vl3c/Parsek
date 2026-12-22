@@ -34,10 +34,7 @@ namespace Parsek.Tests
                 .ToList();
             Assert.True(parts.Count > 0, "no LedgerOrchestrator.<Area>.cs partial files under " + dir);
 
-            var sb = new StringBuilder(File.ReadAllText(main));
-            foreach (string part in parts)
-                sb.Append('\n').Append(File.ReadAllText(part));
-            return sb.ToString();
+            return SourceTextCache.ReadJoined(new[] { main }.Concat(parts), "\n");
         }
     }
 }

@@ -693,7 +693,7 @@ namespace Parsek.Tests
         public void EveryLoadedStateTeardownAlsoDropsTheRailsSpanSnapshot()
         {
             // The whole former BackgroundRecorder.cs, now the main file plus its split partials.
-            string src = BackgroundRecorderSourceFiles.ReadAll(ParsekSourceDir());
+            string src = SourceScanText.StripCSharpComments(BackgroundRecorderSourceFiles.ReadAll(ParsekSourceDir()));
             var methods = SplitIntoMethods(src);
 
             var sawTeardown = new List<string>();

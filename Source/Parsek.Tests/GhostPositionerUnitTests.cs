@@ -538,10 +538,10 @@ namespace Parsek.Tests
         [Fact]
         public void ShortRecordingId_TruncatesToEight()
         {
-            Assert.Equal("-", ParsekFlightGhostPositioner.ShortRecordingId(null));
-            Assert.Equal("-", ParsekFlightGhostPositioner.ShortRecordingId(""));
-            Assert.Equal("abc", ParsekFlightGhostPositioner.ShortRecordingId("abc"));
-            Assert.Equal("12345678", ParsekFlightGhostPositioner.ShortRecordingId("123456789abc"));
+            Assert.Equal("-", ParsekFlightPlaybackLane.ShortRecordingId(null));
+            Assert.Equal("-", ParsekFlightPlaybackLane.ShortRecordingId(""));
+            Assert.Equal("abc", ParsekFlightPlaybackLane.ShortRecordingId("abc"));
+            Assert.Equal("12345678", ParsekFlightPlaybackLane.ShortRecordingId("123456789abc"));
         }
 
         [Fact]
@@ -589,12 +589,61 @@ namespace Parsek.Tests
             Assert.Equal(7, offset.z);
         }
 
+        // --- the lane ---
+
+        [Fact]
+        public void ClearOrbitPlaybackCaches_ClearsOnlyThePositionersOwnLane()
+        {
+            var own = new ParsekFlightPlaybackLane();
+            var other = new ParsekFlightPlaybackLane();
+            foreach (ParsekFlightPlaybackLane lane in new[] { own, other })
+            {
+                lane.orbitCache[40000] = null;
+                lane.orbitCacheSources[40000] = default(OrbitCacheElements);
+            }
+
+            new ParsekFlightGhostPositioner(null, own).ClearOrbitPlaybackCaches();
+
+            Assert.Empty(own.orbitCache);
+            Assert.Empty(own.orbitCacheSources);
+            Assert.Single(other.orbitCache);
+            Assert.Single(other.orbitCacheSources);
+        }
+
+        // host.Lane is the lane of the player's own engine: a positioner built with another lane
+        // that read it would place ghosts from the wrong engine's caches.
+        [Fact]
+        public void Positioner_ReadsItsOwnLane_NeverTheHosts()
+        {
+            string source = ParsekFlightGhostPositionerSourceFiles.ReadAll(System.IO.Path.GetFullPath(
+                System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "Source", "Parsek")));
+            Assert.Contains("lane.AddOrReplaceGhostPosEntry(", source);
+            Assert.DoesNotMatch(@"\bhost\s*\??\.\s*Lane\b", source);
+        }
+
+        // The map, the far watch and the late-update pass read the host's lane: a positioner built
+        // with any other lane would fill caches and entries nothing re-applies.
+        [Fact]
+        public void HostsPositioner_IsBuiltOnTheHostsLane()
+        {
+            var flight = (ParsekFlight)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(ParsekFlight));
+            var field = typeof(ParsekFlightGhostPositioner).GetField(
+                "lane", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+            object positionersLane = field.GetValue(flight.Positioner);
+
+            Assert.NotNull(positionersLane);
+            Assert.Same(flight.Lane, positionersLane);
+        }
+
         // --- relative anchor focus tree ---
 
         [Fact]
         public void FocusTree_FindsCommittedThenPending()
         {
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(null, null);
             Assert.False(positioner.TryFindRelativeAnchorFocusTree(null, out var tree));
             Assert.Null(tree);
             Assert.False(positioner.TryFindRelativeAnchorFocusTree("r1", out tree));
@@ -624,7 +673,7 @@ namespace Parsek.Tests
             var catalogTree = new RecordingTree { Id = "f" };
             catalogTree.Recordings["r2"] = new Recording { RecordingId = "r2" };
             var fake = new FakeTreeCatalog(catalogTree);
-            var positioner = new ParsekFlightGhostPositioner(null, fake);
+            var positioner = new ParsekFlightGhostPositioner(null, null, fake);
 
             Assert.True(positioner.TryFindRelativeAnchorFocusTree("r2", out var tree));
             Assert.Same(catalogTree, tree);
@@ -641,7 +690,7 @@ namespace Parsek.Tests
             committed.Recordings["r1"] = new Recording { RecordingId = "r1" };
             RecordingStore.CommittedTrees.Add(committed);
 
-            var positioner = new ParsekFlightGhostPositioner(null, null);
+            var positioner = new ParsekFlightGhostPositioner(null, null, null);
             Assert.True(positioner.TryFindRelativeAnchorFocusTree("r1", out var tree));
             Assert.Same(committed, tree);
         }

@@ -88,9 +88,15 @@ def make_control() -> mission_runner.MissionControl:
     # read_node_executor for the B11 flight-1 lesson (OBSERVE that MechJeb
     # engaged, never infer), read_periapsis for the B12 flight-3 lesson (the
     # only legitimate in-SOI warp target is the orbit's own periapsis clock).
+    # read_landing (lane B17L, which flies this mission with landingEnabled):
+    # B13's three extra RPCs per poll -- LandingAutopilot.Enabled / .Status
+    # and the surface HORIZONTAL speed. Without it horizontal_speed stays NaN
+    # and the LANDED-SETTLE gate fails closed forever (B17L's first flight,
+    # 2026-12-21_1506: landed upright, then landed-never-stable hspd=nan).
+    # B17 never reaches the landing tail; it only pays the reads.
     return mission_runner.KrpcMissionControl(
         use_mechjeb=True, client_name=MISSION_NAME, read_docking=True,
-        read_node_executor=True, read_periapsis=True)
+        read_node_executor=True, read_periapsis=True, read_landing=True)
 
 
 SPEC = mission_runner.MissionSpec(

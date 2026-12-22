@@ -12,7 +12,6 @@ never), and a vacuity cell that breaks the real evaluator's forbidden loop.
 import os
 import re
 import sys
-import tomllib
 import unittest
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +22,7 @@ import hlib  # noqa: E402
 import mutforbid  # noqa: E402
 import mutlib  # noqa: E402
 from test_mutsave import Patched  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 LOG = ("[LOG 10:00:00.000] [Parsek][INFO][Boot] Parsek loaded\n"
        "[LOG 10:00:01.000] [Parsek][INFO][Flight] tick ut=12.6\n"
@@ -70,8 +70,7 @@ class SampleTests(unittest.TestCase):
         for name in sorted(os.listdir(sdir)):
             if not name.endswith(".toml"):
                 continue
-            with open(os.path.join(sdir, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(sdir, name))
             lc = (spec.get("expectations") or {}).get("logContracts") or {}
             for pat in lc.get("forbidden", []) or []:
                 if pat in seen:

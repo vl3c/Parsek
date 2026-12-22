@@ -492,3 +492,162 @@ min = 0.0
 required = false
 type = "number"
 min = 0.0
+
+# =============================================================================
+# LANDING TAIL (B13's block, for lane B17L). With landingEnabled false or absent
+# (B17) every one of these is inert and the machine is the flown B17 shape. The
+# keys B13 requires are optional here, so B17 validates unchanged; B17L sets them.
+# =============================================================================
+
+# REQUIRED true for a landing mission: after the PARK dwell, hand the craft to
+# MechJeb's UNTARGETED LandingAutopilot, hold a settled landed dwell, and COMMIT
+# the tree ON THE SURFACE. The terminal becomes SURFACE-COMMITTED instead of
+# ORBIT-COMMITTED.
+#
+# IMPLIES captureEnabled BY CONSTRUCTION: the ONLY door into DESCENT is the
+# capture lane's PARK dwell, so landingEnabled without captureEnabled is inert
+# rather than an error (a mission that never parks never descends, and the
+# capture assertions red the run long before anything is confusing).
+[params.landingEnabled]
+required = false
+type = "bool"
+
+# DESCENT budget (GAME seconds). A GAME-time budget IS the right instrument
+# here, unlike CORRECTION-BURN's (whose game-time bound was spent by the
+# aim-then-warp it was meant to bound): the deorbit-to-touchdown fall is a
+# BALLISTIC duration set by orbital mechanics, and warp changes only how much
+# WALL time it costs, never how many game seconds it takes. Sized so the NAMED
+# landing-touchdown-timeout fires BEFORE the generic mission WALL reaper even in
+# the worst case where MechJeb never warps and the descent runs 1:1.
+[params.descentTimeoutSeconds]
+required = false
+type = "number"
+min = 60.0
+
+# MechJeb LandingAutopilot TouchdownSpeed (m/s). Optional; mlib defaults 0.5,
+# which is MechJeb's own default.
+[params.landingTouchdownSpeedMps]
+required = false
+type = "number"
+min = 0.1
+max = 10.0
+
+# MechJeb DeployGears: extend the landing legs below 1 km AGL. The Kerbal X
+# upper stage carries 3x landingLeg1-2, so this is a real part-event surface and
+# not a no-op. Optional; mlib defaults true.
+[params.landingDeployGears]
+required = false
+type = "bool"
+
+# Rails-warp the coast between the deorbit and the air down to this altitude (m,
+# above the target's atmosphere), so the recording holds that coast as an
+# on-rails orbit. Optional; mlib defaults 0 (off).
+[params.descentAirRailsFloorMeters]
+required = false
+type = "number"
+min = 0
+
+# Wait the park dwell out on RAILS, as a player does, so the park is recorded as
+# on-rails checkpoints. Optional; mlib defaults false (4x physics warp).
+[params.parkDwellOnRails]
+required = false
+type = "bool"
+
+# MechJeb DeployChutes. MUST be false for Mun / Minmus: both are AIRLESS, a
+# parachute cannot deploy in vacuum, and arming one would be a lie about the
+# vehicle configuration in a spec whose whole job is to state that
+# configuration truthfully. Optional; mlib defaults false.
+[params.landingDeployChutes]
+required = false
+type = "bool"
+
+# MechJeb RcsAdjustment. False for this vehicle: the Kerbal X upper stage has NO
+# RCS thruster blocks, so asking MechJeb to trim the descent with RCS commands a
+# control authority that does not exist. Optional; mlib defaults false.
+[params.landingRcsAdjustment]
+required = false
+type = "bool"
+
+# landing-no-progress watchdog: the descent must shed landingProgressMinDropMeters
+# of SURFACE altitude within landingProgressWindowSeconds of GAME time, or the
+# watchdog NAMES the stall (with a separate altitude-unreadable name for a blind
+# channel). This is the SECOND, independent liveness channel: the OBSERVED
+# LandingAutopilot.Enabled read answers "did the module take control", this
+# answers "is it achieving anything" -- an autopilot holding a useless attitude
+# reads ENABLED forever. The window must exceed the worst-case pre-deorbit
+# attitude flip, during which a circular park's altitude is flat by construction.
+[params.landingProgressWindowSeconds]
+required = false
+type = "number"
+min = 60.0
+max = 7200.0
+
+# NOTE (2026-07-26): the drop window is UNSATISFIABLE below this many metres AGL
+# by construction, so mlib.landing_progress_verdict WITHHOLDS the give-up
+# (LANDING_PROGRESS_VSPEED) on any frame where the craft's OWN vertical speed is
+# finite and NEGATIVE. That is what lets this be sized against the REAL descent
+# profile instead of against the last few hundred metres. SLOW stays bounded by
+# descentTimeoutSeconds; this watchdog bounds BROKEN.
+[params.landingProgressMinDropMeters]
+required = false
+type = "number"
+min = 1.0
+
+# Accepted kRPC situations for the touchdown (upper-cased enum names). SPLASHED
+# is kept alongside LANDED even though Mun and Minmus have no ocean: hard-coding
+# it away would make the machine wrong for any future body that does.
+[params.landedSituations]
+required = false
+type = "list"
+
+# Settled-touchdown gate: the two speed ceilings (m/s). BOTH are conjuncts and
+# both fail CLOSED on a non-finite read. The HORIZONTAL one is load-bearing and
+# is why the lane opts into an extra telemetry read: a lander that touched down
+# on a slope and is sliding reads situation=LANDED with a vertical speed of ~0,
+# so vertical speed alone would certify a craft that is still moving.
+[params.landedMaxVerticalSpeedMps]
+required = false
+type = "number"
+min = 0.01
+max = 20.0
+
+[params.landedMaxHorizontalSpeedMps]
+required = false
+type = "number"
+min = 0.01
+max = 20.0
+
+# GAME seconds the settled landing must be HELD before the commit. This dwell IS
+# the recorded landed-on-another-body coverage the lane exists for, and the
+# machine holds 1x through it, so it is also a direct wall-clock cost.
+[params.landedDwellSeconds]
+required = false
+type = "number"
+min = 10.0
+
+# Consecutive in-gate LANDED-SETTLE frames before the dwell may complete.
+[params.landedDebounceFrames]
+required = false
+type = "int"
+min = 1
+max = 100
+
+# LANDED-SETTLE budget (GAME seconds). Expiry flakes landed-never-stable with a
+# reason that distinguishes "never settled after touchdown" from "settled but
+# not in-gate at the end of the dwell".
+[params.landedTimeoutSeconds]
+required = false
+type = "number"
+min = 60.0
+
+# SURFACE-CLASS MARK. true stamps, at the settled-commit frame, the surface
+# class Parsek's recorder must be reading (judged from this mission's own speed
+# telemetry by the recorder's 0.1 m/s rule, banded: <= 0.05 m/s for the whole
+# 6 s window expects SurfaceStationary, >= 0.2 m/s expects SurfaceMobile,
+# anything between expects either) into KSP.log as
+# `MISSIONMARK label=b5-landed-expect-<class>`, and adds the surfaceClassMarked
+# assertion (met when the mark answered OK). The spec's logContract
+# cross-checks the recorder's last transition against it. Absent = false.
+[params.landedSurfaceClassMark]
+required = false
+type = "bool"

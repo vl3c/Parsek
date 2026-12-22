@@ -131,8 +131,9 @@ namespace Parsek
             /// where it stood: inside the physics bubble the floor never lifts the ghost
             /// above its own recorded clearance (an EVA kerbal's origin is about 0.25 m
             /// above its feet, a deployed ground experiment's about 0; below the smooth PQS
-            /// height on convex ground, see <see cref="GroundedGhostMinClearanceMeters"/>). A NaN clearance (a flight sample, an orbit) and the larger
-            /// far floor (low-LOD terrain overshoot past the bubble) are returned as given.
+            /// height on convex ground, see <see cref="GroundedGhostMinClearanceMeters"/>).
+            /// A NaN clearance (a flight sample, an orbit) and the larger far floor (low-LOD
+            /// terrain overshoot past the bubble) are returned as given.
             /// </summary>
             internal static double ResolveGroundedGhostClearance(
                 double floorClearanceMeters, double recordedGroundClearanceMeters)
@@ -150,11 +151,15 @@ namespace Parsek
             /// The lowest recorded clearance still read as standing on the ground. The PQS
             /// height is the smooth surface; the terrain mesh a vessel stands on (and the
             /// one drawn) is its triangles, which lie below the smooth surface on convex
-            /// ground and above it on concave ground by up to about a metre, so a part on
-            /// the ground can record a negative clearance and is drawn there. Below this
-            /// the sample is not trusted and the ordinary floor applies.
+            /// ground and above it on concave ground, so a part on the ground can record a
+            /// negative clearance and is drawn there. The gap is about L^2 / (8 R) for a
+            /// triangle side L on ground of curvature radius R: Duna's finest triangles are
+            /// about 65 m, and a kerbal walking over a Duna hill recorded down to -1.67 m
+            /// over 130 s (2026-12-22); a limit of -1 m lifted him to the 0.5 m floor, 2.1 m
+            /// off the ground (todo REWATCH-EVA-GHOST-HOVER). -10 m covers a hilltop of 53 m
+            /// radius. Below this the sample is not trusted and the ordinary floor applies.
             /// </summary>
-            internal const double GroundedGhostMinClearanceMeters = -1.0;
+            internal const double GroundedGhostMinClearanceMeters = -10.0;
 
             /// <summary>
             /// The highest recorded clearance a grounded ghost is snapped at. A standing EVA
@@ -169,12 +174,10 @@ namespace Parsek
             /// <summary>
             /// The altitude a grounded ghost (one placed from samples recorded on the ground)
             /// is drawn at inside the physics bubble: the live PQS terrain under it plus its
-            /// recorded clearance. The render-time terrain
-            /// correction reads a terrain cache keyed by 0.001 degree buckets (about 10 m on
-            /// Kerbin, 5.6 m on Duna) that keeps the first height read in a bucket, so on a
-            /// slope a ghost standing a few metres from that first read is drawn off the
-            /// ground by the slope times the offset; the floor pass reads the terrain at the
-            /// ghost itself (a read it makes anyway) and sets the height both ways. For
+            /// recorded clearance. The render-time terrain correction already puts it at its
+            /// recorded points' heights (<c>TerrainCacheBuckets</c>); between two points it
+            /// follows a straight line, and the floor pass reads the terrain at the ghost
+            /// itself (a read it makes anyway) and sets the height both ways. For
             /// clearances from <see cref="GroundedGhostMinClearanceMeters"/> to
             /// <see cref="GroundedGhostMaxSnapClearanceMeters"/>: a standing kerbal, a part
             /// on the ground, a rover. NaN when the ghost is not grounded (a NaN or infinite
