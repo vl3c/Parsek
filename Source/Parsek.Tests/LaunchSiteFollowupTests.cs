@@ -82,7 +82,7 @@ namespace Parsek.Tests
         public void ResolveLandedAtLaunchSite_NamesOnlyAStockSiteAtRest(
             Vessel.Situations sit, string landedAt, string expected)
         {
-            Assert.Equal(expected, FlightRecorder.ResolveLandedAtLaunchSite(sit, landedAt));
+            Assert.Equal(expected, FlightRecorder.ResolveLandedAtLaunchSite(sit, landedAt, "Kerbin"));
         }
 
         // ---------------- item 3: every stock launch site retires ----------------
