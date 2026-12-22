@@ -630,6 +630,17 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; DESIGNED and measured 2026-12-22, not built; missions, re-aim, medium]
+
+- What happens, straight from the moon (from the pad or from orbit, also with a burn at a low Kerbin periapsis): the classifier refuses the flight (`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`), so a copy starts every 14 days, up to 20 at once, and each flies to where Duna was (719 to 864 of Duna's SOI radii off).
+- What happens with a Kerbin parking orbit on the way: the commit cuts the flight at the braking burn, the second row starts at Kerbin, and the loop is aimed as a Kerbin launch. It meets Duna, but the launch is snapped to Kerbin's day: the ghost leaves Minmus up to 41 of its SOI radii from where Minmus is (Mun: 9.8), and the pad has turned up to 168 degrees. No line says so.
+- Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is DONE 2026-12-22: the lanes B49, B49K and B50 (mission `b49_moon_kerbin_planet`) flew green and their saves are the fixtures `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`; their loop lanes V49M, V49K and V50M are not built.
+- Not built on purpose: the Mun alone would line up with today's fixed cadence, but it drifts 2.3 days off the window per loop, would change the clock of a supply route built on such a flight, and would keep a loiter cut that breaks the place.
+- Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
+- Tests: `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`) pins the refusal, the half-aimed case, the planner table and the W3g answers.
+
+---
+
 ## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; DESIGNED and measured headless 2026-12-22 (track S step S3), not built, not flown; missions, re-aim, map, medium]
 
 - What happens: each window's Sun leg starts at the launch planet's centre while the escape replays as recorded, so the icon and its line jump 84,000 km at Kerbin's SOI edge and the escape leaves 2 to 179 degrees off the new leg.
