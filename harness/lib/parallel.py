@@ -987,6 +987,16 @@ def child_argv(python: str, run_py: str, slot: str, ids_file: str, report_json: 
     return argv
 
 
+def leased_child_argv(python: str, run_py: str, ids_file: str, report_json: str,
+                      window: str, extra: Sequence[str] = ()) -> List[str]:
+    """One lane's ``run.py --lease`` command line (``tools/campaign_runner.py
+    --lease``). It names no slot (run.py reads the worktree's lease) and no desktop
+    (run.py resolves it at each launch), and it keeps every duty a leased run has:
+    its own Parsek.Tests build check, index append, coverage and sweeps."""
+    return [python, run_py, "--lease", "--ids-file", ids_file, "--keep-stop-request",
+            "--report-json", report_json, "--window", window] + list(extra)
+
+
 RUNNER_TOKEN_ENV = "PARSEK_HARNESS_RUNNER_TOKEN"
 RUNNER_PID_ENV = "PARSEK_HARNESS_RUNNER_PID"
 RUNNER_LOCK_KIND = "parallel-runner"
