@@ -100,12 +100,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
+## ~~BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE: a ship recorded beside another one jumps around near sea level on replay~~ DONE 2026-12-22 (branch `claude/review-docking`) [FILED 2026-12-22 from the project review, finding REC2-1; background recorder, high for the recording it hits]
 
 - What: it happens to an undocked half, or a ship a kerbal left, whose engine starts or stops within about 2.3 km of an earlier member of the flight. Staged parts are safe. Player saves may already hold such rows.
 - Cause: `BackgroundRecorder.HandleBackgroundEnvironmentTransition` (`TrackSections.cs`) always opens the new section Absolute while metres are still written into latitude and longitude.
 - Proof: test `REC2-1`.
-- Fix (S): keep the frame while `isRelativeMode` is true, apply the current anchor and seed both frame lists (`V3-fixes-UNTESTED.patch`). New flights only: saved rows are never rewritten (ruling 2026-12-03). If a scan of real saves finds a bad row, correct it at playback only, recognised by its exactly equal first point.
+- Built: `HandleBackgroundEnvironmentTransition` opens the next section in the same frame, sets its anchor, seeds the metres and their body-fixed copy, and forces a sample. Tests `BackgroundEnvironmentFrameTests`. New flights only: saved rows are never rewritten (ruling 2026-12-03).
+- Why no committed recording shows it: of 735 `.prec` files, 35 background Relative sections have no parent anchor; 27 are orbit coasts with no environment change, 8 are rover undocks that change to a surface environment, where the landing rule leaves Relative mode in the same tick. Owed: the first flight of `DKN-3-undocked-half-enters-atmosphere`.
 
 ---
 

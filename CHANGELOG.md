@@ -52,6 +52,8 @@ Not released yet.
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
+- **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
+  both enter the atmosphere, or its engine stops. (BG-RELATIVE-FRAME-LOST-AT-ENV-CHANGE)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far
   coasts around the Sun or a planet replay along smooth curves. (STEAM-JOOL2-LOW-SUSPECTS)
 
