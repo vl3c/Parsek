@@ -96,6 +96,15 @@ ResumeUT" is the effective ledger at or before ResumeUT; "named by the ledger" i
   save's `ScenarioUpgradeableFacilities` node, stock's own `ProtoUpgradeable.GetLevel` fallback
   (`StockFacilityLevels.ResolveLedgerLevels`, which the install baseline's capture also reads
   through). No facility at all, or one with neither, defers.
+- **Buildings** (part of the facilities category). For a building whose last ledger destruction or
+  repair row at or before ResumeUT is dated at or before the last Parsek save and contradicts stock:
+  one `FacilityRepair` row, cost 0 (repaired in the gap; the price is in the funds change), or one
+  `FacilityDestruction` row (destroyed in the gap). Otherwise the live building patch would knock the
+  first down again and repair the second for free. A committed row inside the gap counts as it is
+  (ruling 8); a building with no row is never patched and gets none. Stock's state is read like
+  `ProtoDestructible.GetDamage`: the registered building's flag, else the `intact` value of the save's
+  `ScenarioDestructibles` node (`StockBuildingStates`); while that scenario holds nothing, and only
+  when a ledger row needs the answer, the category defers. Tests: `GapBuildingTakeoverTests`.
 - **Milestones.** One `MilestoneAchievement` row, rewards 0, per one-shot progress node complete in
   stock that neither the progress seed nor any row or captured event knows.
 - **Science subjects.** One `ScienceEarning` row per subject whose live science exceeds the subject
@@ -301,7 +310,7 @@ key), and the harness builder cells.
 - R6: a session whose cold load faulted writes the node verbatim, so the next good cold load reads a
   gap and takes it over. Accepted.
 - R8: an in-session F9 into a quicksave written during the gap is not detected. Accepted.
-- Not built (todo GAP-TAKEOVER-REMAINING): building destruction and repair; world-record milestone thresholds paid in the gap (only
+- Not built (todo GAP-TAKEOVER-REMAINING): world-record milestone thresholds paid in the gap (only
   one-shot nodes are taken over); a Warn for a ledger-named kerbal found dead whom no later
   committed flight uses; the kerbal patch is not held while the kerbals category is pending; a Mission Rewatch is not restamped (its
   load is in-session). Every adjustment filed while any takeover is open carries the id, not only the

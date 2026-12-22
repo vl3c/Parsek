@@ -29,6 +29,7 @@ namespace Parsek.Tests
             typeof(MilestoneStore),
             typeof(GameStateRecorder),
             typeof(LedgerOrchestrator),
+            typeof(LiveBookedRows),
             typeof(KspStatePatcher),
             typeof(ParsekScenario),
             typeof(InertRecordingTrees),
@@ -514,6 +515,9 @@ namespace Parsek.Tests
             [typeof(Parsek.Logistics.RouteEventLog)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
             // RouteStore.LoadRoutesFrom calls RouteOrchestrator.ResetCatchUpSessionState("load").
             [typeof(Parsek.Logistics.RouteOrchestrator)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
+            // LoadRecordingTrees (every load that reads recordings) ends with the read repair's
+            // summary, which empties its tally.
+            [typeof(BackwardPointRepair)] = () => BackwardPointRepair.LogLoadSummary(),
             // LoadCrewAndGroupState: the group hierarchy and the hidden groups.
             [typeof(GroupHierarchyStore)] = () =>
             {

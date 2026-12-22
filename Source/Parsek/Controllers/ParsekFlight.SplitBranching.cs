@@ -318,7 +318,8 @@ namespace Parsek
         {
             if (source != null)
             {
-                target.Points.AddRange(source.Points);
+                FlightRecorder.AppendPointsInTimeOrder(
+                    target.Points, source.Points, target.RecordingId, "AppendCapturedDataToRecording");
                 target.OrbitSegments.AddRange(source.OrbitSegments);
                 target.PartEvents.AddRange(source.PartEvents);
                 target.FlagEvents.AddRange(source.FlagEvents);

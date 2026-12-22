@@ -468,6 +468,21 @@ namespace Parsek
             HashSet<string> excludedRecordingIds)
         {
             var result = new Dictionary<string, bool>(System.StringComparer.Ordinal);
+            foreach (var kvp in LastBuildingRows(effectiveActions, afterUT, uptoUT, excludedRecordingIds))
+                result[kvp.Key] = kvp.Value.Type == GameActionType.FacilityDestruction;
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: per DestructibleBuilding id, its last FacilityDestruction / FacilityRepair row
+        /// with <c>afterUT &lt; UT &lt;= uptoUT</c>, in the order
+        /// <see cref="ComputeBuildingDestroyedAtUt"/> names.
+        /// </summary>
+        internal static Dictionary<string, GameAction> LastBuildingRows(
+            IReadOnlyList<GameAction> effectiveActions, double afterUT, double uptoUT,
+            HashSet<string> excludedRecordingIds)
+        {
+            var result = new Dictionary<string, GameAction>(System.StringComparer.Ordinal);
             if (effectiveActions == null)
                 return result;
 
@@ -493,7 +508,7 @@ namespace Parsek
                 return c != 0 ? c : x.Key.CompareTo(y.Key);
             });
             for (int i = 0; i < rows.Count; i++)
-                result[rows[i].Value.FacilityId] = rows[i].Value.Type == GameActionType.FacilityDestruction;
+                result[rows[i].Value.FacilityId] = rows[i].Value;
             return result;
         }
 

@@ -148,6 +148,7 @@ GapAcceptedContractsForTesting = "test-hook"
 GapContractTypeRegisteredForTesting = "test-hook"
 GapResearchedTechForTesting = "test-hook"
 GapFacilityLevelsForTesting = "test-hook"
+GapBuildingsForTesting = "test-hook"
 GapStrategiesForTesting = "test-hook"
 GapRosterForTesting = "test-hook"
 GapLiveReputationForTesting = "test-hook"
@@ -215,6 +216,16 @@ s_instance = "scene: the live scenario instance"
 name = "Parsek.InertRecordingTrees"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
+
+[[type]]
+name = "Parsek.LiveBookedRows"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState through LedgerOrchestrator (SaveScopedSessionResetTests)"
+
+[[type]]
+name = "Parsek.BackwardPointRepair"
+default = "load-transition"
+reason = "points dropped by one load's file reads, written and cleared by LoadRecordingTrees' summary"
 
 [[type]]
 name = "Parsek.RewindContext"

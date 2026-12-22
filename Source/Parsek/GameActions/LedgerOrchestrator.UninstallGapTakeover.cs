@@ -17,6 +17,7 @@ namespace Parsek
         internal static Func<string, bool> GapContractTypeRegisteredForTesting;
         internal static Func<HashSet<string>> GapResearchedTechForTesting;
         internal static Func<Dictionary<string, int>> GapFacilityLevelsForTesting;
+        internal static Func<List<StockBuildingProbe>> GapBuildingsForTesting;
         internal static Func<List<UninstallGapTakeover.LiveStrategy>> GapStrategiesForTesting;
         internal static Func<List<UninstallGapTakeover.LiveKerbal>> GapRosterForTesting;
         internal static Func<double> GapLiveReputationForTesting;
@@ -28,6 +29,7 @@ namespace Parsek
             GapContractTypeRegisteredForTesting = null;
             GapResearchedTechForTesting = null;
             GapFacilityLevelsForTesting = null;
+            GapBuildingsForTesting = null;
             GapStrategiesForTesting = null;
             GapRosterForTesting = null;
             GapLiveReputationForTesting = null;
@@ -518,6 +520,21 @@ namespace Parsek
                     "stock's facility levels are not loaded (" + (deferral ?? "unreadable") + ")");
                 return 0;
             }
+            // Stock's building states are needed only for a building the ledger has a row for.
+            Dictionary<string, GameAction> buildingRows =
+                UninstallGapTakeover.LedgerBuildingRowsAtResume(gap,
+                    FacilityStatePatcher.LastBuildingRows(els(), double.NegativeInfinity, gap.ResumeUT, null));
+            Dictionary<string, bool> stockDestroyed = null;
+            if (buildingRows.Count > 0)
+            {
+                stockDestroyed = ReadGapDestroyedBuildings(out deferral);
+                if (stockDestroyed == null)
+                {
+                    DeferGap(gap, GapTakeoverRecord.Facilities,
+                        "stock's building states are not loaded (" + (deferral ?? "unreadable") + ")");
+                    return 0;
+                }
+            }
             int ledgerPaidFallbacks;
             Dictionary<string, int> installLevels = FacilitiesModule.ResolveInstallLevels(
                 GameStateStore.Baselines, ledgerActions, out ledgerPaidFallbacks);
@@ -535,8 +552,29 @@ namespace Parsek
                 ParsekLog.Warn(UninstallGapTakeover.Tag,
                     "facility below the ledger's level at the reinstall (" + below[i]
                     + "): stock has no downgrade to take over, nothing filed");
+            rows.AddRange(UninstallGapTakeover.SelectBuildings(
+                gap, stockDestroyed, buildingRows, els(), ref stats));
             return FileGapRows(gap, GapTakeoverRecord.Facilities, rows, stats,
-                r => r.FacilityId + "->" + r.ToLevel.ToString(CultureInfo.InvariantCulture));
+                r => r.FacilityId + "->"
+                    + (r.Type == GameActionType.FacilityRepair ? "repaired"
+                        : r.Type == GameActionType.FacilityDestruction ? "destroyed"
+                        : r.ToLevel.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        private static Dictionary<string, bool> ReadGapDestroyedBuildings(out string deferral)
+        {
+            List<StockBuildingProbe> probes;
+            var seam = GapBuildingsForTesting;
+            try
+            {
+                probes = seam != null ? seam() : StockBuildingStates.ReadLive();
+            }
+            catch (Exception ex)
+            {
+                deferral = "reading stock's buildings threw " + ex.GetType().Name;
+                return null;
+            }
+            return StockBuildingStates.ResolveDestroyed(probes, out deferral);
         }
 
         private static Dictionary<string, int> ReadGapFacilityLevels(out string deferral)
