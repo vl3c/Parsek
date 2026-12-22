@@ -2410,6 +2410,20 @@ reason byte-equal to the C#. `TestCommandLoadGameTests` pins the parse,
 `TestCommandDispatchTests` the refusal. The only spec that passes it is
 `PPB-3-backup-failure-hold`. Automation-only: nothing in a player build arms the fault.
 
+#### LoadGame of a save waiting for its rewatch put-back
+
+A save that a crashed Mission Rewatch left and that is not put back yet
+(`RewatchPutBackGate.IsWaiting`, `design-mission-rewatch.md` 6.4) does not load. The verb's own
+`GamePersistence.LoadGame` would walk past the gate a player meets, so at MAINMENU, for
+`name=persistent` of such a save, the applier presses stock's own Load callback instead
+(`MainMenu.OnLoadDialogFinished(save)` by reflection, `TryPressStockLoadOfAWaitingSave`), where
+`MainMenuLoadRewatchGatePatch` sits. Refused: `REJECTED msg=rewatch-put-back-waiting`
+(`TestCommandLoadGame.RewatchPutBackWaitingReason`; deterministic for a held file, so a spec
+expects it) and `loadgame stock-load press refused save=<s> stillWaiting=<bool>`. Put back on that
+press: stock reads the save, `loadgame stock-load press accepted save=<s> startScene=<scene>`, and
+the step completes when that scene is loaded (the save's own start scene; `scene=` and the fault
+arguments are not used). Every other LoadGame is unchanged. Lane MRW-19.
+
 #### LoadGame loadFault=<phase>
 
 **Contract.** `LoadGame` gains one more optional argument. ABSENT is the old contract

@@ -2467,6 +2467,9 @@ namespace Parsek.TestCommands
             ParsekLog.Info(Tag,
                 $"loadgame start save={save ?? string.Empty} name={name ?? string.Empty} scene={HighLogic.LoadedScene} requestedScene={requestedScene} allowLiveRecorder={ArgOrNull(cmd, "allowLiveRecorder") ?? "(none)"} recorderLive={(ParsekFlight.HasLiveRecorderForTagging() ? "true" : "false")} playerLoad={(playerLoad ? "true" : "false")}");
 
+            if (TryPressStockLoadOfAWaitingSave(save, name))
+                return;
+
             // A fixture load (no playerLoad=true) reads a save in-session on purpose; announce it
             // so the saveStamp canary does not report it as an unannounced load.
             if (!playerLoad)
