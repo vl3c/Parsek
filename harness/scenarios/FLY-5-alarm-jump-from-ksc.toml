@@ -59,6 +59,9 @@ required = [
   "\\[SwitchSegment\\] created intentId=\\S+ .*focusedPid=2614652043 focusedName='Kerbal X Probe' reason=KscMarkerFly",
   "\\[SwitchSegment\\] route=standalone intentId=\\S+ .*focusedPid=2614652043",
   "\\[SwitchIntent\\] cleared: intentId=\\S+ action=KscMarkerFly targetPid=2614652043 reason=consumed-into-segment",
+  # The flight entry ran the timeline setup (todo TS-FLY-SKIPS-SCENE-SETUP): `evaluated=false`
+  # means OnFlightReady returned after the Fly segment, before the ghost chains and the holds.
+  "listhandles kind=chains count=0 truncated=false evaluated=true",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

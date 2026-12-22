@@ -199,8 +199,8 @@ namespace Parsek.Tests
         [Fact]
         public void RayStart_IsCloseAboveTheCandidate_SoARoofIsNotTakenForTheGround()
         {
-            Assert.True(VesselSpawner.PlacedGroundPartRayStartAboveMeters > 0.5
-                && VesselSpawner.PlacedGroundPartRayStartAboveMeters <= 5.0);
+            Assert.True(VesselSpawner.SceneryRayStartAboveMeters > 0.5
+                && VesselSpawner.SceneryRayStartAboveMeters <= 5.0);
         }
 
         [Fact]

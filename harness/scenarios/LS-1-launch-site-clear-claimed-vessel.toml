@@ -102,9 +102,11 @@ allowedAnomalies = []
 [expectations.recordings]
 count = { min = 2, max = 2 }
 
-# REPORT-ONLY until a reading run (no `gating`): the injected tree unchanged, nothing spawned,
+# Report-only until 2026-12-22: the injected tree unchanged, nothing spawned,
 # the Rig and the rover both still in the produced save.
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0419`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 2, max = 2 }

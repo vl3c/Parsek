@@ -107,9 +107,10 @@ D14 = ["career", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.routes]
-# H58's windows, REPORT-ONLY here until a reading run (see the header). Flight 1
+# H58's windows, report-only here until 2026-12-22 (see the header). Flight 1
 # measured one route, Active (the count and status windows hold).
-gating          = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0356`; every bound inverted reds.
+gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { max = 0 }
 completedCycles = { max = 0 }

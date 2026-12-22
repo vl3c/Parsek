@@ -274,7 +274,7 @@ settleDebounceFrames = 3
 settleTimeoutSeconds = 120
 deployTimeoutSeconds = 60
 deployDebounceFrames = 2
-postDeployDwellSeconds = 45
+postDeployDwellSeconds = 15
 postDeployDebounceFrames = 3
 postDeployTimeoutSeconds = 180
 minSafePeriapsisMeters = 75000
@@ -364,7 +364,9 @@ allowedAnomalies = []
 #
 # RE-PIN CONTRACT: the first reading run measures the real count. Re-pin to the
 # MEASURED value; do not widen blindly.
-count = { min = 3, max = 5 }
+# RE-PINNED 2026-12-22 (lane review) from {3, 5}: the last archived PASS
+# `2026-12-21_1403` read 3; this window holds on its last 5 PASS runs.
+count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 # ONLY THE MECHANICALLY CERTAIN, per the measure-then-arm discipline. The three

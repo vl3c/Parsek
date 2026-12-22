@@ -58,6 +58,17 @@ namespace Parsek.Tests
             };
         }
 
+        // The marker's own flight, ready at the moment of its click.
+        private static StockActionIntentLoadState FlightOf(StockActionIntentMarker marker)
+        {
+            return new StockActionIntentLoadState
+            {
+                IntentId = marker != null ? marker.IntentId : Guid.Empty,
+                Stage = StockActionIntentLoadStage.FlightReady,
+                FlightReadyRealtime = marker != null ? marker.CapturedRealtime : 0f,
+            };
+        }
+
         // -----------------------------------------------------------------
         // Pure decision predicate — covers every Outcome branch.
         // -----------------------------------------------------------------
@@ -76,7 +87,7 @@ namespace Parsek.Tests
                 currentUT: 0.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(null));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.NoIntent, outcome);
             Assert.Equal(SwitchSegmentEntryRoute.NoIntent,
                 StockActionIntentConsumeDecision.RouteForRefusal(outcome));
@@ -96,7 +107,7 @@ namespace Parsek.Tests
                 marker, 99u, consumeProcess, 100f, 1000.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.StaleCrossRun, outcome);
             Assert.Equal("stale-cross-run",
                 StockActionIntentConsumeDecision.ClearReasonFor(outcome));
@@ -104,8 +115,7 @@ namespace Parsek.Tests
                 StockActionIntentConsumeDecision.RouteForRefusal(outcome));
         }
 
-        // Fails if: a TS Fly marker armed > 10s ago is still consumed.
-        // Plan TTL contract: 10s for TS/KSC Fly.
+        // Fails if: a TS Fly marker is still consumed > 10s after its flight was ready.
         [Fact]
         public void Evaluate_StaleTtlExpired_TsFly_ReturnsTtlExpired()
         {
@@ -118,7 +128,7 @@ namespace Parsek.Tests
                 marker, 99u, procId, 200f, 1000.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.StaleIntentTtlExpired,
                 outcome);
             Assert.Equal("stale-intent-ttl",
@@ -139,7 +149,7 @@ namespace Parsek.Tests
             // Elapsed = 105 - 100 = 5s, MapSwitchTo TTL = 2s → expired.
             var outcome = StockActionIntentConsumeDecision.Evaluate(
                 marker, 99u, procId, 105f, 1000.0, false, 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.StaleIntentTtlExpired,
                 outcome);
             Assert.Equal(SwitchSegmentEntryRoute.Refused_StaleIntent,
@@ -160,7 +170,7 @@ namespace Parsek.Tests
                 marker, 99u, procId, 101f, 950.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.StaleIntentUtRegressed,
                 outcome);
             Assert.Equal("stale-intent-ut-regressed",
@@ -184,7 +194,7 @@ namespace Parsek.Tests
                 currentRealtime: 101f, currentUT: 1001.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.TargetMismatch, outcome);
             Assert.Equal("stale-target-mismatch",
                 StockActionIntentConsumeDecision.ClearReasonFor(outcome));
@@ -207,7 +217,7 @@ namespace Parsek.Tests
                 currentRealtime: 100.1f, currentUT: 1000.1,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 77u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.DuplicateSameTarget, outcome);
             Assert.Equal("duplicate-intent-same-target",
                 StockActionIntentConsumeDecision.ClearReasonFor(outcome));
@@ -232,7 +242,7 @@ namespace Parsek.Tests
                 currentRealtime: 100.1f, currentUT: 1000.1,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 100u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.Authorized, outcome);
         }
 
@@ -252,7 +262,7 @@ namespace Parsek.Tests
                 marker, 99u, consumeProcess, 100f, 1000.0,
                 missedSwitchRecoveryInProgress: true,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.StaleCrossRun,
                 outcome);
             Assert.Equal("stale-cross-run",
@@ -275,7 +285,7 @@ namespace Parsek.Tests
                 marker, 99u, procId, 200f, 1000.0,
                 missedSwitchRecoveryInProgress: true,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.StaleIntentTtlExpired,
                 outcome);
         }
@@ -295,7 +305,7 @@ namespace Parsek.Tests
                 currentRealtime: 100.1f, currentUT: 1000.1,
                 missedSwitchRecoveryInProgress: true,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.MissedSwitchRecovery,
                 outcome);
             Assert.Equal("stale-cross-run",
@@ -319,7 +329,7 @@ namespace Parsek.Tests
                 currentRealtime: 101f, currentUT: 1001.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: false);
+                targetIsOnSurface: false, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.Authorized, outcome);
             Assert.Null(StockActionIntentConsumeDecision.ClearReasonFor(outcome));
         }
@@ -345,7 +355,7 @@ namespace Parsek.Tests
                 currentRealtime: 101f, currentUT: 1001.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: true);
+                targetIsOnSurface: true, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.OnSurfaceDeferToTrigger,
                 outcome);
             Assert.Equal("on-surface-defer-to-trigger",
@@ -372,7 +382,7 @@ namespace Parsek.Tests
                 currentRealtime: 101f, currentUT: 1001.0,
                 missedSwitchRecoveryInProgress: false,
                 activeSessionFocusedPid: 0u,
-                targetIsOnSurface: true);
+                targetIsOnSurface: true, load: FlightOf(marker));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.TargetMismatch, outcome);
         }
 
@@ -397,7 +407,7 @@ namespace Parsek.Tests
             string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(flightPath));
 
             // The on-surface situations are captured into a local that is then
-            // threaded into the Evaluate call as targetIsOnSurface. Isolate the
+            // threaded into the Evaluate call as targetIsOnSurface, before the load state. Isolate the
             // assignment expression (up to its terminating ';') and require all
             // three situation arms inside it, order-independent so a benign
             // reorder or an inline comment does not false-fail this gate while a
@@ -412,7 +422,7 @@ namespace Parsek.Tests
             Assert.Contains("Vessel.Situations.LANDED", expr);
             Assert.Contains("Vessel.Situations.SPLASHED", expr);
             Assert.Matches(new Regex(
-                @"ConsumeDecision\.Evaluate\([\s\S]{0,600}?targetIsOnSurface\);",
+                @"ConsumeDecision\.Evaluate\([\s\S]{0,600}?targetIsOnSurface,\s*StockActionIntentLoadTie\.Current\);",
                 RegexOptions.Multiline),
                 source);
         }
@@ -483,6 +493,15 @@ namespace Parsek.Tests
         // -----------------------------------------------------------------
         // Scenario-side clear path on refusal — ParsekScenario integration
         // -----------------------------------------------------------------
+
+        // todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD: the intent lines carry the click-to-flight time.
+        [Theory]
+        [InlineData(112.25f, 100f, "12.3")]
+        [InlineData(100f, 100f, "0.0")]
+        public void FormatIntentAge_IsInvariantSeconds(float now, float captured, string expected)
+        {
+            Assert.Equal(expected, ParsekScenario.FormatIntentAge(now, captured));
+        }
 
         // Fails if: a successful clear-on-refusal does not actually clear
         // the marker from ParsekScenario state (e.g. a future caller calls

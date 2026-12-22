@@ -183,6 +183,19 @@ namespace Parsek
                 destroyed++;
             }
 
+            // Every surviving copy flies on: keep each on the segment covering its own instant.
+            for (int i = 0; i < existing.Count; i++)
+            {
+                long live = existing[i];
+                if (live < firstCycle || live > lastCycle)
+                    continue;
+                double liveEffUT = GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(
+                    currentUT, scheduleStartUT, playbackStartUT, duration, cycleDuration, live);
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, live, liveEffUT, currentUT - liveEffUT,
+                    liveLaunchMatchedAnchorOfActiveMember);
+            }
+
             int created = 0;
             for (int i = 0; i < toCreate.Count; i++)
             {
@@ -263,6 +276,7 @@ namespace Parsek
             // inputs of the high-warp collapse gate EnsureOverlapInstances applies per recording.
             double sweepGameSeconds = ResolveOverlapSweepGameSeconds(lastOverlapSweepUT, currentUT);
             lastOverlapSweepUT = currentUT;
+            lastOverlapSweepGameSeconds = sweepGameSeconds;
             float warpRate = ReadOverlapSweepWarpRate();
             ResetOverlapCollapseTally();
 
@@ -392,9 +406,15 @@ namespace Parsek
             ReapBoundaryOverlapSecondaryInstances(recIdx, secondaryCycle,
                 reason: "boundary-overlap-secondary-cycle-advanced");
 
-            // Already live for this cycle: nothing to create, but report the live secondary so the reaper spares it.
+            // Already live for this cycle: nothing to create (only its orbit follows its own clock), but report
+            // the live secondary so the reaper spares it.
             if (overlapInstanceVessels.ContainsKey((recIdx, secondaryCycle)))
+            {
+                RefreshOverlapCopyOrbit(
+                    recIdx, rec, secondaryCycle, secondaryUT, currentUT - secondaryUT,
+                    liveLaunchMatchedAnchorOfActiveMember: false);
                 return true;
+            }
 
             // Respect the shared per-frame spawn throttle exactly like EnsureOverlapInstances.
             if (GhostPlaybackLogic.ShouldThrottleSpawn(frameSpawnCount, GhostPlayback.MaxSpawnsPerFrame))
@@ -498,6 +518,9 @@ namespace Parsek
             int recIdx, Recording rec, IReadOnlyList<Recording> committed,
             GhostPlaybackLogic.LoopUnitSet loopUnits, bool shouldDrive)
         {
+            if (!ParsekLog.WritesVerbose)
+                return;
+
             // Source (a) inputs.
             bool recLoopPlayback = rec != null && rec.LoopPlayback;
             double autoDuration = rec != null && GhostPlaybackEngine.ShouldLoopPlayback(rec)
@@ -506,7 +529,7 @@ namespace Parsek
             bool autoOverlap = false;
             if (recLoopPlayback && !double.IsNaN(autoDuration) && autoDuration > LoopTiming.MinLoopDurationSeconds)
             {
-                autoInterval = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed);
+                autoInterval = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed, loopUnits);
                 autoOverlap = GhostPlaybackLogic.IsOverlapLoop(autoInterval, autoDuration);
             }
 
@@ -524,6 +547,55 @@ namespace Parsek
                 unitOverlaps = GhostPlaybackLogic.UnitMemberOverlaps(unit);
             }
 
+            // This verdict is STABLE across the vast majority of frames (almost always
+            // "not-driven"), so the old per-index time-based rate limit still re-emitted
+            // every interval forever: ~48k lines (~15% of all verbose output) in the
+            // 2026-06-07 career playtest. Switch to change-detection so the line fires
+            // only when the decision actually flips. Identity is the stable RecordingId
+            // (committed recordings always have one), so a different recording reusing a
+            // positional index gets its own identity; the positional "idx-N" fallback is
+            // best-effort and only reachable for an id-less recording (not expected here).
+            // The state key carries only the boolean decision facets so the continuously
+            // varying cadence / span / cycle-window floats don't defeat coalescing while
+            // a recording is driven. The text is built only for a line that prints: this runs
+            // for every committed recording on every flight frame (todo PER-FRAME-COSTS-2026-12-22).
+            string identity = !string.IsNullOrEmpty(rec?.RecordingId)
+                ? rec.RecordingId
+                : "idx-" + recIdx.ToString(ic);
+            string stateKey = OverlapGateStateKeys[
+                (shouldDrive ? 1 : 0) | (recLoopPlayback ? 2 : 0) | (autoOverlap ? 4 : 0)
+                | (isMember ? 8 : 0) | (unitOverlaps ? 16 : 0)];
+            ParsekLog.VerboseOnChange(Tag, identity, stateKey,
+                (recIdx, rec, committed, loopUnits, shouldDrive, autoOverlap,
+                    (isMember, overlapCadence, span, unitOverlaps)),
+                OverlapGateMessage);
+        }
+
+        // One key per combination of the five decision facets, so a stable frame builds none.
+        private static readonly string[] OverlapGateStateKeys = BuildOverlapGateStateKeys();
+
+        private static string[] BuildOverlapGateStateKeys()
+        {
+            var keys = new string[32];
+            for (int i = 0; i < keys.Length; i++)
+                keys[i] = string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}|{4}",
+                    (i & 1) != 0, (i & 2) != 0, (i & 4) != 0, (i & 8) != 0, (i & 16) != 0);
+            return keys;
+        }
+
+        // The unit facts are a tuple of their own: the constructor of a tuple with eight or more
+        // fields boxes its tail, which is garbage on every call.
+        private static readonly Func<(int recIdx, Recording rec, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, bool shouldDrive, bool autoOverlap,
+            (bool isMember, double overlapCadence, double span, bool overlaps) unit), string> OverlapGateMessage =
+            d => FormatOverlapGateDecision(d.recIdx, d.rec, d.committed, d.loopUnits, d.shouldDrive,
+                d.autoOverlap, d.unit.isMember, d.unit.overlapCadence, d.unit.span, d.unit.overlaps);
+
+        private static string FormatOverlapGateDecision(
+            int recIdx, Recording rec, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, bool shouldDrive, bool autoOverlap,
+            bool isMember, double overlapCadence, double span, bool unitOverlaps)
+        {
             // Resolved schedule tuple (whichever source won), + the live cycle window when driven.
             string scheduleStr = "(none)";
             string cycleWindowStr = "(not-driven)";
@@ -545,33 +617,15 @@ namespace Parsek
                 }
             }
 
-            string message = string.Format(ic,
+            return string.Format(ic,
                 "Overlap gate decision rec=#{0} \"{1}\": "
                 + "(a) loopPlayback={2} autoIsOverlapLoop={3} | "
                 + "(b) isMember={4} overlapCadence={5:F1} span={6:F1} unitOverlaps={7} | "
                 + "{8} | verdict shouldDrive={9} {10}",
                 recIdx, rec?.VesselName ?? "(null)",
-                recLoopPlayback, autoOverlap,
+                rec != null && rec.LoopPlayback, autoOverlap,
                 isMember, overlapCadence, span, unitOverlaps,
                 scheduleStr, shouldDrive, cycleWindowStr);
-
-            // This verdict is STABLE across the vast majority of frames (almost always
-            // "not-driven"), so the old per-index time-based rate limit still re-emitted
-            // every interval forever: ~48k lines (~15% of all verbose output) in the
-            // 2026-06-07 career playtest. Switch to change-detection so the line fires
-            // only when the decision actually flips. Identity is the stable RecordingId
-            // (committed recordings always have one), so a different recording reusing a
-            // positional index gets its own identity; the positional "idx-N" fallback is
-            // best-effort and only reachable for an id-less recording (not expected here).
-            // The state key carries only the boolean decision facets so the continuously
-            // varying cadence / span / cycle-window floats don't defeat coalescing while
-            // a recording is driven.
-            string identity = !string.IsNullOrEmpty(rec?.RecordingId)
-                ? rec.RecordingId
-                : "idx-" + recIdx.ToString(ic);
-            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}",
-                shouldDrive, recLoopPlayback, autoOverlap, isMember, unitOverlaps);
-            ParsekLog.VerboseOnChange(Tag, identity, stateKey, message);
         }
 
         /// <summary>
@@ -687,7 +741,7 @@ namespace Parsek
             // arc / marker paths read). Do NOT write vesselsByRecordingIndex (that is the legacy
             // one-per-recording slot; overlap recordings live solely in overlapInstanceVessels).
             uint pid = vessel.persistentId;
-            overlapInstanceVessels[(recIdx, cycle)] = vessel;
+            StoreOverlapCopy(recIdx, cycle, vessel);
             GhostMapVessels.Register(pid, GhostMapVesselOwner.OwnTimeline);
             vesselPidToRecordingIndex[pid] = recIdx;
             if (!string.IsNullOrEmpty(rec.RecordingId))
@@ -746,6 +800,9 @@ namespace Parsek
 
             if (vessel != null)
             {
+                // As RemoveGhostVesselForRecording: a map camera centred on the copy moves on before
+                // Die() destroys its map object.
+                RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
                 BeginGhostTeardown();
                 try { vessel.Die(); }
                 catch (Exception ex)
@@ -779,7 +836,7 @@ namespace Parsek
                 vesselPidToRecordingIndex.Remove(ghostPid);
                 vesselPidToRecordingId.Remove(ghostPid);
             }
-            overlapInstanceVessels.Remove((recIdx, cycle));
+            DropOverlapCopy(recIdx, cycle);
             lifecycleDestroyedThisTick++;
 
             ParsekLog.VerboseRateLimited(Tag, "overlap-remove-" + recIdx,
@@ -808,23 +865,6 @@ namespace Parsek
                 return;
             for (int i = 0; i < cycles.Count; i++)
                 RemoveOverlapInstance(recIdx, cycles[i], reason);
-        }
-
-        /// <summary>
-        /// True when <paramref name="pid"/> is a live per-instance overlap map vessel. Read only;
-        /// the arc Prefix and the forward pass's stay test keep today's clip for one
-        /// (design-map-lines-by-section.md 2.8). Walks the overlap instances (bounded by the
-        /// per-recording cap), allocation-free.
-        /// </summary>
-        internal static bool IsOverlapInstanceVesselPid(uint pid)
-        {
-            if (pid == 0u || overlapInstanceVessels.Count == 0) return false;
-            foreach (var kvp in overlapInstanceVessels)
-            {
-                if (kvp.Value != null && kvp.Value.persistentId == pid)
-                    return true;
-            }
-            return false;
         }
 
         /// <summary>
@@ -1005,42 +1045,16 @@ namespace Parsek
 
         /// <summary>
         /// Slice (iii) orbital-interaction join: resolve the live per-instance ProtoVessel pid for a
-        /// specific overlap (recIdx, cycle), or 0 when no instance exists for that cycle (the
-        /// pure-suborbital case - <see cref="overlapInstanceVessels"/> never holds a state-vector cycle
-        /// - or a cycle not yet materialized this frame). Lets the marker path decide per-cycle whether
-        /// the polyline marker is redundant with a live proto icon (skip) or is the sole indicator
-        /// (draw).
+        /// specific overlap (recIdx, cycle), or 0 when no instance exists for that cycle (no
+        /// map-visible orbit at its instant, a recording the presence gates refuse, or a create the
+        /// spawn throttle deferred). Lets the marker path decide per-cycle whether the marker is
+        /// redundant with a live proto icon (skip) or is the sole indicator (draw).
         /// </summary>
         internal static uint TryGetOverlapInstancePidForCycle(int recIdx, long cycle)
         {
             if (overlapInstanceVessels.TryGetValue((recIdx, cycle), out Vessel inst) && inst != null)
                 return inst.persistentId;
             return 0u;
-        }
-
-        /// <summary>
-        /// Read-only reverse of <see cref="TryGetOverlapInstancePidForCycle"/>: the overlap
-        /// (recIdx, cycle) a live per-instance ProtoVessel pid belongs to, or false when the pid
-        /// is not an overlap instance (a primary ghost). A linear walk of the instance map,
-        /// which holds a handful of entries; read by the automation-only map-geometry dump for
-        /// a ghost's loop cycle, never on a per-frame path.
-        /// </summary>
-        internal static bool TryGetOverlapCycleForPid(uint pid, out int recIdx, out long cycle)
-        {
-            recIdx = -1;
-            cycle = 0;
-            if (pid == 0u)
-                return false;
-            foreach (var kv in overlapInstanceVessels)
-            {
-                if (kv.Value != null && kv.Value.persistentId == pid)
-                {
-                    recIdx = kv.Key.recIdx;
-                    cycle = kv.Key.cycle;
-                    return true;
-                }
-            }
-            return false;
         }
     }
 }

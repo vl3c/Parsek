@@ -44,8 +44,8 @@ tier = "operator"
 # waits to UT 260): the probe enters at UT ~29 (above), Mach 2 at ~79, the chute arms at Mach
 # 1.5 (~82), and it was at 482 m falling 3.9 m/s at UT 260, so the splash is near UT 385. Each
 # leg waits 1x to 110 (every aero mark), physics 2x to 330 (the chute descent, the cap every
-# other physics-ladder lane uses), 1x to 430 (the splash, 4 s of dwell, the timed frames).
-# Estimate: 2 x (100 + 110 + 100) s of waits + about 60 s of boot / loads (PPS-20c's) + PNG
+# other physics-ladder lane uses), 1x to 395 (the splash, measured at UT 381.6, 4 s of dwell, the timed frames).
+# Estimate: 2 x (100 + 110 + 65) s of waits + about 60 s of boot / loads (PPS-20c's) + PNG
 # writes (about 230 files) = about 750 s; budgetSeconds 1500 (the third leg adds about 25 s).
 #
 # NEAR GHOSTS AT WARP (third leg, added with PR #3278, todo REENTRY-FIRE-300M-REACH; about 25 s).
@@ -106,7 +106,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "fxc1-real" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
   # The replay: rewind to the launch, reload (PPS-20c's order), the pad host active.
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "fxc1-rw1" }, expect = "OK", budget = 120 },
@@ -121,7 +121,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "fxc1-ghost" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "110", maxRate = "1" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "330", maxRate = "2", ladder = "phys" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "430", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "395", maxRate = "1" }, expect = "OK", budget = 300 },
   # ---- the third leg: the same near watch at 100x (NEAR GHOSTS AT WARP above) ----
   { cmd = "LoadGame", args = { save = "${runSave}", name = "fxc1-rw1" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
@@ -143,7 +143,9 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 0, max = 60 }
+# RE-PINNED 2026-12-22 (lane review) from {0, 60}: the last archived PASS
+# `2026-12-17_2036` read 3; this window holds on its last 4 PASS runs.
+count = { min = 3, max = 60 }
 
 [expectations.logContracts]
 # The rig finished both legs and wrote the full index; nothing about the pictures is gated.

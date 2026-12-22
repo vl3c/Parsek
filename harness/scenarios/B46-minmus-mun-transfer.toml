@@ -119,6 +119,12 @@ planTimeoutSeconds         = 300
 planRetrySeconds           = 10
 planWarpFactor             = 2
 transferBurnTimeoutSeconds = 1000000
+# TRANSFER NODE WAIT (owner ruling 2026-11-06, rails only): the transfer hand-off is held and
+# the machine rails-warps to node UT - half burn - 120 s before engaging MechJeb's executor,
+# which otherwise idles ~600 s at 1x per burn waiting for this craft to settle (both burns,
+# 2026-12-06_2346: 596 + 596 s).
+# ARMED 2026-12-21, kept only while the check flight's arrival stays inside this lane's gates.
+transferNodeWaitWarp       = true
 coastTimeoutSeconds        = 3000000
 flybyTimeoutSeconds        = 100000
 coastWarpFactor            = 5
@@ -169,7 +175,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Minmus to Kerbin",
   "SOI change boundary suppressed in tree mode: Kerbin to Mun",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
   # SPLIT RULE VERSION 4 (PRE-REGISTERED 2026-12-06, design-split-rule-v4.md 7.3 step 5;
   # NOT FLOWN): the commit's pass judged the flight and organized every row. Minmus to
   # Mun is a transfer between two children of Kerbin, one row by ruling (design 8.0
@@ -184,15 +190,19 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "SOI change boundary suppressed in tree mode: \\w+ to Sun",
   "SOI change boundary suppressed in tree mode: Sun to \\w+",
-  "Maneuver cut placed: rec=\\w+ ut=[0-9.]+ rule=\\S+ placed=",
+  "Maneuver cut placed: rec=[\\w-]+ ut=[0-9.]+ rule=\\S+ placed=",
 ]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-06_2346`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-06_2346`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [runtime]

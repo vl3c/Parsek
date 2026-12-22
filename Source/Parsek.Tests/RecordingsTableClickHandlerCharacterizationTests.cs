@@ -172,8 +172,8 @@ namespace Parsek.Tests
                     $"Hide refused for Unfinished Flight rec={rec.RecordingId ?? "<no-id>"} " +
                     $"vessel='{rec.VesselName}': rewind access must remain visible (design \u00a77.33)");
                 ParsekLog.ScreenMessage(
-                    $"Cannot hide '{rec.VesselName}' \u2014 it is an Unfinished Flight. " +
-                    "Re-fly the rewind point or merge as Immutable to clear it from the list.",
+                    $"Cannot archive '{rec.VesselName}': it is an Unfinished Flight. " +
+                    "Fly it again or press Seal first.",
                     4f);
             }
             else
@@ -682,13 +682,13 @@ namespace Parsek.Tests
             { "GroupLoop_Plain_Off", "09D9176597ED29C6/1" },
             { "GroupArchive_HideAll", "0B58A84D5BB65036/4" },
             { "GroupArchive_UnhideAll", "7BE3A37ACBCB9693/2" },
-            { "GroupArchive_HideRefused_OneUnfinished", "BF57F6C32E58A65C/2" },
-            { "GroupArchive_HideRefused_TwoUnfinished", "0F490E056E797C0B/2" },
+            { "GroupArchive_HideRefused_OneUnfinished", "A6FCFA3640D4BAC7/2" },
+            { "GroupArchive_HideRefused_TwoUnfinished", "3322772230F32E92/2" },
             { "GroupArchive_UnhideWithUnfinished_Allowed", "8377E71F085B3E45/2" },
             { "GroupArchive_EmptyFolder_Hide", "57C783C74D555B52/2" },
             { "RowArchive_Hide", "31C5A87E825F401D/3" },
             { "RowArchive_Unhide", "06089304D3530723/3" },
-            { "RowArchive_HideRefused_Unfinished", "93EDB278AD83ECF8/1" },
+            { "RowArchive_HideRefused_Unfinished", "95083F68BFD53DBD/1" },
             { "RowArchive_UnhideUnfinished_Allowed", "7FCBC5295955DE71/2" },
         };
 

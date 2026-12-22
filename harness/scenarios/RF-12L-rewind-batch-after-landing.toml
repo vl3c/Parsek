@@ -210,7 +210,9 @@ allowedAnomalies = []
 # plus the flown ascent's tree is the population a rewind that lost its corpus sinks
 # below. Still no ceiling - the Kerbal X sheds boosters that each become a parent-anchored
 # debris child and the conclusion adds more.
-count = { min = 11 }
+# RE-PINNED 2026-12-22 (lane review) from {11, none}: the last archived PASS
+# `2026-12-04_0912` read 27; this window holds on its last 6 PASS runs.
+count = { min = 24 }
 
 [expectations.logContracts]
 # THREE FAMILIES, in the order the run produces them.

@@ -226,13 +226,13 @@ namespace Parsek.Tests
         {
             string watchTooltip;
             if (rotation.TotalEligible == 0)
-                watchTooltip = "no watchable vessels in this group";
+                watchTooltip = "Nothing in this folder can be watched right now";
             else if (isWatching && nextTargetIdx >= 0 && rotation.NextRecordingId != watchedDescendantRecId)
-                watchTooltip = $"switch to {committed[nextTargetIdx].VesselName}";
+                watchTooltip = $"Watch {committed[nextTargetIdx].VesselName} instead";
             else if (isWatching && rotation.IsToggleOff)
-                watchTooltip = "exit watch (no other watchable vessels)";
+                watchTooltip = "Exit watch mode";
             else if (nextTargetIdx >= 0)
-                watchTooltip = $"enter watch on {committed[nextTargetIdx].VesselName}";
+                watchTooltip = $"Watch {committed[nextTargetIdx].VesselName}";
             else
                 watchTooltip = RecordingsTableUI.GetWatchButtonTooltip(isWatching, false, false, false, false);
             return watchTooltip;
@@ -797,14 +797,14 @@ namespace Parsek.Tests
             },
             {
                 "WatchTooltip",
-                "none -> no watchable vessels in this group\n"
-                + "none-watching -> no watchable vessels in this group\n"
-                + "switch -> switch to Probe\n"
-                + "watching-same-next -> enter watch on Probe\n"
-                + "toggle-off -> exit watch (no other watchable vessels)\n"
-                + "toggle-off-not-watching -> enter watch on Probe\n"
-                + "enter -> enter watch on Kerbal X\n"
-                + "no-target -> No active ghost - recording is in the past/future or has no trajectory points\n"
+                "none -> Nothing in this folder can be watched right now\n"
+                + "none-watching -> Nothing in this folder can be watched right now\n"
+                + "switch -> Watch Probe instead\n"
+                + "watching-same-next -> Watch Probe\n"
+                + "toggle-off -> Exit watch mode\n"
+                + "toggle-off-not-watching -> Watch Probe\n"
+                + "enter -> Watch Kerbal X\n"
+                + "no-target -> This recording has no ghost flying right now.\n"
                 + "no-target-watching -> Exit watch mode\n"
             },
             {

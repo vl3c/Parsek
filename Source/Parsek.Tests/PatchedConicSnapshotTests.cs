@@ -93,7 +93,7 @@ namespace Parsek.Tests
             var thirdPatch = MakePatch(300, 400, body: "Mun");
             var secondPatch = MakePatch(200, 300, body: "Kerbin", transition: PatchedConicTransitionType.Encounter);
             secondPatch.NextPatch = thirdPatch;
-            var firstPatch = MakePatch(100, 200);
+            var firstPatch = MakePatch(100, 200, transition: PatchedConicTransitionType.Encounter);
             firstPatch.NextPatch = secondPatch;
 
             var source = new FakePatchedConicSnapshotSource(2)
@@ -108,6 +108,46 @@ namespace Parsek.Tests
             Assert.Equal(2, result.Segments.Count);
             Assert.False(result.EncounteredManeuverNode);
             Assert.True(result.HasTruncatedTail);
+        }
+
+        // catches: the walk following the patch of an older prediction that stock leaves linked
+        // behind its last valid (Final) patch (REC4-1b), with room left and at the capture limit.
+        [Theory]
+        [InlineData(8)]
+        [InlineData(1)]
+        public void Snapshot_FinalPatch_EndsTheWalkAndIsNotTruncated(int captureLimit)
+        {
+            var finalPatch = MakePatch(100, 1300, body: "Mun");
+            finalPatch.NextPatch = MakePatch(1300, 76000, body: "Kerbin");
+            var source = new FakePatchedConicSnapshotSource(3) { RootPatch = finalPatch };
+
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source, 150, captureLimit, "Captured Vessel");
+
+            OrbitSegment only = Assert.Single(result.Segments);
+            Assert.Equal("Mun", only.bodyName);
+            Assert.False(result.HasTruncatedTail);
+            Assert.Contains(logLines, line =>
+                line.Contains("[PatchedSnapshot]") &&
+                line.Contains("captured=1") &&
+                line.Contains("endedAtFinalPatch=True"));
+        }
+
+        // Mirror: every transition that really leads on is still followed.
+        [Theory]
+        [InlineData("Encounter")]
+        [InlineData("Escape")]
+        public void Snapshot_PatchWithATransition_IsFollowedToTheNextPatch(string transitionName)
+        {
+            var transition = (PatchedConicTransitionType)Enum.Parse(typeof(PatchedConicTransitionType), transitionName);
+            var first = MakePatch(100, 1300, body: "Mun", transition: transition);
+            first.NextPatch = MakePatch(1300, 76000, body: "Kerbin");
+            var source = new FakePatchedConicSnapshotSource(3) { RootPatch = first };
+
+            PatchedConicSnapshotResult result = PatchedConicSnapshot.SnapshotPatchedConicChain(
+                source, 150, 8, "Leaving Vessel");
+
+            Assert.Equal(new[] { "Mun", "Kerbin" }, result.Segments.Select(s => s.bodyName).ToArray());
         }
 
         [Fact]

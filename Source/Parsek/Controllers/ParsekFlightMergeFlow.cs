@@ -1852,7 +1852,8 @@ namespace Parsek
                 CelestialBody body = FlightGlobals.GetBodyByName(lastPt.bodyName);
                 if (body != null)
                 {
-                    rec.TerrainHeightAtEnd = body.TerrainAltitude(lastPt.latitude, lastPt.longitude);
+                    rec.TerrainHeightAtEnd = LiveGround.ReadAltitude(
+                        body, lastPt.latitude, lastPt.longitude);
                     ParsekLog.Verbose("TerrainCorrect",
                         $"Captured terrain height from trajectory for unloaded vessel: " +
                         $"{rec.TerrainHeightAtEnd:F1}m (lastPt alt={lastPt.altitude:F1}m, " +

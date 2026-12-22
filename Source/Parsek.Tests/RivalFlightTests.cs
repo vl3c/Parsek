@@ -380,6 +380,47 @@ namespace Parsek.Tests
             Assert.False(f.IsNotDrawnAt(135.0));
         }
 
+        // Handed over in no order, overlapping, touching and repeated, as sections out of order leave them.
+        [Fact]
+        public void TheUndrawnWindows_AnswerAsAWalkOverEachOfThem()
+        {
+            var random = new System.Random(4);
+            int inside = 0;
+            for (int round = 0; round < 200; round++)
+            {
+                var windows = new List<RivalUtWindow>();
+                for (int i = random.Next(9); i > 0; i--)
+                {
+                    double start = 100.0 + random.Next(20);
+                    windows.Add(new RivalUtWindow { StartUT = start, EndUT = start + random.Next(5) });
+                }
+                RivalFlightPayload payload = PayloadOf(SectionOf(SegmentEnvironment.ExoBallistic, At(100.0), At(200.0)));
+                payload.NotDrawnWindows = windows.ToList();
+                RivalFlight f = FlightOf(payload);
+                for (double ut = 99.0; ut < 126.0; ut += 0.5)
+                {
+                    bool expected = windows.Exists(w => ut > w.StartUT && ut < w.EndUT);
+                    Assert.Equal(expected, f.IsNotDrawnAt(ut));
+                    inside += expected ? 1 : 0;
+                }
+            }
+            Assert.InRange(inside, 1000, 9000);
+        }
+
+        // Half a million of them fit in a file of 29 KB, and every frame asks.
+        [Fact]
+        public void AskingAFlightWithManyUndrawnWindows_DoesNotWalkThem()
+        {
+            RivalFlightPayload payload = PayloadOf(SectionOf(SegmentEnvironment.ExoBallistic, At(100.0), At(200.0)));
+            payload.NotDrawnWindows = Enumerable.Range(0, 300000)
+                .Select(i => new RivalUtWindow { StartUT = 1000.0 + i, EndUT = 1000.5 + i }).ToList();
+            RivalFlight f = FlightOf(payload);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < 20000; i++)
+                Assert.Equal(i % 2 == 1, f.IsNotDrawnAt(300900.0 + i % 2 * 0.25));
+            Assert.InRange(clock.Elapsed.TotalSeconds, 0.0, 2.0);
+        }
+
         // ----- never an own recording -----
 
         [Fact]

@@ -79,6 +79,8 @@ namespace Parsek
                 routeSourceIds, RecordingStore.CommittedTrees, PendingTreeSlot.PendingTree,
                 PendingTreeSlot.SavedPendingTreeDuringActiveRestore,
                 CommittedTreeRestoreAttempt.CommittedTreeRestoreAttemptTreeId);
+            // A recording kept although its files could not be read is held whole the same way.
+            routeSourceIds = HoldUnreadableKeptRecordingsForOptimizer(routeSourceIds, recordings);
 
             // Gap 5 (todo COMMITTED-ROW-IMMUTABILITY-GAPS): a row of split rules 1 to 3 keeps
             // every refusal its player settings make, so undoing a setting later never lets a
@@ -135,6 +137,40 @@ namespace Parsek
             // Flush all dirty recordings to disk so the crash window after
             // commit+optimize is closed (data no longer lives only in RAM).
             RecordingStore.FlushDirtyCommittedFiles();
+        }
+
+        /// <summary>
+        /// Adds to the held ids (a merge, split or trim skips them) every recording a restore
+        /// kept although its files could not be read (<see cref="Recording.SidecarUnreadableKept"/>):
+        /// while marked its files are the only copy of its data and its write is skipped, so a
+        /// merge into it or of it, a split or a trim would lose data. Returns <paramref name="heldIds"/> unchanged when there is none, else a copy
+        /// with them added. One Info line naming them.
+        /// </summary>
+        internal static HashSet<string> HoldUnreadableKeptRecordingsForOptimizer(
+            HashSet<string> heldIds, IReadOnlyList<Recording> recordings)
+        {
+            List<string> kept = null;
+            for (int i = 0; recordings != null && i < recordings.Count; i++)
+            {
+                Recording rec = recordings[i];
+                if (rec == null || !rec.SidecarUnreadableKept || string.IsNullOrEmpty(rec.RecordingId))
+                    continue;
+                if (kept == null)
+                    kept = new List<string>();
+                kept.Add(rec.RecordingId);
+            }
+            if (kept == null)
+                return heldIds;
+            var result = heldIds != null
+                ? new HashSet<string>(heldIds, StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < kept.Count; i++)
+                result.Add(kept[i]);
+            ParsekLog.Info("RecordingStore",
+                $"Optimization pass: {kept.Count.ToString(CultureInfo.InvariantCulture)} recording(s) held whole " +
+                $"because their files could not be read at load [{ParsekScenario.FormatUnwritableIds(kept)}] - " +
+                "no split, merge or trim until a load reads them");
+            return result;
         }
 
         /// <summary>
@@ -369,9 +405,11 @@ namespace Parsek
         /// <summary>
         /// The absorbed recording's id disappears with the merge, so every other recording's
         /// reference to it moves to the merge target, which now covers the absorbed time range:
-        /// a Relative section's <see cref="TrackSection.anchorRecordingId"/> and a
-        /// <see cref="Recording.ParentAnchorRecordingId"/>. Touched recordings are marked dirty
-        /// (the section anchor lives in the trajectory sidecar). One summary line when anything
+        /// a Relative section's <see cref="TrackSection.anchorRecordingId"/>, a
+        /// <see cref="Recording.ParentAnchorRecordingId"/> and a terminal spawn supersede mark
+        /// (<see cref="Recording.TerminalSpawnSupersededByRecordingId"/>; a mark that named a
+        /// missing recording would read as an undone docking). Recordings with a moved section
+        /// anchor are marked dirty (it lives in the trajectory sidecar). One summary line when anything
         /// moved.
         /// </summary>
         internal static void RepointAnchorsAfterOptimizationMerge(
@@ -383,10 +421,17 @@ namespace Parsek
                 return;
             int sections = 0;
             int parentAnchors = 0;
+            int spawnMarks = 0;
             for (int r = 0; r < recordings.Count; r++)
             {
                 var rec = recordings[r];
                 if (rec == null || ReferenceEquals(rec, absorbed)) continue;
+                if (!ReferenceEquals(rec, target)
+                    && string.Equals(rec.TerminalSpawnSupersededByRecordingId, absorbedId, StringComparison.Ordinal))
+                {
+                    rec.TerminalSpawnSupersededByRecordingId = targetId;
+                    spawnMarks++;
+                }
                 if (string.Equals(rec.ParentAnchorRecordingId, absorbedId, StringComparison.Ordinal))
                 {
                     rec.ParentAnchorRecordingId = targetId;
@@ -404,12 +449,13 @@ namespace Parsek
                     sections++;
                 }
             }
-            if (sections > 0 || parentAnchors > 0)
+            if (sections > 0 || parentAnchors > 0 || spawnMarks > 0)
             {
                 ParsekLog.Info("RecordingStore",
                     $"Optimization: anchors re-pointed {absorbedId} -> {targetId} " +
                     $"(sections={sections.ToString(CultureInfo.InvariantCulture)} " +
-                    $"parentAnchors={parentAnchors.ToString(CultureInfo.InvariantCulture)})");
+                    $"parentAnchors={parentAnchors.ToString(CultureInfo.InvariantCulture)} " +
+                    $"spawnMarks={spawnMarks.ToString(CultureInfo.InvariantCulture)})");
             }
         }
 
@@ -564,7 +610,7 @@ namespace Parsek
                 SplitRuleV4.NotePassSplit(original, second);
                 AssignSplitRoles(original, second, splitReasons[chosen]);
 
-                RetagLedgerActionsAfterOptimizationSplit(original, second);
+                RetagLedgerActionsAfterOptimizationSplit(original, second, deathLossesFollowCrew: true);
                 // SplitAtSection moved the terminal state onto the second half.
                 InFlightRecoveryRequest.MoveAwaitingStockPayout(
                     original.RecordingId, second.RecordingId, "optimization-split");
@@ -1067,14 +1113,23 @@ namespace Parsek
         /// <c>LedgerOrchestrator.NotifyLedgerTreeCommitted</c> converts the flight's events
         /// into rows: they are the rows-to-be, and the converter reads their tag as
         /// ownership (RETAG-ON-SPLIT-MISSES-LATER-ROWS).
+        /// <para>
+        /// <paramref name="deathLossesFollowCrew"/>: the optimizer pass gives the second half
+        /// the whole flight's crew end states, so the kerbal-death losses, rows and events,
+        /// go there too, also those before the cut (ONE-DEATH-PENALTY-PER-FLIGHT). The
+        /// version-4 append leaves it off: the old tip's deaths happened before its commit end
+        /// and stay with it.
+        /// </para>
         /// </summary>
-        internal static void RetagLedgerActionsAfterOptimizationSplit(Recording original, Recording second)
+        internal static void RetagLedgerActionsAfterOptimizationSplit(
+            Recording original, Recording second, bool deathLossesFollowCrew = false)
         {
             if (original == null || second == null) return;
             double splitUT = ResolveSplitSecondHalfUT(second);
             int deathIntervalsByEndUT;
             int retagged = Ledger.RetagActionsForSplitSecondHalf(
-                original.RecordingId, second.RecordingId, splitUT, out deathIntervalsByEndUT);
+                original.RecordingId, second.RecordingId, splitUT, out deathIntervalsByEndUT,
+                deathLossesFollowCrew);
             if (retagged > 0)
                 ParsekLog.Info("RecordingStore",
                     $"Optimization split: retagged {retagged} ledger action(s) from " +
@@ -1083,7 +1138,7 @@ namespace Parsek
 
             Ledger.AddSeedPendingRecordingForSplit(original.RecordingId, second.RecordingId);
             int eventsRetagged = GameStateStore.RetagEventsForSplitSecondHalf(
-                original.RecordingId, second.RecordingId, splitUT);
+                original.RecordingId, second.RecordingId, splitUT, deathLossesFollowCrew);
             int scienceRetagged = GameStateRecorder.RetagPendingScienceForSplitSecondHalf(
                 original.RecordingId, second.RecordingId, splitUT);
             if (eventsRetagged > 0 || scienceRetagged > 0)

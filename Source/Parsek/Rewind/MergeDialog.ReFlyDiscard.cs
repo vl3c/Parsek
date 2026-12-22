@@ -1629,8 +1629,7 @@ namespace Parsek
                     continue;
 
                 RewindPointReaper.ReleaseQuicksaveFile(rp);
-                scenario.RewindPoints.RemoveAt(i);
-                RecordingsTableUI.ClearRewindSlotCanInvokeLogState(rp.RewindPointId);
+                RewindPointReaper.RemoveRewindPointAt(scenario.RewindPoints, i);
                 RewindPointReaper.ClearBranchPointBackref(rp);
                 ParsekLog.Info("ReFlySession",
                     $"Discard removed session provisional RP rp={rp.RewindPointId ?? "<no-id>"} " +

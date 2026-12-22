@@ -134,7 +134,8 @@ forbidden = [
 ]
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0555`; every bound inverted reds.
+gating        = true
 tombstones    = { min = 1, max = 1 }
 supersedeRows = { max = 0 }
 

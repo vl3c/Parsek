@@ -62,6 +62,7 @@ GS1_PARAMS = {
     "stageSettleFrames": 2,
     "chuteArmMaxRateMps": 30.0,
     "chuteFullDeployAltMeters": 600.0,
+    "chuteDescentPhysicsWarp": False,
     "landedSituations": ["LANDED", "SPLASHED"],
     "ascentTimeoutSeconds": 90.0,
     "coastTimeoutSeconds": 120.0,
@@ -1836,7 +1837,10 @@ class Gs1FocusImpactSpecTests(unittest.TestCase):
             ca1 = tomllib.load(fh)["driver"]["missionParams"]
         self.assertIs(True, ca1.get("focusImpactAtExit"))
         rest = {k: v for k, v in ca1.items() if k != "focusImpactAtExit"}
-        self.assertEqual(GS1_PARAMS, rest)
+        # GS-1 also turns the 2x canopy descent off (it is the 1x control); CA-1 never
+        # opens the upper chute, so the key would do nothing there.
+        control = {k: v for k, v in GS1_PARAMS.items() if k != "chuteDescentPhysicsWarp"}
+        self.assertEqual(control, rest)
 
 
 

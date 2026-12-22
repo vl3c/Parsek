@@ -116,8 +116,9 @@ steps = [
   { cmd = "Rewatch",           args = { op = "probe", check = "pauseexit" },               expect = "OK", budget = 60 },
   { cmd = "Rewatch",           args = { op = "probe", check = "leaveconfirm" },            expect = "OK", budget = 60 },
   # A 1x wait through the count, the leave, the restore and the cold return; it completes in
-  # the Space Center (the restored clock is the return point's, about the hop's end; MRW-2).
-  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+375}", maxRate = "1" },         expect = "OK", budget = 240 },
+  # the Space Center (the restored clock is the return point's, about the hop's end, now an
+  # estimated startUT + 182..190; MRW-2).
+  { cmd = "WarpToUT",          args = { ut = "${rw.startUT+216}", maxRate = "1" },         expect = "OK", budget = 240 },
   { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
   { cmd = "SaveGame",          args = { name = "mrw3-after" },                             expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
@@ -127,7 +128,7 @@ steps = [
 throttle              = 1.0
 apoapsisWindowMeters  = { min = 6000, max = 30000 }
 chuteArmMaxRateMps    = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations      = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds  = 90
 coastTimeoutSeconds   = 180
@@ -144,7 +145,8 @@ pairs = [ { reference = "mrw3-ref", candidate = "mrw3-after" } ]
 minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
 
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-19_2241`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [expectations.logContracts]

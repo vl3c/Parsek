@@ -528,6 +528,7 @@ namespace Parsek
                 parked.OrbitSegments,
                 parked.PartEvents,
                 parked.FlagEvents,
+                parked.SegmentEvents,
                 parked.TrackSections,
                 parked.lastEmittedTerminalEvents);
             ParsekLog.Info("Flight",
@@ -632,6 +633,7 @@ namespace Parsek
             treeRec.OrbitSegments.AddRange(recorder.OrbitSegments);
             treeRec.PartEvents.AddRange(recorder.PartEvents);
             treeRec.FlagEvents.AddRange(recorder.FlagEvents);
+            treeRec.SegmentEvents.AddRange(recorder.SegmentEvents);
             treeRec.TrackSections.AddRange(recorder.TrackSections);
 
             // Sort events chronologically — mixed sources can produce out-of-order data.
@@ -645,6 +647,9 @@ namespace Parsek
             var sortedFlagEvents = FlightRecorder.StableSortByUT(treeRec.FlagEvents, e => e.ut);
             treeRec.FlagEvents.Clear();
             treeRec.FlagEvents.AddRange(sortedFlagEvents);
+            var sortedSegmentEvents = FlightRecorder.StableSortByUT(treeRec.SegmentEvents, e => e.ut);
+            treeRec.SegmentEvents.Clear();
+            treeRec.SegmentEvents.AddRange(sortedSegmentEvents);
 
             // Populate VesselPersistentId if not already set
             if (treeRec.VesselPersistentId == 0 && recorder.RecordingVesselId != 0)
@@ -671,15 +676,17 @@ namespace Parsek
             // The recorder stays IsRecording=true and will append new frames as they come in.
             int flushedPoints = recorder.Recording.Count;
             int flushedEvents = recorder.PartEvents.Count;
+            int flushedSegmentEvents = recorder.SegmentEvents.Count;
             recorder.Recording.Clear();
             recorder.OrbitSegments.Clear();
             recorder.PartEvents.Clear();
             recorder.FlagEvents.Clear();
+            recorder.SegmentEvents.Clear();
             recorder.TrackSections.Clear();
 
             ParsekLog.Verbose("Flight",
                 $"Flushed recorder→active-tree '{recId}' for serialization: " +
-                $"{flushedPoints} points, {flushedEvents} part events " +
+                $"{flushedPoints} points, {flushedEvents} part events, {flushedSegmentEvents} segment events " +
                 $"(tree recording now has {treeRec.Points.Count} points " +
                 $"(+{treeRec.Points.Count - prevPointCount}), " +
                 $"{treeRec.PartEvents.Count} part events " +
@@ -1122,9 +1129,10 @@ namespace Parsek
         // watch entry syncs ghost visuals at the same clock the engine renders the member at.
         // Returns false (loopUT = currentUT) for non-unit-member / non-looping watch.
         internal bool TryResolveUnitMemberPlaybackUTForWatch(
-            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
+            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT,
+            long copyCycle = -1)
             => engine.TryResolveUnitMemberPlaybackUT(
-                recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT);
+                recordingIndex, currentUT, memberStartUT, memberEndUT, copyCycle, out loopUT, out _);
 
         /// <summary>
         /// Read-only accessor on the current frame's cached loop unit set.
@@ -1285,6 +1293,8 @@ namespace Parsek
             engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
             engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
+            // Copies of one re-aimed loop member fly different windows.
+            engine.ResolveCopyTrajectory = PlaybackHost.ResolveCopyTrajectory;
             // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
             // drawn standing at its first point before its start.
             engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
@@ -2113,8 +2123,9 @@ namespace Parsek
         // cycle, a plain loop on its own schedule, anything else on the game UT.
         internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)
         {
-            // The copy the camera watches, on that copy's own cycle clock (a per-recording overlap
-            // loop resolves the clock from the state's cycle); the slot's copy otherwise.
+            // The copy the camera watches, on that copy's own cycle clock (read from the state's
+            // cycle, for a loop of one recording and a mission's member alike); the slot's copy
+            // otherwise.
             GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
             if (state == null && engine != null && engine.ghostStates != null)
                 engine.ghostStates.TryGetValue(index, out state);
@@ -2142,10 +2153,15 @@ namespace Parsek
         /// </summary>
         /// <summary>
         /// The trajectory the engine plays for <paramref name="index"/> (a re-aim loop member's
-        /// window transfer), so the far watch resolves the ghost where it is drawn.
+        /// window transfer; the watched copy's own window when the watch is on an older copy), so the
+        /// far watch resolves the ghost where it is drawn.
         /// </summary>
         internal IPlaybackTrajectory PlaybackTrajectoryForFarWatch(int index, Recording rec)
-            => PlaybackHost.PlaybackTrajectoryFor(index, rec);
+        {
+            IPlaybackTrajectory slotTraj = PlaybackHost.PlaybackTrajectoryFor(index, rec);
+            GhostPlaybackState copy = FindWatchedOverlapCopyForFarWatch(index);
+            return copy != null ? PlaybackHost.ResolveCopyTrajectory(index, slotTraj, copy.loopCycleIndex) : slotTraj;
+        }
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
@@ -2459,6 +2475,9 @@ namespace Parsek
             // From here on an onVesselSwitching in this scene is a real focus change;
             // the scene-entry initial focus fired before this point and was ignored.
             ParsekScenario.NoteFlightSceneReadyForVesselSwitchFlag();
+            // The load a Fly click asked for is over: its intent has its limit from now on.
+            // Before every early return below.
+            StockActionIntentLoadTie.NoteFlightReady(Time.realtimeSinceStartup);
             LogFlightReadyFocus();
             // A loaded game never holds a camera drone: every save strips it (design 9). The one
             // drone a load brings on purpose is a Mission Rewatch flight start's own
@@ -2504,6 +2523,7 @@ namespace Parsek
             {
                 ParsekLog.Info("Flight",
                     "OnFlightReady: live recorder/tree already own the current flight — skipping reset");
+                RunSceneEntryTimelineStepsIfNotYetRun("live-recorder");
                 ConsumeFreshRecordingAfterDiscardedRestore(restoreScheduled: false);
                 return;
             }
@@ -2520,6 +2540,7 @@ namespace Parsek
                     $"OnFlightReady: keeping tree '{activeTree.TreeName}' id={activeTree.Id} " +
                     $"recordings={activeTree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
                     "stopped before flight ready in this scene - skipping reset");
+                RunSceneEntryTimelineStepsIfNotYetRun("stopped-tree");
                 ConsumeFreshRecordingAfterDiscardedRestore(restoreScheduled: false);
                 return;
             }
@@ -2617,43 +2638,7 @@ namespace Parsek
                     "OnFlightReady: no pending cleanup data — skipping CleanupOrphanedSpawnedVessels");
             }
 
-            // Seed lastLandedUT if vessel is already on the surface (save-loaded pad, Mun lander, etc.)
-            var activeVessel = FlightGlobals.ActiveVessel;
-            if (activeVessel != null &&
-                (activeVessel.situation == Vessel.Situations.LANDED ||
-                 activeVessel.situation == Vessel.Situations.SPLASHED))
-            {
-                lastLandedUT = Planetarium.GetUniversalTime();
-                ParsekLog.Verbose("Flight", $"Seeded lastLandedUT={lastLandedUT:F1} (vessel already {activeVessel.situation})");
-            }
-
-            // Phase 6b: Evaluate ghost chains and ghost claimed vessels
-            uint flightReadyPlayerPid = activeVessel != null ? activeVessel.persistentId : 0u;
-            bool playerGhostedBeforeChainFeed = flightReadyPlayerPid != 0
-                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
-            SpawnHost.EvaluateAndApplyGhostChains();
-            bool playerGhostedByChainFeed = !playerGhostedBeforeChainFeed && flightReadyPlayerPid != 0
-                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
-            PlaybackHost.RestoreReFlyInvokeHoldsFromMarker(Planetarium.GetUniversalTime());
-            PlaybackHost.RestoreRewindVesselHolds(Planetarium.GetUniversalTime());
-            // A flight load outside Re-Fly onto a vessel a committed flight claims: the chain
-            // feed ghosted it, so the player leaves for the Space Center (design 12.5).
-            OnFlightReadyClaimedPlayerVesselLeave(flightReadyPlayerPid, playerGhostedByChainFeed);
-
-            // Capture active vessel PID at scene entry for stateless spawn dedup bypass.
-            // After revert, the pad vessel shares the same PID as recorded vessels — at
-            // spawn time, SpawnVesselOrChainTip checks this static PID instead of relying
-            // on per-recording transient flags that could be lost on Recording recreation.
-            SceneEntryVesselScope.SceneEntryActiveVesselPid =
-                (activeVessel != null) ? activeVessel.persistentId : 0;
-            SceneEntryVesselScope.SceneEntryActiveVesselGuid =
-                (activeVessel != null && activeVessel.id != Guid.Empty)
-                    ? activeVessel.id.ToString("N")
-                    : null;
-            if (SceneEntryVesselScope.SceneEntryActiveVesselPid != 0)
-                ParsekLog.Verbose("Flight",
-                    $"Scene entry active vessel pid={SceneEntryVesselScope.SceneEntryActiveVesselPid} " +
-                    $"guid={SceneEntryVesselScope.SceneEntryActiveVesselGuid ?? "(none)"}");
+            RunSceneEntryTimelineSteps("flight-ready");
 
             MaybeShowPendingTreeMergeDialogOnFlightReady();
 

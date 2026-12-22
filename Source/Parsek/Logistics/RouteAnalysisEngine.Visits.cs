@@ -13,6 +13,98 @@ namespace Parsek.Logistics
     internal static partial class RouteAnalysisEngine
     {
         /// <summary>
+        /// A dock flown from the station's half records the station as the transport and the
+        /// ship as the endpoint. Each such window of <paramref name="ordered"/> is replaced by
+        /// a copy with the sides as the ship would have recorded them
+        /// (<see cref="RouteVisits.SwapSides"/>), before anything reads a carrier, a cargo or an
+        /// endpoint from it, so it folds into its station's stop like any other re-dock there
+        /// (owner ruling 2026-12-20 "Same station stop"). Same list when there is none.
+        /// </summary>
+        private static List<WindowOnRecording> ReadFromTheShipsSide(
+            List<WindowOnRecording> ordered, Recording originRec, RouteAnalysisLogMode logMode)
+        {
+            var windows = new List<RouteConnectionWindow>(ordered.Count);
+            for (int i = 0; i < ordered.Count; i++)
+                windows.Add(ordered[i].Window);
+            int[] stationWindow = RouteVisits.FindFlipped(windows, ShipEvidenceOf(originRec));
+            if (stationWindow == null)
+                return ordered;
+            var read = new List<WindowOnRecording>(ordered);
+            for (int i = 0; i < read.Count; i++)
+            {
+                if (stationWindow[i] < 0)
+                    continue;
+                RouteConnectionWindow station = windows[stationWindow[i]];
+                read[i] = new WindowOnRecording
+                {
+                    Source = ordered[i].Source,
+                    Window = RouteVisits.SwapSides(windows[i], station)
+                };
+                Diag(logMode,
+                    $"Route visits: dock flown from the station's half, sides swapped " +
+                    $"window={windows[i].WindowId ?? "<none>"} stationWindow={station.WindowId ?? "<none>"} " +
+                    $"stationPid={station.TransferTargetVesselPid.ToString(CultureInfo.InvariantCulture)}");
+            }
+            return read;
+        }
+
+        /// <summary>
+        /// The ids of the complete windows of <paramref name="tree"/> that were flown from the
+        /// station's half, as the analysis reads them (<see cref="ReadFromTheShipsSide"/>);
+        /// null when there is none. For the readers of the recorded windows. Pure.
+        /// </summary>
+        internal static HashSet<string> CollectFlippedWindowIds(RecordingTree tree)
+        {
+            HashSet<string> path = CollectSourcePathRecordingIds(tree);
+            if (path == null)
+                return null;
+            var windows = new List<RouteConnectionWindow>();
+            foreach (string id in path)
+            {
+                if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec?.RouteConnectionWindows == null)
+                    continue;
+                foreach (RouteConnectionWindow w in rec.RouteConnectionWindows)
+                    if (w != null && w.IsComplete && !double.IsNaN(w.DockUT))
+                        windows.Add(w);
+            }
+            if (windows.Count < 2)
+                return null;
+            windows.Sort((a, b) => a.DockUT.CompareTo(b.DockUT));
+            Recording root = null;
+            if (!string.IsNullOrEmpty(tree.RootRecordingId))
+                tree.Recordings.TryGetValue(tree.RootRecordingId, out root);
+            int[] stationWindow = RouteVisits.FindFlipped(windows, ShipEvidenceOf(root));
+            if (stationWindow == null)
+                return null;
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < windows.Count; i++)
+                if (stationWindow[i] >= 0 && !string.IsNullOrEmpty(windows[i].WindowId))
+                    ids.Add(windows[i].WindowId);
+            return ids;
+        }
+
+        private static RouteVisits.ShipEvidence ShipEvidenceOf(Recording originRec)
+        {
+            if (originRec == null)
+                return default(RouteVisits.ShipEvidence);
+            RouteOriginProof proof = originRec.RouteOriginProof;
+            if (proof != null)
+                return new RouteVisits.ShipEvidence
+                {
+                    RootPartUId = proof.StartDockedTransportRootPartUId,
+                    DepotRootPartUId = proof.StartDockedOriginRootPartUId
+                };
+            // A recording that holds a dock is the merged vessel: its pid and parts are both halves'.
+            if (originRec.RouteConnectionWindows != null && originRec.RouteConnectionWindows.Count > 0)
+                return default(RouteVisits.ShipEvidence);
+            return new RouteVisits.ShipEvidence
+            {
+                Pid = originRec.VesselPersistentId,
+                Parts = originRec.RouteRunManifest?.TransportPartPersistentIds
+            };
+        }
+
+        /// <summary>
         /// The harvest windows that end a visit when they fall between two docks (plan 5.1
         /// clause 5): on a tree, those of the transport's own line walked back from the
         /// flight's last cargo window (the line the harvest check reads); on a single

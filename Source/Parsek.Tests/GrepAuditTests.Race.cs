@@ -69,7 +69,7 @@ namespace Parsek.Tests
         /// <summary>The race log tags (plan OV-57): one plain tag per subsystem, never a nested
         /// form. A task that first logs under a new tag adds it here. In-game test files
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
-        internal static readonly string[] RaceLogTags = { "Race", "RaceLooks", "RivalLane" };
+        internal static readonly string[] RaceLogTags = { "Race", "RaceLooks", "RaceSites", "RivalLane" };
 
         /// <summary>The tag of the main menu window every session passes, a single-player one too. Not
         /// a race tag: a single-player log may hold it.</summary>
@@ -1802,7 +1802,7 @@ namespace Parsek.Tests
         internal static readonly RaceGateReader[] RaceGateReaders =
         {
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "HasRaceMark",
-                "the log line of each scene request: a race save is named as one while Parsek is inert too"),
+                "the log line of each scene request, and the space center sites the entered game wants: both hold while Parsek is inert"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
                 "the same log line, which prints both answers; and the race session, which lives while the race is active"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",

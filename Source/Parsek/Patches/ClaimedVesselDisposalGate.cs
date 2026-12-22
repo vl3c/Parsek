@@ -76,13 +76,15 @@ namespace Parsek
 
         /// <summary>
         /// Live: is the real vessel held back by a committed future flight right now? Never
-        /// throws; a failure reads as "not held", the pre-existing behaviour.
+        /// throws; a failure reads as "not held", the pre-existing behaviour, unless the caller
+        /// destroys on that answer and passes <paramref name="failureMeansHeld"/>.
         /// </summary>
-        internal static bool IsHeldLive(Vessel v, string site, out GhostChain claiming)
+        internal static bool IsHeldLive(
+            Vessel v, string site, out GhostChain claiming, bool failureMeansHeld = false)
         {
             claiming = null;
             if (v == null) return false;
-            return IsHeldLive(v.persistentId, LiveGuidOf(v), site, out claiming);
+            return IsHeldLive(v.persistentId, LiveGuidOf(v), site, out claiming, failureMeansHeld);
         }
 
         /// <summary>
@@ -116,7 +118,8 @@ namespace Parsek
         /// <see cref="IsHeldLive(Vessel, string, out GhostChain)"/> for the vessel's pid and
         /// launch guid (null when unknown). Never throws.
         /// </summary>
-        internal static bool IsHeldLive(uint pid, string liveGuid, string site, out GhostChain claiming)
+        internal static bool IsHeldLive(
+            uint pid, string liveGuid, string site, out GhostChain claiming, bool failureMeansHeld = false)
         {
             claiming = null;
             try
@@ -145,9 +148,9 @@ namespace Parsek
                 ParsekLog.WarnRateLimited(Tag, "held-check-threw-" + pid.ToString(CultureInfo.InvariantCulture),
                     "Claimed-vessel check threw " + ex.GetType().Name + ": " + ex.Message
                     + " site=" + (site ?? "?") + " pid=" + pid.ToString(CultureInfo.InvariantCulture)
-                    + " - treating the vessel as not held");
+                    + " - treating the vessel as " + (failureMeansHeld ? "held" : "not held"));
                 claiming = null;
-                return false;
+                return failureMeansHeld;
             }
         }
 
