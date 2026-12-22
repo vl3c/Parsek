@@ -307,7 +307,7 @@ went.
 | R3W-01 | Neutral skip reason for host-filtered entries | S | P2c-03 | - | - | - | no | - | merged #3412 |
 | R3W-02 | `RivalFlight` value type | S | P2c-01, P12-01 | - | - | - | in-game | - | merged #3406 |
 | R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 2 (being built) |
-| R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | 0 (in review) |
+| R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | merged #3470 |
 | R3W-05 | `RivalStore` | M | R3W-03, R3E-04, T-16 | - | - | - | in-game | - | 5 |
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |
 | R3W-07 | Rival frame: flags and the open queue (pure) | S | R3W-01, R3W-02 | - | - | - | in-game | - | merged #3446 |
@@ -324,7 +324,7 @@ went.
 | R3W-18 | `RivalMapPresence` | M | R3W-09, R3W-11, R3W-15, R3W-17, P3-04, P3-05, R5-04, R3W-33 | - | - | r3w Q2 (assumed a) | in-game | - | 9 |
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | 10 |
 | R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | 11 |
-| R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | 1 |
+| R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | 0 (in review, #3476) |
 | R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | 8 |
 | R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | 10 |
 | R3W-24 | Plaque replicas in flight | M | R3W-23 | S7 | - | - | in-game | - | 11 |
@@ -714,7 +714,7 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Gate and setup (the critical chain) | R1-10, R1-11, R1-12 (in review); R1-14 (being built) | R1-23, then T-13; R1-19, R1-15, R1-17 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
 | Export (the critical chain) | R3E-01 with R3E-02 (in review); R3E-03, R3E-26 (being built) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-06, then R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
-| Rival lane | R3W-04 (in review); R3W-03 (being built) | R3W-21 | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
+| Rival lane | R3W-21 (in review); R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
 | Engine and lane | P2b-09 with P2b-10 (in review) | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
@@ -1184,7 +1184,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-60 | Campaign ladders under a copy lease | merged #3402 |
 | P2b-09 | The catalog moves onto the lane | 0 |
 | P2b-10 | The lane owns its resets | 0 |
-| R3W-04 | Payload loader and the flattening of relati... | 0 |
+| R3W-04 | Payload loader and the flattening of relati... | merged #3470 |
 | R3W-03 | Header loader from the tree file | 2 |
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 |
@@ -1317,7 +1317,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3E-06 | The capture switch for race-only facts | 0 |
 | R5-04 | Ghost map vessels carry the style (A5) | 0 |
 | R3E-13 | Record a vessel's end outside a recording (... | 1 |
-| R3W-21 | Missing parts | 1 |
+| R3W-21 | Missing parts | 0 (in review, #3476) |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | 4 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
 | T-47 | Rival fixture content for hosted cells | 5 |

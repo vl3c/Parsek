@@ -109,12 +109,15 @@ namespace Parsek
         /// <summary>
         /// Every hole of <paramref name="sections"/> (consecutive pairs whose gap is above
         /// <see cref="MinHoleSeconds"/>) with its outcome, in section order. Gaps at or below
-        /// the floor are not holes and are not listed.
+        /// the floor are not holes and are not listed. <paramref name="covered"/> answers whether a
+        /// section or a segment reaches into an open interval, for a caller that sorted them; without
+        /// it every hole walks both lists.
         /// </summary>
         internal static List<HoleResult> Scan(
             List<TrackSection> sections,
             List<OrbitSegment> recordedSegments,
-            Func<string, BridgeBody?> bodies)
+            Func<string, BridgeBody?> bodies,
+            Func<double, double, bool> covered = null)
         {
             var results = new List<HoleResult>();
             if (sections == null || sections.Count < 2)
@@ -123,7 +126,7 @@ namespace Parsek
             {
                 if (!IsHoleCandidate(sections, i))
                     continue;
-                results.Add(EvaluateHole(sections, i, recordedSegments, bodies));
+                results.Add(EvaluateHole(sections, i, recordedSegments, bodies, covered));
             }
             return results;
         }
@@ -145,7 +148,8 @@ namespace Parsek
             List<TrackSection> sections,
             int i,
             List<OrbitSegment> recordedSegments,
-            Func<string, BridgeBody?> bodies)
+            Func<string, BridgeBody?> bodies,
+            Func<double, double, bool> covered = null)
         {
             var result = new HoleResult
             {
@@ -185,7 +189,9 @@ namespace Parsek
                 || !string.Equals(next.bodyName, tail.bodyName, StringComparison.Ordinal))
                 return Decline(result, DeclineBodyChange);
 
-            string inHole = FindCoverInHole(sections, i, recordedSegments, result.StartUT, result.EndUT);
+            string inHole = covered == null
+                ? FindCoverInHole(sections, i, recordedSegments, result.StartUT, result.EndUT)
+                : covered(result.StartUT, result.EndUT) ? DeclineSectionInHole : null;
             if (inHole != null)
                 return Decline(result, inHole);
 
