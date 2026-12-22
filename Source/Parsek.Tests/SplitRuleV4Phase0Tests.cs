@@ -155,8 +155,14 @@ namespace Parsek.Tests
 
         internal static void LoadSnapshots(string saveDir, bool withoutParts = false)
         {
+            LoadSnapshots(saveDir, RecordingStore.CommittedRecordings.ToList(), withoutParts);
+        }
+
+        /// <summary>The snapshots of some of a loaded fixture's recordings.</summary>
+        internal static void LoadSnapshots(string saveDir, IEnumerable<Recording> recordings, bool withoutParts)
+        {
             string dir = Path.Combine(saveDir, "Parsek", "Recordings");
-            foreach (Recording rec in RecordingStore.CommittedRecordings.ToList())
+            foreach (Recording rec in recordings)
             {
                 string v = Path.Combine(dir, rec.RecordingId + "_vessel.craft");
                 string g = Path.Combine(dir, rec.RecordingId + "_ghost.craft");
@@ -173,14 +179,14 @@ namespace Parsek.Tests
 
         /// <summary>Loads a fixture fresh, with snapshots but without their parts (the version 4
         /// judgment reads a snapshot's ORBIT; stored rows and versions 1 to 3 read none of it, and
-        /// reading the snapshots is most of a load; a caller that compares whole snapshots asks for the
-        /// parts), optionally forced to a version and
+        /// reading the snapshots is most of a load; a caller that compares whole snapshots loads them
+        /// itself, for the recordings it compares), optionally forced to a version and
         /// optimized.</summary>
-        internal static bool Load(string saveDir, int forceVersion, bool snapshots = true, bool withoutParts = true)
+        internal static bool Load(string saveDir, int forceVersion, bool snapshots = true)
         {
             OptimizerRepeatPassSweepTests.Reset();
             if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) return false;
-            if (snapshots) LoadSnapshots(saveDir, withoutParts);
+            if (snapshots) LoadSnapshots(saveDir, withoutParts: true);
             if (forceVersion > 0)
             {
                 RecordingOptimizer.ForceSplitRuleVersionForTesting(RecordingStore.CommittedRecordings.ToList(), forceVersion);
