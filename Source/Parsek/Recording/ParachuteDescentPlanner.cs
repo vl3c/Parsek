@@ -382,7 +382,7 @@ namespace Parsek
                 TrajectoryPoint p = a;
                 p.ut = ut;
                 p.latitude = a.latitude + (b.latitude - a.latitude) * t;
-                p.longitude = a.longitude + (b.longitude - a.longitude) * t;
+                p.longitude = TrajectoryMath.LerpLongitudeDegrees(a.longitude, b.longitude, t);
                 p.altitude = a.altitude + (b.altitude - a.altitude) * t;
                 p.velocity = b.velocity;
                 return p;

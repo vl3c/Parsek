@@ -1045,7 +1045,7 @@ namespace Parsek
                 {
                     double t = (double)k / (double)n;
                     double lat = segEnd.latitude + (segStart.latitude - segEnd.latitude) * t;
-                    double lon = segEnd.longitude + (segStart.longitude - segEnd.longitude) * t;
+                    double lon = TrajectoryMath.LerpLongitudeDegrees(segEnd.longitude, segStart.longitude, t);
                     double alt = segEnd.altitude + (segStart.altitude - segEnd.altitude) * t;
                     double ut = segEnd.ut + (segStart.ut - segEnd.ut) * t;
                     Vector3d worldPos = latLonAltToWorldPos(lat, lon, alt);
@@ -1120,7 +1120,7 @@ namespace Parsek
             {
                 ut = later.ut + (earlier.ut - later.ut) * t,
                 latitude = later.latitude + (earlier.latitude - later.latitude) * t,
-                longitude = later.longitude + (earlier.longitude - later.longitude) * t,
+                longitude = TrajectoryMath.LerpLongitudeDegrees(later.longitude, earlier.longitude, t),
                 altitude = later.altitude + (earlier.altitude - later.altitude) * t,
                 rotation = SlerpQuaternionManaged(later.rotation, earlier.rotation, t),
                 velocity = new Vector3(

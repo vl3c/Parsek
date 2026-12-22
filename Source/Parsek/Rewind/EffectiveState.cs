@@ -2637,7 +2637,7 @@ namespace Parsek
                 // sees subtreeCount=2 with both members chain-skipped, and
                 // 0 supersede rows are written → the destroyed run stays
                 // visible in mission list / ghost playback. Gated on
-                // StartUT > marker.InvokedUT so pre-rewind PID history is
+                // StartUT >= the rewind point's UT so pre-rewind PID history is
                 // not collapsed into the closure.
                 EnqueuePidPeerSiblings(
                     currentRec, recById, queue, result, marker, ref pidPeersAdded);
@@ -2992,8 +2992,8 @@ namespace Parsek
         // recordings that belong in the suppressed closure but escape both the
         // ChainId walk and the BranchPoint walk because they have neither a
         // parent BP linking back to origin nor a shared ChainId. Match by
-        // (TreeId, VesselPersistentId) and gate strictly on StartUT >
-        // InvokedUT-epsilon so prior-flight history for the same physical
+        // (TreeId, VesselPersistentId) and gate strictly on StartUT >=
+        // rewind UT - epsilon (ResolvePidPeerMinStartUT) so prior-flight history for the same physical
         // vessel — which legitimately predates the rewind point — is never
         // collapsed into the closure.
         //
@@ -3001,10 +3001,31 @@ namespace Parsek
         // (which derives from sampler-stamped UTs) without admitting any real
         // pre-rewind sample. The recorder samples at ≥10 Hz; 0.05 s is half a
         // typical sample interval, so a recording whose first sample is at
-        // marker.InvokedUT exactly is treated as part of the closure (it was
+        // the rewind UT exactly is treated as part of the closure (it was
         // started by the re-fly resume), while one stamped 0.1+ s before is
         // treated as prior history.
         internal const double PidPeerStartUtEpsilonSeconds = 0.05;
+
+        /// <summary>
+        /// The earliest StartUT at which a recording of the same vessel counts as a part of the
+        /// flight this session replaces: the rewind point's own UT when the marker has one, less
+        /// the sampling epsilon. <see cref="ReFlySessionMarker.InvokedUT"/> is the clock after
+        /// the load and the wait for the vessel, a different length each time: compared with it,
+        /// an earlier attempt into the slot whose load was quicker read as history from before
+        /// the rewind and its ghost played beside the live ship (todo
+        /// SECOND-REFLY-SHOWS-FIRST-ATTEMPT). Play writes InvokedUT at or after the rewind
+        /// point's UT; a marker holding them the other way round (an injected rewind point) keeps
+        /// the smaller one. NaN when the marker has no usable time. Pure.
+        /// </summary>
+        internal static double ResolvePidPeerMinStartUT(ReFlySessionMarker marker)
+        {
+            if (marker == null || double.IsNaN(marker.InvokedUT) || double.IsInfinity(marker.InvokedUT))
+                return double.NaN;
+            double rewindUT = marker.RewindPointUT;
+            bool hasRewindUT = !double.IsNaN(rewindUT) && !double.IsInfinity(rewindUT) && rewindUT > 0.0;
+            double cutoffUT = hasRewindUT ? Math.Min(rewindUT, marker.InvokedUT) : marker.InvokedUT;
+            return cutoffUT - PidPeerStartUtEpsilonSeconds;
+        }
 
         private static void EnqueuePidPeerSiblings(
             Recording rec,
@@ -3017,10 +3038,8 @@ namespace Parsek
             if (rec == null) return;
             if (rec.VesselPersistentId == 0) return;
             if (string.IsNullOrEmpty(rec.TreeId)) return;
-            if (marker == null) return;
-            if (double.IsNaN(marker.InvokedUT) || double.IsInfinity(marker.InvokedUT)) return;
-
-            double minStart = marker.InvokedUT - PidPeerStartUtEpsilonSeconds;
+            double minStart = ResolvePidPeerMinStartUT(marker);
+            if (double.IsNaN(minStart)) return;
             foreach (var cand in recById.Values)
             {
                 if (cand == null) continue;
