@@ -38,6 +38,12 @@ namespace Parsek
 
         /// <summary>Makes the race and starts its game.</summary>
         bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason);
+
+        /// <summary>The race in a shared folder.</summary>
+        bool ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason);
+
+        /// <summary>Joins a race, or starts over as one of its players, and starts the game.</summary>
+        bool Join(RaceJoinRequest request, out string reason);
     }
 
     /// <summary>
@@ -206,6 +212,15 @@ namespace Parsek
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (2/2)";
                     parts = ToFit(CreateRulesPage(), 470f);
+                    break;
+                case RaceSetupPage.JoinFolder:
+                    title = "Join a Multiplayer Game (1/2)";
+                    parts = JoinFolderPage();
+                    height = 180f;
+                    break;
+                case RaceSetupPage.JoinSeat:
+                    title = "Join a Multiplayer Game (2/2)";
+                    parts = ToFit(JoinSeatPage(), 480f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)));
                     break;
                 case RaceSetupPage.Continue:
                     title = "Continue a Multiplayer Game";

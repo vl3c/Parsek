@@ -178,4 +178,104 @@ namespace Parsek.Tests
             Assert.StartsWith("space center 2, on the other side", RaceSetupText.PlaceOfSlot(1));
         }
     }
+
+    /// <summary>What the Join pages show of a race and ask for (multiplayer R1-17).</summary>
+    public class RaceJoinFormTests
+    {
+        private static RaceJoinForm Shown(InMemoryRaceFolder shared, RaceJoinForm form = null)
+        {
+            RaceJoinView view;
+            string reason;
+            Assert.True(RaceJoinView.TryRead(shared, out view, out reason), reason);
+            form = form ?? new RaceJoinForm { SharedFolder = "C:\\Sync\\Race", DisplayName = "Dan" };
+            form.Show(view, RaceJoinPlanTests.Install());
+            return form;
+        }
+
+        // Vera made the race: site 0, look 2.
+        [Fact]
+        public void TheSecondPlayer()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            RaceJoinForm form = Shown(shared);
+            Assert.Equal("Mun or Bust", form.GameName);
+            Assert.Equal(new[] { null, null, "Vera", null }, Enumerable.Range(0, 4).Select(form.WhoHasLook));
+            Assert.Equal(0, form.Look);
+            Assert.Equal(1, form.PlayersFound);
+            Assert.True(form.CanJoin);
+            Assert.False(form.IsFull || form.StillArriving);
+            Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
+            Assert.Equal("mode of CAREER. The game never ends.\nParts that count: the base game, Making History, ReStock+.",
+                form.Rules(mode => "mode of " + mode));
+            Assert.Equal(new[]
+            {
+                "Making History counts in this game and you do not have it: you can still join, with fewer parts.",
+                "Mods you do not have: Mech.",
+                "Mods only you have: Kopernicus.",
+                "Mods in another version: Parsek 1.0.3.0 (here 1.0.4.0).",
+            }, form.Notes());
+
+            // The page says what the join then does.
+            RaceJoinPlan plan = RaceJoinPlanTests.Plan(form.Request(), shared);
+            Assert.Equal(0, plan.Look);
+            Assert.Equal(1, plan.Link.SiteSlot);
+        }
+
+        [Fact]
+        public void ATakenLookMovesThePickToAFreeOne()
+        {
+            var form = new RaceJoinForm { Look = 2 };
+            Assert.Equal(0, Shown(RaceJoinPlanTests.Shared(), form).Look);
+            form.Look = 1;
+            Shown(RaceJoinPlanTests.Shared().WithPlayer(RaceJoinPlanTests.Player('b', "<b>Ana", 1, 1)), form);
+            Assert.Equal(0, form.Look);
+            Assert.Equal("bAna", form.WhoHasLook(1));
+        }
+
+        [Fact]
+        public void AFullGameCanOnlyBeStartedOver()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared();
+            shared.WithPlayer(RaceJoinPlanTests.Player('b', "Ana", 0, 1)).WithPlayer(RaceJoinPlanTests.Player('c', "Dan", 1, 2))
+                .WithPlayer(RaceJoinPlanTests.Player('d', "Eve", 3, 3));
+            RaceJoinForm form = Shown(shared);
+            Assert.True(form.IsFull);
+            Assert.False(form.CanJoin);
+            Assert.StartsWith("All four seats", form.Site());
+            Assert.All(Enumerable.Range(0, 4), look => Assert.NotNull(form.WhoHasLook(look)));
+            Assert.Equal(new[] { "Vera", "Ana", "Dan", "Eve" }, form.Players.Select(p => p.DisplayName));
+
+            RaceJoinRequest request = form.StartOverRequest(form.Players[1]);
+            Assert.True(RaceJoinPlanTests.Plan(request, shared).StartsOver);
+        }
+
+        [Fact]
+        public void APlayerStillOnHisWay_IsWaitedForOrPassedOver()
+        {
+            RaceJoinForm form = Shown(RaceJoinPlanTests.Shared(creator: false));
+            Assert.True(form.StillArriving);
+            Assert.False(form.CanJoin);
+            form.JoinAnyway = true;
+            Assert.True(form.CanJoin && form.Request().JoinAnyway);
+            // The same thing seen again keeps the answer; the player there takes it back.
+            Shown(RaceJoinPlanTests.Shared(), form);
+            Assert.False(form.JoinAnyway);
+        }
+
+        [Fact]
+        public void LateWithoutRetakes()
+        {
+            InMemoryRaceFolder shared = RaceJoinPlanTests.Shared(noRetakes: true);
+            Assert.DoesNotContain(Shown(shared).Notes(), note => note.Contains("no retakes"));
+            Assert.Contains("No retakes.", Shown(shared).Rules(mode => mode));
+            shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
+            RaceJoinForm form = Shown(shared);
+            Assert.Contains(form.Notes(), note => note.Contains("only what nobody has reached yet"));
+
+            // Starting over as somebody who has shared takes his flights out; as another it costs nothing.
+            Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(form.Players[0]));
+            Assert.Contains("nothing is lost", RaceJoinForm.StartOverWarning(
+                Shown(RaceJoinPlanTests.Shared()).Players[0]));
+        }
+    }
 }

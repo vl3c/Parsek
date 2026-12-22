@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace Parsek
 {
-    /// <summary>The Create pages (multiplayer plan R1-15), and the parts the Join pages (R1-17) will share.</summary>
+    /// <summary>The Create pages (multiplayer plan R1-15), and the parts they share with the Join pages.</summary>
     internal sealed partial class RaceSetupDialog
     {
         // One left edge for every field and switch of a page, also inside a scroll list.

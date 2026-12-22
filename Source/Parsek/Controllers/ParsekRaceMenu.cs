@@ -135,6 +135,16 @@ namespace Parsek
             return ParsekRaceSetup.Create(request, mode, parameters, menu.DefaultFlagURL, out _, out reason);
         }
 
+        bool IRaceSetupHost.ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
+        {
+            return ParsekRaceSetup.TryReadRace(folder, out view, out install, out reason);
+        }
+
+        bool IRaceSetupHost.Join(RaceJoinRequest request, out string reason)
+        {
+            return ParsekRaceSetup.Join(request, menu.DefaultFlagURL, out _, out reason);
+        }
+
         void IRaceSetupHost.OpenStockNewGame()
         {
             kept();

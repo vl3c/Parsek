@@ -1315,8 +1315,8 @@ ordinary save with no race.
 then shows the race name,
 mode, end date and house rules, and who has joined with which look. The player enters a
 display name (a name already used in the race is refused, so messages and the board never
-show two players alike), picks one of the free looks (taken ones are greyed), and sees the
-site they will get. Joining creates the player's id; it is stored in the new save. Join
+show two players alike), picks their color and suit from the same four pictures as on Create (a taken one is greyed and says
+who has it; owner, 2026-12-22), and sees the site they will get. Joining creates the player's id; it is stored in the new save. Join
 creates their save from the manifest with the race mark written
 in before the start (as for Create), then writes their `player.cfg`, and starts the game at their
 home site, all or nothing as for Create. A joiner who finds

@@ -8,8 +8,8 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
-- **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create or continue a game
-  that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
+- **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
+  continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
 
 ## 1.0.6
 

@@ -37,7 +37,7 @@ namespace Parsek.Tests
             return InMemoryRaceFolder.PlayerCfg(id, name, look, slot, "2026-12-22T18:" + (31 + minute) + ":00Z");
         }
 
-        private static ConfigNode Player(char id, string name, int look, int slot, int minute = 1)
+        internal static ConfigNode Player(char id, string name, int look, int slot, int minute = 1)
         {
             return Player(InMemoryRaceFolder.PlayerId(id), name, look, slot, minute);
         }

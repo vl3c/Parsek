@@ -1197,7 +1197,7 @@ Singleplayer / Multiplayer before the career type selection".
     | 1 Start New Game | 190 high | Singleplayer, Multiplayer, Cancel | R1-14 |
     | 2 Multiplayer | 230 high | Create a game, Join a game, Continue a game, Back, Cancel | R1-14 |
     | 3, 4 New Multiplayer Game (1/2), (2/2) | 460, 470 high | the creator's choices | R1-15 |
-    | 5, 6 Join (1/2), (2/2) | 220, 460 high | the folder, then the race and your seat | R1-17 |
+    | 5, 6 Join (1/2), (2/2) | 180, 480 high and more with notes | the folder, then the race and your seat | R1-17 |
     | 7 Continue | 400 high | the saved multiplayer games | R1-26 |
 
     Two pages for Create and for Join, because one of about 650 would leave a 1080p screen at 200%
@@ -1220,7 +1220,7 @@ Singleplayer / Multiplayer before the career type selection".
   - `UI/RaceSetupDialog.cs`: page 2 and the frame every page uses (open, close, next, back, the kept
     values). `IRaceSetupHost` is declared in the same file (the `IMergeFlowHost` precedent) so UI
     never names Controllers. Its members land with their first callers (A1): `Create` with R1-15's
-    page, `Join` and `StartOver` with R1-17's, `Continue` with R1-26's, the folder-only mode with
+    page, `Join` (a start over included) with R1-17's, `Continue` with R1-26's, the folder-only mode with
     R1-18's Change button. A button of page 2 whose page has not landed is greyed.
   - `.claude/CLAUDE.md` "Hard rules": new entries in the list "The other owner-ruled
     exceptions", touching no existing line (README rule 10), one per firm exception: the Start New
@@ -1381,31 +1381,48 @@ Singleplayer / Multiplayer before the career type selection".
 
 ### R1-17 The Join page and "start over in my seat"
 
-- **Change:** `RaceSetupDialog`'s two Join pages (R1-14's table). Page 5: folder field and Check,
-  with the same sentence under it as the Create page ("Set this folder to always stay on this
-  PC."), and after Check how many players it found: "3 players found. If a friend is missing, wait
-  until your sync program has finished, then press Check again." (PC review I3: a half-synced
-  folder looks like free seats). Page 6: race summary (name, mode, end date in this player's local
-  time, house rules, seats with look and name); display name field; look toggles with taken looks
-  greyed; the site the player will get; the mod differences as information; the late-join "no
-  retakes" note (one fixed sentence when the race's `noRetakes` is set; no list of rows, R6-09 is
-  dropped); a "start over as" choice per existing player with the warning text of design 7.2,
-  confirmed through the stock confirmation dialog. Calls `IRaceSetupHost.Join` / `StartOver`, which
-  this task adds (their first caller, A1). The page has no password field: anyone with the folder
-  may join while a seat is free (owner, 2026-11-15). The race summary shows the game name and the
-  fixed settings, the ticked part sets among them (a set this install lacks named as information,
-  design 7.2) and whether play without scoring is allowed. R1-20's check runs in
-  `ParsekRaceSetup.Join` once it lands, and that task adds its refusal and its warning to this page.
-  When the manifest says `testGame = True` (R1-23), the summary's first line reads the game name
-  followed by the words "Test game" ("<name> - Test game").
+- **Change:** `RaceSetupDialog`'s two Join pages (R1-14's table).
+  - **Page 5:** the folder field with the same sentence under it as the Create page ("Set this folder
+    to always stay on this PC."), and Check, which says how many players it found: "3 players found. If
+    a friend is missing, wait until your sync program has finished, then check again." (PC review I3: a
+    half-synced folder looks like free seats). Next reads the folder again.
+  - **Page 6:** the game (name, type, end date in this player's local time, house rules, the part sets
+    that count); your name; **your color and suit**, the same four pictures as on Create (owner,
+    2026-12-22), where a taken one is greyed and says who has it ("Dan has it"); the space center the
+    player will get; the player count once more beside "Check again"; as information, a counted part set
+    this install lacks, the late-join sentence when the race's `noRetakes` is set and somebody has
+    shared (one fixed sentence, no list of rows, R6-09 is dropped) and the mod differences by name; "Lost
+    your save? Start over as:" with a button per player; Join.
+  - Starting over asks first through stock's confirmation dialog, with what it costs (design 7.2):
+    that player's flights leave the game for everybody, or nothing is lost because nothing was shared.
+  - Both go through one host member, `IRaceSetupHost.Join`: `RaceJoinRequest.StartOverPlayerId` already
+    tells them apart in the core (R1-11), so a `StartOver` beside it would be the same call.
+  - Page 6 is filled by `ParsekRaceSetup.TryReadRace`, which also runs the check whether this install can
+    play the race at all, so a missing expansion is said on page 5 and not after everything is typed.
+  - No password field: anyone with the folder may join while a seat is free (owner, 2026-11-15).
+- **Decided while building** (2026-12-22):
+  - A player whose files are still arriving: the page says that a color or a space center can turn out
+    taken, and Join is live once "Join anyway" is ticked. The tick is for what he saw: another game, or
+    the files being there now, takes it back.
+  - A full game shows the page without a live Join; starting over works.
+  - A refused join reads the folder again and shows the page over what is there now, with the reason.
+  - Other players' names are cleaned and never read as text styles.
+  - Whether play without scoring is allowed joins the summary with its key (R1-19, `allowUnscoredPlay`);
+    " - Test game" after the name with R1-23's; R1-20 adds its refusal and its warning.
+  - **For R1-27:** the space center on the page is no promise. Its number and place come from
+    `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
+    a player was moved must use the same call, so "space center 3" means the same place in both. The
+    look of the page follows `RaceSlots.Settle`, so two players with one look are shown as
+    the join will treat them.
 - **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a
   pasted path of 200 characters stays, no paste button). The buttons stay at the bottom edge when the
   page is short, and the folder line shows the END of a long path (R1-14's list).
-- **Proof:** xUnit `RaceJoinFormTests` (a cell pins a test game's first summary line as
-  "<name> - Test game"); the page driven by T-43's RACE-19 (a join through
-  the dialog into the race RACE-19 created, a second save on one install).
+- **Proof:** xUnit `RaceJoinFormTests`; in game `RaceSetupMenu`'s `JoinPagesOpen` (RACE-21: a folder
+  without a game, a game of the cell's own with its creator's suit taken, the question before a start
+  over, UI scale 1.5 and 2, a picture of each; nothing is joined); a join through the pages by T-43's
+  RACE-19 into the race it created, a second save on one install.
 - **Registers:** `design-gui-inventory.md`; todo and a CHANGELOG entry under `1.1.0`.
-- **Size:** M. **Depends on:** R1-14, R1-19. **PC:** yes.
+- **Size:** M. **Depends on:** R1-14. **PC:** yes.
 - **Risk:** medium; the page shows other players' text, so names are length-capped and
   rendered as plain text.
 

@@ -106,26 +106,43 @@ namespace Parsek
             out GameParameters parameters, out IRaceSharedFolder shared, out string reason)
         {
             plan = null;
+            RaceJoinView view;
+            RaceInstall install;
+            reason = ReadRace(request.SharedFolderPath, out view, out install, out parameters, out shared);
+            if (reason == null && RaceJoinPlan.TryBuild(request, view, install, NewRaceSave.IsTaken, out plan, out reason))
+                reason = CheckSaveName(plan.SaveName);
+            return Accept(request.StartOverPlayerId != null ? "StartOver" : "Join", reason);
+        }
+
+        /// <summary>
+        /// The race in a folder and this install, for a player who has not chosen a seat yet. False for
+        /// a folder or a race nobody can join from here.
+        /// </summary>
+        internal static bool TryReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
+        {
+            reason = ReadRace(folder, out view, out install, out _, out _)
+                ?? RaceInstallCheck.Check(view.Race, Array.IndexOf(install.PartSets, RacePartSets.MakingHistory) >= 0);
+            return Accept("Join", reason);
+        }
+
+        private static string ReadRace(string typed, out RaceJoinView view, out RaceInstall install,
+            out GameParameters parameters, out IRaceSharedFolder shared)
+        {
+            view = null;
+            install = null;
             parameters = null;
             shared = null;
-            string frozen, folder = null;
-            RaceJoinView view;
-            if (!RaceFreeze.WritesAllowed(out frozen))
-                reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, frozen);
-            else
-                reason = RaceSavePlan.CheckFolderPath(request.SharedFolderPath, out folder);
-            if (reason == null)
-            {
-                shared = RaceSharedFolder.Open(folder);
-                reason = RaceFolderCheck.CheckUsable(shared, folder.Length);
-            }
+            string reason, folder;
+            if (!RaceFreeze.WritesAllowed(out reason))
+                return RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
+            reason = RaceSavePlan.CheckFolderPath(typed, out folder);
+            if (reason != null)
+                return reason;
+            shared = RaceSharedFolder.Open(folder);
+            reason = RaceFolderCheck.CheckUsable(shared, folder.Length);
             if (reason == null && RaceJoinView.TryRead(shared, out view, out reason))
-            {
-                RaceInstall install = ReadInstallForRace(view.Race, out parameters, out reason);
-                if (install != null && RaceJoinPlan.TryBuild(request, view, install, NewRaceSave.IsTaken, out plan, out reason))
-                    reason = CheckSaveName(plan.SaveName);
-            }
-            return Accept(request.StartOverPlayerId != null ? "StartOver" : "Join", reason);
+                install = ReadInstallForRace(view.Race, out parameters, out reason);
+            return reason;
         }
 
         /// <summary>

@@ -2,13 +2,13 @@ schema = 1
 id = "RACE-21-start-new-window"
 tier = "operator"
 # =====================================================================================
-# THE START NEW WINDOW AND THE SETUP PAGES (multiplayer R1-14, R1-15,
+# THE START NEW WINDOW AND THE SETUP PAGES (multiplayer R1-14, R1-15, R1-17,
 # docs/dev/plans/multiplayer/r1-mode-and-setup.md).
 # AUTHORED 2026-12-22, NEVER FLOWN.
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
-# the page with Create and Continue live and Join greyed (R1-17); Continue lists the
+# the page with Create, Join and Continue; Continue lists the
 # multiplayer saves (three the cell writes and removes: a good one, one without its files,
 # one of a newer Parsek); Back, Cancel, Escape and a mod closing every popup each leave the
 # menu awake with no lock behind; every page fits 1280x720 at UI scale 1, 1.5 and 2.
@@ -20,11 +20,17 @@ tier = "operator"
 # is made. OWED BESIDE THE FIRST FLIGHT: the same on an install without expansions, where two
 # suits are blocks of their color.
 #
+# JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;
+# no save): a folder without a game is refused in words, the players are counted, the
+# creator's suit is greyed with his name under it, starting over asks first, nothing is made.
+#
 # FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r114-start-new-* beside
 # r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white
 # explanations?), r114-multiplayer, r114-continue (three readable rows; the game's name shows
 # its angle brackets as typed), r115-create-1, r115-create-2 (is it plain that this is your
-# color and suit?), r115-difficulty (stock's own; it may run off the screen), and the -scale-1-5 / -scale-2 ones (nothing cut off).
+# color and suit?), r117-join-1, r117-join-2 (who has the
+# greyed suit?), r117-start-over, r115-difficulty (stock's own; it may run off the screen), and
+# the -scale-1-5 / -scale-2 ones (nothing cut off).
 #
 # It sits beside RACE-19 (T-43), which drives the finished pages through the seam: this lane
 # is the window's own proof until then.
@@ -34,7 +40,7 @@ tier = "operator"
 # (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0}; (8) operator, as
 # every race lane; (9) flight_efficiency.py is owed after the first flight.
 # =====================================================================================
-description = "The window behind Start New and the setup pages (multiplayer R1-14, R1-15, AUTHORED, NEVER FLOWN): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer, Create and Continue pages, the suits as pictures, every way out and UI scale 1.5 and 2, each page photographed."
+description = "The window behind Start New and the setup pages (multiplayer R1-14, R1-15, R1-17, AUTHORED, NEVER FLOWN): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer, Create, Join and Continue pages, the suits as pictures, every way out and UI scale 1.5 and 2, each page photographed."
 instanceProfile = "stock-minimal"
 tags = ["race", "RACE-21", "main-menu", "ui", "screenshots", "pending-flight"]
 
@@ -49,7 +55,7 @@ steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "ExitToMainMenu",                                                          expect = "OK", budget = 120 },
-  { cmd = "RunTests",       args = { category = "RaceSetupMenu" },                   expect = "OK", budget = 420 },
+  { cmd = "RunTests",       args = { category = "RaceSetupMenu" },                   expect = "OK", budget = 480 },
   { cmd = "FlushAndQuit",                                                            expect = "OK" },
 ]
 
@@ -64,11 +70,13 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceSetupMenu scene=MAINMENU",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSetupMenu scene=MAINMENU",
   "\\[RaceSetupMenuInGame\\] PagesOpenAndCloseCleanly: every page opened and every way out woke the menu",
   "\\[RaceSetupMenuInGame\\] CreatePagesOpen: both pages opened, refused in words and kept what was typed",
+  "\\[RaceSetupMenuInGame\\] JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first",
   "\\[StartNew\\] Suit pictures: Base=[0-9]+x[0-9]+ ",
   "\\[StartNew\\] Setup page: from=CreateGame to=CreateRules act=Next",
+  "\\[StartNew\\] Setup page: from=JoinFolder to=JoinSeat act=Next",
   "\\[StartNew\\] Setup page: from=StartNew to=Closed act=Singleplayer",
   "\\[StartNew\\] Setup page: from=StartNew to=Multiplayer act=Multiplayer",
   "\\[StartNew\\] Setup page: from=Multiplayer to=Continue act=Continue",

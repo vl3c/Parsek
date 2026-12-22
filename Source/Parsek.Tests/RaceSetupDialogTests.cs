@@ -26,6 +26,11 @@ namespace Parsek.Tests
         [InlineData("CreateRules", "Back", "CreateGame")]
         [InlineData("CreateGame", "Back", "Multiplayer")]
         [InlineData("CreateRules", "Started", "Closed")]
+        [InlineData("Multiplayer", "Join", "JoinFolder")]
+        [InlineData("JoinFolder", "Next", "JoinSeat")]
+        [InlineData("JoinSeat", "Back", "JoinFolder")]
+        [InlineData("JoinFolder", "Back", "Multiplayer")]
+        [InlineData("JoinSeat", "Started", "Closed")]
         // An act that is not on the page does nothing.
         [InlineData("Closed", "Load", "Closed")]
         [InlineData("Closed", "Back", "Closed")]
@@ -51,14 +56,13 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EveryPageIsReached_AndAPageThatIsNotBuiltLeadsNowhere()
+        public void EveryPageIsReached_AndEveryButtonOfTheFirstOneLeads()
         {
             foreach (RaceSetupPage page in Pages)
                 Assert.Contains(Pages, from => from != page && Acts.Any(act => RaceSetupFlow.Next(from, act) == page));
             Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Continue));
             Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Create));
-            // R1-17 turns this.
-            Assert.False(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Join));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Join));
         }
 
         private static T Parse<T>(string name)
@@ -120,6 +124,16 @@ namespace Parsek.Tests
             }
 
             public bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason)
+            {
+                throw new NotSupportedException();
+            }
+
+            public bool ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
+            {
+                throw new NotSupportedException();
+            }
+
+            public bool Join(RaceJoinRequest request, out string reason)
             {
                 throw new NotSupportedException();
             }

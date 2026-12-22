@@ -5039,11 +5039,13 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
-## MP-CREATE-JOIN-PAGES: create a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15, design 7.2; in-game proof owed, lane RACE-21]
+## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; in-game proof owed, lane RACE-21]
 
 What: the two Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
 (`RaceCore/RaceSetupForm.cs`) and one text for each reason of a refusal (`RaceCore/RaceSetupText.cs`).
-The checks and the create itself are `ParsekRaceSetup`'s.
+The two Join pages (`UI/RaceSetupDialog.Join.cs`, `RaceCore/RaceJoinForm.cs`) show the game in a shared
+folder and the seat, or start over in a player's seat. The checks, the create and the join are
+`ParsekRaceSetup`'s.
 
 Decided in it:
 
@@ -5054,13 +5056,17 @@ Decided in it:
   be wrong but a folder that changed meanwhile.
 - **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it
   hands back. If it cannot open, its four presets stand on the page.
+- **In Join a taken suit is greyed and says who has it,** worked out as the join itself does it.
+- **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
+  tick.
+- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose.
 - **A page higher than the screen scrolls, its buttons do not.**
 
-Left: "allow play without scoring" waits for its key (R1-19); the tree and part check (R1-20). Owed on
+Left: "allow play without scoring" waits for its key (R1-19) and " - Test game" for R1-23's; the tree and part check (R1-20). Owed on
 the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
 UI scale 1.5 and 2 stays stock's own fault.
 
-Gates: `RaceSetupFormTests`, `RaceSetupTextTests`, `RaceSetupFlowTests`; in game `RaceSetupMenu`.
+Gates: `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSetupTextTests`, `RaceSetupFlowTests`; in game `RaceSetupMenu`.
 
 ## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed, lane RACE-21]
 
@@ -5076,7 +5082,7 @@ Decided in it:
 - **One input lock for all pages, given back in `Press`,** because stock's `OnDismiss` runs on Escape
   only. A window something else closes gives it back too.
 - **A button whose page has not landed is greyed** by the flow itself: `RaceSetupFlow.Next` answers
-  the same page. Built since: Create (R1-15).
+  the same page. Built since: Create (R1-15), Join (R1-17).
 - **The window logs under `StartNew`, not `Race`.** Every harness lane boots through the main menu, and
   a race line in a single-player lane reds `run_index.py race-leaks` and RACE-20. Only the Continue
   page logs under `Race`.

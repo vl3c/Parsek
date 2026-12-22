@@ -12,8 +12,8 @@ using UnityEngine.UI;
 namespace Parsek.InGameTests
 {
     /// <summary>
-    /// The window behind Start New and its pages at the live main menu (multiplayer R1-14, R1-15).
-    /// The xUnit suite proves which page follows what; only the game proves that stock's parts build them, that
+    /// The window behind Start New and its pages at the live main menu (multiplayer R1-14, R1-15,
+    /// R1-17). The xUnit suite proves which page follows what; only the game proves that stock's parts build them, that
     /// every way out wakes the menu, and what they look like: each page is photographed into
     /// <c>Screenshots/</c>, where the harness collects from. Hosted by RACE-21.
     /// </summary>
@@ -28,7 +28,7 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
             Description = "Start New opens the Singleplayer / Multiplayer window; Singleplayer leads to stock's own "
-                + "new game window, Multiplayer to the page with Create and Continue live and Join greyed; Back, "
+                + "new game window, Multiplayer to the page with Create, Join and Continue; Back, "
                 + "Cancel and Escape each wake the menu again. Photographs every page, also at UI scale 1.5 and 2.")]
         public IEnumerator PagesOpenAndCloseCleanly()
         {
@@ -50,8 +50,7 @@ namespace Parsek.InGameTests
                 yield return Shot("r114-start-new-multiplayer");
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.Multiplayer, dialog.Page, "Next with Multiplayer picked");
-                InGameAssert.IsTrue(Live("Create a game") && Live("Continue a game"), "Create and Continue are live");
-                InGameAssert.IsFalse(Live("Join a game"), "Join is greyed until R1-17");
+                InGameAssert.IsTrue(Live("Create a game") && Live("Join a game") && Live("Continue a game"), "all three are live");
                 CheckFits();
                 yield return Shot("r114-multiplayer");
 
@@ -195,6 +194,74 @@ namespace Parsek.InGameTests
                 LeavePages(shared);
             }
             ParsekLog.Info(Tag, "CreatePagesOpen: both pages opened, refused in words and kept what was typed");
+        }
+
+        [InGameTest(Category = "RaceSetupMenu", Scene = GameScenes.MAINMENU,
+            Description = "The Join pages over a shared folder the cell fills with one game: a folder without a game is "
+                + "refused in words, the creator's suit is greyed with his name, starting over asks first, and nothing "
+                + "is made. Photographs both pages, also at UI scale 1.5 and 2.")]
+        public IEnumerator JoinPagesOpen()
+        {
+            yield return WaitFor(() => Ours != null && Ours.Installed, "Parsek to take Start New");
+            RaceSetupDialog dialog = Ours.Dialog;
+            string lockBefore = InputLockManager.lockStack.Count + " locks", savesBefore = Saves();
+            string shared = NewFolder(), empty = Path.Combine(shared, "empty"), race = Path.Combine(shared, "race");
+            try
+            {
+                Directory.CreateDirectory(empty);
+                WriteRace(race);
+                int files = Directory.GetFileSystemEntries(race).Length;
+                yield return ToMultiplayer();
+                yield return Click("Join a game");
+                Type(0, empty);
+                yield return Click("Next");
+                InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinFolder && Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderNoRace]),
+                    "a folder without a game is refused in words");
+                Type(0, race);
+                yield return Click("Check");
+                InGameAssert.IsTrue(Shows("1 player found."), "the players are counted");
+                CheckFits();
+                yield return Shot("r117-join-1");
+                yield return Click("Next");
+                InGameAssert.AreEqual(RaceSetupPage.JoinSeat, dialog.Page, "Next with a game found");
+                CheckSuits(2);
+                InGameAssert.IsTrue(Live("Join"), "a seat is free");
+                CheckFits();
+                yield return Shot("r117-join-2");
+
+                // The creator's name is <b>Vera</b>: other players' names never style our texts.
+                yield return Click("bVera/b");
+                InGameAssert.IsTrue(dialog.Popup != null && Live("Start over"), "starting over is asked first");
+                yield return Shot("r117-start-over");
+                yield return Click(Cancel);
+                InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinSeat && Live("Join"), "No comes back to the page");
+                PopupDialog window = dialog.Popup;
+                window.OnDismiss();
+                window.Dismiss();
+                yield return Frames(5);
+                CheckAwake("Escape on Join", lockBefore);
+
+                foreach (float scale in new[] { 1.5f, 2f })
+                {
+                    UIMasterController.Instance.SetScale(scale);
+                    yield return Frames(5);
+                    yield return ToMultiplayer();
+                    yield return Click("Join a game");
+                    CheckFits();
+                    yield return Shot("r117-join-1" + Suffix(scale));
+                    yield return Click("Next");
+                    CheckFits();
+                    yield return Shot("r117-join-2" + Suffix(scale));
+                    yield return Click(Cancel);
+                }
+                InGameAssert.AreEqual(savesBefore, Saves(), "no page makes a save");
+                InGameAssert.AreEqual(files, Directory.GetFileSystemEntries(race).Length, "no page writes to the folder");
+            }
+            finally
+            {
+                LeavePages(shared);
+            }
+            ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
         }
 
         private static string Suffix(float scale)
@@ -446,6 +513,27 @@ namespace Parsek.InGameTests
                     continue;
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.RaceFileName), plan.RaceFile);
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.LocalFileName), plan.LocalFile);
+            }
+        }
+
+        /// <summary>A shared folder with one race and its creator, who has the third look.</summary>
+        private static void WriteRace(string folder)
+        {
+            RaceCreatePlan plan;
+            string reason;
+            var request = new RaceCreateRequest
+            {
+                RaceName = "Mun or <b>Bust</b>", DisplayName = "<b>Vera</b>", Look = 2, SharedFolderPath = folder,
+                EndRealTime = DateTime.UtcNow.AddDays(30), NoRetakes = true,
+            };
+            GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);
+            InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty), out plan, out reason),
+                "the race to join: " + reason);
+            foreach (KeyValuePair<string, byte[]> file in plan.SharedFiles)
+            {
+                string path = Path.Combine(folder, file.Key.Replace('/', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, file.Value);
             }
         }
 

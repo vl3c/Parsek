@@ -14,6 +14,10 @@ namespace Parsek
         CreateGame,
         /// <summary>The second one: the creator's look and the rules.</summary>
         CreateRules,
+        /// <summary>The first page of Join: the shared folder.</summary>
+        JoinFolder,
+        /// <summary>The second one: the game found there and the player's seat in it.</summary>
+        JoinSeat,
         Continue,
     }
 
@@ -27,9 +31,9 @@ namespace Parsek
         Create,
         Join,
         Continue,
-        /// <summary>To the second page of Create, once the first one holds.</summary>
+        /// <summary>To the second page of Create or Join, once the first one holds.</summary>
         Next,
-        /// <summary>The game of a create is running.</summary>
+        /// <summary>The game of a create, a join or a start over is running.</summary>
         Started,
         Load,
         Back,
@@ -42,7 +46,7 @@ namespace Parsek
     {
         /// <summary>
         /// The page after <paramref name="act"/>. The same page when the act is not on it, or when it
-        /// leads to a page that is not built yet: Join (R1-17).
+        /// leads to a page that is not built.
         /// </summary>
         internal static RaceSetupPage Next(RaceSetupPage page, RaceSetupAct act)
         {
@@ -57,11 +61,12 @@ namespace Parsek
                 case RaceSetupAct.Create:
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.CreateGame : page;
                 case RaceSetupAct.Join:
-                    return page;
+                    return page == RaceSetupPage.Multiplayer ? RaceSetupPage.JoinFolder : page;
                 case RaceSetupAct.Next:
-                    return page == RaceSetupPage.CreateGame ? RaceSetupPage.CreateRules : page;
+                    return page == RaceSetupPage.CreateGame ? RaceSetupPage.CreateRules
+                        : page == RaceSetupPage.JoinFolder ? RaceSetupPage.JoinSeat : page;
                 case RaceSetupAct.Started:
-                    return page == RaceSetupPage.CreateRules ? RaceSetupPage.Closed : page;
+                    return page == RaceSetupPage.CreateRules || page == RaceSetupPage.JoinSeat ? RaceSetupPage.Closed : page;
                 case RaceSetupAct.Continue:
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.Continue : page;
                 case RaceSetupAct.Load:
@@ -83,10 +88,13 @@ namespace Parsek
                 case RaceSetupPage.Multiplayer:
                     return RaceSetupPage.StartNew;
                 case RaceSetupPage.CreateGame:
+                case RaceSetupPage.JoinFolder:
                 case RaceSetupPage.Continue:
                     return RaceSetupPage.Multiplayer;
                 case RaceSetupPage.CreateRules:
                     return RaceSetupPage.CreateGame;
+                case RaceSetupPage.JoinSeat:
+                    return RaceSetupPage.JoinFolder;
                 default:
                     return page;
             }
