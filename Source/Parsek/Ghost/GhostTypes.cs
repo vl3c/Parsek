@@ -455,6 +455,25 @@ namespace Parsek
         /// deflection): every deploy event of the part snaps.
         /// </summary>
         public bool snapsOnEvent;
+        /// <summary>
+        /// The clip follows the part's recorded engine instead of deploy events (a mod's engine
+        /// shroud or mode clip, <see cref="ModEngineClipRow"/>).
+        /// </summary>
+        public EngineClipLink engineClip;
+        /// <summary>For <see cref="EngineClipLink.EngineModule"/>: the engine whose ignition opens it.</summary>
+        public int engineClipModuleIndex;
+        /// <summary>For <see cref="EngineClipLink.AnyEngine"/>: the running engine modules, one bit each.</summary>
+        public int engineRunMask;
+    }
+
+    /// <summary>Which recorded engine state opens a <see cref="DeployableGhostInfo"/>'s clip.</summary>
+    internal enum EngineClipLink
+    {
+        None = 0,
+        /// <summary>Open while an engine of the part runs.</summary>
+        AnyEngine = 1,
+        /// <summary>Open from one engine module's ignition until another's.</summary>
+        EngineModule = 2,
     }
 
     /// <summary>How stock composes a control surface's deflection onto its neutral rotation.</summary>
@@ -675,12 +694,15 @@ namespace Parsek
         /// than applied once by an event, so it shares the same per-frame walk.
         /// </summary>
         public List<ConverterLoopGhostInfo> converterLoops;
+        /// <summary>Parts a mod's own module turns: centrifuges and propellers.</summary>
+        public List<ModSpinGhostInfo> modSpins;
 
         internal bool IsEmpty =>
             (gimbals == null || gimbals.Count == 0)
             && (controlSurfaces == null || controlSurfaces.Count == 0)
             && (sunTrackers == null || sunTrackers.Count == 0)
-            && (converterLoops == null || converterLoops.Count == 0);
+            && (converterLoops == null || converterLoops.Count == 0)
+            && (modSpins == null || modSpins.Count == 0);
     }
 
     /// <summary>One transform's pose at one sampled phase of a looping animation clip.</summary>

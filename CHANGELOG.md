@@ -50,6 +50,8 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
+  centrifuges turn, curved panels unfold, radiators glow. (MOD-PART-MODULE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far

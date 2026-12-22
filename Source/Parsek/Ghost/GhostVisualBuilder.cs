@@ -322,6 +322,11 @@ namespace Parsek
                 if (sink.converterLoops == null) sink.converterLoops = new List<ConverterLoopGhostInfo>();
                 sink.converterLoops.AddRange(part.converterLoops);
             }
+            if (part.modSpins != null)
+            {
+                if (sink.modSpins == null) sink.modSpins = new List<ModSpinGhostInfo>();
+                sink.modSpins.AddRange(part.modSpins);
+            }
         }
 
         internal static GhostBuildResult CompleteTimelineGhostBuild(
@@ -1440,6 +1445,9 @@ namespace Parsek
             string standaloneAnimateGenericAnimName;
             bool hasStandaloneAnimateGenericDeploy = TryGetStandaloneAnimateGenericDeployAnimation(
                 prefab, out standaloneAnimateGenericAnimName);
+            // The recorder writes no event for it where a mod's own deploy module poses the part.
+            if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
+                hasStandaloneAnimateGenericDeploy = false;
             string animateHeatAnimName;
             bool hasAnimateHeat = TryGetAnimateHeatAnimation(
                 prefab, out animateHeatAnimName);
@@ -1488,7 +1496,8 @@ namespace Parsek
                     hasRobotArmScannerDeploy,
                     hasRoboticModules);
 
-            if (needsFullHierarchy)
+            bool hasModPartModules = HasModPartVisualModule(prefab);
+            if (needsFullHierarchy || hasModPartModules)
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
 
             if (hasRoboticModules)
@@ -1510,6 +1519,12 @@ namespace Parsek
                 hasAeroSurfaceDeploy, aeroSurfaceConfig,
                 hasControlSurfaceDeploy, controlSurfaceConfig,
                 hasRobotArmScannerDeploy, robotArmScannerAnimCandidates);
+            if (hasModPartModules)
+            {
+                BuildModPartSpins(prefab, persistentId, partName, modelRoot, modelNode.transform,
+                    cloneMap, deployableInfo, ref synthesizedMotionInfos);
+                heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
+            }
 
             // Detect ModuleAnimateHeat / FXModuleAnimateThrottle / FXModuleAnimateRCS visual states
             if (hasAnyHeatAnim)
@@ -1532,6 +1547,9 @@ namespace Parsek
             colorChangerInfos = BuildColorChangerInfos(
                 partNode, prefab.partInfo?.partConfig, modelNode.transform, persistentId, partName,
                 ThrottleDrivenModuleIds(throttleGlowDrivers));
+            if (hasModPartModules)
+                AppendModPartLight(prefab, modelRoot, modelNode.transform, cloneMap,
+                    persistentId, partName, ref colorChangerInfos);
 
             // Material / active-state clips the live part holds at rest (the ion engine's glow,
             // ReStock's scanner screen): written after the heat, light and colour-changer infos

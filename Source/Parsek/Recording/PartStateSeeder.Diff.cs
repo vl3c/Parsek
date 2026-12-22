@@ -37,6 +37,7 @@ namespace Parsek
             clone.deployedAeroSurfaceModules = new HashSet<ulong>(source.deployedAeroSurfaceModules ?? new HashSet<ulong>());
             clone.deployedControlSurfaceModules = new HashSet<ulong>(source.deployedControlSurfaceModules ?? new HashSet<ulong>());
             clone.deployedRobotArmScannerModules = new HashSet<ulong>(source.deployedRobotArmScannerModules ?? new HashSet<ulong>());
+            clone.spinningParts = new HashSet<uint>(source.spinningParts ?? new HashSet<uint>());
             clone.animateHeatLevels = new Dictionary<ulong, HeatLevel>(source.animateHeatLevels ?? new Dictionary<ulong, HeatLevel>());
             clone.activeEngineKeys = new HashSet<ulong>(source.activeEngineKeys ?? new HashSet<ulong>());
             clone.lastThrottle = new Dictionary<ulong, float>(source.lastThrottle ?? new Dictionary<ulong, float>());
@@ -171,6 +172,9 @@ namespace Parsek
             // A wheel broken or repaired across a rails span. Independent of every other family.
             DiffUintSet(before.damagedWheelParts, after.damagedWheelParts,
                 PartEventType.WheelBroken, PartEventType.WheelRepaired);
+            // A centrifuge switched on or off across a rails span: value 0, no ramp was seen.
+            DiffUintSet(before.spinningParts, after.spinningParts,
+                PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped);
 
             // S4: a kerbal who deployed his jetpack, or got knocked over, across a rails span. The
             // THRUST pair has no diff by design - a burst is a momentary input, so there is no

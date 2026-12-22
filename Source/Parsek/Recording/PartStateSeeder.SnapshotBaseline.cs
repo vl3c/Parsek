@@ -82,6 +82,9 @@ namespace Parsek
         public float? lightBlinkRate;
         /// <summary>ModuleColorChanger.animState — only read when the part carries no ModuleLight, mirroring PartStateSeeder.SeedLights.</summary>
         public bool? colorChangerOn;
+        /// <summary>A covered mod module's spin flag (<see cref="ModPartModuleRow.spinField"/>): the
+        /// centrifuge was turning when the snapshot was taken.</summary>
+        public bool? modSpinning;
         /// <summary>Per-servo poses in robotic-ordinal order. Null when the part carries no readable robotic pose.</summary>
         public List<SnapshotRoboticPose> roboticPoses;
 
@@ -101,6 +104,7 @@ namespace Parsek
             || lightBlinking.HasValue
             || lightBlinkRate.HasValue
             || colorChangerOn.HasValue
+            || modSpinning.HasValue
             || (roboticPoses != null && roboticPoses.Count > 0);
     }
 
@@ -381,7 +385,89 @@ namespace Parsek
             if (hasModuleLight)
                 baseline.colorChangerOn = null;
 
+            ReadSnapshotModPartModules(modules, hasDedicatedAnimateHandler, baseline);
+            ReadSnapshotEngineModeClip(modules, baseline);
+
             return baseline.HasAnyBaseline ? baseline : null;
+        }
+
+        /// <summary>
+        /// The covered mod modules of a snapshot PART node (<see cref="ModPartModuleTable"/>), read
+        /// into the baseline of the family each one records as: a deploy module replaces the
+        /// standalone ModuleAnimateGeneric read, a light module stands where the colour changer does.
+        /// </summary>
+        private static void ReadSnapshotModPartModules(
+            ConfigNode[] modules, bool stockDeployFamily, SnapshotPartBaseline baseline)
+        {
+            if (!HasTableModule(modules)) return;
+            List<string> names = SnapshotModuleNames(modules);
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (!ModPartModuleTable.TryGetOwningRow(names, i, stockDeployFamily, out ModPartModuleRow row))
+                    continue;
+                ModPartStateRead read = row.ReadSaved(modules[i]);
+                bool? state = read == ModPartStateRead.On ? true
+                    : read == ModPartStateRead.Off ? false : (bool?)null;
+                if (row.family == ModPartStateFamily.Light)
+                    baseline.colorChangerOn = state;
+                else if (row.family == ModPartStateFamily.Deploy)
+                {
+                    baseline.animateGenericDeployed = state;
+                    if (row.spinField != null
+                        && TryParseSnapshotBool(modules[i].GetValue(row.spinField), out bool spinning))
+                        baseline.modSpinning = spinning;
+                }
+            }
+        }
+
+        /// <summary>
+        /// A mode clip (<see cref="ModPartModuleTable.MultiStateEngineModuleName"/>) saves nothing,
+        /// but stock's <c>MultiModeEngine</c> saves <c>runningPrimary</c>: False is the clip's far end.
+        /// </summary>
+        private static void ReadSnapshotEngineModeClip(ConfigNode[] modules, SnapshotPartBaseline baseline)
+        {
+            if (baseline.animateGenericDeployed.HasValue) return;
+            bool modeClip = false, second = false;
+            for (int i = 0; i < modules.Length; i++)
+            {
+                string name = modules[i]?.GetValue("name");
+                if (name == ModPartModuleTable.MultiStateEngineModuleName) modeClip = true;
+                else if (name == "MultiModeEngine")
+                    second = TryParseSnapshotBool(modules[i].GetValue("runningPrimary"), out bool primary) && !primary;
+            }
+            if (modeClip && second) baseline.animateGenericDeployed = true;
+        }
+
+        private static bool HasTableModule(ConfigNode[] modules)
+        {
+            for (int i = 0; i < modules.Length; i++)
+                if (ModPartModuleTable.TryGetRow(modules[i]?.GetValue("name"), out _)) return true;
+            return false;
+        }
+
+        private static List<string> SnapshotModuleNames(ConfigNode[] modules)
+        {
+            var names = new List<string>(modules.Length);
+            for (int i = 0; i < modules.Length; i++)
+                names.Add(modules[i]?.GetValue("name") ?? string.Empty);
+            return names;
+        }
+
+        /// <summary>
+        /// Pure: the saved state of the covered module of <paramref name="family"/> on a snapshot
+        /// PART node; Unreadable when the part has none.
+        /// </summary>
+        internal static ModPartStateRead ReadSavedModPartState(
+            ConfigNode partNode, ModPartStateFamily family, bool stockDeployFamily)
+        {
+            ConfigNode[] modules = partNode?.GetNodes("MODULE");
+            if (modules == null || !HasTableModule(modules)) return ModPartStateRead.Unreadable;
+            List<string> names = SnapshotModuleNames(modules);
+            for (int i = 0; i < modules.Length; i++)
+                if (ModPartModuleTable.TryGetOwningRow(names, i, stockDeployFamily, out ModPartModuleRow row)
+                    && row.family == family)
+                    return row.ReadSaved(modules[i]);
+            return ModPartStateRead.Unreadable;
         }
 
         /// <summary>

@@ -868,7 +868,8 @@ namespace Parsek
         }
 
         internal static void PollAnimateGeneric(Vessel v, HashSet<ulong> deployedAnimateGenericModules,
-            HashSet<ulong> loggedClassificationMisses, double ut, PartPollSink sink)
+            HashSet<ulong> loggedClassificationMisses, double ut, PartPollSink sink,
+            List<ModPartModuleEntry> modPartModules = null)
         {
             if (v == null || v.parts == null) return;
 
@@ -879,6 +880,7 @@ namespace Parsek
 
                 // Avoid duplicate events for modules already tracked via dedicated handlers.
                 if (FlightRecorder.HasDedicatedAnimateHandler(p)) continue;
+                if (ModPartModulePoll.OwnsDeploy(modPartModules, p)) continue;
 
                 for (int m = 0; m < p.Modules.Count; m++)
                 {

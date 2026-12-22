@@ -306,6 +306,9 @@ namespace Parsek
                 }
             }
 
+            // The mod spins and engine clips stand; the transforms go back in RestoreModSpins.
+            ResetModPartMotion(state);
+
             // S3 launch dust: the intensity bookkeeping resets here; the particle systems
             // themselves are stopped by ReapplySpawnTimeModuleBaselinesForLoopCycle (a Unity call).
             if (state.launchDustInfo != null)

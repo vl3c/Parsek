@@ -107,6 +107,8 @@ namespace Parsek
                 case PartEventType.CargoBayClosed:
                 case PartEventType.WheelBroken:
                 case PartEventType.WheelRepaired:
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                 case PartEventType.LightBlinkEnabled:
@@ -174,6 +176,8 @@ namespace Parsek
             if (fact.hasShroud) SetOn(shown.jettisonedShrouds, pid, fact.spawnShroudJettisoned);
             if (fact.hasFairing) SetOn(shown.deployedFairings, pid, fact.spawnFairingDeployed);
             if (fact.hasWheelDamage) SetOn(shown.damagedWheelParts, pid, spawn.wheelDamaged);
+            if (fact.hasModSpin && spawn.modSpinning.HasValue)
+                SetOn(shown.spinningParts, pid, spawn.modSpinning.Value);
             if (fact.hasGear && spawn.gearDeployed.HasValue)
                 SetOn(shown.deployedGear, pid, spawn.gearDeployed.Value);
             if (fact.hasTrackedCargoBay && spawn.cargoBayOpen.HasValue)
@@ -372,6 +376,10 @@ namespace Parsek
                 case PartEventType.WheelRepaired:
                     SetOn(shown.damagedWheelParts, pid, evt.eventType == PartEventType.WheelBroken);
                     break;
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
+                    SetOn(shown.spinningParts, pid, evt.eventType == PartEventType.ModuleSpinStarted);
+                    break;
                 case PartEventType.LightOn:
                 case PartEventType.LightOff:
                     SetOn(shown.lightsOn, pid, evt.eventType == PartEventType.LightOn);
@@ -498,6 +506,7 @@ namespace Parsek
                 else if (name == "ModuleProceduralFairing")
                     fairingDeployed |= modules[i].GetValue("fsm") == "st_flight_deployed";
             }
+            shroudJettisoned |= ReadSavedModPartState(partNode, ModPartStateFamily.Shroud, false) == ModPartStateRead.On;
 
             bool IsTrue(string raw) => raw != null && bool.TryParse(raw.Trim(), out bool value) && value;
         }
@@ -520,7 +529,9 @@ namespace Parsek
                     deployable != null && deployable.moduleName == "ModuleRobotArmScanner",
                 hasGear = p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null,
                 hasWheelDamage = p.FindModuleImplementing<ModuleWheels.ModuleWheelDamage>() != null,
-                hasShroud = p.FindModuleImplementing<ModuleJettison>() != null,
+                hasShroud = p.FindModuleImplementing<ModuleJettison>() != null
+                    || ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Shroud),
+                hasModSpin = ModPartModulePoll.HasSpinModule(p),
                 hasFairing = p.FindModuleImplementing<ModuleProceduralFairing>() != null,
                 hasSnapshotReadableLight = HasSnapshotReadableLight(p),
             };
@@ -561,14 +572,23 @@ namespace Parsek
             var light = p.FindModuleImplementing<ModuleLight>();
             if (light != null) return light.moduleName == "ModuleLight";
             var colorChanger = p.FindModuleImplementing<ModuleColorChanger>();
-            return colorChanger != null && colorChanger.moduleName == "ModuleColorChanger"
-                && colorChanger.toggleInFlight;
+            if (colorChanger == null) return ModPartModulePoll.OwnsFamily(p, ModPartStateFamily.Light);
+            return colorChanger.moduleName == "ModuleColorChanger" && colorChanger.toggleInFlight;
         }
 
         private static void CollectModuleFamilies(Part p, PromotionPartFacts fact)
         {
             bool dedicated = FlightRecorder.HasDedicatedAnimateHandler(p);
             var seen = new HashSet<PromotionModuleFamily>();
+            // A covered mod deploy module poses the part in place of its ModuleAnimateGeneric and
+            // is tracked in the same set, so it is the part's one AnimateGeneric family module.
+            if (!dedicated && ModPartModulePoll.TryGetDeployModule(p, out int modDeployIndex, out bool modDefinite))
+            {
+                fact.moduleFamilies[modDeployIndex] = PromotionModuleFamily.AnimateGeneric;
+                seen.Add(PromotionModuleFamily.AnimateGeneric);
+                if (modDefinite) fact.animateGenericIndex = modDeployIndex;
+                dedicated = true;
+            }
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];

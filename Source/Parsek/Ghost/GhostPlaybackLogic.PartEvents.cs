@@ -41,7 +41,10 @@ namespace Parsek
 
             // The walk starts over (spawn, scrub, loop): the nozzle glows replay from the start too.
             if (evtIdx == 0 && rec.PartEvents[0].ut <= currentUT)
+            {
                 RestartNozzleGlows(state);
+                RestartModPartMotion(state);
+            }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)
                 ClearRoboticSegments(state);
@@ -82,6 +85,7 @@ namespace Parsek
                     ref placedTargetPartIds,
                     trajectoryStartUT);
                 ApplyNozzleGlowEvent(state, evt);
+                ApplyEngineLinkedMods(state, evt, trajectoryStartUT);
                 if (IsParachutePartEvent(evt.eventType))
                     state.parachuteEventsApplied = true;
                 if (evt.eventType == PartEventType.RoboticMotionStarted
@@ -330,6 +334,14 @@ namespace Parsek
                         evt.partPersistentId,
                         ApplyWheelDamageStateWithOutcome(
                             state, evt.partPersistentId, damaged: false));
+                    break;
+                case PartEventType.ModuleSpinStarted:
+                case PartEventType.ModuleSpinStopped:
+                    tally.Record(
+                        evt.eventType,
+                        GhostPartEventSurface.ModuleSpin,
+                        evt.partPersistentId,
+                        ApplyModSpinEvent(state, evt));
                     break;
                 // S7: evt.ut is the loop's phase origin, which is what makes a scrubbed or
                 // looping replay land on the SAME pose for the same recorded moment.

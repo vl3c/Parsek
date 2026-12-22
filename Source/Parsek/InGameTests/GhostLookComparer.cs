@@ -44,7 +44,7 @@ namespace Parsek.InGameTests
             // The last heading with a usable speed; the test ghosts have none.
             "lastValidHorizonForward",
             // What was last written to a material, whose colour is compared itself.
-            "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel",
+            "lensFlareWritten", "lensFlareWrittenOn", "writtenLevel", "writtenAngle",
         };
 
         // Numbers playback reads only while another field is on: what an ended motion or a stopped
