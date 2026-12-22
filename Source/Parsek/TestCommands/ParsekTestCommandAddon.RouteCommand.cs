@@ -216,7 +216,7 @@ namespace Parsek.TestCommands
                 "manualLoopsCleared={8}",
                 treeArg, route.Id ?? string.Empty, route.Name ?? string.Empty, route.Status,
                 route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture),
-                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture),
+                route.RunSeconds.ToString("R", CultureInfo.InvariantCulture),
                 route.CadenceMultiplier,
                 route.Stops != null ? route.Stops.Count : 0,
                 outcome.ManualLoopsCleared));
@@ -231,7 +231,7 @@ namespace Parsek.TestCommands
                 Kv("intervalSeconds",
                     route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("transitSeconds",
-                    route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                    route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("cadence", Int(route.CadenceMultiplier)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
                 Kv("manualLoopsCleared", Int(outcome.ManualLoopsCleared)));
@@ -490,7 +490,7 @@ namespace Parsek.TestCommands
                 route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture),
                 route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture),
                 route.Stops != null ? route.Stops.Count : 0,
-                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+                route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)));
             SetExecResult("OK", Payload(
                 Kv("action", TestCommandRouteCommand.ActionTrim),
                 Kv("route", route.Id ?? string.Empty),
@@ -501,7 +501,7 @@ namespace Parsek.TestCommands
                 Kv("spanStartUT", route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("spanEndUT", route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
-                Kv("transit", route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                Kv("transit", route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("status", route.Status.ToString())), null);
         }
 
@@ -852,7 +852,7 @@ namespace Parsek.TestCommands
                 Kv("intervalSeconds",
                     route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("transitSeconds",
-                    route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+                    route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)));
 
             if (!ok)
             {

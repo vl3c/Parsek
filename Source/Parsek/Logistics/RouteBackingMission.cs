@@ -1814,7 +1814,8 @@ namespace Parsek.Logistics
         /// (<see cref="ComputeAutoExcludedNewIntervalKeys"/>, signature-gated and
         /// cached on the route) so a branch landing on the tree after creation
         /// never extends the rendered loop or the delivery span. Sets <c>LoopPlayback=true</c>,
-        /// <c>LoopIntervalSeconds = route.DispatchInterval</c> (render cadence),
+        /// <c>LoopIntervalSeconds = route.DispatchInterval</c> (render cadence), the docked
+        /// stays the loop leaves out (<see cref="ResolveStayCutPlan"/>),
         /// <c>LoopTimeUnit = Sec</c>, and <c>LoopAnchorUT = route.LoopAnchorUT</c>
         /// directly on the route-owned object — never via
         /// <c>MissionStore.SetLoopEnabled</c>, which mutates store siblings. The
@@ -1919,8 +1920,18 @@ namespace Parsek.Logistics
                 mission.RouteReturnDockUT = ResolveReturnDockUT(route, destination.StopIndex);
             }
 
+            // The docked time the loop leaves out. Handed over only while the route runs the cut
+            // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
+            ResolveStayCutPlan(route, mission);
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
+            mission.DockedStayCuts = stayCuts;
+
             mission.LoopPlayback = true;
-            mission.LoopIntervalSeconds = route.DispatchInterval;
+            // A cut run whose cuts are gone (the source changed) plays the recorded run again; it
+            // must not repeat faster than that until the switch sets the interval back.
+            mission.LoopIntervalSeconds = route.HasCutRun && stayCuts == null
+                ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
+                : route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
             mission.LoopAnchorUT = route.LoopAnchorUT;
 
@@ -1940,7 +1951,8 @@ namespace Parsek.Logistics
                     ? $"destinationStop={destination.StopIndex.ToString(ic)} dockUT={destination.DockUT.ToString("R", ic)} " +
                       $"returnDockUT={mission.RouteReturnDockUT.ToString("R", ic)} "
                     : "") +
-                $"loopInterval={route.DispatchInterval.ToString("R", ic)} " +
+                $"loopInterval={mission.LoopIntervalSeconds.ToString("R", ic)} " +
+                $"stayCuts={(stayCuts?.Count ?? 0).ToString(ic)} " +
                 $"loopAnchorUT={route.LoopAnchorUT.ToString("R", ic)} " +
                 $"currentUT={currentUT.ToString("R", ic)} (render phase owned by loop clock, anchor floored to spanEnd)",
                 5.0);
@@ -2934,6 +2946,79 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// The docked time the loop of <paramref name="route"/> can leave out, cached on the route
+        /// under the same key as its middle-stop render (tree topology, stops, loop start and end)
+        /// plus the start floor and the number of intervals the mission leaves out. Null, and not
+        /// cached, when the source tree is not committed (yet) or a body does not resolve: nothing
+        /// is known then, which is not the same as "no cut". One Info line per derivation.
+        /// </summary>
+        private static void ResolveStayCutPlan(Route route, Mission mission)
+        {
+            if (string.IsNullOrEmpty(route.IntermediateStopRenderSignature))
+            {
+                ClearStayCutPlan(route);
+                return;
+            }
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            string signature = route.IntermediateStopRenderSignature
+                + "|floor=" + route.SpanStartFloorUT.ToString("R", ic)
+                + "|excluded=" + mission.ExcludedIntervalKeys.Count.ToString(ic);
+            if (route.StayCutPlan != null
+                && string.Equals(signature, route.StayCutPlanSignature, StringComparison.Ordinal))
+                return;
+            ClearStayCutPlan(route);
+            RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
+            if (tree == null)
+                return;
+            IBodyInfo bodies = RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
+            bool bodyMissing = false;
+            List<RouteDockedStay> stays = ReadDockedStays(route, tree, mission.ExcludedIntervalKeys,
+                bodies.GravParameter, bodies.RotationPeriod,
+                body =>
+                {
+                    double radius = bodies.Radius(body);
+                    if (!(radius > 0.0))
+                        bodyMissing = true;
+                    return radius;
+                },
+                out double loopStartUT, out double loopEndUT);
+            if (bodyMissing)
+            {
+                ParsekLog.VerboseRateLimited(Tag, "stay-cuts-no-body-" + (route.Id ?? ""),
+                    $"Docked stay cuts: id={route.Id ?? "<none>"} not read yet - a body does not resolve", 5.0);
+                return;
+            }
+            route.StayCutPlan = RouteStayCuts.Plan(stays, loopStartUT, loopEndUT);
+            route.StayCutPlanSignature = signature;
+            route.StayLoopCuts = ToLoopCuts(route.StayCutPlan.Cuts);
+            if (stays.Count > 0)
+                ParsekLog.Info(Tag, RouteStayCuts.FormatLogLine(route.Id, loopStartUT, loopEndUT, route.StayCutPlan));
+        }
+
+        /// <summary>Forgets the docked stay plan of <paramref name="route"/>; the next backing
+        /// mission derives it again.</summary>
+        internal static void ClearStayCutPlan(Route route)
+        {
+            route.StayCutPlan = null;
+            route.StayCutPlanSignature = null;
+            route.StayLoopCuts = null;
+        }
+
+        private static IReadOnlyList<GhostPlaybackLogic.LoopCut> ToLoopCuts(List<RouteStayCut> cuts)
+        {
+            if (cuts.Count == 0)
+                return null;
+            var loopCuts = new List<GhostPlaybackLogic.LoopCut>(cuts.Count);
+            for (int i = 0; i < cuts.Count; i++)
+                loopCuts.Add(new GhostPlaybackLogic.LoopCut
+                {
+                    StartUT = cuts[i].StartUT,
+                    LengthSeconds = cuts[i].LengthSeconds
+                });
+            return loopCuts;
+        }
+
+        /// <summary>
         /// The docked stays inside the run of a STORED route (<see cref="RouteDockedStays.ReadStored"/>):
         /// the cargo windows on the transport's own line, and the rest of the run as the loop
         /// draws it, that is the intervals of <paramref name="tree"/> left after
@@ -2945,7 +3030,7 @@ namespace Parsek.Logistics
         internal static List<RouteDockedStay> ReadDockedStays(
             Route route, RecordingTree tree, ICollection<string> excludedIntervalKeys,
             Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
-            out double spanStartUT, out double spanEndUT)
+            Func<string, double> bodyRadius, out double spanStartUT, out double spanEndUT)
         {
             spanStartUT = double.NaN;
             spanEndUT = double.NaN;
@@ -2977,7 +3062,7 @@ namespace Parsek.Logistics
                 });
             }
             return RouteDockedStays.ReadStored(route.Stops, tree.Recordings, transportLine, drawn,
-                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod);
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius);
         }
 
         // Topology signature over the backing tree: the BranchPoints/Recordings

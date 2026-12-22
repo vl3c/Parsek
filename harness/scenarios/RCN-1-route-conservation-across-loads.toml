@@ -63,23 +63,23 @@ tier = "nightly"
 # expected sum below from the fixture bytes and the builder's window rows, so a re-harvest
 # that moved a number reds there, not on a flight.
 #
-# THE CLOCK (RS-1's, MEASURED there on the same host): the relay's loop span is 162.74 s,
+# THE CLOCK (RS-1's, MEASURED there on the same host): the relay's run is 116.02 s,
 # the landed anchors take no PhaseLock (RVR-9), and the anchor is the activation UT, so
 # with the activation at ~1001 the pickup window is crossed at ~1045 and the delivery at
-# ~1164 (RS-1: 1163.66); the next cycle's pickup would be ~1209, past every target here,
+# ~1117; the next cycle's pickup would be ~1161, past every target here,
 # so the second cycle (which would BLOCK on B's 45.6, RVR-8) is never reached.
 #   create (Paused) at boot ~410; TimeJump 1000; READ before; activate; F5 `rcn-pre`
-#   TimeJump 1075  -> pickup        READ rcn-picked; F5 `rcn-mid` (between the windows)
-#   TimeJump 1175  -> delivery      READ rcn-delivered
+#   TimeJump 1070  -> pickup        READ rcn-picked; F5 `rcn-mid` (between the windows)
+#   TimeJump 1140  -> delivery      READ rcn-delivered
 #   F9 `rcn-mid`                    READ rcn-mid-reloaded
-#   TimeJump 1175  -> delivery ONLY READ rcn-mid-redelivered (the cycle resumes)
+#   TimeJump 1140  -> delivery ONLY READ rcn-mid-redelivered (the cycle resumes)
 #   F9 `rcn-pre`                    READ rcn-pre-reloaded
-#   TimeJump 1075  -> pickup        READ rcn-pre-picked
+#   TimeJump 1070  -> pickup        READ rcn-pre-picked
 #   StartRecording / StopRecording / CommitTree / StopRecording on C (the rewind save,
-#   ~1080, between the windows; H58's exact sequence and its reasons)
-#   TimeJump 1175  -> delivery      READ rcn-pre-redelivered
-#   InvokeRewindToLaunch latest     READ rcn-rewound (Space Center, clock ~1065)
-#   WarpToUT 1175  -> delivery ONLY READ rcn-rewind-redelivered
+#   ~1075, between the windows; H58's exact sequence and its reasons)
+#   TimeJump 1140  -> delivery      READ rcn-pre-redelivered
+#   InvokeRewindToLaunch latest     READ rcn-rewound (Space Center, clock ~1060)
+#   WarpToUT 1140  -> delivery ONLY READ rcn-rewind-redelivered
 #
 # THE THREE LOAD EXITS. Both F9s are Cold save-file loads (design-load-restores-the-save
 # 4.1): `RouteStore.LoadRoutesFrom` puts the save's own route, event log and per-stop
@@ -119,7 +119,7 @@ tier = "nightly"
 #     (RS-1 measured exactly that shape on this route) and `stopFired=<n>,-1`;
 #   * `index=0` / `index=1` vessel lines follow the pid order of the selector;
 #   * B's tank prints `45.6000` (200 - 154.3999999999952);
-#   * the go-back cutoff is the rewind save's UT (~1080, H58 re-pin, `cutoffSource=
+#   * the go-back cutoff is the rewind save's UT (~1075, H58 re-pin, `cutoffSource=
 #     rewind-save-ut`) and it retires at least the delivery row;
 #   * C's claimed recording is held by the rewind and spawned at its end; nothing reads
 #     C after the StartRecording, because a spawn may re-pid it;
@@ -128,6 +128,11 @@ tier = "nightly"
 # IR-9 (a docked visitor at the destination during a delivery) is NOT in this lane: no
 # seam verb docks two vessels, and no committed route host has a visitor docked at a
 # route's destination. See the todo for the fixture it needs.
+# RE-PINNED 2026-12-22, PREDICTED, NEVER FLOWN IN THIS SHAPE (todo ROUTE-DOCKED-TIME-IN-RUN):
+# the route leaves out the docked wait at B except 10 s, so a run lasts 116.02 s instead of
+# 162.74 s and docks at A 116.02 s after its launch; the dock at B stays at 44.38 s.
+# The clock is now: pickup ~1045.4, delivery ~1117.0, the next run's pickup ~1161.4 (it would
+# BLOCK on B's 45.6, which is forbidden here), so 1075 became 1070 and 1175 became 1140.
 # =====================================================================================
 description = "RCN-1, NEVER FLOWN: on rover-relay-c-recorded, create and activate the two-stop relay route (pickup 154.4 LiquidFuel at rover B, delivery 200 at rover A), F5 before the cycle and F5 between the windows, F9 back to each, and finally a go-back Rewind-to-Launch to a rewind save written between the windows. At ten reading points ReadVesselResources reads BOTH ends and gates the SUM B + A against the conservation equation derived from the route's own windows (origin debit 154.4 + transport launch-cargo drawdown 45.6 = destination credit 200, no by-design loss on this host): 400 before a cycle, 245.6 between the windows, 445.6 after the delivery; the transport C stays at 154.4. Each resume after a load must fire the remaining window exactly once with no second dispatch or origin debit (first flight of ROUTE-LOAD-MID-CYCLE-MULTISTOP-REDISPATCH's go-back fix)."
 instanceProfile = "stock-minimal"
@@ -163,15 +168,15 @@ steps = [
   # F5 #1, right after the activation and ~44 s before the pickup window.
   { cmd = "SaveGame",     args = { name = "rcn-pre" },                          expect = "OK", budget = 120 },
   # The pickup window (~1045): B -154.4, A unchanged.
-  { cmd = "TimeJump",     args = { ut = "1075" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1070" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rcn-picked" },                      expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:245.6", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "612987736", resources = "LiquidFuel", expect = "LiquidFuel:154.4", tolerance = "0.01" }, expect = "OK" },
   # F5 #2, between the two windows.
   { cmd = "SaveGame",     args = { name = "rcn-mid" },                          expect = "OK", budget = 120 },
-  # The delivery window (~1164): A +200.
-  { cmd = "TimeJump",     args = { ut = "1175" },                               expect = "OK", budget = 300 },
+  # The delivery window (~1117): A +200.
+  { cmd = "TimeJump",     args = { ut = "1140" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rcn-delivered" },                   expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:445.6", tolerance = "0.01" }, expect = "OK" },
@@ -196,7 +201,7 @@ steps = [
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:245.6", tolerance = "0.01" }, expect = "OK" },
   # The resumed cycle: the delivery window only, no second pickup.
-  { cmd = "TimeJump",     args = { ut = "1175" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1140" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rcn-mid-redelivered" },             expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:445.6", tolerance = "0.01" }, expect = "OK" },
@@ -221,7 +226,7 @@ steps = [
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   # The re-flown cycle, pickup first.
-  { cmd = "TimeJump",     args = { ut = "1075" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1070" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rcn-pre-picked" },                  expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:245.6", tolerance = "0.01" }, expect = "OK" },
@@ -232,7 +237,7 @@ steps = [
   { cmd = "StopRecording",                                                      expect = "OK" },
   { cmd = "CommitTree",                                                         expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                      expect = "OK" },
-  { cmd = "TimeJump",     args = { ut = "1175" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1140" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rcn-pre-redelivered" },             expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:445.6", tolerance = "0.01" }, expect = "OK" },
@@ -242,7 +247,7 @@ steps = [
   { cmd = "MissionMark",  args = { label = "rcn-rewound" },                     expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:245.6", tolerance = "0.01" }, expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "1175", maxRate = "10" },               expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",     args = { ut = "1140", maxRate = "10" },               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rcn-rewind-redelivered" },          expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:445.6", tolerance = "0.01" }, expect = "OK" },

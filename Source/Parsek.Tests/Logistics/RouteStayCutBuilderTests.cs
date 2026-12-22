@@ -86,7 +86,7 @@ namespace Parsek.Tests.Logistics
             Assert.NotNull(route);
             RouteStayCutPlan plan = RouteStayCuts.Plan(
                 RouteBackingMission.ReadDockedStays(route, tree, route.ExcludedIntervalKeys,
-                    b => double.NaN, b => double.NaN, out double from, out double to), from, to);
+                    b => double.NaN, b => double.NaN, b => 600000.0, out double from, out double to), from, to);
             return new Relay
             {
                 Tree = tree,

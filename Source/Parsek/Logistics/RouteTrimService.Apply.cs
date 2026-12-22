@@ -357,6 +357,7 @@ namespace Parsek.Logistics
 
             CopyDefinition(scratch, route);
             ResetCaches(route);
+            RouteStaySwitch.SwitchIdle(route, ctx.CurrentUT, "trim");
             FilterAdoptions(route, out int kept, out int dropped);
             // The last hold names the old definition's endpoints and cargo; the next tick
             // records the new definition's own hold, if any.
@@ -369,7 +370,7 @@ namespace Parsek.Logistics
                 $"old=[{RouteTrimChoice.Describe(before)}] new=[{RouteTrimChoice.Describe(CurrentChoice(route))}] " +
                 $"oldSpan={oldSpanStart.ToString("R", IC)}..{oldSpanEnd.ToString("R", IC)} " +
                 $"newSpan={route.DispatchWindowEpochUT.ToString("R", IC)}..{route.RecordedDockUT.ToString("R", IC)} " +
-                $"transit={route.TransitDuration.ToString("R", IC)} interval={route.DispatchInterval.ToString("R", IC)} " +
+                $"transit={route.RunSeconds.ToString("R", IC)} interval={route.DispatchInterval.ToString("R", IC)} " +
                 $"cadence={route.CadenceMultiplier.ToString(IC)} stops={oldStops.ToString(IC)}->{route.Stops.Count.ToString(IC)} " +
                 $"adoptionsKept={kept.ToString(IC)} adoptionsDropped={dropped.ToString(IC)} " +
                 $"holdCleared={holdCleared} status={route.Status}");
@@ -449,6 +450,7 @@ namespace Parsek.Logistics
             to.CostManifest = from.CostManifest;
             to.InventoryCostManifest = from.InventoryCostManifest;
             to.TransitDuration = from.TransitDuration;
+            to.RunLengthSeconds = from.RunLengthSeconds;
             to.DispatchInterval = from.DispatchInterval;
             to.DispatchWindowEpochUT = from.DispatchWindowEpochUT;
             to.DispatchWindowPeriod = from.DispatchWindowPeriod;
@@ -478,7 +480,7 @@ namespace Parsek.Logistics
         }
 
         /// <summary>Resets the route's own derived caches (the auto-exclude set, the
-        /// middle-stop render trim and the loop unit with its keys) so the next read
+        /// middle-stop render trim, the docked stay cuts and the loop unit with its keys) so the next read
         /// rebuilds them from the new definition.</summary>
         private static void ResetCaches(Route route)
         {
@@ -486,6 +488,8 @@ namespace Parsek.Logistics
             route.AutoExcludeTopologySignature = null;
             route.IntermediateStopRenderCache = null;
             route.IntermediateStopRenderSignature = null;
+            RouteBackingMission.ClearStayCutPlan(route);
+            route.StaySwitch = null;
             route.CachedLoopUnit = null;
             route.LoopUnitBuilderSignature = null;
             route.LoopUnitTopologySignature = null;

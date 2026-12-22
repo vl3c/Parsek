@@ -114,6 +114,10 @@ namespace Parsek.Logistics
 
             // --- Scheduling scalars ---
             node.AddValue("transitDuration", route.TransitDuration.ToString("R", ic));
+            // Sparse: absent = the loop plays the recorded run (every route before the docked
+            // time was left out, and every route it cannot be left out of).
+            if (route.HasCutRun)
+                node.AddValue("runLength", route.RunLengthSeconds.ToString("R", ic));
             node.AddValue("dispatchInterval", route.DispatchInterval.ToString("R", ic));
             // Sparse cadence multiplier: 1 (the floor / default) writes nothing.
             if (route.CadenceMultiplier != 1)
@@ -367,11 +371,24 @@ namespace Parsek.Logistics
                 }
             }
             TryParseDouble(node.GetValue("transitDuration"), inv, ic, out route.TransitDuration);
+            TryParseDoubleWithDefault(node.GetValue("runLength"), inv, ic, double.NaN, out route.RunLengthSeconds);
+            // A run length that is not a positive number shorter than the recorded run is no cut
+            // run: the recorded run plays and the switch derives the length again.
+            bool unusableRunLength = route.HasCutRun
+                && !(route.RunLengthSeconds > 0.0 && route.RunLengthSeconds < route.TransitDuration);
+            if (unusableRunLength)
+            {
+                ParsekLog.Warn("Route", $"Route {route.Id ?? "<none>"} runLength={route.RunLengthSeconds.ToString("R", ic)} " +
+                    $"is not shorter than its recorded run {route.TransitDuration.ToString("R", ic)}: recorded run kept");
+                route.RunLengthSeconds = double.NaN;
+            }
             TryParseDouble(node.GetValue("dispatchInterval"), inv, ic, out route.DispatchInterval);
             // Sparse cadence multiplier: absent -> the floor (1). Clamp on read so a
             // hand-edited 0 / negative save never lands a sub-floor cadence.
             TryParseInt(node.GetValue("cadenceMultiplier"), ic, 1, out int cadenceN);
             route.CadenceMultiplier = Route.ClampCadenceMultiplier(cadenceN);
+            if (unusableRunLength)
+                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration);
             TryParseDouble(node.GetValue("dispatchWindowEpochUT"), inv, ic, out route.DispatchWindowEpochUT);
             TryParseDouble(node.GetValue("dispatchWindowPeriod"), inv, ic, out route.DispatchWindowPeriod);
             TryParseDouble(node.GetValue("nextDispatchUT"), inv, ic, out route.NextDispatchUT);

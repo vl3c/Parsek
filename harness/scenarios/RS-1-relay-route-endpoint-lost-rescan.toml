@@ -48,19 +48,19 @@ tier = "nightly"
 # transport, and the Re-scan's proximity step picks it.
 #
 # THE HOST is RVR-7's `rover-relay-c-recorded`: rover C loads from B (stop 0) and
-# delivers to A (stop 1); the loop span is 162.74 s, so stop 0's window sits about 44.4 s
+# delivers to A (stop 1); a run is 116.02 s, so stop 0's window sits about 44.4 s
 # into a cycle and stop 1's at the cycle end. The fixture is staged at start-of-cycle (B
 # and A at 200/400 LiquidFuel).
 #
 # THE CLOCK. Route created Paused at the boot UT (~410.4). `TimeJump ut=1000`, `activate`
 # (anchor = the activation UT). `TimeJump ut=1060` crosses stop 0's window (~1044.4):
 # cycle-0 dispatches. Then the Space Center, A recovered through its stock KSC marker, and
-# `WarpToUT ut=1180` crosses stop 1's window (measured 1163.66) with A gone: EndpointLost.
+# `WarpToUT ut=1180` crosses stop 1's window (~1117) with A gone: EndpointLost.
 # Re-scan #1 at ~1181 misses (the substitute is not there before 1200). `WarpToUT ut=1230`
 # passes the substitute's end, and the Space Center spawns it on the first frame after the
 # warp drops (a past-end recording's spawn waits out the ghost-hide warp rate). Re-scan #2
 # at ~1231 hits and restarts the loop observation there, so the next pickup window is at
-# ~1275 and the delivery at ~1394: `WarpToUT ut=1300` crosses the pickup only.
+# ~1276 and the delivery at ~1347: `WarpToUT ut=1300` crosses the pickup only.
 #
 # MEASURED BY THE REWIND-SHAPE FLIGHT (2026-10-25_1116), the part this shape keeps: the
 # loss at UT 1163.66 with `reason=no-candidate-after-transport-exclusion` (C is the route's
@@ -87,6 +87,13 @@ tier = "nightly"
 #     up), so the gate is expected to BLOCK; a dispatch reads the same to this lane.
 #   * Every delivery-side step runs path=unloaded (the Space Center); the path is not
 #     pinned.
+# RE-PINNED 2026-12-22, PREDICTED, NEVER FLOWN IN THIS SHAPE (todo ROUTE-DOCKED-TIME-IN-RUN):
+# the route leaves out the docked wait at B except 10 s, so a run lasts 116.02 s instead of
+# 162.74 s and docks at A 116.02 s after its launch; the dock at B stays at 44.38 s.
+# The clock is now: pickup ~1045.4, the loss at A ~1117.0 (measured 1163.66 before), and after
+# the Re-scan at ~1231 the pickup at ~1276 and the delivery at ~1347. Every jump keeps its
+# target: 1060, 1180 and 1230 still sit on the same sides of the same windows, and 1300 still
+# crosses the restarted pickup only.
 # =====================================================================================
 description = "RS-1, NEVER FLOWN IN THIS SHAPE: on rover-relay-c-recorded plus the appended rescan-substitute tree, create the two-stop relay route, activate it at UT 1000, TimeJump to 1060 (cycle-0 dispatches at stop 0), go to the Space Center, recover A (stop 1's endpoint) through its stock KSC marker and warp to 1180: stop 1's delivery finds no endpoint and the loop route goes EndpointLost. A first Re-scan (RouteCommand action=rescan, the button's own click body) misses. Warp to 1230: the Space Center spawns the substitute probe 44 m from A's spot at its recording's end (1200). The second Re-scan finds both stops, rebinds stop 1 to the substitute and restarts the loop route (TryRecoverEndpointLostAfterRescan, the LOOP-ROUTE-RESCAN-DOES-NOTHING fix); a warp to 1300 then crosses the restarted cycle's pickup window. Red with the fix reverted (the route would stay EndpointLost)."
 instanceProfile = "stock-minimal"
@@ -113,7 +120,7 @@ steps = [
   # Paused: the jump only pins the activation UT (header, THE CLOCK).
   { cmd = "TimeJump",     args = { ut = "1000" },                             expect = "OK", budget = 300 },
   { cmd = "RouteCommand", args = { action = "activate", route = "RS1 Relay" }, expect = "OK", budget = 120 },
-  # Between stop 0's window (about 1044.4) and stop 1's (about 1163.7).
+  # Between stop 0's window (about 1044.4) and stop 1's (about 1117.0).
   { cmd = "TimeJump",     args = { ut = "1060" },                             expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rs1-window0" },                   expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
@@ -137,7 +144,7 @@ steps = [
   { cmd = "RouteCommand", args = { action = "rescan", route = "RS1 Relay" },   expect = "OK", budget = 120 },
   { cmd = "MissionMark",  args = { label = "rs1-rescan-hit" },                expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
-  # Across the restarted cycle's pickup window (~1275), short of its delivery (~1394).
+  # Across the restarted cycle's pickup window (~1276), short of its delivery (~1347).
   { cmd = "WarpToUT",     args = { ut = "1300" },                             expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rs1-ticked" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },

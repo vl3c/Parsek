@@ -16,7 +16,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Parses a player-typed target dispatch interval and snaps it UP to the
         /// nearest whole multiple of <paramref name="span"/> (the route's natural run
-        /// duration, <see cref="Route.TransitDuration"/>). The text is read by
+        /// duration, <see cref="Route.RunSeconds"/>). The text is read by
         /// <see cref="TryParseDurationText"/>: the window's own game-time form
         /// ("4m 42s", "1y 3d 2h"), or one number with an optional trailing unit
         /// (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a day and a year
@@ -46,7 +46,7 @@ namespace Parsek.Logistics
         /// </summary>
         /// <param name="text">The raw text typed into the Interval field.</param>
         /// <param name="span">The route's natural run duration in seconds
-        /// (<see cref="Route.TransitDuration"/>).</param>
+        /// (<see cref="Route.RunSeconds"/>).</param>
         /// <param name="multiplier">The snapped cadence multiplier on success; 0 on
         /// reject.</param>
         /// <returns><c>true</c> when the parse succeeded and a valid multiplier was
@@ -186,7 +186,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The derived dispatch interval for a v0 same-body route:
-        /// <c>N * TransitDuration</c> (the span). <paramref name="multiplier"/> is
+        /// <c>N * RunSeconds</c> (the run). <paramref name="multiplier"/> is
         /// clamped to the floor first. Returns <paramref name="transitDuration"/>
         /// (the <c>N == 1</c> floor) when the span is non-positive / non-finite so
         /// the caller never derives a zero / NaN interval.
@@ -226,7 +226,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Applies a new cadence multiplier to <paramref name="route"/>: clamps
         /// <c>N &gt;= 1</c>, sets <see cref="Route.CadenceMultiplier"/>, and
-        /// recomputes <see cref="Route.DispatchInterval"/> = <c>N * TransitDuration</c>
+        /// recomputes <see cref="Route.DispatchInterval"/> = <c>N * RunSeconds</c>
         /// so the two stay in lock-step (Phase 4's loop clock reads
         /// <see cref="Route.DispatchInterval"/> unchanged). No-op (logs + returns
         /// false) when <paramref name="route"/> is null or the new value equals the
@@ -292,7 +292,7 @@ namespace Parsek.Logistics
             int oldN = route.CadenceMultiplier;
             double oldInterval = route.DispatchInterval;
             route.CadenceMultiplier = clamped;
-            route.DispatchInterval = DeriveDispatchInterval(clamped, route.TransitDuration);
+            route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             if (windowedRebase)
@@ -330,7 +330,7 @@ namespace Parsek.Logistics
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
                     $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
-                    $"span={FormatR(route.TransitDuration)} WINDOWED rebase (ReaimWindows): " +
+                    $"span={FormatR(route.RunSeconds)} WINDOWED rebase (ReaimWindows): " +
                     $"lastObservedLoopCycleIndex {prevObserved.ToString(System.Globalization.CultureInfo.InvariantCulture)}->" +
                     $"{route.LastObservedLoopCycleIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)} " +
                     $"(current dock cycle; no duplicate delivery of the delivered window) " +
@@ -375,7 +375,7 @@ namespace Parsek.Logistics
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
                 $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
-                $"span={FormatR(route.TransitDuration)} " +
+                $"span={FormatR(route.RunSeconds)} " +
                 $"lastObservedLoopCycleIndex {prevObserved.ToString(System.Globalization.CultureInfo.InvariantCulture)}->-1 (rebase)");
             return true;
         }

@@ -102,8 +102,25 @@ namespace Parsek.Logistics
 
         // --- Scheduling / timing ---
 
-        /// <summary>Seconds (= total chain duration).</summary>
+        /// <summary>Seconds of the RECORDED run (= total chain duration), docked time included.
+        /// How long a run takes to play is <see cref="RunSeconds"/>.</summary>
         public double TransitDuration;
+
+        /// <summary>
+        /// Seconds one run takes to play when the route's loop leaves out docked time
+        /// (docs/dev/plans/plan-route-instant-docks.md), or NaN when it plays the recorded run.
+        /// Set only once the live loop unit has taken the cuts
+        /// (<c>RouteStaySwitch</c>), and <c>RouteBackingMission.BuildMission</c> hands the cuts
+        /// to the loop only while it is set, so the clock, the ghosts and this number change
+        /// together. Sparse in the codec (key <c>runLength</c>).
+        /// </summary>
+        public double RunLengthSeconds = double.NaN;
+
+        /// <summary>True when the route's loop leaves out docked time.</summary>
+        internal bool HasCutRun => !double.IsNaN(RunLengthSeconds);
+
+        /// <summary>Seconds one run takes to play: what every reader of the run's length uses.</summary>
+        internal double RunSeconds => HasCutRun ? RunLengthSeconds : TransitDuration;
 
         /// <summary>Seconds between cycle starts.</summary>
         public double DispatchInterval;
@@ -113,9 +130,9 @@ namespace Parsek.Logistics
         /// <c>&gt;= 1</c>; default 1 = the MINIMUM loop time = the floor (the
         /// route dispatches as often as the run allows; it cannot go faster). The
         /// player raises <c>N</c> to launch LESS often. For a v0 SAME-BODY route
-        /// the run's natural period IS the span (<see cref="TransitDuration"/>), so
+        /// the run's natural period IS the run (<see cref="RunSeconds"/>), so
         /// <see cref="DispatchInterval"/> is DERIVED as
-        /// <c>CadenceMultiplier * TransitDuration</c> (set in <c>RouteBuilder</c> at
+        /// <c>CadenceMultiplier * RunSeconds</c> (set in <c>RouteBuilder</c> at
         /// creation and recomputed by the cadence UI when <c>N</c> changes). The loop
         /// clock still reads <see cref="DispatchInterval"/> directly (Phase 4
         /// unchanged); <see cref="CadenceMultiplier"/> is only the UI/derivation
@@ -422,6 +439,29 @@ namespace Parsek.Logistics
         /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
         /// start's loop start).</summary>
         public string IntermediateStopRenderSignature;
+
+        /// <summary>
+        /// Runtime-only cache (NOT serialized) of the docked time this route's loop can leave
+        /// out (<see cref="RouteStayCuts.Plan"/> over the stored route), derived by
+        /// <c>RouteBackingMission.BuildMission</c> and re-derived when
+        /// <see cref="StayCutPlanSignature"/> changes. Null until the first derivation, and while
+        /// the tree or its body cannot be read.
+        /// </summary>
+        internal RouteStayCutPlan StayCutPlan;
+
+        /// <summary>Runtime-only cache key of <see cref="StayCutPlan"/>.</summary>
+        internal string StayCutPlanSignature;
+
+        /// <summary>Runtime-only: <see cref="StayCutPlan"/>'s cuts as the loop builder takes them,
+        /// derived with it; null when there is none. The backing mission is built every rendered
+        /// frame, so they are kept.</summary>
+        internal IReadOnlyList<GhostPlaybackLogic.LoopCut> StayLoopCuts;
+
+        /// <summary>
+        /// Runtime-only state of the switch to the cut run (NOT serialized,
+        /// <c>RouteStaySwitch</c>); null until the switch first looks at the route.
+        /// </summary>
+        internal RouteStaySwitchState StaySwitch;
 
         /// <summary>
         /// Runtime-only cache (M-MIS-11 item 1; NOT serialized, <see cref="RouteCodec"/>

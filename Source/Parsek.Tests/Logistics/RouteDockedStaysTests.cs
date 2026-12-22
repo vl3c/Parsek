@@ -889,8 +889,6 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("window=dock-155.8200000000059-target-90564594", line);
             Assert.Contains("kept=cannot-tell:rest-unread", line);
 
-            Assert.Contains("cuts=0 cut=0 ", Assert.Single(logLines, l => l.Contains("Docked stay cuts: id=relay-c ")));
-
             logLines.Clear();
             RouteTrimPreview preview = RouteTrimService.Preview(tree, null);
             Assert.True(preview.Eligible, preview.Refusal);
@@ -949,7 +947,7 @@ namespace Parsek.Tests.Logistics
 
             // The same from the stored route alone.
             RouteDockedStay stored = Assert.Single(RouteBackingMission.ReadDockedStays(route, tree,
-                route.ExcludedIntervalKeys, b => double.NaN, b => double.NaN, out double loopStart, out double loopEnd));
+                route.ExcludedIntervalKeys, b => double.NaN, b => double.NaN, b => 600000.0, out double loopStart, out double loopEnd));
             Assert.Equal(route.DispatchWindowEpochUT, loopStart);
             Assert.Equal(route.RecordedDockUT, loopEnd);
             Assert.Equal(stay.WindowId, stored.WindowId);
@@ -967,7 +965,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(46.72, plan.CutSeconds, 3);
             Assert.Equal(116.02, loopEnd - loopStart - plan.CutSeconds, 3);
             Assert.Contains("Docked stay cuts: id=relay-c run=162.74 cuts=1 cut=46.72 shortRun=116.02 " +
-                "[160.82..207.54] kept=0", Assert.Single(logLines, l => l.Contains("Docked stay cuts:")));
+                "[160.82..207.54] kept=0", RouteStayCuts.FormatLogLine("relay-c", loopStart, loopEnd, plan));
         }
 
         // catches: the Stop start at rover B (lane RVR-24's trim) still listing the stay at

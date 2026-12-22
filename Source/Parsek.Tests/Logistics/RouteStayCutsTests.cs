@@ -25,13 +25,32 @@ namespace Parsek.Tests.Logistics
                 StaySeconds = undock - dock,
                 Landed = true,
                 Row = RouteDockedStays.RowLandedGround,
-                KeptSeconds = 0.0
+                KeptSeconds = 0.0,
+                MovedMeters = 0.0
             };
         }
 
         private static RouteStayCutPlan Plan(params RouteDockedStay[] stays)
         {
             return RouteStayCuts.Plan(stays, 0.0, 1000.0);
+        }
+
+        // catches: a pair that drove while docked losing that drive from the loop, or a pair
+        // whose places could not be read being taken for a parked one.
+        [Theory]
+        [InlineData(0.5, null)]
+        [InlineData(2.0, null)]
+        [InlineData(2.01, "moved-while-docked")]
+        [InlineData(double.NaN, "movement-unread")]
+        public void GroundStayThatMoved_IsKept(double moved, string reason)
+        {
+            RouteDockedStay stay = Ground("a", 100.0, 160.0);
+            stay.MovedMeters = moved;
+
+            RouteStayCutPlan plan = Plan(stay);
+
+            Assert.Equal(reason == null ? 1 : 0, plan.Cuts.Count);
+            Assert.Equal(reason, reason == null ? null : Assert.Single(plan.Kept).Reason);
         }
 
         // catches: a stay at or under the pause cut, or one just over it kept whole.

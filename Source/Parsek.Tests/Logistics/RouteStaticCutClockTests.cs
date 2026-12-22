@@ -299,5 +299,41 @@ namespace Parsek.Tests.Logistics
             Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(unit, 4, out double endUT));
             Assert.Equal(Anchor + 5 * Played, endUT, 6);
         }
+
+        // catches: a stage still falling when the run ends whose fall starts at the recorded run's
+        // length after the launch instead of the played one (it would hang in the air for the 46.72 s
+        // left out), or a next launch ending the last one's fall. As on a run played whole, each
+        // launch's copy falls 1:1 from its own run's end to its own end, next to the next launch.
+        [Theory]
+        [InlineData(true, Played)]
+        [InlineData(true, 2 * Played)]
+        [InlineData(false, End - Start)]
+        public void DebrisStillFallingAtTheRunsEnd_FallsOnFromThere_InEveryLaunch(bool cut, double cadence)
+        {
+            const double stageDropUT = 250.0;
+            const double stageEndUT = End + 40.0;
+            var unit = new LoopUnit(
+                0, new[] { 0 }, Start, End, cadence, Anchor, cadence, null, null, null, null,
+                cut ? new[] { Cut(CutStart, CutEnd) } : null, renderSpanEndUT: stageEndUT);
+            double played = GhostPlaybackLogic.PlayedSpanSeconds(unit);
+            Assert.True(GhostPlaybackLogic.MemberHasLoopFall(unit, stageEndUT));
+            for (long cycle = 0; cycle < 3; cycle++)
+            {
+                double runEndUT = Anchor + cycle * cadence + played;
+                Assert.False(GhostPlaybackLogic.TryComputeFallLoopUT(unit, cycle, runEndUT - 0.1, out _));
+                foreach (double after in new[] { 0.0, 12.5, 39.0 })
+                {
+                    Assert.True(GhostPlaybackLogic.TryComputeFallLoopUT(unit, cycle, runEndUT + after, out double fallUT));
+                    Assert.Equal(End + after, fallUT, 6);
+                    Assert.Equal(End + after - stageDropUT, GhostPlaybackLogic.OverlapCopyPhaseSeconds(
+                        runEndUT + after, cycle, 0.0, cadence, stageDropUT, unit), 6);
+                }
+                Assert.False(GhostPlaybackLogic.HasSingleCopyFallEnded(
+                    unit, 0, runEndUT + 39.9, stageEndUT, cycle, out _));
+                Assert.True(GhostPlaybackLogic.HasSingleCopyFallEnded(
+                    unit, 0, runEndUT + 40.5, stageEndUT, cycle, out double past));
+                Assert.Equal(0.5, past, 6);
+            }
+        }
     }
 }

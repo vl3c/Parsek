@@ -34,6 +34,9 @@ namespace Parsek.Logistics
             string autoExcludeSignature = scratch.AutoExcludeTopologySignature;
             RouteIntermediateStopRender stopRender = scratch.IntermediateStopRenderCache;
             string stopRenderSignature = scratch.IntermediateStopRenderSignature;
+            RouteStayCutPlan stayCutPlan = scratch.StayCutPlan;
+            string stayCutPlanSignature = scratch.StayCutPlanSignature;
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> stayLoopCuts = scratch.StayLoopCuts;
             using (ParsekLog.SuppressScope())
             {
                 Mission mission = RouteBackingMission.BuildMission(scratch, 0.0);
@@ -45,6 +48,9 @@ namespace Parsek.Logistics
             scratch.AutoExcludeTopologySignature = autoExcludeSignature;
             scratch.IntermediateStopRenderCache = stopRender;
             scratch.IntermediateStopRenderSignature = stopRenderSignature;
+            scratch.StayCutPlan = stayCutPlan;
+            scratch.StayCutPlanSignature = stayCutPlanSignature;
+            scratch.StayLoopCuts = stayLoopCuts;
             double missedDockUT = built ? FirstDockOutsideSpan(scratch, unit) : double.NaN;
             if (built && double.IsNaN(missedDockUT))
                 return null;

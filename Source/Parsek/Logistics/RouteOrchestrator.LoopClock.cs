@@ -246,21 +246,21 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The seconds from the next launch to its dock: the route's recorded transit plus the
+        /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps the station ladder announced for that launch.
-        /// The plain transit for every other route and before a launch is scheduled. Read-only.
+        /// The plain run length for every other route and before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
         {
             if (route == null)
                 return 0.0;
             if (!RouteStatusPolicy.GhostDriving(route.Status))
-                return route.TransitDuration;
+                return route.RunSeconds;
             MissionRelaunchSchedule schedule = ResolveLoopUnit(route, nowUT)?.RelaunchSchedule;
             return schedule != null && schedule.IsStationLadder
                 && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
-                ? route.TransitDuration + schedule.LadderExtraSeconds(next.Cycle)
-                : route.TransitDuration;
+                ? route.RunSeconds + schedule.LadderExtraSeconds(next.Cycle)
+                : route.RunSeconds;
         }
 
         /// <summary>

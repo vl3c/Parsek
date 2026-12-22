@@ -26,7 +26,8 @@ namespace Parsek.Logistics
     }
 
     /// <summary>One docked stay inside a supply route's run (step 1a of
-    /// plan-route-instant-docks.md). Measured only: nothing reads it but the build's log line.</summary>
+    /// plan-route-instant-docks.md): what the reader found, which <see cref="RouteStayCuts"/>
+    /// plans the left-out stretches from.</summary>
     internal sealed class RouteDockedStay
     {
         /// <summary>Index of the stop (the visit) in the route's stops, also for a later dock
@@ -72,6 +73,11 @@ namespace Parsek.Logistics
         /// that is not (or cannot be shown to be) the one the stay docked to.</summary>
         public bool RestMeetsOtherOrbitVessel;
 
+        /// <summary>How far the docked pair got from where it docked during a landed stay, in
+        /// metres (<see cref="RouteDockedStays.MeasureMovement"/>); NaN when it was not or could
+        /// not be measured.</summary>
+        public double MovedMeters = double.NaN;
+
         /// <summary>The section 4 row the stay falls in (a <c>Row*</c> token), "-" when none.</summary>
         public string Row = "-";
 
@@ -101,9 +107,10 @@ namespace Parsek.Logistics
     /// are outside. Per stay it reads where the ship waited, the docked combined vessel's orbit
     /// period, whether cargo moved, what the rest of the run does, and what each row of the
     /// plan's section 4 table would keep, or a reason it cannot tell. Fail closed: any doubt is
-    /// "cannot tell". Pure (the body lookups are injected); its consumers are the route
-    /// build's log lines (<c>RouteBuilder.LogDockedStays</c>), so it changes nothing a player
-    /// sees. It names no store, analysis or live type, so it stays out of the type knot.
+    /// "cannot tell", which leaves the stay whole. Pure (the body lookups are injected);
+    /// its consumers are the route build's log lines (<c>RouteBuilder.LogDockedStays</c>) and the
+    /// stay plan (<see cref="RouteStayCuts"/>). It names no store, analysis or live type, so it
+    /// stays out of the type knot.
     ///
     /// <para>Where the tree holds a stay: the window is captured on the dock-merged child, the
     /// combined vessel's recording, which runs from the dock to the undock (an optimizer cut
@@ -139,6 +146,10 @@ namespace Parsek.Logistics
 
         /// <summary>At most this many stays are written on the log line; the rest are counted.</summary>
         internal const int MaxLoggedStays = 8;
+
+        /// <summary>A landed stay's movement is only known when its recorded places start and end
+        /// within this many seconds of the dock and the undock: the pause the ghost keeps there.</summary>
+        internal const double MovementEdgeSeconds = 5.0;
 
         internal const string RowNone = "-";
         internal const string RowLandedGround = "landed-ground";
@@ -190,7 +201,8 @@ namespace Parsek.Logistics
             double spanStartUT,
             double spanEndUT,
             Func<string, double> bodyGravParameter,
-            Func<string, double> bodyRotationPeriod)
+            Func<string, double> bodyRotationPeriod,
+            Func<string, double> bodyRadius = null)
         {
             var stays = new List<RouteDockedStay>();
             if (stops == null || stops.Count == 0)
@@ -206,7 +218,7 @@ namespace Parsek.Logistics
                 stay.Reason = placement;
                 if (placement == null)
                     Classify(stay, windows[i], recordings, windows, rest, spanEndUT,
-                        bodyGravParameter, bodyRotationPeriod);
+                        bodyGravParameter, bodyRotationPeriod, bodyRadius);
                 stays.Add(stay);
             }
             return stays;
@@ -229,7 +241,8 @@ namespace Parsek.Logistics
             double spanStartUT,
             double spanEndUT,
             Func<string, double> bodyGravParameter,
-            Func<string, double> bodyRotationPeriod)
+            Func<string, double> bodyRotationPeriod,
+            Func<string, double> bodyRadius = null)
         {
             var stays = new List<RouteDockedStay>();
             if (stops == null || stops.Count == 0 || drawn == null)
@@ -252,7 +265,7 @@ namespace Parsek.Logistics
                 stay.Reason = placement;
                 if (placement == null)
                     Classify(stay, windows[i], recordings, windows, drawn, spanEndUT,
-                        bodyGravParameter, bodyRotationPeriod);
+                        bodyGravParameter, bodyRotationPeriod, bodyRadius);
                 stays.Add(stay);
             }
             return stays;
@@ -471,7 +484,8 @@ namespace Parsek.Logistics
         private static void Classify(
             RouteDockedStay stay, WindowEntry entry, IDictionary<string, Recording> recordings, List<WindowEntry> windows,
             List<RouteDrawnStretch> drawn, double spanEndUT,
-            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod)
+            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
+            Func<string, double> bodyRadius)
         {
             if (string.IsNullOrEmpty(stay.BodyName))
             {
@@ -485,7 +499,9 @@ namespace Parsek.Logistics
                 return;
             }
             string periodReason = null;
-            if (!stay.Landed)
+            if (stay.Landed)
+                stay.MovedMeters = MeasureMovement(pieces, stay, bodyRadius);
+            else
                 periodReason = ReadOrbitPeriod(pieces, stay, bodyGravParameter);
 
             stay.Rest = ClassifyRest(stay, entry.Window, windows, drawn, spanEndUT,
@@ -614,6 +630,58 @@ namespace Parsek.Logistics
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// The farthest the recorded docked pair got from its first recorded place during a
+        /// landed stay, in metres over the ground and in height. NaN, which keeps the stay, when
+        /// the body's radius is unknown, when the recorded places do not reach from near the dock
+        /// to near the undock (<see cref="MovementEdgeSeconds"/>), or when a stretch holds only
+        /// offsets from another vessel, which say nothing about the ground.
+        /// </summary>
+        private static double MeasureMovement(
+            List<Recording> pieces, RouteDockedStay stay, Func<string, double> bodyRadius)
+        {
+            if (!TryLookup(bodyRadius, stay.BodyName, out double radius) || !(radius > 0.0))
+                return double.NaN;
+            var places = new List<TrajectoryPoint>();
+            for (int p = 0; p < pieces.Count; p++)
+            {
+                List<TrackSection> sections = pieces[p].TrackSections;
+                for (int i = 0; sections != null && i < sections.Count; i++)
+                {
+                    TrackSection s = sections[i];
+                    if (!Overlaps(s.startUT, s.endUT, stay.DockUT, stay.UndockUT))
+                        continue;
+                    List<TrajectoryPoint> fixedPoints =
+                        s.referenceFrame == ReferenceFrame.Absolute ? s.frames : s.bodyFixedFrames;
+                    if (fixedPoints == null || fixedPoints.Count == 0)
+                        return double.NaN;
+                    for (int k = 0; k < fixedPoints.Count; k++)
+                    {
+                        if (fixedPoints[k].ut >= stay.DockUT && fixedPoints[k].ut <= stay.UndockUT)
+                            places.Add(fixedPoints[k]);
+                    }
+                }
+            }
+            if (places.Count < 2)
+                return double.NaN;
+            places.Sort((a, b) => a.ut.CompareTo(b.ut));
+            if (places[0].ut > stay.DockUT + MovementEdgeSeconds
+                || places[places.Count - 1].ut < stay.UndockUT - MovementEdgeSeconds)
+                return double.NaN;
+            double farthest = 0.0;
+            for (int i = 1; i < places.Count; i++)
+            {
+                double ground = RouteVisits.SurfaceDistanceMeters(places[0].latitude, places[0].longitude,
+                    places[i].latitude, places[i].longitude, radius);
+                double height = places[i].altitude - places[0].altitude;
+                double metres = Math.Sqrt(ground * ground + height * height);
+                if (!IsFinite(metres))
+                    return double.NaN;
+                farthest = Math.Max(farthest, metres);
+            }
+            return farthest;
         }
 
         // The docked combined vessel's period from its recorded orbit segments inside the

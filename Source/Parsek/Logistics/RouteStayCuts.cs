@@ -48,7 +48,8 @@ namespace Parsek.Logistics
     /// Turns the docked stays of a supply route's run into the stretches its loop leaves out
     /// (plan-route-instant-docks.md step 2, owner rulings O1, O5, O7). Pure. Only a landed stay
     /// whose remaining run stays on the ground is cut; every other row keeps the stay as
-    /// recorded, with a reason. Fail closed: a stay the reader could not tell is kept.
+    /// recorded, with a reason. Fail closed: a stay the reader could not tell, or whose docked pair
+    /// drove or cannot be shown to have stood still, is kept.
     /// </summary>
     internal static class RouteStayCuts
     {
@@ -64,10 +65,18 @@ namespace Parsek.Logistics
         // to the bit.
         private const double MinCutSeconds = 1e-3;
 
+        /// <summary>A docked pair that got farther than this from where it docked, in metres, was
+        /// driven while docked, and its stay is kept as recorded: the drive is part of the run, and
+        /// the ghost would jump over it. A parked pair settles up to half a metre
+        /// (the committed rover fixtures).</summary>
+        internal const double MaxDockedMovementMeters = 2.0;
+
         internal const string KeptShort = "short-stay";
         internal const string KeptRowNotCut = "row-not-cut";
         internal const string KeptOutsideRun = "outside-run";
         internal const string KeptOverlap = "overlaps-another-stay";
+        internal const string KeptMoved = "moved-while-docked";
+        internal const string KeptMovementUnread = "movement-unread";
 
         /// <summary>The cuts and the kept stays of a run [<paramref name="spanStartUT"/>,
         /// <paramref name="spanEndUT"/>] with these docked stays. Never null.</summary>
@@ -120,6 +129,10 @@ namespace Parsek.Logistics
                 return KeptOutsideRun;
             if (stay.DockUT < freeFromUT)
                 return KeptOverlap;
+            if (double.IsNaN(stay.MovedMeters))
+                return KeptMovementUnread;
+            if (stay.MovedMeters > MaxDockedMovementMeters)
+                return KeptMoved;
             cut = new RouteStayCut { StartUT = start, EndUT = end };
             return null;
         }
@@ -149,7 +162,10 @@ namespace Parsek.Logistics
             for (int i = 0; i < plan.Kept.Count && i < RouteDockedStays.MaxLoggedStays; i++)
             {
                 sb.Append(" [window=").Append(plan.Kept[i].Stay.WindowId ?? "<none>")
-                    .Append(' ').Append(plan.Kept[i].Reason).Append(']');
+                    .Append(' ').Append(plan.Kept[i].Reason);
+                if (string.Equals(plan.Kept[i].Reason, KeptMoved, StringComparison.Ordinal))
+                    sb.Append(" moved=").Append(plan.Kept[i].Stay.MovedMeters.ToString("0.##", ic)).Append('m');
+                sb.Append(']');
             }
             return sb.ToString();
         }

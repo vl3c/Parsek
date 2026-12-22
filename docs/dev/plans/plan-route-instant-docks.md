@@ -1,7 +1,8 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
-Status 2026-12-22: step 2 has started, INERT (branch `claude/instant-docks-local`): section 9.2 says
-what is built and what the switch-on needs. Nothing a player sees has changed.
+Status 2026-12-22: step 2 is BUILT (branch `claude/instant-docks-local`): ground stops leave out the
+docked time beyond 10 s per dock, for new and existing routes. Section 9.2 is the inert half, 9.3 the
+switch-on. Its flights are owed (RVR-26, RVR-27 and the re-timed relay lanes). Next: step 3.
 Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 is merged into step
 1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
 three blockers of the Fable review of 2026-12-19 are fixed there (section 9.1, "Review fixes"), the
@@ -543,15 +544,53 @@ moves 0.18 m across its cut (it settles on its wheels in the recording) while th
 orbit two whole laps leave the ship in place while one and a half do not. The first lanes of the
 switch-on are the in-game proof.
 
-What the switch-on still needs: `BuildMission` reads and plans the stays and sets `DockedStayCuts`,
+What the switch-on needed (built the same day, section 9.3): `BuildMission` reads and plans the stays and sets `DockedStayCuts`,
 cached on the route by its tree's signature (`RouteTrimService.LoopProbe` must save and restore that
 cache); a stored run length (new optional key, written only once the live unit took the cuts) that the
 interval, the countdown texts, the Trim window and the history read instead of `TransitDuration`; an
 existing route finishes a run under way on its old timing before it switches, with nothing owed; a
 rewind puts the run length back from the save before the clock is compared; the lanes re-pinned.
 
-Not handled, to decide before the switch-on: a combined vessel that DRIVES while docked stands in
-another place after the cut, so its ghost would jump there.
+Decided at the switch-on: a combined vessel that DRIVES while docked stands in another place after the
+cut, so its ghost would jump there; such a stay is kept as recorded (section 9.3).
+
+### 9.3 Step 2, the switch-on (2026-12-22)
+
+**Which number says how long a run is.** `Route.TransitDuration` stays the recorded run.
+`Route.RunLengthSeconds` is the run the loop plays when it leaves docked time out, NaN when it plays the
+recorded run; every reader (interval, countdown, dispatch window, Logistics rows, seam replies) reads
+`Route.RunSeconds`. It is saved as the sparse key `runLength` (additive: absent = the recorded run, so no
+format step). A stored value that is not a positive number under the recorded run is dropped with a Warn.
+
+**One switch for the clock, the ghosts and the numbers.** `RouteBackingMission.BuildMission` plans the
+stays from the stored route (`ResolveStayCutPlan`, cached on the route by the middle-stop render's
+signature) and sets `Mission.DockedStayCuts` only while the route has a run length. `RouteStaySwitch`
+writes the run length and the interval (same multiple) only when a dry build of the loop unit, with the
+live unit's own inputs, took the cuts. A unit that refuses them later goes back to the recorded run.
+
+**When a route switches (O8).** A route with no run on the way (created, trimmed, activated, sent once,
+paused) switches at once. A running one is looked at when a tick has flown every owed window, and
+switches in the run AFTER the one it was first seen in, before that run's first dock: the loop restarts at
+that run's own launch, so the ghost stands where it stood, nothing is owed before it and no dock is lost.
+The next tick's `ReconcileCursorClock` therefore reads cursors that already count the new clock.
+Between two runs the next launch keeps its distance from the last one.
+
+**Going back in time.** `RouteLoadReconcile` gives a kept route the save's run length and interval back
+before it compares clocks, when they are all that differs, so a load from before the switch replays the
+same runs and switches again by the same rules. A route the player edited after the save keeps its own.
+
+**A docked pair that drives.** Fail closed: the farthest the recorded pair got from where it docked is
+measured per landed stay (`RouteDockedStay.MovedMeters`), and past `RouteStayCuts.MaxDockedMovementMeters`
+(2 m; parked pairs in the fixtures settle up to half a metre) the stay is kept, `moved-while-docked` on
+the `Docked stay cuts:` line. A stay whose places were not recorded over the ground is `movement-unread`.
+
+**Debris still falling at the run's end.** Unchanged: each launch's copy falls on 1:1 from the instant its
+own run ended. Not handled: a stage dropped before a stop and still falling DURING the time left out jumps
+ahead in its fall by that time (rover flights drop nothing; a hop between ground stops could).
+
+**Numbers.** `rover-relay-c-recorded`: 162.74 -> 116.02 s, docks at launch + 44.38 and + 116.02.
+`rover-relay-recorded`: 151.44 -> 103.66 s. No other committed route fixture holds a middle stop on the
+ground.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 
@@ -579,7 +618,7 @@ says what the other does to it:
   catch-up 4.1 reuses for the closed form, is on instant docks' 9.1 list of readers that refuse a
   unit with cuts.
 
-Built 2026-12-22 (inert): (a) and (b) below; a flat unit with docked time left out keeps the closed form
+Built 2026-12-22: (a) and (b) below; a flat unit with docked time left out keeps the closed form
 and its runs fold (section 9.2). For (c) see section 7 step 2: not a `CursorSeedPending` reset.
 
 Rule: whichever of the two lands second owns (a) the closed form for a unit with cuts, (b) folding

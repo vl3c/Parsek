@@ -17,13 +17,14 @@ tier = "nightly"
 #
 # THE DRIVE. Create the route as RVR-7 does, then ACTIVATE it (not send-once: a send-once
 # fires the whole cycle in one tick and pauses, so no ghost is ever drawn, which is why
-# RVR-7 cannot see the mask). Activate restarts the loop clock at the press (the loop
-# keeps the tree's own 162.74 s span, no phase lock on the landed relay, RVR-7's cMin
-# note), so instance 0 launches at the press P and its docked stretch at B runs
-# P + 44.34 .. P + 101.06 (155.82 - 111.48 .. 212.54 - 111.48). The press lands a few
-# seconds after the 410.40 load, so a 1x WarpToUT to 500 ends inside the docked stretch
-# for any P in 399 .. 455 and the stretch's first frame (where the mask is applied) falls
-# before 500 for any P below 455.
+# RVR-7 cannot see the mask). Activate restarts the loop clock at the press, so instance 0
+# launches at the press P.
+#
+# RE-PINNED 2026-12-22, PREDICTED, NEVER FLOWN IN THIS SHAPE (todo ROUTE-DOCKED-TIME-IN-RUN):
+# the route leaves out the 56.72 s docked wait at B except 10 s, so a run is 116.02 s (162.74 s
+# recorded) and the docked stretch plays P + 44.38 .. P + 54.38 (was .. P + 101.06). The 1x
+# warp therefore ends at P + 49, the middle of the pause (was UT 500), and the second warp at
+# P + 255 (was P + 345, which would now hold nearly three runs).
 #
 # WHAT IT PINS: the route build resolves the middle stop (`IntermediateStopRender:` stop 0,
 # 16 station parts, one station leg), the backing Mission carries the extra station-leg
@@ -36,8 +37,8 @@ tier = "nightly"
 # THE SECOND HALF, added 2026-12-22 (docs/dev/plans/plan-route-warp-catch-up.md section 6
 # step 5: every window of every run delivered under warp on a multi-stop route). The warp
 # after the ghost check covers the rest of run 1 and the whole of run 2: four windows, at
-# P + 44.38 (B), P + 162.74 (A), P + 207.12 (B), P + 325.48 (A). It ends at P + 345, before
-# run 3's first dock (P + 369.86). Two runs is what this host can hold: B's tank covers two
+# P + 44.38 (B), P + 116.02 (A), P + 160.40 (B), P + 232.04 (A). It ends at P + 255, before
+# run 3's first dock (P + 276.42). Two runs is what this host can hold: B's tank covers two
 # pickups of 154.4 and A's six inventory slots take two deliveries of three. So the staged
 # state fills B's tank, gives it a second chute and a second station (three clones over its
 # three free slots, dealt chute, station, chute; its kit slot holds two already) and empties
@@ -50,7 +51,8 @@ tier = "nightly"
 # (B 400 - 2 x 154.4 = 91.2, A 2 x 200 = 400, no partial window).
 #
 # The first half FLOWN GREEN 2026-12-12 (`2026-12-12_1653`); the second half NEVER FLOWN
-# (authored 2026-12-22 on branch claude/route-warp-lanes-local). Watch: the staged second
+# (authored 2026-12-22 on branch claude/route-warp-lanes-local). New pins: the build line
+# `Docked stay cuts:` with 46.72 s cut, and the route run length moved to 116.02 s. Watch: the staged second
 # station and chute are volume over what a container's stock limit may allow; stock loads
 # stored parts without checking it.
 # =====================================================================================
@@ -86,11 +88,11 @@ steps = [
   { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" },   expect = "OK", budget = 120 },
   { cmd = "MissionMark",  args = { label = "rvr22-active" }, label = "act",    expect = "OK" },
-  # Inside the docked stretch at B (header): P + 44.34 .. P + 101.06.
-  { cmd = "WarpToUT",     args = { ut = "500", maxRate = "1" },               expect = "OK", budget = 180 },
+  # Inside the docked pause at B (header): P + 44.38 .. P + 54.38.
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+49}", maxRate = "1" },      expect = "OK", budget = 180 },
   # The second half (header): four windows, then short of run 3's first dock.
   { cmd = "MissionMark",  args = { label = "rvr22-warp" },                    expect = "OK" },
-  { cmd = "WarpToUT",     args = { ut = "${act.ut+345}", maxRate = "50" },    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+255}", maxRate = "50" },    expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rvr22-warped" },                  expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:91.2", tolerance = "0.01" }, label = "w1b", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, label = "w1a", expect = "OK" },
@@ -117,6 +119,9 @@ required  = [
   "IntermediateStopRender: route=[0-9a-f]+ tree=88c012a6eed94bf09ff73397a4a31410 middleStops=1 resolved=1 unresolved=0 stationLegRecordings=1 ",
   "BuildMission: id=[^ ]+ tree=88c012a6eed94bf09ff73397a4a31410 [^\\r\\n]*stationLegKeys=[1-9][0-9]* hiddenPartRecordings=1 ",
   "Ghost #[0-9]+ \"B\" loop part mask: hid 16 of 16 station part\\(s\\)",
+  # The docked wait at B beyond 10 s is left out, and the new route's run length says so.
+  "Docked stay cuts: id=[^ ]+ run=162\\.74 cuts=1 cut=46\\.72 shortRun=116\\.02 \\[160\\.82\\.\\.207\\.54\\] kept=0",
+  "Route run length: route [0-9a-f]{8} recorded=162\\.7[0-9]* -> cut=116\\.0[0-9]* interval [0-9.E+-]+->116\\.0[0-9]* cadence=1 site=create at ut=",
   # The second half: run 1 (its first window at 1x, before the warp) and run 2, both stops.
   "(?s)MISSIONMARK label=rvr22-active (?:(?!MISSIONMARK label=rvr22-warp ).)*?LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ dispatch fired \\(carrierStopIndex=0\\)",
   "(?s)MISSIONMARK label=rvr22-active (?:(?!MISSIONMARK label=rvr22-warp ).)*?Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=400 tankAfter=245\\.(?:6|59999)[0-9]* ",
@@ -148,8 +153,8 @@ skippedCycles   = { min = 0, max = 0 }
 statuses = { Active = { min = 1, max = 1 } }
 
 [runtime]
-# LoadGame 300 + the route verbs 240 + a deferred 1x WarpToUT of about 80 s (180 budget) +
-# a second warp of about 260 game s at 50x, SaveGame 120 and the fast verbs; 1200 clears it.
+# LoadGame 300 + the route verbs 240 + a deferred 1x WarpToUT of about 49 s (180 budget) +
+# a second warp of about 206 game s at 50x, SaveGame 120 and the fast verbs; 1200 clears it.
 budgetSeconds = 1200
 
 [retry]

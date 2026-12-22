@@ -60,9 +60,13 @@
 # running and take the transport out again. The Cold load of `rsf-routed` builds a new
 # ParsekFlight, and its restore resumes C in the route's tree.
 #
-# THE CLOCK (RS-1's / RCN-1's, MEASURED on the same host): loop span 162.74 s, the anchor is
-# the activation UT, so with activation at ~1001 the pickup is crossed at ~1045 and the
-# delivery at ~1164; the next cycle's pickup (~1208) is past every target here.
+# THE CLOCK (RS-1's / RCN-1's, same host): the anchor is the activation UT.
+# RE-PINNED 2026-12-22, PREDICTED, NEVER FLOWN IN THIS SHAPE (todo ROUTE-DOCKED-TIME-IN-RUN):
+# the route leaves out the docked wait at B except 10 s, so a run lasts 116.02 s instead of
+# 162.74 s and docks at A 116.02 s after its launch; the dock at B stays at 44.38 s.
+# With activation at ~1001 the pickup is crossed at ~1045 and the delivery at ~1117; the next
+# run's pickup (~1161) is past every target here, so the last jump goes to 1140 (was 1175).
+# Watch: everything before that jump must end before 1140.
 #   boot ~410: kill triple, SealSlot, create (Paused); TimeJump 1000; activate ~1001
 #   READ rsf-created; F5 `rsf-routed`; F9 `rsf-routed` (Cold): the restore resumes C
 #   WarpToUT 1012 (1x)            READ rsf-resumed
@@ -72,7 +76,7 @@
 #                                 clone is stopped and discarded)
 #   READ rsf-merged; F5 `rsf-quick`; F9 `rsf-quick` (Cold); 12 RecordingState; Stop/Discard
 #   READ rsf-reloaded
-#   TimeJump 1175  -> pickup (if not yet) and delivery   READ rsf-cycled
+#   TimeJump 1140  -> pickup (if not yet) and delivery   READ rsf-cycled
 # The pickup at ~1045 may land before or after the F5 depending on how much game time the
 # seam steps take; nothing below depends on which side it falls, only that the cycle
 # completes once by `rsf-cycled`.
@@ -182,7 +186,7 @@ steps = [
   { cmd = "MissionMark",  args = { label = "rsf-reloaded" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   # The cycle still runs on the unchanged sources: pickup (if not yet) and delivery.
-  { cmd = "TimeJump",     args = { ut = "1175" },                               expect = "OK", budget = 300 },
+  { cmd = "TimeJump",     args = { ut = "1140" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "rsf-cycled" },                      expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "FlushAndQuit",                                                       expect = "OK" },
