@@ -128,6 +128,32 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(RouteCandidateFinder.DeriveCandidates(new List<RecordingTree>(), new List<Route>()));
         }
 
+        // catches: the window's one sweep giving other lists than the candidate derivation, or a
+        // tree on both lists: an eligible tree, an unsealed one, a refused one and an empty one.
+        [Fact]
+        public void OneSweep_FillsBothLists_AndLogsBothSummaries()
+        {
+            RecordingTree eligible = BuildEligibleTree("t-ok");
+            RecordingTree unsealed = BuildEligibleTree("t-open");
+            unsealed.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
+            RecordingTree refused = BuildUntrackedGainTree("t-refused");
+            var trees = new List<RecordingTree>
+                { eligible, null, unsealed, refused, new RecordingTree { Id = "t-empty" } };
+            var lines = new List<string>();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+
+            RouteCandidateFinder.DeriveCandidatesAndNearMisses(trees, new List<Route>(), null,
+                out List<RouteCandidate> candidates, out List<RouteNearMiss> nearMisses);
+
+            Assert.Same(eligible, Assert.Single(candidates).Tree);
+            Assert.Equal(new[] { unsealed, refused }, nearMisses.ConvertAll(n => n.Tree));
+            Assert.True(nearMisses[0].NotSealed);
+            Assert.Equal(RouteAnalysisStatus.UntrackedCargoGain, nearMisses[1].Status);
+            Assert.Contains(lines, l => l.Contains("DeriveCandidates: trees=5 candidates=1 notSealed=2 ineligible=1"));
+            Assert.Contains(lines, l => l.Contains("DeriveNearMisses: trees=5 nearMisses=2 notSealed=1 ineligible=1"));
+        }
+
         // catches (M1, D7): a sealed tree whose root proves neither a KSC launch
         // nor a docked-origin partner surfacing as a CANDIDATE. The undocked-start
         // workflow rejection must keep it out of the candidate list and route it
@@ -142,7 +168,7 @@ namespace Parsek.Tests.Logistics
 
             var candidates = RouteCandidateFinder.DeriveCandidates(
                 new List<RecordingTree> { tree }, new List<Route>());
-            var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+            var nearMisses = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
 
             Assert.Empty(candidates);
@@ -170,7 +196,7 @@ namespace Parsek.Tests.Logistics
 
                 var candidates = RouteCandidateFinder.DeriveCandidates(
                     new List<RecordingTree> { tree }, new List<Route>());
-                var nearMisses = RouteCandidateFinder.DeriveNearMisses(
+                var nearMisses = NearMissDerivation.Derive(
                     new List<RecordingTree> { tree });
 
                 Assert.Empty(candidates);

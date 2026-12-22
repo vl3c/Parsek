@@ -14,18 +14,25 @@ namespace Parsek
         // Candidate cache (throttled)
         // ------------------------------------------------------------------
 
+        // Refreshes the candidates, the near misses (M3: "missions that cannot become routes
+        // yet") and the dismissed rows together at ~1 Hz: both derived lists come out of one
+        // sweep over the committed trees. Gate-safe: the sweep reads each member's MergeState
+        // through EffectiveState.ResolveMemberSealState (its slot's chain+supersede tip, over
+        // the loaded scenario's supersede rows; that resolver owns its one committed-store
+        // lookup) + RouteAnalysisEngine, no raw committed-recording / ledger read here.
         private List<RouteCandidate> GetCandidates()
         {
             float now = Time.realtimeSinceStartup;
             // Refresh only on a Layout pass (as the legibility cache does): the candidate
-            // rows, their detail and the dismissed rows draw from this list, so a refresh
+            // rows, their detail, the near-miss groups and the dismissed rows draw from it, so a refresh
             // between a frame's Layout and its Repaint would change the control count.
             bool layoutPass = Event.current == null || Event.current.type == EventType.Layout;
             if (layoutPass && (lastCandidateComputeRealtime < 0f
                 || now - lastCandidateComputeRealtime >= CandidateRecomputeIntervalSeconds
                 || candidateDisplayNamesVersion != DisplayNames.Version))
             {
-                cachedCandidates = RouteCandidateFinder.DeriveCandidates();
+                RouteCandidateFinder.DeriveCandidatesAndNearMisses(out cachedCandidates, out cachedNearMisses);
+                cachedNearMissGroups = BuildNearMissGroups(cachedNearMisses);
                 lastCandidateComputeRealtime = now;
                 candidateDisplayNamesVersion = DisplayNames.Version;
                 RebuildCandidateDisplayCache(cachedCandidates);
@@ -53,29 +60,6 @@ namespace Parsek
             return cachedCandidates ?? new List<RouteCandidate>();
         }
 
-        // M3: the throttled "recently committed trees not yet eligible" near-miss
-        // list. Same ~1 Hz timer as GetCandidates (both derive from the same
-        // committed trees through RouteAnalysisEngine), so the subsection never
-        // scans live on the IMGUI draw path. Gate-safe: DeriveNearMisses reads each
-        // member's MergeState through EffectiveState.ResolveMemberSealState (its slot's
-        // chain+supersede tip, over the loaded scenario's supersede rows; that resolver
-        // owns its one committed-store lookup) + RouteAnalysisEngine, no raw
-        // committed-recording / ledger read here.
-        private List<RouteNearMiss> GetNearMisses()
-        {
-            float now = Time.realtimeSinceStartup;
-            // Layout passes only, like GetCandidates: the grouped rows draw from this.
-            bool layoutPass = Event.current == null || Event.current.type == EventType.Layout;
-            if (layoutPass && (lastNearMissComputeRealtime < 0f
-                || now - lastNearMissComputeRealtime >= CandidateRecomputeIntervalSeconds))
-            {
-                cachedNearMisses = RouteCandidateFinder.DeriveNearMisses();
-                lastNearMissComputeRealtime = now;
-                cachedNearMissGroups = BuildNearMissGroups(cachedNearMisses);
-            }
-            return cachedNearMisses ?? new List<RouteNearMiss>();
-        }
-
         // The near-miss list as one group per reason (pure LogisticsNearMissPresentation),
         // with one batch summary line per rebuild.
         private static List<NearMissGroup> BuildNearMissGroups(List<RouteNearMiss> nearMisses)
@@ -97,9 +81,12 @@ namespace Parsek
             }
             List<NearMissGroup> groups = LogisticsNearMissPresentation.Group(inputs,
                 TooltipEchoBox.BudgetChars(DefaultWindowWidth, TooltipEchoBox.SingleLine));
-            ParsekLog.Verbose("UI",
+            // Rebuilt about once a second while the window is open: rate limited on the
+            // summary text, so a changed count prints at once.
+            string groupsSummary =
                 $"Logistics near-miss groups rebuilt missions={inputs.Count.ToString(CultureInfo.InvariantCulture)} " +
-                $"groups={groups.Count.ToString(CultureInfo.InvariantCulture)}");
+                $"groups={groups.Count.ToString(CultureInfo.InvariantCulture)}";
+            ParsekLog.VerboseRateLimited("UI", "near-miss-groups|" + groupsSummary, groupsSummary);
             return groups;
         }
 

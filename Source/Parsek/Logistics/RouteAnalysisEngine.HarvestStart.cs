@@ -178,6 +178,7 @@ namespace Parsek.Logistics
         private static RouteAnalysisResult AnalyzeHarvestStart(
             List<WindowOnRecording> ordered,
             RecordingTree tree,
+            HashSet<string> sourcePathIds,
             RouteTrimChoice trim,
             RouteAnalysisLogMode logMode)
         {
@@ -239,6 +240,9 @@ namespace Parsek.Logistics
                 return StampTrim(reject, trim);
 
             double startUT = closure.StartUT;
+            reject = CheckUnclosedWindows(tree, sourcePathIds, ordered, startUT, logMode);
+            if (reject != null)
+                return StampTrim(reject, trim);
             List<Dictionary<string, double>> rawBefore = HarvestBeforeEachStop(
                 tree, harvests, carrierLine, kept, cargoWindows, startUT, plausible: false, out int bridges,
                 out List<Dictionary<string, double>> rawConverted);

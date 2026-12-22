@@ -951,14 +951,14 @@ namespace Parsek.Tests
         {
             string file = Path.Combine("UI", "LogisticsWindowUI.cs");
             string prepared = ReadPreparedSource(file);
-            foreach (string method in new[] { "GetCandidates", "GetNearMisses" })
-            {
-                string body = MethodBody(prepared, method, file);
-                Assert.Contains("Event.current.type == EventType.Layout", body);
-                Assert.Matches(@"if\s*\(\s*layoutPass\s*&&", body);
-            }
-            Assert.Contains("cachedNearMissGroups = BuildNearMissGroups(", MethodBody(prepared, "GetNearMisses", file));
-            Assert.Contains("RebuildCandidateDisplayCache(", MethodBody(prepared, "GetCandidates", file));
+            string refresh = MethodBody(prepared, "GetCandidates", file);
+            Assert.Contains("Event.current.type == EventType.Layout", refresh);
+            Assert.Matches(@"if\s*\(\s*layoutPass\s*&&", refresh);
+            Assert.Contains("DeriveCandidatesAndNearMisses(out cachedCandidates, out cachedNearMisses)", refresh);
+            Assert.Contains("cachedNearMissGroups = BuildNearMissGroups(", refresh);
+            Assert.Contains("RebuildCandidateDisplayCache(", refresh);
+            // The one derivation call of the window: a second would analyse every mission twice.
+            Assert.DoesNotContain("DeriveNearMisses(", prepared);
             string sub = MethodBody(prepared, "DrawNearMissSubsection", file);
             Assert.Contains("cachedNearMissGroups", sub);
             Assert.DoesNotContain("DescribeNearMiss", sub);
