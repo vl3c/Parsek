@@ -2990,6 +2990,7 @@ namespace Parsek
             GameEvents.onVesselRecovered.Remove(OnVesselRecovered);
             GameEvents.OnVesselRecoveryRequested.Remove(OnVesselRecoveryRequested);
             GameEvents.onVesselTerminated.Remove(OnVesselTerminated);
+            GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroyOutsideFlight);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitching);
             GameEvents.OnDifficultySettingsDismiss.Remove(OnDifficultySettingsDismissed);
             // M4b Phase B2: drop the scene-switch escrow-clear subscription on

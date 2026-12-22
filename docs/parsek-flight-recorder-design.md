@@ -840,12 +840,13 @@ its recording spawns it again at its end. Only a genuine spawn pid marks (KSP ma
 adoption stamp is the craft-baked pid every relaunch of the craft carries, so it marks nothing, and
 the adopted vessel itself still reads as recorded through its pid and launch guid. First the mirror: a vessel no recording covers that
 left the world (a stock recovery, a Tracking Station termination, a loss in flight but not a dock
-absorption, whatever the recorder state; a ship a dock absorbed leaves with whatever vessel holds
+absorption, a ship stock deletes under time warp at the Space Center or in the Tracking Station, whatever the recorder state; a ship a dock absorbed leaves with whatever vessel holds
 its root part when that vessel departs, read from the departing vessel's own parts at the same UT
 and kind, unless it is a vessel of its own in the world again (a load back to before the dock),
 kept as
 `UNRECORDED_DEPARTURES` in the PARSEK node by pid and launch guid, never debris, a flag, an EVA
-kerbal or a dropped part, never Parsek's own removal or a rewind's strip) and that the loaded
+kerbal or a dropped part, never an untracked asteroid or comet (stock expires it again by itself),
+never Parsek's own removal or a rewind's strip) and that the loaded
 world still holds is removed when it left at or before the landing UT (`ClaimedVesselRemoval`: no
 ledger row, no payout) and held until its departure when it left after it (a vessel hold with
 recovery or termination evidence and no flying recording: it never comes back). Then the copy: a
@@ -1929,6 +1930,8 @@ The spawn system uses two thresholds:
 
 **The box lies the way the craft lies** (todo SPAWN-BOX-IGNORES-ROTATION, 2026-12-22). The bounds come from the snapshot's part positions, which are in the root part's axes, so the box is turned by the world attitude the spawn writes: the body's rotation times the recorded surface-relative rotation (the terminal pose or the point spawned at, else the snapshot's own `rot`), plus 5 m on every side (`VesselSpawner.ResolveSpawnBox`, `SpawnCollisionDetector.ResolveSpawnOverlapBox`). A plane lies flat and reaches from its nose to its tail, on any heading. A landed or splashed craft is put down by its root part; one placed by an orbit by its centre of mass, so its box is taken about that. When no attitude is known, the box is the cube that holds the craft at any attitude. A walkback tests each spot with the attitude the craft would have there.
 
+**Ships that are not loaded** (Space Center, Tracking Station, far from the player in flight; todo SPAWN-AT-SPACE-CENTER-FIXED-GAP, 2026-12-22). They have no collider to test, so a landed or splashed spawn is kept 15 m from every such ship's root part, and the ground the two ships cover is kept 5 m apart: each ship's spawn box in its own attitude, seen from above (`SpawnCollisionDetector.BuildLandedFootprint`, `LandedFootprintsOverlap`). A spawn too close moves to the nearest free ring of 15 m steps (`ComputeDeOverlappedLandedSpawn`; the log line reads `De-overlap for #N ...: nudged`, with `ships' size` when only the size asked for it). The recorded layout of one tree is exempt out to where the two ships could meet. A ship of unknown attitude keeps the 15 m alone.
+
 **The vessel you fly is an obstacle too** (todo GC9-SPAWN-IGNORES-ACTIVE-VESSEL, 2026-10-24). Every loaded vessel blocks a spawn, the active vessel included, for an EVA kerbal and a vessel alike: a plane whose flight ended mid-runway does not appear inside the rover you parked on its stop point; it walks back along its own track to the first clear spot behind the rover (Section 13.7). The exceptions are the ones that are not obstacles: a vessel of a skipped type (debris, EVA kerbal, flag, asteroid; an orbit-route spawn pushes off an asteroid or comet instead, Section 13.7), a ghost map vessel, an EVA kerbal's own parent vessel, and a live vessel of the same committed tree that stood at its spot at that time (`CoexistingTreeSiblingSpawn`). A recording whose own vessel is the one you fly never reaches this check: the live vessel is adopted as its spawn first. The vessel you fly is never recovered as a duplicate blocker (#112); it only moves the spawn.
 
 ### 13.5 Ghost Extension
@@ -1972,6 +1975,8 @@ For surface spawns, KSP's procedural terrain can shift by a few meters between s
 **Step 4 — Physics settling.** A brief physics settling period (a few frames) where landing legs and wheels interact naturally with terrain. This handles sub-meter errors below raycast resolution.
 
 The blocked-spawn resolution of Section 13.5 applies here too. A blocked surface spawn recovers a same-name blocker or walks back to a clear earlier surface point, and the raycast correction runs at the spawn position actually used. If the spawn is held (single-point recording, failed spawn), a retry within the 5-second hold uses the terrain height at that moment.
+
+**The ghost's last 30 seconds** follow a change of the terrain too: the tail lift moves them by the bare terrain now minus the stored height, when that is 2 m or more (`ParsekFlightGhostPositioner.ResolveTailLiftPlan`). The stored height is the surface the ship stood on, built things included, about 3 m over the bare terrain on the Space Center's grounds. So a lift that LOWERS the ghost is settled in the ramp by a down ray onto the scenery at the recording's end: something built there, nearer to the stored height than the bare terrain, is what the ship stood on, and the ghost moves only by what it moved (`TerrainCorrector.LiftOverBuiltGround`, log `TailLift ground read: ... built=True`; todo END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS). With no scenery loaded there the ray is asked again on the next draw.
 
 ### 13.7 Trajectory Walkback
 

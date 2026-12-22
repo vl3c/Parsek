@@ -42312,3 +42312,260 @@ def evaluate_air3_assertions(frames, params: AxParams,
              "droneDownUT": st.target_down_ut if st is not None else None,
              "phasesReached": list(st.phases_reached) if st is not None else []}),
     ]
+
+
+# ---------------------------------------------------------------------------
+# DKN-4 two background ships dock (mission dkn4_background_dock). Pure.
+#
+# The host (`dkn-drift-dock-lko`) hands over a watcher with a station 100 m off and a tug
+# drifting onto the station's port; the ports meet about 49 s after the save. The seam has
+# already started recording the watcher. A recording takes another ship in only when the
+# player switches to it and changes something (the post-switch watch), so for each name in
+# ``memberVesselNames`` the machine switches to it, holds a small roll input for
+# ``rollSeconds`` (the ports are on the roll axis, so the ships stay in line), zeroes it,
+# turns SAS on and lets the recording settle; then it switches back to the watcher and
+# asks Parsek for the live tree's background members (``ListHandles kind=active``). Only
+# when both ships are in there does it wait for the dock, read as the vessel count falling
+# by one, with nobody flying either ship.
+#
+# Order matters: the LAST member is the leaf of the tree, so the ship stock absorbs (the
+# tug, a Probe docking to a Ship) goes last.
+#
+# What can go wrong is named: a dock before the watcher is back in focus is a
+# MISSION-ASSERT-FAIL (the case was not set up), as are a member missing from the live
+# tree and a wrong handoff; a switch or a dock that never comes is a MISSION-FLAKE.
+# ---------------------------------------------------------------------------
+
+BGD_HANDOFF = "BGD-HANDOFF"
+BGD_SWITCH = "BGD-SWITCH"
+BGD_ROLL = "BGD-ROLL"
+BGD_SETTLE = "BGD-SETTLE"
+BGD_HOME = "BGD-HOME"
+BGD_MEMBERS = "BGD-MEMBERS"
+BGD_WAIT_DOCK = "BGD-WAIT-DOCK"
+BGD_DONE = "BGD-DONE"
+BGD_TAG_MEMBERS = "bgdmembers"
+
+
+@dataclass(frozen=True)
+class BgdParams:
+    watcher: str
+    members: Tuple[str, ...]
+    roll_input: float = 0.05
+    roll_seconds: float = 1.0
+    settle_seconds: float = 1.5
+    switch_timeout: float = 10.0
+    switch_resend: float = 2.0
+    handoff_max_frames: int = 60
+    dock_timeout: float = 90.0
+    dock_debounce_frames: int = 3
+    after_dock_seconds: float = 5.0
+
+
+def bgd_params_from_dict(params: Dict) -> BgdParams:
+    members = tuple(n.strip() for n in
+                    str(params.get("memberVesselNames", "") or "").split("|") if n.strip())
+    p = BgdParams(
+        watcher=str(params.get("watcherVesselName", "") or ""),
+        members=members,
+        roll_input=float(params.get("rollInput", 0.05)),
+        roll_seconds=float(params.get("rollSeconds", 1.0)),
+        settle_seconds=float(params.get("settleSeconds", 1.5)),
+        switch_timeout=float(params.get("switchTimeoutSeconds", 10.0)),
+        dock_timeout=float(params.get("dockTimeoutSeconds", 90.0)),
+        after_dock_seconds=float(params.get("afterDockSeconds", 5.0)),
+    )
+    if not p.watcher:
+        raise ValueError("watcherVesselName is required")
+    if len(p.members) < 2 or len(set(p.members + (p.watcher,))) != len(p.members) + 1:
+        raise ValueError("memberVesselNames needs two or more distinct names, none of them "
+                         "the watcher")
+    # The post-switch watch reads a rotation command only above 0.01.
+    if not (0.01 < abs(p.roll_input) <= 1.0):
+        raise ValueError("rollInput must be above 0.01 and at most 1")
+    return p
+
+
+@dataclass(frozen=True)
+class BgdState:
+    params: BgdParams
+    phase: str = BGD_HANDOFF
+    phase_entry_ut: float = 0.0
+    phases_reached: Tuple[str, ...] = (BGD_HANDOFF,)
+    done: bool = False
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    frames: int = 0
+    last_vessel_name: str = ""
+    start_vessel_count: int = 0
+    member_index: int = 0
+    last_switch_ut: float = 0.0
+    rolled_members: Tuple[str, ...] = ()
+    background_count: Optional[int] = None
+    home_ut: Optional[float] = None
+    count_low_streak: int = 0
+    dock_ut: Optional[float] = None
+    docked_vessel_count: Optional[int] = None
+
+
+def bgd_initial_state(params: BgdParams) -> BgdState:
+    return BgdState(params=params)
+
+
+def _bgd_enter(state: BgdState, phase: str, ut: float) -> BgdState:
+    return replace(state, phase=phase, phase_entry_ut=float(ut),
+                   phases_reached=state.phases_reached + (phase,))
+
+
+def _bgd_fail(state: BgdState, reason: str) -> BgdState:
+    return replace(state, done=True, verdict=MISSION_ASSERT_FAIL,
+                   loss_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _bgd_flake(state: BgdState, reason: str) -> BgdState:
+    return replace(state, done=True, verdict=MISSION_FLAKE, flake_phase=state.phase,
+                   flake_reason="phase %s: %s" % (state.phase, reason))
+
+
+def _bgd_switch(state: BgdState, phase: str, name: str,
+                ut: float) -> Tuple[BgdState, List[Action]]:
+    return (replace(_bgd_enter(state, phase, ut), last_switch_ut=float(ut)),
+            [Action(ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL, text=name)])
+
+
+def bgd_decide(state: BgdState, snapshot: TelemetrySnapshot) -> Tuple[BgdState, List[Action]]:
+    """Advance the DKN-4 machine one frame; return (new_state, actions).
+
+    Transitions:
+      - BGD-HANDOFF: the watcher in focus and a vessel count read -> switch to the first
+        member -> BGD-SWITCH. Refused for ``handoff_max_frames`` -> MISSION-ASSERT-FAIL.
+      - BGD-SWITCH: the member's name read back -> roll input on -> BGD-ROLL. Re-sent every
+        ``switch_resend`` s; over ``switchTimeoutSeconds`` -> MISSION-FLAKE.
+      - BGD-ROLL: ``rollSeconds`` later -> roll input 0, SAS on -> BGD-SETTLE.
+      - BGD-SETTLE: ``settleSeconds`` later -> the next member, or the watcher -> BGD-HOME.
+      - BGD-HOME: the watcher read back -> ``ListHandles kind=active`` -> BGD-MEMBERS.
+      - BGD-MEMBERS: the live tree's background list holds every member -> BGD-WAIT-DOCK;
+        fewer, or a refusal -> MISSION-ASSERT-FAIL.
+      - BGD-WAIT-DOCK: the vessel count one below the handoff's, debounced, then
+        ``afterDockSeconds`` -> BGD-DONE. Over ``dockTimeoutSeconds`` -> MISSION-FLAKE.
+    A vessel count that falls before BGD-WAIT-DOCK is a MISSION-ASSERT-FAIL: the ships
+    docked before both were background members. A lost vessel is one in any phase."""
+    if state.done:
+        return state, []
+    p = state.params
+    ut = float(snapshot.ut)
+    if snapshot.vessel_lost:
+        return _bgd_fail(state, "vessel-lost (unreadable after repeated telemetry "
+                                "failures)"), []
+    st = replace(state, frames=state.frames + 1,
+                 last_vessel_name=snapshot.vessel_name or state.last_vessel_name)
+    name = snapshot.vessel_name
+    # 0 is the unread sentinel, never a lost ship.
+    low = 0 < snapshot.vessel_count < st.start_vessel_count
+    st = replace(st, count_low_streak=st.count_low_streak + 1 if low else 0)
+    elapsed = ut - st.phase_entry_ut
+
+    if st.phase == BGD_HANDOFF:
+        if name == p.watcher and snapshot.vessel_count > len(p.members):
+            st = replace(st, start_vessel_count=snapshot.vessel_count)
+            return _bgd_switch(st, BGD_SWITCH, p.members[0], ut)
+        if st.frames >= p.handoff_max_frames:
+            return _bgd_fail(st, "handoff refused on %d frames: vessel=%s (want %s), "
+                             "vessels=%d" % (st.frames, name or "<unread>", p.watcher,
+                                             snapshot.vessel_count)), []
+        return st, []
+
+    if st.phase == BGD_WAIT_DOCK:
+        if st.dock_ut is None:
+            if st.count_low_streak >= p.dock_debounce_frames:
+                return replace(st, dock_ut=ut,
+                               docked_vessel_count=snapshot.vessel_count), []
+            if elapsed > p.dock_timeout:
+                return _bgd_flake(st, "no dock in %.0f s (vessels=%d)"
+                                  % (p.dock_timeout, snapshot.vessel_count)), []
+            return st, []
+        if ut - st.dock_ut >= p.after_dock_seconds:
+            return replace(_bgd_enter(st, BGD_DONE, ut), done=True), []
+        return st, []
+
+    if st.count_low_streak >= p.dock_debounce_frames:
+        return _bgd_fail(st, "a ship is gone (%d vessels, %d at the handoff) before both "
+                         "were background members: docked too early"
+                         % (snapshot.vessel_count, st.start_vessel_count)), []
+
+    if st.phase in (BGD_SWITCH, BGD_HOME):
+        want = p.members[st.member_index] if st.phase == BGD_SWITCH else p.watcher
+        if name == want:
+            if st.phase == BGD_SWITCH:
+                return (_bgd_enter(st, BGD_ROLL, ut),
+                        [Action(ACTION_SET_SAS, 0.0),
+                         Action(ACTION_SET_ROLL_INPUT, p.roll_input)])
+            return (replace(_bgd_enter(st, BGD_MEMBERS, ut), home_ut=ut),
+                    [Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="ListHandles",
+                            seam_args=(("kind", "active"),), seam_tag=BGD_TAG_MEMBERS)])
+        if elapsed > p.switch_timeout:
+            return _bgd_flake(st, "never in focus: want %s, read %s after %.0f s"
+                              % (want, name or "<unread>", p.switch_timeout)), []
+        if ut - st.last_switch_ut >= p.switch_resend:
+            return (replace(st, last_switch_ut=ut),
+                    [Action(ACTION_SWITCH_TO_NEAREST_NAMED_VESSEL, text=want)])
+        return st, []
+
+    if st.phase == BGD_ROLL:
+        if elapsed >= p.roll_seconds:
+            return (replace(_bgd_enter(st, BGD_SETTLE, ut),
+                            rolled_members=st.rolled_members + (p.members[st.member_index],)),
+                    [Action(ACTION_SET_ROLL_INPUT, 0.0), Action(ACTION_SET_SAS)])
+        return st, []
+
+    if st.phase == BGD_SETTLE:
+        if elapsed < p.settle_seconds:
+            return st, []
+        if st.member_index + 1 < len(p.members):
+            st = replace(st, member_index=st.member_index + 1)
+            return _bgd_switch(st, BGD_SWITCH, p.members[st.member_index], ut)
+        return _bgd_switch(st, BGD_HOME, p.watcher, ut)
+
+    if st.phase == BGD_MEMBERS:
+        result = _seam_result(snapshot, BGD_TAG_MEMBERS)
+        if not result:
+            return st, []
+        if result != "OK":
+            return _bgd_fail(st, "ListHandles kind=active answered %s; %s" % (
+                result, _seam_because(_seam_reject_reason(snapshot, BGD_TAG_MEMBERS)))), []
+        count = _seam_parse_int(_seam_payload(snapshot, BGD_TAG_MEMBERS, "bg"))
+        st = replace(st, background_count=count)
+        if count is None or count < len(p.members):
+            return _bgd_fail(st, "the live tree has %s background ships, want at least %d: "
+                             "a switch did not take its ship in"
+                             % ("?" if count is None else count, len(p.members))), []
+        return _bgd_enter(st, BGD_WAIT_DOCK, ut), []
+
+    return _bgd_flake(st, "unknown phase"), []
+
+
+def evaluate_bgd_assertions(frames, params: BgdParams,
+                            state: Optional[BgdState] = None) -> List[AssertionOutcome]:
+    """Machine-carried evidence only; the frames are not read."""
+    st = state
+    return [
+        AssertionOutcome(
+            "bothShipsInTheFlight",
+            bool(st is not None and st.background_count is not None
+                 and st.background_count >= len(params.members)),
+            st.background_count if st is not None else None,
+            {"members": list(params.members),
+             "rolled": list(st.rolled_members) if st is not None else [],
+             "watcherBackUT": st.home_ut if st is not None else None}),
+        AssertionOutcome(
+            "dockedWithNobodyFlyingThem",
+            bool(st is not None and st.dock_ut is not None and st.phase == BGD_DONE
+                 and st.last_vessel_name == params.watcher),
+            st.dock_ut if st is not None else None,
+            {"vesselsAtHandoff": st.start_vessel_count if st is not None else None,
+             "vesselsAfterDock": st.docked_vessel_count if st is not None else None,
+             "focus": st.last_vessel_name if st is not None else None,
+             "phasesReached": list(st.phases_reached) if st is not None else []}),
+    ]
