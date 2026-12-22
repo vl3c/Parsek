@@ -101,7 +101,9 @@ namespace Parsek
         /// pre-M6 <c>CollectRouteDeliverySummary</c> loop: RouteCargoDelivered
         /// rows matched by RouteId, ordinal) AND the per-cycle flow rows for all
         /// three route cargo event types. Callers pass
-        /// <c>RouteEventLog.Events</c>; this helper reads no static store. Null
+        /// <c>RouteEventLog.StoredRows</c>: folded runs (<see cref="RouteRunTable"/>) give one
+        /// summary row with their count, so the totals cost the same after 10,000 runs; their
+        /// flow rows come out one by one. This helper reads no static store. Null
         /// <paramref name="els"/>
         /// or null/empty <paramref name="routeId"/> is a no-op; either output
         /// list may be null when the caller only wants the other. Pure: callers
@@ -120,6 +122,11 @@ namespace Parsek
             {
                 RouteEvent a = els[i];
                 if (a == null) continue;
+                if (a.RunTable != null)
+                {
+                    CollectTableRows(a.RunTable, routeId, deliveryRows, flowRows);
+                    continue;
+                }
 
                 bool isDelivered = a.Type == RouteEventType.RouteCargoDelivered;
                 bool isDebited = a.Type == RouteEventType.RouteCargoDebited;
@@ -149,6 +156,28 @@ namespace Parsek
                         a.RouteRequestedInventoryManifest?.Count ?? 0));
                 }
             }
+        }
+
+        private static void CollectTableRows(
+            RouteRunTable table, string routeId,
+            List<LogisticsDeliveryPresentation.DeliveryRow> deliveryRows, List<FlowRow> flowRows)
+        {
+            if (!string.Equals(table.RouteId, routeId, System.StringComparison.Ordinal))
+                return;
+            int lastRun = (table.RunCount - 1) * table.RowsPerRun;
+            for (int t = 0; t < table.RowsPerRun && deliveryRows != null; t++)
+            {
+                RouteEvent first = table.Template[t];
+                if (first.Type == RouteEventType.RouteCargoDelivered)
+                    deliveryRows.Add(new LogisticsDeliveryPresentation.DeliveryRow(
+                        first.RouteResourceManifest, first.RouteRequestedResourceManifest,
+                        table.WriteUT(lastRun + t), table.RunCount));
+            }
+            if (flowRows == null)
+                return;
+            var rows = new List<RouteEvent>(table.RowCount);
+            table.AppendRows(rows);
+            CollectRows(rows, routeId, null, flowRows);
         }
     }
 }

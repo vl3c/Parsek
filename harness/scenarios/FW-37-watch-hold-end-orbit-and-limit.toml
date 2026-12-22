@@ -1,0 +1,210 @@
+schema = 1
+id = "FW-37-watch-hold-end-orbit-and-limit"
+# =====================================================================================
+# FW-37: THE HOLD AT THE END OF A WATCHED MISSION LINE: THE GHOST COASTS ON ITS END ORBIT
+# (A LOOP THAT DOES NOT OVERLAP), AND A HOLD WITH NO COPY TO FOLLOW ENDS AFTER 45 S (A LOOP
+# THAT OVERLAPS). NEAR WATCH. Todos LOOP-WATCH-HOLD-HAS-NO-LIMIT and WATCH-HOLD-FAMILY-LEFTOVERS.
+# AUTHORED 2026-12-22, NEVER FLOWN: every token below is read from the code, every number is
+# computed from the host's orbit and FW-24's flights.
+#
+# WHY A NEW SHAPE. The limit needs an overlapping mission with a stretch longer than 48 s in
+# which none of its copies is drawn, entered from a watched end. No committed fixture has one,
+# so the mission is two short recordings with a gap, FW-24's road.
+#
+# HOST (FW-24's, `eva2-lko-crewed`: Kerbal X pid 3620499050 in orbit, SMA 699708.5 m, period
+# T = 1957.35 s, clock UT 421.19), with two vessels taken out before the load: the asteroid (as
+# FW-24) and `Kerbal X Probe` pid 2614652043. The Probe flies 16 m beside Kerbal X, so with it in
+# the world both recordings are Relative to it and the mission is locked to a live station
+# (headless on FW-24's harvested save: `lone station schedule ... station=2614652043`, period
+# T, `overlaps=no` for any loop interval). Without it both record Absolute and an orbit-only
+# mission has no constraint (`method=unconstrained P=5`, FW-31).
+#
+# THE MISSION: A = Kerbal X 424 to 470, committed; a gap; a Tracking Station Fly at 1190 opens
+# B under A in the same tree, 1190 to 1224, its dish retracted at 1212 (FW-31's lever: the event
+# near the end keeps the commit's boring-tail trim off B). Span about 423.8 to 1224, with
+# nothing drawn from 470 to 1190.
+#
+# THE LOOP PLACE. The last 34 s of B are physics-rate points (body-fixed), its end orbit is an
+# inertial conic. A replay D seconds later turns the points with Kerbin, so the ghost's end and
+# the start of its end orbit agree only when D is near a whole Kerbin rotation (21549.425 s); the
+# coast is refused above a 1000 m gap (`LineEndCoastMaxStartGapMeters`, about 5.5 s of D).
+# The loop anchor is the first 5 s grid step from the span start (ut0 = 423.8) after the
+# MissionConfig, so arming at 21971.3 gives 21973.8, D = 21550.0, a gap of about 120 m. A larger gap
+# is the known limit of the coast, not a defect of this lane's subject.
+#
+# THE PLAYER'S SHIP is Kerbal X itself (FW-31's precedent), 11 orbits on. Copies fly where the
+# ship was D seconds before, so a TimeJump of 21550 - T = 19592.65 s, which keeps the loaded
+# ship's inertial place, puts the ship beside act 1's copies (about 0.1 km); act 2's
+# D = 23700.0 leaves it about 6 km away. Both are near watches.
+#
+# ACT 1 (interval 900, longer than the span: one copy at a time; anchor a1 about 21973.8):
+#   a1+766  B's ghost appears; the watch starts at a1+770 (past B's first on-rails second).
+#   a1+800  B ends in orbit, the mission's last line: the camera holds 3 s and the ghost is drawn
+#           on its end orbit, over 1 km from its end spot after half a second.
+#   a1+803  the next launch is 97 s away: the hold ends, no copy is drawn, the watch returns.
+# ACT 2 (interval 490, shorter than the span: overlapping copies; anchor a2 about 24123.8):
+#   a2+770  the watch starts on B of copy 0 (A of copy 1 flew a2+490 to a2+536).
+#   a2+800  B ends, the camera holds 3 s; the next copy of any row is A of copy 2 at a2+980.
+#   a2+803  the hold goes on for want of a copy; 45 s as the player sees them later (a2+848 at 1x)
+#           the watch ends by itself. Before the fix it held until a2+980 and moved to copy 2.
+#
+# NOT PROVEN HERE: that the 45 s are the same under physics warp and stand still in the pause
+# menu, and that the camera stays with the ended copy when the next one takes its row during the
+# hold (xUnit `LoopFallEndTests`, `WatchedEndOrbitHoldTests`); the same coast in a far watch; the
+# extra ticks beside a landed older copy (todo FAR-WATCH-OLDER-COPY-EXTRA-TICKS-FALL, unit tests
+# only).
+#
+# READ ON THE FIRST FLIGHT: A and B Absolute with the Probe gone; both anchors; B's end in
+# 1212-1229; the gap; the watch's no-target exit in act 1 is a designed Warn and is not forbidden.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
+#   1 reuse: FW-24's road without its rewind and four reloads. 2 waits: explicit-UT WarpToUT and
+#   one TimeJump. 3 dwells: 46 s and 34 s at 1x for the recordings, 40 s and 92 s for the two
+#   watched ends. 4 burns: none. 5 b5 coasts: none. 6 fail fast: retry "none". 7 count: exact 2.
+#   8 tier: operator until measured; estimated wall 6 to 8 min (two loads, a TS Fly).
+#   9 flight_efficiency.py owed after the first green flight. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "On eva2-lko-crewed without the Probe, Kerbal X is recorded twice with a gap (424-470, then a Tracking Station Fly at 1190-1224) as one mission that ends in orbit. Looped every 900 s, a near watch of its end must see the ghost coast on its end orbit while the camera holds, then return to the ship. Looped every 490 s, the same end has no other copy drawn for 180 s, and the hold must end by itself after 45 s. Never flown."
+instanceProfile = "stock-minimal"
+tags = ["FW-37", "watch-mode", "loop-playback", "continuation", "switch-segment",
+        "tracking-station-fly", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, as FW-24.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+# Kerbal X Probe, 16 m beside Kerbal X: with it in the world the recordings are anchored to it and
+# the loop is locked to a station (see HOST above).
+[[fixture.liveState]]
+pid    = 2614652043
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the unit, solver, coast-progress and hold-goes-on lines are Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # ---- A: Kerbal X, committed alone ----
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "470", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw37-a-${ca.rec0}-tree-${ca.rec0tree}-count-${ca.count}-end" }, expect = "OK" },
+  # ---- the gap, nothing recording ----
+  { cmd = "WarpToUT",   args = { ut = "1190", maxRate = "50" },                expect = "OK", budget = 180 },
+  { cmd = "SaveGame",   args = { name = "fw37-gap" },                        expect = "OK", budget = 120 },
+  # ---- B: a Tracking Station Fly onto Kerbal X opens a switch segment under A ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "fw37-gap", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "3620499050" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "fw37-b-flown" },                  expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1212", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "retract", part = "mediumDishAntenna" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1224", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "cb",        expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw37-b-count-${cb.count}-r0-${cb.rec0}-r1-${cb.rec1}-end" }, expect = "OK" },
+  # ---- next to the place the copies will fly (see THE PLAYER'S SHIP) ----
+  { cmd = "TimeJump",   args = { deltaSeconds = "19592.65" },                  expect = "OK", budget = 300 },
+  # ---- ACT 1: one copy at a time; the end orbit coast ----
+  { cmd = "WarpToUT",   args = { ut = "21961", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "21971.3", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "900", unit = "sec" }, label = "m1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw37-coast-armed-${m1.phaseAnchorUt}-end" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${m1.phaseAnchorUt+755}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${m1.phaseAnchorUt+770}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw37-coast-start" },              expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${m1.phaseAnchorUt+810}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw37-coast-done" },               expect = "OK" },
+  # ---- ACT 2: overlapping copies, none drawn for 180 s after B's end; the 45 s limit ----
+  { cmd = "WarpToUT",   args = { ut = "24111", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "24121.3", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "490", unit = "sec" }, label = "m2", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw37-limit-armed-${m2.phaseAnchorUt}-end" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${m2.phaseAnchorUt+755}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${m2.phaseAnchorUt+770}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" },              expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw37-limit-start" },              expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${m2.phaseAnchorUt+862}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "fw37-limit-done" },               expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  # ---- the shape: A, then B as A's switch child, both in one mission that keeps its last seconds ----
+  "MISSIONMARK label=fw37-a-[0-9a-f]{32}-tree-[0-9a-f]{32}-count-1-end ",
+  "(?s)MISSIONMARK label=fw37-a-([0-9a-f]{32})-tree-.*?\\[SwitchSegment\\] created [^\\r\\n]*parentRecId=\\1 segmentRecId=[0-9a-f-]+ ",
+  "(?s)partaction applied button=retract pid=[0-9]+ part='mediumDishAntenna' partId=[0-9]+ event=Retract .*?\\[Recorder\\] Part event: DeployableRetracted 'mediumDishAntenna' pid=[0-9]+",
+  "MISSIONMARK label=fw37-b-count-2-",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=2 [^\\r\\n]*span=\\[42[0-9][.0-9]*,12[12][0-9][.0-9]*\\] ",
+  "\\[MissionPeriodicity\\] Solve: dominant=\\? method=unconstrained P=5 ",
+  # The loop places: whole Kerbin rotations after the recorded flight (THE LOOP PLACE).
+  "MISSIONMARK label=fw37-coast-armed-2197[34](\\.[0-9]+)?-end ",
+  "MISSIONMARK label=fw37-limit-armed-2412[34](\\.[0-9]+)?-end ",
+  "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=900 [^\\r\\n]*unitBuilt=True ",
+  "missionconfig applied: mission='[^']*' tree=[0-9a-f]+ loop=True intervalSeconds=490 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=490 ",
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=2 [^\\r\\n]*overlapCadence=490 overlaps=yes ",
+  # ---- act 1: the ended ghost is drawn on along its end orbit while the camera holds ----
+  "(?s)MISSIONMARK label=fw37-coast-start .*?\\[Policy\\] Watched line-end ghost coasts on its end orbit: #([0-9]+) \\\"Kerbal X\\\" id=([0-9a-f-]+) orbit=(?!\\(none\\))[^ \\r\\n]+ body=Kerbin endUT=12[12][0-9]\\.[0-9] startGapM=[0-9]{1,3}\\.[0-9]\\b.*?unit watch: the watched line ended, holding at its end owner=[0-9]+ member #\\1 id=\\2 cycle=[0-9]+ terminal=Orbiting [^\\r\\n]*wait=inter-cycle(?! anchor=unresolved).*?Watched line-end ghost coasting: #\\1 id=\\2 coastS=[1-3]\\.[0-9] fromEndM=[1-9][0-9]{3,4}\\b.*?\\[CameraFollow\\] Overlap: hold ended, mission through-line root #[0-9]+ not spawned yet .*?Exiting watch mode for recording #\\1 \\\"Kerbal X\\\" [^\\r\\n]*returning to Kerbal X.*?MISSIONMARK label=fw37-coast-done ",
+  "(?s)MISSIONMARK label=fw37-coast-start .*?\\[CameraFollow\\] Loop: camera holding at the end of #[0-9]+ cycle=[0-9]+ \\(the watched line of the mission ended\\)(?! \\(its place is unknown).*?MISSIONMARK label=fw37-coast-done ",
+  # ---- act 2: the hold waits with no copy drawn, then ends by itself after the player's 45 s ----
+  "(?s)MISSIONMARK label=fw37-limit-start .*?\\[CameraFollow\\] Overlap: camera holding at the end of #([0-9]+) cycle=0\\b(?:.*?\\[CameraFollow\\] Overlap: hold of #\\1 goes on, no copy of the mission to follow yet){4}.*?\\[CameraFollow\\] Overlap: hold of #\\1 ended after 4[56] s with no copy of the mission to follow, exiting watch.*?Exiting watch mode for recording #\\1 \\\"Kerbal X\\\" [^\\r\\n]*returning to Kerbal X.*?MISSIONMARK label=fw37-limit-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "switchclick failed",
+  "enterwatchmode rejected",
+  "warptout refused",
+  "timejump refused",
+  # The mission is on no station's schedule, and B keeps its end.
+  "lone station schedule",
+  "TrimBoringTail: trimmed 'Kerbal X' \\([0-9a-f]+\\) from endUT=1[0-9.]+ to ([0-9]{1,3}|1[01][0-9]{2}|120[0-9])\\.",
+  # Act 1: the ended ghost left at its end spot, or put back there in mid-hold, or the hold never ending.
+  "Watched line-end ghost stays at its end spot",
+  "unit watch: the line-end coast of #[0-9]+ could not be drawn",
+  "MISSIONMARK label=fw37-coast-start (?:(?!MISSIONMARK label=fw37-coast-done )[\\s\\S])*?Overlap: hold of #",
+  # Act 2: the camera moved to another copy, or left before the limit.
+  "MISSIONMARK label=fw37-limit-start (?:(?!MISSIONMARK label=fw37-limit-done )[\\s\\S])*?Overlap: hold ended, ",
+  "MISSIONMARK label=fw37-limit-start (?:(?!Overlap: hold of #[0-9]+ ended after |MISSIONMARK label=fw37-limit-done )[\\s\\S])*?Exiting watch mode for recording",
+  "FarWatch transition from=Idle to=",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

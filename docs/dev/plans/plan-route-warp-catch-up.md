@@ -1,5 +1,10 @@
 # Plan: a time warp delivers every supply route run that came due
 
+Status 2026-12-22: steps 3 (run-length rows) and 4 (History summaries) BUILT, sequence step R5; as built in
+the design doc 10.7. Differences from 4.7: the accessor is an expanded view (`RouteEventRows`) behind the
+log's existing readers, so no reader had to change; held rows that repeat evenly fold with their runs; the
+write UTs are run-length marks. From 4.8: `held N times` counts held runs by their cycle
+numbers, not hold rows. Step 5 (lanes) is owed.
 Status 2026-12-19 (step 2b): the run queue in the tick BUILT on branch `claude/route-warp-catch-up-2b`
 (Appendix C, "Step 2b as built"): warp and Parsek's time jump fly every owed run; the open points of
 Appendix B are decided there. Steps 3 (run-length rows), 4 (History summaries) and 5 (lanes) are owed.

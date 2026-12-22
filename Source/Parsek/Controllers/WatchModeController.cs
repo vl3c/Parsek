@@ -105,6 +105,7 @@ namespace Parsek
         private float watchStartTime;                  // Time.time when watch mode was entered
         private long watchedOverlapCycleIndex = -1;    // which overlap cycle the camera is following (-1 = ready for next, -2 = holding after explosion)
         private double overlapRetargetAfterUT = -1;    // delay re-target after watched cycle explodes
+        private float missionHoldWaited;               // unpaused real seconds a due hold has found no mission copy to move to
         private GameObject overlapCameraAnchor;        // temp anchor so FlightCamera doesn't reference destroyed ghost
         private GameObject watchCycleBridgeAnchor;     // temp anchor parked at the watched ghost's last pose while the engine rebuilds it (loop-unit cycle change)
         private int overlapBridgeLastRetryFrame = -1;  // prevent double-counting bridge retries within one frame
@@ -4517,7 +4518,10 @@ namespace Parsek
         private bool TryResolveOverlapRetarget()
         {
             if (watchedOverlapCycleIndex != -2 || overlapRetargetAfterUT <= 0)
+            {
+                missionHoldWaited = 0f;
                 return false;
+            }
 
             var ghostStates = host.Engine.ghostStates;
 
@@ -4608,7 +4612,12 @@ namespace Parsek
             }
             else
             {
-                // During hold, keep camera where it is (don't update position)
+                // During hold, keep camera where it is (don't update position), except beside a
+                // line-end ghost that coasts on its orbit: the camera stays on that ghost, never on the
+                // row's next copy, which takes its place when the mission relaunches during the hold.
+                missionHoldWaited = 0f;
+                if (host.Engine.TryGetCoastingLineEndGhost(watchedRecordingIndex, out GhostPlaybackState coasting))
+                    MoveHoldAnchorToGhost(coasting);
                 if (FlightCamera.fetch != null)
                     FlightCamera.fetch.pivotTranslateSharpness = 0f;
                 watchNoTargetFrames = 0;
@@ -4681,8 +4690,10 @@ namespace Parsek
         /// <summary>
         /// After a hold in an overlapping mission: the camera moves to a copy that is drawn now
         /// (<see cref="GhostPlaybackEngine.TryResolveSelfOverlapRestart"/>). With none, or one whose mesh
-        /// is not ready, the hold goes on and the next frame tries again: the mission relaunches, so the
-        /// watch session never ends here.
+        /// is not ready, the hold goes on and the next frame tries again, for at most
+        /// <see cref="WatchMode.MaxPendingHoldSeconds"/> as the player sees them (the same under physics warp,
+        /// none in the pause menu: <see cref="UnpausedFrameSeconds"/>): then the
+        /// watch ends as it does in a loop that does not overlap (todo LOOP-WATCH-HOLD-HAS-NO-LIMIT).
         /// </summary>
         private bool TryRestartMissionWatchAfterHold()
         {
@@ -4707,11 +4718,29 @@ namespace Parsek
                 }
             }
 
+            missionHoldWaited += UnpausedFrameSecondsNow();
+            if (missionHoldWaited >= WatchMode.MaxPendingHoldSeconds)
+            {
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "Overlap: hold of #{0} ended after {1:F0} s with no copy of the mission to follow, exiting watch",
+                    endedIndex, missionHoldWaited));
+                ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonGhostEnded);
+                return false;
+            }
+
             ParsekLog.VerboseRateLimited("CameraFollow",
                 "overlap-hold-waits:" + endedIndex.ToString(CultureInfo.InvariantCulture),
                 $"Overlap: hold of #{endedIndex} goes on, no copy of the mission to follow yet", 5.0);
             KeepHoldCameraStill();
             return false;
+        }
+
+        // Not inlined: transforms are Unity reads.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void MoveHoldAnchorToGhost(GhostPlaybackState state)
+        {
+            if (state?.ghost != null && overlapCameraAnchor != null)
+                overlapCameraAnchor.transform.position = state.ghost.transform.position;
         }
 
         // Not inlined: FlightCamera is a Unity read.

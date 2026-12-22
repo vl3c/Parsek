@@ -60,6 +60,11 @@ namespace Parsek.Logistics
         /// the choice in <see cref="RouteEvent.RouteEndpointReason"/>. Added after route events
         /// left the ledger, so its number is not a reserved <see cref="GameActionType"/> id.</summary>
         RouteTrimmed = 101,
+
+        /// <summary>The runs of one warp catch-up that moved the same cargo, kept as one stored
+        /// row (<see cref="RouteEvent.RunTable"/>). Only the log's own storage holds it:
+        /// <see cref="RouteEventLog.Events"/> hands readers the rows it stands for.</summary>
+        RouteRunTable = 102,
     }
 
     /// <summary>
@@ -92,6 +97,24 @@ namespace Parsek.Logistics
         /// replay backstop and the chain-tip cargo match read it.
         /// </summary>
         public double RunUT = double.NaN;
+
+        /// <summary>
+        /// The warp catch-up the row's run was flown in: the UT the catch-up began at
+        /// (<see cref="RouteEventLog.BeginCatchUp"/>). NaN on a run flown at 1x, on a row written
+        /// outside a run and on every row older than the field. The Route History shows a
+        /// catch-up of more than three runs as one row (owner ruling R8, 2026-12-16).
+        /// </summary>
+        public double CatchUpUT = double.NaN;
+
+        /// <summary>The folded runs of a <see cref="RouteEventType.RouteRunTable"/> row; null on
+        /// every other row.</summary>
+        internal RouteRunTable RunTable;
+
+        /// <summary>A copy that shares this row's cargo lists (a logged row is never edited).</summary>
+        internal RouteEvent CopyRow()
+        {
+            return (RouteEvent)MemberwiseClone();
+        }
 
         /// <summary>The time the Route History shows the row at: its run's instant when it
         /// has one, else its write time.</summary>
@@ -184,6 +207,8 @@ namespace Parsek.Logistics
             n.AddValue("ut", UT.ToString("R", IC));
             if (!double.IsNaN(RunUT) && !double.IsInfinity(RunUT))
                 n.AddValue("runUT", RunUT.ToString("R", IC));
+            if (!double.IsNaN(CatchUpUT) && !double.IsInfinity(CatchUpUT))
+                n.AddValue("catchUp", CatchUpUT.ToString("R", IC));
             if (Sequence != 0)
                 n.AddValue("seq", Sequence.ToString(IC));
             if (!string.IsNullOrEmpty(RouteId))
@@ -219,6 +244,7 @@ namespace Parsek.Logistics
                 n.AddValue("routeTrimFrom", RouteTrimFrom);
             if (!string.IsNullOrEmpty(RouteTrimTo))
                 n.AddValue("routeTrimTo", RouteTrimTo);
+            RunTable?.SerializeInto(n);
         }
 
         /// <summary>
@@ -269,6 +295,14 @@ namespace Parsek.Logistics
             if (double.TryParse(n.GetValue("runUT"), NS, IC, out double runUT)
                 && !double.IsNaN(runUT) && !double.IsInfinity(runUT))
                 e.RunUT = runUT;
+            if (double.TryParse(n.GetValue("catchUp"), NS, IC, out double catchUpUT)
+                && !double.IsNaN(catchUpUT) && !double.IsInfinity(catchUpUT))
+                e.CatchUpUT = catchUpUT;
+            if (type == RouteEventType.RouteRunTable)
+            {
+                RouteRunTable table = RouteRunTable.DeserializeFrom(n, out rejectReason);
+                return table?.ToStoredRow();
+            }
             if (int.TryParse(n.GetValue("seq"), NumberStyles.Integer, IC, out int seq))
                 e.Sequence = seq;
             if (int.TryParse(n.GetValue("routeStopIndex"), NumberStyles.Integer, IC, out int stop))

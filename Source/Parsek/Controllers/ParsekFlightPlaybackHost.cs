@@ -3786,6 +3786,61 @@ namespace Parsek
             heldOrbitGhostReleaseScratch.Clear();
         }
 
+        // The one watched line-end coast (GhostPlaybackEngine.CoastLineEndGhost). The orbit cache checks the
+        // elements, so one key serves every hold.
+        private const long LineEndCoastCacheKey = -(1L << 36);
+        // An end orbit that starts farther than this from the drawn end is not the ghost's.
+        internal const double LineEndCoastMaxStartGapMeters = 1000.0;
+        private OrbitSegment lineEndCoastSegment;
+
+        /// <summary>
+        /// The engine's line-end hold of the watched ghost, already placed at its end:
+        /// <paramref name="start"/> picks the orbit it ended on
+        /// (<see cref="ParsekPlaybackPolicy.TryChooseLineEndCoast"/>), refused when that orbit does not
+        /// start where the ghost is drawn; later draws it that much further on. The orbit is read at the
+        /// recording's own clock, as loop playback reads its segments.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal bool TryCoastLineEndGhost(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double endUT, double coastSeconds,
+            bool start)
+        {
+            if (state == null || state.ghost == null)
+                return false;
+            Vector3d orbitStart;
+            if (!start)
+            {
+                bool drawn = host.Positioner.TryPositionContinuationCoast(state.ghost, ref lineEndCoastSegment, false,
+                    endUT + coastSeconds, LineEndCoastCacheKey, traj.RecordingId, state, traj);
+                if (drawn && host.Positioner.TryResolveOrbitPlace(lineEndCoastSegment, LineEndCoastCacheKey, endUT, out orbitStart))
+                    ParsekLog.VerboseRateLimited("Policy", "line-end-coast-" + index.ToString(CultureInfo.InvariantCulture),
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Watched line-end ghost coasting: #{0} id={1} coastS={2:F1} fromEndM={3:F0}",
+                            index, traj.RecordingId, coastSeconds,
+                            (orbitStart - (Vector3d)state.ghost.transform.position).magnitude), 1.0);
+                return drawn;
+            }
+            var committed = RecordingStore.CommittedRecordings;
+            Recording rec = index >= 0 && index < committed.Count ? committed[index] : null;
+            string source;
+            double gap = double.NaN;
+            bool chosen = ParsekPlaybackPolicy.TryChooseLineEndCoast(traj, rec, endUT,
+                ParsekPlaybackPolicy.ReadBodyShape, out lineEndCoastSegment, out source);
+            if (chosen)
+            {
+                if (host.Positioner.TryResolveOrbitPlace(lineEndCoastSegment, LineEndCoastCacheKey, endUT, out orbitStart))
+                    gap = (orbitStart - (Vector3d)state.ghost.transform.position).magnitude;
+                chosen = gap <= LineEndCoastMaxStartGapMeters
+                    && host.Positioner.TryPositionContinuationCoast(state.ghost, ref lineEndCoastSegment, true,
+                        endUT, LineEndCoastCacheKey, traj.RecordingId, state, traj);
+            }
+            ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Watched line-end ghost {0}: #{1} \"{2}\" id={3} orbit={4} body={5} endUT={6:F1} startGapM={7:F1}",
+                chosen ? "coasts on its end orbit" : "stays at its end spot", index, traj?.VesselName,
+                traj?.RecordingId, source ?? "(none)", lineEndCoastSegment.bodyName ?? "(none)", endUT, gap));
+            return chosen;
+        }
+
         /// <summary>The watched ghost a hold keeps past its end, placed by <see cref="UpdateWatchedHoldGhost"/>.</summary>
         private sealed class WatchedHoldGhost
         {
