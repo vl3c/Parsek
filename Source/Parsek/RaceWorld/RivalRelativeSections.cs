@@ -89,13 +89,12 @@ namespace Parsek
 
         /// <summary>
         /// Puts the first and last sample of a section flattened from beside a recorded anchor back where
-        /// the craft was. The sample
-        /// taken as a dock, an undock or a load starts or ends a section can hold the place of the physics
-        /// frame before or after its own time, about 40 m along a low orbit. An own ghost never shows it:
-        /// it is drawn beside its anchor, and the offset in the same sample is right. A flattened ghost
-        /// would slide those 40 m against its partner in the last fraction of a second before the ports
-        /// meet. Only a miss of exactly one frame of the craft's own motion is taken back; any other
-        /// is flown.
+        /// the craft was. The sample taken as a dock, an undock or a load starts or ends a section can hold
+        /// the place of the physics frame before its own time, about 40 m behind along a low orbit. An own
+        /// ghost never shows it: it is drawn beside its anchor, and the offset in the same sample is right.
+        /// A flattened ghost would slide those 40 m against its partner in the last fraction of a second
+        /// before the ports meet. Only a sample exactly one frame of the craft's own motion behind is moved;
+        /// any other miss is flown.
         /// </summary>
         internal static void RepairStaleEnds(ref Result flat, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
@@ -145,11 +144,9 @@ namespace Parsek
             for (int i = end; i != near; i += inward)
             {
                 Vector3d at = At(frames[i], body.Radius);
-                Vector3d miss = at - expected;
-                double sign = Vector3d.Dot(miss, frameMove) > 0.0 ? 1.0 : -1.0;
-                if (!((miss - frameMove * sign).magnitude <= frameLength * 0.1))
+                if (!((at + frameMove - expected).magnitude <= frameLength * 0.1))
                     continue;
-                frames[i] = Moved(frames[i], at - frameMove * sign, body.Radius);
+                frames[i] = Moved(frames[i], at + frameMove, body.Radius);
                 repaired++;
             }
             return repaired;

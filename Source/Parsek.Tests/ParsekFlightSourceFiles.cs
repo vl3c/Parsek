@@ -68,6 +68,7 @@ namespace Parsek.Tests
         internal static readonly string[] ServiceFileNames =
         {
             "ParsekFlightGhostPositioner.cs",
+            "ParsekFlightLaneQueries.cs",
             "ParsekFlightMergeFlow.cs",
             "ParsekFlightPostSwitchAutoRecord.cs",
             "ParsekFlightPlaybackHost.cs",
