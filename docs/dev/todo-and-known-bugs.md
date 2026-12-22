@@ -47,6 +47,8 @@ Second flight (run `2026-12-22_0132`, the fixes above): 90 of 110 cases pass, al
 
 PP-22 (run `2026-12-22_0248`, stowed Near Future power parts) found the lamps of the six nuclear fuel containers red on every ghost, where the real ones show amber for fuel and dark for no waste. The ghost now colours them from the snapshot's amounts (`GhostVisualBuilder.ApplyResourceLamps`; not re-flown yet).
 
+PP-20 (run `2026-12-22_0311`, PASS, 1625 stowed Station Parts cases) found the foot pads of the eight adjustable bases it flagged turned about the leg on the ghost: the mod turns them outwards every frame, the model does not. The ghost now turns them the same way (`PoseAdjustableLegs`; not re-flown yet). Its other flagged parts look alike: a ring under `sspx-attach-375-1` draws brighter with the same mesh, material and place on both sides (probably two coplanar faces), and the 3.75 m greenhouse's glass differs slightly in shade.
+
 Owed: one flight of the fixes on an install with Station Parts Expansion Redux, the Near Future packs and SystemHeat (`modded-parts`, lane PP-23): the `ModPartModules` category, then a station with a centrifuge deployed, started and stopped, and a hot radiator. Known gaps and the facts still missing: `docs/dev/mod-compatibility-notes.md`, "Part modules of Station Parts Expansion Redux, Near Future and SystemHeat".
 
 ## B9-SHROUD-RECORDED-AS-THROWN: a stacked engine with a B9 switch lost its shroud at the start of every recording [FILED and FIXED 2026-12-22 from lane PP-24 (run `2026-12-22_0218`); xUnit `JettisonCarryOffTests`; NOT RE-FLOWN; mods, recording, small; OPEN until flown]

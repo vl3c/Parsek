@@ -422,14 +422,15 @@ namespace Parsek
         /// <summary>
         /// Station Parts' adjustable legs (<c>ModuleAdjustableLeg</c>): each saved module puts its
         /// extender where the mod's load does. The mesh and the foot are the extender's children.
-        /// An extension changed during the recording is not followed, and the foot's tilt is not saved.
+        /// An extension changed during the recording is not followed. The foot is turned as the mod turns
+        /// it away from the ground (<c>CalculateFootAngle</c>); its tilt to a slope is not saved.
         /// </summary>
         private static void PoseAdjustableLegs(
             Part prefab, ConfigNode partNode, uint persistentId, string partName, Transform modelRoot,
             Transform modelNode, Dictionary<Transform, Transform> cloneMap)
         {
             List<ConfigNode> saved = SnapshotModulesNamed(partNode, ModPartModuleTable.AdjustableLegModuleName);
-            int leg = 0, posed = 0;
+            int leg = 0, posed = 0, feet = 0;
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 PartModule module = prefab.Modules[m];
@@ -452,11 +453,21 @@ namespace Parsek
                     continue;
                 }
                 extender.localPosition = legBase.localPosition - Vector3.forward * travel;
+                Transform foot = ResolveModPartTransform(ModPartMember.ReadText(module, "FootTransformName"),
+                    modelRoot, modelNode, cloneMap, out _);
+                Transform part = modelNode.parent;
+                // Without the flag the mod turns the foot against the world's axes: left as modelled.
+                if (foot != null && part != null
+                    && string.Equals(ModPartMember.ReadText(module, "FeetPointOutwards"), "True", StringComparison.Ordinal))
+                {
+                    foot.rotation = Quaternion.LookRotation(part.up, foot.position - part.position);
+                    feet++;
+                }
                 posed++;
             }
             if (posed > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual", $"mod-legs-{partName}",
-                    $"    Mod legs '{partName}' pid={persistentId}: posed={posed} of {leg}", 60.0);
+                    $"    Mod legs '{partName}' pid={persistentId}: posed={posed} of {leg} feet={feet}", 60.0);
         }
 
         /// <summary>Pure: how far a leg's extender stands below its base, from the saved 0 to 100.</summary>

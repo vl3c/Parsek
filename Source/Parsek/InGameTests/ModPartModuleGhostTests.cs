@@ -280,11 +280,24 @@ namespace Parsek.InGameTests
         {
             Part prefab = FindPrefab(ModPartModuleTable.AdjustableLegModuleName);
             double t0 = Planetarium.GetUniversalTime();
+            string footName = null;
+            foreach (PartModule module in prefab.Modules)
+                if (footName == null && module.moduleName == ModPartModuleTable.AdjustableLegModuleName)
+                    footName = ModPartMember.ReadText(module, "FootTransformName");
             float Size(string extension)
             {
                 float size = 0f;
                 WithGhost(Fixture(prefab, t0, (ModPartModuleTable.AdjustableLegModuleName, "LegExtension", extension)),
-                    state => size = DrawnSize(state));
+                    state =>
+                    {
+                        size = DrawnSize(state);
+                        Transform part = state.ghost.transform.GetChild(0);
+                        Transform foot = GhostVisualBuilder.FindTransformRecursive(state.ghost.transform, footName);
+                        InGameAssert.IsNotNull(foot, "no foot '" + footName + "' on the ghost");
+                        Vector3 outwards = Vector3.ProjectOnPlane(foot.position - part.position, part.up);
+                        InGameAssert.IsTrue(Vector3.Angle(foot.forward, part.up) < 1f
+                            && Vector3.Angle(foot.up, outwards) < 1f, footName + " must face up and outwards");
+                    });
                 return size;
             }
             float up = Size("0"), down = Size("100");
