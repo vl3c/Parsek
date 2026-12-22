@@ -102,7 +102,8 @@ namespace Parsek.Tests.Logistics
             };
             Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
                 constraints, Support.Supported, 0.0, Floor, null, out MissionRelaunchSchedule s,
-                Spacing, committedLaunches: pins, ladderBase: mission.RouteLadderBase, ladderTag: mission.Id));
+                Spacing, committedLaunches: pins, ladderBase: mission.RouteLadderBase, ladderTag: mission.Id,
+                ladderBuildUT: mission.RouteLadderBuildUT));
             Assert.True(s.IsStationLadder);
             StationLaunchCommitment.Publish(mission.Id, Spacing, s.ResolvedStationLaunches);
             double cadence = Math.Max(300.0, s.MinIntervalSeconds);
@@ -265,14 +266,14 @@ namespace Parsek.Tests.Logistics
             }
         }
 
-        // catches: a route before its first ladder launch recording a base (so a load would
-        // rebuild a different chain), or stalling / flying a run twice across a save and load
-        // there. Fresh route: a tick before the first launch stores nothing. A 1.0.5 route
+        // catches: a route before its first ladder launch recording a base, or losing the launch it
+        // announced across a load, or stalling / flying a run twice across a save and load
+        // there. Fresh route: a tick before the first launch stores that launch alone. A 1.0.5 route
         // (cursor 5, no stamp): the tick stores the virtual base it was built from; across a
         // codec round trip the next ladder runs (cycles 6, 7, ...) each fly once and nothing
         // runs for a cycle the cursors consumed.
         [Fact]
-        public void BeforeTheFirstLaunch_FreshStoresNothing_VirtualBaseSurvivesALoad()
+        public void BeforeTheFirstLaunch_FreshStoresTheAnnouncedLaunch_VirtualBaseSurvivesALoad()
         {
             var env = new OpenEnv();
             InstallLadderResolver();
@@ -281,7 +282,19 @@ namespace Parsek.Tests.Logistics
             RouteStore.AddRoute(LadderRoute());
             RouteOrchestrator.Tick(1500.0, env);
             Assert.False(Live().HasLadderBase);
-            Assert.False(Live().HasLadderNext);
+            Assert.True(Live().HasLadderNext);
+            // The first run was announced for later than the floor gives now (its reading moved, and
+            // it was derived again): a load keeps it and does not start over from the floor.
+            Route fresh = RoundTrip(Live());
+            double announced = 12.0 * TD - biasD; // a launch on Station B's grid
+            Assert.True(announced > fresh.LadderNextUT);
+            fresh.LadderNextUT = announced;
+            fresh.LadderNextRung = 4;
+            StationLaunchCommitment.ResetForTesting();
+            Assert.True(BuildUnit(fresh, 1501.0).RelaunchSchedule.TryGetLadderLaunch(0, out LadderLaunch kept));
+            Assert.Equal(announced, kept.LaunchUT, 6);
+            Assert.Equal(LadderLaunchSource.Commitment, kept.Source);
+            StationLaunchCommitment.ResetForTesting();
             RouteStore.ResetForTesting();
 
             RouteStore.AddRoute(LadderRoute(cursor: 5));
@@ -705,6 +718,8 @@ namespace Parsek.Tests.Logistics
             full.LadderNextRung = 2;
             full.LadderNextLaps = -1;
             full.LadderBaseUT = 9000.123456789;
+            full.LadderBaseCoastLapSeconds = 1925.437123456789;
+            full.LadderNextCoastLapSeconds = 1925.5;
             Route back = RoundTrip(full);
             Assert.Equal(9L, back.LadderBaseCycle);
             Assert.Equal(9000.123456789, back.LadderBaseUT);
@@ -714,6 +729,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(11000.0, back.LadderNextUT);
             Assert.Equal((byte)2, back.LadderNextRung);
             Assert.Equal(-1L, back.LadderNextLaps);
+            Assert.Equal(1925.437123456789, back.LadderBaseCoastLapSeconds);
+            Assert.Equal(1925.5, back.LadderNextCoastLapSeconds);
 
             Route mixed = RoundTrip(WithBase(LadderRoute(cursor: 9)));
             Assert.Equal((byte)1, mixed.LadderBaseRung);
@@ -742,8 +759,20 @@ namespace Parsek.Tests.Logistics
                 "ladderBaseRung", "1", "ladderBaseLaps", "-1", "ladderNextCycle", "10", "ladderNextUT", "9500", "ladderNextRung", "1"));
             Assert.False(negLaps.HasLadderBase);
             Assert.False(negLaps.HasLadderNext);
-            // A next launch without a base, or not after the base: dropped.
-            Assert.False(RouteCodec.DeserializeFrom(Node("ladderNextCycle", "10", "ladderNextUT", "9500", "ladderNextRung", "1")).HasLadderNext);
+            // A next launch without a base is a route that waits for its first run: kept.
+            Route waits = RoundTrip(RouteCodec.DeserializeFrom(
+                Node("ladderNextCycle", "0", "ladderNextUT", "9500", "ladderNextRung", "1")));
+            Assert.False(waits.HasLadderBase);
+            Assert.True(waits.HasLadderNext);
+            Assert.Equal((byte)0, waits.LadderBaseRung);
+            // A lap with no changed laps, and a bad one, are not kept.
+            Route noLaps = RouteCodec.DeserializeFrom(Node("ladderBaseCycle", "9", "ladderBaseUT", "9000", "ladderBaseRung", "1",
+                "ladderBaseCoastLap", "1925", "ladderNextCycle", "10", "ladderNextUT", "9500", "ladderNextRung", "2",
+                "ladderNextLaps", "1", "ladderNextCoastLap", "-5"));
+            Assert.Equal(0.0, noLaps.LadderBaseCoastLapSeconds);
+            Assert.True(noLaps.HasLadderNext);
+            Assert.Equal(0.0, noLaps.LadderNextCoastLapSeconds);
+            // A next launch not after the base: dropped.
             Route notAfter = RouteCodec.DeserializeFrom(Node("ladderBaseCycle", "9", "ladderBaseUT", "9000", "ladderBaseRung", "1",
                 "ladderNextCycle", "9", "ladderNextUT", "9500", "ladderNextRung", "1"));
             Assert.True(notAfter.HasLadderBase);

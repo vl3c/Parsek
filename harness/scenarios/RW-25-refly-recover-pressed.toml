@@ -30,7 +30,7 @@ id = "RW-25-refly-recover-pressed"
 #   G          CS Flea Probe on the pad, recorded, its stand decoupled there (a rewind point),
 #              committed in flight with the pod's Landed slot stashed.
 #   refly      Re-Fly slot 0: the SRB lit, the Mk16 armed in the descent, a soft landing on
-#              KSC grass by 186000 (RW-11 measured it).
+#              KSC grass by 185962 (measured: down at 185948.6, at rest at 185952.2).
 #   recover    `Recover pid=${landed.activePid} mergeDialog=refly`: the press, the Re-Fly modal,
 #              OK `mergeDialog=open`; AnswerMergeDialog choice=merge; at the Space Center stock
 #              recovers the pod and its payout is booked once.
@@ -107,7 +107,7 @@ steps = [
   { cmd = "PartAction",     args = { button = "activate", part = "solidBooster.sm.v2" },   expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "185860", maxRate = "1" },                       expect = "OK", budget = 120 },
   { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },         expect = "OK" },
-  { cmd = "WarpToUT",       args = { ut = "186000", maxRate = "1" },                       expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",       args = { ut = "185962", maxRate = "1" },                       expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   # The active vessel's pid, read on the ground: the handle the press names.
   { cmd = "PartAction",     args = { button = "inspect", part = "mk1pod.v2" }, label = "landed", expect = "OK" },

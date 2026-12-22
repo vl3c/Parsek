@@ -387,14 +387,16 @@ class RouteCareerLaneTests(unittest.TestCase):
                               lc["forbidden"])
                 self.assertEqual(["funds"], _spec(name)["dimensionsCovered"]["D8"])
 
-    def test_no_lane_arms_a_save_structure_block_before_its_reading_run(self):
+    def test_every_save_structure_block_gates(self):
+        # Report-only until 2026-12-22, when each had two or more matching green readings
+        # (lane review, owner ruling V); the run id of the arming is on each block.
         for name in LANES:
             with self.subTest(lane=name):
                 exp = _spec(name)["expectations"]
                 for block in (exp.get("routes"),
                               (exp.get("recordings") or {}).get("structure")):
                     if block is not None:
-                        self.assertIs(False, block.get("gating"))
+                        self.assertIs(True, block.get("gating"))
 
 
 if __name__ == "__main__":

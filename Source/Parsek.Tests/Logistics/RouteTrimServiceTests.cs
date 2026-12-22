@@ -991,10 +991,12 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LadderBaseUT):
                 case nameof(Route.LadderBaseRung):
                 case nameof(Route.LadderBaseLaps):
+                case nameof(Route.LadderBaseCoastLapSeconds):
                 case nameof(Route.LadderNextCycle):
                 case nameof(Route.LadderNextUT):
                 case nameof(Route.LadderNextRung):
                 case nameof(Route.LadderNextLaps):
+                case nameof(Route.LadderNextCoastLapSeconds):
                 case nameof(Route.HasLadderBase):
                 case nameof(Route.HasLadderNext):
                 case nameof(Route.IsLoopRoute):

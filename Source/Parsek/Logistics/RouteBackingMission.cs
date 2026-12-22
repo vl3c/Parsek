@@ -1961,8 +1961,9 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Copies the route's station ladder chain base into its backing mission
-        /// (<see cref="RouteLadderChain.ResolveForBuild"/>), and the announced next launch when
-        /// the route's own base is used (a derived base has no announcement of its own). A
+        /// (<see cref="RouteLadderChain.ResolveForBuild"/>), the build's clock, and the announced
+        /// next launch when the route's own base is used or the route waits for its first launch
+        /// and has none (a derived base has no announcement of its own). A
         /// stored base later than <paramref name="currentUT"/> is dropped with one rate-limited
         /// Warn; the derived rule applies then.
         /// </summary>
@@ -1981,9 +1982,11 @@ namespace Parsek.Logistics
                     30.0);
             mission.RouteLadderBase = b;
             mission.RouteLadderBaseDeferred = source == RouteLadderChain.BaseSource.Deferred;
+            mission.RouteLadderBuildUT = RouteLadderChain.IsUsableUT(currentUT) ? currentUT : double.NaN;
             mission.RouteLadderNextSet = false;
             mission.RouteLadderNext = default;
-            if (source == RouteLadderChain.BaseSource.Route && route.HasLadderNext)
+            if ((source == RouteLadderChain.BaseSource.Route || (source == RouteLadderChain.BaseSource.None && !dropped))
+                && route.HasLadderNext)
             {
                 mission.RouteLadderNextSet = true;
                 mission.RouteLadderNext = new StationCommittedLaunch
@@ -1994,6 +1997,7 @@ namespace Parsek.Logistics
                     Rung = route.LadderNextRung,
                     GridOriginUT = double.NaN,
                     GridOriginKnown = false,
+                    CoastLapSeconds = route.LadderNextCoastLapSeconds,
                 };
             }
             if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)

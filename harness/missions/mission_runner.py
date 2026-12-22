@@ -462,7 +462,8 @@ class KrpcMissionControl(MissionControl):
                  read_klaw: bool = False,
                  read_aircraft: bool = False,
                  read_air_target: bool = False,
-                 read_depth: bool = False) -> None:
+                 read_depth: bool = False,
+                 read_target_orbit: bool = False) -> None:
         self._use_mechjeb = use_mechjeb
         self._client_name = client_name
         # OPT-IN B-DOCK docking/rendezvous/transfer telemetry (design section 5.2).
@@ -502,6 +503,11 @@ class KrpcMissionControl(MissionControl):
         # the B12 flight-3 lesson: an altitude-trend rails stair cannot bound a
         # capture point, only the orbit's own clock can.
         self._read_periapsis = bool(read_periapsis)
+        # OPT-IN target-orbit telemetry (station_pair_dock's one-lap return): the target
+        # vessel's semi-major axis and its along-track lead. OFF everywhere else so every
+        # other mission's read_snapshot stays byte-identical (NaN sentinels). About eight
+        # RPCs per poll while a target vessel is set.
+        self._read_target_orbit_on = bool(read_target_orbit)
         # OPT-IN landing telemetry (B13/B14 LANDING lane): MechJeb
         # LandingAutopilot.Enabled (the OBSERVED channel the descent supervisor
         # gates on), its Status string (diagnosability) and the surface
@@ -816,6 +822,8 @@ class KrpcMissionControl(MissionControl):
             target_rel_speed = float("nan")
             target_ca_ut = float("nan")
             target_ca_distance = float("nan")
+            target_sma = float("nan")
+            target_lead = float("nan")
             node_next_pe = float("nan")
             docking_state = ""
             target_set = False
@@ -835,6 +843,8 @@ class KrpcMissionControl(MissionControl):
                 target_distance, target_rel_speed, target_set = \
                     self._read_target_controller()
                 target_ca_ut, target_ca_distance = self._read_target_closest_approach(sc, v)
+                if self._read_target_orbit_on:
+                    target_sma, target_lead = self._read_target_orbit(sc, v)
                 node_next_pe = self._read_node_next_pe(nodes)
                 mj_rv_enabled, mj_dock_enabled = self._read_docking_ap_enabled()
                 docking_state = self._read_docking_state(v)
@@ -1166,6 +1176,8 @@ class KrpcMissionControl(MissionControl):
                 target_rel_speed=target_rel_speed,
                 target_ca_ut=target_ca_ut,
                 target_ca_distance=target_ca_distance,
+                target_sma=target_sma,
+                target_lead=target_lead,
                 node_next_pe=node_next_pe,
                 docking_state=docking_state,
                 target_set=target_set,
@@ -1819,6 +1831,18 @@ class KrpcMissionControl(MissionControl):
                 ap.deceleration_time = (15.0, 15.0, 15.0)
             except Exception:
                 pass  # tuning is best-effort; the attitude gate is the safety
+            if action.value is not None:
+                # The slew-rate cap: kRPC's max angular velocity is the available
+                # angular acceleration times stopping_time (default 0.5 s).
+                try:
+                    ap.stopping_time = (float(action.value),) * 3
+                    _stdout_sink(mlib.format_mission_log_line(
+                        "Info", "Autopilot", "retrograde slew stopping_time=%.2f s"
+                        % float(action.value)))
+                except Exception as exc:
+                    _stdout_sink(mlib.format_mission_log_line(
+                        "Warn", "Autopilot", "stopping_time not set (%s: %s); the slew "
+                        "runs at kRPC's default" % (type(exc).__name__, exc)))
             ap.engage()
         elif kind == mlib.ACTION_AP_POINT_PROGRADE:
             # The prograde sibling of AP_POINT_RETROGRADE above (SOI-1): the same
@@ -2650,6 +2674,13 @@ class KrpcMissionControl(MissionControl):
             if action.value is not None:
                 dk.speed_limit = float(action.value)
             dk.enabled = True
+        elif kind == mlib.ACTION_MJ_SET_DOCKING_SPEED:
+            # Unguarded like the enable: a speed that did not drop would dock at the
+            # far-leg speed, so the mission must fail instead.
+            self._mechjeb.docking_autopilot.speed_limit = float(action.value)
+            _stdout_sink(mlib.format_mission_log_line(
+                "Info", "Dock", "docking speed_limit=%.2f m/s for the final approach"
+                % float(action.value)))
         elif kind == mlib.ACTION_MJ_SET_NODE_AUTOWARP:
             # The rendezvous node-wait hold (mlib RENDEZVOUS NODE WAITS): off
             # while the machine rails-warps toward the node itself, so the
@@ -4282,6 +4313,29 @@ class KrpcMissionControl(MissionControl):
             target_orbit = tv.orbit
             return (float(orbit.time_of_closest_approach(target_orbit)),
                     float(orbit.distance_at_closest_approach(target_orbit)))
+        except Exception:
+            return float("nan"), float("nan")
+
+    def _read_target_orbit(self, sc, vessel) -> Tuple[float, float]:
+        """(semi-major axis, along-track lead) of the target VESSEL in metres, both
+        vessels placed from their orbits (an unloaded station has no live position to
+        trust); mlib.spair_along_track_lead. (NaN, NaN) with no target vessel, another
+        body's orbit or any fault."""
+        try:
+            tv = sc.target_vessel
+            if tv is None:
+                return float("nan"), float("nan")
+            orbit, target_orbit = vessel.orbit, tv.orbit
+            body = orbit.body
+            if str(target_orbit.body.name) != str(body.name):
+                return float("nan"), float("nan")
+            frame = body.non_rotating_reference_frame
+            ut = float(sc.ut)
+            own_sma = float(orbit.semi_major_axis)
+            lead = mlib.spair_along_track_lead(
+                orbit.position_at(ut, frame), orbit.position_at(ut + 10.0, frame),
+                target_orbit.position_at(ut, frame), own_sma)
+            return float(target_orbit.semi_major_axis), lead
         except Exception:
             return float("nan"), float("nan")
 
@@ -6468,9 +6522,9 @@ class MissionSpec:
         inject their own control and never call this.
       - ``allow_rails_warp``: a bool, or a callable ``(state) -> bool`` evaluated per
         frame on the live machine state; whether RAILS warp is a PERMITTED warp state for this
-        mission's fly loop (design edge 7). B1 flies 1x throughout (False); B2
-        permits RAILS on its exo-atmospheric coast (True). PHYSICS warp is never
-        permitted for either. An unexpected warp state flakes the mission.
+        mission's fly loop (design edge 7). B1 never leaves the atmosphere (False); B2
+        permits RAILS on its exo-atmospheric coast (True). PHYSICS warp has its own
+        bound, ``max_physics_warp``. An unexpected warp state flakes the mission.
     """
     name: str
     build_state: Callable[[dict], object]
@@ -6478,7 +6532,8 @@ class MissionSpec:
     evaluate: Callable
     make_control: Callable[[], MissionControl]
     allow_rails_warp: Union[bool, Callable[[object], bool]] = False
-    # Highest PERMITTED physics-warp rate (0.0 = never, the B1 default). B2
+    # Highest PERMITTED physics-warp rate (0.0 = never), or a callable of the
+    # live state (the raw-kRPC hops: 2x under a settled canopy only). B2
     # sets 2.0: MechJeb's AscentAutopilot engages its own 2x physics warp
     # during ascent and KRPC.MechJeb 0.8.1 exposes no toggle for it (observed
     # live 2026-07-20). Above the bound (plus the ramp allowance) the warp

@@ -7699,7 +7699,7 @@ namespace Parsek.Tests
         /// <summary>
         /// Injects the REWIND-READBACK fixture (<see cref="RewindReadbackFixture"/>, the
         /// <c>rewind-readback</c> preset behind <c>RB-1-rewind-readback-divergence</c> and
-        /// <c>RB-2-rewind-readback-within-range</c>): a crewless two-slot rewindable tree
+        /// <c>RB-3-refly-hold-redrawn-after-reload</c>): a crewless two-slot rewindable tree
         /// split before <c>career-science-pad</c>'s clock, plus its RewindPoint, whose
         /// quicksave re-admits the host's own Jumping Flea verbatim. Same env contract and
         /// guarded purge as the sibling rewind injectors. The Flea's identity is baked into

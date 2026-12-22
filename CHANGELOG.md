@@ -34,6 +34,8 @@ Not released yet.
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **A looped ship that flies extra laps to meet its launch window now stays on its map line,**
   at the Space Center too, and beside the ship it docks with. (LOOP-MAP-POLYLINE-PHASING-KNOB)
+- **A looped ship that docks with your station now also meets it on the map** and in the Tracking
+  Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
@@ -111,6 +113,8 @@ Not released yet.
   (CUT-BRINGS-BACK-REMOVED-PARTS)
 - **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
   (DATE-LINE-LONGITUDE-AVERAGED)
+- **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
+  it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
 
 ### Mission Rewatch
 
@@ -203,6 +207,8 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Fly on a ship in orbit now records also when the flight takes over 10 seconds to load.**
+  (FLY-INTENT-EXPIRES-ON-SLOW-LOAD)
 - **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
   your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
 - **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
@@ -240,6 +246,10 @@ Not released yet.
 
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
+- **A ship that comes back while you are at the Space Center now has its own crew aboard,**
+  not their stand-ins or an empty seat. (REWIND-CREW-XP-LOST-TO-STAND-IN)
+- **The crew of a ship that just came back are no longer offered for your next launch,** and a
+  stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
   (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
@@ -258,6 +268,8 @@ Not released yet.
   lost funds on the way, for example to a contract penalty. (SPLIT-FILES-FALSE-VESSEL-BUILD)
 - **When several kerbals die at different moments of a flight, each loss of reputation is kept,**
   and a Re-Fly that saves them all gives all of it back. (ONE-DEATH-PENALTY-PER-FLIGHT)
+- **Reputation lost when a kerbal dies on another ship of your flight now belongs to that ship,**
+  so a Re-Fly that saves him gives it back. (BACKGROUND-DEATH-NO-PENALTY-ROW)
 - **An experiment you had already cashed in before installing Parsek no longer pays a little extra**
   when you repeat it after a rewind. (PRE-PARSEK-SCIENCE-FORGOTTEN)
 - **A part lent to you for a test contract is taken back when a rewound timeline ends that
@@ -273,6 +285,8 @@ Not released yet.
 
 ### Rewind
 
+- **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
+  (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
@@ -281,6 +295,10 @@ Not released yet.
   ground,** not an orbit later or as a ship around Kerbin. (LEFT-SHIP-CRASH-PREDICTED-LATE)
 - **A lander left in a deep basin of the Mun, Vall or Eeloo comes back on the ground,** not in the
   air above it. (SPAWN-BELOW-ZERO-ALTITUDE)
+- **A plane no longer comes back inside a craft parked behind it;** it appears a little back along
+  its own path instead. (SPAWN-BOX-IGNORES-ROTATION)
+- **A ship moved back from a blocked landing spot no longer comes back partly in the ground.**
+  (WALKBACK-SNAPS-TALL-SHIP-DOWN)
 - **A kerbal left on EVA comes back even if his stand-in is flying another ship by then,** and an
   EVA with nobody in it is never put in the world. (CREWLESS-EVA-SPAWN)
 - **A missing part mod no longer closes a Re-Fly point for good:** install the mod again and it
@@ -337,6 +355,8 @@ Not released yet.
   a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
 - **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
   route's first stop. (ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST)
+- **Supply route windows name every depot and stop by its vessel** when Parsek knows it, not by a
+  number or by the planet it stands on. (ROUTES-FINISH-1-0-6)
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.

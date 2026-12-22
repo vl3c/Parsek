@@ -1150,6 +1150,22 @@ and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron'
 derived is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_station_pair_lko.py`.
 
+## station-pair-rcs-lko (GAME Mode = SANDBOX, 3 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The host of the recording lanes STY-0 and RDK-4, written by the same builder as
+`station-pair-lko` (`harness/tools/build_station_pair_lko.py`), with the same vessels, vessel
+pids and part pids, and two differences:
+
+- `Station B` can fly: four RV-105 blocks and one Stratus-V pair (40 MonoPropellant) on its
+  OKTO, 0.8 m down, about the height of its centre of mass (12 parts instead of 6). RDK-4
+  switches to it and flies it onto the tug.
+- `Station A`'s Ore is 75 instead of 225, all in one tank (part pid 2710012003). The seam's
+  `PartAction transfer` fills a tank from every other part of the docked pair, the station's
+  parts first, so a station with ore in a second tank cannot be given any. STY-0 gives 5 back.
+
+Whether MechJeb docks with the station's ring is a first-flight observation. Drift-gated by
+`--check` and `harness/lib/test_station_pair_lko.py`.
+
 ## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
 `harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same

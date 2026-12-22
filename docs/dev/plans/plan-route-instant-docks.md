@@ -252,7 +252,8 @@ steps 1 to 3 have flown.
   10 s), cargo amounts unchanged.
   RVR-7 / RVR-24 / RVR-25 re-fly as regression.
 - Existing routes (O8): the shorter run applies on load; loop cursors re-baselined with no fire.
-- Rides along: a depot with no name of its own reads "Kerbin (surface)"; name it by its vessel.
+- ~~Rides along: a depot with no name of its own reads "Kerbin (surface)"; name it by its vessel.~~
+  DONE 2026-12-22, ahead of this step (todo ROUTES-FINISH-1-0-6 D14).
 - Notes for step 2's brief (Fable review of step 1a, 2026-12-19):
   - Read the stays from a STORED route, not only inside a build: split the read from the build's
     log gate (`RouteBuilder.LogDockedStays` returns at once while logging is suppressed), because
@@ -404,7 +405,9 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
   reads stop 0 with cargo, and all three are `no-orbit-data`: each stay was flown focused in
   physics (`Relative` sections, points only), with no orbit segment or checkpoint inside it, so no
   period reads. The Tug's on-rails coast after the last undock (one orbit segment, sma 699.77 km)
-  is outside every stay. A stay of several orbits recorded on rails is still to be recorded (step 3).
+  is outside every stay. A stay of several orbits recorded on rails is still to be recorded (step 3): the lane
+  `STY-0-station-stay-round-trip-record` is authored for it (2026-12-22, never flown; fixture
+  `station-stay-recorded`, five laps docked at the second station).
 - The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
   sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
 

@@ -55,6 +55,8 @@ id = "S0.16-switch-segment-across-f5-f9-scoped-discard"
 # (8) daily, S0.13's tier (S0.13 flies at ~70 s; this adds one quicksave and one F9);
 # (9) flight_efficiency.py after the first green flight.
 # =====================================================================================
+# ABSORBED S0.8-switch-click-segment 2026-12-22 (lane review): its one click is this lane's first
+# click (Kerbal X to the probe). Its armed-intent, created-segment and consumed tokens are below.
 tier = "daily"
 description = "A switch segment across F5 / F9, then the scoped Discard: on eva2-lko-crewed, record Kerbal X, click the probe (a switch-segment session arms), F5 with the segment live, coast 4 s, stop the recorder and F9 back; the session reloads from the quicksave with the same id, and the click back to Kerbal X auto-discards exactly the probe's segment (one recording) under that id, leaving Kerbal X's tree to commit at the scene exit."
 instanceProfile = "stock-minimal"
@@ -113,6 +115,8 @@ steps = [
 ]
 
 [dimensionsCovered]
+# `kerbin`, `sandbox`, `scene-flight` from S0.8-switch-click-segment, absorbed 2026-12-22 with its gates.
+D14 = ["kerbin", "sandbox", "scene-flight"]
 # `switch-segment` <- the auto-resolve and prune lines below, which only a switch with a
 #   live SwitchSegmentSession reaches (Case A). A re-claim (S0.8, S0.12, S0.13, GS-3).
 D1 = ["switch-segment"]
@@ -150,6 +154,19 @@ required = [
   # 7. the tree outlived the scoped discard
   "exittospacecenter complete scene=SPACECENTER game-loaded=true elapsed=[0-9.]+s",
   "(?s)MISSIONMARK label=s016-discard .*?OnSave: saving 1 committed tree\\(s\\)",
+  # ABSORBED from S0.8-switch-click-segment (lane review 2026-12-22):
+  "switchclick gate targetPid=2614652043 targetName=Kerbal X Probe scenarioReady=true canSwitchVesselsFar=true targetIsActiveVessel=false targetIsUnloaded=false hasActiveRecording=true hasActiveSession=false priorFocusedPid=0 anotherDialogOpen=false targetIsSeparateCommittedVessel=false dialogDecision=NoPriorSession",
+  "switchclick armed intent: intentId=.* action=MapSwitchTo targetPid=2614652043 sourceScene=Flight .* ttl=2s route=plain-arm-and-switch",
+  "\\[SwitchSegment\\] created intentId=.* focusedPid=2614652043 focusedName='Kerbal X Probe' reason=MapSwitchTo",
+  "\\[SwitchSegment\\] route=standalone intentId=.* focusedPid=2614652043",
+  "\\[SwitchIntent\\] cleared: intentId=.* targetPid=2614652043 reason=consumed-into-segment",
+  "switchclick complete site=map targetPid=2614652043 targetName=Kerbal X Probe .* activeVesselPid=2614652043 switched=true",
+  # SWITCH-SEGMENT-STARTS-WITHOUT-A-START-SNAPSHOT (fixed 2026-10-17, first flown here): the
+  # segment recording is built before any snapshot exists, so the recorder's start backstop
+  # must forward its start ghost snapshot onto it (FlightRecorder.ApplyStartRecordingTreeBackstop).
+  # Ordered after the segment's creation so the root recording's own start cannot satisfy it.
+  # A switch segment's recording id is a hyphenated Guid (2026-10-22_1213), hence [0-9a-f-].
+  "\\[SwitchSegment\\] created intentId=.* focusedPid=2614652043 [\\s\\S]*StartRecording: forwarded start ghost snapshot to active tree recording '[0-9a-f-]+'",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

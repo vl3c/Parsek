@@ -97,6 +97,9 @@ namespace Parsek
         public StationCommittedLaunch RouteLadderNext;
         public bool RouteLadderNextSet;
         public bool RouteLadderBaseDeferred;
+        // The game UT the route's backing mission was made at (each tick makes it anew); NaN
+        // without a usable one. The ladder build re-derives no launch before it.
+        public double RouteLadderBuildUT = double.NaN;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop

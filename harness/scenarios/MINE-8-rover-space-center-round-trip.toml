@@ -99,8 +99,8 @@ steps = [
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  # The recording starts near UT 31; at UT 60 its ghost stands 120 m from the watcher.
-  { cmd = "WarpToUT",            args = { ut = "60", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # The recording starts near UT 31 (the proximity notice prints there); at UT 42 its ghost stands 120 m from the watcher.
+  { cmd = "WarpToUT",            args = { ut = "42", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "RealSpawn",           args = { rec = "${c0.rec0}" },                           expect = "OK", budget = 180 },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c2",             expect = "OK" },
   { cmd = "MissionMark",         args = { label = "mine8-rsc-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },

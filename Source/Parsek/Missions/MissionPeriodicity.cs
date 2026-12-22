@@ -1651,6 +1651,7 @@ namespace Parsek
             StationLadderBase ladderBase = default,
             string ladderTag = null,
             StationLadderCoast ladderCoast = null,
+            double ladderBuildUT = double.NaN,
             StationLadderStay ladderStay = default)
         {
             schedule = null;
@@ -1666,7 +1667,7 @@ namespace Parsek
             if (StationLadder.IsLadderConstraintSet(constraints))
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
-                    committedLaunches, ladderBase, ladderTag, ladderCoast, ladderStay);
+                    committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.

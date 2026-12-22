@@ -29,10 +29,19 @@ namespace Parsek.Tests.Logistics
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ResourceTransferability.ResetForTesting();
             RouteStore.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+            RouteEndpointNames.ResetForTesting();
+            // A preview builds the loop unit to learn the run's length.
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new RouteStaySwitchTests.Bodies();
         }
 
         public void Dispose()
         {
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+            RouteEndpointNames.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+            RecordingStore.ResetForTesting();
             RouteStore.ResetForTesting();
             ResourceTransferability.ResetForTesting();
             ParsekLog.ResetTestOverrides();
@@ -89,7 +98,6 @@ namespace Parsek.Tests.Logistics
         {
             GhostPlaybackLogic.ResetForTesting();
             RecordingStore.ResetForTesting();
-            RouteOrchestrator.LoopUnitBodyInfoForTesting = new RouteStaySwitchTests.Bodies();
             try
             {
                 RecordingTree tree = Load();
@@ -118,11 +126,53 @@ namespace Parsek.Tests.Logistics
             }
             finally
             {
-                RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
                 RouteStore.ResetForTesting();
                 RecordingStore.ResetForTesting();
                 GhostPlaybackLogic.ResetForTesting();
             }
+        }
+
+        // Run 2026-12-22_1815 read "vessel #90564594 -> A" in the list and "Kerbin (surface)"
+        // for A in the window: the windows store pids only, and A's stored pid (2123618197) is
+        // the one it flew under before the dock; the undock gave it 4280917262.
+        // catches: a depot or a stop named by its pid or its place while a recording names it.
+        [Fact]
+        public void PlayerText_NamesTheDepotAndTheStopByTheirVessels()
+        {
+            List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees(Fixture, 3);
+            foreach (RecordingTree t in trees)
+            {
+                foreach (Recording rec in t.Recordings.Values)
+                    RecordingStore.AddCommittedInternal(rec);
+                RecordingStore.AddCommittedTreeInternal(t);
+            }
+            RecordingTree tree = trees.Single(t => t.Id == TreeId);
+            RouteTrimChoice fromB = RouteTrimTests.EndAt(null, startWindowId: WindowB);
+            RouteAnalysisResult offered = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, fromB);
+            Assert.True(offered.IsEligible);
+
+            Assert.Equal("B", LogisticsWindowUI.FormatCandidateOriginShort(offered, tree));
+            Assert.Equal("depot B", LogisticsWindowUI.FormatCandidateOrigin(offered, tree));
+            Assert.Equal("A", RouteCreationFormatters.EndpointNameOrPlace(offered.ConnectionWindow.EndpointAtDock.Value));
+
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, fromB);
+            Assert.Equal("B", preview.OriginName);
+            Assert.Equal("A", preview.DestinationName);
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(tree,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet), fromB);
+            string[] labels = RouteTrimPresentation.BuildRows(set.Rows, RouteTrimService.TicksOf(set.Rows),
+                e => RouteCreationFormatters.EndpointVesselName(e), null, ut => "", preview).Select(r => r.Label).ToArray();
+            Assert.DoesNotContain(labels, l => l.Contains("Kerbin") || l.Contains("#"));
+            Assert.Contains(labels, l => l.Contains(" A"));
+
+            // The line lane RVR-26 pins.
+            Assert.Contains(logLines, l => l.Contains(
+                "Endpoint named by a recording: pid=2123618197 root=0 name='A' source=recording-pid"));
+
+            // The live name wins over the recorded one.
+            RouteEndpointNames.LiveNameForTesting = e => e.VesselPersistentId == 90564594u ? "B live" : null;
+            Assert.Equal("B live", LogisticsWindowUI.FormatCandidateOriginShort(offered, tree));
+            Assert.Equal("A", RouteTrimService.Preview(tree, fromB).DestinationName);
         }
 
         // catches: the create press building another route than the lane's log lines and tank

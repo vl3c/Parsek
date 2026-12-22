@@ -135,8 +135,9 @@ forbidden = [
 ]
 
 [expectations.recordings.structure]
-# RVR-7's windows, REPORT-ONLY here until a reading run (see the header).
-gating = false
+# RVR-7's windows, report-only here until 2026-12-22 (see the header).
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0347`; every bound inverted reds.
+gating = true
 trees          = { min = 3, max = 3 }
 committedTrees = { min = 3, max = 3 }
 recordings     = { min = 10, max = 12 }
@@ -144,8 +145,9 @@ terminalStates = { Landed = { min = 5 }, Docked = { min = 2 } }
 branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 
 [expectations.routes]
-# Report-only; flight 1 measured one route, Paused (the count and status windows hold).
-gating          = false
+# Report-only until 2026-12-22; flight 1 measured one route, Paused (the count and status windows hold).
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0347`; every bound inverted reds.
+gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { min = 0, max = 0 }
 stops           = { min = 2, max = 2 }

@@ -88,7 +88,7 @@ namespace Parsek.Tests
             LedgerOrchestrator.LogReputationSeedPoolDeferral(false, Rep(true, 0.005f));
 
             Assert.Contains(logLines, l => l.EndsWith(
-                "EnsureInitialReputationSeed: deferring the reputation seed - pool ~0, deferring (reputation=0.005)",
+                "EnsureInitialReputationSeed: deferring the reputation seed - pool ~0 and its OnLoad has not run (reputation=0.005)",
                 StringComparison.Ordinal));
         }
 

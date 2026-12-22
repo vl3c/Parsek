@@ -276,7 +276,7 @@ class BudgetMappingTests(unittest.TestCase):
     LANDING_PARAMS = {"descentTimeoutSeconds": 3000,
                       "landedTimeoutSeconds": 600,
                       "commitTimeoutSeconds": 300,
-                      "landedDwellSeconds": 120}
+                      "landedDwellSeconds": 30}
 
     def test_plan_phases_share_plan_timeout(self):
         self.assertEqual(

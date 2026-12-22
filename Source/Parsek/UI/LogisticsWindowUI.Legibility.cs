@@ -94,7 +94,7 @@ namespace Parsek
         }
 
         // The candidate rows' cached display text: the from/to line (origin, then the
-        // dock endpoint's live vessel name or its place) with the full origin and
+        // dock endpoint's vessel name or its place) with the full origin and
         // destination in its hover, and the Would deliver cell (pickups named).
         private void RebuildCandidateDisplayCache(List<RouteCandidate> candidates)
         {
@@ -113,6 +113,10 @@ namespace Parsek
                 {
                     destName = v.vesselName;
                     resolved++;
+                }
+                else if (ep.HasValue)
+                {
+                    destName = RouteCreationFormatters.RecordedEndpointName(ep.Value);
                 }
                 string destShort = destName ?? FormatEndpointPlace(ep);
                 string destLong = (destName != null ? destName + " " : string.Empty)
@@ -319,17 +323,17 @@ namespace Parsek
             leg.DestinationText = destText;
             leg.DestinationTooltip = destTooltip;
             // The row and the detail name places, never raw coordinates: an unresolved
-            // single-stop destination or depot origin reads "Kerbin (surface)", and the
-            // coordinates ride the from/to hover.
+            // single-stop destination or depot origin reads its recorded name, else
+            // "Kerbin (surface)", and the coordinates ride the from/to hover.
             string destShort = destVessel == null && route.Stops != null && route.Stops.Count == 1
                 && route.Stops[0] != null
-                ? FormatEndpointPlace(route.Stops[0].Endpoint)
+                ? RouteCreationFormatters.EndpointNameOrPlace(route.Stops[0].Endpoint)
                 : destText;
             leg.OriginShort = LogisticsRoutePresentation.FormatOriginShort(
                 route.IsKscOrigin, route.IsHarvestOrigin,
                 route.IsKscOrigin || route.IsHarvestOrigin
                     ? null
-                    : (TryResolveLiveVesselName(route.Origin.VesselPersistentId) ?? FormatEndpointPlace(route.Origin)));
+                    : RouteCreationFormatters.EndpointNameOrPlace(route.Origin));
             leg.FromToText = LogisticsRoutePresentation.FormatFromTo(leg.OriginShort, destShort);
             leg.FromToTooltip = "From " + FormatOrigin(route) + " to " + destText
                 + (string.IsNullOrEmpty(destTooltip) ? string.Empty : " (" + destTooltip + ")") + ".";
@@ -578,8 +582,8 @@ namespace Parsek
         /// The Route History rows for one route: its events from the route event log
         /// (<see cref="RouteEventLog.StoredRows"/>, so a run a load back in time retired is
         /// absent) through the pure <see cref="RouteHistoryBuilder"/>, with the origin and
-        /// each stop named by its live vessel (the place, never raw coordinates, when the
-        /// vessel no longer resolves). Called on open and when
+        /// each stop named by its vessel, live or recorded, beside its place, never
+        /// raw coordinates. Called on open and when
         /// <see cref="RouteHistorySignature"/> moves, never per frame.
         /// </summary>
         internal static List<StructureStep> BuildRouteHistorySteps(string routeId)
@@ -589,7 +593,7 @@ namespace Parsek
             IReadOnlyList<RouteEvent> els = RouteEventLog.StoredRows;
 
             string originVesselName = route.IsKscOrigin || route.IsHarvestOrigin
-                ? null : TryResolveLiveVesselName(route.Origin.VesselPersistentId);
+                ? null : RouteCreationFormatters.EndpointVesselName(route.Origin);
             string originPlace = route.IsKscOrigin ? "KSC"
                 : route.IsHarvestOrigin ? "Harvested en route"
                 : FormatEndpointPlace(route.Origin);
@@ -602,8 +606,8 @@ namespace Parsek
             List<StructureStep> steps = RouteHistoryBuilder.Build(
                 els, route.Id, originPlace, originVesselName,
                 index => stopAt(index) != null ? FormatEndpointPlace(stopAt(index).Endpoint) : null,
-                index => stopAt(index) != null ? TryResolveLiveVesselName(stopAt(index).Endpoint.VesselPersistentId) : null,
-                TryResolveLiveVesselName, StructureListWindowUI.ResolvePartTitle,
+                index => stopAt(index) != null ? RouteCreationFormatters.EndpointVesselName(stopAt(index).Endpoint) : null,
+                RouteEndpointNames.LiveNameByPid, StructureListWindowUI.ResolvePartTitle,
                 id => RouteStore.TryGetRoute(id, out Route partner) && partner != null ? partner.Name : null);
             ParsekLog.Verbose("UI",
                 $"Route History rows built: route={ShortId(route.Id)} rows={steps.Count.ToString(CultureInfo.InvariantCulture)}");
@@ -612,8 +616,9 @@ namespace Parsek
 
         /// <summary>
         /// The Route History's change signature: the route event log's version, whether the
-        /// route still resolves, its name (the title follows a rename), and the calendar its
-        /// Time cells are printed in. An in-memory compare value, read on Layout passes only.
+        /// route still resolves, its name (the title follows a rename), the vessel names its
+        /// rows show, and the calendar its Time cells are printed in. An in-memory compare
+        /// value, read on Layout passes only.
         /// </summary>
         internal static int RouteHistorySignature(string routeId, out string routeName)
         {
@@ -624,34 +629,11 @@ namespace Parsek
                 routeName = named.Name;
             unchecked
             {
-                return LogisticsRoutePresentation.RouteHistoryChangeSignature(
+                return (LogisticsRoutePresentation.RouteHistoryChangeSignature(
                     RouteEventLog.StateVersion, found, routeName) * 31
+                    + DisplayNames.Version) * 31
                     + ParsekTimeFormat.Calendar.GetHashCode();
             }
-        }
-
-        /// <summary>
-        /// Live vessel name by persistent id, or null when the pid is 0 / the
-        /// vessel is gone / FlightGlobals is unavailable. O(1) per pid
-        /// (FlightGlobals.PersistentVesselIds lookup); defensively wrapped like
-        /// <c>RouteEndpointResolver.ResolveByPid</c> so a stock-side teardown
-        /// null-deref degrades to the pid fallback instead of a crash.
-        /// </summary>
-        private static string TryResolveLiveVesselName(uint pid)
-        {
-            if (pid == 0u) return null;
-            try
-            {
-                if (FlightGlobals.fetch != null
-                    && FlightGlobals.FindVessel(pid, out Vessel found)
-                    && found != null)
-                    return found.vesselName;
-            }
-            catch
-            {
-                // Best-effort name only; the formatter's pid fallback covers a miss.
-            }
-            return null;
         }
 
         /// <summary>
@@ -833,16 +815,20 @@ namespace Parsek
                 // resolve pass instead of a second O(vessels) surface scan.
                 resolvedVessel = v;
             }
+            else
+            {
+                resolvedName = RouteCreationFormatters.RecordedEndpointName(endpoint);
+            }
 
             text = LogisticsDeliveryPresentation.FormatDestinationDisplay(resolvedName, endpoint);
-            // When the name resolved, the coords go to the tooltip; on the coords
-            // fallback the cell already shows the coords, so no extra tooltip.
-            tooltip = resolved ? coords : string.Empty;
+            // With a name the coords go to the tooltip; on the coords fallback the cell
+            // already shows the coords, so no extra tooltip.
+            tooltip = resolvedName != null ? coords : string.Empty;
 
             ParsekLog.VerboseRateLimited("UI", "dest-resolve-" + route.Id,
                 resolved
                     ? $"Logistics: destination route={ShortId(route.Id)} resolved=true name='{resolvedName}'"
-                    : $"Logistics: destination route={ShortId(route.Id)} resolved=false reason='{reason}' (showing coords)",
+                    : $"Logistics: destination route={ShortId(route.Id)} resolved=false reason='{reason}' showing='{text}'",
                 5.0);
         }
 
@@ -874,6 +860,10 @@ namespace Parsek
                     name = v.vesselName;
                     stopVessels[i] = v;
                     resolvedCount++;
+                }
+                else
+                {
+                    name = RouteCreationFormatters.RecordedEndpointName(stop.Endpoint);
                 }
                 stopTexts[i] = LogisticsDeliveryPresentation.FormatDestinationDisplay(name, stop.Endpoint);
                 roles[i] = LogisticsDeliveryPresentation.StopRoleLabel(stop);

@@ -684,25 +684,11 @@ namespace Parsek
 
         // ------------------------------------------------------------------ live reads
 
-        /// <summary>A stop's name: the live vessel's name when it is loaded or on rails,
-        /// else null (the presentation then names its place).</summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
+        /// <summary>A stop's vessel name, live or recorded, else null (the presentation then
+        /// names its place).</summary>
         private static string EndpointName(RouteEndpoint endpoint)
         {
-            if (endpoint.VesselPersistentId == 0u)
-                return null;
-            try
-            {
-                if (FlightGlobals.fetch != null
-                    && FlightGlobals.FindVessel(endpoint.VesselPersistentId, out Vessel found)
-                    && found != null)
-                    return found.vesselName;
-            }
-            catch
-            {
-                // Best-effort name only; the place covers a miss.
-            }
-            return null;
+            return RouteCreationFormatters.EndpointVesselName(endpoint);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

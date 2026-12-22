@@ -8,16 +8,20 @@ id = "EVA-21-eva-spawn-standin-away"
 #   1e6a1877c (first fix): the seat emptied by the same line, then `Spawn ABANDONED
 #   (RespawnVessel) for EVA rec=...`. That fix asked the recording's evaCrewName, which is set
 #   only when a kerbal leaves a ship already being recorded; here the recording starts on Jeb
-#   outside and has none. The rule now reads the snapshot (every part is a kerbalEVA).
+#   outside and has none. The second fix read the snapshot (every part is a kerbalEVA).
 # The two UTs of ACT 2 and ACT 3 fit on both flights.
+# RE-PINNED 2026-12-22, RE-FLIGHT OWED (todo REWIND-CREW-XP-LOST-TO-STAND-IN): the Space Center
+# no longer looks at stand-ins at all, the crew who flew the recording take their own seats, so
+# the line the third flight read (`... is Assigned - 'Jebediah Kerman' keeps his own seat in
+# PART[0]`) is gone and `Crew seats for #i ...` is read in its place.
 #
 # THE STORY (ordinary play): a kerbal's EVA is recorded and committed, the player rewinds to
 # before it, so the kerbal is held and his stand-in takes his place. The stand-in flies another
 # ship, the player goes back to the Space Center, and the EVA's end arrives while the stand-in
 # is still away. The Space Center spawn put the stand-in into the EVA's one seat and, finding
 # him Assigned, emptied that seat: an EVA vessel with no kerbal, which stock cannot start
-# (KerbalEVA.OnStart reads crew member 0 unchecked). Now the recorded kerbal keeps his own seat,
-# as he does when the EVA ends in a flight.
+# (KerbalEVA.OnStart reads crew member 0 unchecked). Now the kerbal who was outside comes back
+# himself, as he does when the EVA ends in a flight.
 #
 # HOST AND ACTS. EVA-7's host, boot hygiene, recording and rewind (its header is the authority),
 # without the crew-inventory assertions, plus RR-1's editor road:
@@ -30,11 +34,11 @@ id = "EVA-21-eva-spawn-standin-away"
 #          the held Jeb for his stand-in, who is then Assigned. Back to the Space Center.
 #   ACT 3  warp to UT 1350, then 1x past the EVA's end.
 # If a flight finds the EVA's end already passed when ACT 2 is over (the kerbal then comes
-# back in FLIGHT and no `Snapshot swap: stand-in ... is Assigned` line prints), raise the two
-# UTs; that is a lane defect, not a Parsek one.
+# back in FLIGHT and no `[KSCSpawn]` line prints for him), raise the two UTs; that is a lane
+# defect, not a Parsek one.
 #
-# FAST-LANE CHECKLIST: EVA-7 cannot host this (its stand-in must stay home to prove the ordinary
-# swap); waits are WarpToUT to explicit UTs, rails where nothing is watched; no dwell, no burn.
+# FAST-LANE CHECKLIST: EVA-7 cannot host this (its stand-in stays home); waits are WarpToUT to
+# explicit UTs, rails where nothing is watched; no dwell, no burn.
 
 tier = "nightly"
 description = "A kerbal whose recorded EVA ends while his stand-in is flying another ship comes back himself: on kerbin-splashdown-recorded Jeb steps out and is recorded, commit, Rewind-to-Launch, the stock Kerbal X is launched with his stand-in aboard, and back at the Space Center the EVA's end spawns Jeb instead of an EVA vessel with nobody in it."
@@ -110,14 +114,14 @@ required = [
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # The stand-in boards the Kerbal X in Jeb's place.
   "\\[CrewAutoAssign\\] Swapped reserved 'Jebediah Kerman' -> stand-in '[^'\\r\\n]+' in part",
-  # The fix, inside Jeb's own Space Center spawn: his stand-in is away, he keeps his seat, and
-  # he is the one restored and spawned.
-  "MISSIONMARK label=eva21-standin-flying[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?Snapshot swap: stand-in '[^'\\r\\n]+' for reserved 'Jebediah Kerman' is Assigned - 'Jebediah Kerman' keeps his own seat in PART\\[0\\][\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED[\\s\\S]*MISSIONMARK label=eva21-after-end",
+  # The fix, inside Jeb's own Space Center spawn: his stand-in is away, and he is the one seated
+  # and spawned.
+  "MISSIONMARK label=eva21-standin-flying[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[KSCSpawn\\] Crew seats for #\\1 \\\"Jebediah Kerman\\\": the crew who flew it: Jebediah Kerman \\(standIns=0\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED[\\s\\S]*MISSIONMARK label=eva21-after-end",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # The defect: the EVA's one seat emptied, or the empty EVA refused only at the last gate.
-  "for reserved 'Jebediah Kerman' is [^\\r\\n]*seat left empty",
+  "Crew dedup: 'Jebediah Kerman' is already aboard",
   "Spawn ABANDONED",
   "Spawn FAILED",
   "Spawn RETIRED",

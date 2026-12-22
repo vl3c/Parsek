@@ -123,7 +123,7 @@ After merging, wait on the pad (or time warp) until UT reaches the recording's t
 
 ### Crew Management
 
-When you choose "Merge to Timeline", the recorded crew (e.g. Jeb) are reserved for the deferred vessel spawn. A replacement kerbal with the same trait is hired automatically so your available crew pool stays the same size. When the recording ends and the vessel appears, the original crew board it and the replacement is removed.
+When you choose "Merge to Timeline", the recorded crew (e.g. Jeb) are reserved for the deferred vessel spawn. A replacement kerbal with the same trait is hired automatically so your available crew pool stays the same size. When the recording ends and the vessel appears, the original crew board it and the replacement is removed, whether you are in a flight, in the Tracking Station or at the Space Center at that moment. They stay reserved until you recover the vessel.
 
 ### Timeline Window
 
@@ -489,7 +489,7 @@ described are gone from Settings and cannot be turned off.
 
 ### Vessel Spawning
 
-- **Collision check** - Before a vessel spawns, Parsek checks its bounding box against every vessel already there. If they would overlap, the spawn is blocked and retried, or placed at an earlier clear point along the recorded path. This can happen when multiple recordings end near the same location.
+- **Collision check** - Before a vessel spawns, Parsek checks the space it takes up, lying the way it was recorded, against every vessel already there. If they would overlap, the spawn is blocked and retried, or placed at an earlier clear point along the recorded path. This can happen when multiple recordings end near the same location.
 - **Launch pad and runway** - A flight that ends parked on the launch pad or runway does not spawn a vessel at all: the flight is retired and its crew is freed.
 - **Duplicate prevention** - Each spawned vessel is tracked by its persistent ID. If the vessel already exists (e.g. after a scene change), it won't be spawned again.
 - **Dead crew removal** - If a crew member died during the recording but the vessel survived, they are not aboard when the vessel appears.

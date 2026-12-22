@@ -204,6 +204,8 @@ allowedAnomalies = []
 count = { min = 10, max = 11 }
 
 [expectations.routes]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0547`; every bound inverted reds.
+gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { max = 0 }
 sourceRefs      = { min = 3, max = 3 }
