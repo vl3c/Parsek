@@ -1782,6 +1782,7 @@ namespace Parsek.Display
             private readonly List<List<OrbitSegment>> chainRunMemberSegsScratch =
                 new List<List<OrbitSegment>>();
             private readonly List<long> chainRunMemberReaimScratch = new List<long>();
+            private readonly List<ulong> chainRunMemberReaimDigestScratch = new List<ulong>();
             // Per-member loop turn-back at the run's head, parallel to chainRunMemberSegsScratch:
             // the R4b map conic turn of a looped ground-ending predicted tail reads its offset.
             private readonly List<LoopTurnBack> chainRunMemberTurnBackScratch = new List<LoopTurnBack>();
@@ -4217,7 +4218,8 @@ namespace Parsek.Display
                         // (the excluded current arc changes), so an index-only key would serve a stale
                         // cached arc set. The selected indices fully determine the sampled geometry for a
                         // given re-aim window.
-                        string cacheKey = BuildForwardArcKey(arcIndices, chainRunMemberReaimScratch[mi]);
+                        string cacheKey = BuildForwardArcKey(
+                            arcIndices, chainRunMemberReaimScratch[mi], chainRunMemberReaimDigestScratch[mi]);
                         // H1: the boundary-overlap secondary forward pass writes/reads under a namespaced key
                         // so it never overwrites the primary's same-recording arcs within one frame. The
                         // PendingForwardArcDraw stores the dictKey so the draw pass reads the right arc set.
@@ -4316,6 +4318,7 @@ namespace Parsek.Display
                 // first (plan: gaps-between-same-body-segments must not split the forward chain).
                 chainRunMemberSegsScratch.Clear();
                 chainRunMemberReaimScratch.Clear();
+                chainRunMemberReaimDigestScratch.Clear();
                 chainRunMemberTurnBackScratch.Clear();
                 chainRunMemberEffectiveScratch.Clear();
                 chainRunConcatScratch.Clear();
@@ -4339,6 +4342,8 @@ namespace Parsek.Display
                         TrajectoryMath.CoalesceSameOrbitFragments(memberEffective);
                     chainRunMemberSegsScratch.Add(memberCoalesced);
                     chainRunMemberReaimScratch.Add(memberReaimWindow);
+                    chainRunMemberReaimDigestScratch.Add(GhostMapPresence.ResolveReaimWindowDigest(
+                        member.index, member.rec.RecordingId, member.rec.OrbitSegments, loopUnits, memberReaimWindow));
                     chainRunMemberTurnBackScratch.Add(
                         ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
                     chainRunMemberEffectiveScratch.Add(memberEffective);
