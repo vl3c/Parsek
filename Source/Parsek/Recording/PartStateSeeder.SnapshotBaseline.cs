@@ -58,6 +58,11 @@ namespace Parsek
         public bool? ladderExtended;
         /// <summary>Standalone ModuleAnimateGeneric animTime endpoint (mid-travel → null). Only read when the part has no dedicated animate handler.</summary>
         public bool? animateGenericDeployed;
+        /// <summary>
+        /// On a part with several recorded deploy modules, the saved state of each one that stands
+        /// at an end, by its index among the part's MODULE nodes; null on a part with one.
+        /// </summary>
+        public List<KeyValuePair<int, bool>> deployModuleStates;
         /// <summary>ModuleAnimationGroup.isDeployed.</summary>
         public bool? animationGroupDeployed;
         /// <summary>
@@ -99,6 +104,7 @@ namespace Parsek
             || ladderExtended.HasValue
             || cargoBayOpen.HasValue
             || animateGenericDeployed.HasValue
+            || (deployModuleStates != null && deployModuleStates.Count > 0)
             || animationGroupDeployed.HasValue
             || surfaceDeployed.HasValue
             || !string.IsNullOrEmpty(parachutePersistentState)
@@ -382,6 +388,8 @@ namespace Parsek
                 if (agExtended || agRetracted)
                     baseline.animateGenericDeployed = agExtended;
             }
+            if (!hasDedicatedAnimateHandler)
+                ReadSnapshotAnimateGenericModules(modules, baseline);
 
             // Mirror PartStateSeeder.SeedLights: a ColorChanger only stands in for a
             // cabin light on parts that carry no ModuleLight, so the two never
@@ -396,6 +404,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Every saved ModuleAnimateGeneric of a part that has several. A subclass is saved under
+        /// its own name and is known by the keys the base class persists.
+        /// </summary>
+        private static void ReadSnapshotAnimateGenericModules(ConfigNode[] modules, SnapshotPartBaseline baseline)
+        {
+            int count = 0;
+            for (int i = 0; i < modules.Length; i++)
+                if (IsSavedAnimateGeneric(modules[i])) count++;
+            if (count < 2) return;
+            baseline.deployModuleStates = new List<KeyValuePair<int, bool>>(count);
+            for (int i = 0; i < modules.Length; i++)
+            {
+                if (!IsSavedAnimateGeneric(modules[i])
+                    || !TryParseSnapshotFloat(modules[i].GetValue("animTime"), out float animTime)) continue;
+                FlightRecorder.ClassifyLadderState(animTime, out bool extended, out bool retracted);
+                if (extended || retracted)
+                    baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(i, extended));
+            }
+        }
+
+        private static bool IsSavedAnimateGeneric(ConfigNode module)
+            => module != null && (module.GetValue("name") == "ModuleAnimateGeneric"
+                || (module.HasValue("animTime") && module.HasValue("animSwitch")));
+
+        /// <summary>
         /// The covered mod modules of a snapshot PART node (<see cref="ModPartModuleTable"/>), read
         /// into the baseline of the family each one records as: a deploy module replaces the
         /// standalone ModuleAnimateGeneric read, a light module stands where the colour changer does.
@@ -405,18 +438,28 @@ namespace Parsek
         {
             if (!HasTableModule(modules)) return;
             List<string> names = SnapshotModuleNames(modules);
+            List<KeyValuePair<int, bool?>> deploys = null;
             for (int i = 0; i < modules.Length; i++)
             {
                 ModPartModuleRow[] rows = ModPartModuleTable.RowsOf(names[i]);
                 for (int r = 0; r < rows.Length; r++)
                     if (ModPartModuleTable.TryGetOwningRow(
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
-                        ReadSnapshotModPartModule(modules[i], row, baseline);
+                        ReadSnapshotModPartModule(modules[i], i, row, baseline, ref deploys);
             }
+            if (deploys == null) return;
+            // The table's modules pose the part, not its ModuleAnimateGeneric.
+            baseline.deployModuleStates = null;
+            if (deploys.Count < 2) return;
+            baseline.deployModuleStates = new List<KeyValuePair<int, bool>>();
+            for (int i = 0; i < deploys.Count; i++)
+                if (deploys[i].Value.HasValue)
+                    baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(deploys[i].Key, deploys[i].Value.Value));
         }
 
         private static void ReadSnapshotModPartModule(
-            ConfigNode module, ModPartModuleRow row, SnapshotPartBaseline baseline)
+            ConfigNode module, int moduleIndex, ModPartModuleRow row, SnapshotPartBaseline baseline,
+            ref List<KeyValuePair<int, bool?>> deploys)
         {
             ModPartStateRead read = row.ReadSaved(module);
             bool? state = read == ModPartStateRead.On ? true
@@ -425,12 +468,19 @@ namespace Parsek
                 baseline.colorChangerOn = state;
             if (row.family != ModPartStateFamily.Deploy) return;
 
-            baseline.animateGenericDeployed = state;
+            // The first one stands for the part; with a second, each is also kept by its index.
+            if (deploys == null)
+            {
+                baseline.animateGenericDeployed = state;
+                deploys = new List<KeyValuePair<int, bool?>>();
+            }
+            deploys.Add(new KeyValuePair<int, bool?>(moduleIndex, state));
             if (row.brokenField != null
                 && TryParseSnapshotBool(module.GetValue(row.brokenField), out bool broken) && broken)
                 baseline.deployableBroken = true;
             string spinField = row.savedSpinField ?? row.spinField;
-            if (spinField != null && TryParseSnapshotBool(module.GetValue(spinField), out bool spinning))
+            if (spinField != null && !baseline.modSpinning.HasValue
+                && TryParseSnapshotBool(module.GetValue(spinField), out bool spinning))
                 baseline.modSpinning = spinning;
             for (int c = 0; row.clips != null && c < row.clips.Length; c++)
             {

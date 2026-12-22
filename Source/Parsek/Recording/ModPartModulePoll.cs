@@ -129,6 +129,7 @@ namespace Parsek
         {
             List<string> names = ModuleNames(p);
             bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(p);
+            bool spinFound = false;
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
@@ -157,6 +158,9 @@ namespace Parsek
                     entry.part = p;
                     entry.module = module;
                     entry.moduleIndex = m;
+                    // The spin is one state per part, so one module reports it.
+                    if (spinFound) entry.spin = null;
+                    spinFound |= entry.spin != null;
                     BindClipAnimations(p, entry.clips);
                     if (result == null) result = new List<ModPartModuleEntry>();
                     result.Add(entry);
@@ -309,29 +313,48 @@ namespace Parsek
 
         /// <summary>The <see cref="OwnsDeploy(List{ModPartModuleEntry}, Part)"/> answer for a part
         /// read outside a poll (seeds, promotion): walks the part's modules.</summary>
-        internal static bool OwnsDeploy(Part p) => FindDeployEntry(p) != null;
+        internal static bool OwnsDeploy(Part p) => FindDeployEntries(p) != null;
 
-        /// <summary>The part's covered deploy module and whether its state is at an end now.</summary>
-        internal static bool TryGetDeployModule(Part p, out int moduleIndex, out bool definite)
+        /// <summary>The part's covered deploy modules, each with whether its state is at an end now;
+        /// null when it has none.</summary>
+        internal static List<KeyValuePair<int, bool>> ReadDeployModules(Part p)
         {
-            moduleIndex = -1;
-            definite = false;
-            ModPartModuleEntry entry = FindDeployEntry(p);
-            if (entry == null) return false;
-            moduleIndex = entry.moduleIndex;
-            ModPartStateRead read = entry.ReadState();
-            definite = read == ModPartStateRead.On || read == ModPartStateRead.Off;
-            return true;
+            List<ModPartModuleEntry> entries = FindDeployEntries(p);
+            if (entries == null) return null;
+            var result = new List<KeyValuePair<int, bool>>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+            {
+                ModPartStateRead read = entries[i].ReadState();
+                result.Add(new KeyValuePair<int, bool>(
+                    entries[i].moduleIndex, read == ModPartStateRead.On || read == ModPartStateRead.Off));
+            }
+            return result;
         }
 
-        internal static bool HasSpinModule(Part p) => FindDeployEntry(p)?.spin != null;
+        internal static bool HasSpinModule(Part p)
+        {
+            List<ModPartModuleEntry> entries = FindDeployEntries(p);
+            for (int i = 0; entries != null && i < entries.Count; i++)
+                if (entries[i].spin != null) return true;
+            return false;
+        }
 
-        internal static bool HasBreakModule(Part p) => FindDeployEntry(p)?.broken != null;
+        internal static bool HasBreakModule(Part p)
+        {
+            List<ModPartModuleEntry> entries = FindDeployEntries(p);
+            for (int i = 0; entries != null && i < entries.Count; i++)
+                if (entries[i].broken != null) return true;
+            return false;
+        }
 
-        /// <summary>The slot and limit of each held clip of the part whose level the module saves; null for none.</summary>
+        /// <summary>The slot and limit of each held clip of the part whose level the module saves; null
+        /// for none. A slot names a clip of one module, so the first module with clips answers.</summary>
         internal static List<KeyValuePair<int, float>> SavedClipLimits(Part p)
         {
-            List<ModPartClipEntry> clips = FindDeployEntry(p)?.clips;
+            List<ModPartModuleEntry> entries = FindDeployEntries(p);
+            List<ModPartClipEntry> clips = null;
+            for (int i = 0; entries != null && clips == null && i < entries.Count; i++)
+                clips = entries[i].clips;
             List<KeyValuePair<int, float>> result = null;
             for (int c = 0; clips != null && c < clips.Count; c++)
             {
@@ -342,14 +365,13 @@ namespace Parsek
             return result;
         }
 
-        private static ModPartModuleEntry FindDeployEntry(Part p)
+        private static List<ModPartModuleEntry> FindDeployEntries(Part p)
         {
             if (p == null || !HasTableModule(p)) return null;
             List<ModPartModuleEntry> entries = null;
             CollectPart(p, "Recorder", ref entries);
-            for (int i = 0; entries != null && i < entries.Count; i++)
-                if (entries[i].row.family == ModPartStateFamily.Deploy) return entries[i];
-            return null;
+            entries?.RemoveAll(e => e.row.family != ModPartStateFamily.Deploy);
+            return entries != null && entries.Count > 0 ? entries : null;
         }
 
         /// <summary>One poll of every cached module of the recorded vessel.</summary>

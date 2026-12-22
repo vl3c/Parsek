@@ -53,7 +53,7 @@ Not released yet.
 - **Parts you resize with TweakScale now keep their size on replays,** with either version of the
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
-  centrifuges turn, curved panels unfold, radiators glow. (MOD-PART-MODULE-REPLAY)
+  centrifuges turn, panels unfold, radiators glow, each door moves. (MOD-PART-MODULE-REPLAY)
 - **DMagic Orbital Science parts unfold, turn and glow on replays,** and drills, lasers and sample
   bays play. The first Universal Storage versions stay folded for now. (DMAGIC-SCIENCE-REPLAY)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek

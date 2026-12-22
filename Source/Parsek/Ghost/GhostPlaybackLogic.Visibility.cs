@@ -432,7 +432,9 @@ namespace Parsek
                 {
                     ApplyDeployableBrokenState(state, kvp.Key, broken: false);
                     var stowedEvt = new PartEvent { partPersistentId = kvp.Key };
+                    if (kvp.Value != null) stowedEvt.moduleIndex = kvp.Value.moduleIndex;
                     ApplyDeployableState(state, stowedEvt, deployed: false);
+                    StowSiblingDeployClips(state, kvp.Value);
                 }
             }
 

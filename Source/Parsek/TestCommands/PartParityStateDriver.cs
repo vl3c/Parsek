@@ -1129,7 +1129,7 @@ namespace Parsek.TestCommands
             else
             {
                 wc.Ghost = evGhost;
-                double clip = ClampedClip(evGhost.State, subjectPid);
+                double clip = ClampedClip(evGhost.State, subjectPid, run.Option?.ModuleIndex ?? 0);
                 List<double> primes = run.FourRows
                     ? PartParityStateWave.EventRoutePrimeUTs(run.SeedUT, eventUTs, clip, run.SunTracker)
                     : new List<double> { run.SeedUT };
@@ -1269,10 +1269,11 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>The ghost's deployable clip for the subject part, clamped the way playback
-        /// clamps it (the 3 s default when the ghost has no deployable info).</summary>
-        internal static double ClampedClip(GhostPlaybackState state, uint pid)
+        /// clamps it (the 3 s default when the ghost has no deployable info). A part with several
+        /// deploy modules answers for the option's own module.</summary>
+        internal static double ClampedClip(GhostPlaybackState state, uint pid, int moduleIndex)
         {
-            if (state?.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
+            if (GhostPlaybackLogic.FindDeployableClip(state, pid, moduleIndex) is DeployableGhostInfo d)
                 return GhostPlaybackLogic.ClampDeployableClipSeconds(d.clipLengthSeconds);
             // A chute grows each stage from its event over stock's clip time, so the event route
             // is primed after the longer stage has opened (a RealChute part: its slowest canopy).
@@ -1350,7 +1351,7 @@ namespace Parsek.TestCommands
                     }
                     break;
                 default:
-                    if (state.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo d) && d != null)
+                    if (GhostPlaybackLogic.FindDeployableClip(state, pid, opt.ModuleIndex) is DeployableGhostInfo d)
                     {
                         g.HasInfo = true;
                         g.PoseSampled = GhostPlaybackLogic.HasDeployablePose(d);

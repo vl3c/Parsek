@@ -292,5 +292,84 @@ namespace Parsek.InGameTests
                 "ModPartModules legs '{0}': retracted={1:F3} extended={2:F3}", prefab.partInfo.name, up, down));
             InGameAssert.IsTrue(down > up + 0.05f, prefab.partInfo.name + " must be larger with a leg out");
         }
+
+        /// <summary>The two first moving clips of the first loaded part with several deploy modules.</summary>
+        private static Part FindTwoClipPrefab(double t0, out int first, out int second)
+        {
+            foreach (AvailablePart ap in PartLoader.LoadedPartsList)
+            {
+                Part prefab = ap?.partPrefab;
+                if (prefab?.partInfo == null || GhostVisualBuilder.CollectSeveralDeployModules(prefab) == null) continue;
+                var moving = new List<int>();
+                WithGhost(Fixture(prefab, t0), state =>
+                {
+                    DeployableGhostInfo info = null;
+                    state.deployableInfos?.TryGetValue(PartPid, out info);
+                    for (int i = 0; info?.clips != null && i < info.clips.Count; i++)
+                        if (OwnPoses(info.clips[i]).Count > 0) moving.Add(info.clips[i].moduleIndex);
+                });
+                if (moving.Count < 2) continue;
+                first = moving[0];
+                second = moving[1];
+                return prefab;
+            }
+            first = second = -1;
+            InGameAssert.Skip("no loaded part has two deploy modules that move separate transforms");
+            return null;
+        }
+
+        /// <summary>The poses of the transforms only this clip moves.</summary>
+        private static List<(Vector3 pos, Quaternion rot, Vector3 scale)> OwnPoses(DeployableGhostInfo clip)
+        {
+            var poses = new List<(Vector3, Quaternion, Vector3)>();
+            for (int i = 0; i < clip.transforms.Count; i++)
+                if (clip.sharedTransforms == null || !clip.sharedTransforms[i])
+                    poses.Add((clip.transforms[i].t.localPosition, clip.transforms[i].t.localRotation,
+                        clip.transforms[i].t.localScale));
+            return poses;
+        }
+
+        private static bool Moved(List<(Vector3 pos, Quaternion rot, Vector3 scale)> a, DeployableGhostInfo clip)
+        {
+            List<(Vector3 pos, Quaternion rot, Vector3 scale)> b = OwnPoses(clip);
+            for (int i = 0; i < a.Count; i++)
+                if ((a[i].pos - b[i].pos).sqrMagnitude > 1e-8f || Quaternion.Angle(a[i].rot, b[i].rot) > 0.05f
+                    || (a[i].scale - b[i].scale).sqrMagnitude > 1e-8f) return true;
+            return false;
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "On a part with two animation modules each module's event moves its own clip and leaves the other")]
+        public void EachModuleMovesItsOwnClip()
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            Part prefab = FindTwoClipPrefab(t0, out int first, out int second);
+            string name = prefab.partInfo.name;
+            Recording rec = Fixture(prefab, t0);
+            AddEvent(rec, t0 + 200.0, PartEventType.DeployableExtended, midx: second);
+            AddEvent(rec, t0 + 300.0, PartEventType.DeployableExtended, midx: first);
+            AddEvent(rec, t0 + 400.0, PartEventType.DeployableRetracted, midx: second);
+            WithGhost(rec, state =>
+            {
+                DeployableGhostInfo a = GhostPlaybackLogic.FindDeployableClip(state, PartPid, first);
+                DeployableGhostInfo b = GhostPlaybackLogic.FindDeployableClip(state, PartPid, second);
+                ParsekLog.Info("TestRunner",
+                    $"ModPartModules two clips '{name}': midx={first} and midx={second}");
+                List<(Vector3, Quaternion, Vector3)> stowedA = OwnPoses(a), stowedB = OwnPoses(b);
+                InGameAssert.IsTrue(a.deployFraction < 0.01f && b.deployFraction < 0.01f, name + ": both start stowed");
+
+                Play(rec, state, t0 + 220.0);
+                InGameAssert.IsTrue(b.deployFraction > 0.99f && Moved(stowedB, b), name + ": the second module's clip moves on its event");
+                InGameAssert.IsTrue(a.deployFraction < 0.01f && !Moved(stowedA, a), name + ": the first module's clip stays");
+
+                Play(rec, state, t0 + 320.0);
+                InGameAssert.IsTrue(a.deployFraction > 0.99f && Moved(stowedA, a), name + ": the first module's clip moves on its event");
+                InGameAssert.IsTrue(b.deployFraction > 0.99f, name + ": the second module's clip stays deployed");
+
+                Play(rec, state, t0 + 420.0);
+                InGameAssert.IsTrue(b.deployFraction < 0.01f && !Moved(stowedB, b), name + ": the second module's clip goes back");
+                InGameAssert.IsTrue(a.deployFraction > 0.99f, name + ": the first module's clip stays deployed");
+            });
+        }
     }
 }

@@ -61,6 +61,14 @@ namespace Parsek
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row)
                 || ModPartModulePoll.IsOneWay(row, module))
                 return null;
+            List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+            if (several != null)
+            {
+                DeployableGhostInfo grouped = BuildDeployClips(prefab, several, modelNode, persistentId, partName);
+                if (grouped == null)
+                    LogModPartMiss(partName, persistentId, row.moduleName, "none of its deploy clips moves anything");
+                return grouped;
+            }
             string clip = ResolveModPartClipName(row, module);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
                 SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
@@ -239,8 +247,7 @@ namespace Parsek
             ref SynthesizedMotionGhostInfos synth)
         {
             var spins = new List<ModSpinGhostInfo>();
-            if (TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out _, out ModPartModuleRow row)
-                && row.spinField != null)
+            if (TryFindSpinRow(prefab, out ModPartModuleRow row))
             {
                 ModSpinGhostInfo spin = BuildCentrifugeSpin(
                     prefab, persistentId, partName, modelRoot, modelNode, cloneMap, deployable, row);
@@ -264,6 +271,20 @@ namespace Parsek
             if (spins.Count == 0) return;
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modSpins = spins;
+        }
+
+        /// <summary>The first deploy row of the prefab that names a spin flag: the one the recorder reads.</summary>
+        private static bool TryFindSpinRow(Part prefab, out ModPartModuleRow row)
+        {
+            row = null;
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(prefab);
+            for (int m = 0; m < names.Count; m++)
+                if (ModPartModuleTable.TryGetOwningRow(names, m, ModPartStateFamily.Deploy, stockDeploy, out row)
+                    && row.spinField != null
+                    && !ModPartModulePoll.WaitsForSecondClip(row, prefab.Modules[m])) return true;
+            row = null;
+            return false;
         }
 
         private static ModSpinGhostInfo BuildCentrifugeSpin(
@@ -293,12 +314,17 @@ namespace Parsek
                     degreesPerSecond = bodies[b].degreesPerSecond, acceleration = bodies[b].acceleration,
                     unwindRate = bodies[b].unwindRate, limitDegrees = bodies[b].limitDegrees,
                 };
-                // A transform the deploy clip also turns spins from its deployed pose.
-                for (int i = 0; deployable != null && deployable.transforms != null && i < deployable.transforms.Count; i++)
+                // A transform a deploy clip also turns spins from its deployed pose.
+                int clips = deployable?.clips != null ? deployable.clips.Count : 1;
+                for (int c = 0; c < clips; c++)
                 {
-                    if (deployable.transforms[i].t != t) continue;
-                    body.restRotation = deployable.transforms[i].deployedRot;
-                    body.posedByClip = true;
+                    DeployableGhostInfo clip = deployable?.clips != null ? deployable.clips[c] : deployable;
+                    for (int i = 0; clip != null && clip.transforms != null && i < clip.transforms.Count; i++)
+                    {
+                        if (clip.transforms[i].t != t) continue;
+                        body.restRotation = clip.transforms[i].deployedRot;
+                        body.posedByClip = true;
+                    }
                 }
                 info.bodies.Add(body);
             }

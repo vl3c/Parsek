@@ -5204,7 +5204,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # FLIGHT and again in TRACKSTATION; 2 / 0 predicted in both on modded-planets, every cell
     # skips without Outer Planets Mod). Not an H-series id. LEFT on 2026-12-22 (`_0139`), pinned whole.
     # PP-23-part-parity-sspx-states ENTERED on 2026-12-22 (todo MOD-PART-MODULE-REPLAY: the
-    # ModPartModules category, `total=7` literal with the split regexed; every cell skips
+    # ModPartModules category, `total=8` literal with the split regexed; every cell skips
     # without its mod). Not an H-series id. It leaves on its first green flight.
     # PP-27-part-parity-dmagic-states ENTERED on 2026-12-22 (todo DMAGIC-SCIENCE-REPLAY: the
     # DMagicPartModules category, `total=5` literal with the split regexed; every cell skips

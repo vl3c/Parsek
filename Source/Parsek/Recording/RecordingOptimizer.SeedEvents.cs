@@ -442,7 +442,7 @@ namespace Parsek
             int visualStateSeeds = 0;
             int visualStateOffSeeds = 0;
             visualStateSeeds += AppendReversibleStateSeeds(
-                deployableStates, seeds, splitUT, ref visualStateOffSeeds);
+                deployableStates, seeds, splitUT, ref visualStateOffSeeds, eventOrderPerPart: true);
             visualStateSeeds += AppendReversibleStateSeeds(
                 lightPowerStates, seeds, splitUT, ref visualStateOffSeeds);
             visualStateSeeds += AppendReversibleStateSeeds(
@@ -679,17 +679,10 @@ namespace Parsek
                 case PartEventType.DeployableRetracted:
                 // S6: BROKEN joins the deployable family rather than getting its own, so the
                 // reducer collapses a per-part run of extend/retract/break to its LAST state
-                // and the boundary dedupe treats all three as one opinion about one pivot.
-                //
-                // INHERITED LIMITATION, worth naming because BROKEN makes it more visible: this
-                // family is PID-COLLAPSED (TransientVisualStateKey), and ladders, animation groups
-                // and aero/control surfaces all speak DeployableExtended/Retracted under the same
-                // pid. On a part combining a breakable ModuleDeployablePart with one of those - mod
-                // parts only; no stock part does it - a head-span DeployableBroken can be overwritten
-                // by a later same-pid DeployableExtended from the OTHER module, and the tail seeds an
-                // intact panel. Pre-existing for extend/retract (a folded ladder could already lose
-                // to an extended panel); fixing it means module-scoping the whole family's key, which
-                // is a change to five event types' storage, not to this member.
+                // and the boundary dedupe treats all three as one opinion about one pivot. The key
+                // is per MODULE (TransientVisualStateKey): a part with two animation modules keeps
+                // both states, and a ghost with one pose takes the last seed, so the seeds of a
+                // part stand in the order their events did (AppendReversibleStateSeeds).
                 case PartEventType.DeployableBroken:
                     return 3;
                 case PartEventType.GearDeployed:
@@ -764,14 +757,16 @@ namespace Parsek
         {
             // Robotics are module-scoped like engines/RCS (one part can carry several
             // servos, each with its own robotic ordinal), not pid-collapsed like the
-            // deployable / light families. Parachutes are canopy-scoped: a RealChute part
-            // carries several canopies, each event naming its canopy in moduleIndex (a stock
-            // chute's is always 0, so its key orders exactly as the bare pid did).
+            // light family. Deployables are too: each module of a part moves its own clip.
+            // Parachutes are canopy-scoped: a RealChute part carries several canopies, each event
+            // naming its canopy in moduleIndex (a stock chute's is always 0, so its key orders
+            // exactly as the bare pid did).
             if (IsEngineVisualStateEvent(evt.eventType)
                 || IsRcsVisualStateEvent(evt.eventType)
                 || IsRoboticVisualStateEvent(evt.eventType)
                 // One part can hold several clips, each event naming its slot in moduleIndex.
                 || evt.eventType == PartEventType.ModuleClipPlayed
+                || TransientVisualStateFamily(evt.eventType) == 3
                 || GhostPlaybackLogic.IsParachutePartEvent(evt.eventType))
                 return FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
 
@@ -894,13 +889,22 @@ namespace Parsek
             Dictionary<ulong, TransientPartState> states,
             List<PartEvent> seeds,
             double splitUT,
-            ref int inactiveAdded)
+            ref int inactiveAdded,
+            bool eventOrderPerPart = false)
         {
             if (states == null || states.Count == 0) return 0;
 
             int added = 0;
             var keys = new List<ulong>(states.Keys);
             keys.Sort();
+            if (eventOrderPerPart)
+                keys.Sort((a, b) =>
+                {
+                    TransientPartState x = states[a], y = states[b];
+                    int order = x.PartPersistentId.CompareTo(y.PartPersistentId);
+                    if (order == 0) order = x.LastEventUT.CompareTo(y.LastEventUT);
+                    return order != 0 ? order : a.CompareTo(b);
+                });
             for (int i = 0; i < keys.Count; i++)
             {
                 var state = states[keys[i]];
@@ -980,6 +984,7 @@ namespace Parsek
                 Value = value,
                 Active = active,
                 StateKnown = stateKnown,
+                LastEventUT = evt.ut,
                 SeedEventType = seedEventType.HasValue ? seedEventType.Value : evt.eventType
             };
         }
@@ -1007,6 +1012,7 @@ namespace Parsek
             /// </summary>
             public bool StateKnown;
             public PartEventType SeedEventType;
+            public double LastEventUT;
         }
     }
 }

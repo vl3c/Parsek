@@ -15,6 +15,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -113,6 +114,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -166,6 +168,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -264,6 +267,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -317,6 +321,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -415,6 +420,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -468,6 +474,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -566,6 +573,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -619,6 +627,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -717,6 +726,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -770,6 +780,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -868,6 +879,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -921,6 +933,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1019,6 +1032,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -1073,6 +1087,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1171,6 +1186,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -1226,6 +1242,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1326,6 +1343,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -1382,6 +1400,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1482,6 +1501,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -1538,6 +1558,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1638,6 +1659,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -1694,6 +1716,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1794,6 +1817,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -1848,6 +1872,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -1946,6 +1971,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -2002,6 +2028,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -2102,6 +2129,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -2156,6 +2184,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -2254,6 +2283,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -2310,6 +2340,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -2410,6 +2441,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -2466,6 +2498,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -2566,6 +2599,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -2621,6 +2655,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -2721,6 +2756,7 @@
     sectionFrameWarpFlags=count=1
       - False
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN
@@ -2774,6 +2810,7 @@
     blinkingLights=count=0
     brokenDeployables=count=0
     cachedEngines=count=0
+    cachedModPartModules=null
     cachedRcsModules=count=0
     cachedRoboticModules=count=0
     currentAnchorCandidate=
@@ -2872,6 +2909,7 @@
     roboticMotionWindows=count=0
     sectionFrameWarpFlags=count=0
     sectionProximitySilences=count=0
+    spinningParts=count=0
     surfaceMobileClearanceSumThisSection=0
     surfaceMobileMaxClearanceThisSection=NaN
     surfaceMobileMinClearanceThisSection=NaN

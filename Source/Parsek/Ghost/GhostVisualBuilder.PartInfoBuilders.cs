@@ -606,6 +606,14 @@ namespace Parsek
             if (deployableInfo == null && HasModPartVisualModule(prefab))
                 deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
 
+            // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
+            if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
+            {
+                List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+                if (several != null)
+                    deployableInfo = BuildDeployClips(prefab, several, modelNodeTransform, persistentId, partName);
+            }
+
             // Detect standalone ModuleAnimateGeneric deploy animations (e.g. science/inflatable parts).
             // Fixed stock animTime endpoints, never endpoint scoring: an inflatable's model rest
             // pose is the inflated one.

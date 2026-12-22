@@ -1678,13 +1678,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// Deployables are PID-COLLAPSED (one DeployableGhostInfo per part), so the second
-        /// module's retract overwrites the first module's extend in the reducer and the tail
-        /// gets ONE retract seed carrying the later event's module index. Same post-M1
-        /// reason as the cell above: pre-fix this asserted an empty tail.
+        /// Deployables are kept per module (each has its own clip on the ghost), so the tail gets
+        /// one seed for each. They stand in the order their events did, not in module order: a
+        /// ghost with one pose shows the last one.
         /// </summary>
         [Fact]
-        public void SplitAtSection_DeployableRetractedOnSamePartDifferentModule_SeedsOneRetract()
+        public void SplitAtSection_DeployablesOfTwoModules_SeedBoth_InEventOrder()
         {
             var rec = MakeRecordingWithSections(17000, 17030, 17060,
                 SegmentEnvironment.Atmospheric, SegmentEnvironment.ExoBallistic);
@@ -1694,7 +1693,7 @@ namespace Parsek.Tests
                 partPersistentId = 300u,
                 eventType = PartEventType.DeployableExtended,
                 partName = "multiDeployable",
-                moduleIndex = 0
+                moduleIndex = 1
             });
             rec.PartEvents.Add(new PartEvent
             {
@@ -1702,14 +1701,13 @@ namespace Parsek.Tests
                 partPersistentId = 300u,
                 eventType = PartEventType.DeployableRetracted,
                 partName = "multiDeployable",
-                moduleIndex = 1
+                moduleIndex = 0
             });
 
             var second = RecordingOptimizer.SplitAtSection(rec, 1);
 
-            var seed = Assert.Single(second.PartEvents);
-            Assert.Equal(PartEventType.DeployableRetracted, seed.eventType);
-            Assert.Equal(1, seed.moduleIndex);
+            Assert.Equal(new[] { (PartEventType.DeployableExtended, 1), (PartEventType.DeployableRetracted, 0) },
+                second.PartEvents.ConvertAll(e => (e.eventType, e.moduleIndex)));
         }
 
         [Fact]

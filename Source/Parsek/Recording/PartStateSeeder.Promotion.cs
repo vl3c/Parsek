@@ -192,7 +192,15 @@ namespace Parsek
 
             SetModuleOn(shown.deployedLadders, pid, fact.ladderIndex, spawn.ladderExtended);
             SetModuleOn(shown.deployedAnimationGroups, pid, fact.animationGroupIndex, spawn.animationGroupDeployed);
-            SetModuleOn(shown.deployedAnimateGenericModules, pid, fact.animateGenericIndex, spawn.animateGenericDeployed);
+            if (fact.animateGenericIndexes == null || spawn.deployModuleStates == null)
+                SetModuleOn(shown.deployedAnimateGenericModules, pid, fact.animateGenericIndex, spawn.animateGenericDeployed);
+            else
+            {
+                for (int i = 0; i < spawn.deployModuleStates.Count; i++)
+                    if (fact.animateGenericIndexes.Contains(spawn.deployModuleStates[i].Key))
+                        SetModuleOn(shown.deployedAnimateGenericModules, pid,
+                            spawn.deployModuleStates[i].Key, spawn.deployModuleStates[i].Value);
+            }
             if (fact.aeroSurfaceIndex >= 0)
                 SetModuleOn(shown.deployedAeroSurfaceModules, pid, fact.aeroSurfaceIndex, spawn.surfaceDeployed);
             else
@@ -619,12 +627,20 @@ namespace Parsek
             bool dedicated = FlightRecorder.HasDedicatedAnimateHandler(p);
             var seen = new HashSet<PromotionModuleFamily>();
             // A covered mod deploy module poses the part in place of its ModuleAnimateGeneric and
-            // is tracked in the same set, so it is the part's one AnimateGeneric family module.
-            if (!dedicated && ModPartModulePoll.TryGetDeployModule(p, out int modDeployIndex, out bool modDefinite))
+            // is tracked in the same set, so it is a module of the AnimateGeneric family.
+            var definite = new List<int>();
+            int generics = 0;
+            List<KeyValuePair<int, bool>> modDeploys = dedicated ? null : ModPartModulePoll.ReadDeployModules(p);
+            if (modDeploys != null)
             {
-                fact.moduleFamilies[modDeployIndex] = PromotionModuleFamily.AnimateGeneric;
+                generics = modDeploys.Count;
+                for (int i = 0; i < modDeploys.Count; i++)
+                {
+                    fact.moduleFamilies[modDeploys[i].Key] = PromotionModuleFamily.AnimateGeneric;
+                    if (modDeploys[i].Value) definite.Add(modDeploys[i].Key);
+                }
                 seen.Add(PromotionModuleFamily.AnimateGeneric);
-                if (modDefinite) fact.animateGenericIndex = modDeployIndex;
+                if (modDeploys[0].Value) fact.animateGenericIndex = modDeploys[0].Key;
                 dedicated = true;
             }
             for (int m = 0; m < p.Modules.Count; m++)
@@ -634,6 +650,12 @@ namespace Parsek
                     continue;
 
                 fact.moduleFamilies[m] = family;
+                if (family == PromotionModuleFamily.AnimateGeneric)
+                {
+                    generics++;
+                    if (FlightRecorder.TryClassifyAnimateGenericState(module as ModuleAnimateGeneric, out _, out _))
+                        definite.Add(m);
+                }
                 // The snapshot reader takes the part's first module of the family.
                 if (!seen.Add(family) || !IsLiveStateDefinite(module, family)) continue;
                 switch (family)
@@ -645,6 +667,7 @@ namespace Parsek
                     case PromotionModuleFamily.ControlSurface: fact.controlSurfaceIndex = m; break;
                 }
             }
+            if (generics > 1) fact.animateGenericIndexes = definite;
             // The reader's one surface opinion is the aero surface's when the part has one.
             if (seen.Contains(PromotionModuleFamily.AeroSurface)) fact.controlSurfaceIndex = -1;
         }

@@ -44,6 +44,7 @@ namespace Parsek
             {
                 RestartNozzleGlows(state);
                 RestartModPartMotion(state);
+                RestoreDeployClipHolds(state);
             }
             // Same: the servos re-arm their interpolation segments from the replayed events.
             if (evtIdx == 0)

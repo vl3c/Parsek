@@ -77,6 +77,9 @@ namespace Parsek
         internal int ladderIndex = -1;
         internal int animationGroupIndex = -1;
         internal int animateGenericIndex = -1;
+        /// <summary>On a part with several AnimateGeneric family modules, every one whose live state
+        /// is definite; null on a part with one.</summary>
+        internal List<int> animateGenericIndexes;
         internal int aeroSurfaceIndex = -1;
         internal int controlSurfaceIndex = -1;
 
