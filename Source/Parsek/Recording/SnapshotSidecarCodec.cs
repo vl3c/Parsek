@@ -180,8 +180,10 @@ namespace Parsek
                         return false;
                     }
 
-                    byte[] decompressed = Decompress(compressedPayload, probe.UncompressedLength);
-                    if (decompressed.Length != probe.UncompressedLength)
+                    if (!TryInflate(
+                            new MemoryStream(compressedPayload, false),
+                            probe.UncompressedLength,
+                            out byte[] decompressed))
                     {
                         probe.FailureReason = "uncompressed length mismatch";
                         return false;
@@ -429,14 +431,32 @@ namespace Parsek
             }
         }
 
-        private static byte[] Decompress(byte[] payload, int expectedLength)
+        /// <summary>
+        /// Inflates <paramref name="compressed"/> into exactly <paramref name="declaredLength"/>
+        /// bytes; false when the stream holds fewer or more. A shared file comes from another
+        /// player, so the header's length (capped by <see cref="MaxPayloadBytesLimit"/>) bounds
+        /// what is held: one byte past it proves the header wrong and nothing further is inflated.
+        /// </summary>
+        internal static bool TryInflate(Stream compressed, int declaredLength, out byte[] inflated)
         {
-            using (var input = new MemoryStream(payload))
-            using (var deflater = new DeflateStream(input, CompressionMode.Decompress))
-            using (var output = expectedLength > 0 ? new MemoryStream(expectedLength) : new MemoryStream())
+            inflated = null;
+            using (var inflater = new DeflateStream(compressed, CompressionMode.Decompress))
             {
-                deflater.CopyTo(output);
-                return output.ToArray();
+                var buffer = new byte[declaredLength];
+                int filled = 0;
+                while (filled < declaredLength)
+                {
+                    int read = inflater.Read(buffer, filled, declaredLength - filled);
+                    if (read <= 0)
+                        return false;
+                    filled += read;
+                }
+
+                if (inflater.ReadByte() >= 0)
+                    return false;
+
+                inflated = buffer;
+                return true;
             }
         }
     }

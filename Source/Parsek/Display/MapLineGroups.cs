@@ -92,6 +92,10 @@ namespace Parsek
         /// <summary>The line's atmosphere passes whose entry lies in the group (the last group
         /// also takes one at its end), in UT order: what the air-pass stop reads (Q2).</summary>
         public IReadOnlyList<RecordingAirPass> AirPasses = Array.Empty<RecordingAirPass>();
+        /// <summary>The line's stored conics that overlap the group and stay above the surface,
+        /// in UT order, whichever recording holds each: what
+        /// <see cref="MapLineGroups.IsCoastOnOneOrbit"/> reads.</summary>
+        public IReadOnlyList<OrbitSegment> Conics = Array.Empty<OrbitSegment>();
         /// <summary>A stay with no stay elements (Q1): one lap of the orbit it holds, in
         /// seconds (<see cref="MapLineGroups.StayLapSeconds"/>); NaN when no period can be read
         /// or the group is not such a stay.</summary>
@@ -285,6 +289,7 @@ namespace Parsek
                     g.StartOrbit = MissionPhaseAnalyzer.FromSegment(g.OpeningConic,
                         bodyFacts(g.OpeningConic.bodyName), ProfileEvidenceTier.Stored);
                 g.AirPasses = AirPassesStartingIn(sections, g.StartUT, g.EndUT, g.IsLast);
+                g.Conics = ConicsOverlapping(sections, g.StartUT, g.EndUT, bodyFacts);
                 if (g.Rule == MapGroupRule.Orbit && !g.HasStayElements)
                     g.LapSeconds = StayLapSeconds(g, sections, bodyFacts);
                 // A plain section edge is named by the section that opens after it.
@@ -552,6 +557,61 @@ namespace Parsek
             };
             if (first && d.StartsAtSection) g.StartOrbit = d.FirstSectionOrbit;
             return g;
+        }
+
+        // The sections' conics that overlap [start, end), a below-surface one left out (the map
+        // traces it as part of a leg, it is no orbit line).
+        private static IReadOnlyList<OrbitSegment> ConicsOverlapping(IReadOnlyList<RecordingSection> sections,
+            double start, double end, Func<string, RecordingOptimizer.BodyFacts> bodyFacts)
+        {
+            List<OrbitSegment> list = null;
+            foreach (RecordingSection s in sections)
+            {
+                if (s.Conics == null) continue;
+                foreach (OrbitSegment c in s.Conics)
+                {
+                    if (!(c.endUT > start + EdgeToleranceSeconds && c.startUT < end - EdgeToleranceSeconds)) continue;
+                    if (!(c.endUT > c.startUT)) continue;
+                    RecordingOptimizer.BodyFacts f = bodyFacts(c.bodyName);
+                    if (f.Known && c.semiMajorAxis * (1.0 - c.eccentricity) < f.Radius) continue;
+                    (list ?? (list = new List<OrbitSegment>())).Add(c);
+                }
+            }
+            return list ?? (IReadOnlyList<OrbitSegment>)Array.Empty<OrbitSegment>();
+        }
+
+        /// <summary>The slack (s) of the one-orbit test's before / after reads, the conic
+        /// anchor's bracket tolerance.</summary>
+        internal const double OneOrbitToleranceSeconds = 1.0;
+
+        /// <summary>
+        /// PURE (3.8): is the traced stretch <c>[startUT, endUT]</c> on <paramref name="body"/> a
+        /// coast on one orbit, the group's nearest conic before it and its nearest one after it
+        /// being the same orbit (<see cref="TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay"/>),
+        /// whichever recordings hold them? Such a stretch (an EVA or any short physics spell in a
+        /// coast, flown with no thrust) is the same path in space as the coast around it. A burn
+        /// (another orbit after it), a launch or a landing (no orbit on one side) answers false.
+        /// </summary>
+        internal static bool IsCoastOnOneOrbit(MapLineGroup group, string body, double startUT, double endUT)
+        {
+            if (group == null || string.IsNullOrEmpty(body)) return false;
+            int before = -1, after = -1;
+            for (int i = 0; i < group.Conics.Count; i++)
+            {
+                OrbitSegment c = group.Conics[i];
+                if (!string.Equals(c.bodyName, body, StringComparison.Ordinal)) continue;
+                if (c.endUT <= startUT + OneOrbitToleranceSeconds)
+                {
+                    if (before < 0 || c.endUT > group.Conics[before].endUT) before = i;
+                }
+                else if (c.startUT >= endUT - OneOrbitToleranceSeconds
+                    && (after < 0 || c.startUT < group.Conics[after].startUT))
+                {
+                    after = i;
+                }
+            }
+            return before >= 0 && after >= 0
+                && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(group.Conics[before], group.Conics[after]);
         }
 
         // By UT, then by edge kind (maneuver, SOI, implicit), then by insertion order: an

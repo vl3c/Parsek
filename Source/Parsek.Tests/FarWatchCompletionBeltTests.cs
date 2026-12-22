@@ -197,8 +197,8 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return System.IO.File.ReadAllText(System.IO.Path.Combine(root,
-                "Source", "Parsek", "Patches", "FarWatchCareerFencePatches.cs"));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(root,
+                "Source", "Parsek", "Patches", "FarWatchCareerFencePatches.cs")));
         }
 
         [Fact]

@@ -69,7 +69,7 @@ namespace Parsek.Tests
         /// <summary>The race log tags (plan OV-57): one plain tag per subsystem, never a nested
         /// form. A task that first logs under a new tag adds it here. In-game test files
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
-        internal static readonly string[] RaceLogTags = { "Race", "RivalLane" };
+        internal static readonly string[] RaceLogTags = { "Race", "RaceLooks", "RivalLane" };
 
         internal const string RaceNoWriterAllowlist = "race-no-writer-allowlist.txt";
 
@@ -1799,9 +1799,13 @@ namespace Parsek.Tests
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "HasRaceMark",
                 "the log line of each scene request: a race save is named as one while Parsek is inert too"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
-                "the same log line, which prints both answers"),
+                "the same log line, which prints both answers; and the race session, which lives while the race is active"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
                 "compares the loaded mark with the one decided at the scene request; identity, not activity"),
+            new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "HasRaceMark",
+                "RaceCommand action=status prints both answers for a lane to read"),
+            new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "IsRaceActive",
+                "the same payload"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "HasRaceMark",
                 "the freeze's inert reason is a race save whose race is not active, so it needs both answers"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "IsRaceActive",

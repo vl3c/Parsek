@@ -1417,9 +1417,9 @@ class ParentRelayLoadTimeTests(unittest.TestCase):
 
     def test_the_relay_requires_committed_gravity_constants_for_the_home_body(self):
         # The raise must land at SPEC LOAD, not mid-flight on the one frame that
-        # matters. Duna is a stock body with no row in the table.
+        # matters. Dres is a stock body with no row in the table.
         with self.assertRaises(ValueError) as ctx:
-            mlib.b5_params_from_dict(relay_params(homeBodyName="Duna"))
+            mlib.b5_params_from_dict(relay_params(homeBodyName="Dres"))
         self.assertIn("STOCK_BODY_GRAVITY", str(ctx.exception))
 
     def test_the_relay_requires_a_positive_soi_speed(self):
@@ -1491,7 +1491,7 @@ class ParentRelayLoadTimeTests(unittest.TestCase):
         # capture TARGETS. Each row's citation is in mlib's comment, and
         # test_moon_pair_transfers.GravityRowTests pins the values against the
         # committed moon tables.
-        self.assertEqual(["Bop", "Jool", "Kerbin", "Laythe", "Minmus", "Mun", "Tylo",
+        self.assertEqual(["Bop", "Duna", "Jool", "Kerbin", "Laythe", "Minmus", "Mun", "Tylo",
                           "Vall"],
                          sorted(mlib.STOCK_BODY_GRAVITY))
         mu_j, r_j, soi_j = mlib.STOCK_BODY_GRAVITY["Jool"]

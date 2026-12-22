@@ -94,7 +94,9 @@ PARAMS = dict(PLAIN_PARAMS, **CAREER_PARAMS)
 # start_streak, start_gate_frames, start_entry_body / _situation / _periapsis / _apoapsis,
 # LAY-1's orbit-start opt-in): with those fields' default reprs removed the trace hashes
 # to the previous pin 5ddd95e5...8c75.
-MOR_TRACE_DIGEST = "dc848442973db513946c128a973c458b567410282063fd49433fa77fb81fe34b"
+# Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
+# default repr removed the trace hashes to the previous pin dc848442...e34b.
+MOR_TRACE_DIGEST = "8227a4eb1fc1066db544e75292fc3c064b180d7752ab5a912f619d5c3a7a0d4a"
 
 _PARK_EXIT_UT = 48_200.0
 _PARK = dict(body="Mun", situation="ORBITING", periapsis=989_990.0, apoapsis=1_010_010.0,

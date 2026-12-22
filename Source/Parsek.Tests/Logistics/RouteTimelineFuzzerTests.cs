@@ -397,7 +397,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0, Live().SkippedCycles);
             Assert.Equal(1000.0, tank, 6);
             Assert.Equal(9, Live().LastObservedLoopCycleIndex);
-            Assert.DoesNotContain(logLines, l => l.Contains("warp jump="));
+            // The catch-up summary is Info only for a tick that flew several windows.
+            Assert.DoesNotContain(logLines, l => l.Contains("[INFO][Route]") && l.Contains("Route catch-up: flew"));
         }
 
         // catches: a warp collapsing several owed runs into one (the retired design 10.7
@@ -419,8 +420,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(10, Live().SkippedCycles);
             Assert.Equal(19, Live().LastObservedLoopCycleIndex);
             Assert.Equal(1000.0, tank, 6);
-            Assert.DoesNotContain(logLines, l => l.Contains("warp jump="));
-            Assert.Contains(logLines, l => l.Contains("[Route]")
+            Assert.Contains(logLines, l => l.Contains("[INFO][Route]")
                 && l.Contains("Route catch-up: flew 10 window(s) for 1 route(s)") && l.Contains("carried=0"));
             // Each run's rows carry the run's own instant (runUT), the write UT stays the tick's.
             var delivered = RouteEventLog.Events

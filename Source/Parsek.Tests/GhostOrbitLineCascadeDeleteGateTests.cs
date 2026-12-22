@@ -107,7 +107,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // The file plus its partial-class siblings (<name>.<Area>.cs in the same folder, in
@@ -126,7 +126,7 @@ namespace Parsek.Tests
                 Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path) + ".*.cs");
             Array.Sort(partials, StringComparer.Ordinal);
             foreach (string partial in partials)
-                sb.Append('\n').Append(File.ReadAllText(partial));
+                sb.Append('\n').Append(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(partial)));
             return sb.ToString();
         }
 

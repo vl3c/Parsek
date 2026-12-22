@@ -801,6 +801,11 @@ the updates below record how each verb arrived.
 > orbit without changing it, so two stations fall out of step (lock plan step 3, lane LSD-7).
 > Contract below (`#### SetVesselOrbit`).
 
+> Update (RaceCommand, 2026-12-22): one ADDITIVE verb, `RaceCommand action=status`, taking the
+> table to **77 implemented / 4 reserved**: what Parsek knows of the multiplayer race of the loaded
+> save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
+> (`#### RaceCommand`).
+
 > Update (MenusKey, 2026-12-14): one ADDITIVE verb, `MenusKey op=press|bind|status`, taking the
 > table to **75 implemented / 4 reserved** (CheatTeleport took it to 74). The Parsek menus key
 > pressed as a real key (a posted WM_KEYDOWN / WM_KEYUP read back through Unity's input),
@@ -6185,6 +6190,50 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 `ParsekTestCommandAddon.SetVesselOrbit.cs`, xUnit `TestCommandSetVesselOrbitTests`, mirrored by
 `SetVesselOrbitSourceSyncTests`.
 
+#### RaceCommand (additive; the multiplayer race of the loaded save)
+
+**Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
+and the shared folder without a window to look at.
+
+**Grammar.** `cmd=RaceCommand action=status`. `action=` required (`missing-arg`), exact and
+case-sensitive (`unknown-action`); both are driver-arg. `status` is the only action; `set-folder`
+(T-12) and `sync`, `offline`, `online` (T-19) are planned. The first action that changes anything
+takes the verb off `NonMutatingVerbs` and makes its hlib tail role world-mutating.
+
+**Behavior.** Read-only and SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. It reads the
+shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
+writes nothing. A save that is no race answers OK with `mark=false`. No path is printed: a path
+holds the player's PC user name.
+
+OK payload, in this order; a field with nothing to say reads `none`:
+
+| Field | When | Value |
+|---|---|---|
+| `action` | always | `status` |
+| `mark` `active` `reason` | always | the race gate's two answers and its reason (`race`, `no-mark`, `inert`, `inactive-mode`, `link-newer`, `link-invalid:<why>`) |
+| `raceId` `playerId` `slot` | with a readable mark | the race mark's ids and this save's site, 0 to 3 |
+| `session` | always | whether a race session is attached; false ends the payload |
+| `race` | session | the race's name from the local `race.cfg` copy |
+| `name` `look` | session | this player's display name and look (0 to 3, -1 unknown) |
+| `lastSync` | session | the stamp of the last sync |
+| `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); `missing` and `other-race` end the payload |
+| `players` | only when `players/` cannot be listed | why; ends the payload |
+| `seats` | folder | how many of the four seats are taken |
+| `seat1` .. `seat4` | one per taken seat, in join order | `<player id>,<site>,<look>,<name>`; the name is last and may hold a comma |
+| `ignored` | folder | ids of players who joined a full race at the same moment |
+| `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
+| `freeSlot` `freeLooks` | folder | the site and looks a joiner would get (-1, `none`: all taken) |
+| `seated` | folder | whether this player has a seat |
+| `sameSiteAs` `laterAtSite` | seated | the player on the same site, and whether this one joined later |
+| `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
+| `nameTaken` | folder | whether another seat has this display name |
+
+This player's own seat shows the save's site and the name and look he has now, not the ones of
+his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure
+half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, xUnit
+`TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
+(`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
+
 #### EvaSeatBoard / EvaSeatLeave (additive; the external command seat, a dismount is an EVA)
 
 **Why.** Owner ruling 2026-10-24: a kerbal leaving an external command seat ends as a vehicle and
@@ -6873,7 +6922,7 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
 | `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
 | `DumpGuiTree` | any scene (the `CaptureScreenshot` row) | `GuiTreeRecorder.ArmForNextRepaint(label)` from the Update-phase pump (the recorder REFUSES to arm from inside an IMGUI pass), then TWO-PHASE, holding the head until the recorder reports THIS arm's dump written to `<KSP root>/Screenshots/<label>.gui.json` | `label`, `path` (relative), `bytes`, `windows`, `nodes`, `patched` (`<ok>/<of>`, the arm-time reading), `hits` |
-| `FlushAndQuit` | any scene (incl. menus) | if a game is loaded, force a scenario/game save so committed data is durable, THEN `Application.Quit()` deferred one frame; response + journal `DONE` written and flushed BEFORE quitting. Deliberately replaces kRPC master's `Quit()` RPC (a bare `Application.Quit()`, not commit-safe). | `saved` bool |
+| `FlushAndQuit` | any scene (incl. menus) | if a game is loaded, force a scenario/game save so committed data is durable, THEN `Application.Quit()` deferred one frame; response + journal `DONE` written and flushed BEFORE quitting. Deliberately replaces kRPC master's `Quit()` RPC (a bare `Application.Quit()`, not commit-safe). `stay=` is the harness's own argument for a shared boot (`run.py --shared-boot`; refused in a spec): `flush` saves the same way and keeps the process; `menu` saves nothing, unloads to the main menu past the scene-exit interceptor, and arms the read cursor to start over once the command file is shorter than what was read. | `saved` bool; `scene` for `stay=menu` |
 
 Notes:
 - `StartRecording` when already recording relies on `FlightRecorder`/`ParsekFlight`

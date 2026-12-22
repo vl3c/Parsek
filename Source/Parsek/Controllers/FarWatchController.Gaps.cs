@@ -31,6 +31,9 @@ namespace Parsek
         private long followedCycle = long.MinValue;
         private FarWatchFollowSource lastFollowSource = FarWatchFollowSource.Trajectory;
         private int lastDrawnSampleFrame = -1;
+        // The last point written for a drawn copy, body-fixed; null body when there is none.
+        private CelestialBody drawnPointBody;
+        private double drawnPointLat, drawnPointLon, drawnPointAlt;
 
         // 6.3 step 5: the drone's attitude.
         private FarWatchDroneAttitudeSource lastAttitudeSource = FarWatchDroneAttitudeSource.None;
@@ -58,6 +61,7 @@ namespace Parsek
             followedCycle = long.MinValue;
             lastFollowSource = FarWatchFollowSource.Trajectory;
             lastDrawnSampleFrame = -1;
+            drawnPointBody = null;
             lastAttitudeSource = FarWatchDroneAttitudeSource.None;
             attitudeWritten = false;
             shipLastPlaceKnown = false;
@@ -390,6 +394,7 @@ namespace Parsek
                 ParsekLog.Info(Tag, string.Format(ic,
                     "follow re-keyed to another loop copy rec=#{0} fromCycle={1} toCycle={2}; velocity sample restarts",
                     index, followedCycle, cycle));
+                drawnPointBody = null;
                 followSampled = false;
                 followJumpPending = true;
                 loopCopyRekeyWritePending = true;
@@ -433,7 +438,10 @@ namespace Parsek
                     // sample per frame, or the finite difference reads zero or the shift.
                     int frame = ReadFrameCountCore();
                     if (!FarWatchGapDecisions.TakeDrawnSample(lastDrawnSampleFrame, frame))
+                    {
+                        RepeatDrawnPointNearGround();
                         return false;
+                    }
                     lastDrawnSampleFrame = frame;
                     world = drawnPos;
                     return true;
@@ -481,14 +489,10 @@ namespace Parsek
             double lat = body.GetLatitude(pos);
             double lon = body.GetLongitude(pos);
             double altitude = body.GetAltitude(pos);
-            double terrain = SafeTerrain(body, lat, lon);
-            double ground = body.ocean ? Math.Max(0.0, terrain) : terrain;
+            double terrain, ground, g, periapsisAboveGround, fallSeconds, tickSeconds;
+            ReadDroneFall(body, lat, lon, altitude, out terrain, out ground, out g, out periapsisAboveGround,
+                out fallSeconds, out tickSeconds);
             double clearance = altitude - ground;
-            double vUp = Vector3d.Dot(drone.orbit.vel, drone.orbit.pos.normalized);
-            double g = body.gravParameter / Math.Max(1.0, drone.orbit.pos.sqrMagnitude);
-            double periapsisAboveGround = drone.orbit.PeA - ground;
-            double fallSeconds = FarWatchGapDecisions.SecondsToFall(clearance, vUp, g);
-            double tickSeconds = TimeWarp.CurrentRate * Time.fixedDeltaTime;
             bool hold = FarWatchGapDecisions.DecideUnwrittenFollowHold(periapsisAboveGround, fallSeconds, tickSeconds);
             double heldAltitude = CameraDrone.UnwrittenHoldAltitude(altitude, terrain, body.ocean, g, tickSeconds);
             ParsekLog.InfoRateLimited(DroneTag, "unwritten-follow-" + why + "-" + hold, string.Format(ic,
@@ -499,6 +503,62 @@ namespace Parsek
                 return;
             SetHoldPoint(body, body.GetWorldSurfacePosition(lat, lon, heldAltitude));
             WriteHoldPoint();
+        }
+
+        /// <summary>How the drone's last arc comes down over the ground under it, for the unwritten ticks.</summary>
+        private void ReadDroneFall(CelestialBody body, double lat, double lon, double altitude, out double terrain,
+            out double ground, out double g, out double periapsisAboveGround, out double fallSeconds,
+            out double tickSeconds)
+        {
+            terrain = SafeTerrain(body, lat, lon);
+            ground = body.ocean ? Math.Max(0.0, terrain) : terrain;
+            double vUp = Vector3d.Dot(drone.orbit.vel, drone.orbit.pos.normalized);
+            g = body.gravParameter / Math.Max(1.0, drone.orbit.pos.sqrMagnitude);
+            periapsisAboveGround = drone.orbit.PeA - ground;
+            fallSeconds = FarWatchGapDecisions.SecondsToFall(altitude - ground, vUp, g);
+            tickSeconds = TimeWarp.CurrentRate * Time.fixedDeltaTime;
+        }
+
+        /// <summary>A follow write of a drawn copy: its place is kept for the frame's later ticks.</summary>
+        private void NoteDrawnPointWritten(bool drawnCopy, CelestialBody body, Vector3d world)
+        {
+            drawnPointBody = drawnCopy ? body : null;
+            if (!drawnCopy)
+                return;
+            drawnPointLat = body.GetLatitude(world);
+            drawnPointLon = body.GetLongitude(world);
+            drawnPointAlt = body.GetAltitude(world);
+        }
+
+        /// <summary>
+        /// A physics tick after the frame's one drawn-copy sample: stock has moved the drone a tick along
+        /// its arc, which beside a landed ghost goes down (20 m at 100x on Kerbin). It is written back to
+        /// the last followed point when that arc reaches the ground
+        /// (<see cref="FarWatchGapDecisions.DecideRepeatDrawnPoint"/>). No hold is set and nothing is
+        /// logged: the next frame's sample writes as usual. A hold still waiting for its first follow
+        /// write stays at its own point.
+        /// </summary>
+        private void RepeatDrawnPointNearGround()
+        {
+            if (drone == null || destroyingDrone || drone.mainBody == null || drone.orbit == null)
+                return;
+            if (surfaceHeld)
+            {
+                WriteHoldPoint();
+                return;
+            }
+            if (drawnPointBody == null || drawnPointBody != drone.mainBody)
+                return;
+            CelestialBody body = drawnPointBody;
+            Vector3d pos = drone.GetWorldPos3D();
+            double periapsisAboveGround, fallSeconds, tickSeconds;
+            ReadDroneFall(body, body.GetLatitude(pos), body.GetLongitude(pos), body.GetAltitude(pos),
+                out _, out _, out _, out periapsisAboveGround, out fallSeconds, out tickSeconds);
+            if (!FarWatchGapDecisions.DecideRepeatDrawnPoint(periapsisAboveGround, fallSeconds, tickSeconds))
+                return;
+            Vector3d point = body.GetWorldSurfacePosition(drawnPointLat, drawnPointLon, drawnPointAlt);
+            if (CameraDrone.WriteState(drone, body, point, body.getRFrmVel(point)))
+                winWrites++;
         }
 
         // The loop copy hold under way coasts on the drone's own orbit (nothing is written): its
@@ -521,16 +581,17 @@ namespace Parsek
                 TerminalState? terminal = rec.TerminalStateValue;
                 bool unfinishedOnClearOrbit = betweenCopies && FarWatchGapDecisions.EndsWithVesselFlyingOn(terminal)
                     && ParsekPlaybackPolicy.EndsUnfinishedOnClearOrbit(rec, out _);
-                bool ghostAtEndSpot = host.IsWatchedLineEndHeldForFarWatch(index);
+                bool ghostCoasts = host.IsWatchedLineEndCoastingForFarWatch(index);
+                bool ghostAtEndSpot = !ghostCoasts && host.IsWatchedLineEndHeldForFarWatch(index);
                 bool clearOrbit = IsDroneOnClearOrbit();
                 FarWatchEndSpawnHold hold = FarWatchGapDecisions.ChooseLoopCopyHold(
-                    betweenCopies, terminal, unfinishedOnClearOrbit, ghostAtEndSpot, clearOrbit);
+                    betweenCopies, terminal, unfinishedOnClearOrbit, ghostAtEndSpot, clearOrbit, ghostCoasts);
                 loopCopyCoast = hold == FarWatchEndSpawnHold.Inertial ? betweenCopies : (bool?)null;
                 if (loopCopyCoast == null)
                     SetHoldPoint(drone.mainBody, drone.GetWorldPos3D());
                 ParsekLog.Info(DroneTag, FarWatchGapDecisions.FormatLoopCopyHoldLine(hold, betweenCopies, terminal,
                     ghostAtEndSpot, clearOrbit, index, rec.RecordingId, drone.mainBody.bodyName,
-                    drone.mainBody.GetAltitude(drone.GetWorldPos3D())));
+                    drone.mainBody.GetAltitude(drone.GetWorldPos3D()), ghostCoasts));
             }
             if (surfaceHeld)
                 WriteHoldPoint();

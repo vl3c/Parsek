@@ -439,7 +439,7 @@ namespace Parsek.Display
                 if (section.referenceFrame == ReferenceFrame.Absolute)
                     return null;
                 if (section.referenceFrame == ReferenceFrame.Relative && anchor == null)
-                    anchor = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
+                    anchor = GhostPlaybackLogic.TurnBackAnchorKey(section);
             }
             return anchor;
         }

@@ -101,16 +101,9 @@ namespace Parsek.Tests
             Assert.True(File.Exists(reconcilerPath),
                 "GhostRenderReconciler.cs missing: " + reconcilerPath);
 
-            bool sawDefinition = false;
-            foreach (string line in File.ReadLines(reconcilerPath))
-            {
-                // The method DEFINITION carries no leading dot, so it is NOT the forbidden call-form token.
-                if (line.IndexOf("void CheckIntentAgainstOldTruth(", StringComparison.Ordinal) >= 0)
-                {
-                    sawDefinition = true;
-                    break;
-                }
-            }
+            // The method DEFINITION carries no leading dot, so it is NOT the forbidden call-form token.
+            bool sawDefinition = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(reconcilerPath))
+                .IndexOf("void CheckIntentAgainstOldTruth(", StringComparison.Ordinal) >= 0;
 
             Assert.True(sawDefinition,
                 "the Phase-8 unwiring KEEPS the CheckIntentAgainstOldTruth method (exercised by "
@@ -127,8 +120,9 @@ namespace Parsek.Tests
             var violations = new List<string>();
             foreach (string path in Directory.EnumerateFiles(sourceRoot, "*.cs", SearchOption.AllDirectories))
             {
+                if (!SourceScanText.HoldsAny(SourceTextCache.ReadAllText(path), ForbiddenToken)) continue;
                 int lineNumber = 0;
-                foreach (string line in File.ReadLines(path))
+                foreach (string line in SourceTextCache.ReadAllLines(path))
                 {
                     lineNumber++;
                     if (line.IndexOf(ForbiddenToken, StringComparison.Ordinal) >= 0)

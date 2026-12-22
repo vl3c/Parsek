@@ -41,12 +41,16 @@ namespace Parsek.Tests
                 p => p.SectionStartUT = 1099.0,
                 p => p.SectionEndUT = 1199.0,
             };
+            LoopStationApproachPlan later = EnginePlan();
+            later.DockUT = 1200.5;
+            Assert.Equal("dock 1200 -> 1200.5", a.FirstDifference(later));
             foreach (Action<LoopStationApproachPlan> change in changes)
             {
                 LoopStationApproachPlan b = EnginePlan();
                 change(b);
                 Assert.False(a.IsSameApproach(b));
                 Assert.False(b.IsSameApproach(a));
+                Assert.Contains(" -> ", a.FirstDifference(b));
             }
         }
 

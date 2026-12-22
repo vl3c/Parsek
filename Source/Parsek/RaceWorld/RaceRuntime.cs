@@ -1,0 +1,116 @@
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    /// <summary>What the race's shared folder holds, seen from one session.</summary>
+    internal sealed class RaceStatus
+    {
+        internal const string FolderMissing = "missing";
+        internal const string FolderOk = "ok";
+        /// <summary>Followed by why its <c>race.cfg</c> does not read.</summary>
+        internal const string FolderNoRacePrefix = "no-race:";
+
+        /// <summary>
+        /// <see cref="FolderMissing"/> (no usable location), <see cref="FolderOk"/>,
+        /// <see cref="RaceSession.ReasonOtherRace"/>, or <see cref="FolderNoRacePrefix"/> and a reason.
+        /// </summary>
+        internal string Folder = FolderMissing;
+
+        /// <summary>Why <c>players/</c> could not be listed; null when it could or was not asked for.</summary>
+        internal string PlayersReason;
+
+        /// <summary>The race's players in order, at most four. The session's own has the name and look of its <c>local.cfg</c>.</summary>
+        internal List<PlayerManifest> Seats = new List<PlayerManifest>();
+
+        internal List<PlayerManifest> Ignored = new List<PlayerManifest>();
+
+        /// <summary><see cref="RacePlayerFolders.Refused"/>.</summary>
+        internal List<string> Refused = new List<string>();
+
+        internal int FreeSlot = -1;
+        internal List<int> FreeLooks = new List<int>();
+
+        /// <summary>Null when this player is not one of <see cref="Seats"/>.</summary>
+        internal RaceClash Clash;
+
+        internal bool NameTaken;
+    }
+
+    /// <summary>
+    /// The race as the rest of Parsek sees it: the facade over the attached <see cref="RaceSession"/>.
+    /// Null outside a running race.
+    /// </summary>
+    internal sealed class RaceRuntime
+    {
+        internal static RaceRuntime Current => RaceSession.Current?.Runtime;
+
+        internal readonly RaceSession Session;
+
+        internal RaceRuntime(RaceSession session)
+        {
+            Session = session;
+        }
+
+        /// <summary>
+        /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
+        /// a sync program keeps online can hold the read for seconds (design 15.9).
+        /// </summary>
+        internal RaceStatus ReadStatus()
+        {
+            return ReadStatus(Session.HasFolder ? RaceSharedFolder.Open(Session.Local.SharedFolderPath) : null);
+        }
+
+        internal RaceStatus ReadStatus(IRaceSharedFolder shared)
+        {
+            var status = new RaceStatus();
+            if (shared == null)
+                return status;
+            status.Folder = ReadFolderState(shared);
+            // Another race's players say nothing about this one's seats.
+            if (status.Folder == RaceSession.ReasonOtherRace)
+                return status;
+
+            RacePlayerFolders folders = RacePlayerFolders.Read(shared);
+            status.PlayersReason = folders.ListReason;
+            status.Refused = folders.Refused;
+            List<PlayerManifest> players = folders.Players;
+            for (int i = 0; i < players.Count; i++)
+            {
+                if (players[i].PlayerId == Session.Link.PlayerId)
+                    players[i] = OwnNow(players[i]);
+            }
+            status.Seats = RaceSlots.RacePlayers(players, out status.Ignored);
+            status.FreeSlot = RaceSlots.FirstFreeSlot(status.Seats);
+            status.FreeLooks = RaceSlots.FreeLooks(status.Seats);
+            status.Clash = RaceSlots.ResolveClashes(status.Seats, Session.Link.PlayerId);
+            status.NameTaken = Session.DisplayName != null
+                && RaceSlots.IsNameTaken(status.Seats, Session.DisplayName, Session.Link.PlayerId);
+            return status;
+        }
+
+        /// <summary>
+        /// This player's join record brought up to date: the site is the save's own (the race mark),
+        /// the name and look are the ones chosen last.
+        /// </summary>
+        private PlayerManifest OwnNow(PlayerManifest record)
+        {
+            return new PlayerManifest(record.PlayerId,
+                Session.DisplayName ?? record.DisplayName,
+                Session.Look >= 0 ? Session.Look : record.Look,
+                Session.Link.SiteSlot, record.JoinedRealTime);
+        }
+
+        private string ReadFolderState(IRaceSharedFolder shared)
+        {
+            byte[] bytes;
+            ConfigNode node;
+            RaceManifest manifest = null;
+            string reason;
+            if (!shared.TryRead(RaceManifestCodec.RaceFileName, RaceCfgText.MaxBytes, out bytes, out reason)
+                || !RaceCfgText.TryParse(bytes, out node, out reason)
+                || !RaceManifestCodec.TryReadRace(node, out manifest, out reason))
+                return RaceStatus.FolderNoRacePrefix + reason;
+            return manifest.RaceId == Session.Link.RaceId ? RaceStatus.FolderOk : RaceSession.ReasonOtherRace;
+        }
+    }
+}

@@ -373,7 +373,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             // MissionsWindowUI is a partial class: the scans read every file of it.
             string dir = Path.Combine(projectRoot, "Source", "Parsek", "UI");
-            string text = MissionsWindowUISourceFiles.ReadAll(dir);
+            string text = SourceScanText.StripCSharpComments(MissionsWindowUISourceFiles.ReadAll(dir));
             return text;
         }
     }

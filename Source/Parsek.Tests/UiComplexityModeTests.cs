@@ -212,7 +212,10 @@ namespace Parsek.Tests
                 // would make the scan vacuous.
                 if (file.EndsWith("UiComplexityMode.cs", StringComparison.Ordinal))
                     continue;
-                text.Append(System.IO.File.ReadAllText(file)).Append('\n');
+                // A key is only ever read as "UiSurface.<Key>".
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "UiSurface.")) continue;
+                text.Append(raw).Append('\n');
             }
 
             List<UiSurface> unenforced = FindUnenforcedSurfaces(text.ToString());

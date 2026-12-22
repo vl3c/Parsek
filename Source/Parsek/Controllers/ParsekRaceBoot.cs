@@ -98,10 +98,35 @@ namespace Parsek
                 yield break;
             GameFacts game = ReadLoadedGame();
             if (game.HasGame)
+            {
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
+                ReconcileSession(false);
+            }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
+        }
+
+        /// <summary>
+        /// Makes the race session follow the gate: none while the race is not active, else one for
+        /// the gate's mark. The race scenario asks for a fresh one as its scene loads
+        /// (<paramref name="fresh"/>). The host asks again after the load, because the gate can
+        /// still change then: Parsek may turn itself off, or on, after the race module loaded.
+        /// Outside an active race it reads no file. Returns the attached session, or null.
+        /// </summary>
+        internal static RaceSession ReconcileSession(bool fresh)
+        {
+            RaceSession current = RaceSession.Current;
+            if (!RaceGate.IsRaceActive)
+            {
+                current?.Detach();
+                return null;
+            }
+            if (!fresh && current != null && RaceGate.SameLink(current.Link, RaceGate.CurrentLink))
+                return current;
+            RaceSession opened = RaceSession.Open(RaceGate.CurrentLink, RaceFolder.ForCurrentSave());
+            opened.Attach();
+            return opened;
         }
 
         /// <summary>The first decision: what the game about to be entered says.</summary>
@@ -112,6 +137,8 @@ namespace Parsek
             if (scene == GameScenes.MAINMENU || !game.HasGame)
             {
                 transition = RaceGate.Clear(out previous);
+                // The scene's race scenario detaches its own; this drops one it never owned.
+                RaceSession.Current?.Detach();
                 if (scene == GameScenes.MAINMENU)
                 {
                     loggedNotRace.Clear();

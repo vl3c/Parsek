@@ -16,8 +16,8 @@ namespace Parsek.InGameTests
         private const double HoldHeightMeters = 50.0;
         private const double OrbitStepSeconds = 60.0;
 
-        // Its own category: no committed harness spec pins it, so adding it moves no
-        // pinned BATCH_COMPLETE tally.
+        // Its own category, pinned whole by LT-5-long-tail-playback-flight: a cell added or
+        // removed here moves that lane's BATCH_COMPLETE tally.
         [InGameTest(Category = "ChainTipBlockedGhost", Scene = GameScenes.FLIGHT,
             Description = "A spawn-blocked Orbiting chain tip's ghost follows its terminal orbit to the current UT and registers the FloatingOrigin reapply entry")]
         public void OrbitSource_GhostFollowsTheTerminalOrbit()
