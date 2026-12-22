@@ -29,7 +29,8 @@ id = "FW-38-far-watch-clamped-pad-rocket"
 # EXPECTED RED on main 980497856 (any build since PR #3011):
 #   `[FarWatch] ship after the far watch verdict=Moved shipPid=... driftM=` about 300, or
 #   `verdict=Lost`, or a changed part count. The two lines of the fix ("waits for the loaded ship to
-#   unload first", `unloads=1` on the release line) are missing there too.
+#   unload first", "ship unloaded before the hand-back") are missing there too. The release
+#   line's `unloads=` is not asserted: the physics tick that counts it can miss a short unload.
 # `verdict=Moved` alone is not the red: FW-6's clamp-held rocket reads Moved for its speed
 # (`maxSrfSpeed=0.87`) with no drift. The bound here is the drift.
 #
@@ -103,7 +104,7 @@ required = [
   "\\[FarWatch\\] FarWatch transition from=Following to=HandoverBack ",
   "farwatch stop complete ",
   # The fix: the rocket is unloaded by stock and rebuilt with fresh pins before the hand-back.
-  "(?s)\\[FarWatch\\] hand-back waits for the loaded ship to unload first shipPid=([0-9]+) .*?\\[FarWatch\\] ship unloaded before the hand-back shipPid=\\1 frames=[0-9]+; .*?\\[FarWatch\\] hold release ground target=ship pid=\\1 [^\\r\\n]* unloads=1",
+  "(?s)\\[FarWatch\\] hand-back waits for the loaded ship to unload first shipPid=([0-9]+) .*?\\[FarWatch\\] ship unloaded before the hand-back shipPid=\\1 frames=[0-9]+; .*?\\[FarWatch\\] hold release ground target=ship pid=\\1 ",
   # The rocket stands where it stood (Settled, or Moved for its speed alone).
   "(?s)\\[FarWatch\\] FarWatch transition from=Teardown to=Idle .*?\\[FarWatch\\] ship after the far watch verdict=(?:Settled|Moved) shipPid=[0-9]+ sit=(?:PRELAUNCH|LANDED) driftM=[01]\\.[0-9]+ ",
   # Every part is still there.

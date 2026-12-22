@@ -2095,6 +2095,7 @@ namespace Parsek
         {
             if (IsRunning)
                 OnSceneExit();
+            DropGroundHold("controller-destroyed");
             DropWarpCarries("controller-destroyed");
             DropCameraCarry("controller-destroyed");
         }

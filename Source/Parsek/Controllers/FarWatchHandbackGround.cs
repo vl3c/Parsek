@@ -233,6 +233,8 @@ namespace Parsek
         internal const double UnloadPlacementMarginMeters = 500.0;
         /// <summary>The placement when the ship has no usable unload range (stock's landed range is 2500 m).</summary>
         internal const double UnloadPlacementMinMeters = 3000.0;
+        /// <summary>The farthest placement, as a part of the body's sphere of influence: the drone must stay in it.</summary>
+        internal const double UnloadPlacementMaxSoiFraction = 0.5;
         /// <summary>Updates in a row the ship must read unloaded: one more than the ship's own needs, so every
         /// vessel beside it has run its own range test with the drone away.</summary>
         internal const int UnloadedFramesNeeded = 2;
@@ -247,11 +249,17 @@ namespace Parsek
         /// launch clamp's (<c>LaunchClamp.SetJoint</c>; not removed on rails unless the clamp is
         /// the root part) and a standing kerbal's. They pull the ship to the old point when it
         /// comes off rails. An unload destroys them and the reload makes new ones in the right
-        /// place. A ship that is not on the ground has none.
+        /// place. A ship that is not on the ground has none. Not for debris that stock marked for
+        /// its clean-up (<c>FlightState</c>: landed at KSC or on a launch site), which
+        /// <c>Vessel.Update</c> removes as soon as it is unloaded, nor when the drone would have to
+        /// go more than <see cref="UnloadPlacementMaxSoiFraction"/> of the body's sphere of
+        /// influence away (a mod's unload range).
         /// </summary>
-        internal static bool ShouldUnloadBeforeHandback(bool shipLoaded, bool landedOrSplashed)
+        internal static bool ShouldUnloadBeforeHandback(bool shipLoaded, bool landedOrSplashed, bool autoClean,
+            double placementMeters, double sphereOfInfluenceMeters)
         {
-            return shipLoaded && landedOrSplashed;
+            return shipLoaded && landedOrSplashed && !autoClean
+                && !(placementMeters > UnloadPlacementMaxSoiFraction * sphereOfInfluenceMeters);
         }
 
         /// <summary>The drone's height over the ship while the ship unloads: past its own unload range.</summary>
@@ -272,10 +280,11 @@ namespace Parsek
 
         // ------------------------------------------------------------------ the ground wait
 
-        /// <summary>The ground ray starts this far over the vessel.</summary>
-        internal const double GroundRayStartMeters = 20.0;
-        /// <summary>The ground ray's shortest length; a known rest height is added to it.</summary>
-        internal const double GroundRayMinMeters = 200.0;
+        /// <summary>The ground ray starts this far over the vessel, as stock's own does at the least
+        /// (<c>Vessel.CheckGroundCollision</c>), so ground above a sunken vessel answers too.</summary>
+        internal const double GroundRayStartMeters = 500.0;
+        /// <summary>The ground ray's shortest length (180 m below the vessel); a known rest height is added to it.</summary>
+        internal const double GroundRayMinMeters = GroundRayStartMeters + 180.0;
 
         /// <summary>
         /// The ground ray's length from <see cref="GroundRayStartMeters"/> over the vessel: at least

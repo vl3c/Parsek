@@ -36,6 +36,12 @@ namespace Parsek
         private int groundHoldReadyTicks;
         private int groundHoldTicks;
 
+        // The controls stock itself locks while it waits for a vessel's ground (`physicsHold`,
+        // Vessel.AddPhysicsHoldLock): everything but the interface, map, pause, camera and quickload.
+        internal const string GroundHoldLockId = "ParsekFarWatchGroundHold";
+        internal const ControlTypes GroundHoldLockMask = ~(ControlTypes.UI | ControlTypes.MAP | ControlTypes.PAUSE
+            | ControlTypes.CAMERACONTROLS | ControlTypes.QUICKLOAD | ControlTypes.GUI);
+
         // ------------------------------------------------------------------ unload first
 
         /// <summary>
@@ -50,10 +56,19 @@ namespace Parsek
             Vessel s = ship;
             if (s == null || drone == null || s.mainBody == null)
                 return false;
-            if (!FarWatchHandbackGround.ShouldUnloadBeforeHandback(s.loaded, s.LandedOrSplashed))
+            if (!s.loaded || !s.LandedOrSplashed)
                 return false;
             double range = ReadUnloadRangeCore(s);
             double offset = FarWatchHandbackGround.UnloadPlacementMeters(range);
+            if (!FarWatchHandbackGround.ShouldUnloadBeforeHandback(s.loaded, s.LandedOrSplashed, s.AutoClean,
+                    offset, s.mainBody.sphereOfInfluence))
+            {
+                ParsekLog.Info(Tag, string.Format(ic,
+                    "hand-back without an unload of the loaded ship shipPid={0} autoClean={1} unloadRangeM={2} droneOffsetM={3} soiM={4}",
+                    s.persistentId, s.AutoClean, range.ToString("F0", ic), offset.ToString("F0", ic),
+                    s.mainBody.sphereOfInfluence.ToString("F0", ic)));
+                return false;
+            }
             awaitingShipUnload = true;
             framesInState = 0;
             ParsekLog.Info(Tag, string.Format(ic,
@@ -116,7 +131,8 @@ namespace Parsek
 
         /// <summary>
         /// The teardown found no ground under the vessel: the watch ends and the player has the
-        /// controls back, but the vessel stays on rails (<see cref="TickGroundHold"/>).
+        /// camera back, but the vessel stays on rails (<see cref="TickGroundHold"/>) with its
+        /// controls locked, because stock stages a packed vessel too.
         /// </summary>
         private void BeginGroundHold(Vessel v, bool spawned)
         {
@@ -125,6 +141,7 @@ namespace Parsek
             groundHoldRestHeight = spawned ? double.NaN : shipRestHeight;
             groundHoldReadyTicks = 0;
             groundHoldTicks = 0;
+            InputLockManager.SetControlLock(GroundHoldLockMask, GroundHoldLockId);
             ParsekLog.Warn(Tag, string.Format(ic,
                 "terrain under the {0} never answered in {1} ticks; it stays on rails until the ground answers pid={2} restHeightM={3}",
                 spawned ? "spawned vessel" : "ship", teardownTicks, v.persistentId,
@@ -147,6 +164,9 @@ namespace Parsek
             {
                 case FarWatchGroundHoldStep.Keep:
                     OrbitPhysicsManager.HoldVesselUnpack(2);
+                    // Docking mode picked on the map empties stock's whole lock list.
+                    if (WatchModeController.ShouldReassertControlLock(true, InputLockManager.lockStack.ContainsKey(GroundHoldLockId)))
+                        InputLockManager.SetControlLock(GroundHoldLockMask, GroundHoldLockId);
                     ParsekLog.WarnRateLimited(Tag, "ground-hold", string.Format(ic,
                         "still no ground under the vessel kept on rails pid={0} ticks={1}", v.persistentId, groundHoldTicks), 30.0);
                     return;
@@ -155,7 +175,7 @@ namespace Parsek
                         "ground answered under the vessel kept on rails pid={0} ticks={1}; released", v.persistentId, groundHoldTicks));
                     bool spawned = groundHoldSpawned;
                     double rest = groundHoldRestHeight;
-                    groundHoldVessel = null;
+                    EndGroundHold();
                     if (!spawned)
                     {
                         PlaceShipForRelease(v, rest);
@@ -172,8 +192,15 @@ namespace Parsek
         {
             if (ReferenceEquals(groundHoldVessel, null))
                 return;
-            groundHoldVessel = null;
+            EndGroundHold();
             ParsekLog.Info(Tag, string.Format(ic, "ground hold dropped reason={0} ticks={1}", reason, groundHoldTicks));
+        }
+
+        /// <summary>The one way out of the hold: the vessel is forgotten and its lock goes.</summary>
+        private void EndGroundHold()
+        {
+            groundHoldVessel = null;
+            InputLockManager.RemoveControlLock(GroundHoldLockId);
         }
 
         /// <summary>At the hand-over out, with the ship active and resting: its height over the ground.</summary>
