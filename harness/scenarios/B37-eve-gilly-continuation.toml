@@ -140,14 +140,14 @@ required  = [
   "Recording started",
   "Recording stopped",
   "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Kerbal X'",
-  "startrecording recordingId=\\w+ already=true",
+  "startrecording recordingId=[\\w-]+ already=true",
   "SOI change boundary suppressed in tree mode: Eve to Gilly \\(tree=16af6b5e546a4bef86fcd8cde1ddc924,",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Gilly",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Gilly",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "startrecording recordingId=\\w+ already=false",
+  "startrecording recordingId=[\\w-]+ already=false",
   "discardtree discarded=true",
 ]
 

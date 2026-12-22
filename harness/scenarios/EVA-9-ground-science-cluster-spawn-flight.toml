@@ -310,7 +310,7 @@ forbidden = [
   "Spawn RETIRED",
   "Spawn FAILED",
   "Overlap not exempt: tree sibling (?:spawn|original)",
-  "Ground part placed: tree member created [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva9-spawned-count-[^\\r\\n]*-\\1-false-",
+  "Ground part placed: tree member created [^\\r\\n]*rec=([0-9a-f-]+) [\\s\\S]*MISSIONMARK label=eva9-spawned-count-[^\\r\\n]*-\\1-false-",
   # Every member stands within the de-overlap range of a sibling and is exempted, so the
   # Space Center never nudges one off its spot.
   "De-overlap for #[0-9]+ \\\"[^\\\"\\r\\n]*\\\": nudged",

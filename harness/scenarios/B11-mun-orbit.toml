@@ -592,8 +592,8 @@ required = [
   "SOI change boundary suppressed in tree mode: Kerbin to Mun",
   "CommitTreeFlight: starting tree commit at UT=",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed terminalOrbitBody=\\(null\\)",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Destroyed terminalOrbitBody=\\(null\\)",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

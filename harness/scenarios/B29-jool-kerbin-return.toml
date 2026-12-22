@@ -757,7 +757,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Jool to Sun",
   "SOI change boundary suppressed in tree mode: Sun to Kerbin",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Kerbin",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Kerbin",
 ]
 # THE FORBIDDEN LIST IS THE DERIVATION, ASSERTED. Two independent claims, and BOTH are
 # anti-vacuous because a real trajectory could produce either set:

@@ -154,14 +154,14 @@ required  = [
   "Recording started",
   "Recording stopped",
   "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'DD1 Duna Direct Probe'",
-  "startrecording recordingId=\\w+ already=true",
+  "startrecording recordingId=[\\w-]+ already=true",
   "SOI change boundary suppressed in tree mode: Duna to Ike \\(tree=ccb5e4afd7974dbe9118090468ac00ae,",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Ike",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Ike",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "startrecording recordingId=\\w+ already=false",
+  "startrecording recordingId=[\\w-]+ already=false",
   "discardtree discarded=true",
 ]
 

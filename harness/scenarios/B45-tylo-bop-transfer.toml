@@ -157,7 +157,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Tylo to Jool",
   "SOI change boundary suppressed in tree mode: Jool to Bop",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Bop",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Bop",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

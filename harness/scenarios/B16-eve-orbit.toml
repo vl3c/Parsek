@@ -590,7 +590,7 @@ required = [
   "SOI change boundary suppressed in tree mode: Sun to Eve",
   "CommitTreeFlight: starting tree commit at UT=",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Eve",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Eve",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

@@ -99,7 +99,7 @@ count = { min = 2, max = 3 }
 required = [
   "Recording started",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Destroyed ",
   # THE FLIGHT MAP: the walk hides the committed recordings of the live vessels.
   # Read on `2026-12-21_1454` (per-recording lines then): both HistoricalNotReplayed.
   "Polyline ghost lines at scene entry: scene=FLIGHT [^\\n]*hidden=2 historical=[0-9]+ external=[0-9]+ predictedTail=[0-9]+ hiddenRecs=\\w+,\\w+",

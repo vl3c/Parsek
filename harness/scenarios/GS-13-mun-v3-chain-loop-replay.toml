@@ -176,7 +176,7 @@ required  = [
   "PhaseLock APPLIED: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c [^\\r\\n]*zeroDrift=yes firstLaunch=28017[0-9]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes",
   "startloopplayback initiated: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c relaunchUt=28017[0-9]\\.",
   "startloopplayback complete: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c ",
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "Chain-loop unit owner=[0-9]+ first evaluation: camera-live member #[0-9]+ at loopUT=",
   "Chain-loop unit owner=[0-9]+ camera-live member #[0-9]+->#[0-9]+ at loopUT=213\\.(?:0[89]|[1-9][0-9])\\b",
   "Chain-loop unit owner=[0-9]+ camera-live member #[0-9]+->#[0-9]+ at loopUT=300\\.(?:7[7-9]|[89][0-9])\\b",

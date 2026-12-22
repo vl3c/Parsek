@@ -175,7 +175,7 @@ required  = [
   "SOI change boundary suppressed in tree mode: Minmus to Kerbin",
   "SOI change boundary suppressed in tree mode: Kerbin to Mun",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
   # SPLIT RULE VERSION 4 (PRE-REGISTERED 2026-12-06, design-split-rule-v4.md 7.3 step 5;
   # NOT FLOWN): the commit's pass judged the flight and organized every row. Minmus to
   # Mun is a transfer between two children of Kerbin, one row by ruling (design 8.0
@@ -190,7 +190,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "SOI change boundary suppressed in tree mode: \\w+ to Sun",
   "SOI change boundary suppressed in tree mode: Sun to \\w+",
-  "Maneuver cut placed: rec=\\w+ ut=[0-9.]+ rule=\\S+ placed=",
+  "Maneuver cut placed: rec=[\\w-]+ ut=[0-9.]+ rule=\\S+ placed=",
 ]
 
 [expectations.rewind]

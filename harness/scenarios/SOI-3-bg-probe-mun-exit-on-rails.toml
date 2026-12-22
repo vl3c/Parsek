@@ -155,7 +155,7 @@ required = [
   # event, then the Kerbin section of the SAME pid starts at that exact UT.
   "Orbit segment closed: pid=([0-9]+) UT=[0-9.]+-([0-9.]+) body=Mun checkpointSection=added[\\s\\S]*?SOI change for background vessel: pid=\\1 from=Mun to=Kerbin[\\s\\S]*?Orbit segment closed: pid=\\1 UT=\\2-[0-9.]+ body=Kerbin checkpointSection=added",
   # Controllers/ParsekFlight.MergeFlow.cs LogCommitTerminalVerdicts.
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Kerbin",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Kerbin",
   "committree committed=true",
   # (3) InGameTests/BgSoiCrossingPlaybackInGameTests.cs. Interim pin: total exact, the
   # split regexed until flight 1 (INTERIM_PIN_IDS). passed>=1 already proves the subject:

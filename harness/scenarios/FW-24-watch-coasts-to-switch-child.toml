@@ -311,7 +311,7 @@ forbidden = [
   "warptout refused",
   "timejump ",
   # The coast is taken, never refused, and never gives up on B.
-  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f-]+ watched=True",
   "Watch hold started for #",
   "Watch hold expired for #",
   "Continuation coast ReleaseTakeoverMissed",
@@ -334,7 +334,7 @@ forbidden = [
   # Act 4: B's end spawn happens once.
   "(?s)MISSIONMARK label=fw24-skip-un-coasting .*?essel spawn for #[0-9]+ \\(Kerbal X\\).*?essel spawn for #[0-9]+ \\(Kerbal X\\)",
   # The restore never resumes A across the gap, nor flushes a recorder into it there.
-  "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f]{32} ",
+  "recorder-prior-flushed route=committed-spawned-clone priorRecordingId=[0-9a-f-]{32,36} ",
   # Owner ruling 2026-12-01 16:44Z: the watched ghost's spawn is never deferred to the warp end.
   "camera hand-off waits for warp end",
   "leaving the watch kept on held ghost",

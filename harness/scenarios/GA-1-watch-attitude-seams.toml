@@ -202,7 +202,7 @@ forbidden = [
   "fallback to the end hold",
   "watch transfer refused",
   "Coasting ghost could not be placed on its orbit",
-  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f]+ watched=True",
+  "No continuation coast for #[0-9]+ \"Kerbal X\" id=[0-9a-f-]+ watched=True",
   "Watch hold expired for #",
   # No watch exit between the coast start and its hand-over.
   "Watch hold extended: the watched ghost coasts(?:(?!Continuation coast HandOver)[\\s\\S])*?Exiting watch mode for recording",

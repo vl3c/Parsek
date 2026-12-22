@@ -127,7 +127,7 @@ count = { min = 2, max = 3 }
 required = [
   "Recording started",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Destroyed ",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Destroyed ",
   "MissionLoopUnit: [^\\r\\n]*unit=Sec cadence=60 ",
   # THE FLIGHT MAP: a loop copy's conic is seeded turned with the planet.
   "MISSIONMARK label=lf5-map(?:(?!MISSIONMARK label=lf5-map-end)[\\s\\S])*?\\[GhostMap\\] Map conic turned with the planet \\(R4b loop tail\\): site=(?:apply-orbit|creation-orbit|director-drive|forward-arc) rec=\\S+ body=Kerbin (?:(?!MISSIONMARK label=lf5-map-end)[\\s\\S])*?MISSIONMARK label=lf5-map-end",

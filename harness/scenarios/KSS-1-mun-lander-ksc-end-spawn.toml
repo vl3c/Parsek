@@ -172,7 +172,7 @@ count = { min = 15, max = 16 }
 [expectations.logContracts]
 required = [
   # B13's own recording pins (ParsekFlight.MergeFlow.cs and the seam's CommitTree).
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Landed terminalOrbitBody=Mun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Landed terminalOrbitBody=Mun",
   "committree committed=true",
   # ParsekTestCommandAddon.InvokeRewindToLaunch.cs + the strip line.
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",

@@ -141,14 +141,14 @@ required  = [
   "Recording started",
   "Recording stopped",
   "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Duna Rocket'",
-  "startrecording recordingId=\\w+ already=true",
+  "startrecording recordingId=[\\w-]+ already=true",
   "SOI change boundary suppressed in tree mode: Jool to Laythe \\(tree=6ec68e87b782476f970a71df8c8b4685,",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Laythe",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Laythe",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "startrecording recordingId=\\w+ already=false",
+  "startrecording recordingId=[\\w-]+ already=false",
   "discardtree discarded=true",
   "SOI change boundary suppressed in tree mode: \\w+ to Vall",
   "SOI change boundary suppressed in tree mode: Vall to \\w+",

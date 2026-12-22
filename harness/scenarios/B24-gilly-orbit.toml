@@ -780,7 +780,7 @@ required  = [
   "Recording stopped",
   "SOI change boundary suppressed in tree mode: Eve to Gilly",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Gilly",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Gilly",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

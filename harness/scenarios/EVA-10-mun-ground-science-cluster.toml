@@ -316,7 +316,7 @@ forbidden = [
   # neighbours are exempted siblings: no member of the cluster is moved.
   "De-overlap for #[0-9]+ \\\"(?:Probodobodyne Experiment Control Station|Mini-NUK-PD Radioisotope Thermoelectric Generator|Grand Slam Passive Seismometer|Go-ob ED Monitor)\\\": nudged",
   # The picked-up member is Disassembled: nothing spawns it.
-  "Recording terminal: kind=Disassembled reason=ground-part-retrieved [^\\r\\n]*rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva10-spawned-count-[^\\r\\n]*-\\1-true-",
+  "Recording terminal: kind=Disassembled reason=ground-part-retrieved [^\\r\\n]*rec=([0-9a-f-]+) [\\s\\S]*MISSIONMARK label=eva10-spawned-count-[^\\r\\n]*-\\1-true-",
   # THE DEFECT's FLIGHT shape.
   "Trajectory walkback EXHAUSTED",
   # REWIND-KEPT-VESSEL-RESPAWNED-BY-STANDALONE-SEGMENT (fixed by PR #1932): the boot's stale stop

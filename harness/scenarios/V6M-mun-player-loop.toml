@@ -1197,7 +1197,7 @@ required  = [
   "PhaseLock APPLIED: mission=",
   "zeroDrift=yes",
   "scheduleWithinTol=yes",
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "surface=Proto(Icon|OrbitLine) .*body=Mun",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",

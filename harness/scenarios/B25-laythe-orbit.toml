@@ -1175,7 +1175,7 @@ required  = [
   "Recording stopped",
   "SOI change boundary suppressed in tree mode: Jool to Laythe",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Laythe",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Laythe",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

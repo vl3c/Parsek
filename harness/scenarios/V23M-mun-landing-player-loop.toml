@@ -552,7 +552,7 @@ required  = [
   "PhaseLock APPLIED: mission=",
   "zeroDrift=yes",
   "scheduleWithinTol=yes",
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=MeshSpawned .*reason=ghost-created",
   "phase=MeshDestroyed .*reason=chain-loop unit",
   # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), PREDICTED, NOT YET FLOWN on the fix: one

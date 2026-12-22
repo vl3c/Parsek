@@ -339,7 +339,7 @@ required = [
   # ---- GROUP 2: the crossing and the commit in the Mun SOI (B11's tokens) ----
   "SOI change boundary suppressed in tree mode: Kerbin to Mun",
   "committree committed=true",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
   # The probe slot opens (RF-20's measured line on this host), on THIS RewindPoint.
   "RewindPoint begin: rp=(rp_[0-9a-f]{32}) [\\s\\S]*?CommitTree promoted (?:chain-tip )?rec=\\S+ [^\\r\\n]*slot=1 rp=\\1 reason=stableLeafUnconcluded to CommittedProvisional",
   # One RewindPoint listed after the commit: the probe slot keeps it alive.

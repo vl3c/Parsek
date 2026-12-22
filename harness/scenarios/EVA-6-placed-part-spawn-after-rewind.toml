@@ -221,7 +221,7 @@ forbidden = [
   "Spawn RETIRED",
   "Spawn ABANDONED",
   "Spawn FAILED",
-  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) partPid=[0-9]+ rec=([0-9a-f]+) parentRec=([0-9a-f]+) [\\s\\S]*invokerewindtolaunch complete [\\s\\S]*source vessel pid=\\1 already exists",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=([0-9]+) partPid=[0-9]+ rec=([0-9a-f-]+) parentRec=([0-9a-f-]+) [\\s\\S]*invokerewindtolaunch complete [\\s\\S]*source vessel pid=\\1 already exists",
   "Spawn not needed for #[0-9]+ \\\"Jebediah Kerman\\\": non-leaf in tree",
   # Neither spawn is pushed off its spot by the capsule standing there first.
   "De-overlap for #[0-9]+ \\\"Jebediah Kerman\\\": nudged",
