@@ -145,7 +145,7 @@ namespace Parsek
                     lastByModule = new Dictionary<ulong, double>();
                 }
                 double floor = lastByPart.TryGetValue(evt.partPersistentId, out double prev) ? prev : double.NaN;
-                ulong moduleKey = FlightRecorder.EncodeEngineKey(evt.partPersistentId, evt.moduleIndex);
+                ulong moduleKey = FlightRecorder.EncodeEngineKey(evt.partPersistentId, DeployClipIndexOf(evt));
                 double moduleFloor = lastByModule.TryGetValue(moduleKey, out double prevOfModule) ? prevOfModule : double.NaN;
                 schedule.Add(new EndMarkedDeployEntry
                 {
@@ -154,7 +154,7 @@ namespace Parsek
                     partPersistentId = evt.partPersistentId,
                     deployed = deployed,
                     floorUT = floor,
-                    moduleIndex = evt.moduleIndex,
+                    moduleIndex = DeployClipIndexOf(evt),
                     moduleFloorUT = moduleFloor,
                 });
                 lastByPart[evt.partPersistentId] = evt.ut;
@@ -198,7 +198,7 @@ namespace Parsek
             {
                 if (schedule[i].partPersistentId != evt.partPersistentId || schedule[i].deployed != deployed) continue;
                 if (!perModule) return schedule[i].floorUT;
-                if (schedule[i].moduleIndex == evt.moduleIndex) return schedule[i].moduleFloorUT;
+                if (schedule[i].moduleIndex == DeployClipIndexOf(evt)) return schedule[i].moduleFloorUT;
             }
             return double.NaN;
         }
