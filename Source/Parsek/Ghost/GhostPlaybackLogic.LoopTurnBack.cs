@@ -74,19 +74,24 @@ namespace Parsek
             return new LoopTurnBack(offset, state.loopTurnBackBodies)
             {
                 StartStation = state.startStationPhase,
+                TurnedConicBody = state.turnedConicBody,
             };
         }
 
         /// <summary>
         /// The engine's stamp of one driven ghost: the loop's surface-coupled bodies (null for a
-        /// ghost that is not looping this frame) and the frame's live UT. A null state is a no-op.
+        /// ghost that is not looping this frame), the frame's live UT, and the body whose conics its
+        /// trajectory already hands out turned (null for all but a turned later piece). A null state
+        /// is a no-op.
         /// </summary>
-        internal static void StampLoopTurnBack(GhostPlaybackState state, LoopTurnBackBodies bodies, double liveUT)
+        internal static void StampLoopTurnBack(GhostPlaybackState state, LoopTurnBackBodies bodies, double liveUT,
+            string turnedConicBody = null)
         {
             if (state == null)
                 return;
             state.loopTurnBackBodies = bodies;
             state.loopTurnBackLiveUT = liveUT;
+            state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
@@ -100,6 +105,7 @@ namespace Parsek
                 : new LoopTurnBack(state.loopReplayOffsetSeconds, state.loopTurnBackBodies)
                 {
                     StartStation = state.startStationPhase,
+                    TurnedConicBody = state.turnedConicBody,
                 };
         }
 

@@ -1,7 +1,7 @@
 schema = 1
 id = "EVA-21-eva-spawn-standin-away"
-# NIGHTLY (seam lane on a recorded fixture). FLOWN TWICE 2026-12-22, NOT YET GREEN (todo
-# CREWLESS-EVA-SPAWN), both reds real; the green flight is owed on the snapshot rule below.
+# NIGHTLY (seam lane on a recorded fixture). LIVE-PROVEN 2026-12-22 on its third flight (todo
+# CREWLESS-EVA-SPAWN); the first two reds were real, the snapshot rule below made it green.
 #   b4815247f (no fix): `stand-in 'Mitcal Kerman' for reserved 'Jebediah Kerman' is Assigned`,
 #   the seat left empty in PART[0], then `Vessel spawned for #9 "Jebediah Kerman" ...
 #   sit=LANDED`. The save holds a spacewalk vessel with nobody in it; Jeb is Available.
