@@ -22,8 +22,12 @@ Not released yet.
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Ships of a looped mission that overlap no longer all follow one ship's orbit** in map view
+  and the Tracking Station. (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+- **The far camera stays on the copy of a looped mission you watch** when a newer copy launches
+  beside your ship. (FAR-WATCH-DROPS-COPY-AT-A-LAUNCH)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay

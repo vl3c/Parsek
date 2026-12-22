@@ -157,6 +157,9 @@ Source/Parsek/Ghost/GhostMapPresence.TrackingStationLifecycle.cs
 # presence stores as the lifecycles they extend; same exemption.
 Source/Parsek/Ghost/GhostMapPresence.PlacedModes.cs
 Source/Parsek/Ghost/GhostMapPresence.PlacedSource.cs
+# The overlap copies' own clock: a store keyed by committed index, read back at that index;
+# same exemption.
+Source/Parsek/Ghost/GhostMapPresence.OverlapSampleClock.cs
 Source/Parsek/Controllers/WatchModeController.cs
 Source/Parsek/Controllers/ParsekFlight.cs
 # The ParsekFlight partials below hold members moved verbatim out of ParsekFlight.cs

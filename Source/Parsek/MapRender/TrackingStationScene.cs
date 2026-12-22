@@ -11,9 +11,9 @@ namespace Parsek.MapRender
     /// <para>Phase 7a origin note, updated post-Phase-8: the driver run over the TS map ghosts now stamps
     /// the live drive (the StockConic seed + traced-path stamps), no longer a decision-only shadow, and
     /// the reconciler's decision-vs-old-truth comparator was RETIRED in the Phase-8 unwiring (the
-    /// recorded-vs-rendered <c>RenderParityOracle</c> is the sole acceptance axis). TS renders a single
-    /// span instance (no overlap machinery), which the span clock's
-    /// <c>ResolveTrackingStationSampleUT</c> remap already enforces.</para>
+    /// recorded-vs-rendered <c>RenderParityOracle</c> is the sole acceptance axis). A mission
+    /// that overlaps itself has one TS ghost per live copy, as in the flight map, and the driver samples
+    /// each at its own clock.</para>
     /// </summary>
     internal sealed class TrackingStationScene : GhostMapSceneBase
     {
