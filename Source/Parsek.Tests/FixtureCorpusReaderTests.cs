@@ -68,7 +68,7 @@ namespace Parsek.Tests
                 Assert.Equal(a.values.Count, b.values.Count);
                 Assert.Equal(a.GetNodes("SCENARIO").Select(Text), b.GetNodes("SCENARIO").Select(Text));
             }
-            Assert.True(plain * 2 > compared, "only " + plain + " of " + compared + " saves took the fast path");
+            Assert.True(plain == compared, "only " + plain + " of " + compared + " saves took the fast path");
         }
 
         [Theory]

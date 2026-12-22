@@ -157,7 +157,7 @@ namespace Parsek.Tests
                             }
                             // A recording a format-2 build made (the v3 format golden's new tree):
                             // not an old recording, so not this cell's subject.
-                            newLayout++;
+                            if (fixture != "v3") newLayout++;
                             continue;
                         }
                         if (stored != "1")
@@ -178,7 +178,7 @@ namespace Parsek.Tests
 
             Assert.True(fixtures >= 17, "each part must cover its part of the fixture inventory (covered " + fixtures + ")");
             Assert.True(problems.Count == 0, problems.Count + " problem(s):\n" + string.Join("\n", problems.Take(40)));
-            Assert.True(newLayout <= 2, newLayout + " committed fixture recordings are at format 2; only the v3 "
+            Assert.True(newLayout == 0, newLayout + " committed fixture recordings are at format 2; only the v3 "
                 + "format golden's new tree may be (a harvested fixture at format 2 would need its own cell)");
             // Most fixture recordings must reach the byte check, or the cell proves little.
             Assert.True(kept * 2 > recordings,
