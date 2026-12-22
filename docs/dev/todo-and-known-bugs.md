@@ -160,12 +160,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TS-FLY-SKIPS-SCENE-SETUP: flying a ship from the Tracking Station skips the flight scene's timeline setup [FILED 2026-12-22 from the project review, finding FLT-1; flight entry, medium-high]
+## ~~TS-FLY-SKIPS-SCENE-SETUP: flying a ship from the Tracking Station skips the flight scene's timeline setup~~ DONE 2026-12-22 (project review FLT-1; flight entry; xUnit `OnFlightReadyOrderingTests`, `ChainSpawnSuppressionTests`; OWES a reflight of FLY-3, FLY-4 and FLY-5)
 
-- What: in that flight a ship a later mission needs can turn real too early and be changed (rewind before its first mission's end, Fly another orbiting ship, warp past it). Held ships have no stand-in ghost, reserved crew are not swapped.
-- Cause: `ParsekFlight.OnFlightReady` starts the Fly segment (about 2630) and then returns at `ShouldIgnoreFlightReadyReset` (2633) or `ShouldKeepStoppedTreeAcrossFlightReadyReset` (2645), before the ghost chains, rewind holds, scene-entry vessel id and crew swap.
-- Proof: by reading. Cheapest check: `ListHandles kind=chains` should read `evaluated=false` in FLY-3 / FLY-4 / FLY-5.
-- Fix (S-M): one method for those steps, run once per scene on every exit, never ghosting the player's own ship.
+- `ParsekFlight.RunSceneEntryTimelineSteps` (`ParsekFlight.SceneEntry.cs`) holds the landed time seed, the ghost chains, the Re-Fly and rewind holds and the scene-entry vessel. The full flight-ready path always runs it; the two early exits (a Fly segment already records, or its stopped tree is kept) run it unless an earlier flight-ready event of the scene did. Log: `Scene entry timeline steps: exit=live-recorder`.
+- On `depot-route-recorded`, `rover-relay-c-recorded` and `interbody-route-recorded` the claimed ship's end row carries no dock mark, so the evaluated chains are the only stop.
+- Left out: the crew swap. On these paths the ship can be a committed one with no spawn pid on its row (`directMatch` / `unstampedMatch`), which `CrewReservationManager.ActiveVesselIsParsekSpawned` does not recognise, so its own crew would be swapped for stand-ins. No exception for the player's own ship either: Fly of a claimed ship is refused before the load (FLY-GATE-CLAIMED-VESSEL).
+- Owed: FLY-3, FLY-4, FLY-5 with the new required token `listhandles kind=chains ... evaluated=true` (red on the code before this fix).
 
 ---
 

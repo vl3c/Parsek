@@ -223,6 +223,72 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// todo TS-FLY-SKIPS-SCENE-SETUP: a Fly from the Tracking Station or the Space Center
+        /// starts its segment before the flight-ready reset, so OnFlightReady leaves early. Every
+        /// way out that keeps a flight running must still evaluate the ghost chains and restore
+        /// the vessel holds, else a ship a later mission needs turns real too early. The one exit
+        /// without them is the running restore coroutine: the pass that started it ran them.
+        /// </summary>
+        [Fact]
+        public void OnFlightReady_EveryExitRunsTheTimelineSteps()
+        {
+            string src = ParsekFlightSourceFiles.ReadText(LocateParsekFlightSource());
+            string body = MethodBody(src, "void OnFlightReady()");
+
+            string[] exits = body.Split(new[] { "return;" }, StringSplitOptions.None);
+            Assert.Equal(4, exits.Length); // three early returns and the full path
+            Assert.Contains("if (restoringActiveTree)", exits[0]);
+            Assert.Contains("RunSceneEntryTimelineStepsIfNotYetRun(\"live-recorder\");", exits[1]);
+            Assert.Contains("RunSceneEntryTimelineStepsIfNotYetRun(\"stopped-tree\");", exits[2]);
+
+            // The full path resets the chains first, so it always runs the steps, after the reset
+            // and before the pending-tree merge dialog and the crew swap.
+            int reset = exits[3].IndexOf("ResetFlightReadyState();", StringComparison.Ordinal);
+            int steps = exits[3].IndexOf("RunSceneEntryTimelineSteps(\"flight-ready\");", StringComparison.Ordinal);
+            int dialog = exits[3].IndexOf("MaybeShowPendingTreeMergeDialogOnFlightReady();", StringComparison.Ordinal);
+            int swap = exits[3].IndexOf("SwapReservedCrewInFlight()", StringComparison.Ordinal);
+            Assert.True(reset >= 0 && reset < steps && steps < dialog && dialog < swap);
+        }
+
+        [Fact]
+        public void SceneEntryTimelineSteps_KeepTheirOrder()
+        {
+            string src = File.ReadAllText(Path.Combine(
+                Path.GetDirectoryName(LocateParsekFlightSource()), "ParsekFlight.SceneEntry.cs"));
+            string body = MethodBody(src, "void RunSceneEntryTimelineSteps(string exit)");
+            string[] steps =
+            {
+                "lastLandedUT = ",
+                "SpawnHost.EvaluateAndApplyGhostChains();",
+                "PlaybackHost.RestoreReFlyInvokeHoldsFromMarker(",
+                "PlaybackHost.RestoreRewindVesselHolds(",
+                "OnFlightReadyClaimedPlayerVesselLeave(",
+                "SceneEntryVesselScope.SceneEntryActiveVesselPid =",
+            };
+            int last = -1;
+            foreach (string step in steps)
+            {
+                int at = body.IndexOf(step, StringComparison.Ordinal);
+                Assert.True(at > last, "missing or out of order: " + step);
+                last = at;
+            }
+        }
+
+        private static string MethodBody(string src, string signature)
+        {
+            int start = src.IndexOf(signature, StringComparison.Ordinal);
+            Assert.True(start >= 0, signature + " not found");
+            int depth = 0;
+            for (int i = src.IndexOf('{', start); i < src.Length; i++)
+            {
+                if (src[i] == '{') depth++;
+                else if (src[i] == '}' && --depth == 0)
+                    return src.Substring(start, i - start + 1);
+            }
+            throw new InvalidOperationException(signature + " has unbalanced braces");
+        }
+
+        /// <summary>
         /// Walks up from the current test binary directory looking for
         /// Source/Parsek/Controllers/ParsekFlight.cs so the file-scrape guard works
         /// regardless of where dotnet test is invoked from.

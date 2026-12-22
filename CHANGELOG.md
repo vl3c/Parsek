@@ -158,6 +158,8 @@ Not released yet.
   even past many close passes of the Mun or Moho. (SPAWN-CARRY-LONG-GAP)
 - **A ship you switched back to and flew on now ends its old recording where you took over,**
   keeps its crew alive and comes back after a rewind. (PREDICTED-DROP-LOST-AT-COMMIT-SELF-SUPERSEDE)
+- **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
+  ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
 
 ### Fast-forward
 
