@@ -237,11 +237,13 @@ namespace Parsek
                 ActiveMergeJournal = MergeJournal.LoadFrom(journalNode);
 
             // Switch-segment auto-record markers (Phase A.3 wiring; consume
-            // sites land in Phase C). The intent marker carries TTL + UT +
-            // ProcessSessionId so we validate freshness here at load time and
-            // clear stale-on-OnLoad rather than at consume site — that way
-            // the player isn't surprised by a delayed auto-start after they
-            // click around in TS.
+            // sites land in Phase C). The intent marker is validated here at
+            // load time and cleared stale-on-OnLoad rather than at the consume
+            // site, so the player isn't surprised by a delayed
+            // auto-start after they click around in TS. A Fly marker counts
+            // only in the FLIGHT load its own click started, whatever that
+            // load took.
+            StockActionIntentLoadTie.NoteScenarioLoaded();
             ConfigNode intentNode = node.GetNode(StockActionIntentMarker.NodeName);
             StockActionIntentMarker loadedIntent;
             if (intentNode != null && StockActionIntentMarker.TryLoadFrom(intentNode, out loadedIntent))

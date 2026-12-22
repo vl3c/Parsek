@@ -210,6 +210,17 @@ namespace Parsek.Tests
             };
         }
 
+        // The marker's own flight, ready at the moment of its click.
+        private static StockActionIntentLoadState FlightOf(StockActionIntentMarker marker)
+        {
+            return new StockActionIntentLoadState
+            {
+                IntentId = marker.IntentId,
+                Stage = StockActionIntentLoadStage.FlightReady,
+                FlightReadyRealtime = marker.CapturedRealtime,
+            };
+        }
+
         // Fails if: cross-run-orphan detection is removed or routed around
         // ProcessSessionId. This is the deterministic gate the wall-clock
         // TTL cannot provide.
@@ -219,21 +230,20 @@ namespace Parsek.Tests
             var marker = BuildMarker(StockActionType.TrackingStationFly, Guid.NewGuid());
             var classification = StockActionIntentMarker.EvaluateStaleness(
                 marker, currentProcessSessionId: Guid.NewGuid(),
-                currentRealtime: 105.0f, currentUT: 1001.0);
+                currentRealtime: 105.0f, currentUT: 1001.0, load: FlightOf(marker));
             Assert.Equal(StockActionIntentStaleness.StaleCrossRun, classification);
         }
 
-        // Fails if: TS Fly TTL drifts from the 10 s the plan documents
-        // for slow installs. >10 s after arm with same process => stale.
+        // Fails if: a TS Fly marker outlives 10 s in its own ready flight.
         [Fact]
         public void EvaluateStaleness_TrackingStationFly_PastTtl_ReturnsStaleIntentTtlExpired()
         {
             var procId = Guid.NewGuid();
             var marker = BuildMarker(StockActionType.TrackingStationFly, procId,
                 capturedRealtime: 100.0f);
-            // 11 s elapsed > 10 s TTL.
+            // 11 s after flight ready > 10 s TTL.
             var classification = StockActionIntentMarker.EvaluateStaleness(
-                marker, procId, currentRealtime: 111.0f, currentUT: 1001.0);
+                marker, procId, currentRealtime: 111.0f, currentUT: 1001.0, load: FlightOf(marker));
             Assert.Equal(StockActionIntentStaleness.StaleIntentTtlExpired, classification);
         }
 
@@ -247,7 +257,7 @@ namespace Parsek.Tests
                 capturedRealtime: 100.0f);
             // 3 s elapsed > 2 s TTL.
             var classification = StockActionIntentMarker.EvaluateStaleness(
-                marker, procId, currentRealtime: 103.0f, currentUT: 1001.0);
+                marker, procId, currentRealtime: 103.0f, currentUT: 1001.0, load: FlightOf(marker));
             Assert.Equal(StockActionIntentStaleness.StaleIntentTtlExpired, classification);
         }
 
@@ -260,13 +270,11 @@ namespace Parsek.Tests
             var marker = BuildMarker(StockActionType.TrackingStationFly, procId,
                 capturedRealtime: 100.0f, capturedUT: 5000.0);
             var classification = StockActionIntentMarker.EvaluateStaleness(
-                marker, procId, currentRealtime: 105.0f, currentUT: 4500.0);
+                marker, procId, currentRealtime: 105.0f, currentUT: 4500.0, load: FlightOf(marker));
             Assert.Equal(StockActionIntentStaleness.StaleIntentUtRegressed, classification);
         }
 
-        // Fails if: same-process F5 with a recent marker would be cleared
-        // by the staleness predicate. This is the canonical
-        // "marker survives F5/F9" case that must stay armed.
+        // Fails if: a recent marker in its own click's flight would be cleared.
         [Fact]
         public void EvaluateStaleness_SameProcessRecentMarker_ReturnsFresh()
         {
@@ -275,7 +283,7 @@ namespace Parsek.Tests
                 capturedRealtime: 100.0f, capturedUT: 1000.0);
             // 2 s elapsed, well under 10 s TTL; UT advanced normally.
             var classification = StockActionIntentMarker.EvaluateStaleness(
-                marker, procId, currentRealtime: 102.0f, currentUT: 1002.0);
+                marker, procId, currentRealtime: 102.0f, currentUT: 1002.0, load: FlightOf(marker));
             Assert.Equal(StockActionIntentStaleness.Fresh, classification);
         }
 

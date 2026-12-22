@@ -55,9 +55,9 @@ id = "EVA-6-placed-part-spawn-after-rewind"
 # fix the spawn decision's #114 safety net (GhostPlaybackLogic.IsNonLeafInTree) read the
 # placement's branch point, which names the kerbal as its parent, as "branched into a
 # continuation" and never spawned him (`Spawn not needed ... non-leaf in tree`, forbidden
-# below). His spawned vessel carries a stand-in (`Snapshot swap: 'Jebediah Kerman' ->
-# '<stand-in>'`): the fixture's Kerbal X tree still reserves Jeb open-ended (Aboard) because
-# his EVA out of it is unrecorded here, so the ordinary D12 crew swap applies. Not asserted.
+# below). He is held here (the fixture's Kerbal X tree reserves him open-ended, Aboard, because
+# his EVA out of it is unrecorded) and comes back as himself since 2026-12-22 (todo
+# REWIND-CREW-XP-LOST-TO-STAND-IN; his stand-in got the seat before). Not asserted; EVA-7 does.
 #
 # READING RUNS. `2026-09-26_2042` (EVA-4 host): INVALID, Jeb splashed down at sea, see
 # HOST. `2026-09-26_2058` (this host): every step OK, PARSEK-FAIL on three spec gaps, no
