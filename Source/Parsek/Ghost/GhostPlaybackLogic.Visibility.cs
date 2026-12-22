@@ -161,6 +161,7 @@ namespace Parsek
             // here means the same thing as at the playback event sites.
             var partContainer = GhostVisualBuilder.GetGhostPartContainer(state.ghost.transform);
             if (partContainer == null) return 0;
+            state.loopPartMaskHiddenPids = null;
             int reactivated = 0;
             for (int c = 0; c < partContainer.childCount; c++)
             {

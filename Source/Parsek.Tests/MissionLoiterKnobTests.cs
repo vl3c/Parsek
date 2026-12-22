@@ -350,7 +350,7 @@ namespace Parsek.Tests
 
         // minSpacing 4000 leaves an observable tail after launch 0: launches land at 1000
         // (d=-4, cut) and 5000 (k=5, d=+4, extension).
-        private static MissionRelaunchSchedule MakeClockSchedule()
+        internal static MissionRelaunchSchedule MakeClockSchedule()
         {
             return new MissionRelaunchSchedule(
                 0.0, 1000.0, new double[0], new double[0], 0.0,

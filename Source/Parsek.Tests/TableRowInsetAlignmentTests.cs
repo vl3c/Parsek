@@ -955,7 +955,7 @@ namespace Parsek.Tests
             string refresh = MethodBody(prepared, "GetCandidates", file);
             Assert.Contains("Event.current.type == EventType.Layout", refresh);
             Assert.Matches(@"if\s*\(\s*layoutPass\s*&&", refresh);
-            Assert.Contains("DeriveCandidatesAndNearMisses(out cachedCandidates, out cachedNearMisses)", refresh);
+            Assert.Matches(@"DeriveCandidatesAndNearMisses\(\s*out cachedCandidates, out cachedNearMisses, trimOffers\.Offer\)", refresh);
             Assert.Contains("cachedNearMissGroups = BuildNearMissGroups(", refresh);
             Assert.Contains("RebuildCandidateDisplayCache(", refresh);
             // The one derivation call of the window: a second would analyse every mission twice.
