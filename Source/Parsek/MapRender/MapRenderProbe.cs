@@ -1863,7 +1863,8 @@ namespace Parsek
                 intendedSeed = freshSeed;
 
             FaithfulParitySample sample = ComputeFaithfulOrbitParity(
-                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed);
+                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed,
+                GhostMapPresence.FindRecordingIndexByVesselPid(pid));
 
             // Batch skip/sample accounting (house convention: count in the loop, one summary after it -
             // see the LateUpdate summary emit). Without this, "zero parity lines" in a sign-off log was
@@ -1919,7 +1920,7 @@ namespace Parsek
         internal static FaithfulParitySample ComputeFaithfulOrbitParity(
             Orbit renderedOrbit, CelestialBody renderedBody,
             double loopShift, double currentUT, string recId,
-            OrbitSegment? intendedSeed = null)
+            OrbitSegment? intendedSeed = null, int recordingIndex = -1)
         {
             if (renderedOrbit == null || renderedBody == null)
                 return FaithfulParitySample.Skip("no-rendered-orbit");
@@ -2024,7 +2025,8 @@ namespace Parsek
             // conic is measured against is the copy the map draws: turned with the planet for a looped
             // ground-ending predicted tail (R4b), the covering segment itself otherwise.
             OrbitSegment drawnCovering = GhostPlaybackLogic.TurnMapTailSegment(
-                rec, covering, loopShift, recordedBody, "probe-faithful");
+                rec, covering, loopShift, recordedBody, "probe-faithful",
+                GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift));
             Orbit recordedOrbit = BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift);
             if (recordedOrbit == null)
                 return FaithfulParitySample.Skip("reference-orbit-build-failed");

@@ -535,8 +535,8 @@ namespace Parsek
         /// (<paramref name="turnBack"/> active, its offset the live UT minus the drawn UT) of a
         /// predicted path that ends on the ground is turned with the planet by the drawn UT minus
         /// the live UT plus the map's body-fixed shift on that body
-        /// (<see cref="GhostPlaybackLogic.MapBodyFixedShiftSeconds"/>, the loop turn-back alone,
-        /// never the phasing knob): the same turn every map conic of the tail takes
+        /// (<see cref="GhostPlaybackLogic.MapBodyFixedShiftSeconds"/>, the phasing knob's shift from
+        /// <see cref="LoopTurnBack.KnobShiftSeconds"/>): the same turn every map conic of the tail takes
         /// (<see cref="GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds"/>), so the marker rides
         /// the turned line. 0 for a sample placement, outside a loop, at a zero offset, or for a
         /// tail that does not end on the ground. Pure.

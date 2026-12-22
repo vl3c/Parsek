@@ -161,7 +161,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open; sequence step R11 |
 | T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open; sequence step R11 |
 | T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | RULED 2026-12-20 "Same station stop": map the flipped window to its station by part set and fold it like any re-dock there; to build; sequence step R11 |
-| T6.7 | `ROUTE-CREATION-TREE-IDS-UNREAD`, `LOOPED-DOCK-LIVE-STATION` leftovers, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE` | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
+| T6.7 | `ROUTE-CREATION-TREE-IDS-UNREAD`, `LOOPED-DOCK-LIVE-STATION` leftovers, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE` | Re-read against F2; close what F2 makes moot, keep the rest. | `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` built 2026-12-22 by sequence step L2, flight owed; re-read owed for the others; sequence step R11 |
 
 ## 7. F5 Proving lanes (section B; owner card C6: every item gets a lane)
 

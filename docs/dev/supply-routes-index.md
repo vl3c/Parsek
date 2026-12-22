@@ -164,8 +164,8 @@ Open:
   seam verb `SetVesselOrbit`; green `2026-12-19_1702`.
 - `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump turned loaded orbits in low orbit (the FF button's twin of the time jump fix); built 2026-12-19 (T6.3), not yet seen in game.
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
-- `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`:
-  looped-docking leftovers.
+- ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~: built 2026-12-22 (step L2), not yet flown.
+- `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`: looped-docking leftover.
 - `ROUTE-CREATION-TREE-IDS-UNREAD`.
 - Route items inside umbrella entries: `NEXT-TESTS-TO-BUILD-2026-11-11` (linked round-trip routes and
   the "every N loops" cadence, live, which is B8; a live claw grab of a derelict and a route through

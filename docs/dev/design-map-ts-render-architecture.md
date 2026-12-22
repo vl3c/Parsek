@@ -1813,7 +1813,9 @@ forward arcs, bridge samples and conic anchor seams, the probe references) seeds
 longitude (`ShiftLongitudeDegrees(LAN, drawnUT - liveUT)`), which is the same rigid turn about the
 spin axis, and the placement resolver's orbit-tail and slide placements (plain markers, icon
 fallback) take the same turn (`ResolveMapTailPlanetTurnSeconds`, 2026-12-10, options A and B).
-The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds`, the loop
-turn-back alone, 0 on a fall's own body), never the phasing knob, so the conics, the markers and
-the polyline fill agree (todo LOOP-MAP-POLYLINE-PHASING-KNOB for the knob). Stored segments,
+The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds`), which since
+2026-12-22 is the flight positioner's: the replay offset on an orbit-only body, else the phasing
+knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body takes), never both.
+So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
+knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.

@@ -320,6 +320,13 @@ namespace Parsek
                         // Override UT for positioning — use parent's loop clock
                         var syncCtx = ctx;
                         syncCtx.currentUT = parentLoopUT;
+                        // A parent whose launch retimed a coast is drawn derotated by the phasing
+                        // knob (UpdateUnitMemberPlayback 5c), and debris recorded beside it takes
+                        // the same shift; 0 for every other parent.
+                        double parentKnobShift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                            parentIdx, ctx.currentUT, parentLoopUT, currentLoopUnits);
+                        if (state != null)
+                            state.bodyFixedShiftSeconds = parentKnobShift;
                         // A turned rider is stamped before anything places it or measures its
                         // distance, the state created inside the render included (review C3).
                         SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
@@ -331,7 +338,10 @@ namespace Parsek
                                     ref state, ref ghostActive))
                             {
                                 if (state != null)
+                                {
                                     state.loopCycleIndex = parentCycle;
+                                    state.bodyFixedShiftSeconds = parentKnobShift;
+                                }
                             }
                         }
                         finally

@@ -731,7 +731,8 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 - A TimingOnly plan (every committed station fixture: the approach was anchored in-tree to the
   start station's piece) docks up to tolD off on rung 1 and 2 (about 16 s in low Kerbin orbit), not
   closed to zero; rung 4 has leftover 0. B6 measures it. If it misses, the fix is in loop playback
-  of in-tree Relative sections (LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED, nearest entry).
+  of in-tree Relative sections (LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED, nearest entry, built
+  2026-12-22: the section turns with its anchor by the phasing knob).
 - How a rung-4 departure is drawn when the recorded stretch near S is anchored to S's own in-tree
   recording: maybe at the live S, then a jump, rather than "where S was" (rev 2 risk; Fable 12).
   LSD-7 looks at it.
