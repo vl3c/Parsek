@@ -109,3 +109,5 @@ allow Source/Parsek/Controllers/ParsekRaceBoot.cs .scenarios reads the race mark
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs NewSaveStarter creates and starts the new race's own save at the main menu, and removes it when the create fails
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race mark's node, put in that new save before its first start
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it
+allow Source/Parsek/RaceExport/RaceExportSource.cs MissionStore reads a mission's name to share it; writes nothing
+allow Source/Parsek/RaceExport/RaceExportSource.cs InertRecordingTrees reads which missions this build could not read at load, to say they are not shared; writes nothing

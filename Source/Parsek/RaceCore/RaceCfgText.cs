@@ -103,11 +103,17 @@ namespace Parsek
         /// </summary>
         internal static bool TryFormat(ConfigNode contents, out byte[] bytes, out string reason)
         {
+            return TryFormat(contents, MaxBytes, MaxLines, out bytes, out reason);
+        }
+
+        /// <summary>The same for a file of the exchange, whose reader takes longer ones.</summary>
+        internal static bool TryFormat(ConfigNode contents, int maxBytes, int maxLines, out byte[] bytes, out string reason)
+        {
             var text = new StringBuilder();
             AppendContents(contents, "", text);
             bytes = Encoding.UTF8.GetBytes(text.ToString());
             ConfigNode back;
-            if (TryParse(bytes, out back, out reason) && bytes.Length > MaxBytes)
+            if (TryParse(bytes, maxLines, out back, out reason) && bytes.Length > maxBytes)
                 reason = RaceReadReasons.TooLarge;
             if (reason != null)
                 bytes = null;

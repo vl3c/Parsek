@@ -161,8 +161,46 @@ namespace Parsek.Tests
         private string[] Said(RaceSyncDriver driver)
         {
             logLines.Clear();
-            driver.OnSessionStart();
+            driver.OnSessionStart(source, new StandingLook { DisplayName = "Vera" });
             return logLines.Where(l => l.Contains("[RaceSync]")).ToArray();
+        }
+
+        private sealed class Source : IPublicStateSource
+        {
+            internal Func<PublicStateResult> Answer = () => new PublicStateResult { NotReadyReason = "re-fly" };
+
+            public PublicStateResult Snapshot()
+            {
+                return Answer();
+            }
+        }
+
+        private readonly Source source = new Source();
+
+        private string[] SaidOfTheState(Func<PublicStateResult> answer)
+        {
+            source.Answer = answer;
+            Said(new RaceSyncDriver(folder, Me));
+            return logLines.Where(l => l.Contains("[RaceExport]")).ToArray();
+        }
+
+        [Fact]
+        public void TheSession_SaysWhatItWouldShare()
+        {
+            Assert.Contains("[INFO][RaceExport] public state: notReady reason=re-fly", Assert.Single(SaidOfTheState(source.Answer)));
+
+            var state = new PublicState(
+                new List<PublicRecording> { new PublicRecording("a", "t", 1, 2.5, "Ship", Name, 2, 4) },
+                new List<PublicTree> { new PublicTree("t", "Trip", new byte[] { 1 }) },
+                new List<PublicTreeNotReady> { new PublicTreeNotReady { TreeId = "u", Reason = "inert" } });
+            string[] lines = SaidOfTheState(() => new PublicStateResult { Shared = state });
+            Assert.Equal(2, lines.Length);
+            Assert.Contains("public state: recordings=1 trees=1 frontierUT=2.5 digest="
+                + PublicStateDigest.Compute(state, new StandingLook { DisplayName = "Vera" }) + " heldTrees=1", lines[0]);
+            Assert.Contains("public state held trees: u:inert", lines[1]);
+
+            Assert.Contains("[ERROR][RaceExport] public state: failed: System.InvalidOperationException",
+                Assert.Single(SaidOfTheState(() => { throw new InvalidOperationException("x"); })));
         }
 
         [Fact]

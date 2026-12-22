@@ -744,7 +744,7 @@ lower layers.
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
 | model | Recording, GameActions, Crew, RaceCore | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`), the race mark and its formats (`RaceLink`) |
-| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceWorld | what the mod does with the model |
+| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceExport, RaceWorld | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
 
@@ -913,7 +913,7 @@ rules is headless however long its leak list.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
   the codecs of the mark and of the race files over ConfigNode, the race
   format constants, the seat rules, the folder ports, the exchange's file
-  names, hashes and standings, the scan of the player's own standings, the
+  names, hashes, standings and public state, the scan of the player's own standings, the
   checks and the plan of a new race, the child handler contract, the race gate's decision and the
   race freeze. It names no game type and has no leaks. Only the floor, the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).

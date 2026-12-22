@@ -4197,6 +4197,34 @@ Decided in it:
 Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolderWriteTests`,
 `RaceCfgTextTests`. In-game cell `RaceExchange.LocalFolderAndShortIds`, never flown (lane RACE-9).
 
+## MP-PUBLIC-STATE: what a player shares in a race, read from their own flights [BUILT 2026-12-22, branch `mp/r3e-01-exchange-vocabulary`; multiplayer R3E-02, design 4.3, 6.1, 7.5; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: the new module `RaceExport`. `RaceExportSource` reads the effective recordings and their
+missions into a `PublicState`; `RaceTreeProjection` makes each mission's public tree file;
+`PublicStateDigest` is the one hash an unchanged state is known by. `RaceSyncDriver` logs it once per
+session (`[RaceExport] public state: ...`).
+
+Decided in it:
+
+- **The writer of the save works on copies.** `RecordingTree.Save` and `SaveRecordingInto` stamp the
+  tree and the recordings they write (order, generation, snapshot mode, folder ids), and a share may
+  change nothing. The copies hold only what is shared; the output is then cut to one list of keys
+  and nodes (`RaceTreeProjection.Shared`), so a key a later build adds stays private.
+- **A kerbal's name never goes out.** A kerbal outside is a vessel with the kerbal's name, so such a
+  recording is shared as "Kerbal on EVA".
+- **Only an open Re-Fly holds everything back.** A flight with unsaved changes, no content hash, an
+  unsafe id or a time that is no number holds back its own mission, whole; a mission this build could
+  not read at load is named with the reason `inert`.
+- **When the first recording of a mission is not shared**, the earliest shared one is written as the
+  root: the reader drops a tree whose root is missing.
+
+Owed: which reader keys R3W-03 needs beyond this list; `PROOFS` (R3E-03 / R3E-26);
+`recordedVesselGuid` and `vesselPersistentId` (R3E-25).
+
+Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
+second copy of the key list; every key the save writes is named shared or private),
+`PublicStateDigestTests`, `OwnMirrorTests`.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its

@@ -94,7 +94,9 @@ namespace Parsek
             if (game.HasGame)
             {
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
-                ReconcileSession(false)?.Sync.OnSessionStart();
+                RaceSession session = ReconcileSession(false);
+                if (session != null)
+                    session.Sync.OnSessionStart(new RaceExportSource(), session.PublicLook);
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.WritesAllowed(out _);

@@ -44,6 +44,12 @@ namespace Parsek
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
         internal readonly bool HasFolder;
 
+        /// <summary>The name, look and site as they are shared.</summary>
+        internal StandingLook PublicLook
+        {
+            get { return new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot }; }
+        }
+
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
             Link = link;
