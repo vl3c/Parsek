@@ -23,6 +23,7 @@ namespace Parsek.Tests
         private static int saveAttempts;
         private static int recalculations;
         private static int sceneLoads;
+        private static readonly List<string> IdTableSteps = new List<string>();
         private readonly string saveDir;
         private string PersistentPath => Path.Combine(saveDir, "persistent.sfs");
 
@@ -56,6 +57,8 @@ namespace Parsek.Tests
             RewindInvoker.RealtimeSecondsForTesting = null;
             RewindInvoker.FlightReadyProbeOverrideForTesting = null;
             RewindLauncher.RewindWritePersistentForTesting = null;
+            SceneExitInterceptor.ResetTestOverrides();
+            IdTableSteps.Clear();
             Messages.Clear();
             saveAttempts = 0;
             recalculations = 0;
@@ -129,11 +132,26 @@ namespace Parsek.Tests
             Assert.InRange(RunWait(() => { }, secondsPerFrame), expected, expected + 1);
         }
 
-        // The strip fails headless (no FlightGlobals), as it would on a load with a missing vessel.
-        [Fact]
-        public void ReFlyWhoseStripFails_UsesTheSameExit_AndForgetsTheOlderRewindsVesselCopies()
+        public static bool Throw() { throw new InvalidOperationException("injected"); }
+
+        // The strip fails headless (no FlightGlobals), as it would on a load with a missing vessel;
+        // the other two rows make the strip, or the bundle restore before it, throw.
+        [Theory]
+        [InlineData("vessel missing", "Rewind failed: selected vessel not present")]
+        [InlineData("strip throws", "Rewind failed: post-load strip error (injected)")]
+        [InlineData("restore throws", "Rewind failed: reconcile error (injected)")]
+        public void ReFlyWhoseStripOrRestoreFails_UsesTheSameExit(string failure, string expectedMessage)
         {
             WatchTheFailureExit();
+            if (failure == "strip throws")
+                Prefix(typeof(PostLoadStripper).GetMethod("Strip", S, null,
+                    new[] { typeof(RewindPoint), typeof(int), typeof(bool) }, null), nameof(Throw));
+            if (failure == "restore throws")
+            {
+                Prefix(System.Linq.Enumerable.Single(typeof(ReconciliationBundle).GetMethods(S),
+                    m => m.Name == "Restore" && m.GetParameters().Length == 6), nameof(Throw));
+                RewindInvokeContext.HasCapturedBundle = true;
+            }
             var slot = new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "probe" };
             ParsekScenario.SetInstanceForTesting(new ParsekScenario { RewindPoints = new List<RewindPoint>() });
             RewindInvokeContext.Pending = true;
@@ -148,11 +166,53 @@ namespace Parsek.Tests
 
             RewindInvoker.ConsumePostLoad();
 
-            Assert.StartsWith("Rewind failed: ", Assert.Single(Messages));
+            Assert.StartsWith(expectedMessage, Assert.Single(Messages));
             Assert.Equal(1, recalculations);
             Assert.False(RewindInvokeContext.Pending);
+            if (failure == "restore throws")
+                return;
             Assert.Equal(0, ClaimedVesselHoldGhost.RewindSaveVesselCount);
             Assert.Contains(logLines, l => l.Contains("Rewind-save copies dropped: count=1 reason=refly-start"));
+        }
+
+        // The session is live once the marker is written: a later step's throw is not a failed rewind.
+        [Fact]
+        public void AStepAfterTheMarkerThatThrows_IsLoggedAndNothingIsReported()
+        {
+            WatchTheFailureExit();
+            RewindInvoker.FlightReadyProbeOverrideForTesting = () => true;
+            bool nextRan = false;
+            RunWait(() =>
+            {
+                RewindInvoker.RunStepOfLiveSession("Probe step", () => throw new InvalidOperationException("injected"));
+                RewindInvoker.RunStepOfLiveSession("Next step", () => nextRan = true);
+            }, 1.0 / 60);
+            Assert.True(nextRan);
+            Assert.Empty(Messages);
+            Assert.Equal(0, recalculations);
+            Assert.Contains(logLines, l => l.Contains("[WARN]") && l.Contains("Probe step threw") && l.Contains("injected"));
+        }
+
+        [Fact]
+        public void EveryWorldStepAfterTheMarker_RunsAsAStepOfTheLiveSession()
+        {
+            string body = RewindPointSurvivesRewindTests.MethodBody(
+                RewindPointSurvivesRewindTests.ReadSource("Rewind/RewindInvoker.StripActivate.cs"),
+                "private static void RunStripActivateMarker(");
+            string after = body.Substring(body.IndexOf("ReconcileRestoredWorldAtReFlyStart(", StringComparison.Ordinal));
+            Assert.DoesNotContain("FailAfterLoad(", after);
+            foreach (string step in new[]
+            {
+                "ParsekScenario.ApplyRestoredWorldStaleVessels(", "ParsekScenario.ApplyUnrecordedWorldVessels(",
+                "ParsekScenario.ApplyRestoredWorldCarry(", "StripPreExistingDebrisForInPlaceContinuation(",
+                "ForceStageManagerRebuildAfterReFlyLoad(", "WarnOnLeftAloneNameCollisions(",
+                "VesselNameLiveSync.OnReFlyStripComplete(",
+            })
+            {
+                Assert.True(System.Text.RegularExpressions.Regex.IsMatch(after,
+                    @"RunStepOfLiveSession\(""[^""]+"",\s*\(\)\s*=>\s*" + System.Text.RegularExpressions.Regex.Escape(step)),
+                    step + " is not guarded");
+            }
         }
 
         private static void CaptureOneClaimedVessel()
@@ -282,6 +342,72 @@ namespace Parsek.Tests
 
         public static bool ParsedGame(ref Game __result) { __result = BareGame(); return false; }
         public static bool NoSceneLoad() { sceneLoads++; return false; }
+
+        public static bool NoParsedGame(ref Game __result) { __result = null; return false; }
+
+        // GamePersistence.LoadGame refills KSP's vessel id tables with the parsed save's rows, so
+        // every stop after it rebuilds them; a stop before it (a damaged save) leaves them alone.
+        // An earlier rewind's vessel copies survive every one of them.
+        [Theory]
+        [InlineData(nameof(ParsedGame), true)]
+        [InlineData(nameof(NoParsedGame), true)]
+        [InlineData(nameof(Throw), true)]
+        [InlineData(null, false)]
+        public void ARewindThatStopsAfterTheParse_RebuildsTheVesselIdTables(string loadGame, bool rebuilt)
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            PatchPersistentWrite(nameof(LockedForGood));
+            Prefix(typeof(HighLogic).GetMethod("LoadScene", new[] { typeof(GameScenes) }), nameof(NoSceneLoad));
+            if (loadGame != null)
+                Prefix(typeof(GamePersistence).GetMethod("LoadGame",
+                    new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), loadGame);
+            SceneExitInterceptor.ClearVesselIdTablesForTesting = () => IdTableSteps.Add("clear");
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = why => IdTableSteps.Add("refill");
+            CaptureOneClaimedVessel();
+            Recording rec = StoredLaunch("parsek_rw_ids");
+            if (loadGame == null)
+            {
+                string stored = Path.Combine(saveDir, "Parsek", "Saves", "parsek_rw_ids.sfs");
+                File.Delete(stored);
+                File.WriteAllBytes(stored + ".gz", new byte[] { 1, 2, 3, 4 });
+            }
+
+            Assert.False(RewindLauncher.InitiateRewind(rec, out _));
+
+            Assert.Equal(rebuilt ? new[] { "clear", "refill" } : new string[0], IdTableSteps);
+            Assert.Equal(1, ClaimedVesselHoldGhost.RewindSaveVesselCount);
+            Assert.Equal(0, sceneLoads);
+            Assert.False(RewindContext.IsRewinding);
+        }
+
+        // By the time the write finds the file held, a Re-Fly under way has ended: the message says so.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void SaveFileTakenDuringTheRewind_SaysWhenTheReFlyHasEnded(bool toCareerStart)
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            PatchPersistentWrite(nameof(LockedForGood));
+            Prefix(typeof(HighLogic).GetMethod("LoadScene", new[] { typeof(GameScenes) }), nameof(NoSceneLoad));
+            Prefix(typeof(GamePersistence).GetMethod("LoadGame",
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), nameof(ParsedGame));
+            SceneExitInterceptor.ClearVesselIdTablesForTesting = () => { };
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = why => { };
+            var scenario = new ParsekScenario
+            {
+                ActiveReFlySessionMarker = new ReFlySessionMarker
+                    { SessionId = "live", TreeId = "t", ActiveReFlyRecordingId = "fork" },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            Recording rec = StoredLaunch("parsek_rw_refly");
+
+            Assert.False(toCareerStart
+                ? RewindLauncher.InitiateRewindToCareerStart("parsek_rw_refly")
+                : RewindLauncher.InitiateRewind(rec, out _));
+
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.Equal(RewindLauncher.SaveFileInUseReFlyEndedMessage, Assert.Single(Messages));
+        }
 
         // The hold can also begin after the check: the write then stops the rewind.
         [Fact]

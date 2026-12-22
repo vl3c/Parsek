@@ -242,8 +242,8 @@ Not released yet.
   saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
 - **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
-- **A rewind stops with a message, and changes nothing, when another program is using your save
-  file.** Before, you could land in the wrong world. (REWIND-FAILURE-LEFTOVERS)
+- **A rewind stops with a message when another program is using your save file,** and your game
+  stays as it is, though a Re-Fly under way may end. (REWIND-FAILURE-LEFTOVERS)
 - **A station held back by a rewind no longer shows its ghost in the shape of an earlier rewind**
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a

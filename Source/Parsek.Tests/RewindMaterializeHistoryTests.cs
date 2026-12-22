@@ -930,8 +930,8 @@ namespace Parsek.Tests
                 "AtomicMarkerWrite(rp, selected, stripResult, sessionId)",
                 "ParsekScenario.ReconcileRestoredWorldAtReFlyStart(",
                 "HoldResurrectedVesselsWithCommittedFuture(stripResult, retireCutoffUT, sessionId)",
-                "ParsekScenario.ApplyRestoredWorldStaleVessels(",
                 "BuildInvokeHoldExcludedPids(stripResult)",
+                "ParsekScenario.ApplyRestoredWorldStaleVessels(",
                 "liveWorld: true",
                 "ParsekScenario.ApplyUnrecordedWorldVessels(",
                 "RecalculateLedgerAfterInvokeLoad(retireCutoffUT)");

@@ -124,6 +124,7 @@ namespace Parsek
             SaveFileLoadIntentRealtimeForTesting = null;
             SaveFileLoadIntentFrameForTesting = null;
             RefillVesselIdTablesForTesting = null;
+            ClearVesselIdTablesForTesting = null;
             NoSaveSceneExit.ResetForTesting();
         }
 
@@ -985,6 +986,40 @@ namespace Parsek
                 ParsekLog.Warn("SceneExit",
                     $"KSP's vessel id tables were not refilled why={why}: {ex.GetType().Name}: {ex.Message}");
             }
+        }
+
+        /// <summary>Test seam: replaces the live clear in <see cref="RebuildVesselIdTables"/>.</summary>
+        internal static Action ClearVesselIdTablesForTesting;
+
+        /// <summary>
+        /// Empties the id tables and fills them from the running flight. For a save that was
+        /// parsed and then not loaded: the parse leaves rows whose vessel is null, and
+        /// <see cref="RefillVesselIdTables"/> alone keeps a row that is there.
+        /// </summary>
+        internal static void RebuildVesselIdTables(string why)
+        {
+            try
+            {
+                if (ClearVesselIdTablesForTesting != null)
+                    ClearVesselIdTablesForTesting();
+                else
+                    ClearVesselIdTablesCore();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("SceneExit",
+                    $"KSP's vessel id tables were not emptied why={why}: {ex.GetType().Name}: {ex.Message}");
+            }
+            RefillVesselIdTables(why);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ClearVesselIdTablesCore()
+        {
+            if (FlightGlobals.fetch == null) return;
+            FlightGlobals.PersistentVesselIds.Clear();
+            FlightGlobals.PersistentLoadedPartIds.Clear();
+            FlightGlobals.PersistentUnloadedPartIds.Clear();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

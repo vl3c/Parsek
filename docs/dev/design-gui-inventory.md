@@ -7,7 +7,9 @@ SURFACE CHANGE 2026-12-22, a rewind while the save file is in use (owner ruling 
 REWIND-FAILURE-LEFTOVERS): one screen message producer joins (3.14, **110** producers, was 109), no
 window, dialog, overlay or control. `Cannot rewind: the save file is in use by another program. Try
 again in a moment.` (`RewindLauncher.AnnounceSaveFileInUse`), one per refused click (R, a rewatch's
-start, Warp to time backwards); the rewind changed nothing. A Re-Fly whose flight never finished
+start, Warp to time backwards); the game stays as it is. When the file was taken after the first
+check and a live Re-Fly had already ended, the same producer posts `... by another program. The
+Re-Fly has ended.` instead. A Re-Fly whose flight never finished
 loading now posts `Rewind failed: the flight did not finish loading` through the existing
 `RewindInvoker.ShowUserError`.
 

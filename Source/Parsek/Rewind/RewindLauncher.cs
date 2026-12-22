@@ -642,7 +642,9 @@ namespace Parsek
             // A plain rewind taken while a Re-Fly session is live ends that session here, before
             // the rewind is armed and before the load (operator ruling 2026-09-24; the reasons
             // it cannot wait for the rewind's OnLoad are on the callee).
-            MergeDialog.TryDiscardLiveReFlySessionForRewind(
+            // It cannot wait for the write either: the save's preprocessing reads the committed
+            // recordings, the ghost chains and the spawn lineage as they are with the session gone.
+            bool reFlyEnded = MergeDialog.TryDiscardLiveReFlySessionForRewind(
                 ParsekFlight.Instance?.ActiveTreeForSerialization, "Rewind",
                 out string droppedLiveTreeId, out bool droppedTreeRestored);
 
@@ -655,6 +657,7 @@ namespace Parsek
                 preProcessOwner: owner,
                 supersedeAuditOwner: owner,
                 messageLabel: "Rewind",
+                reFlyEnded: reFlyEnded,
                 refusalAnnounced: out refusalAnnounced);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Rewind");
@@ -741,6 +744,8 @@ namespace Parsek
         /// relation exists).</param>
         /// <param name="messageLabel">Message-text prefix for the adjusted-UT / failure logs
         /// ("Rewind" vs "Warp-to-game-start"); the subsystem tag stays "Rewind" either way.</param>
+        /// <param name="reFlyEnded">True when this click already ended a live Re-Fly session, which a
+        /// stop on a held save file then says.</param>
         /// <param name="refusalAnnounced">True only when the rewind stopped with its own screen
         /// message: a damaged compressed save (<see cref="RewindSaveDamagedMessage"/>), or a save
         /// file another program holds (<see cref="SaveFileInUseMessage"/>).</param>
@@ -749,12 +754,15 @@ namespace Parsek
             Recording preProcessOwner,
             Recording supersedeAuditOwner,
             string messageLabel,
+            bool reFlyEnded,
             out bool refusalAnnounced)
         {
             refusalAnnounced = false;
             string tempCopyName = null;
             double rewindSaveOwnUT = double.NaN;
             bool sceneLoadRequested = false;
+            bool saveParsed = false;
+            Dictionary<uint, ConfigNode> holdCopiesBefore = ClaimedVesselHoldGhost.RewindSaveVessels;
             var replayScopeBefore = new PlaybackScopeTracker.ScopeCopy();
             // The OnLoad this load leads to does NOT read the rewind save's scenario node:
             // SpaceCenterMain.Start reloads persistent.sfs from disk, so the RP list it
@@ -811,6 +819,7 @@ namespace Parsek
                 // world this load lands in (todo REWIND-RESTORED-WORLD-PHASE-3).
                 PreRewindWorldCapture.CaptureLive(messageLabel, ReadPreRewindSpawnLineage,
                     GhostMapPresence.IsGhostOrDroneVessel, ReadPreRewindParsekSpawnPids());
+                saveParsed = true;
                 Game game = GamePersistence.LoadGame(tempCopyName, HighLogic.SaveFolder, true, false);
 
                 // Delete the temp copy (file already parsed into Game object)
@@ -876,13 +885,12 @@ namespace Parsek
                 WriteRewindGameAsPersistent(game, messageLabel, out bool saveFileInUse);
                 if (saveFileInUse)
                 {
-                    // Taken between the check at the click and this write. Nothing of the rewind
-                    // is on disk or in the live game yet, so it stops here (owner ruling
+                    // Taken between the check at the click and this write. The rewind is neither
+                    // on disk nor the current game yet, so it stops here (owner ruling
                     // 2026-12-22) instead of landing in the newest world with the clock wound back.
                     PreRewindWorldCapture.Drop("save file in use");
-                    ClaimedVesselHoldGhost.DropRewindSaveVessels("save file in use");
                     ResetRewindFlags();
-                    AnnounceSaveFileInUse(messageLabel);
+                    AnnounceSaveFileInUse(messageLabel, reFlyEnded);
                     refusalAnnounced = true;
                     return false;
                 }
@@ -933,8 +941,25 @@ namespace Parsek
             finally
             {
                 if (!sceneLoadRequested)
-                    PlaybackScopeTracker.RestoreAfterAbandonedRewind(replayScopeBefore);
+                    UndoAbandonedRewind(replayScopeBefore, holdCopiesBefore, saveParsed, messageLabel);
             }
+        }
+
+        /// <summary>
+        /// Every exit of <see cref="ExecuteRewindSaveLoad"/> that leaves the player in the scene
+        /// they clicked in: the replay scope and an earlier rewind's held vessel copies go back
+        /// to what they were, and KSP's vessel id tables are rebuilt when the save was parsed.
+        /// <c>GamePersistence.LoadGame</c> empties those tables and fills them with the parsed
+        /// save's vessels, which have no live vessel behind them.
+        /// </summary>
+        private static void UndoAbandonedRewind(
+            PlaybackScopeTracker.ScopeCopy replayScopeBefore,
+            Dictionary<uint, ConfigNode> holdCopiesBefore, bool saveParsed, string messageLabel)
+        {
+            PlaybackScopeTracker.RestoreAfterAbandonedRewind(replayScopeBefore);
+            ClaimedVesselHoldGhost.RestoreRewindSaveVessels(holdCopiesBefore);
+            if (saveParsed)
+                SceneExitInterceptor.RebuildVesselIdTables("rewind-stopped " + messageLabel);
         }
 
         /// <summary>
@@ -993,7 +1018,7 @@ namespace Parsek
             if (RefuseWhileSaveFileInUse("Warp-to-game-start"))
                 return false;
 
-            MergeDialog.TryDiscardLiveReFlySessionForRewind(
+            bool reFlyEnded = MergeDialog.TryDiscardLiveReFlySessionForRewind(
                 ParsekFlight.Instance?.ActiveTreeForSerialization, "Warp-to-game-start",
                 out string droppedLiveTreeId, out bool droppedTreeRestored);
 
@@ -1015,6 +1040,7 @@ namespace Parsek
                 preProcessOwner: null,
                 supersedeAuditOwner: null,
                 messageLabel: "Warp-to-game-start",
+                reFlyEnded: reFlyEnded,
                 refusalAnnounced: out _);
             if (!loaded)
                 UndoLiveTreeDropAfterFailedRewind(droppedLiveTreeId, droppedTreeRestored, "Warp-to-game-start");
@@ -1047,11 +1073,19 @@ namespace Parsek
         internal const string SaveFileInUseMessage =
             "Cannot rewind: the save file is in use by another program. Try again in a moment.";
 
-        private static void AnnounceSaveFileInUse(string messageLabel)
+        /// <summary>
+        /// <see cref="SaveFileInUseMessage"/> for a rewind that had already ended the Re-Fly under
+        /// way when the save file turned out to be held.
+        /// </summary>
+        internal const string SaveFileInUseReFlyEndedMessage =
+            "Cannot rewind: the save file is in use by another program. The Re-Fly has ended.";
+
+        private static void AnnounceSaveFileInUse(string messageLabel, bool reFlyEnded)
         {
             ParsekLog.Error("Rewind",
-                $"{messageLabel} refused: persistent.sfs is held by another program; the game stays as it is");
-            ParsekLog.ScreenMessage(SaveFileInUseMessage, 5f);
+                $"{messageLabel} refused: persistent.sfs is held by another program; the game stays as it is" +
+                $" reFlyEnded={reFlyEnded}");
+            ParsekLog.ScreenMessage(reFlyEnded ? SaveFileInUseReFlyEndedMessage : SaveFileInUseMessage, 5f);
         }
 
         /// <summary>
@@ -1063,7 +1097,7 @@ namespace Parsek
         {
             if (FileIOUtils.WaitUntilWritable(ResolvePersistentSavePath(), "Rewind"))
                 return false;
-            AnnounceSaveFileInUse(messageLabel);
+            AnnounceSaveFileInUse(messageLabel, reFlyEnded: false);
             return true;
         }
 

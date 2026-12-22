@@ -114,7 +114,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: reconciliation restore threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: reconcile error ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: reconcile error ({ex.Message})", retireCutoffUT);
                     TryDeleteTemp(tempPath);
                     RewindInvokeContext.Clear();
                     return;
@@ -328,7 +328,7 @@ namespace Parsek
         /// <summary>Test seam: when non-null, replaces the real clock of the wait for the flight.</summary>
         internal static Func<double> RealtimeSecondsForTesting;
 
-        private static double RealtimeSeconds()
+        internal static double RealtimeSeconds()
         {
             return RealtimeSecondsForTesting != null ? RealtimeSecondsForTesting() : RealtimeSecondsCore();
         }

@@ -517,6 +517,35 @@ namespace Parsek.Tests
             }
         }
 
+        // A save that was parsed and not loaded leaves rows with a null vessel, which the refill
+        // keeps: the clear has to come first, and a failed clear must not lose the refill.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RebuildVesselIdTables_EmptiesThenRefills(bool clearThrows)
+        {
+            var table = new DictionaryValueList<uint, string>();
+            table.Add(7u, null);
+            Assert.False(SceneExitInterceptor.AddIfMissing(table, 7u, "live"));
+            var steps = new List<string>();
+            SceneExitInterceptor.ClearVesselIdTablesForTesting = () =>
+            {
+                steps.Add("clear");
+                if (clearThrows) throw new InvalidOperationException("injected");
+                table.Clear();
+            };
+            SceneExitInterceptor.RefillVesselIdTablesForTesting = why =>
+            {
+                steps.Add("refill " + why);
+                SceneExitInterceptor.AddIfMissing(table, 7u, "live");
+            };
+
+            SceneExitInterceptor.RebuildVesselIdTables("probe");
+
+            Assert.Equal(new[] { "clear", "refill probe" }, steps);
+            Assert.Equal(clearThrows ? null : "live", table[7u]);
+        }
+
         [Fact]
         public void AddIfMissing_KeepsARowThatIsThereAndSkipsIdZero()
         {

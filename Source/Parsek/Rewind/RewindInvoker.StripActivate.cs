@@ -220,21 +220,24 @@ namespace Parsek
                 // back through its replay and end spawn. The re-flown and stripped vessels and the
                 // session's own tree are left alone. Before the step 5 recalc, so the kerbals the
                 // removal sets Available are what the recalc reserves from.
-                HashSet<uint> invokeExcludedPids;
-                ParsekScenario.ApplyRestoredWorldStaleVessels(
-                    restoredWorldPlan?.Inventory, retireCutoffUT,
-                    restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
-                    invokeExcludedPids = BuildInvokeHoldExcludedPids(stripResult),
-                    liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
+                HashSet<uint> invokeExcludedPids = BuildInvokeHoldExcludedPids(stripResult);
+                RunStepOfLiveSession("Restored-world stale vessels", () =>
+                    ParsekScenario.ApplyRestoredWorldStaleVessels(
+                        restoredWorldPlan?.Inventory, retireCutoffUT,
+                        restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
+                        invokeExcludedPids,
+                        liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart));
 
                 // Step 4d (todo REWIND-RESTORED-WORLD-PHASE-3 part B): the vessels no recording
                 // covers. One the rewind point lacks that existed by the rewind UT comes back as it
                 // was before the Re-Fly; one that left the world is removed, or held until it
                 // leaves. The re-flown and stripped vessels are left alone. Before the step 5 recalc.
-                ParsekScenario.ApplyUnrecordedWorldVessels(
-                    retireCutoffUT, invokeExcludedPids, true /* live world */,
-                    RewindSpawnScope.RestoredWorldContextReFlyStart);
-                ParsekScenario.ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextReFlyStart);
+                RunStepOfLiveSession("Unrecorded world vessels", () =>
+                    ParsekScenario.ApplyUnrecordedWorldVessels(
+                        retireCutoffUT, invokeExcludedPids, true /* live world */,
+                        RewindSpawnScope.RestoredWorldContextReFlyStart));
+                RunStepOfLiveSession("Restored-world carry", () =>
+                    ParsekScenario.ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextReFlyStart));
 
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the
@@ -268,7 +271,8 @@ namespace Parsek
                 // not in-place continuation (placeholder pattern keeps the live
                 // pre-rewind active vessel in scene; killing matching debris there
                 // would risk taking the player's actively-re-flown vessel).
-                StripPreExistingDebrisForInPlaceContinuation(stripResult);
+                RunStepOfLiveSession("Pre-existing debris strip",
+                    () => StripPreExistingDebrisForInPlaceContinuation(stripResult));
 
                 // Bug: KSP's StageManager stack ends up unresponsive after a
                 // ProtoVessel.Load when the underlying quicksave was captured
@@ -285,7 +289,8 @@ namespace Parsek
                 // stack was already correct, so we run it on every Re-Fly
                 // load (in-place AND placeholder paths). See open-bug entry
                 // "capsule upper-stage staging unresponsive after Re-Fly load".
-                ForceStageManagerRebuildAfterReFlyLoad(stripResult, sessionId);
+                RunStepOfLiveSession("Stage rebuild",
+                    () => ForceStageManagerRebuildAfterReFlyLoad(stripResult, sessionId));
 
                 // Diagnostic hint: a pre-existing quicksave vessel whose name
                 // matches a recording in the re-fly tree produces two
@@ -294,12 +299,13 @@ namespace Parsek
                 // prior-career "Kerbal X" at 162 km. Warn so the player knows
                 // not to blame the re-fly pipeline — the real vessel predates
                 // the rewind and is outside the tree.
-                WarnOnLeftAloneNameCollisions(stripResult);
+                RunStepOfLiveSession("Name collision check", () => WarnOnLeftAloneNameCollisions(stripResult));
 
                 // Vessel names (design 7.6): the Re-Fly attempt starts a new flight epoch (its
                 // Discard / Retry cancel exactly its stock renames), and the post-load live write
                 // pass runs now that the strip has finished.
-                VesselNameLiveSync.OnReFlyStripComplete(sessionId, UnityEngine.Time.realtimeSinceStartup);
+                RunStepOfLiveSession("Vessel name pass", () =>
+                    VesselNameLiveSync.OnReFlyStripComplete(sessionId, UnityEngine.Time.realtimeSinceStartup));
             }
             finally
             {
@@ -308,6 +314,25 @@ namespace Parsek
                 // in the save root is user-visible clutter.
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Runs one step of <see cref="RunStripActivateMarker"/> that follows the marker write.
+        /// The Re-Fly session is live from that write on, so a step that throws is logged and the
+        /// next one runs: an escaping exception would tell the player the rewind failed while
+        /// they are flying it.
+        /// </summary>
+        internal static void RunStepOfLiveSession(string step, Action run)
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(InvokeTag,
+                    $"{step} threw, the Re-Fly goes on (non-fatal): {ex.GetType().Name}: {ex.Message}");
             }
         }
 
