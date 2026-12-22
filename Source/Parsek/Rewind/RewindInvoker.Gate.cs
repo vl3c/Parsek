@@ -428,8 +428,9 @@ namespace Parsek
         }
 
         // ----------------------------------------------------------------
-        // Per-RP precondition cache. Populated by CanInvoke. A failed check is asked again
-        // after 60 s; a passed one is kept while the stored file is the one that was read.
+        // Per-RP precondition cache. Populated by CanInvoke. An answer about the file's content
+        // is kept while the stored file is the one that was read; a file that could not be read
+        // is asked again after 60 s.
         // ----------------------------------------------------------------
 
         internal struct PreconditionResult
@@ -438,6 +439,9 @@ namespace Parsek
             public string Reason;
             public DateTime CheckedAtUtc;
             public QuicksaveFileStamp File;
+            /// <summary>The file was missing or could not be read, so the refusal says nothing
+            /// about its content and expires.</summary>
+            public bool NotRead;
         }
 
         /// <summary>Which stored file a precondition check read: its path, length and last
@@ -491,12 +495,13 @@ namespace Parsek
             }
 
             /// <summary>
-            /// True when the cached answer still stands. Every 60 s a passed answer is held
-            /// against the file at <paramref name="absolutePath"/> and kept, without a read, while
-            /// path, length and write time are unchanged (todo REWIND-SAVES-REREAD-EACH-MINUTE:
-            /// an open window asks per draw). The check's other input, the loaded parts, changes
-            /// only with a debug database reload. A failed answer always expires, and a scene
-            /// unload drops every answer (<see cref="ClearAll"/>).
+            /// True when the cached answer still stands. Every 60 s a pass or a refusal the
+            /// file's content earned (missing parts) is held against the file at
+            /// <paramref name="absolutePath"/> and kept, without a read, while path, length and
+            /// write time are unchanged (todo REWIND-SAVES-REREAD-EACH-MINUTE: an open window asks
+            /// per draw). The check's other input, the loaded parts, changes only with a restart
+            /// or a debug database reload. A file that could not be read is always asked again,
+            /// and a scene unload drops every answer (<see cref="ClearAll"/>).
             /// </summary>
             internal static bool IsValid(RewindPoint rp, string absolutePath)
             {
@@ -505,12 +510,13 @@ namespace Parsek
                 if (!cache.TryGetValue(rp.RewindPointId, out result)) return false;
                 DateTime now = DateTime.UtcNow;
                 if (now - result.CheckedAtUtc < Ttl) return true;
-                if (!result.Passed || !result.File.IsSameFile(QuicksaveFileStamp.Read(absolutePath)))
+                if (result.NotRead || !result.File.IsSameFile(QuicksaveFileStamp.Read(absolutePath)))
                     return false;
                 result.CheckedAtUtc = now;
                 cache[rp.RewindPointId] = result;
                 ParsekLog.VerboseRateLimited(InvokeTag, "precondition-kept-" + rp.RewindPointId,
-                    $"Precondition kept without a read: rp={rp.RewindPointId} file unchanged", 600.0);
+                    $"Precondition kept without a read: rp={rp.RewindPointId} file unchanged " +
+                    $"passed={result.Passed}", 600.0);
                 return true;
             }
 
@@ -566,6 +572,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(absolutePath) || !File.Exists(absolutePath))
                 {
                     result.Passed = false;
+                    result.NotRead = true;
                     result.Reason = "Quicksave file missing on disk";
                     return result;
                 }
@@ -611,6 +618,7 @@ namespace Parsek
                     // the point's content is known, so it fails this check without being marked
                     // Corrupted, and the cache's TTL retries it.
                     result.Passed = false;
+                    result.NotRead = true;
                     result.Reason = ReadFailedQuicksaveReason(ex.Message);
                     ParsekLog.Warn(InvokeTag,
                         $"Precondition failed: rp={rp.RewindPointId} reason='{result.Reason}' " +

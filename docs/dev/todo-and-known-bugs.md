@@ -301,7 +301,7 @@ Small items, listed only here ("once" = read once, not checked again):
 ## ~~REWIND-SAVES-REREAD-EACH-MINUTE: with the Recordings or Timeline window open rewind saves are read again each minute~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding RWD1-2; performance, low-medium]
 
 - Was 104 to 211 ms per 1.7 MB save (mono, cloud), once a minute per point asked about.
-- Built: `RewindInvoker.PreconditionCache.IsValid` keeps a passed check while the stored file's path, length and write time are the ones that were read; a failed one still expires after 60 s and a scene unload drops all (`RewindPointContainerTests`).
+- Built: `RewindInvoker.PreconditionCache.IsValid` keeps a passed check, and a refusal for missing parts (loaded parts change only with a restart), while the stored file's path, length and write time are the ones that were read; a file that could not be read is asked again after 60 s and a scene unload drops all (`RewindPointContainerTests`).
 - Owed: a flight log with a window open for over a minute showing `Precondition kept without a read: rp=`.
 
 ---
@@ -433,13 +433,13 @@ Checked against a career of a real one's shape (the C1Career fixture copied to 5
 
 - **MAP2-4, open:** with the map open after a rewind to before most of the career, the content hash of every recording ahead of the clock (3.3 ms if all are) and its chain member list (up to 4.7 ms). Fix: test "not started" first, hash only on change. The code is `GhostTrajectoryPolylineRenderer`, rewritten by PR #3399, so do it after that lands.
 - **Not worth it at real sizes** (do not re-file without a save that shows more): PERF-6 (activation start, 0.7 ms for the whole career; no version covers what it reads, so a cache could go stale), GPE1-2 (the largest real mission has 17 recordings: 0.15 ms), GPE1-3 (0.05 ms idle, 0.07 ms looping), MAP1-4 (no real save uses an Auto loop; one adds 0.2 ms).
-- Owed: a re-flight of CQI-1 (flight), MFL-1 (map) and TSG-1 (Tracking Station) for unchanged behaviour.
+- Owed: a re-flight of MFL-1 (map) and TSG-1 (Tracking Station) for unchanged behaviour. CQI-1 (flight) is skipped: it flies only on the steam-mirror copy.
 
 ---
 
 ## ~~RECORDINGS-WINDOW-SLOW-REFLY: with a Re-Fly point in the save, the Recordings window can take seconds per frame in a large career~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding RWD2-3; performance, high]
 
-- Checked on a played career (the C1Career fixture, 110 recordings, one rewind point, no unfinished flight listed): 67 ms and 23 MB per window event before, 0.2 ms and 15 KB after. The same career at 550 recordings: 516 ms per member list and one list per drawn folder before, 2.4 ms for the whole window after.
+- Checked on a played career (the C1Career fixture, 110 recordings, one rewind point, no unfinished flight listed): 67 ms and 23 MB per window event before, 0.2 ms and 15 KB after. The same career at 550 recordings: 516 ms per member list and one list per drawn folder before; after, 2.4 ms for the member list and every folder, plus about 0.1 ms for each drawn row (2.13 ms per 20 rows).
 - Built: the window computes the members once per draw and hands them to every folder; a pass shares one `RewindSlotClaims` (each slot's walks run once, also in the timeline build); a single question no longer builds an index of all recordings. Nothing is kept between draws. `UnfinishedFlightsSlotClaimsTests` compares pass and single answers over every fixture save with a rewind point.
 - Owed: the owner's look at the window in his large career.
 

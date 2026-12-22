@@ -295,9 +295,38 @@ namespace Parsek.Tests
             Assert.Equal(2, partLookups);
         }
 
-        // A refusal is asked again after its minute although the file is the same.
+        // Loaded parts change only with a restart, so a missing part is an answer about the same
+        // file too: kept while the file is unchanged, read again once it is not. The mark is
+        // taken off by hand because a marked point never reaches the cache.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CanInvoke_PointWithAMissingPart_IsReadAgainOnlyWhenItsFileChanged(bool fileChanged)
+        {
+            RewindPoint rp = StoreOnePartPoint();
+            partExists = false;
+            Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
+            Assert.Equal("Missing parts: modPart", reason);
+            Assert.Equal(1, partLookups);
+
+            rp.Corrupted = false;
+            if (fileChanged)
+                File.SetLastWriteTimeUtc(CompressedPath, File.GetLastWriteTimeUtc(CompressedPath).AddSeconds(5));
+            AgeCheckBySeconds(rp, 61);
+            Assert.False(RewindInvoker.CanInvoke(rp, out reason));
+            Assert.Equal("Missing parts: modPart", reason);
+            Assert.Equal(fileChanged ? 2 : 1, partLookups);
+
+            // The next scene, or the next start with the mod back, asks the file.
+            rp.Corrupted = false;
+            RewindInvoker.PreconditionCache.ClearAll();
+            partExists = true;
+            Assert.True(RewindInvoker.CanInvoke(rp, out reason), reason);
+        }
+
+        // A file that could not be read is asked again after its minute although it is the same.
         [Fact]
-        public void CanInvoke_PointThatFailed_IsReadAgainAMinuteLater()
+        public void CanInvoke_PointThatCouldNotBeRead_IsReadAgainAMinuteLater()
         {
             RewindPoint rp = StoreOnePartPoint();
             int reads = 0;
