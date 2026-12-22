@@ -12136,7 +12136,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The <c>old-ground-route</c> preset behind <c>RVR-27-old-route-drops-docked-wait</c>:
+        /// The <c>old-ground-route</c> preset behind <c>RVR-28-old-route-drops-docked-wait</c>:
         /// adds a supply route an older build saved in the middle of a run
         /// (<see cref="Logistics.OldGroundRouteLaneTests"/>) to the host's own ParsekScenario.
         /// Never cleans the save and never purges a sidecar, so

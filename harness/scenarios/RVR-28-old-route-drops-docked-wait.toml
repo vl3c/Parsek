@@ -1,8 +1,8 @@
 schema = 1
-id = "RVR-27-old-route-drops-docked-wait"
+id = "RVR-28-old-route-drops-docked-wait"
 tier = "nightly"
 # =====================================================================================
-# RVR-27: AN EXISTING SUPPLY ROUTE LOADED IN THE MIDDLE OF A RUN ENDS THAT RUN AS IT WAS, AND
+# RVR-28: AN EXISTING SUPPLY ROUTE LOADED IN THE MIDDLE OF A RUN ENDS THAT RUN AS IT WAS, AND
 # LEAVES OUT THE DOCKED WAIT FROM THE NEXT ONE ON (todo ROUTE-DOCKED-TIME-IN-RUN, plan
 # docs/dev/plans/plan-route-instant-docks.md ruling O8: existing routes shorten too, at the same
 # multiple, and the change delivers nothing by itself). AUTHORED 2026-12-22, NEVER FLOWN: every
@@ -17,12 +17,12 @@ tier = "nightly"
 # THE CLOCK (xUnit twin: `OldGroundRouteLaneTests.OldSaveMidRun_EndsThatRunAsItWas_
 # ThenDropsTheDockedWait`, the same save through the production code):
 #   410.4   the load; nothing may be delivered or picked up by it
-#   500     READ rvr27-waiting: still the old run (a short run would have docked at A at 466.4)
+#   500     READ rvr28-waiting: still the old run (a short run would have docked at A at 466.4)
 #   513.14  the dock at A, on the old timing; the next run launches there and takes the cuts
-#   520     READ rvr27-switched: one delivery, run length 116.02 s
+#   520     READ rvr28-switched: one delivery, run length 116.02 s
 #   557.52  the pickup of run 2
 #   629.16  its dock at A, 116.02 s after its launch (675.88 on the old timing)
-#   640     READ rvr27-short: two deliveries, no third pickup before 673.54
+#   640     READ rvr28-short: two deliveries, no third pickup before 673.54
 #
 # THE CARGO. Rover B holds 400 LiquidFuel (one pickup of 154.4 in this lane, the first one was
 # flown before the save) and rover A is emptied, so both deliveries of 200 fit.
@@ -31,10 +31,10 @@ tier = "nightly"
 # older save. 2 explicit-UT jumps only. 3 no dwell. 6 retry once. 7 recordings 10..10. 8 nightly.
 # 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "RVR-27, NEVER FLOWN: rover-relay-c-recorded with the relay route of an older build in it, 60 s into a run. The run under way docks at A at UT 513.14 as it would have, then the route leaves out the docked wait at B beyond 10 s: the next run docks at A 116.02 s after its launch (UT 629.16). Two runs, two deliveries, nothing delivered by the load or the change."
+description = "RVR-28, NEVER FLOWN: rover-relay-c-recorded with the relay route of an older build in it, 60 s into a run. The run under way docks at A at UT 513.14 as it would have, then the route leaves out the docked wait at B beyond 10 s: the next run docks at A 116.02 s after its launch (UT 629.16). Two runs, two deliveries, nothing delivered by the load or the change."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "route-pickup", "route-delivery", "instant-docks", "old-save",
-        "live-state", "recorded-fixture", "injected-append", "RVR-27"]
+        "live-state", "recorded-fixture", "injected-append", "RVR-28"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
@@ -58,16 +58,16 @@ steps = [
   { cmd = "DiscardTree",                                                      expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
-  { cmd = "MissionMark",  args = { label = "rvr27-loaded" },                  expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr28-loaded" },                  expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
   { cmd = "TimeJump",     args = { ut = "500" },                              expect = "OK", budget = 300 },
-  { cmd = "MissionMark",  args = { label = "rvr27-waiting" },                 expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr28-waiting" },                 expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
   { cmd = "TimeJump",     args = { ut = "520" },                              expect = "OK", budget = 300 },
-  { cmd = "MissionMark",  args = { label = "rvr27-switched" },                expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr28-switched" },                expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
   { cmd = "TimeJump",     args = { ut = "640" },                              expect = "OK", budget = 300 },
-  { cmd = "MissionMark",  args = { label = "rvr27-short" },                   expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr28-short" },                   expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:245.6", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
@@ -88,16 +88,16 @@ count = { min = 10, max = 10 }
 [expectations.logContracts]
 required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
-  "(?s)MISSIONMARK label=rvr27-loaded (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR27 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
+  "(?s)MISSIONMARK label=rvr28-loaded (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR28 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
   # The old run is still the one flying.
-  "(?s)MISSIONMARK label=rvr27-waiting (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR27 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
+  "(?s)MISSIONMARK label=rvr28-waiting (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR28 Relay' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
   # It ends, and the route changes at the start of the next run.
-  "(?s)MISSIONMARK label=rvr27-waiting (?:(?!MISSIONMARK label=rvr27-switched ).)*Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=0 tankAfter=200 capacity=400 ",
-  "(?s)MISSIONMARK label=rvr27-waiting (?:(?!MISSIONMARK label=rvr27-switched ).)*Route run length: route 0c1d9b7a recorded=162\\.7[0-9]* -> cut=116\\.0[0-9]* interval 162\\.7[0-9]*->116\\.0[0-9]* cadence=1 site=running at ut=5(?:1[3-9]|2[0-9])",
+  "(?s)MISSIONMARK label=rvr28-waiting (?:(?!MISSIONMARK label=rvr28-switched ).)*Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=0 tankAfter=200 capacity=400 ",
+  "(?s)MISSIONMARK label=rvr28-waiting (?:(?!MISSIONMARK label=rvr28-switched ).)*Route run length: route 0c1d9b7a recorded=162\\.7[0-9]* -> cut=116\\.0[0-9]* interval 162\\.7[0-9]*->116\\.0[0-9]* cadence=1 site=running at ut=5(?:1[3-9]|2[0-9])",
   "Route run length: route 0c1d9b7a loop restarted at loopAnchorUT=513\\.1[34][0-9]* at ut=[0-9.]+ - nothing owed before it",
-  "(?s)MISSIONMARK label=rvr27-switched (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR27 Relay' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=1 ",
+  "(?s)MISSIONMARK label=rvr28-switched (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR28 Relay' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=1 ",
   # The next run, 116.02 s long.
-  "(?s)MISSIONMARK label=rvr27-short (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR27 Relay' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=2 delivered=2 ",
+  "(?s)MISSIONMARK label=rvr28-short (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR28 Relay' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=0 pickedUp=2 delivered=2 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

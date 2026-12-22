@@ -2,7 +2,7 @@
 
 Status 2026-12-22: step 2 is BUILT (branch `claude/instant-docks-local`): ground stops leave out the
 docked time beyond 10 s per dock, for new and existing routes. Section 9.2 is the inert half, 9.3 the
-switch-on. Its flights are owed (RVR-26, RVR-27 and the re-timed relay lanes). Next: step 3.
+switch-on. Its flights are owed (RVR-27, RVR-28 and the re-timed relay lanes). Next: step 3.
 Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 is merged into step
 1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
 three blockers of the Fable review of 2026-12-19 are fixed there (section 9.1, "Review fixes"), the

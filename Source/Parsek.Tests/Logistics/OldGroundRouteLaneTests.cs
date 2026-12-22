@@ -12,7 +12,7 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Lane RVR-27 (<c>harness/scenarios/RVR-27-old-route-drops-docked-wait.toml</c>): a save
+    /// Lane RVR-28 (<c>harness/scenarios/RVR-28-old-route-drops-docked-wait.toml</c>): a save
     /// written before supply routes left out docked time, loaded in the middle of a run. The
     /// <c>old-ground-route</c> preset adds the two-stop relay route to
     /// <c>rover-relay-c-recorded</c>'s own ParsekScenario, 60 s into a run it launched at UT 350.4,
@@ -28,7 +28,7 @@ namespace Parsek.Tests.Logistics
         private const double Recorded = 162.74;
         private const double Cut = 116.02;
         internal const string RouteId = "0c1d9b7a4e5f46d2a3b8c7e6f5041327";
-        internal const string RouteName = "RVR27 Relay";
+        internal const string RouteName = "RVR28 Relay";
 
         private readonly List<string> logLines = new List<string>();
 

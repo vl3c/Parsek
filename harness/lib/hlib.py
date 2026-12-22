@@ -472,7 +472,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a save at another UT or one
                                         # that already holds a route. No RP.
                                         # Consumer:
-                                        # RVR-27-old-route-drops-docked-wait.
+                                        # RVR-28-old-route-drops-docked-wait.
                                         "old-ground-route",
                                         # leaves-departure: ONE committed
                                         # single-recording tree on

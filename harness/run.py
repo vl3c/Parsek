@@ -202,7 +202,7 @@ RP_SIDECAR_BY_PRESET = {
     "launch-site-claim": None,
     # RS-1's substitute: one committed tree APPENDED to a recorded host, no RP.
     "rescan-substitute": None,
-    # RVR-27's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
+    # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
     # recording and no RP.
     "old-ground-route": None,
     # RSC-2's leaves-departure recording: one committed single-recording tree, no RP.
