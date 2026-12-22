@@ -2382,10 +2382,13 @@ def max_legal_rails_factor(body: str, altitude_m: float) -> int:
 #     every loaded vessel (debris in the atmosphere included) and turn the
 #     recorded coverage into on-rails checkpoint sections.
 #   - B4's REENTRY exo coast hops while still ascending, not only descending.
+#   - PARACHUTE DESCENTS (physics warp, 2x and never 4x): the one warp allowed
+#     inside an atmosphere. See "PARACHUTE DESCENT WARP" below.
 # NOT warped: B4's ~340 s retrograde slew. It is an attitude slew, not a coast or
 # a node wait (the ruling's scope), and rails would freeze the rotation.
-# Never warped: a commanded burn, the inside of an atmosphere, a pending stage
-# or seam step. Every warp the policy emits carries its reason in Action.text,
+# Never warped: a commanded burn, the inside of an atmosphere before a canopy is
+# fully open and its sink rate steady (or below CHUTE_DESCENT_WARP_FLOOR_M), a
+# pending stage or seam step. Every warp the policy emits carries its reason in Action.text,
 # so the runner's action line names it.
 # ---------------------------------------------------------------------------
 
@@ -2645,6 +2648,163 @@ def physics_dwell_warp_index(remaining_seconds: float) -> int:
         return 0
     return (PHYSICS_DWELL_WARP_INDEX
             if remaining_seconds > PHYSICS_DWELL_TAIL_SECONDS else 0)
+
+
+# ---------------------------------------------------------------------------
+# PARACHUTE DESCENT WARP (B1 / B4 / GS-1 machines and every machine that
+# delegates to one of them). A craft under an open canopy sinks at a constant
+# rate for tens of seconds with nothing to decide, so that hang runs at 2x
+# physics warp. Physics warp keeps every physics frame and only makes each one
+# longer (0.02 s -> 0.04 s of game time). Measured on archived flights whose
+# seam waits already ran a chute descent at 2x: the sink rate and the longest
+# recorded sample gap are the 1x values within 1 % (harness/README.md, "The
+# mission warp policy"). 4x was never measured and is not allowed.
+#
+# It starts only when the canopy has READ Deployed for the length of the stock
+# opening animation AND the sink rate held still, and it ends high enough that
+# the touchdown is a 1x touchdown. Every unread input means 1x.
+# ---------------------------------------------------------------------------
+
+# kRPC PhysicsWarpFactor index 1 = 2x (TimeWarp.physicsWarpRates 1/2/3/4).
+CHUTE_DESCENT_WARP_INDEX = 1
+CHUTE_DESCENT_WARP_RATE = 2.0
+# Back to 1x at or below this height above the ground (or the sea).
+CHUTE_DESCENT_WARP_FLOOR_M = 100.0
+# Stock flips ParachuteState to DEPLOYED at the START of the full-open
+# animation, about 8 s long on the Mk16, so the state alone is no evidence.
+CHUTE_DESCENT_OPEN_SECONDS = 8.0
+# Consecutive frames whose sink rate moved at most this much. The archived
+# descents jitter by up to 0.5 m/s once settled and change by 3 to 100 m/s per
+# frame while the canopy opens.
+CHUTE_DESCENT_SETTLE_FRAMES = 3
+CHUTE_DESCENT_SETTLE_TOLERANCE_MPS = 1.0
+# Sink rates above this are not a craft hanging under a full canopy. The fleet
+# settles between 5.4 m/s (GS-1) and 9 m/s (B4); LAY-1's drogues read Deployed at
+# a steady 25 m/s for a minute before its main canopies open, and stay at 1x.
+CHUTE_DESCENT_MAX_SINK_MPS = 15.0
+# A warp the gates ended above the floor may start once more, not flap.
+CHUTE_DESCENT_WARP_MAX_STARTS = 2
+
+
+@dataclass(frozen=True)
+class ChuteDescentWarp:
+    """What one descent carries between frames for ``chute_descent_warp_step``."""
+    cmd: int = 0                           # the commanded physics-warp index
+    starts: int = 0
+    open_since_ut: Optional[float] = None  # first frame of the Deployed run
+    settled_frames: int = 0
+    prev_ut: Optional[float] = None
+    prev_altitude: Optional[float] = None
+    prev_vertical_speed: Optional[float] = None
+
+
+def chute_descent_warp_step(warp: ChuteDescentWarp, snapshot: "TelemetrySnapshot"
+                            ) -> Tuple[ChuteDescentWarp, str]:
+    """One descent frame's decision: ``(new_warp, reason)`` where ``new_warp.cmd``
+    is the physics-warp index the frame wants (0 or CHUTE_DESCENT_WARP_INDEX).
+
+    A frame whose UT did not advance is no evidence and changes nothing. A frame
+    whose altitude did not fall drops to 1x: a destroyed craft's telemetry stops
+    moving, and the frozen-telemetry detector only counts 1x frames."""
+    ut, alt, vspd = snapshot.ut, snapshot.altitude, snapshot.vertical_speed
+    if (snapshot.vessel_lost or not _is_finite(ut) or not _is_finite(alt)
+            or not _is_finite(vspd)):
+        return ChuteDescentWarp(starts=warp.starts), "unread telemetry"
+    if warp.prev_ut is not None and ut == warp.prev_ut:
+        return warp, "clock did not advance"
+    is_open = snapshot.craft_chute_state == CHUTE_STATE_DEPLOYED
+    since = ((warp.open_since_ut if warp.open_since_ut is not None else float(ut))
+             if is_open else None)
+    steady = (warp.prev_vertical_speed is not None
+              and abs(vspd - warp.prev_vertical_speed)
+              <= CHUTE_DESCENT_SETTLE_TOLERANCE_MPS)
+    settled = warp.settled_frames + 1 if (is_open and steady) else 0
+    falling = warp.prev_altitude is not None and alt < warp.prev_altitude
+
+    refusal = ""
+    if not is_open:
+        refusal = "canopy reads %s" % (snapshot.craft_chute_state or "UNREAD")
+    elif not (_is_finite(snapshot.throttle) and snapshot.throttle <= 0.0):
+        refusal = "throttle reads %s" % _obs_fmt(snapshot.throttle)
+    elif alt <= CHUTE_DESCENT_WARP_FLOOR_M:
+        refusal = "at the %.0f m floor" % CHUTE_DESCENT_WARP_FLOOR_M
+    elif not falling:
+        refusal = "altitude is not falling"
+    elif not -CHUTE_DESCENT_MAX_SINK_MPS <= vspd < 0.0:
+        refusal = "sink rate outside 0 to %.0f m/s" % CHUTE_DESCENT_MAX_SINK_MPS
+    elif warp.cmd == 0:
+        # The start asks for more than the hold does, so jitter cannot flap it.
+        if ut - since < CHUTE_DESCENT_OPEN_SECONDS:
+            refusal = "canopy still opening"
+        elif settled < CHUTE_DESCENT_SETTLE_FRAMES:
+            refusal = "sink rate not settled"
+        elif warp.starts >= CHUTE_DESCENT_WARP_MAX_STARTS:
+            refusal = "already started %d times" % warp.starts
+    cmd = 0 if refusal else CHUTE_DESCENT_WARP_INDEX
+    return (ChuteDescentWarp(
+        cmd=cmd, starts=warp.starts + (1 if cmd and not warp.cmd else 0),
+        open_since_ut=since, settled_frames=settled, prev_ut=float(ut),
+        prev_altitude=float(alt), prev_vertical_speed=float(vspd)),
+        refusal or "canopy open, sink steady")
+
+
+def _chute_descent_warped(descent_phase: str):
+    """Decorator for a machine whose ``descent_phase`` hangs under a canopy: runs
+    the decision above on every frame of it and emits the warp on change. Leaving
+    the phase, terminal or not, drops a warp still held BEFORE the machine's own
+    actions, so no later stage, burn or seam step runs warped. The state carries
+    ``chute_warp``; its params carry ``chute_descent_warp`` (spec key
+    chuteDescentPhysicsWarp, on unless the spec turns it off)."""
+    def wrap(decide):
+        @functools.wraps(decide)
+        def decide_with_chute_warp(state, snapshot):
+            new_state, actions = decide(state, snapshot)
+            if state.done or not state.params.chute_descent_warp:
+                return new_state, actions
+            held = new_state.chute_warp
+            if new_state.done or new_state.phase != descent_phase:
+                if held.cmd == 0:
+                    return new_state, actions
+                return (replace(new_state, chute_warp=replace(held, cmd=0)),
+                        [Action(ACTION_SET_PHYSICS_WARP, 0.0,
+                                text="chute-descent: physics warp off (left %s)"
+                                     % descent_phase)] + actions)
+            warp, why = chute_descent_warp_step(held, snapshot)
+            new_state = replace(new_state, chute_warp=warp)
+            if warp.cmd == held.cmd:
+                return new_state, actions
+            return new_state, actions + [Action(
+                ACTION_SET_PHYSICS_WARP, float(warp.cmd),
+                text="chute-descent: physics warp %s (%s; alt=%s vspd=%s)"
+                     % ("on" if warp.cmd else "off", why, _obs_fmt(snapshot.altitude),
+                        _obs_fmt(snapshot.vertical_speed)))]
+        return decide_with_chute_warp
+    return wrap
+
+
+def _chute_descent_holder(state):
+    """The machine state carrying ``chute_warp``: ``state`` itself, or the flight
+    leg an SBR machine or a WR-1 hop delegates to."""
+    if hasattr(state, "chute_warp"):
+        return state
+    if hasattr(state, "hop1"):
+        hop = state.hop1 if getattr(state, "block", None) == RCR_HOP1 else state.hop2
+        return _chute_descent_holder(hop) if hop is not None else None
+    flight = getattr(state, "flight", None)
+    return flight if hasattr(flight, "chute_warp") else None
+
+
+def chute_descent_max_physics_warp(state) -> float:
+    """The physics-warp ceiling (``MissionSpec.max_physics_warp`` as a callable) of
+    the raw-kRPC hop shells: 2x once their own descent has started the warp, 0.0
+    (any physics warp is a flake) before that, in every other phase and on a lane
+    that turned it off."""
+    holder = _chute_descent_holder(state)
+    if holder is None or not holder.params.chute_descent_warp:
+        return 0.0
+    if holder.chute_warp.starts == 0 or holder.phase not in (B1_DESCENT, GS1_DESCENT):
+        return 0.0
+    return CHUTE_DESCENT_WARP_RATE
 
 
 # ---------------------------------------------------------------------------
@@ -4932,6 +5092,9 @@ class B1Params:
     # 0.0 = exact compare; the params builder defaults it to
     # HOP_FROZEN_TOLERANCE_ABS (see that constant for the gated-phase argument).
     frozen_tolerance_abs: float = 0.0
+    # 2x physics warp while hanging under a settled canopy (spec key
+    # chuteDescentPhysicsWarp; the params builder defaults it to True).
+    chute_descent_warp: bool = False
 
 
 @dataclass(frozen=True)
@@ -5026,6 +5189,9 @@ class B4Params:
     # 0.0 = exact compare; the params builder defaults it to
     # HOP_FROZEN_TOLERANCE_ABS (see that constant for the gated-phase argument).
     frozen_tolerance_abs: float = 0.0
+    # 2x physics warp while hanging under a settled canopy (spec key
+    # chuteDescentPhysicsWarp; the params builder defaults it to True).
+    chute_descent_warp: bool = False
     # --- CAREER OPT-INS (CS-4). Every default below reproduces the B4 walk the
     # committed lanes fly, action for action; a spec opts in key by key.
     # "mechjeb" (default): MJ-ASCENT -> CIRCULARIZE through MechJeb's node executor.
@@ -5084,6 +5250,7 @@ def b1_params_from_dict(params: Dict) -> B1Params:
         down_max_alt=float(params.get("downMaxAltMeters", 500)),
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
+        chute_descent_warp=bool(params.get("chuteDescentPhysicsWarp", True)),
     )
 
 
@@ -5192,6 +5359,7 @@ def b4_params_from_dict(params: Dict) -> B4Params:
         frozen_sample_limit=int(params.get("frozenTelemetrySamples", 10)),
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
+        chute_descent_warp=bool(params.get("chuteDescentPhysicsWarp", True)),
         circularize_mode=_b4_circularize_mode(params.get("circularizeMode", "mechjeb")),
         circ_target_periapsis=float(params.get("circTargetPeriapsisMeters", 75000)),
         circ_periapsis_debounce=int(params.get("circPeriapsisDebounceFrames", 2)),
@@ -6589,6 +6757,7 @@ class B1State:
     max finite apoapsis seen for evidence."""
     params: B1Params
     phase: str = B1_PRELAUNCH
+    chute_warp: ChuteDescentWarp = ChuteDescentWarp()
     phase_entry_ut: float = 0.0
     peak_apoapsis: Optional[float] = None
     # COMMANDED latch: the arm action was emitted. Kept as EVIDENCE (it names where the
@@ -6725,6 +6894,7 @@ def chute_unobservable_reason(snapshot: TelemetrySnapshot, unread_streak: int) -
             % (CHUTE_UNOBSERVABLE_REASON, unread_streak, alt))
 
 
+@_chute_descent_warped(B1_DESCENT)
 def b1_decide(state: B1State, snapshot: TelemetrySnapshot) -> Tuple[B1State, List[Action]]:
     """Advance the B1 pad-hop machine one frame; return (new_state, actions).
 
@@ -12295,6 +12465,7 @@ class B4State:
     last live chute read, named in loss reasons (diagnostic only)."""
     params: B4Params
     phase: str = B4_PRELAUNCH
+    chute_warp: ChuteDescentWarp = ChuteDescentWarp()
     phase_entry_ut: float = 0.0
     peak_apoapsis: Optional[float] = None
     chute_deployed: bool = False
@@ -12387,6 +12558,7 @@ def _b4_over_budget(state: B4State, snapshot: TelemetrySnapshot) -> bool:
     return (snapshot.ut - state.phase_entry_ut) > budget
 
 
+@_chute_descent_warped(B4_SPLASHDOWN)
 def b4_decide(state: B4State, snapshot: TelemetrySnapshot) -> Tuple[B4State, List[Action]]:
     """Advance the B4 reentry+splashdown machine one frame; return (new_state, actions).
 
@@ -26045,6 +26217,9 @@ class Gs1Params:
     # 0.0 = exact compare; the params builder defaults it to
     # HOP_FROZEN_TOLERANCE_ABS (see that constant for the gated-phase argument).
     frozen_tolerance_abs: float = 0.0
+    # 2x physics warp while hanging under a settled canopy (spec key
+    # chuteDescentPhysicsWarp; the params builder defaults it to True).
+    chute_descent_warp: bool = False
     # THE PITCH-OVER (spec keys ascentPitchDeg / ascentHeadingDeg, MRW-8). None = the
     # vertical hop every other GS-1 lane flies, byte for byte (no autopilot action is
     # emitted; `Gs1PitchOverTests` replays a flight with the key absent). Set, the
@@ -26085,6 +26260,7 @@ def gs1_params_from_dict(params: Dict) -> Gs1Params:
         frozen_sample_limit=int(params.get("frozenTelemetrySamples", 10)),
         frozen_tolerance_abs=float(params.get("frozenToleranceAbs",
                                               HOP_FROZEN_TOLERANCE_ABS)),
+        chute_descent_warp=bool(params.get("chuteDescentPhysicsWarp", True)),
         ascent_pitch_deg=(float(params["ascentPitchDeg"])
                           if params.get("ascentPitchDeg") is not None else None),
         ascent_heading_deg=float(params.get("ascentHeadingDeg", 90.0)),
@@ -26099,6 +26275,7 @@ class Gs1State:
     vs ASSERT-FAIL) or on a flake / vessel loss."""
     params: Gs1Params
     phase: str = GS1_PRELAUNCH
+    chute_warp: ChuteDescentWarp = ChuteDescentWarp()
     phase_entry_ut: float = 0.0
     peak_apoapsis: Optional[float] = None
 
@@ -26317,6 +26494,7 @@ def _gs1_enter_impacted(state: Gs1State, peak: Optional[float]) -> Gs1State:
                    sibling_outcome=(state.sibling_last_situation if airborne else ""))
 
 
+@_chute_descent_warped(GS1_DESCENT)
 def gs1_decide(state: Gs1State, snapshot: TelemetrySnapshot) -> Tuple[Gs1State, List[Action]]:
     """Advance the GS-1 machine one frame; return (new_state, actions).
 
@@ -34538,6 +34716,7 @@ class MfrParams:
 
 # B4 key <- (the return* key that feeds it, its default here).
 MFR_HOME_KEY_MAP: Tuple[Tuple[str, str, object], ...] = (
+    ("chuteDescentPhysicsWarp", "chuteDescentPhysicsWarp", True),
     ("deorbitPeriapsisMeters", "returnPeriapsisMeters", 30000),
     ("reentryStageCount", "returnStageCount", 1),
     ("stageSettleSeconds", "returnStageSettleSeconds", 2.0),

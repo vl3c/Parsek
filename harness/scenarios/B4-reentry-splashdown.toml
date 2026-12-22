@@ -76,8 +76,8 @@ reentryStageCount         = 3
 # the attitude gate opens), plus the burn itself.
 deorbitTimeoutSeconds     = 600
 reentryTimeoutSeconds     = 3600
-# 900, not 600: the chute now arms at 12 km and the descent under canopy runs at
-# 1x (no warp below 70 km).
+# 900, not 600: the chute now arms at 12 km (game seconds, so the 2x warp under the
+# settled canopy does not change what this buys).
 descentTimeoutSeconds     = 900
 landedSituations          = ["LANDED", "SPLASHED"]
 

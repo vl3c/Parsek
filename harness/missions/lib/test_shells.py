@@ -105,6 +105,7 @@ B1_PARAMS = {
     "throttle": 1.0,
     "apoapsisWindowMeters": {"min": 6000, "max": 30000},
     "chuteArmMaxRateMps": 30, "chuteFullDeployAltMeters": 1400,
+    "chuteDescentPhysicsWarp": False,
     "landedSituations": ["LANDED", "SPLASHED"],
     "ascentTimeoutSeconds": 90,
     "coastTimeoutSeconds": 180,

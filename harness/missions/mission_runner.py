@@ -6487,9 +6487,9 @@ class MissionSpec:
         inject their own control and never call this.
       - ``allow_rails_warp``: a bool, or a callable ``(state) -> bool`` evaluated per
         frame on the live machine state; whether RAILS warp is a PERMITTED warp state for this
-        mission's fly loop (design edge 7). B1 flies 1x throughout (False); B2
-        permits RAILS on its exo-atmospheric coast (True). PHYSICS warp is never
-        permitted for either. An unexpected warp state flakes the mission.
+        mission's fly loop (design edge 7). B1 never leaves the atmosphere (False); B2
+        permits RAILS on its exo-atmospheric coast (True). PHYSICS warp has its own
+        bound, ``max_physics_warp``. An unexpected warp state flakes the mission.
     """
     name: str
     build_state: Callable[[dict], object]
@@ -6497,7 +6497,8 @@ class MissionSpec:
     evaluate: Callable
     make_control: Callable[[], MissionControl]
     allow_rails_warp: Union[bool, Callable[[object], bool]] = False
-    # Highest PERMITTED physics-warp rate (0.0 = never, the B1 default). B2
+    # Highest PERMITTED physics-warp rate (0.0 = never), or a callable of the
+    # live state (the raw-kRPC hops: 2x under a settled canopy only). B2
     # sets 2.0: MechJeb's AscentAutopilot engages its own 2x physics warp
     # during ascent and KRPC.MechJeb 0.8.1 exposes no toggle for it (observed
     # live 2026-07-20). Above the bound (plus the ramp allowance) the warp

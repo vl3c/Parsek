@@ -175,6 +175,9 @@ chuteArmMaxRateMps    = 30
 # The saving is about 155 s per descent. Do not go under
 # test_pad_hop_canopy.MIN_FULL_DEPLOY_ALT without a new measurement.
 chuteFullDeployAltMeters = 1400
+# 1x CONTROL for the 2x canopy descent every other lane of this machine flies
+# (mlib "PARACHUTE DESCENT WARP"): compare touchdown, sample gaps and part events here.
+chuteDescentPhysicsWarp = false
 landedSituations      = ["LANDED", "SPLASHED"]
 # ASCENT/COAST keep their live-proven values (measured 9.7 s and 40.8 s).
 ascentTimeoutSeconds  = 90
