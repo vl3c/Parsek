@@ -1048,7 +1048,9 @@ namespace Parsek.Tests
             foreach (string path in Directory.GetFiles(ParsekSourceRoot(), "*.cs", SearchOption.AllDirectories))
             {
                 if (path.StartsWith(inGameTests, StringComparison.OrdinalIgnoreCase)) continue;
-                string text = SourceScanText.StripCommentsAndMaskLiterals(ParsekFlightSourceFiles.ReadText(path));
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "onVesselRename.Add(")) continue;
+                string text = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 handlers += Occurrences(text, "onVesselRename.Add(");
             }
             Assert.Equal(0, handlers);

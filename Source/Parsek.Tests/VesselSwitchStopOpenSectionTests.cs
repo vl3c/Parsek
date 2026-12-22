@@ -294,7 +294,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 dir, "..", "..", "..", "..", "..", "Source", "Parsek", fileName));
             Assert.True(System.IO.File.Exists(path), $"source not found: {path}");
-            string source = StripLineComments(System.IO.File.ReadAllText(path));
+            string source = StripLineComments(SourceTextCache.ReadAllText(path));
             int start = source.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(start >= 0, $"method not found: {signature}");
             int open = source.IndexOf('{', start);

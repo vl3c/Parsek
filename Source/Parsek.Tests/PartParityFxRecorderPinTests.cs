@@ -61,7 +61,7 @@ namespace Parsek.Tests
         {
             var writes = new List<string>();
             foreach (string file in Directory.GetFiles(Path.Combine(Root(), "Source", "Parsek", "TestCommands"), "PartParity*.cs"))
-                foreach (Match m in Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
+                foreach (Match m in Regex.Matches(PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(file)),
                     @"[\w.]+\.mainThrottle\s*(?:[-+*/]?=)(?!=)[^;]*;"))
                     writes.Add(Path.GetFileName(file) + ": " + m.Value);
             Assert.Equal(new[]
@@ -167,7 +167,7 @@ namespace Parsek.Tests
                 string full = Path.Combine(Root(), "Source", "Parsek", dir);
                 foreach (string file in Directory.GetFiles(full, "*PartParity*.cs").OrderBy(f => f, StringComparer.Ordinal))
                     yield return (dir + "/" + Path.GetFileName(file),
-                        PartParityStateRulesTests.StripComments(File.ReadAllText(file)));
+                        PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(file)));
             }
         }
 

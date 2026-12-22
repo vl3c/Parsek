@@ -985,13 +985,16 @@ Also owed (owner approved): delete or merge the tests the 2026-09-14 test-qualit
 
 Seen while proving step 2: three optimizer rules no fixture sweep catches when broken, filed as SPLIT-RULE-MUTATIONS-UNCAUGHT.
 
+7. ~~The slow tests that are not fixture sweeps.~~ Done 2026-12-22, no test removed and no assertion, seed or iteration count changed. Every source gate that walked the tree with its own `File.ReadAllText` and strip reads through `SourceTextCache` and strips only the files whose raw text names what it looks for (`SourceScanText.HoldsAny`, exact for a name with no white space). The career comparisons (`CrewRowCrossingTests`, `RecordingCrewNameCacheTests`) find a type's fields once and match their skipped lines without regexes. The fuzzers sort once per iteration and build a failure message only for a failure. The eight whole-tree `grep-audit-*.ps1` scripts read a file whole and walk its lines only when a pattern is in it, which also closed a hole: a one-line file was scanned character by character and never matched. The 2,013 cases of the 75 touched classes went from 199 s to 88 s on the 4-core cloud box, the pwsh gates from 10 to 45 s on GitHub's runners to 1 to 2.5 s here (not yet timed on GitHub), and 15 lines left `scripts/slow-tests-allowlist.txt`. Start-up: a run of one 32-test class took 43 to 49 s on that box and takes 2.4 s now, per process and so per CI shard. xunit's console runs the tests in a second AppDomain by default, and under mono every discovered case and every result crosses it; `scripts/cloud-test.sh` now starts the runner from the test output folder (the tests climb to the repo root from `AppDomain.BaseDirectory`) with `-noappdomain`, which also ends the 60 MB shadow copy per run. The touched classes and the 402 classes that read the AppDomain (10,094 cases, three shards) gave the same cases and results as the serial baseline; the whole suite in this mode is first run by CI. Left: `SplitRuleV4JudgmentTests` (33 s over 460 cases, the production judge and sidecar load themselves) and the fuzzers' production recalculations.
+
 ---
 
-## SLOW-TEST-RESTORE-ATTEMPT-SOURCE-READ: one source-scan test can run past the 10 s CI budget because it reads every mod source file from disk itself [FILED 2026-12-20 from PR #3361's CI; OPEN; tests, low]
+## ~~SLOW-TEST-RESTORE-ATTEMPT-SOURCE-READ~~: one source-scan test could run past the 10 s CI budget because it read every mod source file from disk itself [FILED 2026-12-20 from PR #3361's CI; FIXED 2026-12-22, tests only; tests, low]
 
 - What happens: `RestoreAttemptIrreversibleTailsTests.ScopedSwitchSegmentDiscardCallers_PassTheLedgerPreservations` took 10.96 s in `tests (xUnit)` (run 50632342214, attempt 1, a docs-only PR) and the 10 s budget step failed the job. It is not on `scripts/slow-tests-allowlist.txt`. The re-run passed, so it sits near the limit and can red any PR on a slow runner.
 - Cause: the test walks every `.cs` file under `Source/Parsek` and calls `SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path))` (`Source/Parsek.Tests/RestoreAttemptIrreversibleTailsTests.cs`, the only file loop of the test), so it pays the whole disk read that `SourceTextCache` already holds for the other source gates.
 - Fix: read through `SourceTextCache.ReadAllText`. The strip and mask of each file stays in the test's time, so measure it after the change; if it is still near the limit, skip a file whose raw text does not name `TryDiscardActiveSwitchSegmentAttempt` before stripping it (the test only looks at that name). Do not pin it on the allowlist instead.
+- Done, both halves, and the same for every other gate that walked the tree this way: the read goes through `SourceTextCache`, and `SourceScanText.HoldsAny` skips a file whose raw text does not hold the name the gate looks for. That is exact, because blanking comments and literal contents only turns characters into spaces; the helper refuses a name with white space in it, which blanking could create. 0.15 s for this test on the cloud box (3.1 s before).
 
 ---
 
@@ -1200,9 +1203,11 @@ Flown 2026-12-16 on stock-minimal, one attempt each, the same test file in both 
 
 `MissionRewatchTests.ReturnPoint_PrepareThenRestorePutsTheFolderBack` failed twice in CI on one commit (`Expected: 2, Actual: 0`, files deleted). The restore leaves a file alone when it is older than the visit's start. Linux stamps a file with the time of the last timer tick: measured in the runner's WSL, 397 of 400 new files were stamped before a clock read taken just before the write, up to 3.98 ms. When the test's entry copy took less than that, both files the visit wrote read as older. Confirmed by moving the start 500 ms ahead on Windows: the same failure, the other 751 Rewatch tests green. The test, and the one beside it with the same shape, now start the visit a second back. No mod code changed: a real visit copies the save and loads a game before it writes.
 
-## CODEC-GOLDEN-TEST-INTERMITTENT: one ledger codec test fails now and then in a full xUnit run [FILED 2026-12-16; OPEN, cause unknown; tests, low]
+## ~~CODEC-GOLDEN-TEST-INTERMITTENT~~: one ledger codec test failed now and then in a full xUnit run [FILED 2026-12-16; FIXED by PR #3295 (2026-12-18), closed 2026-12-22; tests, low]
 
 `GameActionCodecGoldenTests.Write_IsTheExactPinnedKeyValueSequence` failed in full runs on 2026-12-01, 2026-12-12 and 2026-12-16 (branches of unrelated work) and passes when run alone. Not looked into.
+
+Cause: `FieldRoundTrip` fills the golden rows from a counter, one step per field in the order `GetFields` returns them, and the .NET Framework host changes the order of `Type.GetFields` once other tests have reflected over the type (TEST-SUITE-SLOW-FIXTURE-SWEEPS step 6, where a full Windows run failed on this same test). PR #3295 takes the fields in metadata-token order. All three failures predate it. The field order was the only input that could move: the seeds are constants, the culture is forced inside the test, and the row type has no static state (its random `ActionId` is overwritten in every row). Not observed: a full Windows run since, beyond that PR's own.
 
 ---
 

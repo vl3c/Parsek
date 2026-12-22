@@ -353,7 +353,9 @@ namespace Parsek.Tests
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal)) continue;
                 if (rel.StartsWith("obj/", StringComparison.Ordinal) || rel.StartsWith("bin/", StringComparison.Ordinal)) continue;
                 if (rel == "Recording/RecordingRewindRetirement.cs") continue;
-                if (StripLineComments(File.ReadAllText(path)).Contains("new RecordingRewindRetirement"))
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, "RecordingRewindRetirement")) continue;
+                if (StripLineComments(raw).Contains("new RecordingRewindRetirement"))
                     offenders.Add(rel);
             }
             Assert.True(offenders.Count == 0,

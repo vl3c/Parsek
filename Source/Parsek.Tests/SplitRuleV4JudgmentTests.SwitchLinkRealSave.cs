@@ -31,6 +31,7 @@ namespace Parsek.Tests
         /// <paramref name="saveDir"/>, loaded (the recorded docking save when none is given).</summary>
         private void RsRun(Action body, string saveDir = null, Action<ConfigNode> editScenario = null)
         {
+            bool committed = saveDir == null;
             saveDir = saveDir ?? Path.Combine(MissionProfileFixtureTests.FixtureRoot(), RsFixture);
             rsDir = Path.Combine(Path.GetTempPath(), "parsek-switch-link-" + Guid.NewGuid().ToString("N"));
             try
@@ -41,8 +42,10 @@ namespace Parsek.Tests
                     File.Copy(f, Path.Combine(dst, Path.GetFileName(f)));
                 RecordingPaths.SaveRootOverrideForTesting = rsDir;
                 SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
-                ConfigNode scen = ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs")).GetNode("GAME")
-                    .GetNodes("SCENARIO").Single(n => n.GetValue("name") == "ParsekScenario");
+                ConfigNode scen = committed
+                    ? FixtureCorpus.ScenarioNodes(saveDir).Single()
+                    : ConfigNode.Load(Path.Combine(saveDir, "persistent.sfs")).GetNode("GAME")
+                        .GetNodes("SCENARIO").Single(n => n.GetValue("name") == "ParsekScenario");
                 // The docking save names one sidecar an epoch behind its file, which a real load
                 // answers by setting the ship's tree aside whole.
                 foreach (ConfigNode rec in RsRecordings(scen))
