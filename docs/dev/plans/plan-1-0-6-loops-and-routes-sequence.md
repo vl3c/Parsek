@@ -101,7 +101,7 @@ landings (#3357).
 | S5 | W3 shapes, the moon launch first, then the fly-by set (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`'s missions) | a Minmus base to Duna and similar shapes loop aimed | S4 |
 | S6 | W4, one schedule over every wait (ruling O10), one design pass with R7 | mixed shapes stop failing closed | R7's design pass |
 | S7 | W2, overlapping copies (every window; in 1.0.6, owner 2026-12-20) | outer-planet routes deliver every window | S6 (a large map-render build in all three scenes) |
-| S8 | W6 and W7 (Lambert limits, the transfer plane) | fewer windows drawn off the planet | nothing |
+| S8 | W6 and W7 (Lambert limits, the transfer plane): W6 CLOSED 2026-12-22, the solver loses no window; W7 BUILT the same day for arrivals that stay in orbit (`plan-reaim-transfer-plane.md`, steps T1 to T4; owner ruling 2026-12-22 on the mid-course bend), not flown (V11A, V10, V12A, V13A, V8, M2); T5, the departure side and landings, open | loops to tilted planets leave and arrive level, with one small corner in mid-course, and no arrival keeps its jump | T5 waits for S3 P2 / P3 |
 | S9 | W8 moon tours | moon systems loop aimed | the moon-mission gate of S5 |
 | S10 | W11, W12 (fixed search horizons, slow drift), MEASURED 2026-12-22. W11 done: loops no longer stop at launch 8192 (`LOOP-SCHEDULE-STOPS-AT-8192`), a longer or exact search closed as not worth it (`LOOP-LAUNCH-SEARCH-HORIZON`). W12 designed, not built (`REAIM-PAD-ALIGNED-WINDOWS-DRIFT`) | long careers keep their windows | W12: an owner choice (a wait of up to a day at the planet's edge, new loops only) |
 | S11 | W13 (what is proven only in a model) | lanes for the model-only proofs | each step it covers |

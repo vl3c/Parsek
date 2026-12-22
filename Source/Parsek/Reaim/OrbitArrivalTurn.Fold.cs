@@ -1,0 +1,269 @@
+using System;
+using System.Globalization;
+
+namespace Parsek.Reaim
+{
+    /// <summary>Which windows may fold their Sun leg at a mid-course point.</summary>
+    internal enum TransferFoldPolicy
+    {
+        /// <summary>One arc in every window.</summary>
+        Never = 0,
+        /// <summary>Only a window whose arrival one arc leaves at the planet's centre, so the ship
+        /// would jump at the edge of its sphere of influence.</summary>
+        WhereArrivalWouldJump = 1,
+        /// <summary>Every window where the fold makes the largest corner of the leg smaller.</summary>
+        WhereSmaller = 2,
+    }
+
+    /// <summary>
+    /// The folded transfer of a turned window (docs/dev/plans/plan-reaim-transfer-plane.md, todo
+    /// REAIM-TRANSFER-PLANE-KINK): <see cref="SolveShell"/> solves the window with one arc and then,
+    /// where <see cref="ShellInputs.Fold"/> allows it, as two arcs folded at a mid-course point
+    /// (<see cref="BrokenPlaneTransfer"/>), and keeps the one with the smaller largest corner. A
+    /// window that keeps one arc returns that solve's own result unchanged, with
+    /// <see cref="ShellResult.PlaneReason"/> naming why. Pure.
+    /// </summary>
+    internal static partial class OrbitArrivalTurn
+    {
+        /// <summary>THE SWITCH: what playback passes as <see cref="ShellInputs.Fold"/> for an
+        /// arrival that stays in orbit (owner ruling 2026-12-22: a flight to a tilted planet may
+        /// bend in mid-course where that makes the path smoother).</summary>
+        internal const TransferFoldPolicy ShippedFoldPolicy = TransferFoldPolicy.WhereSmaller;
+
+        /// <summary>The same for a landing, whose extra wait follows psi: one arc until step T5.</summary>
+        internal const TransferFoldPolicy ShippedLandingFoldPolicy = TransferFoldPolicy.Never;
+
+        /// <summary>A turned window whose every corner is at most this keeps one arc.</summary>
+        internal const double KeepOneArcDeg = 5.0;
+
+        /// <summary>The smallest mid-course corner that is stored as two segments. Two orbits every
+        /// reader would merge (<see cref="TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay"/>)
+        /// differ by at most 0.01 degree in each of three angles, so their planes and directions by
+        /// at most 0.03 at the fold.</summary>
+        internal const double MinFoldBendDeg = 0.05;
+
+        // ---- why a window has one arc or two (ShellResult.PlaneReason) ----
+        internal const string PlaneFoldOff = "fold-off";
+        internal const string PlaneNoEntryState = "no-entry-state";
+        internal const string PlaneSolver = "one-arc-solver";
+        internal const string PlaneArrivalTurns = "arrival-turns";
+        internal const string PlaneCornersSmall = "corners-small";
+        internal const string PlaneNoFold = "no-fold";
+        internal const string PlaneOneArcSmaller = "one-arc-smaller";
+        internal const string PlaneFoldSmaller = "fold-smaller";
+        internal const string PlaneFoldTurnsArrival = "fold-turns-arrival";
+
+        /// <summary>A fold that one of the arrival gates refuses: <c>fold-</c> and that gate's own
+        /// reason.</summary>
+        internal static string FoldGateReason(string gateReason)
+        {
+            return "fold-" + gateReason;
+        }
+
+        /// <summary>
+        /// The window's leg: one arc (<see cref="SolveOneArc"/>), or folded where the policy allows
+        /// it and it is better. Corners are up/down angles no turn about the pole removes: at the
+        /// launch planet |latitude of the departure v-infinity - recorded exit latitude| (left out
+        /// when the recorded exit is not given), at the target the same against the recorded entry,
+        /// and the bend at the fold. A one-arc leg that does not turn the arrival counts as the
+        /// largest corner there is. Pure.
+        /// </summary>
+        internal static ShellResult SolveShell(in ShellInputs i)
+        {
+            ShellResult one = SolveOneArc(i, out Vector3d v1Drawn, out Vector3d v2Drawn);
+            one.MidDeg = 0.0;
+            one.FoldUT = double.NaN;
+            one.DepartDeg = LatitudeGap(v1Drawn - i.LaunchVelocity, i.ExitVel);
+            one.ArriveDeg = LatitudeGap(v2Drawn - i.TargetVel, i.EntryVel);
+
+            one.PlaneReason = KeepOneArcReason(i.Fold, one);
+            if (one.PlaneReason != null)
+                return one;
+            if (!TryFold(i, one, out ShellResult folded, out string refusal))
+            {
+                one.PlaneReason = refusal;
+                return one;
+            }
+            if (one.Turned && !(LargestCorner(folded) < LargestCorner(one)))
+            {
+                one.PlaneReason = PlaneOneArcSmaller;
+                return one;
+            }
+            folded.PlaneReason = one.Turned ? PlaneFoldSmaller : PlaneFoldTurnsArrival;
+            return folded;
+        }
+
+        /// <summary>
+        /// The one line per window that says how many arcs its Sun leg has and why: legs, reason,
+        /// the fold instant (live time at the window's departure) and the corners in mid-course, at
+        /// the target and at the launch planet, in degrees. A window that never reached the solve
+        /// (an arrival the turn does not cover, a park round the Sun, another flight time) has one
+        /// arc, its arrival's reason and no numbers. Pure.
+        /// </summary>
+        internal static string FormatTransferPlaneLine(string memberId, long window, in ShellResult r, string arriveDecline)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            bool solved = !string.IsNullOrEmpty(r.PlaneReason);
+            Func<double, string, string> f = (v, format) => (solved ? v : double.NaN).ToString(format, ic);
+            return "transfer plane: member=" + memberId + " window=" + window.ToString(ic)
+                + " legs=" + (r.Folded ? "two" : "one")
+                + " reason=" + (solved ? r.PlaneReason : arriveDecline)
+                + " foldUT=" + f(r.FoldUT, "F1") + " mid=" + f(r.MidDeg, "F2")
+                + " arrive=" + f(r.ArriveDeg, "F2") + " depart=" + f(r.DepartDeg, "F2");
+        }
+
+        // Null when the fold is to be tried, else why the one-arc answer stands.
+        private static string KeepOneArcReason(TransferFoldPolicy policy, in ShellResult one)
+        {
+            if (policy == TransferFoldPolicy.Never)
+                return PlaneFoldOff;
+            if (one.Reason == ReasonEntryState)
+                return PlaneNoEntryState;
+            if (one.Reason == ReasonSolver)
+                return PlaneSolver;
+            if (!one.Turned)
+                return null;
+            if (policy == TransferFoldPolicy.WhereArrivalWouldJump)
+                return PlaneArrivalTurns;
+            return LargestCorner(one) <= KeepOneArcDeg ? PlaneCornersSmall : null;
+        }
+
+        // NaN (no recorded state to compare with) is left out of the largest corner.
+        private static double LargestCorner(in ShellResult r)
+        {
+            double worst = r.MidDeg;
+            if (r.ArriveDeg > worst) worst = r.ArriveDeg;
+            if (r.DepartDeg > worst) worst = r.DepartDeg;
+            return worst;
+        }
+
+        private static double LatitudeGap(Vector3d vinf, Vector3d recorded)
+        {
+            return TryBearing(vinf, out _, out double a) && TryBearing(recorded, out _, out double b)
+                ? Math.Abs(a - b)
+                : double.NaN;
+        }
+
+        // The folded solve: the hinge once on the centre points, then the usual shell passes with
+        // its direction held (it cannot hop between passes), then the arrival gates of one arc.
+        // The tilt rule does not apply: its subject, one steep plane, is what the fold removes.
+        private static bool TryFold(in ShellInputs i, in ShellResult one, out ShellResult f, out string refusal)
+        {
+            f = one;
+            Vector3d sweepNormal = Vector3d.Cross(i.R1, i.LaunchVelocity) * (i.Prograde ? 1.0 : -1.0);
+            if (!TryBearing(i.EntryVel, out double entryVelBearing, out double entryLatitude)
+                || !BrokenPlaneTransfer.TryChooseHinge(i.Solver, i.Mu, i.R1, i.TargetPos, i.TofSeconds,
+                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge)
+                || !TryBearing(hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
+            {
+                refusal = PlaneNoFold;
+                return false;
+            }
+            if (Math.Abs(centreLat) > MaxVinfLatitudeDeg)
+            {
+                refusal = FoldGateReason(ReasonVinfLatitude);
+                return false;
+            }
+
+            double psi = Wrap180(centreBearing - entryVelBearing), psiBuilt = psi;
+            f.CentreVinfLatitudeDeg = centreLat;
+            f.FirstPsiDeg = psi;
+            Vector3d r2 = i.TargetPos;
+            BrokenPlaneTransfer.Legs legs = hinge.Legs;
+            for (int pass = 0; pass < ShellPasses; pass++)
+            {
+                psiBuilt = psi;
+                r2 = i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
+                if (!BrokenPlaneTransfer.TrySolve(i.Solver, i.Mu, i.R1, r2, i.TofSeconds, sweepNormal,
+                        hinge.HingeDir, out legs)
+                    || !TryBearing(legs.V2 - i.TargetVel, out double b, out _))
+                {
+                    refusal = FoldGateReason(ReasonSolver);
+                    return false;
+                }
+                psi = Wrap180(b - entryVelBearing);
+                f.LastStepDeg = Math.Abs(Wrap180(psi - psiBuilt));
+            }
+            if (legs.BendDeg < MinFoldBendDeg)
+            {
+                refusal = ReaimSegmentAssembler.FoldTooSmall;
+                return false;
+            }
+            double foldUT = i.DepartureUT + legs.HingeSeconds;
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreate(i.R1.xzy, legs.V1.xzy, i.Mu, i.DepartureUT, out var first)
+                || !BallisticExtrapolator.TwoBodyOrbit.TryCreate(legs.HingePos.xzy, legs.HingeVelOut.xzy, i.Mu, foldUT, out var second)
+                || ReaimTransferSynthesizer.IsRetrogradeTransfer(first.Inclination * 180.0 / Math.PI) != !i.Prograde
+                || ReaimTransferSynthesizer.IsRetrogradeTransfer(second.Inclination * 180.0 / Math.PI) != !i.Prograde)
+            {
+                refusal = FoldGateReason(ReasonSolver);
+                return false;
+            }
+
+            f.PsiDeg = psiBuilt;
+            f.R2 = r2;
+            f.V1 = legs.V1;
+            f.V2 = legs.V2;
+            f.IncDeg = second.Inclination * 180.0 / Math.PI;
+            f.Tilt = ReaimTransferSynthesizer.TiltDisposition.Noop;
+            f.RepinPlaneAngleDeg = double.NaN;
+            f.EndpointGapMeters = (second.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy - r2).magnitude;
+            f.InboundDot = InboundAt(i, psiBuilt, legs.V2);
+            if (!(f.InboundDot < 0.0))
+            {
+                refusal = FoldGateReason(ReasonNotInbound);
+                return false;
+            }
+            f.MinEntryRadiusRatio = MinEntryRatio(i, first, second, foldUT);
+            if (f.MinEntryRadiusRatio < 1.0 - InsideRadiusMargin)
+            {
+                refusal = FoldGateReason(ReasonInsideEntryRadius);
+                return false;
+            }
+
+            f.Turned = true;
+            f.Reason = null;
+            f.Detail = null;
+            f.Folded = true;
+            f.FoldUT = foldUT;
+            f.HingePos = legs.HingePos;
+            f.HingeVelOut = legs.HingeVelOut;
+            f.MidDeg = legs.BendDeg;
+            f.DepartDeg = LatitudeGap(legs.V1 - i.LaunchVelocity, i.ExitVel);
+            f.ArriveDeg = LatitudeGap(legs.V2 - i.TargetVel, i.EntryVel);
+            refusal = null;
+            return true;
+        }
+
+        // dot(turned entry direction, arrival v-infinity direction); below 0 = inbound.
+        private static double InboundAt(in ShellInputs i, double psiDeg, Vector3d v2)
+        {
+            Vector3d vinf = v2 - i.TargetVel;
+            double vinfMag = vinf.magnitude;
+            return vinfMag > 0.0
+                ? Vector3d.Dot(RotateAboutPole(i.EntryPos, psiDeg) / i.EntryPos.magnitude, vinf / vinfMag)
+                : double.NaN;
+        }
+
+        // Closest sampled approach of the last fifth of the leg over |rEntry|; the arc drawn at the
+        // sample's own time is the one measured (both the same conic for one arc).
+        private static double MinEntryRatio(in ShellInputs i, in BallisticExtrapolator.TwoBodyOrbit first,
+            in BallisticExtrapolator.TwoBodyOrbit second, double foldUT)
+        {
+            double minRatio = double.PositiveInfinity;
+            if (i.TargetPositionAtUT == null)
+                return minRatio;
+            double entryRadius = i.EntryPos.magnitude;
+            double span = InsideRadiusSampleFraction * i.TofSeconds;
+            double t0 = i.DepartureUT + i.TofSeconds - span;
+            for (int k = 0; k < InsideRadiusSamples; k++)
+            {
+                double t = t0 + span * k / InsideRadiusSamples;
+                double d = ((t < foldUT ? first : second).GetPositionAtUT(t).xzy - i.TargetPositionAtUT(t)).magnitude;
+                double ratio = d / entryRadius;
+                if (ratio < minRatio)
+                    minRatio = ratio;
+            }
+            return minRatio;
+        }
+    }
+}

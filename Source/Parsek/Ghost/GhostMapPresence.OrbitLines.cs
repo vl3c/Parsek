@@ -316,7 +316,7 @@ namespace Parsek
 
         // Diagnostic: log whether the map got the RE-AIMED or RECORDED segments, plus the heliocentric
         // (common-ancestor) leg's sma + count, so a map line still on the recorded transfer (wrong place in
-        // the target's orbit) is caught. The re-aimed list has ONE synthesized common-ancestor segment; the
+        // the target's orbit) is caught. The re-aimed list has one synthesized common-ancestor segment (two when folded); the
         // recorded list has the original (typically several). Verbose, rate-limited per member.
         private static void LogMapEffectiveSegments(int idx, string kind, List<OrbitSegment> segs, string ancestor)
         {
@@ -1123,6 +1123,14 @@ namespace Parsek
             }
 
             if (fragmentCount <= 1)
+                return;
+
+            // The first arc of a folded re-aimed transfer starts with the recorded coast and ends in
+            // the middle of it: widened over that coast it would be drawn on past the fold, along an
+            // orbit the ship leaves there.
+            if (rawEnd < rawExpandedEnd
+                && Parsek.Reaim.ReaimPlaybackResolver.Shared.IsBuiltOrbitChange(
+                    committed[recordingIndex].RecordingId, rawEnd))
                 return;
 
             // The expansion is purely ADDITIVE: it widens one applied fragment across its element-

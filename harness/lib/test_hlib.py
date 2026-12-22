@@ -11612,6 +11612,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-1-rewatch-the-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 1, the step 1 Rewatch seam verb on B1's host `b1-pad-craft`: B1's pad hop then a Mission Rewatch from the Space Center (the return point, the rewind, the drone flight start at the countdown, the restore and the cold return); FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1159`, 476 s, on 698570a02); owed: the re-flight on the save-safety fix build (branch rewatch-step1-fix), then the ordinary promotion call",
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
+        "MRW-20-rewatch-played-on-keeps-both.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-22), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchAddSeconds`: the save was played on without Parsek after a crashed rewatch, so it stays and the copy becomes a save of its own; owed: the ordinary promotion call",
         "MRW-19-rewatch-put-back-held-file.toml": "tier=operator by the calibration discipline (authored 2026-12-22, tag `flown`), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchHoldFile`: a file of the save is in use at the next start, so the main menu's Load is refused until the save is back; FIRST GREEN FLIGHT 2026-12-22 (1130ec69b); owed: the ordinary promotion call",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
@@ -22598,7 +22599,11 @@ class NewGameSourceSyncTests(unittest.TestCase):
         f = hlib.is_run_save_backup_entry
         self.assertTrue(f("camp (pre-Parsek 2026-10-31_1200)", "camp"))
         self.assertTrue(f("camp-b (pre-Parsek 2026-10-31_1200)", "camp"))
-        for entry in ("camp", "camp-b", "campx (pre-Parsek 1)", "camp-../x (pre-Parsek 1)",
+        self.assertTrue(f("camp (before rewatch 2026-12-22 0433)", "camp"))
+        self.assertTrue(f("camp (before rewatch 2026-12-22 0433) 2", "camp"))
+        self.assertTrue(f("camp (before rewatch 2026-12-22 0433).unfinished", "camp"))
+        self.assertTrue(f("camp (after rewatch 2026-12-22 0433)", "camp"))
+        for entry in ("camp", "camp-b", "campx (before rewatch 1)", "campx (pre-Parsek 1)", "camp-../x (pre-Parsek 1)",
                       "other (pre-Parsek 1)", "camp- (pre-Parsek 1)"):
             with self.subTest(entry=entry):
                 self.assertFalse(f(entry, "camp"))
@@ -32508,6 +32513,30 @@ class RelaunchStepTests(unittest.TestCase):
                             for e in errs), errs)
         errs = self._errors([dict(self.LOAD, relaunchHoldFile="x.txt"), self.QUIT])
         self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
+    def test_the_add_seconds_key_is_a_positive_number_on_a_relaunch_step(self):
+        for good in (600, 0.5):
+            self.assertEqual([], self._errors([self.LOAD, self._abandon(relaunchAddSeconds=good),
+                                               self.LOAD, self.QUIT]))
+        for bad in (0, -5, True, "600", None, float("nan"), float("inf")):
+            errs = self._errors([self.LOAD, self._abandon(relaunchAddSeconds=bad), self.LOAD,
+                                 self.QUIT])
+            self.assertTrue(any("must be a number of seconds above 0" in e for e in errs),
+                            (bad, errs))
+        errs = self._errors([dict(self.LOAD, relaunchAddSeconds=600), self.QUIT])
+        self.assertTrue(any("only a relaunchAfter step" in e for e in errs), errs)
+
+    def test_only_the_flight_states_own_clock_is_raised(self):
+        sfs = ("GAME\r\n{\r\n\tSCENARIO\r\n\t{\r\n\t\tname = ParsekScenario\r\n\t\tsavedAtUT = 3.6\r\n"
+               "\t\tROW\r\n\t\t{\r\n\t\t\tUT = 1\r\n\t\t}\r\n\t}\r\n\tFLIGHTSTATE\r\n\t{\r\n"
+               "\t\tversion = 1.12.5\r\n\t\tUT = 3.6000000000000001\r\n\t\tactiveVessel = 0\r\n"
+               "\t\tVESSEL\r\n\t\t{\r\n\t\t\tUT = 2\r\n\t\t}\r\n\t}\r\n}\r\n")
+        text, old, new = hlib.raise_save_clock(sfs, 600)
+        self.assertEqual((3.6, 603.6), (old, new))
+        self.assertEqual(sfs.replace("UT = 3.6000000000000001", "UT = 603.6"), text)
+        # A vessel's own values are not the clock, and a save with no clock is left alone.
+        self.assertIsNone(hlib.raise_save_clock(sfs.replace("\t\tUT = 3.6000000000000001\r\n", ""), 600))
+        self.assertIsNone(hlib.raise_save_clock("GAME\n{\n}\n", 600))
 
     def _hold_errors(self, steps):
         labels = {s["label"]: i for i, s in enumerate(steps) if "label" in s}

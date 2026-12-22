@@ -488,11 +488,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back [FILED 2026-12-22 from the put-back study, steps 3 and 4; rewatch, save safety, medium, very rare]
+## ~~REWATCH-PUT-BACK-KEEP-BOTH: a save played on after a crashed rewatch, with Parsek removed, is still overwritten by the put-back~~ DONE 2026-12-22 (put-back study steps 3 and 4; rewatch, save safety; design `docs/dev/design-mission-rewatch.md` 6.4; xUnit `RewatchPutBackTests.KeepBoth.cs`)
 
-- What is left after REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START. The dates of the files decide whose the folder is, so a save played on without Parsek (or in an older build) reads as the visit's leftover and the old career goes over it. A clock set back, or a sync tool's own dates, read a true leftover as the player's and the career ends in `RewatchKept`.
-- Also: a save folder renamed after the crash, or with a brace or a space at an end of its name, reads as gone, so it is not put back; since 2026-12-22 its copy is kept in `RewatchKept` and the main menu names it, no longer deleted. A second KSP on the same install can put a running rewatch's save back; after a failed leave in the rewatch's own session only a restart tries again.
-- Fix (M): a stamp of the visit in `persistent.sfs` itself, compared with `savedAtUT`; when the save holds newer play, or the folder changed or is gone, the copy becomes a save of its own beside it (`<save> (before rewatch <date>)`); an `in-use.lock` file held open by the session; the same gate for a Load in the session that failed. Lane MRW-20 (played on between the two boots).
+Fix: every save of a rewatch's rewound world carries `rewatchVisit`, so the career file itself says whether it is the visit's leftover; a clock that left `savedAtUT` is play without Parsek. Newer play, a new game, a renamed or missing folder: nothing is overwritten and the copy becomes the save `<save> (before rewatch <date time>)`. An odd file date no longer leaves the save rewound, a brace in the folder's name no longer reads as gone, a second KSP leaves a running rewatch's save alone (`in-use.lock`), and a Load click in the session whose put-back failed tries again. Markers of older builds keep their rules, but a clock past `savedAtUT`, or a `Restoring` marker of 1.0.5 whose career is not back, keeps both.
+What holds for a crash in a rewatch of 1.0.5 or older: its files cannot tell a week played with Parsek removed from the rewatch's leftover, so the old career is still put back under the save's name, but the replaced folder is first kept whole as the save `<save> (after rewatch <date time>)` (once, also after a plain crash); if that cannot be made, nothing is put back over it. A return point the other KSP finished means nothing is pending, and waiting for that game is no try; a copy with files gone says which.
+Red before the fix, in xUnit: the played-on, new-game, odd-date, brace, second-KSP, 1.0.5 and Load-click cases, and (review follow-up) the older marker's replaced week, its retry after a held file, the other game that left normally, and the copy with holes. Flown 2026-12-22: MRW-20 red on aa357facb (`Recovered unfinished rewatch` over the played save) and green on b02e017ae, with MRW-1, MRW-2, MRW-4 and MRW-19 green on it too. No lane covers an older build's marker or two running KSPs.
 
 ---
 
@@ -1750,6 +1750,23 @@ Seen and fixed (log level and volume only; every decision is unchanged):
 
 ---
 
+## REAIM-TRANSFER-PLANE-KINK: a looped flight to a tilted planet leaves and arrives steeply up or down, and some arrivals keep the SOI-edge jump because of it [FILED 2026-12-22 from weakness W7 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`); orbit arrivals BUILT 2026-12-22 (track S step S8, T1 to T4), not flown; landings and the departure side open (T5); missions, re-aim, map, medium]
+
+- What happens: each window's Sun leg is one conic, whose plane is set by its two ends. Near a half-turn transfer that plane stands steeply, so after both turns about the spin axis an up/down kink is left: at departure up to 66 degrees for Eve, 47 for Moho, 76 for Dres. Arrivals too steep to turn keep today's jump: 17 of Eve's windows 0 to 20 and 8 of Moho's; 7 of Jool's keep it for the tilt rule.
+- Plan: `docs/dev/plans/plan-reaim-transfer-plane.md`. Draw two arcs of one conic folded in mid-course, as the recorded flights were flown. Departure, flight time and arrival stay where they are.
+- Measured (`BrokenPlaneTransferTests`, windows 0 to 20 of eight fixtures): all those arrivals turn, no departure kink over 1.3 degrees in a folded window, a mid-course corner of at most 12.8; windows with every corner at most 10 degrees go from 40 to 152 of 168, at most 30 from 100 to 168.
+- Owner ruling 2026-12-22: such a flight may bend slightly in mid-course where that makes the path smoother (plan section 7, option A).
+- Built, the maths: `Reaim/BrokenPlaneTransfer.cs`, the pure solve and the choice of the fold.
+- Built, step T1: `ReaimSegmentAssembler.ReplaceHeliocentricLeg` stores a second arc from the fold on (`FoldRefusal`: `fold-too-small` when the coalescer would merge the two, `fold-outside-leg`), and `IsLegSupersededByReaimedConic` hides a recorded burn leg that touching Sun segments span together.
+- Built, step T2: `OrbitArrivalTurn.SolveShell` solves one arc, then the folded leg where `ShellInputs.Fold` allows it, and returns the one with the smaller largest corner (`OrbitArrivalTurn.Fold.cs`; the one-arc answer is returned bit for bit with `PlaneReason`). The switch is a policy: `WhereSmaller`, `WhereArrivalWouldJump` or `Never`. Through the product's solve windows 0 to 20 of the eight fixtures fold as the plan's table says, less one duna-one window.
+- Built, step T3: `ReaimPlaybackResolver.SolveShellLive` builds both arcs as stock orbits and accepts them only when they meet at the fold and the second ends on the turned SOI entry; else the window is solved again as one arc. One Info line per built window, tag `Reaim`: `transfer plane: member=.. window=.. legs=one|two reason=.. foldUT=.. mid=.. arrive=.. depart=..`. No digest change (no new plan input).
+- Built, step T4: `ShippedFoldPolicy = WhereSmaller` for arrivals that stay in orbit, `ShippedLandingFoldPolicy = Never` for landings (their wait follows the turn: step T5). Of windows 0 to 20: Eve 20 fold, Moho 20, Dres 19, Jool 19, Eeloo 15, Duna none (bit-identical); every arrival turns.
+- Found on the way and fixed: the map's stored line window was widened over the recorded coast, so the first arc would have been drawn past the fold (`GhostMapPresence.ExpandStoredBoundsAcrossEquivalentSegments`).
+- Not flown. Lanes V11A (now also plays the fold with the clock running), V10, V12A, V13A, V8 and M2 require the new lines with coarse numbers from the headless build (`ReaimResolverStockOrbitTests` matches every pin against the code's own line); pin them exactly from the first green runs.
+- Open: the flights, then step T5 (the same solve in `OrbitDepartureTurn`, and landings), after REAIM-SOI-EDGE-DEPARTURE-JUMP's P2 / P3. Until then the ghost still jumps where it leaves the launch planet's sphere.
+
+---
+
 ## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; BUILT and switched on 2026-12-22 (track S step S3, steps P1 to P5; 1.0.6), proving lanes written, not flown; missions, re-aim, map, medium]
 
 - What happened: each window's Sun leg started at the launch planet's centre while the escape replayed as recorded, so the icon and its line jumped 84,000 km at Kerbin's SOI edge and the escape left 2 to 179 degrees off the new leg.
@@ -2443,7 +2460,7 @@ Flown 2026-12-22. Old code (154399c47), MRW-19: `Return restore failed ... Shari
 
 Review of the branch, 2026-12-22, two more ways to lose a career, both red in xUnit first. (1) A marker that could not be read was given up with no trace when its copy could not be moved either; the save opened and a later start put the old career over it. Now the give-up leaves a note in the save folder, a held marker is read again, and a give-up that nothing can record keeps the save closed. (2) The copy of a save folder that was renamed, or on a drive that was not there, was deleted; it is kept, and the main menu says where. Also: a full disk is no longer called "in use by another program"; a file or copy damaged by a power loss no longer gives the career up; a 1.0.5 marker is not put back over a new recording or a new named save (`recoveryRule = 3`). A re-flight of MRW-4 and MRW-19 on this commit is owed.
 
-What still overwrites newer play is REWATCH-PUT-BACK-KEEP-BOTH.
+What still overwrote newer play was REWATCH-PUT-BACK-KEEP-BOTH, done the same day.
 
 ## ~~FAR-WATCH-POLE-GHOST-ENDS-WATCH~~: watching a ghost at rest near a pole of a slowly turning body ended the watch, and left a Rewatch [FILED 2026-12-15 from the watch / Rewatch code review (finding A1), FIXED 2026-12-15, branch `watch-review-drone` (1.0.5); design `docs/dev/design-far-watch.md` 6.3 step 4; xUnit `CameraDroneHoldableStateTests`; far watch, rewatch, medium]
 

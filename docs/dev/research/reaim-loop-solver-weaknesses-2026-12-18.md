@@ -43,7 +43,13 @@ Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order 
 - W3: open, the moon launch first (S5); the fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
 - W4: open, one design pass with the supply route waits (S6, routes R7).
 - W5: done, #3308 (20 of 20 Moho and Eeloo windows on the planet).
-- W6, W7: open (S8). W8: open (S9). W9: the supply route station ladder (routes track).
+- W6: CLOSED 2026-12-22 by measurement (S8): the solver loses no window. On all 42 stock planet pairs at
+  1, 2.5 and 10 times scale, 237,006 solves, none refused and none different from an independent
+  solver; seven fixtures take the recorded time of flight in every window 0 to 200. No Gooding or
+  Izzo port (`docs/dev/plans/plan-reaim-transfer-plane.md` section 3, `BrokenPlaneTransferTests`).
+- W7: DESIGNED and measured 2026-12-22 (S8), not built: two arcs with one small corner in mid-course.
+  Same plan, todo REAIM-TRANSFER-PLANE-KINK.
+- W8: open (S9). W9: the supply route station ladder (routes track).
 - W10: the route warp catch-up (routes step R5). W11: done, 2026-12-22 (S10).
 - W12: measured and designed, not built (S10). W13: open (S11).
 
@@ -218,6 +224,9 @@ One line each, detail in `docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.m
 
 ### W6. The Lambert solver's remaining limits
 
+Closed 2026-12-22, see the status section. The text below is the state before #3308's bracketed
+fallback.
+
 - What: `UvLambert` is universal-variable Newton from z = 0 with no bracket, single
   revolution, and returns false within `MinSinTransferAngle = 1e-6` of a 0 or 180 degree
   sweep. A false makes the window try other candidates or fall back to the recorded path.
@@ -337,8 +346,10 @@ One line each, detail in `docs/dev/plans/plan-reaim-fixed-vinf-transfer-search.m
   the true synodic grid than the last. Arithmetic: at most 0.055 percent of a Duna synodic
   period per window, about 20 degrees of phase after 100 windows. The per-window solve still
   reaches the target; the transfer shape and speed drift from the recorded one.
-- Evidence: by code read (`quantizedSynodic = Math.Round(synodic / day) * day`). The drift
-  itself is not measured and no lane loops that long.
+- Evidence: by code read (`quantizedSynodic = Math.Round(synodic / day) * day`). No lane
+  loops that long. Measured 2026-12-22 on moho-orbit-recorded (S8):
+  the spacing is 135 days against a true 135.43, so the sweep falls from 197 degrees in window 0 to
+  10 in window 130.
 - Candidate: keep the remainder (window k departs at round(k * synodic / day) * day), which
   needs per-window launch times as in W5's last item. Small once that exists.
 - Measured 2026-12-22 (step S10): 13.5 degrees at Duna, 23.7 at Eve and 113 at Moho after 100

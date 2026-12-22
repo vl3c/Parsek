@@ -1,0 +1,145 @@
+schema = 1
+id = "MRW-20-rewatch-played-on-keeps-both"
+# =====================================================================================
+# A SAVE PLAYED ON AFTER A CRASHED REWATCH IS NEVER OVERWRITTEN.
+#
+# LIVE-PROVEN 2026-12-22 (tag `pending-flight`; todo REWATCH-PUT-BACK-KEEP-BOTH,
+# docs/dev/design-mission-rewatch.md 6.4).
+#
+# THE CASE: KSP dies mid-rewatch, the player takes Parsek out, plays the rewound save for a
+# while in stock, and puts Parsek back in. MRW-4's two-boot shape, with `relaunchAddSeconds =
+# 600`: between the boots run.py raises the clock of persistent.sfs and nothing else, which is
+# what play without Parsek leaves in it (stock writes its own clock and carries the PARSEK
+# node, its savedAtUT and the visit's stamp along unread).
+#
+# OLD CODE (red, expected on 92ad9b71a): boot 2's main menu sees only files newer than the
+# visit and puts the old career over the played save: `Recovered unfinished rewatch
+# folder=b1-pad-craft ... verified=True`. Every step answers OK, so the red is the logContract:
+# that line is forbidden, and `recovery: career file`, `the copy is a save of its own` and
+# `Gap detected` are missing (the load reads the save from before the entry: `No gap:`).
+#
+# NEW CODE (green):
+#   1. The main menu's recovery reads the visit's stamp and a clock 600 s past savedAtUT in the
+#      career file: somebody played on. The save folder is not touched.
+#   2. The return point's copy becomes the save `b1-pad-craft (before rewatch <date time>)`,
+#      and one message names it.
+#   3. The save opens at the raised clock: Parsek's own check at the load reads the same two
+#      numbers from the file (`Gap detected: ... gap=600.0s`), so it is the played one. No
+#      careerCompare: the rewound world is not the career from before the entry, by design.
+#
+# CLEAN-UP: the sibling save stays beside the run save after the flight, and the next staging of
+# this run save removes it (hlib.is_run_save_backup_entry, like a pre-Parsek backup).
+#
+# HOST and every step up to the abandon: MRW-4's (B1's pad hop on `b1-pad-craft`).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MRW-4 and MRW-19 cannot carry it, their boot 2 must put the save back.
+#   2 no idle waits: none; the relaunch waits for the exit (bounded at 120 s).
+#   3 minimal dwells: no warp; the abandon follows the start.
+#   4/5 not applicable.
+#   6 fail fast: retry "none".
+#   7 tight windows: the folder, the clock step and the message pinned.
+#   8 tier: operator, like MRW-4 (488-705 s measured, two boots).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch crash recovery over a save played on without Parsek, on b1-pad-craft (two boots): B1's pad hop, Rewatch op=start then op=abandon quits mid-rewatch; run.py raises the save's clock by 600 s between the boots; boot 2's main menu leaves the played save alone, makes the save from before the rewatch a save of its own and says so, and the played save opens at its own clock."
+instanceProfile = "stock-minimal"
+tags = ["MRW-20", "rewatch", "two-boot", "relaunch", "crash-recovery"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: MRW-4's (boot 1 about 1900, boot 2's boot and LoadGame 300 + SaveGame 120
+# + FlushAndQuit); about 2300; runtime 2700.
+steps = [
+  # ---- boot 1 ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },                   expect = "OK", budget = 300 },
+  # The start's OK is state=Watching with the drone adopted; status reads it once more.
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # Boot 1 ends here: OK, then the game quits mid-rewatch keeping the return point, and run.py
+  # moves the save's clock on.
+  { cmd = "Rewatch",           args = { op = "abandon" },                                  expect = "OK", relaunchAfter = "exit", relaunchAddSeconds = 600 },
+  # ---- boot 2: the played save opens as it is ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "mrw20-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 2500
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 360
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings.structure]
+# REPORT-ONLY until a reading run matches it: the hop's one committed tree.
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # Boot 1.
+  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "rewatch abandon: OK, then the game quits mid-rewatch",
+  "\\[Rewatch\\] Quit state=[A-Za-z]+: the seam's abandon keeps the return point for the next start's recovery",
+  # Boot 2: the same stamp in the marker and in the file, and a clock past savedAtUT.
+  "\\[Rewatch\\] recovery: career file folder=b1-pad-craft world=PlayedOn stamp=([1-9][0-9]*) visit=\\1 clockUT=[0-9.]+ savedAtUT=[0-9.]+ sameAsCopy=False hasGame=True recoveryRule=4 phase=Ready",
+  "\\[Rewatch\\] recovery: folder=b1-pad-craft was played on after the visit; it stays as it is and the copy becomes a save of its own",
+  "\\[Rewatch\\] recovery: the copy is a save of its own folder=b1-pad-craft save=b1-pad-craft \\(before rewatch [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{4}\\) files=[1-9][0-9]* duplicated=False missing=0",
+  "\\[Rewatch\\] recovery: skip is final folder=b1-pad-craft reason=played-on recorded=marker keptAs=- ownSave=b1-pad-craft \\(before rewatch ",
+  "\\[Rewatch\\] Recovery kept-copy message shown folder=b1-pad-craft posted=True",
+  # The save that opened is the played one: its clock is 600 s past Parsek's last save.
+  "\\[UninstallGap\\] Gap detected: saveUT=6[0-9]{2}\\.[0-9]+ lastParsekSaveUT=[0-9.]+ gap=600\\.0s id=",
+  # In this order across the relaunch.
+  "(?s)\\[Rewatch\\] Quit state=.*?\\[harness\\] ---- relaunch: boot 2 .*?\\[Rewatch\\] recovery: the copy is a save of its own .*?\\[UninstallGap\\] Gap detected: ",
+]
+forbidden = [
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Leave reason=",
+  # Nothing is put back over the played save, at the menu or at the load.
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[Rewatch\\] Return restore ",
+  "\\[Rewatch\\] Load refused ",
+  "\\[Rewatch\\] Scene load refused",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ is in a rewatch of another running KSP",
+  "\\[Rewatch\\] recovery: unreadable return point",
+  "\\[Rewatch\\] recovery: the copy (?:cannot|could not) ",
+  "\\[Rewatch\\] recovery threw ",
+  "\\[Rewatch\\] Recovery kept-copy message (?:not shown|shown [^\\n]*posted=False)",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

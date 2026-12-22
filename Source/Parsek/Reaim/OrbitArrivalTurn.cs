@@ -35,8 +35,8 @@ namespace Parsek.Reaim
         internal const int ShellPasses = 3;
 
         /// <summary>Gate on the CENTRE solution's arrival v-infinity latitude (degrees): above it
-        /// the in-plane bearing that drives psi is ill-conditioned (every measured non-converging
-        /// window sat above 80 deg).</summary>
+        /// the in-plane bearing that drives psi is badly conditioned. The value is the S4 landing
+        /// re-stitch's 60 degrees; the windows measured not to converge sat above 80.</summary>
         internal const double MaxVinfLatitudeDeg = ArrivalRestitch.MaxEntryLatitudeDeg;
 
         /// <summary>The inside-entry-radius gate samples the last fifth of the leg.</summary>
@@ -396,6 +396,11 @@ namespace Parsek.Reaim
             /// <summary>The centre synthesis drew this window's transfer RE-PINNED by its tilt guard
             /// (disposition Fire and the re-pinned conic met the target).</summary>
             public bool CentreTiltRepinned;
+            /// <summary>The recorded escape's launch-body-relative velocity at its SOI exit; zero when
+            /// it is not known, and then the departure corner is left out.</summary>
+            public Vector3d ExitVel;
+            /// <summary>Which windows may fold (default: none).</summary>
+            public TransferFoldPolicy Fold;
         }
 
         internal struct ShellResult
@@ -427,6 +432,18 @@ namespace Parsek.Reaim
             /// <summary>Angle (degrees) between the shell conic's plane and the plane the tilt
             /// guard re-pins to (the target's orbit plane through r1). NaN when degenerate.</summary>
             public double RepinPlaneAngleDeg;
+            /// <summary>True: the leg is two arcs. The first leaves R1 with V1, the second leaves
+            /// <see cref="HingePos"/> at <see cref="FoldUT"/> with <see cref="HingeVelOut"/> and
+            /// arrives with V2; IncDeg and EndpointGapMeters are the second arc's.</summary>
+            public bool Folded;
+            public double FoldUT;
+            public Vector3d HingePos;
+            public Vector3d HingeVelOut;
+            /// <summary>The leg's up/down corners (degrees) in mid-course, at the target and at the
+            /// launch planet; NaN when the recorded state to compare with is missing.</summary>
+            public double MidDeg, ArriveDeg, DepartDeg;
+            /// <summary>Why the leg is one arc or two.</summary>
+            public string PlaneReason;
         }
 
         /// <summary>Turns <paramref name="v"/> by <paramref name="deg"/> about the pole (+Y of
@@ -513,7 +530,7 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// The shell solve for one window. Order (fixed): the centre solution (r2 = target
+        /// The one-arc shell solve for one window. Order (fixed): the centre solution (r2 = target
         /// centre) gives the first psi and the v-infinity latitude gate; then
         /// <see cref="ShellPasses"/> shell solves, each aiming at
         /// <c>TargetPos + RotateAboutPole(EntryPos, psi)</c> and taking the next psi from its own
@@ -521,10 +538,13 @@ namespace Parsek.Reaim
         /// pass), not inbound at r2, the arc inside the recorded entry radius before the seam,
         /// and the tilt rule (a window the centre synthesis drew re-pinned keeps today's look unless
         /// the shell conic's plane lies within <see cref="TiltRepinKeepDeg"/> of the re-pinned
-        /// plane). Deterministic: a pure function of its inputs. Pure.
+        /// plane). Deterministic: a pure function of its inputs. <paramref name="v1Drawn"/> /
+        /// <paramref name="v2Drawn"/> are the last solve's end velocities (the centre one's on a
+        /// window its latitude gate declines), for the corners the leg shows. Pure.
         /// </summary>
-        internal static ShellResult SolveShell(in ShellInputs i)
+        private static ShellResult SolveOneArc(in ShellInputs i, out Vector3d v1Drawn, out Vector3d v2Drawn)
         {
+            v1Drawn = v2Drawn = Vector3d.zero;
             var r = new ShellResult
             {
                 PsiDeg = double.NaN,
@@ -545,8 +565,10 @@ namespace Parsek.Reaim
                 return Decline(r, ReasonEntryState, "degenerate recorded entry");
 
             // 1. The centre solution: the first psi and the latitude gate.
-            if (!SolveLeg(i, i.TargetPos, out _, out Vector3d v2c, out _, out string centreDetail))
+            if (!SolveLeg(i, i.TargetPos, out Vector3d v1c, out Vector3d v2c, out _, out string centreDetail))
                 return Decline(r, ReasonSolver, "centre " + centreDetail);
+            v1Drawn = v1c;
+            v2Drawn = v2c;
             if (!TryBearing(v2c - i.TargetVel, out double centreBearing, out double centreLat))
                 return Decline(r, ReasonVinfLatitude, "polar centre v-infinity");
             r.CentreVinfLatitudeDeg = centreLat;
@@ -575,38 +597,20 @@ namespace Parsek.Reaim
             }
             r.PsiDeg = psiBuilt;
             r.R2 = r2;
-            r.V1 = v1;
-            r.V2 = v2;
+            r.V1 = v1Drawn = v1;
+            r.V2 = v2Drawn = v2;
             r.IncDeg = conic.Inclination * 180.0 / Math.PI;
             double arrivalUT = i.DepartureUT + i.TofSeconds;
             r.EndpointGapMeters = (conic.GetPositionAtUT(arrivalUT).xzy - r2).magnitude;
 
             // 3. Inbound at r2.
-            Vector3d turnedEntry = RotateAboutPole(i.EntryPos, psiBuilt);
-            Vector3d vinf = v2 - i.TargetVel;
-            double vinfMag = vinf.magnitude;
-            r.InboundDot = vinfMag > 0.0
-                ? Vector3d.Dot(turnedEntry / entryRadius, vinf / vinfMag)
-                : double.NaN;
+            r.InboundDot = InboundAt(i, psiBuilt, v2);
             if (!(r.InboundDot < 0.0))
                 return Decline(r, ReasonNotInbound,
                     "dot=" + r.InboundDot.ToString("F3", CultureInfo.InvariantCulture));
 
             // 4. The arc stays outside the recorded entry radius before the seam.
-            double minRatio = double.PositiveInfinity;
-            if (i.TargetPositionAtUT != null)
-            {
-                double span = InsideRadiusSampleFraction * i.TofSeconds;
-                double t0 = arrivalUT - span;
-                for (int k = 0; k < InsideRadiusSamples; k++)
-                {
-                    double t = t0 + span * k / InsideRadiusSamples;
-                    double d = (conic.GetPositionAtUT(t).xzy - i.TargetPositionAtUT(t)).magnitude;
-                    double ratio = d / entryRadius;
-                    if (ratio < minRatio)
-                        minRatio = ratio;
-                }
-            }
+            double minRatio = MinEntryRatio(i, conic, conic, double.NaN);
             r.MinEntryRadiusRatio = minRatio;
             if (minRatio < 1.0 - InsideRadiusMargin)
                 return Decline(r, ReasonInsideEntryRadius,

@@ -10,11 +10,6 @@ namespace Parsek.Reaim
     // window's own (centre and arrival) solves, which it replaces only when it turns.
     internal sealed partial class ReaimPlaybackResolver
     {
-        /// <summary>Test-only: answers <see cref="FindBody"/> (null in production), so the real
-        /// window build runs over stock <c>Orbit</c> and <c>CelestialBody</c> objects with no
-        /// FlightGlobals.</summary>
-        internal static Func<string, CelestialBody> BodyLookupForTesting;
-
         /// <summary>What <see cref="SolveDepartureTurn"/> hands the window build on a turned window.</summary>
         internal struct DepartureTurnSolution
         {

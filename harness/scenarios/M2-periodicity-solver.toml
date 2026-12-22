@@ -222,6 +222,10 @@ required  = [
   # gaps and per-window psi after it are the reading. Re-pinned from total=14 passed=10 (not yet
   # flown on 15).
   "orbit-arrival turn Kerbin->Duna: windows=5 turned=5 worstGapKm=[0-9.]+ worstChainGapKm=[0-9.]+ \\|",
+  # The same cell's second line (S8, plan-reaim-transfer-plane.md, NOT FLOWN): the recorded Moho
+  # flight's first window as two arcs, read back through stock Orbit. The first arc lies in Kerbin's
+  # own plane (inclination 0), where stock's node is not defined; the gaps say the round trip holds.
+  "folded transfer Kerbin->Moho: legs=2 foldGapKm=0\\.[0-9]{3} endGapKm=0\\.[0-9]{3} mid=[0-9]+\\.[0-9]{2} firstInc=0\\.000[0-9]{3} \\| <none>",
 
   # ---- THE RE-AIM REPAIRS IN THE GAME, armed 2026-12-18 BEFORE A FLIGHT (plan step 3). ----
   # The leading run of ReaimEccentricLoopWindowsInGameTest's one summary line per target; the
