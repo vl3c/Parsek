@@ -410,7 +410,7 @@ namespace Parsek
         Restore,
         /// <summary>The folder changed before the visit started: Warn, keep the copy, give the point up for good.</summary>
         SkipFolderChanged,
-        /// <summary>The save was played on after the visit: it stays as it is and the copy becomes a save of its own.</summary>
+        /// <summary>The save was played on after the visit, or may have been: it stays as it is and the copy becomes a save of its own.</summary>
         KeepPlayedOn,
         /// <summary>An earlier start gave this point up: never judged again, only moved aside if it still is not.</summary>
         AlreadySkipped,
@@ -435,6 +435,9 @@ namespace Parsek
         TheVisits,
         /// <summary>Somebody's play, or a new game: never overwritten.</summary>
         PlayedOn,
+        /// <summary>1.0.5's own put-back stopped before it was done. That build let the save open all the
+        /// same, so there may be play in it: never overwritten, but not called played on either.</summary>
+        LeftHalfDone,
     }
 
     /// <summary>What the career file in the save folder says (6.4), read once per try.</summary>
@@ -537,7 +540,7 @@ namespace Parsek
                         return RewatchRecoveryAction.LeaveToSession;
                     if (!folderExists)
                         return RewatchRecoveryAction.KeepNoFolder;
-                    if (career == RewatchCareerWorld.PlayedOn)
+                    if (career == RewatchCareerWorld.PlayedOn || career == RewatchCareerWorld.LeftHalfDone)
                         return RewatchRecoveryAction.KeepPlayedOn;
                     if (career != RewatchCareerWorld.ByDates)
                         return RewatchRecoveryAction.Restore;
@@ -557,9 +560,10 @@ namespace Parsek
         /// PARSEK node along unread while Parsek is not installed, so only the clock goes on). A
         /// file without the stamp is later play, an older build's, or a new game. When in doubt it
         /// is the player's: overwriting is final, a second save beside it is not. An older
-        /// marker's files carry no stamp: there a clock past <c>savedAtUT</c> means play, and so
-        /// does a career file that is not the return point's behind a <c>Restoring</c> marker of
-        /// 1.0.5 or older, which let the save open after a refused put-back; else the dates decide.
+        /// marker's files carry no stamp: there a clock past <c>savedAtUT</c> means play, and
+        /// a career file that is not the return point's behind a <c>Restoring</c> marker of
+        /// 1.0.5 or older, which let the save open after a refused put-back, may hold some; else
+        /// the dates decide, and the put-back keeps what it replaces (<see cref="MustKeepReplaced"/>).
         /// </summary>
         internal static RewatchCareerWorld ClassifyCareerFile(RewatchCareerFacts f, int recoveryRule,
             RewatchMarkerPhase phase, long startedUtcTicks)
@@ -579,7 +583,18 @@ namespace Parsek
             if (f.ClockUT > f.SavedAtUT + ClockToleranceSeconds)
                 return RewatchCareerWorld.PlayedOn;
             return phase == RewatchMarkerPhase.Restoring && recoveryRule != RewatchMarker.RecoveryRuleDates
-                ? RewatchCareerWorld.PlayedOn : RewatchCareerWorld.ByDates;
+                ? RewatchCareerWorld.LeftHalfDone : RewatchCareerWorld.ByDates;
+        }
+
+        /// <summary>
+        /// Pure (6.4): the put-back may go over somebody's play without knowing it, so the save folder
+        /// is first kept as a save (<see cref="RewatchOwnSave.KeepReplaced"/>). True for a game of a
+        /// marker that only the dates judged: an older build's file carries nothing that tells a
+        /// week of play from the visit's leftover. No game, or the return point's own file: no play.
+        /// </summary>
+        internal static bool MustKeepReplaced(RewatchRecoveryAction action, RewatchCareerWorld career, RewatchCareerFacts f)
+        {
+            return action == RewatchRecoveryAction.Restore && career == RewatchCareerWorld.ByDates && f.HasGame && !f.SameAsCopy;
         }
 
         /// <summary>

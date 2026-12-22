@@ -1797,7 +1797,8 @@ attempt may run KSP more than once on the SAME install, staged once.
   MRW-20), is a number above 0. `run.raise_clock` adds it to FLIGHTSTATE's own `UT` in the run
   save's `persistent.sfs` (`hlib.raise_save_clock`) and leaves every other byte: stock writes its
   own clock and carries the PARSEK node along unread. No such line is a Warn (`clock NOT raised`).
-- **The save a rewatch's copy became.** Parsek names it `<runSave> (before rewatch <date time>)`,
+- **The save a rewatch's copy became.** Parsek names it `<runSave> (before rewatch <date time>)`
+  (or `(after rewatch <date time>)`, what an older build's marker replaced),
   beside the run save. Like a pre-Parsek backup it stays until the next staging of that run save
   removes it (`hlib.is_run_save_backup_entry`).
 - **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished

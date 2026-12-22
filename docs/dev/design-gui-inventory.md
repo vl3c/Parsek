@@ -12,8 +12,12 @@ before is now '<new>'.`; `The save folder '<save>' is gone. Your save from befor
 '<new>'.`; `'<save>' was put back as it was before the rewatch, but for <file>. A full copy is now the
 save '<new>'.`; `Your old '<save>' from before its rewatch is now '<new>'.` (a new game over the name,
 shown in its first scene); `'<save>' is being rewatched in another running KSP. Leave the rewatch
-there first.` (a refused Load). `<new>` is `<save> (before rewatch <date time>)`, which KSP's own Load
+there first, or end that KSP in Task Manager if it hangs.` (a refused Load). `<new>` is `<save> (before rewatch <date time>)`, which KSP's own Load
 list shows. The texts with a folder below stay for a copy that cannot be a save.
+A copy with files gone adds `, but for <file> and <n> more files` after its name. The put-back of a
+marker of 1.0.5 or older shows, instead of `Your save was put back ...`, `'<save>' was put back as it was
+before the rewatch. What it held until now is kept as the save '<save> (after rewatch <date time>)', in
+case you had played on.`
 
 SURFACE CHANGE 2026-12-22, a save that waits for its put-back after a crashed rewatch (todo
 REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START, `docs/dev/design-mission-rewatch.md` 6.4): one screen

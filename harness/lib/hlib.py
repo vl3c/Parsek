@@ -5258,14 +5258,17 @@ NEWGAME_ERROR_REASONS: Tuple[str, ...] = (
 
 
 # What Parsek names a save it makes beside the run save: PreParsekBackup's copy, and the copy
-# of a rewatch's return point as a save of its own (RewatchOwnSave.NameFor, lane MRW-20).
-RUN_SAVE_SIBLING_MARKERS: Tuple[str, ...] = (" (pre-Parsek ", " (before rewatch ")
+# of a rewatch's return point as a save of its own (RewatchOwnSave.NameFor, lane MRW-20), or what an
+# older build's marker put back over (RewatchOwnSave.KeepReplaced).
+RUN_SAVE_SIBLING_MARKERS: Tuple[str, ...] = (" (pre-Parsek ", " (before rewatch ",
+                                        " (after rewatch ")
 
 
 def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
     """True for a saves-root entry Parsek made beside the run save, or beside a NewGame
     ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)``, ``<runSave>-<suffix>
-    (pre-Parsek <ts>)``, or the same with ``(before rewatch <ts>)``. Never the run save, a
+    (pre-Parsek <ts>)``, or the same with ``(before rewatch <ts>)`` or
+    ``(after rewatch <ts>)``. Never the run save, a
     second save, or another fixture's sibling whose name merely starts with the run save's
     (``<runSave>x (pre-Parsek``)."""
     if not run_save_name:

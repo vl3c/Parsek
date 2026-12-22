@@ -30,6 +30,15 @@ namespace Parsek.Tests
             return Path.GetFileName(own);
         }
 
+        // What a put-back judged by dates replaced: a whole save under its own name, or none.
+        private string AssertOneReplaced(string name, string world)
+        {
+            string kept = Assert.Single(Directory.GetDirectories(Path.Combine(tempDir, "saves"), name + " (after rewatch*"));
+            Assert.Matches(@" \(after rewatch \d{4}-\d\d-\d\d \d{4}\)$", kept);
+            Assert.Equal(world, R(Path.Combine(kept, "persistent.sfs")));
+            return Path.GetFileName(kept);
+        }
+
         private string RecoverKeepingBoth(string name, string process = "p2")
         {
             var kept = new List<KeyValuePair<string, string>>();
@@ -70,7 +79,7 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch] recovery: career file folder=My Career world=PlayedOn stamp=")
                 && l.Contains(" clockUT=951.64 savedAtUT=101.64000000000001 sameAsCopy=False hasGame=True recoveryRule=4 phase=Ready"));
             Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch] recovery: the copy is a save of its own folder=My Career save="
-                + own + " files=6 duplicated=False"));
+                + own + " files=6 duplicated=False missing=0"));
             Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch] recovery: skip is final folder=My Career reason=played-on recorded=marker keptAs=- ownSave=" + own));
             // Over for good: the save opens, and no later start touches either of them.
             Assert.True(ClickLoad("My Career", 5f));
@@ -170,11 +179,160 @@ namespace Parsek.Tests
             {
                 Assert.Equal(1, Recover());
                 AssertCareerBack("older");
+                AssertOneReplaced("older", "UNSTAMPED");
                 return;
             }
             RecoverKeepingBoth("older");
             AssertOneOwnSave("older");
             Assert.Equal("UNSTAMPED", InSave("older", "persistent.sfs"));
+        }
+
+        // ------------------------------------------------------------------ an older marker's put-back destroys nothing
+
+        private const string StockCraft = "Ships/VAB/Stock week.craft";
+
+        // A crash in a rewatch of an older build, then a week of stock play with Parsek removed: the
+        // file carries nothing that tells it from the visit's own leftover.
+        private string PlayedAWeekOverAnOlderMarker(string name, int rule)
+        {
+            string s = CrashedVisit(name);
+            EditMarker(name, m => m.RecoveryRule = rule);
+            W(Path.Combine(s, "persistent.sfs"), Sfs("WEEK", 90000.0));
+            W(Path.Combine(s, "quicksave.sfs"), "WEEK-quick");
+            W(Path.Combine(s, StockCraft), "week craft");
+            W(Path.Combine(s, Craft), "week edit of A");
+            return s;
+        }
+
+        // catches: the week overwritten and deleted with no copy anywhere.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void AnOlderMarkersPutBackKeepsTheWorldItReplaces(int rule)
+        {
+            PlayedAWeekOverAnOlderMarker("week", rule);
+            var folders = new List<string>();
+            var kept = new List<KeyValuePair<string, string>>();
+            Assert.Equal(1, RewatchRecoveryAddon.RunRecovery(root, "p2", false, SaveDir, folders, kept));
+            AssertCareerBack("week");
+            Assert.Equal("craftA", InSave("week", Craft));
+            string after = AssertOneReplaced("week", "WEEK");
+            Assert.Equal("WEEK-quick", InSave(after, "quicksave.sfs"));
+            Assert.Equal("week craft", InSave(after, StockCraft));
+            Assert.Equal("week edit of A", InSave(after, Craft));
+            Assert.Equal("r1", InSave(after, Path.Combine("Parsek", "Recordings", "r1.prec")));
+            // One message for this save, not two.
+            Assert.Empty(folders);
+            Assert.Equal("'week' was put back as it was before the rewatch. What it held until now is kept as the save '"
+                + after + "', in case you had played on.", Assert.Single(kept).Value);
+            Assert.Empty(OwnSaves("week"));
+            Assert.Equal(0, Recover("p3"));
+            AssertOneReplaced("week", "WEEK");
+        }
+
+        // This build's marker needs no such copy: its career file says that it is the visit's leftover.
+        [Fact]
+        public void APlainCrashOfThisBuildMakesNoExtraSave()
+        {
+            CrashedVisit("plain");
+            var folders = new List<string>();
+            Assert.Equal(1, Recover("p2", folders));
+            Assert.Equal(new[] { "plain" }, folders.ToArray());
+            Assert.Equal(new[] { SaveDir("plain") }, Directory.GetDirectories(Path.Combine(tempDir, "saves")));
+        }
+
+        // The disk refuses the extra copy: the put-back does not start, and the last try, which
+        // needs no room, keeps both saves.
+        [Fact]
+        public void WhenTheReplacedWorldCannotBeKept_NothingIsPutBackOverIt()
+        {
+            string s = PlayedAWeekOverAnOlderMarker("nokeep", 2);
+            RewatchOwnSave.StepForTesting = step => { if (step.StartsWith("duplicate:quicksave")) throw new IOException("disk full"); };
+            Assert.Equal(0, Recover());
+            for (int i = 0; i < 3; i++)
+                Assert.False(ClickLoad("nokeep", 10f + 30f * i));
+            Assert.Equal("'nokeep' is still being put back after a rewatch: quicksave.sfs could not be read or written (is the disk full?). "
+                + "Try again in a moment.", screen.Last());
+            Assert.Equal("WEEK", InSave("nokeep", "persistent.sfs"));
+            Assert.Equal("WEEK-quick", InSave("nokeep", "quicksave.sfs"));
+            Assert.Equal("week craft", InSave("nokeep", StockCraft));
+            Assert.Equal(new[] { s }, Directory.GetDirectories(Path.Combine(tempDir, "saves")));
+            Assert.False(ClickLoad("nokeep", 100f));
+            Assert.Equal("'nokeep' could not be put back as it was before the rewatch. It loads as it is now. Your save from before is now '"
+                + AssertOneOwnSave("nokeep") + "'.", screen.Last());
+            Assert.True(ClickLoad("nokeep", 101f));
+            Assert.Equal("WEEK", InSave("nokeep", "persistent.sfs"));
+        }
+
+        // catches: the first refused try left the older marker Restoring, and the next click read that as
+        // an evening played after 1.0.5's own refused put-back. Tried again, it is still one extra save.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void AnOlderMarkersPutBackRefusedByAHeldFileGoesOnAtTheNextClick(int rule)
+        {
+            PlayedAWeekOverAnOlderMarker("oldheld", rule);
+            Block("oldheld", "persistent.loadmeta");
+            Assert.Equal(0, Recover());
+            Assert.False(ClickLoad("oldheld", 10f));
+            Assert.Equal("WEEK", InSave("oldheld", "persistent.sfs"));
+            Unblock("oldheld", "persistent.loadmeta");
+            Assert.True(ClickLoad("oldheld", 12f));
+            AssertCareerBack("oldheld");
+            Assert.Contains(AssertOneReplaced("oldheld", "WEEK"), screen.Last());
+            Assert.Empty(OwnSaves("oldheld"));
+        }
+
+        // Refused, then Parsek removed again and the save played on: the extra save is not of that play.
+        [Fact]
+        public void AnOlderMarkersRefusedPutBack_PlayedOnAfterIt_KeepsBoth()
+        {
+            string s = PlayedAWeekOverAnOlderMarker("oldmore", 2);
+            Block("oldmore", "persistent.loadmeta");
+            Assert.Equal(0, Recover());
+            Unblock("oldmore", "persistent.loadmeta");
+            W(Path.Combine(s, "persistent.sfs"), Sfs("MORE", 95000.0));
+            Assert.Equal(0, Recover("p3"));
+            Assert.Equal("MORE", InSave("oldmore", "persistent.sfs"));
+            AssertOneOwnSave("oldmore");
+            AssertOneReplaced("oldmore", "WEEK");
+        }
+
+        // A power loss inside the extra copy leaves half of one, which is no save.
+        [Fact]
+        public void AHalfMadeExtraCopyIsMadeAgain()
+        {
+            PlayedAWeekOverAnOlderMarker("oldcut", 2);
+            RewatchOwnSave.StepForTesting = step =>
+            {
+                if (step != "rename-duplicate") return;
+                RewatchOwnSave.StepForTesting = null;
+                CopyTree(Directory.GetDirectories(Path.Combine(tempDir, "saves"), "*.unfinished").Single(), Path.Combine(tempDir, "half"));
+                throw new IOException("stopped");
+            };
+            Assert.Equal(0, Recover());
+            string half = SaveDir(RewatchOwnSave.NameFor("oldcut", VisitOf("oldcut")).Replace("before", "after") + ".unfinished");
+            CopyTree(Path.Combine(tempDir, "half"), half);
+            W(Path.Combine(half, "stale.sfs"), "stale");
+            Assert.Equal(1, Recover("p3"));
+            AssertCareerBack("oldcut");
+            string after = AssertOneReplaced("oldcut", "WEEK");
+            Assert.Equal("(gone)", InSave(after, "stale.sfs"));
+        }
+
+        // catches: "was played on" said of a save that only crashed inside 1.0.5's own put-back.
+        [Fact]
+        public void ACutPutBackOf105IsNotCalledPlayedOn()
+        {
+            string s = CrashedVisit("cut105");
+            EditMarker("cut105", m => { m.RecoveryRule = 2; m.Phase = RewatchMarkerPhase.Restoring; });
+            W(Path.Combine(s, "persistent.sfs"), Sfs("REWOUND", 101.64));
+            string text = RecoverKeepingBoth("cut105");
+            Assert.Equal("'cut105' could not be put back as it was before the rewatch. It loads as it is now. Your save from before is now '"
+                + AssertOneOwnSave("cut105") + "'.", text);
+            Assert.DoesNotContain(logLines, l => l.Contains("folder=cut105") && l.Contains("played on"));
         }
 
         // An older marker cut in its put-back after the career file: still finished.
@@ -216,11 +374,70 @@ namespace Parsek.Tests
                     Assert.False(ClickLoad("two1", 10f + 60f * i));
                 Assert.Equal("REWOUND", InSave("two1", "persistent.sfs"));
                 Assert.Equal("CAREER", R(CopyOf("two1", "persistent.sfs")));
-                Assert.Equal("'two1' is being rewatched in another running KSP. Leave the rewatch there first.", screen.Last());
+                Assert.Equal("'two1' is being rewatched in another running KSP. Leave the rewatch there first, or end that KSP in Task Manager if it hangs.", screen.Last());
             }
             // That game crashed: its file is free, and the save is put back.
             Assert.True(ClickLoad("two1", 500f));
             AssertCareerBack("two1");
+        }
+
+        // catches: that game left its rewatch normally, which put the save back and deleted the return
+        // point: the clicks here were refused with a false message, and the give-up wrote a note into
+        // the healthy save, or named a kept copy that does not exist.
+        [Theory]
+        [InlineData("menu")]
+        [InlineData("scene")]
+        [InlineData("new-game")]
+        public void TheOtherGameLeftNormally_NothingIsPendingAnyMore(string how)
+        {
+            string s = CrashedVisit("two2");
+            RewatchSession.ResetForTesting();
+            RewatchPutBackGate.RealtimeForTesting = () => 1f;
+            using (new FileStream(Path.Combine(PointDir("two2"), "in-use.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.Equal(0, Recover());
+                for (int i = 0; i < 4; i++)
+                    Assert.False(ClickLoad("two2", 10f + 60f * i));
+                Assert.True(RewatchReturnPoint.Restore(s, PointDir("two2"), "Return restore").Ok);
+            }
+            Assert.False(Directory.Exists(PointDir("two2")));
+            screen.Clear();
+            RewatchPutBackGate.RealtimeForTesting = () => 600f;
+            if (how == "menu")
+                Assert.True(RewatchHooks.CallAllowMenuLoad("two2"));
+            else if (how == "scene")
+                Assert.True(RewatchPutBackGate.AllowSceneLoad("SPACECENTER", "two2"));
+            else
+                RewatchPutBackGate.OnNewGameStarted("two2");
+            RewatchPutBackGate.TickNotice();
+            Assert.Empty(screen);
+            Assert.False(RewatchPutBackGate.IsWaiting("two2"));
+            AssertCareerBack("two2");
+            Assert.False(File.Exists(UndatedNote("two2")));
+            Assert.Empty(Kept());
+        }
+
+        // catches: clicks refused for the other game's sake counted as tries, so once it was gone the
+        // first held file ended the wait and the save went back without it.
+        [Fact]
+        public void RefusalsForTheOtherGamesSakeAreNoTries()
+        {
+            CrashedVisit("two3");
+            Block("two3", "persistent.loadmeta");
+            RewatchSession.ResetForTesting();
+            RewatchPutBackGate.RealtimeForTesting = () => 1f;
+            using (new FileStream(Path.Combine(PointDir("two3"), "in-use.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
+            {
+                Recover();
+                for (int i = 0; i < 5; i++)
+                    Assert.False(ClickLoad("two3", 10f + 60f * i));
+            }
+            for (int i = 0; i < 3; i++)
+                Assert.False(ClickLoad("two3", 500f + 30f * i));
+            Assert.Equal("REWOUND", InSave("two3", "persistent.sfs"));
+            Assert.Contains(logLines, l => l.Contains("Load refused folder=two3 from=menu-load try=1 file=persistent.loadmeta "));
+            Assert.True(ClickLoad("two3", 561f));
+            Assert.Equal("CAREER", InSave("two3", "persistent.sfs"));
         }
 
         // ------------------------------------------------------------------ this session's own failed put-back
@@ -436,6 +653,25 @@ namespace Parsek.Tests
             {
                 try { Directory.Delete(cuts, true); } catch (Exception) { }
             }
+        }
+
+        // catches: a copy with files gone or cut called a whole save without a word.
+        [Theory]
+        [InlineData(1, "Ships/VAB/A.craft")]
+        [InlineData(2, "Parsek/Recordings/r1.prec and 1 more file")]
+        [InlineData(3, "Parsek/Recordings/r1.prec and 2 more files")]
+        public void ACopyWithMissingFilesSaysSo(int gone, string but)
+        {
+            string s = CrashedVisit("holes");
+            File.Delete(CopyOf("holes", Craft));
+            if (gone > 1) File.WriteAllText(CopyOf("holes", Path.Combine("Parsek", "Recordings", "r1.prec")), "longer than listed");
+            if (gone > 2) File.Delete(CopyOf("holes", "quicksave.sfs"));
+            W(Path.Combine(s, "persistent.sfs"), Sfs("PLAYED", 9000.0));
+            string text = RecoverKeepingBoth("holes");
+            string own = Path.GetFileName(Assert.Single(OwnSaves("holes")));
+            Assert.EndsWith("Your save from before the rewatch is now '" + own + "', but for " + but + ".", text);
+            Assert.Contains(logLines, l => l.Contains("[WARN][Rewatch] recovery: the copy misses files folder=holes missing=" + gone)
+                && l.Contains("Ships/VAB/A.craft"));
         }
 
         // The disk refuses the duplicate too (full): the copy is kept as before, whole, and said.

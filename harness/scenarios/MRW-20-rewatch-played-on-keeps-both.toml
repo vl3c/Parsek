@@ -111,7 +111,7 @@ required = [
   # Boot 2: the same stamp in the marker and in the file, and a clock past savedAtUT.
   "\\[Rewatch\\] recovery: career file folder=b1-pad-craft world=PlayedOn stamp=([1-9][0-9]*) visit=\\1 clockUT=[0-9.]+ savedAtUT=[0-9.]+ sameAsCopy=False hasGame=True recoveryRule=4 phase=Ready",
   "\\[Rewatch\\] recovery: folder=b1-pad-craft was played on after the visit; it stays as it is and the copy becomes a save of its own",
-  "\\[Rewatch\\] recovery: the copy is a save of its own folder=b1-pad-craft save=b1-pad-craft \\(before rewatch [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{4}\\) files=[1-9][0-9]* duplicated=False",
+  "\\[Rewatch\\] recovery: the copy is a save of its own folder=b1-pad-craft save=b1-pad-craft \\(before rewatch [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{4}\\) files=[1-9][0-9]* duplicated=False missing=0",
   "\\[Rewatch\\] recovery: skip is final folder=b1-pad-craft reason=played-on recorded=marker keptAs=- ownSave=b1-pad-craft \\(before rewatch ",
   "\\[Rewatch\\] Recovery kept-copy message shown folder=b1-pad-craft posted=True",
   # The save that opened is the played one: its clock is 600 s past Parsek's last save.

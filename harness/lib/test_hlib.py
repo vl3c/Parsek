@@ -22589,6 +22589,7 @@ class NewGameSourceSyncTests(unittest.TestCase):
         self.assertTrue(f("camp (before rewatch 2026-12-22 0433)", "camp"))
         self.assertTrue(f("camp (before rewatch 2026-12-22 0433) 2", "camp"))
         self.assertTrue(f("camp (before rewatch 2026-12-22 0433).unfinished", "camp"))
+        self.assertTrue(f("camp (after rewatch 2026-12-22 0433)", "camp"))
         for entry in ("camp", "camp-b", "campx (before rewatch 1)", "campx (pre-Parsek 1)", "camp-../x (pre-Parsek 1)",
                       "other (pre-Parsek 1)", "camp- (pre-Parsek 1)"):
             with self.subTest(entry=entry):

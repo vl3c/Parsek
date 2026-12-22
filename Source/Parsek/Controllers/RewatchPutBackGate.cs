@@ -108,13 +108,16 @@ namespace Parsek
         /// <summary>
         /// The backstop at the scene gate, for a load that does not come through the main menu's
         /// Load dialog (another mod's button). Such a load read the save before the put-back, so it is
-        /// refused even when this try finishes it; the next one reads the right file.
+        /// refused even when this try finishes it; the next one reads the right file. When there was
+        /// nothing left to put back it goes on.
         /// </summary>
         internal static bool AllowSceneLoad(string destination, string saveFolder)
         {
             if (!RewatchRecovery.SceneLoadsASave(destination) || !IsWaiting(saveFolder))
                 return true;
             RewatchFinish finish = TryAgain(Find(saveFolder), "scene-load:" + destination);
+            if (finish.Result == RewatchFinishResult.Nothing)
+                return true;
             ParsekLog.Warn(Tag, "Scene load refused dest=" + destination + " folder=" + saveFolder + " result=" + finish.Result
                 + ": the game was read before its save was back");
             return false;
@@ -128,9 +131,13 @@ namespace Parsek
             string folder = point.SaveFolder;
             if (finish.Result == RewatchFinishResult.Pending)
             {
-                if (point.Refusals == 0)
-                    point.FirstRefusalReal = now;
-                point.Refusals++;
+                // Another game's rewatch is no file that refuses: it does not bring the last try nearer.
+                if (!finish.OtherGame)
+                {
+                    if (point.Refusals == 0)
+                        point.FirstRefusalReal = now;
+                    point.Refusals++;
+                }
                 ParsekLog.Info(Tag, "Load refused folder=" + folder + " from=" + from + " try=" + point.Refusals.ToString(ic)
                     + " file=" + (finish.ProblemPath ?? "-") + " held=" + finish.ProblemHeld + (finish.OtherGame ? " otherGame=True" : "")
                     + ": the save is still being put back after a rewatch");
@@ -140,11 +147,11 @@ namespace Parsek
                 waiting.Remove(point);
                 ParsekLog.Info(Tag, "Put-back finished folder=" + folder + " from=" + from + " result=" + finish.Result
                     + " refusedLoads=" + point.Refusals.ToString(ic) + " lastTry=" + lastTry + " keptAt=" + (finish.KeptAt ?? "-")
-                    + " ownSave=" + (finish.OwnSave ?? "-"));
+                    + " ownSave=" + (finish.OwnSave ?? "-") + " replacedSave=" + (finish.ReplacedSave ?? "-"));
             }
             string text = MessageFor(folder, finish);
             if (text != null)
-                ParsekLog.ScreenMessage(text, finish.KeptAt != null || finish.OwnSave != null ? KeptMessageSeconds : 8f);
+                ParsekLog.ScreenMessage(text, finish.KeptAt != null || finish.OwnSave != null || finish.ReplacedSave != null ? KeptMessageSeconds : 8f);
             return finish;
         }
 
@@ -181,6 +188,16 @@ namespace Parsek
 
         internal static string MessageFor(string folder, RewatchFinish finish)
         {
+            if (finish.ReplacedSave == null || finish.Result == RewatchFinishResult.Pending)
+                return BaseMessageFor(folder, finish);
+            // Only an older build's marker gets here, and most often nobody played on.
+            return (finish.Result == RewatchFinishResult.PutBack ? "'" + folder + "' was put back as it was before the rewatch."
+                    : BaseMessageFor(folder, finish))
+                + " What it held until now is kept as the save '" + finish.ReplacedSave + "', in case you had played on.";
+        }
+
+        private static string BaseMessageFor(string folder, RewatchFinish finish)
+        {
             if (finish.OwnSave != null)
                 return OwnSaveMessage(folder, finish);
             switch (finish.Result)
@@ -195,7 +212,8 @@ namespace Parsek
                         ? "The save folder '" + folder + "' is gone. Your save from before its rewatch is in " + KeptPath(finish.KeptAt) + "."
                         : KeptMessage(folder, finish.KeptAt);
                 case RewatchFinishResult.Pending when finish.OtherGame:
-                    return "'" + folder + "' is being rewatched in another running KSP. Leave the rewatch there first.";
+                    return "'" + folder + "' is being rewatched in another running KSP. Leave the rewatch there first, "
+                        + "or end that KSP in Task Manager if it hangs.";
                 case RewatchFinishResult.Pending:
                     return "'" + folder + "' is still being put back after a rewatch: " + (finish.ProblemPath ?? "a file")
                         + (finish.ProblemHeld ? " is in use by another program."
@@ -209,10 +227,10 @@ namespace Parsek
         // The copy is a save now, so its name is all the player needs: it is in the Load list.
         private static string OwnSaveMessage(string folder, RewatchFinish finish)
         {
-            string own = "'" + finish.OwnSave + "'.";
+            string own = "'" + finish.OwnSave + "'" + (finish.OwnSaveMissing != null ? ", but for " + finish.OwnSaveMissing : "") + ".";
             if (finish.Result == RewatchFinishResult.PutBackPartly)
                 return "'" + folder + "' was put back as it was before the rewatch, but for "
-                    + (finish.ProblemPath ?? "one file") + ". A full copy is now the save " + own;
+                    + (finish.ProblemPath ?? "one file") + (finish.OwnSaveMissing != null ? ". A copy is now the save " : ". A full copy is now the save ") + own;
             switch (finish.Reason)
             {
                 case RewatchKeepReason.PlayedOn:
