@@ -124,10 +124,14 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science and Kerbal Planetary
-# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY).
+# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
+# modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
+# sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute", "modded-parts", "modded-planets")
+                                      "modded-realchute", "modded-parts", "modded-planets",
+                                      "modded-sites")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -4236,7 +4240,7 @@ STOCKSCREEN_REASONS: Tuple[str, ...] = (
 # byte-equal). `facility` is closed but CANNOT ride VERB_SCOPED_CLOSED_ARGS: that table
 # keys one verb per arg name and KscAction already owns `facility` (a facility id), so
 # validate_go_to_editor_step checks its spelling. `craft` (a bare craft file stem) and
-# LaunchFromEditor's `site` (a stock launch-site name) are open.
+# LaunchFromEditor's `site` (a launch site's name, stock's or a mod's) are open.
 EDITORROUTE_GO_VERB = "GoToEditor"
 EDITORROUTE_LAUNCH_VERB = "LaunchFromEditor"
 EDITORROUTE_FACILITY_KEY = "facility"
@@ -4286,6 +4290,17 @@ def validate_go_to_editor_step(index: int, step_args: Dict) -> List[str]:
             "driver.steps[%d].args.%s: %r must be a bare craft file stem; the seam answers "
             "REJECTED goeditor-craft-arg-invalid" % (index, EDITORROUTE_CRAFT_KEY, craft))
     return errors
+
+
+def validate_launch_from_editor_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``LaunchFromEditor`` step: ``site=``, when present, is
+    a non-blank name (the seam answers REJECTED launchfromeditor-site-invalid for a name the
+    editor does not offer, which only the running game knows)."""
+    site = step_args.get(EDITORROUTE_SITE_KEY)
+    if site is None or (isinstance(site, str) and site.strip()):
+        return []
+    return ["driver.steps[%d].args.%s: %r must be a launch site's name; the seam answers "
+            "REJECTED launchfromeditor-site-invalid" % (index, EDITORROUTE_SITE_KEY, site)]
 
 
 def stockscreen_needs_item(screen: str, act: str, has_part: bool) -> bool:
@@ -10651,6 +10666,11 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # LaunchFromEditor reads its own `site=` (a launch site's name, open: a mod's site
+            # is legal; SimulateStockSwitchClick owns the table row for map/ts/ksc);
+            # validate_launch_from_editor_step checks it.
+            if cmd == EDITORROUTE_LAUNCH_VERB and arg_key == EDITORROUTE_SITE_KEY:
+                continue
             # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
             if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
                 continue
@@ -10705,6 +10725,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_stock_screen_step(i, step_args))
         elif cmd == EDITORROUTE_GO_VERB:
             errors.extend(validate_go_to_editor_step(i, step_args))
+        elif cmd == EDITORROUTE_LAUNCH_VERB:
+            errors.extend(validate_launch_from_editor_step(i, step_args))
         elif cmd == SAFEWRITECRASH_VERB:
             errors.extend(validate_safe_write_crash_step(i, step_args))
         elif cmd in (REALSPAWN_VERB, RECOVER_VERB):
