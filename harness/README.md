@@ -2011,8 +2011,10 @@ python tools/ksp_lease.py release                               # when the threa
   the same runId, and the second copy to the machine-wide results archive
   overwrites the first's folder (each worktree's own `results/` is intact).
 - **What it does not change.** The parallel runner still owns the whole
-  machine for its run; a lease does not fly through it. `--hold` watch lanes
-  and exclusive lanes need the machine, so they fly with no lease live.
+  machine for its run; a lease does not fly through it. `--hold` watch lanes,
+  exclusive lanes, paired lanes and any run on two or more slots need the
+  machine, so they fly with no lease live. A campaign ladder flies either way:
+  `campaign_runner.py --lease` ("Campaign chains" -> "Under a copy lease").
 
 ## Running a tier on request (agent-driven)
 
@@ -2337,7 +2339,8 @@ steps = [
 policy = "none"
 ```
 
-Run a pair with the parallel runner on at least two copies of its profile
+Run a pair with the parallel runner (the whole machine, so with no copy lease
+live anywhere) on at least two copies of its profile
 (`provision.py --profile stock-minimal --copy 2` first):
 
 ```
@@ -2439,8 +2442,33 @@ cd harness && python tools/campaign_runner.py status --name cs-1
 cd harness && python tools/campaign_runner.py stop --name cs-1
 cd harness && python tools/campaign_runner.py resume --name cs-1
 cd harness && python tools/campaign_runner.py promote --name cs-1 --stage CS-4
+cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --name cs-2 --from CS-4 --to CS-4b
 ```
 
+- **Under a copy lease (`run --lease`, multiplayer T-60).** The normal way while
+  other sessions fly: the lanes go one after another on this worktree's leased
+  copy ("Copy leases"), each through `run.py --lease --stage-from <stage>/in`,
+  with the same handover, broken-chain rule, `stop`, `resume` and run folder.
+  Claim and provision first, with the ladder's profile:
+  `ksp_lease.py claim --owner <task> --profile stock-tree`, then
+  `provision.py --profile stock-tree --lease`. No machine lock is taken; each
+  `run.py --lease` renews the lease at its attempt boundaries, builds
+  Parsek.Tests, appends the index and sweeps as it always does, and the runner
+  renews the lease between lanes and when one attempt has used up half of it.
+  - Refused with one line and nothing written: no live lease, a lane of another
+    profile, a cursor or focus lane, half of a pair, `--slots` above 1 (a lease
+    is one copy; two-slot runs and pairs need the whole machine), a copy whose
+    DLL is not the lease's pin (all exit 2); a run already flying in the copy, or
+    a second leased campaign of the same worktree (exit 3,
+    `results/campaign/.lease-runner.lock`).
+  - The lease ending mid-campaign (released, expired, re-claimed), the copy being
+    re-provisioned between lanes, or `run.py` answering `lease-invalid` /
+    `slot-locked` stops it like `stop` does: a lane in the air finishes and is
+    harvested, nothing new starts, exit 3, and `campaign.txt` ends with
+    `stopped: <why>`. Claim again and `resume`; the lane the copy was refused to
+    is flown then, not counted as a red.
+  - `resume` keeps the way the campaign was started; `resume --lease` moves one
+    started on the whole machine under the lease.
 - **The ladder** `harness/campaigns/<name>.toml` (`schema = 1`, `name`, an
   optional `[harvest]` default, one or more `[[chain]]` of `[[chain.stage]]`).
   A stage is a spec `id` (each spec flies once per ladder), an optional
@@ -2474,8 +2502,10 @@ cd harness && python tools/campaign_runner.py promote --name cs-1 --stage CS-4
   only from such a child: slot mode, one lane, a folder named `in` under
   `results/campaign/`, a handover marker naming that lane and the runner token
   of `PARSEK_HARNESS_RUNNER_TOKEN`, and a `persistent.sfs` in it
-  (`campaign.stage_from_refusal`); anything else exits 2 before any lane flies,
-  and the flag without `--slot` is a usage error. `stage_fixture` then copies
+  (`campaign.stage_from_refusal`), or from a leased campaign's `--lease` child,
+  whose token must match its live runner's `.lease-runner.lock`; anything else
+  exits 2 before any lane flies, and the flag without `--slot` or `--lease` is a
+  usage error. `stage_fixture` then copies
   that folder in place of the template, under the spec's own leaf.
 - **A broken chain.** A stage that is not green, a green stage whose run left
   no snapshot, or a harvest gate that refuses breaks its chain there: later
@@ -2505,7 +2535,8 @@ cd harness && python tools/campaign_runner.py promote --name cs-1 --stage CS-4
   Uncommitted, under `results/`.
 - **Exit code** 0 every selected stage green; 1 a chain broke, or stages were
   left unflown without a stop; 2 a refused ladder, range or name, a profile
-  with no slot, slots on different DLLs; 3 a held lock, or a stop that left
+  with no slot, slots on different DLLs, a lease that cannot fly the range; 3 a
+  held lock or leased copy in use, or a stop or a lost lease that left
   stages unflown; 4 the runner broke.
 - **The committed ladder** `campaigns/cs-career.toml`. CS-3 and CS-3b are
   `fixture` edges: a genuine New Game offers random contract GUIDs, which CS-3
@@ -2520,7 +2551,9 @@ drives the real runner, the real harvest and run.py's own `--stage-from` check
 and `stage_fixture` over a fake child (`lib/_fake_campaign_child.py`): the
 handover, a middle stage that fails, a resume, a green stage without a
 snapshot, every snapshot and instance save overwritten mid-chain, and two
-chains on two slots.
+chains on two slots. `lib/test_campaign_lease.py` flies the leased route through
+the real `run.py --lease` over the fake KSP (`lib/_fake_lease_child.py`), with
+the lease released, expired, re-pinned or refused at each point.
 
 ### Reviewing a run
 

@@ -1270,6 +1270,8 @@ namespace Parsek
         public int skippedMesh;
         public int substitutedParts;
         public GhostBuildOptions options;
+        /// <summary>Null with no dresser: the parts then keep the model's materials.</summary>
+        public GhostPartDressing dressing;
         public bool raiseLightVisualOnly;
         public bool raiseRcsVisualOnly;
         public bool hasLoggedSplitYield;

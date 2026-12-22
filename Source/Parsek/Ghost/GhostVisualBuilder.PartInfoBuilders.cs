@@ -213,7 +213,7 @@ namespace Parsek
         private static ParachuteGhostInfo TryBuildParachuteInfo(
             Part prefab, string partName, uint persistentId,
             Dictionary<Transform, Transform> cloneMap, Transform modelRoot,
-            Transform partRootTransform, ref int meshCount, ref bool added)
+            Transform partRootTransform, GhostPartDressing dressing, ref int meshCount, ref bool added)
         {
             ModuleParachute chute = prefab.FindModuleImplementing<ModuleParachute>();
             if (chute == null)
@@ -273,7 +273,9 @@ namespace Parsek
                             Transform leaf = MirrorTransformChain(target, canopyVisualRoot,
                                 subNode.transform, cloneMap);
                             leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
-                            leaf.gameObject.AddComponent<MeshRenderer>().sharedMaterials = mr.sharedMaterials;
+                            var ghostMr = leaf.gameObject.AddComponent<MeshRenderer>();
+                            ghostMr.sharedMaterials = mr.sharedMaterials;
+                            dressing?.Apply(partName, prefab, mr, ghostMr);
                             meshCount++;
                             added = true;
                         }
@@ -1242,7 +1244,7 @@ namespace Parsek
             Dictionary<string, bool> selectedVariantGameObjects,
             HashSet<string> damagedWheelNames,
             HashSet<string> depthMaskNames,
-            uint persistentId, string partName,
+            uint persistentId, string partName, GhostPartDressing dressing,
             ref int meshCount, ref int damagedSkipped, ref int nullMeshSkipped,
             ref int depthMaskSkipped)
         {
@@ -1315,6 +1317,7 @@ namespace Parsek
                 var ghostSmr = leaf.gameObject.AddComponent<SkinnedMeshRenderer>();
                 ghostSmr.sharedMesh = smr.sharedMesh;
                 ghostSmr.sharedMaterials = smr.sharedMaterials;
+                dressing?.Apply(partName, prefab, smr, ghostSmr);
                 ghostSmr.bones = ghostBones ?? new Transform[0];
                 ghostSmr.rootBone = ghostRootBone != null ? ghostRootBone : leaf;
                 ghostSmr.quality = smr.quality;

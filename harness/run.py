@@ -8540,7 +8540,7 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
                         help="stage this save instead of the spec's saveTemplate: a "
                              "tools/campaign_runner.py chained stage (<run>/<chain>/<stage>/in "
                              "under results/campaign/, with the runner's handover marker); "
-                             "--slot only, one lane")
+                             "--slot or --lease only, one lane")
     parser.add_argument("--pair-dir",
                         help="a paired lane's barrier folder (results/parallel/<run>/pairs/"
                              "<group>), handed by tools/parallel_runner.py; --slot only, one "
@@ -8568,8 +8568,9 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
             parser.error("--slot and --instance-dir are mutually exclusive")
     if args.tests_prebuilt and slot is None:
         parser.error("--tests-prebuilt is accepted only with --slot")
-    if args.stage_from and slot is None:
-        parser.error("--stage-from is accepted only with --slot (a campaign runner's child)")
+    if args.stage_from and slot is None and not args.lease:
+        parser.error("--stage-from is accepted only with --slot or --lease (a campaign "
+                     "runner's child)")
     if bool(args.pair_dir) != bool(args.pair_shared):
         parser.error("--pair-dir and --pair-shared go together")
     if args.pair_dir and slot is None:
@@ -8735,8 +8736,10 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
     if getattr(args, "admit_only", False):
         return admit_only(selected, umbrella_root, args, runtime, logger)
 
-    if _arg_str(args, "stage_from"):
-        refusal, real = _stage_from_refusal(args.stage_from, selected_ids)
+    # A leased run whose lease is gone goes on to its lease-invalid row, which tells the
+    # campaign runner more than a usage refusal.
+    if _arg_str(args, "stage_from") and not (_CTX.lease_requested and not _CTX.lease_mode):
+        refusal, real = _stage_from_refusal(args.stage_from, selected_ids, runtime)
         if refusal:
             logger.error("Select", "refusing --stage-from: %s" % refusal)
             return 2
@@ -8829,14 +8832,23 @@ def _pair_args_refusal(pair_dir: str, pair_shared: str, selected: Sequence[Dict]
         fold=fold)
 
 
-def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str],
+def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: Runtime,
                         env: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str]:
     """(refusal or None, resolved path) for ``--stage-from``: the file reads
     around ``campaign.stage_from_refusal`` (the handover marker beside the
-    folder, the save's persistent.sfs)."""
+    folder, the save's persistent.sfs). A slot child's runner holds the machine
+    lock, checked at every boundary; a leased run's holds its own lock under
+    ``results/campaign/``, checked here."""
     env = os.environ if env is None else env
     real = os.path.realpath(stage_from)
     root = os.path.realpath(os.path.join(RESULTS_DIR, campaign.CAMPAIGN_RESULTS_DIRNAME))
+    if _CTX.lease_mode:
+        runner = slotrun.decide_runner_token(
+            env.get(slotrun.RUNNER_TOKEN_ENV), env.get(slotrun.RUNNER_PID_ENV),
+            machinelock.read_lock(os.path.join(root, campaign.LEASE_RUNNER_LOCK_FILE)),
+            runtime.pid_alive, "leased campaign runner's lock")
+        if not runner.ok:
+            return "no live campaign_runner.py --lease behind it: %s" % runner.reason, real
     try:
         with open(os.path.join(os.path.dirname(real), campaign.HANDOVER_FILE), "r",
                   encoding="utf-8") as fh:
@@ -8848,7 +8860,7 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str],
         return os.path.normcase(p).replace(os.sep, "/")
 
     refusal = campaign.stage_from_refusal(
-        norm(real), norm(root), list(selected_ids), _CTX.slot_mode,
+        norm(real), norm(root), list(selected_ids), _CTX.slot_mode or _CTX.lease_mode,
         env.get(slotrun.RUNNER_TOKEN_ENV), marker,
         os.path.isfile(os.path.join(real, "persistent.sfs")))
     return refusal, real
@@ -9723,7 +9735,8 @@ def _lane_refusal_note(subkind: str, profile, instance_dir: Optional[str],
                 % (slotrun.instance_slot_name(instance_dir) or instance_dir))
     if subkind == hlib.PARTNER_LOST_SUBKIND:
         return ("a paired lane flies only beside its partner: run its pair with "
-                "tools/parallel_runner.py (no --pair-dir here)")
+                "tools/parallel_runner.py, which needs the whole machine and so no copy "
+                "lease live (no --pair-dir here)")
     return subkind
 
 

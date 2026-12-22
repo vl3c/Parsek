@@ -120,8 +120,11 @@ class RunnerTokenDecision:
 
 def decide_runner_token(env_token: Optional[str], env_pid: Optional[str],
                         lock_payload: Optional[Dict],
-                        pid_alive_fn: Callable[[int], bool]) -> RunnerTokenDecision:
-    """May a ``--slot`` child run (or keep running) under its runner?
+                        pid_alive_fn: Callable[[int], bool],
+                        lock_name: str = "machine lock") -> RunnerTokenDecision:
+    """May a ``--slot`` child run (or keep running) under its runner? (``lock_name``:
+    a leased campaign's child is checked the same way against its runner's own lock,
+    ``campaign.LEASE_RUNNER_LOCK_FILE``.)
 
     The runner holds the machine lock for its whole run with its token in the
     payload; the child's env carries the same token and the runner's pid. The
@@ -139,18 +142,18 @@ def decide_runner_token(env_token: Optional[str], env_pid: Optional[str],
     if pid <= 0:
         return RunnerTokenDecision(False, "%s is not a pid: %r" % (RUNNER_PID_ENV, env_pid))
     if not isinstance(lock_payload, dict):
-        return RunnerTokenDecision(False, "no machine lock is held (the runner must hold it)")
+        return RunnerTokenDecision(False, "no %s is held (the runner must hold it)" % lock_name)
     held = lock_payload.get(LOCK_TOKEN_KEY)
     if not isinstance(held, str) or held != token:
-        return RunnerTokenDecision(False, "the machine lock holder token does not match %s"
-                                   % RUNNER_TOKEN_ENV)
+        return RunnerTokenDecision(False, "the %s holder token does not match %s"
+                                   % (lock_name, RUNNER_TOKEN_ENV))
     lock_pid = lock_payload.get("pid")
     if lock_pid is not None and lock_pid != pid:
-        return RunnerTokenDecision(False, "the machine lock is held by pid=%s, not the "
-                                          "runner pid=%d" % (lock_pid, pid))
+        return RunnerTokenDecision(False, "the %s is held by pid=%s, not the "
+                                          "runner pid=%d" % (lock_name, lock_pid, pid))
     if not pid_alive_fn(pid):
         return RunnerTokenDecision(False, "the runner pid=%d is not alive" % pid)
-    return RunnerTokenDecision(True, "runner pid=%d holds the machine lock" % pid)
+    return RunnerTokenDecision(True, "runner pid=%d holds the %s" % (pid, lock_name))
 
 
 # ---------------------------------------------------------------------------
