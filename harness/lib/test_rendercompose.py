@@ -1146,6 +1146,9 @@ class ClockMathTests(unittest.TestCase):
         # A trigger nudged off the congruent instant reads a real residual.
         self.assertAlmostEqual(36.0, rc.descent_site_rotation_residual_deg(
             10700.0 + 300.0, 1700.0, 3000.0))
+        # The same trigger is on the site when the window's S4 offset is those 300 s.
+        self.assertAlmostEqual(0.0, rc.descent_site_rotation_residual_deg(
+            10700.0 + 300.0, 1700.0, 3000.0, 300.0))
 
     def test_site_align_offset_seconds(self):
         self.assertAlmostEqual(750.0, rc.site_align_offset_seconds(90.0, 3000.0))
@@ -2145,8 +2148,9 @@ class DescentWindowCaptureShiftTests(unittest.TestCase):
         self.assertNotAlmostEqual(14400.0, entry)
         return entry, trigger
 
-    def _event(self, entry, trigger, detail_e=None):
+    def _event(self, entry, trigger, detail_e=None, detail_f=None):
         tail = "" if detail_e is None else "\t\t\tdetailE = %r\n" % detail_e
+        tail += "" if detail_f is None else "\t\t\tdetailF = %r\n" % detail_f
         return ("\t\t\tcycleIndex = 1\n\t\t\tut = %r\n\t\t\tdetailA = %r\n"
                 "\t\t\tdetailB = %r\n\t\t\tdetailC = 0.0\n\t\t\tdetailS = Descent\n"
                 "\t\t\tdetailD = 1700.0\n%s" % (trigger, trigger, entry, tail))
@@ -2198,6 +2202,57 @@ class DescentWindowCaptureShiftTests(unittest.TestCase):
         for e in snap.clock_events:
             if e.kind != "descent-phase":
                 self.assertTrue(math.isnan(e.detail_e), e.kind)
+
+    # The S4 site-align offset (detailF): the window's trigger is that much later than
+    # the plan primitives alone give, and the plan does not carry it.
+    OFFSET = 140.0  # 16.8 deg of the manifest's 3000 s target rotation
+
+    def _offset_timing(self):
+        snap = rc.parse_render_manifest(fill(POSITIVE_MANIFEST))
+        unit = [u for u in snap.units if 1 in u.descent_member_indices][0]
+        _c, entry, trigger = rc.compute_descent_timing(
+            1, unit.phase_anchor_ut, unit.cadence_seconds, unit.span_start_ut,
+            unit.recorded_deorbit_ut, unit.destination_body_rotation_period_seconds,
+            self.WINDOW_SHIFT, unit.loiter_cuts, site_align_offset=self.OFFSET)
+        _c, _e, plain = rc.compute_descent_timing(
+            1, unit.phase_anchor_ut, unit.cadence_seconds, unit.span_start_ut,
+            unit.recorded_deorbit_ut, unit.destination_body_rotation_period_seconds,
+            self.WINDOW_SHIFT, unit.loiter_cuts)
+        self.assertAlmostEqual(self.OFFSET, trigger - plain)
+        return entry, trigger
+
+    def test_a_turned_window_without_its_offset_reds(self):
+        entry, trigger = self._offset_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(entry, trigger, self.WINDOW_SHIFT))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(1, len(descent), [f.message for f in descent])
+        self.assertIn("triggerUT", descent[0].message)
+
+    def test_the_events_own_offset_makes_the_turned_window_pass(self):
+        entry, trigger = self._offset_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(entry, trigger, self.WINDOW_SHIFT, self.OFFSET))))
+        self.assertEqual([], fails(findings, rc.RULE_DESCENT))
+
+    def test_the_events_offset_still_reds_a_real_drift(self):
+        entry, trigger = self._offset_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(entry, trigger + 50.0, self.WINDOW_SHIFT, self.OFFSET))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(1, len(descent))
+        self.assertIn("triggerUT", descent[0].message)
+
+    def test_detail_f_parses_and_is_nan_when_absent(self):
+        snap = rc.parse_render_manifest(fill(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(14400.0, 16700.0, -1234.5, 140.25)))))
+        descent = {e.cycle_index: e for e in snap.clock_events
+                   if e.kind == "descent-phase"}
+        self.assertAlmostEqual(140.25, descent[1].detail_f)
+        self.assertTrue(math.isnan(descent[0].detail_f))
 
 
 # ---------------------------------------------------------------------------
