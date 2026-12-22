@@ -50,6 +50,8 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **Parts you resize with TweakScale now keep their size on replays,** with either version of the
+  mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A probe dropped from a fast ship no longer starts its ghost a few hundred metres away,** and far

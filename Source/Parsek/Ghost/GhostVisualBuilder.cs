@@ -1007,9 +1007,8 @@ namespace Parsek
             if (distance > lineMinimumLength)
             {
                 ghostLine.rotation = Quaternion.LookRotation(delta.normalized, partRoot.forward);
-                // prefab.scaleFactor is the stock prefab value (typically rescaleFactor, default
-                // 1.25). Mods like TweakScale may change scaleFactor on the live part, but the
-                // prefab retains the original value — acceptable for ghost visuals.
+                // scaleFactor undoes the model's own rescaleFactor and nothing else, so a resized
+                // part's line comes out as long as stock draws the live one (GhostPartScale).
                 ghostLine.localScale = new Vector3(
                     ghostLine.localScale.x,
                     ghostLine.localScale.y,
@@ -1201,6 +1200,15 @@ namespace Parsek
             modelNode.transform.localPosition = modelRoot.localPosition;
             modelNode.transform.localRotation = modelRoot.localRotation;
             modelNode.transform.localScale = modelRoot.localScale;
+            // Before anything below reads the node's scale (the strut end, canopy samples, effects).
+            GhostPartScaleResult partSize = GhostPartScale.Resolve(partNode);
+            ApplyPartScale(modelNode.transform, partSize, partName, persistentId);
+            if (partSize.Status == GhostPartScaleStatus.Applied)
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.partScale = partSize.Factor;
+            }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
             cloneMap[modelRoot] = modelNode.transform;
@@ -1422,12 +1430,12 @@ namespace Parsek
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects);
+                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1493,7 +1501,7 @@ namespace Parsek
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
-                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
 
             // S3: discovered right after the robotic family and against the SAME resolved
             // hierarchy — needsFullHierarchy above already covers control surfaces and deployable
@@ -1521,7 +1529,7 @@ namespace Parsek
 
             // Detect light parts and clone Light components for ghost playback
             lightInfo = BuildLightGhostInfo(prefab, partNode, modelRoot, modelNode.transform, cloneMap,
-                persistentId, partName, raiseLightVisualOnly);
+                persistentId, partName, raiseLightVisualOnly, partSize);
 
             // Detect ModuleColorChanger: cabin lights (Pattern A) and heat shield char (Pattern B)
             // The prefab's own PART config is passed alongside the snapshot node because every

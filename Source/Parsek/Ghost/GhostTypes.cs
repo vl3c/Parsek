@@ -1374,6 +1374,10 @@ namespace Parsek
         /// <summary>The subtype the builder applied for each <c>ModuleB9PartSwitch</c> module of the
         /// part, in config order; null when the part has no B9 module.</summary>
         public List<GhostAppliedB9Subtype> b9Subtypes;
+
+        /// <summary>The size factor the builder applied to the part's model
+        /// (<see cref="GhostPartScale"/>); 1 is the prefab size.</summary>
+        public float partScale = 1f;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

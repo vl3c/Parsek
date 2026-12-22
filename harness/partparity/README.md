@@ -29,6 +29,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-10 | modded-restock | `pp10` (effects in the air) | no |
 | PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no, never flown |
 | PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no, never flown |
+| PP-18 | modded-parts | `pp18tank`, `pp18rad`, `pp18str`, `pp18lit`, `pp18sol`, `pp18whl`, `pp18eng` (parts resized with TweakScale) | no, never flown |
 | PP-20 | modded-parts | `pp20` (Station Parts Expansion Redux, stowed, every skin) | no, never flown |
 | PP-21 | modded-parts | `pp21` (Near Future Construction, Launch Vehicles and Spacecraft, stowed, every skin) | no, never flown |
 | PP-22 | modded-parts | `pp22` (Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat, stowed, every skin) | no, never flown |

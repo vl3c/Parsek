@@ -769,6 +769,7 @@ namespace Parsek.TestCommands
             Vector3 fillerPos = srf.position + dir * (float)radius;
             List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(2);
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero, null, wc.RealVariant, null);
+            PartParityCaseAuthoring.AuthorScale(subject, info.partPrefab, wc.SkinOption, wc.CaseId);
             ConfigNode fn = GhostCoOrbitalRig.AuthorPartNode(filler, ids[1], 0, fillerPos, null, null, null);
             fn.SetValue("attm", "1", true);
             fn.SetValue("srfN", "srfAttach, 0", true);
