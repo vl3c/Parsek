@@ -27,3 +27,6 @@ Parsek.Tests.SplitRuleV4FixtureAlignmentTests.RowCounts_ForcedVersion3AgainstVer
 # (10 to 45 s on GitHub's hosted runners) until 2026-12-22: their scripts now skip
 # a file whose whole text holds no hit (scripts/grep-audit-lib.ps1), 1 to 3 s each on
 # the 4-core cloud box.
+# Pinned again 2026-12-22: 11.6 s in the suite and 10.9 s on its own on a GitHub hosted
+# runner (PR 3399), 11.4 s and 11.0 s on another branch.
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	11.59
