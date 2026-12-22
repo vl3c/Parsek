@@ -275,7 +275,7 @@ namespace Parsek.Tests
                 KerbinRadius,
                 SpawnCollisionDetector.DefaultWalkbackStepMeters,
                 (lat, lon, alt) => new Vector3d((lat - RtgLat) / MetersToDegLat, 0, 0),
-                (pos, candidateUT) =>
+                (pos, candidateUT, rotation) =>
                 {
                     double north = pos.x;
                     bool foreign = Math.Abs(north - 0.0) < box;
