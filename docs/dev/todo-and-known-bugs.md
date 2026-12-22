@@ -3941,7 +3941,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). IN PROGRESS: P2a-05 done (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`); P2a-02 open; refactor, no product change]
+## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 
 `IPlaybackCatalog` and its own-timeline `RecordingPlaybackCatalog.Own` (both in
 `Source/Parsek/Recording/`) carry each lookup family as a named variant that keeps its search
@@ -3967,8 +3967,32 @@ plan caches (keyed by recording id, shared by every catalog) are unchanged, and 
 file left the ERS allowlist (its last raw read moved into the catalog). Proof: a sweep of the
 production lookup against a verbatim copy of the removed walk over 16 fixtures, fake-catalog
 plan cells and a source gate on the three calls in `FlightRecorderTerrainTests`. Owed on the PC:
-in-game `GhostPlayback`, lane S1.4. Each later P2a task adds its variant's rows; the entry
-closes when P2a-07 and the last of P2a-02 to P2a-04 land.
+in-game `GhostPlayback`, lane S1.4. P2a-02 (last) is below.
+
+## MP-P2A-PLAYBACK-CATALOG, P2a-02 as built: the ghost playback engine reads the catalog [DONE 2026-12-22, branch `mp/p2a-02-engine-catalog`; refactor, no product change; closes MP-P2A-PLAYBACK-CATALOG above]
+
+`GhostPlaybackEngine` holds an `IPlaybackCatalog` from a fourth constructor the others chain to
+with `RecordingPlaybackCatalog.Own`. The loop-anchored debris chain takes its tree from
+`TryFindTreeHolding(id, CatalogTreeOrder.PendingFirstNonNull, ...)` (pending tree first, then the
+committed trees, a non-null value under the id), and the two private lookups in
+`GhostPlaybackEngine.SectionPositioning.cs` are deleted. The static coverage helpers around it take
+a trailing optional catalog (null reads `Own`, which is what the KSC, map and watch callers want);
+every engine instance call and the flight positioner's four calls pass their own.
+
+Three reads of the player's committed trees by tree id stay outside the catalog
+(`GhostPlaybackLogic.GetNozzleGlowSplitParent`, `GetHeldDismountTree` / `GetSeatDismountParent`,
+`IsCommittedTreeActiveRecording`). The engine reaches the first two for any trajectory at spawn, but
+only through `ResolveNozzleGlowHistoryRecording`, which answers null for a trajectory that is no
+`Recording`; the others take a `Recording` from the player's own committed list. A rival flight is
+no `Recording` (plan R3W-02), so it gets the no-tree answer. A type that made another timeline's
+flight a `Recording` would have to revisit them, and `RecordingChainQueries.GetChainPredecessor`
+beside them.
+
+Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the deleted lookup
+(`RecordingPlaybackCatalogTests`), fake-catalog cells in `GhostPlaybackEngineTests`, and
+`PlaybackCatalogEngineTests` (an IL gate that no engine or positioner call leaves the catalog out,
+and the no-tree answer of the three reads). Owed on the PC: in-game `GhostPlayback` and
+`Pipeline-Anchor`, lanes S1.4 and H11.
 
 ## MP-P2A-PLAYBACK-CATALOG, P2a-07 as built: the map's body-fixed anchor pid lookup reads the catalog [DONE 2026-11-16, branch `mp/p2a-07-map-state-vectors-catalog`; refactor, no product change; part of MP-P2A-PLAYBACK-CATALOG above]
 
@@ -4013,6 +4037,35 @@ pids. Owed on the PC: in-game `GhostMap`, `MapPresence`, `MapRender`, `MapView`,
 in FLIGHT and TRACKSTATION; lanes H44, S1.6, GC-4, GUI-9, CN-5, RF-7M, RF-8, FAR-1, V14T, V21T,
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
+
+## MP-RIVAL-FLIGHT: a rival's flight as the ghost engine reads it, `RivalFlight` [BUILT 2026-12-22, branch `mp/r3w-02-rival-flight`; multiplayer R3W-02, design 15.5; no player-visible change, nothing plays it until R3W-09]
+
+What: `RaceWorld/RivalFlight.cs` (first file of the module `RaceWorld`) implements
+`IPlaybackTrajectory` for one flight of another player. The header comes from the rival's tree file
+at construction; the payload (points, segments, sections, part events, ghost snapshot) is attached
+once. It is sealed, not a `Recording`, and has no conversion to one.
+
+Decided in it:
+
+- **Id.** `IPlaybackTrajectory.RecordingId` answers `<recording id>/<player id>`; the bare id is
+  `Header.RecordingId`. A copied save carries the same recording ids, and playback looks ids up in the
+  own store and per-recording caches (`RecordedRelativeAnchorPoseResolver.TryFindFocusRecording`, the
+  smoothing splines).
+- **Coast holes.** `CoastBridgePlayback` bridges a `Recording` only. `RivalCoastHoles` runs the same
+  pure scan at attach and puts the bridges into the flight's own `OrbitSegments`, which every
+  positioner and map reader already uses. A hole with no fitting conic keeps the straight line only
+  where that line stays out of the body; the rest is a not-drawn window (`IsNotDrawnAt`). An own ghost
+  still draws the line there.
+- **Relative sections** are refused at attach.
+
+Owed: R3W-04 flattens relative stretches BEFORE attaching (so a hole beside a docking can be bridged)
+and passes `CoastBridgePlayback.LiveBodies`; R3W-07 skips on `IsNotDrawnAt`; R3W-18 must read it too
+for the map.
+
+Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
+`Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
+over from an earlier piece of the flight, a placed ground part before its first sample). In-game
+cell `RaceRivalLane.RivalFlightFromOwnRecording`, never flown.
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

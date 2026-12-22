@@ -28,11 +28,16 @@ namespace Parsek
     /// zone transitions, and soft caps.
     ///
     /// Concrete recording/tree policy stays outside this class; trajectory knowledge crosses
-    /// this boundary only through the interface surface.
+    /// this boundary only through the interface surface, and a recording or tree looked up by
+    /// id only through the <see cref="IPlaybackCatalog"/> the engine was built with.
     /// </summary>
     internal partial class GhostPlaybackEngine
     {
         private readonly IGhostPositioner positioner;
+        // The recordings this engine may resolve by id. The static coverage helpers take a
+        // catalog too and read the player's own timeline when none is passed, so an instance
+        // method always hands this one on (PlaybackCatalogEngineTests gates it over the IL).
+        private readonly IPlaybackCatalog catalog;
         // Where the ghost health counts and the frame budget go; never DiagnosticsState directly.
         private readonly IGhostPlaybackDiagnosticsSink diagnostics;
         // The per-frame spawn cap this engine draws on. An owned budget is reset with the
@@ -436,11 +441,27 @@ namespace Parsek
             IGhostPositioner positioner,
             IGhostPlaybackDiagnosticsSink diagnostics,
             GhostSpawnFrameBudget sharedSpawnBudget)
+            : this(positioner, diagnostics, sharedSpawnBudget, RecordingPlaybackCatalog.Own)
+        {
+        }
+
+        /// <summary>
+        /// <paramref name="catalog"/>: the timeline whose recordings the engine may resolve by
+        /// id; the other constructors pass the player's own.
+        /// </summary>
+        internal GhostPlaybackEngine(
+            IGhostPositioner positioner,
+            IGhostPlaybackDiagnosticsSink diagnostics,
+            GhostSpawnFrameBudget sharedSpawnBudget,
+            IPlaybackCatalog catalog)
         {
             if (diagnostics == null)
                 throw new ArgumentNullException(nameof(diagnostics));
+            if (catalog == null)
+                throw new ArgumentNullException(nameof(catalog));
             this.positioner = positioner;
             this.diagnostics = diagnostics;
+            this.catalog = catalog;
             ownsSpawnBudget = sharedSpawnBudget == null;
             spawnBudget = sharedSpawnBudget ?? new GhostSpawnFrameBudget();
             ParsekLog.Info("Engine", "GhostPlaybackEngine created");

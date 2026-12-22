@@ -1278,7 +1278,8 @@ each other. `provision.py --lease` and `run.py --lease` take only the leased
 copy's slot lock; the run admits against the lease's DLL pin instead of copy 1's
 DLL, renews the lease at every attempt boundary, scopes the zombie probe and
 spaces launches like a slot child, and refuses lanes that need the whole
-machine (`lease-exclusive`). Operator contract: `harness/README.md` "Copy
+machine (`lease-exclusive`). `campaign_runner.py --lease` flies a campaign ladder's
+lanes one after another that way. Operator contract: `harness/README.md` "Copy
 leases".
 
 #### The parallel runner (`harness/tools/parallel_runner.py`)

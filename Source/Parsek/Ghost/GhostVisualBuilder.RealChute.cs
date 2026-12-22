@@ -19,7 +19,7 @@ namespace Parsek
         /// </summary>
         private static List<ParachuteGhostInfo> TryBuildRealChuteInfos(
             Part prefab, ConfigNode partNode, string partName, uint persistentId,
-            Dictionary<Transform, Transform> cloneMap, Transform partRootTransform)
+            Dictionary<Transform, Transform> cloneMap, Transform partRootTransform, GhostPartDressing dressing)
         {
             if (prefab == null || prefab.FindModuleImplementing<ModuleParachute>() != null)
                 return null;
@@ -44,7 +44,7 @@ namespace Parsek
                 RealChuteCanopySpec canopy = spec.canopies[i];
                 ParachuteGhostInfo info = TryBuildRealChuteCanopy(prefab, spec, canopy, textureLibraryFound,
                     RealChuteLibraryLooks.LookFor(looks, canopy.index), lookLog,
-                    partName, persistentId, cloneMap, partRootTransform);
+                    partName, persistentId, cloneMap, partRootTransform, dressing);
                 if (info != null) infos.Add(info);
                 else unresolved++;
             }
@@ -122,7 +122,7 @@ namespace Parsek
             Part prefab, RealChuteGhostSpec spec, RealChuteCanopySpec canopy, bool textureLibraryFound,
             RealChuteCanopyLook look, List<string> lookLog,
             string partName, uint persistentId,
-            Dictionary<Transform, Transform> cloneMap, Transform partRootTransform)
+            Dictionary<Transform, Transform> cloneMap, Transform partRootTransform, GhostPartDressing dressing)
         {
             RealChuteCanopyNames names = null;
             Transform srcCanopy = null, ghostCanopy = null;
@@ -150,7 +150,7 @@ namespace Parsek
             // A texture library's canopy model replaces the prefab canopy (ChuteTemplate.UpdateCanopy).
             RealChuteLibrarySwap swap = look?.parameters != null
                 ? TrySwapRealChuteLibraryCanopy(prefab, srcCanopy, ghostCanopy, names, look, cloneMap,
-                    partName, persistentId)
+                    partName, persistentId, dressing)
                 : null;
             bool libraryModelMissing = look?.parameters != null && swap == null;
             Dictionary<Transform, Transform> canopyCloneMap = cloneMap;

@@ -8551,6 +8551,9 @@ namespace Parsek.InGameTests
                     ? used
                     : null;
             }
+
+            public Material[] DressMaterials(string partName, Part prefab, Renderer source,
+                Material[] materials, GhostAssetOwner owner) => null;
         }
 
         [InGameTest(Category = "GhostVisuals", Scene = GameScenes.FLIGHT,
