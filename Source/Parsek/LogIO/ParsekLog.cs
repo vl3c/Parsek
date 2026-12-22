@@ -653,7 +653,38 @@ namespace Parsek
                 return;
             }
 
-            VerboseOnChangeCore(subsystem, ComposeKey(subsystem, identity), stateKey, messageFactory, InvokeFactory);
+            VerboseOnChangeCore(subsystem, new StateKey(ComposeKey(subsystem, identity)), stateKey, messageFactory, InvokeFactory);
+        }
+
+        /// <summary>
+        /// Lazy <see cref="VerboseOnChange(string,string,string,string)"/> for a caller that asks
+        /// per frame about many identities it holds as plain ids: the identity needs no composing
+        /// and the message is built from <paramref name="messageState"/> by a lambda that captures
+        /// nothing, so a stable frame allocates nothing at all.
+        /// </summary>
+        internal static void VerboseOnChange<TState>(
+            string subsystem,
+            string identity,
+            string stateKey,
+            TState messageState,
+            Func<TState, string> messageFactory)
+        {
+            if (SuppressLogging)
+                return;
+
+            if (!IsVerboseEnabled)
+                return;
+
+            if (messageFactory == null)
+                return;
+
+            if (string.IsNullOrEmpty(identity))
+            {
+                Verbose(subsystem, messageFactory(messageState));
+                return;
+            }
+
+            VerboseOnChangeCore(subsystem, new StateKey(subsystem, identity), stateKey, messageState, messageFactory);
         }
 
         /// <summary>
@@ -684,18 +715,17 @@ namespace Parsek
                 return;
             }
 
-            VerboseOnChangeCore(subsystem, compositeIdentity, stateKey, messageState, messageFactory);
+            VerboseOnChangeCore(subsystem, new StateKey(compositeIdentity), stateKey, messageState, messageFactory);
         }
 
         private static void VerboseOnChangeCore<TState>(
             string subsystem,
-            string compositeIdentity,
+            StateKey identity,
             string stateKey,
             TState messageState,
             Func<TState, string> messageFactory)
         {
             string normalizedKey = stateKey ?? string.Empty;
-            var identity = new StateKey(compositeIdentity);
             if (!onChangeStateByIdentity.TryGetValue(identity, out OnChangeState state))
             {
                 StoreFirstChange(identity, normalizedKey);

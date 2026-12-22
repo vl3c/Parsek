@@ -419,21 +419,21 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## PER-FRAME-COSTS-2026-12-22: work done every frame that grows with the career's size [FILED 2026-12-22 from the project review, findings PERF-1, 2, 3, 5, 6, 7, MAP1-4, MAP2-4, GPE1-2 and GPE1-3; performance, medium]
+## PER-FRAME-COSTS-2026-12-22: work done every frame that grows with the career's size [FILED 2026-12-22 from the project review, findings PERF-1, 2, 3, 5, 6, 7, MAP1-4, MAP2-4, GPE1-2 and GPE1-3; performance; PERF-1, 2, 3, 5, 7 DONE 2026-12-22, MAP2-4 OPEN, the rest not worth it]
 
-Median ms at 500 / 1000 recordings (mono, cloud box; the owner's PC may differ 1 to 3 times, his career has about 540). See `verify/V9.md`.
+Checked against a career of a real one's shape (the C1Career fixture copied to 550 recordings, 90 trees, 280 chain pieces; `RealCareerShape` in the test project). Median ms per pass on mono Debug; the after run had a quieter box: rows no fix touches read about 1.5 times faster.
 
-| id | ms | when | fix |
-|---|---|---|---|
-| PERF-2 | 6.2 / 24, twice in the Tracking Station | map, all rows chain pieces | `CommittedChainIndexScope` around the walk and the marker pass |
-| PERF-7 | 5.4 / 21, 4 per second | Tracking Station | the same scope around the tick, cached inactive map |
-| MAP2-4 | 4.4 / 11.7 | map after a rewind | test "not started" first, hash only on change |
-| GPE1-2 | 3.6 at 100 members, 14 at 200 | one looped mission | scan once per unit per frame |
-| PERF-5 | 1.3 / 6 | flight | tree-by-id dictionary per pass |
-| PERF-6 | +1.6 / +4.5 from 12 to 28 sections | flight | cache the activation start, not StartUT / EndUT |
-| PERF-1, MAP1-4 | 1.4 / 2.9, 511 / 1023 KB; 10 Auto loops 4.1 / 6.2 | flight | compare before formatting; resolve the queue once |
-| GPE1-3 | 1.3 / 2.3, 65 KB | a mission loops | cache the signature on `StateVersion` |
-| PERF-3 | 0.6 / 1.2, 96 / 192 KB | Space Center, 50 supersede rows | read the cached inactive ids |
+| id | when | before | after | built |
+|---|---|---|---|---|
+| PERF-1 | every flight frame | 2.5 ms, 568 KB | 0.3 ms, 0 B (0.13 ms with verbose logging off) | `LogOverlapGateDecision` compares precomputed keys and formats only a line that prints |
+| PERF-2 | map open; twice per frame in the Tracking Station | 6.6 ms | 1.1 ms | each pass collects the looping chains once (`CollectLoopingChainIds`) |
+| PERF-7 | Tracking Station, 4 per second | 4.8 ms | 2.4 ms, 0.9 of it the ghost chain rebuild | the decisions run in one `CommittedChainIndexScope`, the spawns outside it |
+| PERF-5 | flight | 1.0 ms of the flags pass | 0.06 ms | `RecordingStore.FindCommittedTreeOf` tries the position it found last, checked against the tree id |
+| PERF-3 | Space Center, once a Re-Fly was merged | 0.16 ms, 106 KB | 0.04 ms, 0 B | reads the cached `ComputeTimelineInactiveRecordingIds` |
+
+- **MAP2-4, open:** with the map open after a rewind to before most of the career, the content hash of every recording ahead of the clock (3.3 ms if all are) and its chain member list (up to 4.7 ms). Fix: test "not started" first, hash only on change. The code is `GhostTrajectoryPolylineRenderer`, rewritten by PR #3399, so do it after that lands.
+- **Not worth it at real sizes** (do not re-file without a save that shows more): PERF-6 (activation start, 0.7 ms for the whole career; no version covers what it reads, so a cache could go stale), GPE1-2 (the largest real mission has 17 recordings: 0.15 ms), GPE1-3 (0.05 ms idle, 0.07 ms looping), MAP1-4 (no real save uses an Auto loop; one adds 0.2 ms).
+- Owed: a re-flight of CQI-1 (flight), MFL-1 (map) and TSG-1 (Tracking Station) for unchanged behaviour.
 
 ---
 

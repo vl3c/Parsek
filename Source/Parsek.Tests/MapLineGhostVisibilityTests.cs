@@ -111,6 +111,118 @@ namespace Parsek.Tests
                     externalVesselSuppressed: true, predictedTailLiveVessel: true));
         }
 
+        // Todo PER-FRAME-COSTS-2026-12-22: a map pass asks which chains loop once, up front. The set
+        // equals the per-chain walk for every chain and shape (a loop on a dock branch does not
+        // loop the chain, a chain-less loop is no chain, null rows are skipped).
+        [Fact]
+        public void CollectLoopingChainIds_EqualsTheWalkPerChain()
+        {
+            var rows = new List<Recording>
+            {
+                new Recording { ChainId = "head", ChainIndex = 0, LoopPlayback = true },
+                new Recording { ChainId = "head", ChainIndex = 1 },
+                new Recording { ChainId = "last", ChainIndex = 0 },
+                new Recording { ChainId = "last", ChainIndex = 1, LoopPlayback = true },
+                new Recording { ChainId = "branch", ChainIndex = 0 },
+                new Recording { ChainId = "branch", ChainIndex = 0, ChainBranch = 1, LoopPlayback = true },
+                new Recording { ChainId = "still", ChainIndex = 0 },
+                new Recording { LoopPlayback = true },
+            };
+            var looping = new HashSet<string>(StringComparer.Ordinal) { "left over" };
+            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            foreach (string chain in new[] { "head", "last", "branch", "still", "left over", "" })
+                Assert.Equal(RecordingChainQueries.IsChainLoopingWalk(chain, rows), looping.Contains(chain));
+            Assert.Equal(2, looping.Count);
+
+            rows.Insert(0, null);
+            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            Assert.Equal(2, looping.Count);
+            GhostPlaybackLogic.CollectLoopingChainIds(null, looping);
+            Assert.Empty(looping);
+        }
+
+        // A career of a real one's shape: every recording's answer with the pass's set equals the
+        // answer without it, and a loop toggled between two passes is in the next pass's answer.
+        [Fact]
+        public void HideReason_WithThePassSet_EqualsTheSingleAnswer_AndSeesALoopToggle()
+        {
+            RealCareerShape.Install(1);
+            try
+            {
+                IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
+                var looping = new HashSet<string>(StringComparer.Ordinal);
+                Dictionary<MapLineGhostHideReason, int> idle = ComparePass(rows, looping);
+                Assert.True(idle[MapLineGhostHideReason.HistoricalNotReplayed] > 0);
+
+                Recording head = null;
+                foreach (Recording rec in rows)
+                    if (rec.IsChainRecording && rec.ChainBranch == 0) { head = rec; break; }
+                head.LoopPlayback = true;
+                Dictionary<MapLineGhostHideReason, int> after = ComparePass(rows, looping);
+                Assert.True(after[MapLineGhostHideReason.None]
+                    > (idle.TryGetValue(MapLineGhostHideReason.None, out int shown) ? shown : 0) + 1);
+            }
+            finally { ParsekScenario.ResetInstanceForTesting(); }
+        }
+
+        private static Dictionary<MapLineGhostHideReason, int> ComparePass(
+            IReadOnlyList<Recording> rows, HashSet<string> looping)
+        {
+            var counts = new Dictionary<MapLineGhostHideReason, int>();
+            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MapLineGhostHideReason single = GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                    rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false);
+                Assert.Equal(single, GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                    rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false,
+                    looping));
+                counts[single] = counts.TryGetValue(single, out int n) ? n + 1 : 1;
+            }
+            return counts;
+        }
+
+        // The recording's remembered tree position is only a first guess: after trees are removed,
+        // reordered, replaced or added the answer equals the scan by id.
+        [Fact]
+        public void FindCommittedTreeOf_EqualsTheScan_AfterEveryListChange()
+        {
+            for (int t = 0; t < 6; t++)
+            {
+                RecordingStore.AddCommittedTreeForTesting(new RecordingTree { Id = "tree_" + t });
+                RecordingStore.AddCommittedInternal(
+                    new Recording { RecordingId = "rec_" + t, TreeId = "tree_" + t });
+            }
+            var rows = new List<Recording>(RecordingStore.CommittedRecordings);
+            rows.Add(new Recording { RecordingId = "gone", TreeId = "tree_none" });
+            rows.Add(new Recording { RecordingId = "standalone" });
+            List<RecordingTree> trees = RecordingStore.CommittedTrees;
+
+            AssertTreesEqualTheScan(rows);
+            RecordingTree first = trees[0];
+            trees.RemoveAt(0);
+            AssertTreesEqualTheScan(rows);
+            Assert.Null(RecordingStore.FindCommittedTreeOf(rows[0]));
+            trees.Reverse();
+            AssertTreesEqualTheScan(rows);
+            trees[2] = new RecordingTree { Id = trees[2].Id };
+            AssertTreesEqualTheScan(rows);
+            trees.Add(first);
+            AssertTreesEqualTheScan(rows);
+            Assert.Same(first, RecordingStore.FindCommittedTreeOf(rows[0]));
+            trees.Clear();
+            AssertTreesEqualTheScan(rows);
+            Assert.Null(RecordingStore.FindCommittedTreeOf(null));
+        }
+
+        private static void AssertTreesEqualTheScan(List<Recording> rows)
+        {
+            for (int pass = 0; pass < 2; pass++)
+                foreach (Recording rec in rows)
+                    Assert.Same(RecordingStore.FindCommittedTreeById(rec.TreeId),
+                        RecordingStore.FindCommittedTreeOf(rec));
+        }
+
         // The active Re-Fly session's own tree is exempt from the historical gate, as in the engine.
         [Fact]
         public void ReFlySessionTree_IsNotHistorical()

@@ -40,6 +40,8 @@ Not released yet.
   longer rebuilt on every warp. (FAR-GHOST-REBUILT-ON-EACH-WARP)
 - **A ghost kerbal's jetpack now shows a clear puff for every burst of 0.2 s or more,** also
   under time warp up to 10x; shorter taps are not recorded. (GHOST-EVA-JETPACK-PUFFS-INVISIBLE)
+- **Large careers run smoother in flight, in map view and in the Tracking Station:** Parsek does
+  less work per frame for flights that are not replaying. (PER-FRAME-COSTS-2026-12-22)
 - **Ghosts coasting on rails no longer jump to the end of their coast,** which also moved the
   watch camera and made planets look out of place. (COAST-CHECKPOINT-SINGLE-FRAME-HOLD)
 - **Long orbits you record now keep their true place around a spinning planet** when replayed,

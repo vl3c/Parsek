@@ -85,6 +85,8 @@ namespace Parsek
         private readonly GhostMapPlacementResolver placementResolver =
             new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
+        private readonly HashSet<string> markerLoopingChainIds =
+            new HashSet<string>(System.StringComparer.Ordinal);
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
         private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
             new LoopTurnBackBodiesCache();
@@ -797,6 +799,7 @@ namespace Parsek
             // Update, never rebuilt here). Empty => the substitution below is inert.
             var loopUnits = cachedLoopUnits;
             markerLoopTurnBackCache.BeginFrame();
+            GhostPlaybackLogic.CollectLoopingChainIds(committed, markerLoopingChainIds);
 
             bool traceOn = MapRenderTrace.IsEnabled;
             for (int i = 0; i < committed.Count; i++)
@@ -944,7 +947,7 @@ namespace Parsek
                 }
 
                 MapLineGhostHideReason ghostHide = GhostMapPresence.ResolveMapLineGhostHideReasonNow(
-                    rec, i, committed, loopUnits, currentUT);
+                    rec, i, committed, loopUnits, currentUT, markerLoopingChainIds);
                 AtmosphericMarkerSkipReason skipReason =
                     ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)
