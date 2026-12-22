@@ -62,7 +62,8 @@ namespace Parsek
             if (GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
                     playbackUT,
-                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic retireDiagnostic))
+                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic retireDiagnostic,
+                    catalog))
             {
                 LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(
                     traj,
@@ -78,7 +79,8 @@ namespace Parsek
                 GhostPlaybackEngine.ShouldSkipRecordedRelativeResolverForAuthoredFrameGap(
                     traj,
                     playbackUT,
-                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic);
+                    out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
+                    catalog);
             bool authoredGapHasShadow =
                 skipRecordedRelativeResolverForAuthoredFrameGap
                 && diagnostic.BodyFixedFramesCoverUT;

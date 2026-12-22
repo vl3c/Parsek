@@ -1,0 +1,288 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>A span of game time (seconds), used for the parts of a rival flight that are not
+    /// drawn and for its leftover window.</summary>
+    internal struct RivalUtWindow
+    {
+        public double StartUT;
+        public double EndUT;
+    }
+
+    /// <summary>
+    /// What a rival's tree file says about one recorded flight: everything the lane needs before
+    /// the trajectory file is opened. A plain value; <see cref="RivalFlight"/> keeps its own copy.
+    /// </summary>
+    internal struct RivalFlightHeader
+    {
+        /// <summary>The rival who flew it (the race player id). Required.</summary>
+        public string PlayerId;
+        /// <summary>The recording id in the rival's own save. Required, and never assumed to differ
+        /// from an id of this save: a copied save carries the same ids.</summary>
+        public string RecordingId;
+        public string TreeId;
+        public string VesselName;
+        public int RecordingFormatVersion;
+        public double StartUT;
+        public double EndUT;
+
+        /// <summary>False when this install cannot draw the flight (a missing body, a newer format);
+        /// <see cref="UnplayableReason"/> says why.</summary>
+        public bool Playable;
+        public string UnplayableReason;
+
+        public bool IsDebris;
+        public TerminalState? TerminalStateValue;
+        /// <summary>A Destroyed ending that is drawn without the explosion.</summary>
+        public bool QuietDestroyedEnd;
+        /// <summary>Where the flight ended, when it ended on a surface.</summary>
+        public SurfacePosition? TerminalPosition;
+        public SurfacePosition? SurfacePos;
+        /// <summary>Terrain height under the end, NaN when unknown (as on an own recording).</summary>
+        public double TerrainHeightAtEnd;
+        public RecordingEndpointPhase EndpointPhase;
+        public string EndpointBodyName;
+
+        public string TerminalOrbitBody;
+        public double TerminalOrbitSemiMajorAxis;
+        public double TerminalOrbitEccentricity;
+        public double TerminalOrbitInclination;
+        public double TerminalOrbitLAN;
+        public double TerminalOrbitArgumentOfPeriapsis;
+        public double TerminalOrbitMeanAnomalyAtEpoch;
+        public double TerminalOrbitEpoch;
+
+        /// <summary>The time the craft stays where the flight left it; null when it leaves
+        /// nothing behind.</summary>
+        public RivalUtWindow? Leftover;
+    }
+
+    /// <summary>
+    /// The heavy part of a rival flight, decoded from its trajectory and ghost files. The lists are
+    /// handed over: the giver keeps no reference and changes nothing afterwards.
+    /// </summary>
+    internal sealed class RivalFlightPayload
+    {
+        public List<TrajectoryPoint> Points;
+        /// <summary>The recorded segments alone; <see cref="RivalFlight.AttachPayload"/> adds the
+        /// coast bridges.</summary>
+        public List<OrbitSegment> OrbitSegments;
+        /// <summary>Body-fixed and checkpoint sections only: a Relative section is refused.</summary>
+        public List<TrackSection> TrackSections;
+        public List<PartEvent> PartEvents;
+        public ConfigNode GhostVisualSnapshot;
+        /// <summary>Stretches the loader could not place (a relative stretch with no body-fixed
+        /// copy).</summary>
+        public List<RivalUtWindow> NotDrawnWindows;
+    }
+
+    /// <summary>
+    /// One rival's recorded flight, as the ghost playback engine reads it. Design 15.5: a rival's
+    /// flight is never a <c>Recording</c>, so no method that takes one (the store, the ledger, the
+    /// CommNet and spawn code) can be handed it. The header is set at construction, the payload is
+    /// attached once, and nothing changes afterwards.
+    ///
+    /// <para>
+    /// The answers a rival gives differently from an own recording are fixed here, each with its
+    /// reason beside the member. Two more things are decided here because nothing downstream can:
+    /// the id playback sees (<see cref="RecordingId"/>) is the pair of recording and player, and an
+    /// unrecorded coast is bridged or left undrawn at attach (<see cref="RivalCoastHoles"/>),
+    /// because <see cref="CoastBridgePlayback"/> bridges a <c>Recording</c> only.
+    /// </para>
+    /// </summary>
+    internal sealed class RivalFlight : IPlaybackTrajectory
+    {
+        internal const string LogTag = "RivalLane";
+
+        internal const string RefusedAlreadyAttached = "already-attached";
+        internal const string RefusedNoPayload = "no-payload";
+        internal const string RefusedUnplayable = "unplayable";
+        internal const string RefusedRelativeSection = "relative-section";
+
+        private readonly RivalFlightHeader header;
+        private readonly string playbackId;
+        private bool attached;
+        private double startUT;
+        private double endUT;
+
+        // Empty, never null, until the payload is attached: the engine reads the lists of an entry
+        // it is about to skip.
+        private List<TrajectoryPoint> points = new List<TrajectoryPoint>();
+        private List<OrbitSegment> orbitSegments = new List<OrbitSegment>();
+        private List<TrackSection> trackSections = new List<TrackSection>();
+        private List<PartEvent> partEvents = new List<PartEvent>();
+        private readonly List<FlagEvent> flagEvents = new List<FlagEvent>();
+        private List<RivalUtWindow> notDrawnWindows = new List<RivalUtWindow>();
+        private ConfigNode ghostVisualSnapshot;
+
+        internal RivalFlight(RivalFlightHeader header)
+        {
+            if (string.IsNullOrEmpty(header.PlayerId))
+                throw new ArgumentException("a rival flight needs its player id", nameof(header));
+            if (string.IsNullOrEmpty(header.RecordingId))
+                throw new ArgumentException("a rival flight needs its recording id", nameof(header));
+            this.header = header;
+            playbackId = header.RecordingId + "/" + header.PlayerId;
+            startUT = header.StartUT;
+            endUT = header.EndUT;
+        }
+
+        /// <summary>The flight's header (a copy). Its <c>RecordingId</c> is the bare id in the
+        /// rival's save; use it with <c>PlayerId</c>, never alone.</summary>
+        internal RivalFlightHeader Header => header;
+
+        internal bool HasPayload => attached;
+
+        /// <summary>
+        /// Fills the payload, once. Refused (false, with a reason, logged) when a payload is
+        /// already attached, when the header says this install cannot play the flight, and when a
+        /// Relative section is left in it: its points are metres beside another vessel, which a
+        /// rival flight has no way to find, and read as latitude and longitude they lie deep inside
+        /// the body. <paramref name="bodies"/> gives the body constants the coast bridges need
+        /// (<see cref="CoastBridgePlayback.LiveBodies"/> in the game).
+        /// </summary>
+        internal bool AttachPayload(
+            RivalFlightPayload payload, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, out string reason)
+        {
+            reason = attached ? RefusedAlreadyAttached
+                : payload == null ? RefusedNoPayload
+                : !header.Playable ? RefusedUnplayable
+                : HasRelativeSection(payload.TrackSections) ? RefusedRelativeSection
+                : null;
+            if (reason != null)
+            {
+                ParsekLog.Info(LogTag, "Payload refused: player=" + header.PlayerId
+                    + " rec=" + header.RecordingId + " reason=" + reason);
+                return false;
+            }
+
+            points = payload.Points ?? points;
+            trackSections = payload.TrackSections ?? trackSections;
+            partEvents = payload.PartEvents ?? partEvents;
+            ghostVisualSnapshot = payload.GhostVisualSnapshot;
+
+            List<OrbitSegment> recorded = payload.OrbitSegments ?? orbitSegments;
+            RivalCoastHoles.Result coast = RivalCoastHoles.Resolve(trackSections, recorded, points, bodies);
+            orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
+            notDrawnWindows = payload.NotDrawnWindows ?? notDrawnWindows;
+            notDrawnWindows.AddRange(coast.NotDrawn);
+            attached = true;
+
+            // The interface promises StartUT / EndUT never lie inside the playable payload. A tree
+            // file can say less than the trajectory holds, so the payload may widen the header.
+            if (PlaybackTrajectoryBoundsResolver.TryGetGhostPlayablePayloadBounds(
+                    this, out double payloadStartUT, out double payloadEndUT))
+            {
+                startUT = Math.Min(startUT, payloadStartUT);
+                endUT = Math.Max(endUT, payloadEndUT);
+            }
+
+            ParsekLog.Verbose(LogTag, string.Format(CultureInfo.InvariantCulture,
+                "Payload attached: player={0} rec={1} points={2} segments={3} sections={4} partEvents={5} "
+                + "coastHoles={6} bridged={7} notDrawn={8} startUT={9:R} endUT={10:R}",
+                header.PlayerId, header.RecordingId, points.Count, orbitSegments.Count, trackSections.Count,
+                partEvents.Count, coast.HoleCount, coast.Bridges.Count, notDrawnWindows.Count, startUT, endUT));
+            return true;
+        }
+
+        /// <summary>
+        /// Whether the flight has no trustworthy place at <paramref name="ut"/>, so the host must
+        /// skip it. A window's own two ends are recorded samples and are drawn.
+        /// </summary>
+        internal bool IsNotDrawnAt(double ut)
+        {
+            for (int i = 0; i < notDrawnWindows.Count; i++)
+                if (ut > notDrawnWindows[i].StartUT && ut < notDrawnWindows[i].EndUT)
+                    return true;
+            return false;
+        }
+
+        private static bool HasRelativeSection(List<TrackSection> sections)
+        {
+            if (sections == null)
+                return false;
+            for (int i = 0; i < sections.Count; i++)
+                if (sections[i].referenceFrame == ReferenceFrame.Relative)
+                    return true;
+            return false;
+        }
+
+        // === From the payload ===
+        public List<TrajectoryPoint> Points => points;
+        /// <summary>The recorded segments plus the coast bridges, sorted by start.</summary>
+        public List<OrbitSegment> OrbitSegments => orbitSegments;
+        public bool HasOrbitSegments => orbitSegments.Count > 0;
+        public List<TrackSection> TrackSections => trackSections;
+        public List<PartEvent> PartEvents => partEvents;
+        public ConfigNode GhostVisualSnapshot => ghostVisualSnapshot;
+
+        // === From the header (widened by the payload where it holds more) ===
+        public double StartUT => startUT;
+        public double EndUT => endUT;
+        public int RecordingFormatVersion => header.RecordingFormatVersion;
+        public string VesselName => header.VesselName;
+        public TerminalState? TerminalStateValue => header.TerminalStateValue;
+        // Read from the rival's tree file, not defaulted: a fixed false would blow up a chuted
+        // stage that landed quietly. Meaningless without a Destroyed ending, as on a Recording.
+        public bool QuietDestroyedEnd =>
+            header.QuietDestroyedEnd && header.TerminalStateValue == TerminalState.Destroyed;
+        public SurfacePosition? SurfacePos => header.SurfacePos;
+        public double TerrainHeightAtEnd => header.TerrainHeightAtEnd;
+        public bool IsDebris => header.IsDebris;
+        public string TerminalOrbitBody => header.TerminalOrbitBody;
+        public double TerminalOrbitSemiMajorAxis => header.TerminalOrbitSemiMajorAxis;
+        public double TerminalOrbitEccentricity => header.TerminalOrbitEccentricity;
+        public double TerminalOrbitInclination => header.TerminalOrbitInclination;
+        public double TerminalOrbitLAN => header.TerminalOrbitLAN;
+        public double TerminalOrbitArgumentOfPeriapsis => header.TerminalOrbitArgumentOfPeriapsis;
+        public double TerminalOrbitMeanAnomalyAtEpoch => header.TerminalOrbitMeanAnomalyAtEpoch;
+        public double TerminalOrbitEpoch => header.TerminalOrbitEpoch;
+        public RecordingEndpointPhase EndpointPhase => header.EndpointPhase;
+        public string EndpointBodyName => header.EndpointBodyName;
+
+        // === Fixed answers ===
+
+        // Recording id and player id together. Playback code looks trajectories up in the player's
+        // own stores and per-recording caches by this id (the focus recording of the relative
+        // resolver, the smoothing splines), and a rival who copied a save has the same bare ids; with
+        // the player id in it no such lookup can answer with an own recording. The slash keeps it
+        // from ever passing as a sidecar file name (RecordingPaths.ValidateRecordingId).
+        public string RecordingId => playbackId;
+
+        // Null: the guid joins vessels of the own timeline ("same vessel" for the loop watch
+        // camera), and craft of a copied save can share it.
+        public string RecordedVesselGuid => null;
+
+        // Empty: the engine plants a real, saved flag vessel for each one. Rival flags are drawn
+        // by their own presenter.
+        public List<FlagEvent> FlagEvents => flagEvents;
+
+        // Null: the vessel snapshot is what spawning builds a real vessel from. The ghost is built
+        // from GhostVisualSnapshot alone.
+        public ConfigNode VesselSnapshot => null;
+
+        // Always true. Showing and hiding a rival is the host's skip flag; a false here reads as a
+        // recording the player hid, whose past end the engine still reports as completed
+        // (GhostPlaybackLogic.ShouldFireHiddenPastEndCompletion).
+        public bool PlaybackEnabled => true;
+
+        // Null: the anchor would be searched for in the player's own trees. The loader flattens
+        // relative stretches instead.
+        public string ParentAnchorRecordingId => null;
+
+        // No loop, ever: a loop anchors to a live vessel of this game by its id, and a rival plays
+        // once at its own date. The bounds and unit are only read for a looping flight.
+        public bool LoopPlayback => false;
+        public double LoopIntervalSeconds => 0.0;
+        public LoopTimeUnit LoopTimeUnit => LoopTimeUnit.Sec;
+        public uint LoopAnchorVesselId => 0u;
+        public double LoopStartUT => 0.0;
+        public double LoopEndUT => 0.0;
+
+        // -1: a position in the player's own recording list, which a rival is never in.
+        public int LoopSyncParentIdx => -1;
+    }
+}

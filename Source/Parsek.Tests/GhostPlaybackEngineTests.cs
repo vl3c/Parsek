@@ -1634,6 +1634,106 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ShouldUseLoopAnchoredDebrisChain_AnswersFromTheCatalogItIsGiven_NotTheStore()
+        {
+            var traj = MakeParentAnchoredDebrisWithRelativeSection();
+            RecordingTree loopChain = MakeDebrisChainTree(ReferenceFrame.Relative, parentLoopAnchorVesselId: 77u);
+            var knows = new FakeEngineCatalog(loopChain);
+
+            Assert.True(GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, 105.0, knows));
+            Assert.Equal(1, knows.TreeHoldingCalls);
+            Assert.Equal(CatalogTreeOrder.PendingFirstNonNull, knows.LastOrder);
+            Assert.False(GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, 105.0));
+
+            RecordingStore.AddCommittedTreeForTesting(loopChain);
+            Assert.True(GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, 105.0));
+            Assert.False(GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(
+                traj, 105.0, new FakeEngineCatalog(null)));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("  ")]
+        public void ShouldUseLoopAnchoredDebrisChain_BlankRecordingId_NeverAsksTheCatalog(string recordingId)
+        {
+            var traj = MakeParentAnchoredDebrisWithRelativeSection();
+            traj.RecordingId = recordingId;
+            var catalog = new FakeEngineCatalog(null);
+
+            Assert.False(GhostPlaybackEngine.ShouldUseLoopAnchoredDebrisChain(traj, 105.0, catalog));
+            Assert.Equal(0, catalog.TreeHoldingCalls);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void EngineInstance_ReadsTheCatalogItWasBuiltWith_NotTheStore(bool catalogKnowsTheTree)
+        {
+            // The loop-anchored tree is held on one side only: the engine takes the
+            // loop-relative path when its own catalog holds it and retires the debris
+            // when only the player's store does.
+            RecordingTree loopChain = MakeDebrisChainTree(ReferenceFrame.Relative, parentLoopAnchorVesselId: 77u);
+            if (!catalogKnowsTheTree)
+                RecordingStore.AddCommittedTreeForTesting(loopChain);
+            var catalog = new FakeEngineCatalog(catalogKnowsTheTree ? loopChain : null);
+            var positioner = new SpawnPrimingPositioner();
+            var engine = new GhostPlaybackEngine(
+                positioner, new GlobalGhostPlaybackDiagnosticsSink(), null, catalog);
+            var state = new GhostPlaybackState { vesselName = "Kerbal X Debris", ghost = null };
+
+            Assert.True(InvokeTryPositionRelativeSectionAtPlaybackUT(
+                engine, index: 3, traj: MakeParentAnchoredDebrisWithRelativeSection(),
+                state: state, playbackUT: 105.0, suppressFx: true));
+
+            Assert.True(catalog.TreeHoldingCalls > 0);
+            Assert.Equal(!catalogKnowsTheTree, state.anchorRetiredThisFrame);
+            Assert.Equal(catalogKnowsTheTree ? 1 : 0, positioner.InterpolateCalls);
+        }
+
+        [Fact]
+        public void Constructor_NullCatalog_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => new GhostPlaybackEngine(
+                null, new GlobalGhostPlaybackDiagnosticsSink(), null, null));
+        }
+
+        /// <summary>A catalog that knows one tree (or none) and counts the tree lookups.</summary>
+        private sealed class FakeEngineCatalog : IPlaybackCatalog
+        {
+            private readonly RecordingTree tree;
+            internal int TreeHoldingCalls;
+            internal CatalogTreeOrder LastOrder;
+
+            internal FakeEngineCatalog(RecordingTree tree)
+            {
+                this.tree = tree;
+            }
+
+            public RecordingTree PendingTree => null;
+
+            public bool TryFindFocusTree(string recordingId, string treeId, out RecordingTree found)
+            {
+                found = null;
+                return false;
+            }
+
+            public bool TryFindTreeHolding(string id, CatalogTreeOrder order, out RecordingTree found)
+            {
+                TreeHoldingCalls++;
+                LastOrder = order;
+                found = tree != null && tree.Recordings.ContainsKey(id) ? tree : null;
+                return found != null;
+            }
+
+            public bool TryFindRecording(string id, CatalogRecordingScope scope, out Recording rec)
+            {
+                rec = null;
+                return false;
+            }
+        }
+
+        [Fact]
         public void TryPositionRelativeSectionAtPlaybackUT_LoopAnchoredDebrisChainWithoutBodyFixed_UsesRelativePositioner()
         {
             var positioner = new SpawnPrimingPositioner();
