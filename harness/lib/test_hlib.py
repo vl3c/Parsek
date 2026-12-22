@@ -8638,6 +8638,7 @@ class LongHaulTierMembershipTests(unittest.TestCase):
         "B20-moho-orbit",
         "B21-eeloo-orbit",
         "B22-jool-orbit",
+        "CS-7-career-mun-landing",
     )
 
     @classmethod
@@ -11003,10 +11004,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
                                        "except the cadence decision itself, which only a human "
                                        "makes. NOT tier=operator: a nightly spec can owe operator "
                                        "work, exactly as S1.5 does.",
-        "B16-eve-orbit.toml":          "tier=longhaul AND a documented outstanding human call - "
-                                       "the PROMOTE note ('the PROVISIONAL pins need a human "
-                                       "reading the result'); status doc: 'TIER NOT CHANGED ... "
-                                       "left as an explicit human call'.",
         "S1.5-rewind-loop.toml":       "three live asserts: crew re-reservation and resource "
                                        "reset need a career fixture the sandbox host lacks; the "
                                        "self-authored RewindPoint needs a multi-controllable "
@@ -11398,7 +11395,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RW-28-cheat-rows-kept-on-rewind.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane for owner ruling 2026-12-11 on `cs-career-mun4` (RW-19's host, stock-tree, not in the nightly instance set): a committed pad Flea, an Alt+F12 funds cheat and a debug-menu contract completion, a VAB upgrade only both pay for, a Rewind-to-Launch that keeps both cheat rows, and the warp past them that re-applies them. Authored 2026-12-12, never flown; owed: the first flight, then the ordinary promotion call",
         "RW-26-takeback-survives-f5-f9.toml": "tier=operator by the calibration discipline, NOT debt: the rewind ledger campaign's lane on `cs-career-mun4` (stock-tree, not in the nightly instance set): RW-20's flight through its take-back of stock's repeated Sun/Flyby, a second Rewind-to-Launch to before the repeat, a Space Center warp past it, then F5 and the player's F9 of the quicksave, which must take nothing back (todo TAKE-BACK-AFTER-A-SAVE-OF-A-CROSSED-REPEAT). Built 2026-12-05, never flown; owed: the first flight, then the ordinary promotion call",
         "CS-6c-career-mun-science.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 6c on `cs-career-mun3` (CS-6b's produced save, stock-tree, not in the nightly instance set): the CS Mun Science launched from the VAB, CS-6's ascent, Mun transfer, capture and park, Goo / 2HOT / EVA-report readings in high Mun space, two lowering nodes under the Mun's 60 km threshold, crew report / Goo / 2HOT / EVA-report readings in low space, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b11_mun_science_return`, the pod recovered and auto-committed, basicScience and electrics researched, closed by LedgerGroundTruth. LIVE-PROVEN 2026-10-28 (`2026-10-28_0028`, first flight); owed: the ordinary promotion call",
-        "CS-7-career-mun-landing.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 7 on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): the CS Mun Solar Lander launched from the VAB, B5's ascent and Mun transfer, B11's capture and park, B13's landing, the seam's EvaExit / PlantFlag / EvaBoard from inside the flight, a Mun ascent, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b13_mun_landing_return`, the pod recovered and auto-committed, closed by LedgerGroundTruth. AUTHORED 2026-10-28; first flight 2026-10-27_2326 INVALID (the pod's charge ran out on the ascent coast), re-cut with OX-STATs, a Z-100, four legs and the ascent-coast wheel release, LIVE-PROVEN 2026-10-31 (`2026-10-31_0654_CS-7-career-mun-landing_a2`, PASS on attempt 2); owed: the ordinary promotion call",
+        "B16-eve-orbit.toml": "tier=longhaul, NOT debt: the call its old note asked for was answered 2026-12-22. It stays on request because every registry value it claims is claimed by a daily or nightly lane (B15's Eve transfer, B11 / B12's capture and park)",
+        "CS-7-career-mun-landing.toml": "tier=longhaul by its measured wall (about 2,500 s), NOT debt: scripted campaign stage 7 on `cs-career-mun4` (CS-6c's produced save, stock-tree, not in the nightly instance set): the CS Mun Solar Lander launched from the VAB, B5's ascent and Mun transfer, B11's capture and park, B13's landing, the seam's EvaExit / PlantFlag / EvaBoard from inside the flight, a Mun ascent, a MechJeb moon-return departure and CS-5's return tail in the composed mission `b13_mun_landing_return`, the pod recovered and auto-committed, closed by LedgerGroundTruth. AUTHORED 2026-10-28; first flight 2026-10-27_2326 INVALID (the pod's charge ran out on the ascent coast), re-cut with OX-STATs, a Z-100, four legs and the ascent-coast wheel release, LIVE-PROVEN 2026-10-31 (`2026-10-31_0654_CS-7-career-mun-landing_a2`, PASS on attempt 2)",
         "CS-4-career-orbit-return.toml": "tier=operator by the calibration discipline, NOT debt: scripted campaign stage 4 on `cs-career-mc1` (CS-3b's produced save): research engineering101 + survivability, fly the CS Orbiter to LKO through MechJeb's classic ascent and a node-free native circularization (Tracking Station at level 0), deorbit, splash down, recover, completing REACHSPACE and ORBIT, then LedgerGroundTruth. LIVE-PROVEN 2026-10-26 (`2026-10-26_0521`); owed: the ordinary promotion call (stock-tree is not in the nightly set)",
         "CS-0-new-career-game.toml":"tier=operator as a FIXTURE BUILDER, NOT debt: CS-0-new-science-game's Career twin; its produced save is harvested once as `cs-career-new`, the host of the Career half of the campaign ladder. FLOWN PASS `2026-10-25_1744` and harvested; owed: nothing but the ordinary promotion call",
         # THE GC-3 INERT-TREE LANE, 2026-10-22.
@@ -12543,7 +12541,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         """The one half of a carrier's justification that IS machine-checkable."""
         specs = self._specs()
         # A prefix match, not ==: a reason may CITE its on-request tier and then add
-        # more (B16 does), and that citation must still be checked. Every on-request
+        # more, and that citation must still be checked. Every on-request
         # tier is covered, so a carrier citing `tier=longhaul` is checked too.
         wrong = []
         for n, why in self.CARRIERS.items():

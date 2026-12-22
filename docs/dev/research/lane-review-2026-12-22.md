@@ -234,16 +234,16 @@ disk floor, 12-13), PP-12 (INVALID, never green).
 Not flown in December: 286 lanes (257 operator, 24 daily, 5 longhaul). No lane was last flown
 before November. The daily tier itself has not flown whole since 2026-11-24.
 
-### Proposals for the owner (nothing applied)
+### Proposals for the owner
 
 Tier by cost (longhaul starts at a median of 1,800 s):
 
 | Lane | Median | Tier now | Proposal |
 |---|---:|---|---|
-| B47-jool-moon-tour | 2,880 s | operator | longhaul |
-| CS-7-career-mun-landing | 2,495 s | operator | longhaul, after its autopilot is steadier |
-| CS-6c-career-mun-science | 2,359 s | operator | longhaul |
-| B16-eve-orbit | 1,197 s | longhaul | nightly (its own row asks for it after a green flight) |
+| B47-jool-moon-tour | 2,880 s | operator | longhaul (waits for a flight after the December wait cuts to show its time) |
+| CS-7-career-mun-landing | 2,495 s | longhaul | DONE on `ts-lanes3`: moved from operator, about 2,065 s expected after the wait cuts |
+| CS-6c-career-mun-science | 2,359 s | operator | longhaul (waits as B47 does) |
+| B16-eve-orbit | 1,197 s | longhaul | ANSWERED on `ts-lanes3`: no change, it claims no registry value a daily or nightly lane does not |
 
 Coverage: 252 registry values are claimed; 37 were claimed by no daily or nightly
 lane, 36 since RB-4 took over RF-1's. These cheap green operator lanes would bring 30 of them into

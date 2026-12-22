@@ -11,8 +11,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | lanes | 868 |
 | tier daily | 38 |
 | tier nightly | 353 |
-| tier operator | 472 |
-| tier longhaul | 5 |
+| tier operator | 471 |
+| tier longhaul | 6 |
 | profile stock-minimal | 770 |
 | profile stock-tree | 64 |
 | profile c1-career | 14 |
@@ -60,7 +60,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | CPR | 1 | - | - | 1 | - | - | 1 |
 | CQI | 1 | - | - | 1 | - | - | 1 |
 | CRP | 1 | - | - | 1 | - | - | 1 |
-| CS | 13 | - | - | 13 | - | 8 | 13 |
+| CS | 13 | - | - | 12 | 1 | 8 | 13 |
 | CSB | 1 | - | - | 1 | - | - | 1 |
 | CT | 3 | - | - | 3 | - | - | 3 |
 | CTW | 1 | - | - | 1 | - | - | 1 |
@@ -1289,7 +1289,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CS-6-career-mun-orbit | operator | cs-career-mun1 | b11_mun_orbit_return | Mun | save, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-27 |
 | CS-6b-career-astronaut-complex | operator | cs-career-mun2 | seam | Mun | save, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | CS-6c-career-mun-science | operator | cs-career-mun3 | b11_mun_science_return | Mun | save, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
-| CS-7-career-mun-landing | operator | cs-career-mun4 | b13_mun_landing_return | Mun | save, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-11-07 |
+| CS-7-career-mun-landing | longhaul | cs-career-mun4 | b13_mun_landing_return | Mun | save, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-11-07 |
 
 ### CSB (1)
 

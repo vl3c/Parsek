@@ -1970,7 +1970,7 @@ and never provisions.
 | `daily` | 27 | the everyday set |
 | `nightly` | 203 | the full cadence set; hours |
 | `operator` | 148 | explicit-invocation-only specs (see below) |
-| `longhaul` | 6 | the operator-class interplanetary lanes of 30 min or more each (see below) |
+| `longhaul` | 6 | the operator-class lanes of 30 min or more each (see below) |
 | `full` | all | every lane of every tier on every install, planned by the runner (see "The full run" below) |
 
 Spec counts are as of 2026-10-14 and DRIFT as specs land; recount with
@@ -1984,7 +1984,8 @@ machine, and the second would skip rather than queue.
 **The `longhaul` tier** (owner ruling 2026-10-14) holds the operator-class lanes
 whose measured wall, `coverage/duration.json` p50, is at least 1,800 s
 (`hlib.LONGHAUL_MIN_P50_SECONDS`): `B16-eve-orbit`, `B19-dres-orbit`,
-`B20-moho-orbit`, `B21-eeloo-orbit` and `B22-jool-orbit`, about 4 h of p50 wall
+`B20-moho-orbit`, `B21-eeloo-orbit`, `B22-jool-orbit` and
+`CS-7-career-mun-landing` (added 2026-12-22), about 3.5 h of median wall
 together (V24W left again on 2026-10-14 after its dwell cut). Split out so a
 `--tier operator` request stays affordable; it is on request exactly like
 `operator` (`hlib.ON_REQUEST_TIERS`, no cadence maps to it). The set is pinned by
