@@ -799,6 +799,7 @@ class ShellSmokeTests(unittest.TestCase):
         self.assertEqual(sorted(r["lane"] for r in self.child_records()), ["A", "B"])
 
     def test_stale_stop_request_is_cleared_at_run_and_resume_start(self):
+        os.environ["FAKE_CHILD_SLEEP"] = "0"  # no overlap is measured here
         path = os.path.join(self.harness, "results", "stop-request")
         with open(path, "w") as fh:
             fh.write("stop\n")

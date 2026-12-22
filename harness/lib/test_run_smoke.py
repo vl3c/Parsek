@@ -7310,7 +7310,7 @@ class BootStallWatchdogSmokeTests(unittest.TestCase):
         2's zombie preflight sees the dying KSP and ends the run terminal
         INVALID(instance-busy), losing the retry a boot-hang is owed."""
         class SlowDyingRuntime(_FastBootWatchRuntime):
-            DEATH_DELAY = 4.0
+            DEATH_DELAY = 2.0
 
             def __init__(self, mode):
                 super().__init__(mode)
@@ -8013,7 +8013,7 @@ class PipelinedEdgeSmokeTests(unittest.TestCase):
     def _killed_then_pass(self, serial):
         code, results, rt, log = self._select(
             ["PE-A", "PE-B"], {("PE-A", 1): "hang"}, budgets={"PE-A": (1, 2)},
-            serial=serial, runtime_cls=_DyingRuntime)
+            serial=serial, runtime_cls=_SerialDyingRuntime if serial else _DyingRuntime)
         self.assertEqual(["PE-A#1", "PE-B#1"], rt.launch_order)
         self.assertEqual(["KILLED"], [r["verdict"] for r in results["PE-A"]])
         self.assertEqual([("PASS", "")], [(r["verdict"], r["subkind"]) for r in results["PE-B"]],
@@ -8175,7 +8175,7 @@ class _DyingRuntime(_SelectionRuntime):
     verifier chain before the next preflight."""
 
     DEATH = 2.0
-    VERIFY = 3.0
+    VERIFY = 2.2
 
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
@@ -8195,6 +8195,14 @@ class _DyingRuntime(_SelectionRuntime):
         if killed:
             time.sleep(self.VERIFY)
         return super().run_log_validate(log_path, killed, no_recording, timeout)
+
+
+class _SerialDyingRuntime(_DyingRuntime):
+    """The serial path only needs VERIFY to outlast DEATH: its verifier chain runs
+    before the next preflight, so no short window has to be hit."""
+
+    DEATH = 0.5
+    VERIFY = 0.7
 
 
 class PipelinedVerifyOptOutTests(unittest.TestCase):

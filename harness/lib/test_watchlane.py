@@ -457,7 +457,7 @@ class HoldSmokeTests(unittest.TestCase):
         plan = wl.plan_hold(spec)
         hold = run.HoldContext(plan, 1.0, None, "--id SMOKE-fake")
         start = time.time()
-        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(4.0), 1, False,
+        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(3.0), 1, False,
                                  self.logger, hold=hold)
         elapsed = time.time() - start
         self.assertEqual("OBSERVED", result["verdict"], result.get("note"))
@@ -487,7 +487,7 @@ class HoldSmokeTests(unittest.TestCase):
         spec = self._spec()
         spec["fixture"]["saveTemplate"] = os.path.join(self.tmp, "no-such-template")
         hold = run.HoldContext(wl.plan_hold(spec), 1.0, None, "--id SMOKE-fake")
-        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(4.0), 1, False,
+        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(2.5), 1, False,
                                  self.logger, hold=hold)
         self.assertEqual("INVALID", result["verdict"])
         self.assertEqual("hold", result["mode"])
@@ -500,7 +500,7 @@ class HoldSmokeTests(unittest.TestCase):
         spec["driver"]["steps"].insert(1, {"cmd": "SetSetting", "args": {
             "name": "x", "value": "${nope.field+5}"}, "expect": "OK"})
         hold = run.HoldContext(wl.plan_hold(spec), 1.0, None, "--id SMOKE-fake")
-        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(4.0), 1, False,
+        result = run.run_attempt(spec, self.instance, self.tmp, self._runtime(2.5), 1, False,
                                  self.logger, hold=hold)
         self.assertEqual(("OBSERVED", wl.SUBKIND_SETUP_INCOMPLETE),
                          (result["verdict"], result["subkind"]))
