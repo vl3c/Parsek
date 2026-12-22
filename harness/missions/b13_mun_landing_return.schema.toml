@@ -566,6 +566,14 @@ required = false
 type = "number"
 min = 1.0
 
+# The burn phases whose hand-off to MechJeb's executor is held (rails warp to node UT -
+# half burn - NODE_WAIT_ORIENT_LEAD_SECONDS first; README "The mission warp policy").
+# Name a phase only when its burn idles about 600 s waiting for the craft to settle; a
+# craft that settles pays the 120 s lead for nothing. Legal: DEPART-BURN.
+[params.returnNodeWaitWarpPhases]
+required = false
+type = "list"
+
 # DEPART-COAST budget (GAME s): the coast out of the target SOI.
 [params.departCoastTimeoutSeconds]
 required = false
@@ -889,5 +897,12 @@ max = 89.0
 # B13 key). Meaningless for this lane, which leaves LANDED-SETTLE for EVA rather
 # than for a surface commit; no spec of it sets the key.
 [params.landedSurfaceClassMark]
+required = false
+type = "bool"
+
+# Optional, on when absent: 2x physics warp while the craft hangs under a fully open
+# canopy at a steady sink rate, from there down to 100 m above the ground (mlib
+# "PARACHUTE DESCENT WARP"). false = the whole descent at 1x (B1 and GS-1, the controls).
+[params.chuteDescentPhysicsWarp]
 required = false
 type = "bool"

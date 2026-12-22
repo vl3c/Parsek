@@ -715,7 +715,9 @@ allowedAnomalies = [
 # that matters: a dwell that observed one or two recordings has stopped being a
 # dwell over this subject. The reading run re-pins both halves from what it reads,
 # and if it reads below 13 the number is to be INVESTIGATED, not window-widened.
-count = { min = 10, max = 24 }
+# RE-PINNED 2026-12-22 (lane review) from {10, 24}: the last archived PASS
+# `2026-12-20_1422` read 13; this window holds on its last 6 PASS runs.
+count = { min = 13, max = 14 }
 
 [expectations.renderComposition]
 # M-A7 Phase 3, ARMED 2026-08-25 by operator decision, off TWO MATCHING READINGS of

@@ -27,7 +27,8 @@ id = "SPW-9-cold-load-past-unspawned-end"
 # THEN, the subject: WarpToUT 600 AT THE SPACE CENTER (rails ladder outside FLIGHT) past the
 # end, so the KSC defers the Orbiting spawn; SaveGame; LoadGame of that save with
 # playerLoad=true (the player's load from the menu, a Cold save-file load) into FLIGHT on
-# the first pad debris (a Space Center save focuses vessel 0); a 1x wait; read.
+# the co-orbiting Kerbal X Probe (a Space Center save focuses vessel 0, and stock deleted the
+# pad debris at that Space Center load; measured, lane review 2026-12-22); a 1x wait; read.
 #
 # WHAT IS GATED (the fix's contract): the KSC deferral line (Verbose); the load is Cold
 # save-file in FLIGHT; NO `Auto-unreserved crew ... (Kerbal X)` line; exactly one Orbital
@@ -79,7 +80,7 @@ steps = [
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "spw9-ksc-past-end-count-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",   args = { name = "spw9-past-end" },                   expect = "OK", budget = 120 },
-  # THE SUBJECT, part 2: the player loads that save, into FLIGHT on the pad debris.
+  # THE SUBJECT, part 2: the player loads that save, into FLIGHT on the co-orbiting probe.
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "spw9-past-end", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
@@ -103,14 +104,18 @@ allowedAnomalies = []
 [expectations.recordings]
 count = { min = 1, max = 1 }
 
+# CORRECTED 2026-12-22 (lane review): stock removes the pad debris at the Space Center load
+# after the rewind ("it was debris cluttering up KSC"), so no archived run ever read the
+# `Kerbal X Debris` this block used to expect (report-only, so no run went red).
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0543`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 1 }
 terminalStates = { Orbiting = { min = 1, max = 1 } }
 spawnedVessels = { min = 1, max = 1 }
-vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 1, "Kerbal X Debris" = 4 }
+vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 1 }
 
 [expectations.logContracts]
 required = [

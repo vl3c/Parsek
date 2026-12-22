@@ -123,7 +123,9 @@ D14 = ["kerbin", "sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 2, max = 40 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 40}: the last archived PASS
+# `2026-11-24_0446` read 11; this window holds on its last 6 PASS runs.
+count = { min = 10, max = 40 }
 
 [expectations.logContracts]
 required = [

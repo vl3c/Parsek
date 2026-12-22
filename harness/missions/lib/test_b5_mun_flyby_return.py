@@ -42,6 +42,7 @@ from test_shells import B5_PARAMS, FakeMissionControl, run, snap  # noqa: E402
 CS5_SPEC = "CS-5-career-mun-flyby"
 
 RETURN_PARAMS = {
+    "chuteDescentPhysicsWarp": False,       # the pre-policy 1x descent; test_chute_descent_warp owns the other
     "returnPeriapsisMeters": 30000,
     "returnPeriapsisMinMeters": 20000,
     "returnPeriapsisMaxMeters": 40000,

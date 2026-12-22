@@ -99,7 +99,7 @@ id = "EVA-14-foreign-board-claim-rewind"
 # hold pins plus the strip line), so a run that reds exactly there reads EXPECTED-FAIL and
 # confirms the defect, the stamp half still gates, and a fix flips the lane to XPASS.
 #
-# GUESSES the first flight confirms: every absolute UT (45 / 55 / 75; fixture UT 25.42, and
+# GUESSES the first flight confirms: every absolute UT (45 / 55 / 63; fixture UT 25.42, and
 # EVA-11 measured about 9.5 s of game time from load to its last construction verb); that
 # the board child stays one recording through the commit optimizer (a stationary pad
 # vessel); `links=1 trees=1`; the exact retirement wording of the zone
@@ -166,7 +166,7 @@ steps = [
   { cmd = "ListHandles", args = { kind = "chains" },    label = "ch", expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva14-reloaded-chains-${ch.count}" }, expect = "OK" },
   # 1x past the board (about UT 45) and the child's end (about UT 55).
-  { cmd = "WarpToUT",   args = { ut = "75", maxRate = "1" },                 expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",   args = { ut = "63", maxRate = "1" },                 expect = "OK", budget = 240 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva14-ended-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },

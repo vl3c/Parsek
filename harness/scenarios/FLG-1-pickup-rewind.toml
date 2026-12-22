@@ -24,7 +24,7 @@ id = "FLG-1-pickup-rewind"
 #       source=picked-up"), EvaBoard, StopRecording, CommitTree, StopRecording (EVA-6 /
 #       VN-3's commit order: the second stop ends the committed-restore clone).
 #   (2) InvokeRewindToLaunch tree=latest: the Space Center at start - 15 s (~6.5).
-#   (3) 1x Space Center time to UT 50. Jeb's KSC ghost (an EVA kerbal's recording is never
+#   (3) 1x Space Center time to UT 43. Jeb's KSC ghost (an EVA kerbal's recording is never
 #       launch-site hidden, PADG-1) replays the plant ("Spawned flag vessel", Verbose) and
 #       then the pick-up ("Flag pick-up replayed ... took down 1 standing flag(s)"), or,
 #       when one replay frame passes both UTs, the pick-up first ("took down 0") and then
@@ -35,7 +35,7 @@ id = "FLG-1-pickup-rewind"
 # recording start (RewindToLaunchLeadTimeSeconds), and lands at the Space Center; the
 # committed tree replays there as KSC ghosts (PADG-1, EVA-6). The pick-up UT is not known
 # before a flight. MEASURED on run 2026-11-04_1733 (attempt 1): rewind landed at UT 7.78,
-# plant at UT 31.68, pick-up at UT 31.70, so the 1x wait goes to 50. The
+# plant at UT 31.68, pick-up at UT 31.70, so the 1x wait goes to 43 (the capsule tip ends at about 34). The
 # wait stays at 1x on purpose: the replayed plant and pick-up are a seam round trip apart
 # (well under a game second at 1x), and a walk that crosses both in one frame applies the
 # pick-up first, whose tombstone then blocks the plant (no "Spawned flag vessel"). The
@@ -106,7 +106,7 @@ steps = [
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                     expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "flg1-rewound" },                    expect = "OK" },
   # ACT 3: 1x Space Center time past the pick-up UT (see THE REWIND MECHANISM).
-  { cmd = "WarpToUT",       args = { ut = "50", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "43", maxRate = "1" },                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "flg1-replayed" },                   expect = "OK" },
   { cmd = "FlushAndQuit",                                                         expect = "OK" },
 ]

@@ -67,3 +67,10 @@ required = false
 type = "number"
 min = 10.0
 max = 5000.0
+
+# Optional, on when absent: 2x physics warp while the craft hangs under a fully open
+# canopy at a steady sink rate, from there down to 100 m above the ground (mlib
+# "PARACHUTE DESCENT WARP"). false = the whole descent at 1x (B1 and GS-1, the controls).
+[params.chuteDescentPhysicsWarp]
+required = false
+type = "bool"

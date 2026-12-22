@@ -32,6 +32,8 @@ id = "V33T-jool-laythe-continuation-ts-arrival"
 # WHAT THE LOG MUST SHOW: V33M's build lines and batch, plus V31T's TS route and
 # `phase=GhostCreated surface=ProtoIcon pid=<n> ... body=Laythe scene=TRACKSTATION`.
 # =====================================================================================
+# ABSORBED V33M-jool-laythe-continuation-player-loop 2026-12-22 (lane review): its steps are this lane's first steps and its
+# gates were the same list, token for token.
 tier = "operator"
 description = "The Tracking Station half of the Kerbin->Jool->Laythe loop (the `jool-laythe-recorded` tree V33M reads): after a jump past the replayed Laythe SOI entry, the TS ghost icon sits on Laythe with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
@@ -71,7 +73,8 @@ steps = [
 
 [dimensionsCovered]
 D11 = ["arrival-hold"]
-D14 = ["jool", "laythe", "scene-ts", "scene-ksc", "sandbox"]
+# `scene-flight` from V33M-jool-laythe-continuation-player-loop, absorbed 2026-12-22 with its gates.
+D14 = ["jool", "laythe", "scene-ts", "scene-ksc", "sandbox", "scene-flight"]
 
 [expectations]
 # V14T / V15T / V16T measured `icon-off-orbit` after a single jump; if the reading
@@ -105,11 +108,15 @@ forbidden = [
 ]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-02_1622`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-02_1622`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 2 }
 

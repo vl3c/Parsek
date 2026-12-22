@@ -39,7 +39,7 @@ NOMINAL_PARAMS = {
     "settleTimeoutSeconds": 120,
     "deployTimeoutSeconds": 60,
     "deployDebounceFrames": 2,
-    "postDeployDwellSeconds": 45,
+    "postDeployDwellSeconds": 15,
     "postDeployDebounceFrames": 3,
     "postDeployTimeoutSeconds": 180,
     "minSafePeriapsisMeters": 75000,
@@ -102,7 +102,7 @@ class Gs2ParamsTests(unittest.TestCase):
         self.assertEqual(120.0, p.settle_timeout)
         self.assertEqual(60.0, p.deploy_timeout)
         self.assertEqual(2, p.deploy_debounce)
-        self.assertEqual(45.0, p.post_deploy_dwell)
+        self.assertEqual(15.0, p.post_deploy_dwell)
         self.assertEqual(3, p.post_deploy_debounce)
         self.assertEqual(180.0, p.post_deploy_timeout)
         self.assertEqual(75000.0, p.min_safe_periapsis)

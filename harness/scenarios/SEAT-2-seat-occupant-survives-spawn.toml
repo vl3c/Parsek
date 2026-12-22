@@ -86,7 +86,7 @@ id = "SEAT-2-seat-occupant-survives-spawn"
 # 25.42; EVA-11 measured its recording start at ~UT 30, so the board lands near UT 32 and
 # the recording runs from there to the WarpToUT 50 target; a WarpToUT behind the clock is
 # refused `backward-warp`, so read the seam's UTs and tighten); that the rewind lands near
-# UT 18 and 1x to UT 65 crosses the end (~UT 50) with ~15 s to settle; that Bill is not
+# UT 18 and 1x to UT 59 crosses the end (~UT 50) with ~9 s to settle; that Bill is not
 # swapped for a stand-in (a stand-in would change the `crew=` and `kerbal=` tokens); and
 # that the leave's refusal shape before the fix is as stated.
 #
@@ -152,7 +152,7 @@ steps = [
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",            expect = "OK" },
   { cmd = "MissionMark", args = { label = "seat2-reloaded-${c1.rec0}-${c1.rec0spawned}-end" }, expect = "OK" },
   # ACT 4 (e): 1x FLIGHT time past the recording's end; the leaf spawn is THE SUBJECT.
-  { cmd = "WarpToUT",   args = { ut = "65", maxRate = "1" },                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "59", maxRate = "1" },                     expect = "OK", budget = 180 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",            expect = "OK" },
   { cmd = "MissionMark", args = { label = "seat2-spawned-${c2.rec0spawned}-${c2.rec0spawnedPid}-end" }, expect = "OK" },
   # The placement read runs HERE, before the switch: the switch's committed-tree restore
@@ -166,7 +166,7 @@ steps = [
   { cmd = "DiscardTree",                                                         expect = "OK" },
   { cmd = "MissionMark", args = { label = "seat2-leave" },                       expect = "OK" },
   { cmd = "EvaSeatLeave",                                                        expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "70", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "64", maxRate = "1" },                     expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                       expect = "OK" },
   { cmd = "DiscardTree",                                                         expect = "OK" },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c3",            expect = "OK" },
@@ -249,8 +249,8 @@ forbidden = [
 [runtime]
 # Estimated wall ~245 s, summed per act: boot LoadGame ~45 + hygiene ~3 + EvaExit / step
 # ~10 + board ~5 + StartRecording ~3 + 1x to UT 50 ~17 + stop / commit / marks ~6 + rewind to
-# the Space Center ~30 + SaveGame ~3 + reload ~45 + hygiene / ListHandles ~4 + 1x to UT 65
-# ~47 + switch ~5 + leave ~5 + 1x to UT 70 ~5 + SaveGame ~3 + quit ~10 = ~246 s (EVA-11, the
+# the Space Center ~30 + SaveGame ~3 + reload ~45 + hygiene / ListHandles ~4 + 1x to UT 59
+# ~47 + switch ~5 + leave ~5 + 1x to UT 64 ~5 + SaveGame ~3 + quit ~10 = ~246 s (EVA-11, the
 # same boot / rewind / reload road, measured 86 s). 1800 is EVA-11's cap, ~7x the estimate;
 # the per-step budgets only bound single steps.
 budgetSeconds = 2100

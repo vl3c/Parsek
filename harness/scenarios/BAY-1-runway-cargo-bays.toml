@@ -63,7 +63,9 @@ id = "BAY-1-runway-cargo-bays"
 # Bill / Bob are Available for the Mk3 cockpit's default crew. The Mallard is this
 # fixture's third physically committed craft and its only consumer is this lane.
 # -------------------------------------------------------------------------------------
-tier = "operator"  # calibration discipline; reading `2026-09-25_2218` PASS, armed `2026-09-25_2230` PASS (deployPercent=100 fixture); stock-limit re-read owed
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+# calibration discipline; reading `2026-09-25_2218` PASS, armed `2026-09-25_2230` PASS (deployPercent=100 fixture); stock-limit re-read owed
+tier = "nightly"
 description = "D7 bays: roll the stock Mallard out onto the Runway, stage it in place (Parsek's first-staging auto-record trigger), cycle its three Mk3 cargo bays open and shut, commit, Rewind-to-Launch, and let the Space Center replay the recording as a KSC ghost; the applier's CargoBayOpened / CargoBayClosed surface=deployable lines are the witness that the ghost's bay doors animated."
 instanceProfile = "stock-minimal"
 tags = ["BAY1", "part-events", "cargo-bay", "ghost-render", "applier", "rewind-to-launch", "ksc-ghost", "D7"]
