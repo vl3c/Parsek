@@ -593,7 +593,9 @@ allowedAnomalies = []
 # A RED RENDER PIN IS ITSELF THE READING** (the optimizer split a subject the family has
 # twice measured it keeping cohesive); do not widen the window or the pins to absorb it.
 # => { min = 1, max = 4 }, matching V21M's and B30's. A DERIVED RANGE, not a pin.
-count = { min = 1, max = 4 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 4}: the last archived PASS
+# `2026-11-24_0658` read 1; this window holds on its last 6 PASS runs.
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 # TEN TOKENS, and the ones a reader will notice missing are missing on purpose

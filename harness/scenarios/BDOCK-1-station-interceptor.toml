@@ -297,7 +297,9 @@ allowedAnomalies = []
 # members plus 2 optimizer splits = 21; debris 12 and the 5.0 Hz token 15 are unchanged.
 # The min stays 19 (the dialog shape's measured count); the max is the new measurement
 # plus one, the same slack the old 20 carried over 19.
-count = { min = 19, max = 22 }
+# RE-PINNED 2026-12-22 (lane review) from {19, 22}: the last archived PASS
+# `2026-12-13_0828` read 22; this window holds on its last 6 PASS runs.
+count = { min = 21, max = 22 }
 
 # LOOPED STATION DOCK STEP 4 (PRE-REGISTERED 2026-12-11, NOT FLOWN; REPORT-ONLY, no
 # `gating`): the Interceptor's active recorder anchors its final approach to the live

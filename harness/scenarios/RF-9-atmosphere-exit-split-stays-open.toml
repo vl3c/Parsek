@@ -542,7 +542,7 @@ acceptableExtraGroups = [ { part = "R8winglet", types = ["Decoupled", "Destroyed
 [[expectations.logContracts.forwardedSeeds]]
 expected = ["ShroudJettisoned:liquidEngineMainsail.v2"]
 
-# REPORT-ONLY (no `gating` key). DERIVED windows.
+# Report-only until 2026-12-22. DERIVED windows.
 #
 #   rewindPoints = { min = 1, max = 1 }  the save-side statement of group 5: the
 #       reaper declined and the point is still on disk. The log's `reaped=0` proves
@@ -584,7 +584,8 @@ expected = ["ShroudJettisoned:liquidEngineMainsail.v2"]
 # crewless probe, so the superseded subtree holds no death and the tombstones window flips to
 # `{max = 0}`. Re-arm through the full S4.1 cycle after the first re-flight.
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0502`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 1, max = 1 }
 supersedeRows = { min = 1 }
 tombstones    = { max = 0 }

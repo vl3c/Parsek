@@ -111,12 +111,15 @@ allowedAnomalies = []
 [expectations.recordings]
 # Top-level heads on disk at the end: the hop's (named by a Backup referrer) or none (all
 # quarantined). Tighten after the first flight.
-count = { min = 0, max = 3 }
+# RE-PINNED 2026-12-22 (lane review) from {0, 3}: the last archived PASS
+# `2026-12-13_0510` read 1; this window holds on its last 6 PASS runs.
+count = { min = 1, max = 2 }
 
-# REPORT-ONLY until a reading run. Predicted: the produced save is the quicksave's
+# Report-only until 2026-12-22. Predicted: the produced save is the quicksave's
 # timeline, so no tree and no committed tree.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0510`; every bound inverted reds.
+gating         = true
 trees          = { min = 0, max = 0 }
 committedTrees = { min = 0, max = 0 }
 

@@ -205,7 +205,9 @@ allowedAnomalies = []
 count = { min = 12, max = 12 }
 
 [expectations.recordings.structure]
-# Report-only (no `gating`): the fixture's tree, L's, A's and V's leg's.
+# Report-only until 2026-12-22: the fixture's tree, L's, A's and V's leg's.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0530`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 4, max = 4 }
 
 [expectations.logContracts]

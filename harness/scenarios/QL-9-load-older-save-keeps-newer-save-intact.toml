@@ -102,12 +102,15 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The Flea's recording; the ceiling absorbs an optimizer split at the exit commit.
-count = { min = 1, max = 3 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 3}: the last archived PASS
+# `2026-12-13_0512` read 1; this window holds on its last 6 PASS runs.
+count = { min = 1, max = 2 }
 
-# REPORT-ONLY until a reading run. Predicted: the produced save is B's timeline (the last
+# Report-only until 2026-12-22. Predicted: the produced save is B's timeline (the last
 # load), so one committed tree.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0512`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 3 }

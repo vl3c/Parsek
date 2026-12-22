@@ -186,7 +186,9 @@ D14 = ["vall", "tylo", "jool", "warp-rails", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1, max = 4 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 4}: the last archived PASS
+# `2026-11-24_0035` read 3; this window holds on its last 2 PASS runs.
+count = { min = 3, max = 4 }
 
 [expectations.logContracts]
 required  = [
@@ -206,11 +208,15 @@ forbidden = [
 ]
 
 [expectations.rewind]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0035`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0035`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [runtime]

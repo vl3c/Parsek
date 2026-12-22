@@ -146,7 +146,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # DERIVED, wide until the reading run: the pod, the booster, the re-fly's own recording, plus
 # any optimizer split (RF-1's sandbox twin measured a surface-graze split summary).
-count = { min = 3, max = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {3, 8}: the last archived PASS
+# `2026-11-24_0406` read 4 (older PASS runs read another count on older builds).
+count = { min = 4, max = 8 }
 
 [expectations.logContracts]
 required = [
@@ -208,11 +210,12 @@ forbidden = [
   "reason=predictedTouchdown [\\s\\S]*Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
 ]
 
-# REPORT-ONLY until the reading run: supersede rows written, nothing tombstoned; the point
+# Report-only until 2026-12-22: supersede rows written, nothing tombstoned; the point
 # reaps once both slots are closed (the pod's focus slot and the sealed booster slot), so the
 # point count is left open.
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0406`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 0, max = 1 }
 supersedeRows = { min = 1 }
 tombstones    = { max = 0 }

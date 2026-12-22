@@ -109,8 +109,10 @@ allowedAnomalies = []
 count = { min = 15, max = 15 }
 
 [expectations.recordings.structure]
-# Report-only (no `gating`): the produced save is taken ~15 s before the relaunch
+# Report-only until 2026-12-22: the produced save is taken ~15 s before the relaunch
 # recording starts, so the relaunch is absent and both Duna ships present.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0642`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 2, max = 2 }
 vesselNames = { "Kerbal X" = 2, "Merger Kerman" = 1, "Kerbal X Probe" = 2 }
 

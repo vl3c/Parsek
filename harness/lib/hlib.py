@@ -359,7 +359,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # Consumers:
                                         # RB-1-rewind-readback-divergence,
-                                        # RB-2-rewind-readback-within-range.
+                                        # RB-3-refly-hold-redrawn-after-reload.
                                         "rewind-readback",
                                         # vessel-budget: EIGHT committed
                                         # single-recording trees, an uncrewed

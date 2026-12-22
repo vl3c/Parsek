@@ -136,7 +136,9 @@ allowedAnomalies = []
 # DERIVED, not measured: the fixture ships 2 sidecars and the load-time split of the
 # main recording reads 2-3 on V2/V3R; the commit-time optimizer may split the
 # resumed recording once or twice more. Re-pin from the first reading.
-count = { min = 2, max = 6 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 6}: the last archived PASS
+# `2026-12-01_1917` read 3 (older PASS runs read another count on older builds).
+count = { min = 3, max = 6 }
 
 [expectations.logContracts]
 # The tree identity is the whole point, so three lines carry it:
@@ -164,14 +166,18 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# REPORT-ONLY: B17's harvest and B23 both read 0 / 0 / 0.
+# Report-only until 2026-12-22: B17's harvest and B23 both read 0 / 0 / 0.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_1917`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. One committed tree in the produced save is the save-side proof that
+# Report-only until 2026-12-22. One committed tree in the produced save is the save-side proof that
 # the hop joined B17's tree; a standalone hop tree would read 2.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_1917`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [runtime]

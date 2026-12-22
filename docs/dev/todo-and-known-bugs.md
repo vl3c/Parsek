@@ -21,6 +21,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LANE-REVIEW-CONFIRM-FLIGHTS: confirm the merges and tightened gates of the 2026-12-22 lane review by flight [FILED 2026-12-22; the spec changes are on branch `ts-lane-review`]
+
+- Done, offline only: 12 lanes merged into hosts, 135 count windows re-pinned, 230 report-only save blocks armed on 169 lanes, seven expectations corrected. Full tables and the list of what was not checked: `docs/dev/research/lane-review-2026-12-22.md`.
+- Wrong expectations found: EVA-15, KSS-2, SPW-7, SPW-9 and SPW-10 expected the pad debris of the host save after a Rewind to Launch. Stock deletes it at the Space Center load, so the reload focuses the orbiting Kerbal X Probe, not a landed debris. SPW-7 therefore does not cover a LANDED recorder during an orbital end spawn, and no other lane does.
+- B48's count floor was 7 while its fixture now gives 6: the next flight would have failed on a sound build.
+- Left to do: fly the hosts and the corrected lanes (section 4 of the review); settle the lanes whose spec changed after their last green run (section 2.5: CS-5, CS-6, KSS-1, GPOS-2, GS-12, ST-1, MRW-6, FW-22 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
+- Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
+- For the owner (section 3): three operator lanes over 1,800 s belong in longhaul, B16 asks for nightly, and 21 cheap green operator lanes would bring 30 uncovered registry values into nightly.
+
 ## B17L-PARK-ON-RAILS: the Duna landing lane waits its parking orbit out at 4x physics warp instead of on rails [FILED 2026-12-21 from the owner watching run `2026-12-21_2208` ("i think it wanted to go in on-rails warp"); low; harness; OPEN]
 
 - The B5 mission machine's PARK phase holds its dwell under physics warp by policy (`park_physics_warp`): the dwell reads the angular velocity, and the physics frames are the recorded parked coverage. `B17L-duna-direct-landing` declares `parkDwellSeconds = 5700`, so the dwell is about 24 minutes of wall time.

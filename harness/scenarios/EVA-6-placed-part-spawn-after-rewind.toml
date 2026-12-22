@@ -84,6 +84,10 @@ id = "EVA-6-placed-part-spawn-after-rewind"
 # (it predates the scope log, so the scope strip form is proven by a seeded line instead,
 # red on exactly that token).
 
+# ABSORBED EVA-7-crew-inventory-spawn-after-rewind 2026-12-22 (lane review): the two flew the same steps on the same
+# fixture and differed only in their MissionMark labels. EVA-7 read the kerbal, EVA-6 the placed
+# part; its crew-inventory capture and restore tokens and its exactly-once forbids are below, and
+# hold on `2026-12-20_0024` and the two green runs before it.
 tier = "nightly"
 description = "A ground part an EVA kerbal places and leaves comes back as a real vessel after a rewind: on kerbin-splashdown-recorded Jeb steps out of his landed capsule 1,690 km from the pad, a recording started on the kerbal places a Breaking Ground seismometer and leaves it (its own GroundPartPlaced tree member, ending Landed), commit, Rewind-to-Launch to before the placement, and 1x Space Center time spawns the member through the ordinary KSC spawn-at-end, never retired; Jeb, left out on EVA, spawns beside it."
 instanceProfile = "stock-minimal"
@@ -192,6 +196,16 @@ required = [
   # The fixture's capsule is committed history and survives the rewind (PR #1891).
   "\\[Parsek\\]\\[INFO\\]\\[Rewind\\] Rewind strip scope: adjustedUT=[0-9.]+ stripPids=[0-9]+ keptHistoryPids=1 keptHolders=[0-9]+",
   "Rewind strip scope: keep spawned pid=([0-9]+) of 'Kerbal X' \\(id=[0-9a-f]{32}\\) as committed history[\\s\\S]*Keeping vessel '#autoLOC_501232' \\(pid=\\1, guid=[0-9a-f]{32}, situation=LANDED\\)[^\\r\\n]*pre-existing in launch/rewind quicksave",
+  # ABSORBED from EVA-7-crew-inventory-spawn-after-rewind (lane review 2026-12-22):
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
+  # Jeb's own KSC spawn after the rewind, tied to the kerbal recording by its id and to the
+  # committed store's read-back by the spawned pid (EVA-6's token, labels renamed).
+  "startrecording recordingId=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=eva6-rewound-count-11-[^\\r\\n]*-\\1-false-0(?:-|\\s)[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=\\1\\)[\\s\\S]*\\[KSCSpawn\\] Vessel spawned for #\\2 \\\"Jebediah Kerman\\\" pid=([0-9]+) sit=LANDED [\\s\\S]*MISSIONMARK label=eva6-kscspawn-count-11-[^\\r\\n]*-\\1-true-\\3(?:-|\\s)",
+  # CAPTURE: the EVA kerbal's inventory read from his own loaded module.
+  "\\[CrewInventory\\] CaptureFromLiveVessel: captured 1 crew inventory\\(ies\\) \\(1 from live module\\) for pid=[0-9]+ vessel='Jebediah Kerman'",
+  # RESTORE, inside Jeb's KSC spawn: the recorded ONE-part inventory (post-placement), not
+  # the TWO-part roster the rewind restored.
+  "\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[CrewInventory\\] ApplyToRosterKerbal: '[^'\\r\\n]+' roster inventory replaced \\(storedParts=1, droppedLiveInstance=(?:True|False)\\)[\\s\\S]*?\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=1 restored=1 noEntry=0 applyFailed=0 unseated=0 \\((?:SpawnAtPosition|RespawnVessel)\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -215,6 +229,14 @@ forbidden = [
   "Overlap not exempt: other-tree vessel",
   # A stale restore attempt that outlived its clone would be replaced only at the next arm.
   "ArmCommittedTreeRestoreAttempt: replacing stale context",
+  # ABSORBED from EVA-7-crew-inventory-spawn-after-rewind (lane review 2026-12-22):
+  "\\[Parsek\\]\\[WARN\\]\\[CrewInventory\\]",
+  # EXACTLY ONCE: a second restore line anywhere.
+  "\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=[\\s\\S]*\\[CrewInventory\\] RestoreForSpawn: '[^'\\r\\n]*' seated=",
+  # The pre-capture fallback on the kerbal's spawn (the capture did not reach the snapshot).
+  "\\[CrewInventory\\] RestoreForSpawn: no recorded crew inventory on 'Jebediah Kerman'",
+  # A spawn-failure rollback of the restore.
+  "\\[CrewInventory\\] RollbackRestore:",
 ]
 
 [runtime]

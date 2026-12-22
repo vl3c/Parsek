@@ -213,7 +213,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # Two pad flag flights; the check launch is unrecorded and the rewind removes no recording.
 # EVA-1 measured 4 per flight; a window until the first flight measures 8.
-count = { min = 6, max = 10 }
+# RE-PINNED 2026-12-22 (lane review) from {6, 10}: the last archived PASS
+# `2026-12-16_2220` read 8; this window holds on its last 6 PASS runs.
+count = { min = 8, max = 8 }
 
 [expectations.logContracts]
 # The Credited line is Verbose (the verboseLogging pin above). Its UT window follows from the
