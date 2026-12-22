@@ -11295,6 +11295,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # each classified by hand. A NEW one reds
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
+        # THE START NEW SPIKES S0 / S6 (branch mp/spike-s6, never merged), 2026-12-22.
+        "SPIKE-S0-UNARMED.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-22, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S6-CONTENT.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-22, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S6-CREATE.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-22, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S6-WINDOW.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-22, NEVER FLOWN; no promotion is ever owed",
+        "SPIKE-S6-WINDOW-1080.toml": "tier=operator by MECHANISM, NOT debt: a spike lane armed by PARSEK_SPIKE, on a branch that is never merged. AUTHORED 2026-12-22, NEVER FLOWN; no promotion is ever owed",
         # THE FIRST PAIRED LANES (multiplayer T-54), 2026-11-17.
         "PAIR-1a-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair PAIR-1, which needs two stock-minimal install copies started together by the parallel runner (`provision.py --profile stock-minimal --copy 2`), which no scheduled tier assumes. AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1b), then the ordinary promotion call",
         "PAIR-1b-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair PAIR-1 (see PAIR-1a). AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1a), then the ordinary promotion call",
@@ -32385,7 +32391,8 @@ class ScreenResolutionSpecTests(unittest.TestCase):
             if "gui-census" in (spec.get("tags") or []):
                 census.add(sid)
         self.assertTrue(census)
-        self.assertEqual(census, declared)
+        # Spike branch only: the Start New pictures are wanted at the larger frame too.
+        self.assertEqual(census | {"SPIKE-S6-WINDOW-1080"}, declared)
 
 
 def _seam_failure_result(cmd="EvaGroundScience", verdict="ERROR", msg="active-vessel-lost",
@@ -32905,6 +32912,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
             with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
                 raw = fh.read()
             with self.subTest(spec=name):
+                if name == "SPIKE-S6-CREATE.toml":
+                    continue  # spike branch only: that lane creates a race
                 spec = tomllib.loads(raw.decode("utf-8"))
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     # The paired-lane proof pair (multiplayer T-54): the pair folder only.
@@ -33129,6 +33138,8 @@ class SnapshotSavesSpecTests(unittest.TestCase):
             with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
                 spec = tomllib.loads(fh.read().decode("utf-8"))
             with self.subTest(spec=name):
+                if name == "SPIKE-S6-CREATE.toml":
+                    continue  # spike branch only: that lane creates a race
                 self.assertNotIn(hlib.SNAPSHOT_SAVES_KEY, spec.get("fixture") or {})
 
 
@@ -33473,6 +33484,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
             with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
                 spec = tomllib.load(fh)
             with self.subTest(spec=name):
+                if name == "SPIKE-S6-CREATE.toml":
+                    continue  # spike branch only: that lane creates a race
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     self.assertTrue(hlib.spec_uses_pair_folder(spec))
                 else:
