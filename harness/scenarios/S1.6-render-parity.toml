@@ -76,8 +76,9 @@ tier = "daily"
 # --------------------------------------------------------
 #   BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 category=GhostMap scene=FLIGHT
 #
-# DERIVED on 2026-12-22 (the merge of main into `multiplayer`, then multiplayer R3W-33), not
-# yet flown at 29. Three separate additions over the 25 / 14 / 11 pin whose provenance is below:
+# DERIVED on 2026-12-22 (the merge of main into `multiplayer`, then multiplayer R3W-33), and
+# read by run `2026-12-22_0445_S1.6-render-parity` (PASS attempt 1). Three
+# separate additions over the 25 / 14 / 11 pin whose provenance is below:
 #  - 2026-12-22, R3W-33: ForeignPoseIsDrawnInGameTest, one synchronous FLIGHT pass.
 #  - 2026-12-04, main: ProbeLensSamplesLiveGhostTest, one FLIGHT pass (26 / 15 / 11).
 #  - 2026-11-16, P3-01: the two GhostMapPrimitiveRuntimeTest cells. The TRACKSTATION one is

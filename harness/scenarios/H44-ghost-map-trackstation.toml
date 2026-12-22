@@ -143,7 +143,7 @@ count = { min = 274, max = 274 }
 # GhostMapPrimitiveRuntimeTest cells, one TRACKSTATION (passed 9 -> 10) and one FLIGHT
 # (skipped 17 -> 18), total 28. RE-PIN 2026-12-22 (multiplayer R3W-33): the FLIGHT cell
 # ForeignPoseIsDrawn scene-skips here, total 28 -> 29, skipped 18 -> 19. DERIVED from the
-# attributes, not yet flown at 29.
+# attributes, then read by run `2026-12-22_0447_H44-ghost-map-trackstation` (PASS attempt 1).
 required  = ["BATCH_COMPLETE v1 total=29 passed=10 failed=0 skipped=19 category=GhostMap scene=TRACKSTATION"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
