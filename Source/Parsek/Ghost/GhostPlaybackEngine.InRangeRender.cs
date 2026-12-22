@@ -417,7 +417,7 @@ namespace Parsek
                     i, traj, state, visiblePlaybackUT, "GhostPlaybackEngine.RenderInRangeGhost"))
             {
                 bool authoredGapHasShadow =
-                    AuthoredFrameGapHasShadowCoverage(traj, visiblePlaybackUT);
+                    AuthoredFrameGapHasShadowCoverage(traj, visiblePlaybackUT, catalog);
                 bool orbitTailPlayback =
                     !authoredGapHasShadow
                     && !IsStationApproachDrawAt(i, traj, visiblePlaybackUT)

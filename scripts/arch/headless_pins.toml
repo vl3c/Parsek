@@ -9,7 +9,7 @@
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
 # 314 leaks in 5 modules.
-# Pinned from Parsek.dll 2026-12-21
+# Pinned from Parsek.dll 2026-12-22
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
@@ -29,6 +29,7 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
+    { name = "RaceWorld", headless = false, methods = 49, reachMethods = 0, directMethods = 0, instructions = 949, reachInstructions = 0, directInstructions = 0 },
     { name = "Core", headless = true, methods = 297, reachMethods = 16, directMethods = 6, instructions = 15137, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 293, reachMethods = 27, directMethods = 17, instructions = 10756, reachInstructions = 1528, directInstructions = 981 },
     { name = "Missions", headless = true, methods = 1337, reachMethods = 127, directMethods = 58, instructions = 122088, reachInstructions = 23161, directInstructions = 4870, leaks = 173 },
