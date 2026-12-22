@@ -452,6 +452,10 @@ namespace Parsek.Logistics
         /// <summary>Runtime-only cache key of <see cref="StayCutPlan"/>.</summary>
         internal string StayCutPlanSignature;
 
+        /// <summary>Runtime-only: the body that did not resolve when the plan was last read under
+        /// <see cref="StayCutPlanSignature"/>; null when none was missing.</summary>
+        internal string StayCutPlanMissingBody;
+
         /// <summary>Runtime-only: <see cref="StayCutPlan"/>'s cuts as the loop builder takes them,
         /// derived with it; null when there is none. The backing mission is built every rendered
         /// frame, so they are kept.</summary>

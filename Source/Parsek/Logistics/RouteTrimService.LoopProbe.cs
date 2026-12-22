@@ -36,6 +36,7 @@ namespace Parsek.Logistics
             string stopRenderSignature = scratch.IntermediateStopRenderSignature;
             RouteStayCutPlan stayCutPlan = scratch.StayCutPlan;
             string stayCutPlanSignature = scratch.StayCutPlanSignature;
+            string stayCutPlanMissingBody = scratch.StayCutPlanMissingBody;
             IReadOnlyList<GhostPlaybackLogic.LoopCut> stayLoopCuts = scratch.StayLoopCuts;
             using (ParsekLog.SuppressScope())
             {
@@ -50,6 +51,7 @@ namespace Parsek.Logistics
             scratch.IntermediateStopRenderSignature = stopRenderSignature;
             scratch.StayCutPlan = stayCutPlan;
             scratch.StayCutPlanSignature = stayCutPlanSignature;
+            scratch.StayCutPlanMissingBody = stayCutPlanMissingBody;
             scratch.StayLoopCuts = stayLoopCuts;
             double missedDockUT = built ? FirstDockOutsideSpan(scratch, unit) : double.NaN;
             if (built && double.IsNaN(missedDockUT))

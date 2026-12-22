@@ -66,11 +66,17 @@ namespace Parsek.Tests.Logistics
         internal sealed class Bodies : IBodyInfo
         {
             public double KerbinRadius = 600000.0;
+            public bool RadiusThrows;
             public double RotationPeriod(string body) => body == "Kerbin" ? 21549.425 : double.NaN;
             public double OrbitPeriod(string body) => double.NaN;
             public string ReferenceBodyName(string body) => null;
             public double SoiRadius(string body) => 8.4e7;
-            public double Radius(string body) => KerbinRadius;
+            public double Radius(string body)
+            {
+                if (RadiusThrows)
+                    throw new InvalidOperationException("no body list");
+                return KerbinRadius;
+            }
             public double OrbitalVelocity(string body) => 9285.0;
             public double GravParameter(string body) => 3.5316e12;
             public bool TryGetVesselOrbit(uint pid, string guid, out double period, out string body)
@@ -399,6 +405,91 @@ namespace Parsek.Tests.Logistics
             Assert.True(route.HasCutRun);
         }
 
+        // catches: the whole stay read repeated every rendered frame for a body that never
+        // resolves (a planet pack removed), or never repeated once it does.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void BodyThatNeverResolves_IsReadOnce_UntilItIsThere(bool lookupThrows)
+        {
+            var bodies = new Bodies { KerbinRadius = double.NaN, RadiusThrows = lookupThrows };
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = bodies;
+            Route route = StoreRelay(RouteStatus.Active);
+            for (int i = 0; i < 200; i++)
+                RouteBackingMission.BuildMission(route, 9000.0 + i);
+            Assert.Null(route.StayCutPlan);
+            Assert.Single(logLines, l => l.Contains("Docked stay cuts: id=relay-c") && l.Contains("a body does not resolve"));
+
+            // Another stop list is another question: read again, once.
+            route.SpanStartFloorUT = 1.0;
+            for (int i = 0; i < 5; i++)
+                RouteBackingMission.BuildMission(route, 9300.0 + i);
+            Assert.Equal(2, logLines.Count(l => l.Contains("a body does not resolve")));
+
+            bodies.KerbinRadius = 600000.0;
+            bodies.RadiusThrows = false;
+            RouteBackingMission.BuildMission(route, 9400.0);
+            Assert.Single(route.StayCutPlan.Cuts);
+        }
+
+        // catches: one unreadable source tree stopping the ghosts of every route after it, every
+        // rendered frame. The route itself keeps its recorded run.
+        [Fact]
+        public void ReaderThatThrows_CutsNothing_AndStopsNoOtherRoute()
+        {
+            Route route = StoreRelay(RouteStatus.Active);
+            Tick(Anchor + 10.0, Anchor + 520.0);
+            Assert.True(route.HasCutRun);
+            route.StayCutPlanSignature = null;
+            logLines.Clear();
+            // Everything else BuildMission reads from the tree is cached by now, so this is the
+            // stay read alone.
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (line.Contains("BuildMissionStructure"))
+                    throw new InvalidOperationException("unreadable tree");
+                logLines.Add(line);
+            };
+
+            for (int i = 0; i < 50; i++)
+            {
+                IReadOnlyList<Mission> missions = RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(
+                    new List<Route> { route }, Anchor + 521.0 + i);
+                Mission mission = Assert.Single(missions);
+                Assert.Null(mission.DockedStayCuts);
+                Assert.Equal(Recorded, mission.LoopIntervalSeconds, 3);
+            }
+            Assert.Empty(route.StayCutPlan.Cuts);
+            Assert.Single(logLines, l => l.Contains("[WARN]") && l.Contains("Docked stay cuts: id=relay-c")
+                && l.Contains("not read"));
+        }
+
+        // catches: an exception for one route ending the selection for the routes after it.
+        [Fact]
+        public void RouteWhoseMissionThrows_IsSkipped_AndTheOthersAreSelected()
+        {
+            Route good = StoreRelay(RouteStatus.Active);
+            Route bad = Route.DeserializeFrom(Serialized(good));
+            bad.Id = "bad";
+            double clock = 1000.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            string badMission = RouteBackingMission.BuildMission(bad, 9000.0).Id;
+            clock += 6.0;
+            ParsekLog.TestSinkForTesting = line =>
+            {
+                if (line.Contains("BuildMission: id=" + badMission))
+                    throw new InvalidOperationException("broken");
+                logLines.Add(line);
+            };
+            for (int i = 0; i < 5; i++, clock += 6.0)
+            {
+                Mission mission = Assert.Single(RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(
+                    new List<Route> { bad, good }, 9000.0 + i));
+                Assert.NotEqual(badMission, mission.Id);
+            }
+            Assert.Single(logLines, l => l.Contains("[WARN]") && l.Contains("[RouteGhost]") && l.Contains("route bad"));
+        }
+
         // ------------------------------------------------------------------
         // A docked pair that drives
         // ------------------------------------------------------------------
@@ -416,6 +507,53 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteStayCuts.KeptMoved, kept.Reason);
             Assert.InRange(kept.Stay.MovedMeters, 4.4, 5.6);
             Assert.Single(logLines, l => l.Contains("Docked stay cuts: id=relay-c") && l.Contains("moved-while-docked moved="));
+        }
+
+        // catches: cutting a stay in which the docked pair turned on the spot, so the ghost's
+        // heading snaps. A pair that turned less than the limit is cut like a parked one.
+        [Theory]
+        [InlineData(40f, true)]
+        [InlineData(1f, false)]
+        public void DockedPairThatTurnsOnTheSpot_KeepsItsStay(float degrees, bool kept)
+        {
+            Route route = StoreRelay(RouteStatus.Active, change: tree => TurnWhileDocked(tree, degrees));
+            Tick(Anchor + 10.0, Anchor + 700.0);
+            Assert.Equal(!kept, route.HasCutRun);
+            if (!kept)
+                return;
+            RouteKeptStay stay = Assert.Single(route.StayCutPlan.Kept);
+            Assert.Equal(RouteStayCuts.KeptMoved, stay.Reason);
+            Assert.InRange(stay.Stay.MovedMeters, 0.0, 1.0);
+            Assert.InRange(stay.Stay.TurnedDegrees, degrees - 3.0, degrees + 3.0);
+            Assert.Single(logLines, l => l.Contains("Docked stay cuts: id=relay-c") && l.Contains("moved-while-docked moved=")
+                && l.Contains(" turned="));
+        }
+
+        // catches: the limit sitting inside what a parked docked pair settles by.
+        [Fact]
+        public void ParkedPair_SettlesFarBelowTheTurnLimit()
+        {
+            Route route = StoreRelay(RouteStatus.Paused);
+            RouteBackingMission.BuildMission(route, 9000.0);
+            RouteDockedStay stay = Assert.Single(route.StayCutPlan.CutStays);
+            Assert.InRange(stay.TurnedDegrees, 0.5, 2.5);
+        }
+
+        private static void TurnWhileDocked(RecordingTree tree, float degrees)
+        {
+            Recording docked = tree.Recordings[RoverRelayCOracleTests.PickupRecordingId];
+            float half = degrees * (float)Math.PI / 360f;
+            var turn = new UnityEngine.Quaternion(0f, (float)Math.Sin(half), 0f, (float)Math.Cos(half));
+            foreach (TrackSection s in docked.TrackSections)
+            {
+                for (int i = 0; i < s.frames.Count; i++)
+                {
+                    TrajectoryPoint p = s.frames[i];
+                    if (p.ut > 175.0)
+                        p.rotation = p.rotation * turn;
+                    s.frames[i] = p;
+                }
+            }
         }
 
         private static void DriveWhileDocked(RecordingTree tree)
@@ -552,6 +690,73 @@ namespace Parsek.Tests.Logistics
                 if (bad != "NaN")
                     Assert.Equal(back.TransitDuration, back.DispatchInterval);
             }
+        }
+
+        private static ConfigNode Serialized(Route route)
+        {
+            var node = new ConfigNode("ROUTE");
+            route.SerializeInto(node);
+            return node;
+        }
+
+        // The route as an older 1.0.x build saves it back: that build keeps no runLength, and
+        // drops the cursor clock it does not know.
+        private static ConfigNode ResavedByAnOlderBuild(Route route)
+        {
+            ConfigNode node = Serialized(route);
+            Assert.True(node.HasValue("runLength"));
+            node.RemoveValue("runLength");
+            node.RemoveValue("backingCadenceSeconds");
+            node.RemoveValue("backingPhaseAnchorUT");
+            return node;
+        }
+
+        // catches: an older build reading an interval shorter than the run it plays (it ignores
+        // runLength), so its ghosts overlap.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void SavedInterval_IsTheRecordedRunsForAnOlderBuild(int cadence)
+        {
+            Route route = StoreRelay(RouteStatus.Paused, cadence);
+            Tick(9000.0, 9000.0);
+            Assert.Equal(cadence * Cut, route.DispatchInterval, 3);
+            ConfigNode node = Serialized(route);
+            Assert.Equal(cadence * Recorded, double.Parse(node.GetValue("dispatchInterval"), CultureInfo.InvariantCulture), 3);
+            Assert.Equal(route.DispatchInterval, Route.DeserializeFrom(node).DispatchInterval);
+        }
+
+        // catches: overlapping ghosts, a delivery at the load or a stall in a route that comes back
+        // from an older build, with the interval this build saves or with the cut run's own.
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(1, true)]
+        [InlineData(2, false)]
+        public void BackFromAnOlderBuild_RunsTheRecordedRunAtOnce_ThenSwitches(int cadence, bool shortInterval)
+        {
+            Route route = StoreRelay(RouteStatus.Paused, cadence);
+            Assert.True(RouteOrchestrator.TryActivate(route, Anchor));
+            double saveUT = Anchor + 20 * Cut + 30.0;
+            Tick(Anchor + 1.0, saveUT);
+            Assert.True(route.HasCutRun);
+            ConfigNode node = ResavedByAnOlderBuild(route);
+            if (shortInterval)
+                node.SetValue("dispatchInterval", Cut.ToString("R", CultureInfo.InvariantCulture));
+            RouteStore.ResetForTesting();
+            RouteEventLog.ResetForTesting();
+            Route back = Route.DeserializeFrom(node);
+            RouteStore.AddRoute(back);
+            Assert.False(back.HasCutRun);
+            Assert.Equal(cadence * Recorded, back.DispatchInterval, 3);
+            Assert.False(RouteOrchestrator.ResolveLoopUnit(back, saveUT).Value.OverlapCadenceSeconds < Recorded - 1e-6);
+
+            // Nothing at the load, whatever the older build's run is doing.
+            RouteOrchestrator.Tick(saveUT + 0.02, Env);
+            Assert.Equal("", Flown());
+            Tick(saveUT + 1.0, saveUT + 2 * cadence * Recorded + 2 * Cut);
+            Assert.True(back.HasCutRun);
+            Assert.Equal(cadence * Cut, back.DispatchInterval, 3);
+            Assert.NotEqual("", Flown());
         }
 
         // catches: going back in time to a save from before the switch leaving the loop on the

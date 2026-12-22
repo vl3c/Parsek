@@ -26,7 +26,8 @@ namespace Parsek.Tests.Logistics
                 Landed = true,
                 Row = RouteDockedStays.RowLandedGround,
                 KeptSeconds = 0.0,
-                MovedMeters = 0.0
+                MovedMeters = 0.0,
+                TurnedDegrees = 0.0
             };
         }
 
@@ -35,17 +36,20 @@ namespace Parsek.Tests.Logistics
             return RouteStayCuts.Plan(stays, 0.0, 1000.0);
         }
 
-        // catches: a pair that drove while docked losing that drive from the loop, or a pair
-        // whose places could not be read being taken for a parked one.
+        // catches: a pair that drove or turned while docked losing that from the loop, or a pair
+        // whose places or rotations could not be read being taken for a parked one.
         [Theory]
-        [InlineData(0.5, null)]
-        [InlineData(2.0, null)]
-        [InlineData(2.01, "moved-while-docked")]
-        [InlineData(double.NaN, "movement-unread")]
-        public void GroundStayThatMoved_IsKept(double moved, string reason)
+        [InlineData(0.5, 1.0, null)]
+        [InlineData(2.0, 5.0, null)]
+        [InlineData(2.01, 0.0, "moved-while-docked")]
+        [InlineData(0.0, 5.01, "moved-while-docked")]
+        [InlineData(double.NaN, 0.0, "movement-unread")]
+        [InlineData(0.0, double.NaN, "movement-unread")]
+        public void GroundStayThatMoved_IsKept(double moved, double turned, string reason)
         {
             RouteDockedStay stay = Ground("a", 100.0, 160.0);
             stay.MovedMeters = moved;
+            stay.TurnedDegrees = turned;
 
             RouteStayCutPlan plan = Plan(stay);
 

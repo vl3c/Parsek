@@ -561,6 +561,16 @@ cut, so its ghost would jump there; such a stay is kept as recorded (section 9.3
 recorded run; every reader (interval, countdown, dispatch window, Logistics rows, seam replies) reads
 `Route.RunSeconds`. It is saved as the sparse key `runLength` (additive: absent = the recorded run, so no
 format step). A stored value that is not a positive number under the recorded run is dropped with a Warn.
+`dispatchInterval` is always written for the recorded run (N x `transitDuration`), and the interval of a
+cut run is derived on load (N x `runLength`): an older 1.0.x build ignores `runLength` and plays the
+recorded run, so the cut run's interval there would start ghosts before the last one finished. What an
+older build still does: it reads cursors counted on the shorter clock, so it delivers nothing until its
+own clock has caught up with them (a Pause and Activate there restarts it). A save that comes back from
+it has no `runLength` and usually no cursor clock: the route runs the recorded run, `ReconcileCursorClock`
+brings its cursors into the current cycle, and it switches again at its next run. A loop route stored with
+an interval under its recorded run and no `runLength` (written by a build of this branch, then by an older
+one) gets the recorded run's interval on load; nothing is delivered for it, because the loop clock never
+repeated faster than the run.
 
 **One switch for the clock, the ghosts and the numbers.** `RouteBackingMission.BuildMission` plans the
 stays from the stored route (`ResolveStayCutPlan`, cached on the route by the middle-stop render's
@@ -582,7 +592,17 @@ same runs and switches again by the same rules. A route the player edited after 
 **A docked pair that drives.** Fail closed: the farthest the recorded pair got from where it docked is
 measured per landed stay (`RouteDockedStay.MovedMeters`), and past `RouteStayCuts.MaxDockedMovementMeters`
 (2 m; parked pairs in the fixtures settle up to half a metre) the stay is kept, `moved-while-docked` on
-the `Docked stay cuts:` line. A stay whose places were not recorded over the ground is `movement-unread`.
+the `Docked stay cuts:` line. A pair that turned on the spot is kept the same way: its heading would snap
+over the cut. The farthest it turned from its rotation at the dock is `RouteDockedStay.TurnedDegrees`, the
+limit `RouteStayCuts.MaxDockedTurnDegrees` (5 degrees; the relay fixture's parked pair settles by 1.5).
+A stay whose places or rotations were not recorded over the ground is `movement-unread`.
+
+**When the stays cannot be read.** The plan is asked for every rendered frame. A body that does not resolve
+(not loaded yet, or its planet pack removed) leaves the plan unknown and is remembered with the plan's key:
+each frame then only looks that body up, and the read repeats once it resolves or the key changes. A read
+that throws gives a plan without cuts under the same key (the recorded run is kept) and one Warn, and an
+exception for one route no longer ends the ghost selection for the routes after it
+(`RouteGhostDriverSelector`).
 
 **Debris still falling at the run's end.** Unchanged: each launch's copy falls on 1:1 from the instant its
 own run ended. Not handled: a stage dropped before a stop and still falling DURING the time left out jumps

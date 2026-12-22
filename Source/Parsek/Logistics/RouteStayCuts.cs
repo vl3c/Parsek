@@ -74,6 +74,12 @@ namespace Parsek.Logistics
         /// (the committed rover fixtures).</summary>
         internal const double MaxDockedMovementMeters = 2.0;
 
+        /// <summary>A docked pair that turned farther than this from its rotation at the dock, in
+        /// degrees, was turned while docked, and its stay is kept as recorded: the ghost would snap
+        /// to the new heading over the cut. A parked pair settles by about 1.5 degrees (the relay
+        /// rover fixture).</summary>
+        internal const double MaxDockedTurnDegrees = 5.0;
+
         internal const string KeptShort = "short-stay";
         internal const string KeptRowNotCut = "row-not-cut";
         internal const string KeptOutsideRun = "outside-run";
@@ -133,9 +139,9 @@ namespace Parsek.Logistics
                 return KeptOutsideRun;
             if (stay.DockUT < freeFromUT)
                 return KeptOverlap;
-            if (double.IsNaN(stay.MovedMeters))
+            if (double.IsNaN(stay.MovedMeters) || double.IsNaN(stay.TurnedDegrees))
                 return KeptMovementUnread;
-            if (stay.MovedMeters > MaxDockedMovementMeters)
+            if (stay.MovedMeters > MaxDockedMovementMeters || stay.TurnedDegrees > MaxDockedTurnDegrees)
                 return KeptMoved;
             cut = new RouteStayCut { StartUT = start, EndUT = end };
             return null;
@@ -168,7 +174,8 @@ namespace Parsek.Logistics
                 sb.Append(" [window=").Append(plan.Kept[i].Stay.WindowId ?? "<none>")
                     .Append(' ').Append(plan.Kept[i].Reason);
                 if (string.Equals(plan.Kept[i].Reason, KeptMoved, StringComparison.Ordinal))
-                    sb.Append(" moved=").Append(plan.Kept[i].Stay.MovedMeters.ToString("0.##", ic)).Append('m');
+                    sb.Append(" moved=").Append(plan.Kept[i].Stay.MovedMeters.ToString("0.##", ic)).Append('m')
+                        .Append(" turned=").Append(plan.Kept[i].Stay.TurnedDegrees.ToString("0.##", ic)).Append("deg");
                 sb.Append(']');
             }
             return sb.ToString();

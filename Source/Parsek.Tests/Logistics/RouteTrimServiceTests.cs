@@ -1029,6 +1029,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.IntermediateStopRenderSignature):
                 case nameof(Route.StayCutPlan):
                 case nameof(Route.StayCutPlanSignature):
+                case nameof(Route.StayCutPlanMissingBody):
                 case nameof(Route.StayLoopCuts):
                 case nameof(Route.StaySwitch):
                 case nameof(Route.CachedLoopUnit):
@@ -1108,6 +1109,7 @@ namespace Parsek.Tests.Logistics
             route.LoopUnitBuilderSignature = "builder";
             route.StayCutPlan = new RouteStayCutPlan();
             route.StayCutPlanSignature = "plan";
+            route.StayCutPlanMissingBody = "Kerbin";
             route.StayLoopCuts = new List<GhostPlaybackLogic.LoopCut>();
             route.StaySwitch = new RouteStaySwitchState();
             route.Name = "Kept";

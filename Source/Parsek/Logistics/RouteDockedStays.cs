@@ -78,6 +78,10 @@ namespace Parsek.Logistics
         /// not be measured.</summary>
         public double MovedMeters = double.NaN;
 
+        /// <summary>How far the docked pair turned from its heading and attitude at the dock during
+        /// a landed stay, in degrees; NaN when it was not or could not be measured.</summary>
+        public double TurnedDegrees = double.NaN;
+
         /// <summary>The section 4 row the stay falls in (a <c>Row*</c> token), "-" when none.</summary>
         public string Row = "-";
 
@@ -500,7 +504,7 @@ namespace Parsek.Logistics
             }
             string periodReason = null;
             if (stay.Landed)
-                stay.MovedMeters = MeasureMovement(pieces, stay, bodyRadius);
+                MeasureMovement(pieces, stay, bodyRadius);
             else
                 periodReason = ReadOrbitPeriod(pieces, stay, bodyGravParameter);
 
@@ -633,17 +637,20 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The farthest the recorded docked pair got from its first recorded place during a
-        /// landed stay, in metres over the ground and in height. NaN, which keeps the stay, when
-        /// the body's radius is unknown, when the recorded places do not reach from near the dock
-        /// to near the undock (<see cref="MovementEdgeSeconds"/>), or when a stretch holds only
-        /// offsets from another vessel, which say nothing about the ground.
+        /// Sets how far the recorded docked pair got from its first recorded place during a landed
+        /// stay (<see cref="RouteDockedStay.MovedMeters"/>, over the ground and in height) and how
+        /// far it turned from its first recorded rotation there
+        /// (<see cref="RouteDockedStay.TurnedDegrees"/>; both are relative to the body). Both stay
+        /// NaN, which keeps the stay, when the body's radius is unknown, when the recorded places
+        /// do not reach from near the dock to near the undock (<see cref="MovementEdgeSeconds"/>),
+        /// when a stretch holds only offsets from another vessel, which say nothing about the
+        /// ground, or when a place or a rotation is no number.
         /// </summary>
-        private static double MeasureMovement(
+        private static void MeasureMovement(
             List<Recording> pieces, RouteDockedStay stay, Func<string, double> bodyRadius)
         {
             if (!TryLookup(bodyRadius, stay.BodyName, out double radius) || !(radius > 0.0))
-                return double.NaN;
+                return;
             var places = new List<TrajectoryPoint>();
             for (int p = 0; p < pieces.Count; p++)
             {
@@ -656,7 +663,7 @@ namespace Parsek.Logistics
                     List<TrajectoryPoint> fixedPoints =
                         s.referenceFrame == ReferenceFrame.Absolute ? s.frames : s.bodyFixedFrames;
                     if (fixedPoints == null || fixedPoints.Count == 0)
-                        return double.NaN;
+                        return;
                     for (int k = 0; k < fixedPoints.Count; k++)
                     {
                         if (fixedPoints[k].ut >= stay.DockUT && fixedPoints[k].ut <= stay.UndockUT)
@@ -665,23 +672,36 @@ namespace Parsek.Logistics
                 }
             }
             if (places.Count < 2)
-                return double.NaN;
+                return;
             places.Sort((a, b) => a.ut.CompareTo(b.ut));
             if (places[0].ut > stay.DockUT + MovementEdgeSeconds
                 || places[places.Count - 1].ut < stay.UndockUT - MovementEdgeSeconds)
-                return double.NaN;
+                return;
             double farthest = 0.0;
+            double turned = 0.0;
             for (int i = 1; i < places.Count; i++)
             {
                 double ground = RouteVisits.SurfaceDistanceMeters(places[0].latitude, places[0].longitude,
                     places[i].latitude, places[i].longitude, radius);
                 double height = places[i].altitude - places[0].altitude;
                 double metres = Math.Sqrt(ground * ground + height * height);
-                if (!IsFinite(metres))
-                    return double.NaN;
+                double degrees = AngleDegrees(places[0].rotation, places[i].rotation);
+                if (!IsFinite(metres) || !IsFinite(degrees))
+                    return;
                 farthest = Math.Max(farthest, metres);
+                turned = Math.Max(turned, degrees);
             }
-            return farthest;
+            stay.MovedMeters = farthest;
+            stay.TurnedDegrees = turned;
+        }
+
+        // The angle between two rotations; NaN when either is not one (all zeros, not finite).
+        private static double AngleDegrees(UnityEngine.Quaternion a, UnityEngine.Quaternion b)
+        {
+            double dot = (double)a.x * b.x + (double)a.y * b.y + (double)a.z * b.z + (double)a.w * b.w;
+            double aa = (double)a.x * a.x + (double)a.y * a.y + (double)a.z * a.z + (double)a.w * a.w;
+            double bb = (double)b.x * b.x + (double)b.y * b.y + (double)b.z * b.z + (double)b.w * b.w;
+            return 2.0 * Math.Acos(Math.Min(1.0, Math.Abs(dot) / Math.Sqrt(aa * bb))) * 180.0 / Math.PI;
         }
 
         // The docked combined vessel's period from its recorded orbit segments inside the

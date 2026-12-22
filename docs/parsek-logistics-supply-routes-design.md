@@ -507,7 +507,7 @@ ROUTE
     isKscOrigin = True
     transitDuration = 12345.6 // total source path duration; delivery timing uses STOP.deliveryOffsetSeconds
     runLength = 12298.9       // only while the loop leaves out docked time (5.7); absent = the recorded run
-    dispatchInterval = 43200.0
+    dispatchInterval = 43200.0  // of the recorded run, also when runLength is there
     dispatchWindowEpochUT = 42654.0
     dispatchWindowPeriod = 0.0
     nextDispatchUT = 258654.0
@@ -918,10 +918,11 @@ Future route analysis produces:
 A dock is an event, not a wait (owner ruling O1). A supply route that docks at a middle stop on the ground and drives on waits there about 10 seconds per dock (5 before the ship leaves, 5 after it arrives) and leaves out the rest of the time the player stayed docked. A run is shorter by that time, and so is everything measured in runs: the repeat interval at the same multiple, the countdown, the next delivery and the times in the Route History. The cargo is unchanged.
 
 - **Where it applies.** Only to a stop whose remaining run stays on the ground, whether or not cargo moved there (O7). A stop in orbit, and a ground stop before a flight to orbit, still wait as long as the recorded flight did (todo ROUTE-DOCKED-TIME-IN-RUN, plan step 3).
-- **Driving while docked.** When the docked pair got more than 2 m from where it docked, or the recording does not show where it stood, the stay is part of the journey and is played as recorded.
+- **Driving while docked.** When the docked pair got more than 2 m from where it docked or turned more than 5 degrees, or the recording does not show where it stood, the stay is part of the journey and is played as recorded.
 - **Existing routes** get the shorter run too (O8), with the same multiple. A run that is on its way ends as it always did, and the next one is the first short one. The change delivers and charges nothing by itself. A paused route is short from its next Activate or Send.
 - **The Trim window** shows the run length the route really flies. The hover of a grey "Docked at" line says how long the route waits there, and a wait it has to keep is marked and named in an amber line (O9).
 - **Going back in time** to a save from before the change brings the old run length back with that save; the route then changes again after the run it was flying there.
+- **An older build** (1.0.5 and before) does not know the shorter run and plays the recorded one, so the save keeps the recorded run's repeat interval for it. Back in a newer build the route runs the recorded run at once and gets the shorter one at its next run, with nothing delivered for the change.
 - **Debris** still falling when the run ends falls on to its own end, as on a run played whole.
 
 Engine side: `RouteStayCuts` (what is left out), `RouteStaySwitch` (when a route changes), `Route.RunLengthSeconds` (saved as `runLength`, absent for the recorded run); plan `docs/dev/plans/plan-route-instant-docks.md` sections 9.2 and 9.3.

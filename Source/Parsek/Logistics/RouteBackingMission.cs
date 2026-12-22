@@ -2948,9 +2948,12 @@ namespace Parsek.Logistics
         /// <summary>
         /// The docked time the loop of <paramref name="route"/> can leave out, cached on the route
         /// under the same key as its middle-stop render (tree topology, stops, loop start and end)
-        /// plus the start floor and the number of intervals the mission leaves out. Null, and not
-        /// cached, when the source tree is not committed (yet) or a body does not resolve: nothing
-        /// is known then, which is not the same as "no cut". One Info line per derivation.
+        /// plus the start floor and the number of intervals the mission leaves out. Null when the
+        /// source tree is not committed (yet) or a body does not resolve: nothing is known then,
+        /// which is not the same as "no cut". This runs every rendered frame, so an unresolved
+        /// body is remembered (<see cref="Route.StayCutPlanMissingBody"/>) and the read repeats
+        /// only once that body resolves or the key changes. A read that throws gives a plan
+        /// without cuts under the same key. One Info line per derivation.
         /// </summary>
         private static void ResolveStayCutPlan(Route route, Mission mission)
         {
@@ -2963,36 +2966,66 @@ namespace Parsek.Logistics
             string signature = route.IntermediateStopRenderSignature
                 + "|floor=" + route.SpanStartFloorUT.ToString("R", ic)
                 + "|excluded=" + mission.ExcludedIntervalKeys.Count.ToString(ic);
-            if (route.StayCutPlan != null
-                && string.Equals(signature, route.StayCutPlanSignature, StringComparison.Ordinal))
+            IBodyInfo bodies = RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
+            if (string.Equals(signature, route.StayCutPlanSignature, StringComparison.Ordinal)
+                && (route.StayCutPlan != null || !BodyResolves(bodies, route.StayCutPlanMissingBody)))
                 return;
             ClearStayCutPlan(route);
             RecordingTree tree = RouteTreeGuard.FindCommittedTree(route.BackingMissionTreeId);
             if (tree == null)
                 return;
-            IBodyInfo bodies = RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
-            bool bodyMissing = false;
-            List<RouteDockedStay> stays = ReadDockedStays(route, tree, mission.ExcludedIntervalKeys,
-                bodies.GravParameter, bodies.RotationPeriod,
-                body =>
-                {
-                    double radius = bodies.Radius(body);
-                    if (!(radius > 0.0))
-                        bodyMissing = true;
-                    return radius;
-                },
-                out double loopStartUT, out double loopEndUT);
-            if (bodyMissing)
+            route.StayCutPlanSignature = signature;
+            string missingBody = null;
+            List<RouteDockedStay> stays;
+            double loopStartUT, loopEndUT;
+            try
             {
-                ParsekLog.VerboseRateLimited(Tag, "stay-cuts-no-body-" + (route.Id ?? ""),
-                    $"Docked stay cuts: id={route.Id ?? "<none>"} not read yet - a body does not resolve", 5.0);
+                stays = ReadDockedStays(route, tree, mission.ExcludedIntervalKeys,
+                    bodies.GravParameter, bodies.RotationPeriod,
+                    body =>
+                    {
+                        if (BodyResolves(bodies, body))
+                            return bodies.Radius(body);
+                        missingBody = body;
+                        return double.NaN;
+                    },
+                    out loopStartUT, out loopEndUT);
+                if (missingBody == null)
+                {
+                    route.StayCutPlan = RouteStayCuts.Plan(stays, loopStartUT, loopEndUT);
+                    route.StayLoopCuts = ToLoopCuts(route.StayCutPlan.Cuts);
+                }
+            }
+            catch (Exception ex)
+            {
+                route.StayCutPlan = new RouteStayCutPlan();
+                route.StayLoopCuts = null;
+                ParsekLog.WarnRateLimited(Tag, "stay-cuts-failed-" + (route.Id ?? ""),
+                    $"Docked stay cuts: id={route.Id ?? "<none>"} not read, the recorded run is kept: " +
+                    $"{ex.GetType().Name}: {ex.Message}", 60.0);
                 return;
             }
-            route.StayCutPlan = RouteStayCuts.Plan(stays, loopStartUT, loopEndUT);
-            route.StayCutPlanSignature = signature;
-            route.StayLoopCuts = ToLoopCuts(route.StayCutPlan.Cuts);
+            if (missingBody != null)
+            {
+                route.StayCutPlanMissingBody = missingBody;
+                ParsekLog.Info(Tag,
+                    $"Docked stay cuts: id={route.Id ?? "<none>"} not read yet - a body does not resolve ({missingBody})");
+                return;
+            }
             if (stays.Count > 0)
                 ParsekLog.Info(Tag, RouteStayCuts.FormatLogLine(route.Id, loopStartUT, loopEndUT, route.StayCutPlan));
+        }
+
+        private static bool BodyResolves(IBodyInfo bodies, string body)
+        {
+            try
+            {
+                return bodies.Radius(body) > 0.0;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
 
         /// <summary>Forgets the docked stay plan of <paramref name="route"/>; the next backing
@@ -3001,6 +3034,7 @@ namespace Parsek.Logistics
         {
             route.StayCutPlan = null;
             route.StayCutPlanSignature = null;
+            route.StayCutPlanMissingBody = null;
             route.StayLoopCuts = null;
         }
 

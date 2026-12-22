@@ -118,7 +118,12 @@ namespace Parsek.Logistics
             // time was left out, and every route it cannot be left out of).
             if (route.HasCutRun)
                 node.AddValue("runLength", route.RunLengthSeconds.ToString("R", ic));
-            node.AddValue("dispatchInterval", route.DispatchInterval.ToString("R", ic));
+            // Always the recorded run's interval: a build that does not know runLength plays the
+            // recorded run, and a shorter interval would make its ghosts overlap. The cut run's
+            // interval is the same multiple of runLength, derived on load.
+            node.AddValue("dispatchInterval", (route.HasCutRun
+                ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
+                : route.DispatchInterval).ToString("R", ic));
             // Sparse cadence multiplier: 1 (the floor / default) writes nothing.
             if (route.CadenceMultiplier != 1)
                 node.AddValue("cadenceMultiplier",
@@ -387,8 +392,8 @@ namespace Parsek.Logistics
             // hand-edited 0 / negative save never lands a sub-floor cadence.
             TryParseInt(node.GetValue("cadenceMultiplier"), ic, 1, out int cadenceN);
             route.CadenceMultiplier = Route.ClampCadenceMultiplier(cadenceN);
-            if (unusableRunLength)
-                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration);
+            if (unusableRunLength || route.HasCutRun)
+                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
             TryParseDouble(node.GetValue("dispatchWindowEpochUT"), inv, ic, out route.DispatchWindowEpochUT);
             TryParseDouble(node.GetValue("dispatchWindowPeriod"), inv, ic, out route.DispatchWindowPeriod);
             TryParseDouble(node.GetValue("nextDispatchUT"), inv, ic, out route.NextDispatchUT);
@@ -448,6 +453,7 @@ namespace Parsek.Logistics
             // graceful default (pre-1.0, no migration). Missing scalar -> default,
             // missing node -> empty set, absent cycle index -> -1.
             route.BackingMissionTreeId = NullIfEmpty(node.GetValue("backingMissionTreeId"));
+            RestoreIntervalOfRecordedRun(route, ic);
             route.DockMemberRecordingId = NullIfEmpty(node.GetValue("dockMemberRecordingId"));
             // Missing -> field default (-1), so seed the out-default to -1.
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
@@ -1100,6 +1106,22 @@ namespace Parsek.Logistics
             if (raw != null && double.TryParse(raw, inv, ic, out double parsed))
                 return parsed;
             return null;
+        }
+
+        /// <summary>
+        /// Raises a stored interval shorter than the recorded run of a loop route that plays that
+        /// run (no runLength) to the route's multiple of it: the loop would start copies of the
+        /// ghost faster than one finishes. Delivers nothing: the loop clock already repeats no
+        /// faster than the run, so the new clock is never ahead of the stored cursors.
+        /// </summary>
+        private static void RestoreIntervalOfRecordedRun(Route route, CultureInfo ic)
+        {
+            if (!route.IsLoopRoute || route.HasCutRun || !(route.DispatchInterval < route.TransitDuration))
+                return;
+            double stored = route.DispatchInterval;
+            route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration);
+            ParsekLog.Info(Tag, $"Route {route.Id ?? "<none>"} dispatchInterval={stored.ToString("R", ic)} is shorter than its " +
+                $"recorded run {route.TransitDuration.ToString("R", ic)}: interval {route.DispatchInterval.ToString("R", ic)}");
         }
 
         /// <summary>
