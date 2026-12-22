@@ -29,6 +29,46 @@ namespace Parsek.Tests
             };
         }
 
+        private static HashSet<string> Outside(double now, bool loaded = false, HashSet<uint> spawned = null,
+            string crew = "Jebediah Kerman")
+        {
+            return CrewReservationManager.SelectKerbalsKeptOutside(
+                new List<CrewReservationManager.EvaVesselFacts>
+                {
+                    new CrewReservationManager.EvaVesselFacts
+                        { Pid = EvaPid, Guid = EvaGuid, CrewName = crew, Loaded = loaded },
+                },
+                JebReserved(), new List<Recording> { Rec("leaf", EvaPid, EvaGuid, 500.0) }, spawned, now);
+        }
+
+        [Fact]
+        public void SeatOfAKerbalStillOutside_IsNotGivenToHisStandIn()
+        {
+            // The ship he left, entered from the Space Center: his EVA vessel is kept, whichever
+            // of the three reasons keeps it.
+            Assert.Contains("Jebediah Kerman", Outside(now: 600.0));
+            Assert.Contains("Jebediah Kerman", Outside(now: 420.0, loaded: true));
+            Assert.Contains("Jebediah Kerman", Outside(now: 420.0, spawned: new HashSet<uint> { EvaPid }));
+        }
+
+        [Fact]
+        public void SeatOfAKerbalWhoseStaleEvaIsRemoved_IsGivenToHisStandIn()
+        {
+            // Bug #277: the reverted EVA vessel goes, so nobody comes back to the seat.
+            Assert.Empty(Outside(now: 420.0));
+            // A kerbal nobody reserved has no stand-in.
+            Assert.Empty(Outside(now: 600.0, crew: "Bill Kerman"));
+        }
+
+        [Fact]
+        public void OrphanPlacement_ReadsWhoIsOutside()
+        {
+            string src = SourceTextCache.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Crew", "CrewReservationManager.cs")));
+            Assert.Contains("SelectKerbalsKeptOutside(ReadLiveEvaVessels(playerShip)", src);
+        }
+
         private static Dictionary<string, string> JebReserved()
         {
             return new Dictionary<string, string> { { "Jebediah Kerman", "Orton Kerman" } };
