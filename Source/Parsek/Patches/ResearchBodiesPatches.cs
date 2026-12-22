@@ -36,8 +36,6 @@ namespace Parsek.Patches
         /// <summary>The ones that take it second.</summary>
         internal static readonly string[] PlanetSecondMethods = { "FoundBody" };
 
-        private static bool absenceLogged;
-
         internal static Type ResolveController()
         {
             return AccessTools.TypeByName(ControllerTypeName);
@@ -48,12 +46,8 @@ namespace Parsek.Patches
         {
             if (ResolveController() != null)
                 return true;
-            if (!absenceLogged)
-            {
-                absenceLogged = true;
-                ParsekLog.Verbose(Tag, "ResearchBodies not loaded - " + patchName
-                    + " and the other ResearchBodies hooks are skipped");
-            }
+            ParsekLog.VerboseRateLimited(Tag, "absent", "ResearchBodies not loaded - " + patchName
+                + " and the other ResearchBodies hooks are skipped", 60.0);
             return false;
         }
 
@@ -135,11 +129,6 @@ namespace Parsek.Patches
         internal static bool ShouldFenceDiscovery(bool inert, bool ghostOrDrone)
         {
             return !inert && ghostOrDrone;
-        }
-
-        internal static void ResetForTesting()
-        {
-            absenceLogged = false;
         }
     }
 

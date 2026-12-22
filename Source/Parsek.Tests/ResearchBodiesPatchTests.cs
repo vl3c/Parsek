@@ -21,12 +21,11 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
-            ResearchBodiesCompat.ResetForTesting();
+            ParsekLog.ResetRateLimitsForTesting();
         }
 
         public void Dispose()
         {
-            ResearchBodiesCompat.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
