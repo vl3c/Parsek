@@ -182,6 +182,11 @@ namespace Parsek
             return double.NegativeInfinity;
         }
 
+        /// <summary>The head stands more than 1 s before the recorded data starts, so the recording
+        /// (or chain) has no ghost and draws nothing. False for a NaN start. Pure.</summary>
+        internal static bool IsBeforeDataStart(double headUT, double dataStartUT)
+            => !double.IsNaN(dataStartUT) && headUT < dataStartUT - 1.0;
+
         /// <summary>
         /// Walk the EFFECTIVE segment timeline forward from the element containing
         /// <paramref name="currentUT"/> and compute the forward render window.
@@ -227,7 +232,7 @@ namespace Parsek
             //    it. Asked before the empty check: a recording with no conic at all has not begun
             //    either. The 1 s slack mirrors the dataEndUT guard. Callers that do not pass dataStartUT
             //    (default NaN) keep the old behaviour.
-            if (!double.IsNaN(dataStartUT) && currentUT < dataStartUT - 1.0)
+            if (IsBeforeDataStart(currentUT, dataStartUT))
             {
                 window.Reason = ForwardStopReason.BeforeDataStart;
                 ParsekLog.VerboseRateLimited(Tag, "beforestart", CultureInfo.InvariantCulture,

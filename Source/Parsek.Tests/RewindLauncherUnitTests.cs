@@ -273,7 +273,7 @@ namespace Parsek.Tests
             PendingTreeSlot.StashPendingTree(new RecordingTree());
 
             Assert.False(RewindLauncher.CanRewindPreFileCheck("s", out string reason, false));
-            Assert.Equal("Merge or discard pending tree first", reason);
+            Assert.Equal("Merge or discard your last flight first", reason);
         }
 
         // ---------- CanFastForwardPreRuntime ----------
@@ -331,7 +331,7 @@ namespace Parsek.Tests
 
             Assert.False(RewindLauncher.CanFastForwardPreRuntime(
                 MakeRecordingWithPoints(), out string reason, false));
-            Assert.Equal("Merge or discard pending tree first", reason);
+            Assert.Equal("Merge or discard your last flight first", reason);
         }
 
         // ---------- Entry-point refusals before any KSP call ----------

@@ -72,7 +72,8 @@ Small items, listed only here ("once" = read once, not checked again):
   - The eight route findings LOG1-1 to LOG1-4 and LOG2-1 to LOG2-4 are filed by the supply route PRs that fix them. GAP4-1 (once): the window never shows "station off its recorded orbit"; `ApplyStationOffOrbitHold` writes to a struct copy, pass it by `ref`.
   - W11 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`: a drifting mission loop stops for good after launch 8192; `MissionPeriodicity.MaxScheduleSteps`.
 - Windows and upkeep
-  - GUI-6: Timeline, Test Runner and Mission Profile open taller than the screen at a high UI Scale. GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-11: greyed "Warp to Next Spawn" gives no or a wrong reason; `SpawnControlUI.cs` 597. GUI-12 (once): sorting by Phase, Launch site or # leaves the folders unsorted. GUI-13 (once): a second Diagnostics Report shows old sizes. GUI-14 (once): leftovers. GAP4-4 (once): a dead kerbal no recording lost shows as Available; `BuildRosterKerbal`.
+  - Done 2026-12-22 (reads checked first): GUI-6, windows open no taller than the room under their top edge (Test Runner, Logistics and Settings keep their minimum height); GUI-11, the greyed "Warp to Next Spawn" says why; GUI-12, folders sort by Launch site and # (not by Phase: a folder has no phase, its cell is blank); GUI-13, a second Diagnostics Report measures the sizes again; GAP4-4, a kerbal stock lists as dead or missing reads `Lost` in the Kerbals window.
+  - GUI-7 (once): Recordings, Timeline and Missions redo all work on every GUI event. GUI-14 (once): leftovers.
   - ARC-3 (once): the old flight preview can never start; see DEAD-CODE-TEST-ONLY-METHODS-PARKED. ARC-4 (once): this file and `autotest-status.md` need a scripted rotation. Refactors: `findings/ARC.md`.
 
 ---
@@ -86,11 +87,12 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## DOCK-MARK-SURVIVES-UNDONE-DOCK: dock with an earlier mission's ship, undo it with a revert or F9, and after a later rewind that ship never comes back [FILED 2026-12-22 from the project review, finding GAP1-2; rewind, docking, high]
+## ~~DOCK-MARK-SURVIVES-UNDONE-DOCK: dock with an earlier mission's ship, undo it with a revert, and after a later rewind that ship never comes back~~ DONE 2026-12-22 (project review GAP1-2; rewind, docking; xUnit `ParsekScenarioOnLoadStepOrderTests.UndoneDocking`, `OptimizerMergeAnchorRetagTests`; OWES a flight)
 
-- Cause: the dock writes `TerminalSpawnSupersededByRecordingId` on the committed ship at once. The in-session load restores the other spawn fields from the save but not this one (`ParsekScenario.cs`, about 1965-2070), so the mark names a recording that is gone, and the next save keeps it.
-- Proof: test `GAP1-2` (revert and F9, both red).
-- Fix (S): read a mark whose recording no longer exists as no mark (do not rewrite the committed row; a held or unreadable recording still counts as existing), and add the `LoadReconcilePolicy` row. Trap: when the save has no mark but the recording it names is still committed, keep it, or two ships appear.
+- Correction: F9 and the pause-menu Load never had the bug (they load cold and rebuild the rows from the save). A stock revert, a Re-Fly start and a Discard Re-fly had it.
+- Built: `TreeCommitService.ClearDanglingTerminalSpawnSupersedeMarks` drops a mark whose recording exists nowhere (committed or inert) when the loaded world is older than the docking. The in-session loads read that from the save's own row carrying no mark (`ParsekScenario.ClearDockMarksUndoneByLoad`), a plain rewind from landing before the end of the marked ship's recorded flight (`ClearDockMarksUndoneByRewind`), which also heals a mark a save already holds. A Re-Fly start decides only after the bundle restore (`ClearDockMarksUndoneByReFlyStart`): its active-tree restore can hold a committed docking mission detached, and that docking's mark must stay. One row per load kind: `LoadStateCategory.DockSupersedeMarks`. Log: `is no longer superseded by`.
+- Not built as filed ("a mark whose recording is gone is no mark"): a Discard in flight does not undo the docking, the joined ship stays in the world, and that rule would put a second ship beside it. The optimizer's merge now re-points a mark to the recording that absorbed the one it named, so a merge never looks like an undone docking.
+- Owed: dock to an earlier mission's ship, Revert to Launch, rewind to that earlier mission, and expect the ship back at the end of its flight.
 
 ---
 
@@ -188,29 +190,29 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TS-FLY-SKIPS-SCENE-SETUP: flying a ship from the Tracking Station skips the flight scene's timeline setup [FILED 2026-12-22 from the project review, finding FLT-1; flight entry, medium-high]
+## ~~TS-FLY-SKIPS-SCENE-SETUP: flying a ship from the Tracking Station skips the flight scene's timeline setup~~ DONE 2026-12-22 (project review FLT-1; flight entry; xUnit `OnFlightReadyOrderingTests`, `ChainSpawnSuppressionTests`; flown 2026-12-22: FLY-3, FLY-4 and FLY-5 red on the old code, green on the fix)
 
-- What: in that flight a ship a later mission needs can turn real too early and be changed (rewind before its first mission's end, Fly another orbiting ship, warp past it). Held ships have no stand-in ghost, reserved crew are not swapped.
-- Cause: `ParsekFlight.OnFlightReady` starts the Fly segment (about 2630) and then returns at `ShouldIgnoreFlightReadyReset` (2633) or `ShouldKeepStoppedTreeAcrossFlightReadyReset` (2645), before the ghost chains, rewind holds, scene-entry vessel id and crew swap.
-- Proof: by reading. Cheapest check: `ListHandles kind=chains` should read `evaluated=false` in FLY-3 / FLY-4 / FLY-5.
-- Fix (S-M): one method for those steps, run once per scene on every exit, never ghosting the player's own ship.
-
----
-
-## LOOK-AT-SHIP-STOPS-ITS-RECORDING: a ship you only looked at stops being recorded in the background after the next load [FILED 2026-12-22 from the project review, finding FLT-3; vessel switch, medium]
-
-- What: switch to a background ship of the same flight, change nothing, switch back. After F9 or a scene change its later landing, crash or docking is not recorded.
-- Cause: the switch stamps an ending on the ship's recording (`ParsekFlightSwitchContinuation.cs`, about 1156-1255). `SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt` does not take it back, and a recording with an ending is left out when the background map is rebuilt.
-- Proof: test `FLT-3`. SWITCH-ASKS-MERGE-FOR-AN-UNCHANGED-VESSEL (done v11) promises the opposite.
-- Fix (S): keep the stamped recording's id and former ending on `SwitchSegmentSession` and restore them in the scoped discard before `RebuildBackgroundMap`.
+- `ParsekFlight.RunSceneEntryTimelineSteps` (`ParsekFlight.SceneEntry.cs`) holds the landed time seed, the ghost chains, the Re-Fly and rewind holds and the scene-entry vessel. The full flight-ready path always runs it; the two early exits (a Fly segment already records, or its stopped tree is kept) run it unless an earlier flight-ready event of the scene did. Log: `Scene entry timeline steps: exit=live-recorder`.
+- On `depot-route-recorded`, `rover-relay-c-recorded` and `interbody-route-recorded` the claimed ship's end row carries no dock mark, so the evaluated chains are the only stop.
+- Left out: the crew swap. On these paths the ship can be a committed one with no spawn pid on its row (`directMatch` / `unstampedMatch`), which `CrewReservationManager.ActiveVesselIsParsekSpawned` does not recognise, so its own crew would be swapped for stand-ins. No exception for the player's own ship either: Fly of a claimed ship is refused before the load (FLY-GATE-CLAIMED-VESSEL).
+- Flown 2026-12-22: FLY-3, FLY-4 and FLY-5 with the new required token `listhandles kind=chains ... evaluated=true`: `evaluated=false` on the code before this fix, green after it.
 
 ---
 
-## FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs]
+## ~~LOOK-AT-SHIP-STOPS-ITS-RECORDING: a ship you only looked at stops being recorded in the background after the next load~~ DONE 2026-12-22 (project review FLT-3; vessel switch; xUnit `SwitchDiscardOriginEndingTests`; OWES a flight)
+
+- The switch names the recording it gave an ending on the segment session (`SwitchSegmentSession.EndingStampedRecordingId`, optional key `endingStampedRecordingId`), and the scoped discard takes that ending back before the background map is rebuilt (`PredictedEndingTakeover.ReopenSwitchClosedRecording`, log `Recording reopened after a discarded switch`). The samples are not touched.
+- Only while the tree is still flying (`SwitchSegmentAttempts.ClassifyReopenAfterDiscard`): after a scene exit the stashed tree is already finalized and nothing would end the row again. A ship that is gone from the world (it docked away during the discarded switch) keeps its ending (`reason=vessel-gone`): the next commit would mark an open row Destroyed with its crew dead. An ending the switch did not give is never named.
+- Owed: S0.13 flies the look and the return but never loads; add F5 / F9 after the discard and a landing of the other ship, and expect its recording to go on.
+
+---
+
+## FLY-INTENT-EXPIRES-ON-SLOW-LOAD: when a load takes over 10 seconds, Fly on a ship no mission owns may record nothing [FILED 2026-12-22 from the project review, finding FLT-4; flight entry, medium on slow installs; NEEDS A FLIGHT before any fix]
 
 - Cause: `StockActionIntentMarker` (about 85) drops the Fly click after 10 s of real time, and nothing else arms a recording for a ship in orbit.
-- Proof: by reading. Flight: a slow steam-mirror Fly on an unrecorded ship.
-- Fix (S): with nothing recording and no fresh rollout, arm the existing first-change watch at the end of the scene-entry steps (after TS-FLY-SKIPS-SCENE-SETUP), or start the clock at the load.
+- Checked 2026-12-22: the code path is real, but no lane or doc says how long click to flight takes on a real install, so it is not proven that it ever happens. The intent lines now print it: `ageS=` on `intent kept-armed on OnLoad` and on `cleared: ... reason=...`.
+- Flight: a steam-mirror Tracking Station Fly on an unrecorded ship in orbit. `reason=stale-intent ageS=<over 10>` and no recording prove it.
+- If proven: start the clock at the load (S). Arming the first-change watch at every flight entry would also start recordings on plain loads, so not that.
 
 ---
 
@@ -319,17 +321,18 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## MISSING-MOD-DISABLES-REWIND-POINT: one look at the Recordings window with a part mod missing disables its rewind points for good [FILED 2026-12-22 from the project review, finding RWD1-1; Re-Fly, medium]
+## ~~MISSING-MOD-DISABLES-REWIND-POINT: one look at the Recordings window with a part mod missing disables its rewind points for good~~ DONE 2026-12-22 (project review RWD1-1; Re-Fly; xUnit `RewindPointContainerTests`; no flight owed)
 
-- Cause: the gate marks the point Corrupted for missing parts and the save keeps it, also after the mod is back. The mark itself is by design (7.29).
-- Proof: test `RWD1-1`. Fix (S): refuse with the reason but do not mark; keep the mark for a damaged file. Points already marked need a re-check.
+- The gate refuses a point with missing parts and names them, but no longer marks it corrupted (Warn `Missing parts: ...` ... `(not marked Corrupted)`); the check runs again after a scene change or a restart, so the point works once the mod is back. A damaged or unparsable file is still marked.
+- Points an older version marked: the save keeps no reason, so the load drops each mark the gate can set again (`ParsekScenario.IsRecheckableCorruptedMark`: the file is still named and a slot is usable). The missing-file mark and the all-slots-disabled mark stay.
 
 ---
 
-## REWIND-SAVES-REREAD-EACH-MINUTE: with the Recordings or Timeline window open rewind saves are read again each minute [FILED 2026-12-22 from the project review, finding RWD1-2; performance, low-medium]
+## ~~REWIND-SAVES-REREAD-EACH-MINUTE: with the Recordings or Timeline window open rewind saves are read again each minute~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding RWD1-2; performance, low-medium]
 
-- Measured: 104 to 211 ms per 1.7 MB save (mono, cloud).
-- Proof: test `RWD1-2`. Fix (S): keep a passed result until the scene unloads or the file changes; keep 60 s for failures.
+- Was 104 to 211 ms per 1.7 MB save (mono, cloud), once a minute per point asked about.
+- Built: `RewindInvoker.PreconditionCache.IsValid` keeps a passed check, and a refusal for missing parts (loaded parts change only with a restart), while the stored file's path, length and write time are the ones that were read; a file that could not be read is asked again after 60 s and a scene unload drops all (`RewindPointContainerTests`).
+- Owed: a flight log with a window open for over a minute showing `Precondition kept without a read: rp=`.
 
 ---
 
@@ -371,11 +374,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
+## ~~EDIT-FIELD-CLICK-AWAY: clicking inside a name you are editing closes the field, and opening a loop period changes its value~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-1 and GUI-2; windows, medium]
 
-- Cause: the click-away test compares window coordinates with a rect taken inside the scroll view, on every event. The Missions and Settings period boxes commit the rounded display text: 45 s becomes 48 s.
-- Proof: test `GUI-2`; GUI-1 by reading.
-- Fix: one helper that captures on Repaint and tests in screen space (M); start the box with `FormatLoopPeriodEditStartText` or skip an unchanged commit (S).
+- Built: `UI/EditFieldClickAway.cs` takes the field's rect on Repaint in screen space and closes the field only on a press outside it (any mouse button; the keys work as before); the nine inline fields of Recordings, Missions, Timeline, Logistics and Settings use it. The Missions and Settings period boxes open with the exact stored value (`ParsekUI.FormatStoredLoopSeconds`) and an unchanged text writes nothing, so 45 s no longer becomes 48 s.
+- Tests: `EditFieldClickAwayTests` and its loop period cells. Owed, a look: rename a mission or a folder and click inside the text, with the UI Scale at 1 and above.
 
 ---
 
@@ -389,17 +391,19 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
+## ~~TIMELINE-ROWS-NOT-FOUND: Timeline range presets hide Space Center actions, and the jump from Kerbals does not find flights with several legs~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-4 and GUI-5; Timeline, medium]
 
-- Cause: `TimelineWindowUI.ApplyTimeRangePreset` clamps to bounds taken from recordings only. Kerbals rows pass the last leg's id, but the Timeline has a row for the first leg only; filters and ranges hide it too.
-- Proof: tests `GUI-4`, `GUI-5`. Fix (S-M): do not clamp presets; for the jump resolve the mission's launch row, go to Overview with Recordings on and no range, scroll by measured rows.
+- Built: a preset keeps its real range and only the Custom sliders are held inside the recorded span. `Timeline/TimelineRecordingJump.cs` resolves a flight to its start row (same recording, chain, launch, then tree); the jump opens Overview or Details, the Recordings filter and the range only when they hide that row, and scrolls to the row's measured place.
+- Left: the Custom sliders still start at the first recording (they end at now), so choosing This Year, then Custom, then dragging To drops Space Center rows from before the first flight. A last flight that ended before the range began shows an empty list, which is right.
+- Tests: `TimelineRecordingJumpTests`, `TimelineCareerFiltersTests`. Owed, a look: click a Flights row of a mission with several legs (`Cross-link: scrolled to row`).
 
 ---
 
-## PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
+## ~~PLAYER-TEXTS-DEVELOPER-WORDS: many refusals and hovers name internal things or give advice that no longer exists~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings GUI-8 and GUI-9; texts, medium, read once]
 
-- Examples: "merge as Immutable", "Rewind Point slot", raw reason tokens, "fixed 200 km watch range". The user guide has eight stale statements. The tables of current and proposed texts are in `findings/GUI.md`.
-- Fix (M, one PR, texts only): check against `TooltipEchoBudgetTests`, tests that pin old texts and harness log contracts.
+- Built: every row of the table was checked against the live text and reworded where a player can meet it (list in `docs/dev/design-gui-inventory.md`, "SURFACE CHANGE 2026-12-22, player words"). The raw reason tokens stay in the log, `recordingAction:<Type>:<id>` too: the Fly hover and the refusal after the confirm say `This flight earned something after the separation, so it stays as flown.` The user guide's stale statements are corrected.
+- No button is renamed: `STASH` is a deliberate name for the shelf, an `Unfinished Flight` is what lies on it, and `FF` / `Forward` stay. Only "hide" became "archive".
+- Left: the Tracking Station's generic `Action unavailable.` (no path to it found) and `Quicksave file missing on disk: <name>`, which already says what is wrong. Texts only: the next census pass photographs them, no flight owed.
 
 ---
 
@@ -434,10 +438,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
+## ~~TS-MARKER-CLICK-DOES-NOT-FOCUS: clicking a looping ghost's plain marker in the Tracking Station does not move the camera~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding PAT-1; Tracking Station, medium]
 
-- Cause: `ParsekTrackingStation.OnAtmosphericMarkerClicked` (about 1393) passes the live time, which is outside a replayed flight.
-- Proof: by reading. Flight: click the marker of a loop in its launch phase. Fix (S): keep the last drawn marker position per recording and focus on that.
+- Built: the click hands over the place the marker was drawn at and the copy it belongs to. The camera target follows that copy while its marker is drawn and holds the last drawn place over the body when it stops; the recorded path is read only for a flight on the live clock (`DecideMarkerFocusSource`).
+- Tests: `TrackingStationControlSurfaceUITests`. Owed, a flight: no seam command clicks a plain marker, so a hand click on a looping flight in its launch phase (`Focused atmospheric Tracking Station ghost`).
 
 ---
 
@@ -448,29 +452,31 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## PER-FRAME-COSTS-2026-12-22: work done every frame that grows with the career's size [FILED 2026-12-22 from the project review, findings PERF-1, 2, 3, 5, 6, 7, MAP1-4, MAP2-4, GPE1-2 and GPE1-3; performance, medium]
+## ~~PER-FRAME-COSTS-2026-12-22: work done every frame that grows with the career's size~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings PERF-1, 2, 3, 5, 6, 7, MAP1-4, MAP2-4, GPE1-2 and GPE1-3; performance; PERF-1, 2, 3, 5, 7 and MAP2-4 built, the rest not worth it]
 
-Median ms at 500 / 1000 recordings (mono, cloud box; the owner's PC may differ 1 to 3 times, his career has about 540). See `verify/V9.md`.
+Checked against a career of a real one's shape (the C1Career fixture copied to 550 recordings, 90 trees, 280 chain pieces; `RealCareerShape` in the test project). Median ms per pass on mono Debug; the after run had a quieter box: rows no fix touches read about 1.5 times faster.
 
-| id | ms | when | fix |
-|---|---|---|---|
-| PERF-2 | 6.2 / 24, twice in the Tracking Station | map, all rows chain pieces | `CommittedChainIndexScope` around the walk and the marker pass |
-| PERF-7 | 5.4 / 21, 4 per second | Tracking Station | the same scope around the tick, cached inactive map |
-| MAP2-4 | 4.4 / 11.7 | map after a rewind | test "not started" first, hash only on change |
-| GPE1-2 | 3.6 at 100 members, 14 at 200 | one looped mission | scan once per unit per frame |
-| PERF-5 | 1.3 / 6 | flight | tree-by-id dictionary per pass |
-| PERF-6 | +1.6 / +4.5 from 12 to 28 sections | flight | cache the activation start, not StartUT / EndUT |
-| PERF-1, MAP1-4 | 1.4 / 2.9, 511 / 1023 KB; 10 Auto loops 4.1 / 6.2 | flight | compare before formatting; resolve the queue once |
-| GPE1-3 | 1.3 / 2.3, 65 KB | a mission loops | cache the signature on `StateVersion` |
-| PERF-3 | 0.6 / 1.2, 96 / 192 KB | Space Center, 50 supersede rows | read the cached inactive ids |
+| id | when | before | after | built |
+|---|---|---|---|---|
+| PERF-1 | every flight frame | 2.5 ms, 568 KB | 0.3 ms, 0 B (0.13 ms with verbose logging off) | `LogOverlapGateDecision` compares precomputed keys and formats only a line that prints |
+| PERF-2 | map open; twice per frame in the Tracking Station | 6.6 ms | 1.1 ms | each pass collects the looping chains once (`CollectLoopingChainIds`) |
+| PERF-7 | Tracking Station, 4 per second | 4.8 ms | 2.4 ms, 0.9 of it the ghost chain rebuild | the decisions run in one `CommittedChainIndexScope`, the spawns outside it |
+| PERF-5 | flight | 1.0 ms of the flags pass | 0.06 ms | `RecordingStore.FindCommittedTreeOf` tries the position it found last, checked against the tree id |
+| PERF-3 | Space Center, once a Re-Fly was merged | 0.16 ms, 106 KB | 0.04 ms, 0 B | reads the cached `ComputeTimelineInactiveRecordingIds` |
+| MAP2-4 | map open, every recording ahead of the clock (a rewind to the career's start) | 5.9 ms, 216 KB | 0.2 ms, 0 B | the walk asks "has this run started" before the content hash and the chain's member list (`IsRunNotStarted`) |
+
+MAP2-4 was measured again after PR #3399 (its two passes repeated in a benchmark; the after figure is the new test alone). The first walk of a scene still builds every recording's lines, so nothing waits when a recording starts.
+
+- **Not worth it at real sizes** (do not re-file without a save that shows more): PERF-6 (activation start, 0.7 ms for the whole career; no version covers what it reads, so a cache could go stale), GPE1-2 (the largest real mission has 17 recordings: 0.15 ms), GPE1-3 (0.05 ms idle, 0.07 ms looping), MAP1-4 (no real save uses an Auto loop; one adds 0.2 ms).
+- Owed: a re-flight of MFL-1 (map), FRM-1 (map before a recording starts) and TSG-1 (Tracking Station) for unchanged behaviour. CQI-1 (flight) is skipped: it flies only on the steam-mirror copy.
 
 ---
 
-## RECORDINGS-WINDOW-SLOW-REFLY: with an Unfinished Flight open, the Recordings window can take seconds per frame in a large career [FILED 2026-12-22 from the project review, finding RWD2-3; performance, high, size is an estimate]
+## ~~RECORDINGS-WINDOW-SLOW-REFLY: with a Re-Fly point in the save, the Recordings window can take seconds per frame in a large career~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding RWD2-3; performance, high]
 
-- Synthetic measure: one `ComputeMembers` takes 67 / 221 ms at 500 / 1000 recordings with one rewind point; `DrawGroupTree` runs it per folder: about 7 s a frame at 500 (derived). Check a real save first.
-- Cause: `UnfinishedFlightsGroup.ComputeMembers` is not cached and rebuilds an index of all recordings per recording and rewind point.
-- Fix (S): compute the members once per draw, grouped by tree, and build the index once per call.
+- Checked on a played career (the C1Career fixture, 110 recordings, one rewind point, no unfinished flight listed): 67 ms and 23 MB per window event before, 0.2 ms and 15 KB after. The same career at 550 recordings: 516 ms per member list and one list per drawn folder before; after, 2.4 ms for the member list and every folder, plus about 0.1 ms for each drawn row (2.13 ms per 20 rows).
+- Built: the window computes the members once per draw and hands them to every folder; a pass shares one `RewindSlotClaims` (each slot's walks run once, also in the timeline build); a single question no longer builds an index of all recordings. Nothing is kept between draws. `UnfinishedFlightsSlotClaimsTests` compares pass and single answers over every fixture save with a rewind point.
+- Owed: the owner's look at the window in his large career.
 
 ---
 ## ~~PARITY-SWEEP-OUT-OF-MEMORY~~: a long part parity step ran KSP out of memory [FILED and FIXED 2026-12-22 from lane PP-20, run `2026-12-22_0118`; harness seam, medium; xUnit `PartParityMotionRoutingTests`; PP-20 ran all 1625 cases in run `2026-12-22_0311`]

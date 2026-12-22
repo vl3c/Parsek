@@ -157,7 +157,7 @@ namespace Parsek
                 ShowUserError(
                     string.IsNullOrEmpty(canInvokeReason)
                         ? "Rewind failed: precondition check failed"
-                        : $"Rewind failed: {canInvokeReason}");
+                        : $"Rewind failed: {UnfinishedFlightClassifier.PlayerReason(canInvokeReason)}");
                 return;
             }
 

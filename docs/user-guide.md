@@ -2,6 +2,8 @@
 
 Parsek lets you record missions, commit them to the timeline, and rewind to an earlier launch so they play out automatically while you fly new missions.
 
+Parsek runs in Career, Science and Sandbox games only. In Making History missions, the mission builder and stock training or scenario saves it stays off: no toolbar button, no recording, ghosts or rewind, and no changes to stock screens.
+
 ## Controls
 
 | Key | Action |
@@ -72,8 +74,7 @@ When Parsek needs you to decide what happens to a recorded flight (see below for
 
 | Situation | Options |
 |-----------|---------|
-| Vessel destroyed or no snapshot | Merge to Timeline, Discard |
-| Vessel intact with snapshot | Merge to Timeline, Discard |
+| Vessel destroyed or intact | Merge to Timeline, Discard |
 
 - **Merge to Timeline** - Recording is merged; if the vessel is intact, it will appear in the game world when the ghost finishes playing
 - **Discard** - Recording is thrown away. Every career effect captured during the discarded flight - contracts accepted or completed, tech researched, crew changes, milestones achieved, funds/science/reputation deltas - is rolled back as if the flight never happened. (Career actions unrelated to a recording, e.g. unlocking a tech node at KSC, stay.)
@@ -94,8 +95,8 @@ When a vessel stages, decouples, or undocks into two or more controllable pieces
 - **Fly** - re-flies the unfinished vessel from the moment of the split. Parsek loads the Rewind Point quicksave, strips the other split siblings to ghosts, and hands you the active vessel. Fly is greyed, with the reason on hover, while it cannot run safely (for example while another re-fly is in progress, or while the split still lies in your future after a Rewind to Launch).
 - **During a Re-Fly** - you can fly only the re-flown vessel and its own crew on EVA (EVA, boarding, docking and undocking work as usual); switching to any other vessel, including a piece the re-fly itself separates, does nothing. Rewards are filed under the vessel that earned them. A vessel a later committed flight still uses appears as a ghost until that flight takes it over. When you merge, Parsek first checks that the merge would not lower your funds, science or reputation at any point on the timeline, kill a kerbal a later flight needs or wreck a building a later upgrade uses; if it would, the Merge dialog says why and offers Discard only. If the re-fly loses more reputation than the flight it replaces, the original loss is kept instead. Discard and Retry always work and put your career back exactly as it was before the Re-Fly; after a Rewind to Launch, what your committed flights earn later still arrives when the timeline reaches it.
 - **Seal** - closes the slot for good: the flight as recorded becomes final and leaves Unfinished Flights, and once every slot of a Rewind Point is closed its quicksave is deleted.
-- **Merging the re-fly** - when your re-fly ends, the normal Merge dialog appears. Merging writes supersede relations for the retired siblings; if the re-fly reached a stable ending (orbit, landed, splashed, recovered, docked, boarded), split again, or earned anything after the split (science, funds, reputation, a milestone, a contract result, a recovery), the slot seals; if it crashed and earned nothing it stays an Unfinished Flight you can re-fly again from the same slot. When the slot could stay open, the dialog offers "Merge & Seal" beside "Commit (don't seal)". When the merge takes the old flight's losses off your career, a short message says which: a kerbal's death, a contract failure, a reputation penalty.
-- **What survives supersede** - Only a flight that earned nothing after its separation can be re-flown, so merging a re-fly undoes only what the replaced flight lost: its crew deaths, the reputation lost for them and for the vessel, and building damage. Nothing your career already counted on is taken back: science, funds, reputation gains, milestones, contract results, tech, facilities and strategies stay, and so do Space Center actions, starting balances and launch costs. What the re-fly itself earns and loses counts in their place.
+- **Merging the re-fly** - when your re-fly ends, the normal Merge dialog appears. Merging replaces the old flights with the new one; if the re-fly reached a stable ending (orbit, landed, splashed, recovered, docked, boarded), split again, or earned anything after the split (science, funds, reputation, a milestone, a contract result, a recovery), the slot seals; if it crashed and earned nothing it stays an Unfinished Flight you can re-fly again from the same slot. When the slot could stay open, the dialog offers "Merge & Seal" beside "Commit (don't seal)". When the merge takes the old flight's losses off your career, a short message says which: a kerbal's death, a contract failure, a reputation penalty.
+- **What stays after a merge** - Only a flight that earned nothing after its separation can be re-flown, so merging a re-fly undoes only what the replaced flight lost: its crew deaths, the reputation lost for them and for the vessel, and building damage. Nothing your career already counted on is taken back: science, funds, reputation gains, milestones, contract results, tech, facilities and strategies stay, and so do Space Center actions, starting balances and launch costs. What the re-fly itself earns and loses counts in their place.
 - **Revert during re-fly** - pressing stock Revert-to-Launch or Revert-to-VAB/SPH while a session is active shows the same three-option dialog: Retry from Rewind Point (re-loads the split moment in FLIGHT either way), Discard Re-fly (throws away the current attempt and returns you to the scene you clicked at the split UT; the tree's other re-fly state is preserved and the Unfinished Flights entry remains), or Continue Flying (Esc does the same). On a game with "Allow Revert" off (the Hard preset) stock hides the revert buttons, so Retry is not offered there; leave the flight (Esc > Space Center) to merge or discard the re-fly.
 - **Disk usage** - Settings > Diagnostics shows "Rewind points on disk" (total size + file count; hover it for the live counts). Rewind Points self-reap when the split has been fully resolved.
 
@@ -122,7 +123,7 @@ After merging, wait on the pad (or time warp) until UT reaches the recording's t
 
 ### Crew Management
 
-When you choose "Merge to Timeline", the recorded crew (e.g. Jeb) are reserved for the deferred vessel spawn. A replacement kerbal with the same trait is hired automatically so your available crew pool stays the same size. When the vessel spawns at EndUT, the original crew board it and the replacement is removed.
+When you choose "Merge to Timeline", the recorded crew (e.g. Jeb) are reserved for the deferred vessel spawn. A replacement kerbal with the same trait is hired automatically so your available crew pool stays the same size. When the recording ends and the vessel appears, the original crew board it and the replacement is removed.
 
 ### Timeline Window
 
@@ -313,7 +314,7 @@ At the Space Center, each mission's **Watch** button in the Missions window read
   - A vessel a committed flight still uses after the rewind moment (flies, docks with, boards, moves cargo with, picks up or recovers) is held back until that flight reaches it, including a vessel from another mission. In flight it shows as a ghost where it was; the Space Center and the Tracking Station show nothing for it until its flight's own ghost appears. The flight's end brings it back as a real vessel. If that flight recovers it, it stays gone: you cannot recover it yourself, and its recovery is paid once, when the timeline reaches it.
 - **FF** instantly advances the game clock to a future recording's launch UT. The current scene stays (KSC stays KSC, flight stays on the current vessel). If a ghost is being watched, watch transfers to the fast-forwarded recording.
 
-Both buttons show a confirmation dialog naming the recording before acting. A forward jump says how far the clock moves in calendar words ("Time will advance by 2 years, 363 days, 3 hours and 57 minutes."), and the message after it in short form (`2y 363d 3h 57m`), on your calendar setting. Disabled buttons hover-tip their blocker ("recording in progress", "no rewind save", etc.).
+Both buttons show a confirmation dialog naming the recording before acting. A forward jump says how far the clock moves in calendar words ("Time will advance by 2 years, 363 days, 3 hours and 57 minutes."), and the message after it in short form (`2y 363d 3h 57m`), on your calendar setting. Disabled buttons hover-tip their blocker ("Stop recording before rewinding", "Rewind save file missing", etc.).
 
 ### Real Spawn Control
 
@@ -344,21 +345,17 @@ Click the "Kerbals" button in the main Parsek window to open the Kerbals window.
 
 - **Roster** - one row per kerbal, answering "who can I fly right now, and why not". Rows are grouped by crew slot: a kerbal's stand-ins are listed directly under him, marked with a tree line.
   - **Kerbal** - name and trait.
-  - **Status now** - one of `Available`, `Assigned (vessel name)`, `On EVA`, `Reserved: aboard <vessel>` (a committed flight ends with him aboard that vessel), `Reserved: <mission>` (a committed flight holds him), `Reserved for <kerbal>` (a stand-in held while covering someone else's seat), `Stand-in for <kerbal>` (only while he is actually covering the seat; the cell adds `(aboard <vessel>)` when it fits, or names the craft on hover), `Retired`, or `Lost`. Hover a `Reserved` status to see which flight holds the kerbal: a reservation does not end when the flight's date passes; it lasts while that flight stays on timeline. Hover a `Lost` status to see the mission he died on; when an Unfinished Flight whose re-fly would reach his death is open (he died aboard that separated vessel, or on an EVA from it), the hover also says re-flying it can undo the loss.
-  - **Last flight** - the kerbal's most recent recorded flight and how it ended. Click it to scroll the Timeline window to that flight.
+  - **Status now** - one of `Available`, `Assigned (vessel name)`, `On EVA`, `Reserved: aboard <vessel>` (a committed flight ends with him aboard that vessel), `Reserved: <mission>` (a committed flight holds him), `Reserved for <kerbal>` (a stand-in held while covering someone else's seat), `Stand-in for <kerbal>` (only while he is actually covering the seat; the cell adds `(aboard <vessel>)` when it fits, or names the craft on hover), `Retired`, or `Lost`. Hover a `Reserved` status to see which flight holds the kerbal: a reservation does not end when the flight's date passes; it lasts while that flight stays on timeline. Hover a `Lost` status to see the mission he died on; when an Unfinished Flight whose re-fly would reach his death is open (he died aboard that separated vessel, or on an EVA from it), the hover also says re-flying it can undo the loss. A kerbal the Astronaut Complex lists as lost reads `Lost` here too, also when no recorded flight caused it.
+  - **Last flight** - the kerbal's most recent recorded flight and how it ended. Click it to scroll the Timeline window to that flight's start.
   - Kerbals with nothing to report - available, no reservation, no stand-in, no recorded flight - are collected behind one closed row, `Available, no recorded flights (N)`. Click it to list them.
 - **Flights** - every mission a kerbal flew, grouped per kerbal.
   - Each group's header reads `Name [Trait] - N missions: n recovered, n lost, n aboard, n unknown`, and clicking it folds the rows away and leaves that summary.
   - **One row per mission**, not one per recorded flight segment: a mission flown across several segments (a launch, a docking, a landing) is one row. Rows carry the mission's launch **Date** (calendar time, the same form the Timeline uses), the **Mission** name (followed by `(flown by <kerbal>)` when a stand-in flew that seat instead of its owner), and its final **Outcome** (`Recovered`, `Lost`, `Still aboard`, or `Outcome unknown` when the mission has no recorded ending). Hovering the Outcome cell lists every segment and how each one ended; hovering the Mission cell names the underlying recording.
-  - **Click any row to scroll the Timeline window to the mission's last recorded flight** (it opens the Timeline if it is closed).
+  - **Click any row to scroll the Timeline window to that flight's start.** It opens the Timeline if it is closed, and clears a filter or time range that hides the flight.
 
 When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. Trying to dismiss a kerbal Parsek manages (reserved, standing in, or retired) shows an "Action Blocked" dialog explaining why. In the Astronaut Complex and the VAB/SPH crew dialog, a reserved kerbal's row and tooltip use the same words as this window.
 
-The window is draggable and resizable. Fold state is transient: it survives closing and reopening the window, and resets on a scene change.
-
-Parsek runs in Career, Science and Sandbox games only. In Making History missions, the mission builder and stock training or scenario saves it stays off: no toolbar button, no recording, ghosts or rewind, and no changes to stock screens.
-
-The window is draggable and resizable down to 520 x 320, and the tab bar uses the same styling as the rest of Parsek. It keeps its tab and its folds when you close and reopen it.
+The window is draggable and resizable down to 586 x 150. It keeps its tab and its folds when you close and reopen it; the folds reset on a scene change.
 
 ### Settings
 
@@ -410,7 +407,7 @@ Diagnostics (Advanced only):
 | Render probe | Off | In flight, write the camera, floating origin, time warp, Scatterer and EVE render state to `KSP.log` when it changes, for reports of render artifacts. Ctrl+Shift+Y writes a MARK line and a fresh snapshot at the moment you see the problem |
 | Write readable .txt recording copies | Off | Also write human-readable `.txt` copies next to the binary recording files, useful for bug reports. Costs extra disk. An install that already stored this setting keeps its value |
 | In-Game Test Runner | - | Opens a runtime-test window. Ctrl+Shift+T opens a separate one of its own, in any scene |
-| Run Diagnostics Report | - | Dumps a full diagnostics snapshot to `KSP.log` |
+| Run Diagnostics Report | - | Writes a full report to `KSP.log`, for a bug report |
 | Rewind points on disk | - | Size and file count of this save's Rewind Point quicksaves. Hover it for the live Rewind Point count and how many are crashed, stable or concluded |
 
 There is no way to delete recordings, one at a time or all at once: a committed recording is part of the timeline and the career ledger, and removing it would break both. To stop seeing a recording, tick its **Archive** checkbox in the Recordings tab.
@@ -467,8 +464,7 @@ Parsek handles several edge cases automatically. These are logged to `KSP.log` (
 ### Recording
 
 Auto-recording is always on. The three auto-record toggles earlier versions of this guide
-described were hidden by the 2026-08-27 settings simplification and are hardwired on; they
-are drawn nowhere and cannot be turned off.
+described are gone from Settings and cannot be turned off.
 
 - **Auto-start on launch** - Recording begins automatically when a vessel leaves the pad or runway (transitions out of PRELAUNCH). A screen message confirms "Recording STARTED (auto)".
 - **Auto-start on EVA from pad** - Going EVA from a vessel sitting on the pad/runway also auto-starts recording on the EVA kerbal.
@@ -495,7 +491,7 @@ are drawn nowhere and cannot be turned off.
 - **Collision check** - Before a vessel spawns, Parsek checks its bounding box against every vessel already there. If they would overlap, the spawn is blocked and retried, or placed at an earlier clear point along the recorded path. This can happen when multiple recordings end near the same location.
 - **Launch pad and runway** - A flight that ends parked on the launch pad or runway does not spawn a vessel at all: the flight is retired and its crew is freed.
 - **Duplicate prevention** - Each spawned vessel is tracked by its persistent ID. If the vessel already exists (e.g. after a scene change), it won't be spawned again.
-- **Dead crew removal** - If a crew member died during the recording but the vessel survived, they are removed from the snapshot before spawning.
+- **Dead crew removal** - If a crew member died during the recording but the vessel survived, they are not aboard when the vessel appears.
 - **Messages** - A vessel appearing at the end of its flight says so on screen ("Vessel '...' has appeared!"). Debris appears quietly: no message, no "Nearby craft" notice, and the merge messages count vessels without their debris.
 
 ### Resources
@@ -523,8 +519,8 @@ are drawn nowhere and cannot be turned off.
 
 - **Leaving Flight** - If you leave Flight without reverting (Esc > Space Center, Tracking Station or Quit to Main Menu), the mission is committed to the timeline automatically, with the same result as Merge to Timeline: a vessel that survived still appears as a real vessel when its ghost finishes. A flight that never left the pad is discarded instead. Ending a Re-Fly asks with the Merge dialog.
 - **Quit without saving** - When KSP can't save (in the atmosphere, under thrust, moving on the ground, on a ladder) the Esc menu offers to quit without saving, and the game goes back to the last save. The recording follows it: the flight since that save is dropped from the timeline as it is from the world, with no Merge dialog. This makes it a deliberate way to throw away a flight you don't want to keep. Ending a Re-Fly this way still asks with the Merge dialog.
-- **Revert to Launch / VAB / SPH** - KSP's stock flight-results dialog (with its Revert buttons) shows first on a crash; Parsek no longer pre-empts it. Picking Revert unstashes the in-progress recording without deleting it - sidecar files and career events captured during the reverted flight stay on disk, so a quicksave you took during the flight can still be F9'd back into. The reverted flight's career events are hidden from the current career's ledger because its recording was never committed. A flight you did commit during the reverted flight (for example one merged when you switched to another vessel) stays on the timeline, so a vessel it flies, docks with, boards or recovers later is held back after the revert as after a rewind (see Rewind / Fast-Forward); the vessel you launched and reverted stays yours. To keep the flight instead, pick **Space Center** (or any non-revert exit).
-- **Missed EndUT** - If a recording's EndUT passes while you're in the Space Center or Tracking Station, reserved crew are automatically freed so they don't stay stuck as Assigned forever.
+- **Revert to Launch / VAB / SPH** - KSP's stock flight-results dialog (with its Revert buttons) shows first on a crash; Parsek no longer pre-empts it. Picking Revert takes the flight's recording off the timeline without deleting it: the recording and the career events captured during the flight stay on disk, so a quicksave you took during the flight can still be loaded. The reverted flight's career events are hidden from the current career's ledger because its recording was never committed. A flight you did commit during the reverted flight (for example one merged when you switched to another vessel) stays on the timeline, so a vessel it flies, docks with, boards or recovers later is held back after the revert as after a rewind (see Rewind / Fast-Forward); the vessel you launched and reverted stays yours. To keep the flight instead, pick **Space Center** (or any non-revert exit).
+- **A recording that ends while you are away** - If a recording ends while you're in the Space Center or Tracking Station, reserved crew are automatically freed so they don't stay stuck as Assigned forever.
 
 ## The Cheat Menu (Alt+F12)
 

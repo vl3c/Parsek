@@ -2080,6 +2080,10 @@ namespace Parsek
                 }
             }
 
+            // The dock marks of a docking this load undid go with it, before the holds below read
+            // which vessel each recording hands on.
+            ClearDockMarksUndoneByLoad(refinedLoadKind, node, recordings);
+
             // Reconcile spawn state after all restore + strip operations (#168).
             // If a recording's SpawnedVesselPersistentId points to a vessel that was
             // stripped, reset the PID so the vessel can be re-spawned at the correct time.
@@ -2980,8 +2984,9 @@ namespace Parsek
             ReFlyRevertButtonGate.Unsubscribe();
             // Phase 6 of Rewind-to-Staging: clear the per-RP precondition
             // cache so the dict does not grow unbounded across long sessions
-            // (Fix 8). The cache is 60s-TTL'd anyway but long-lived scene loops
-            // can accumulate entries faster than TTL cleanup.
+            // (Fix 8). Correctness rests on it too: an answer about an unchanged
+            // file has no other end (PreconditionCache.IsValid), so without this
+            // clear a pass or a missing-parts refusal would outlive the scene.
             RewindInvoker.PreconditionCache.ClearAll();
             // Phase 2 (ghost rendering pipeline, design doc §18 Phase 2):
             // drop the in-memory anchor ε map on scenario teardown so a

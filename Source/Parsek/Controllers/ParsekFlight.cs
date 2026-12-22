@@ -2642,6 +2642,7 @@ namespace Parsek
             {
                 ParsekLog.Info("Flight",
                     "OnFlightReady: live recorder/tree already own the current flight — skipping reset");
+                RunSceneEntryTimelineStepsIfNotYetRun("live-recorder");
                 ConsumeFreshRecordingAfterDiscardedRestore(restoreScheduled: false);
                 return;
             }
@@ -2658,6 +2659,7 @@ namespace Parsek
                     $"OnFlightReady: keeping tree '{activeTree.TreeName}' id={activeTree.Id} " +
                     $"recordings={activeTree.Recordings.Count.ToString(CultureInfo.InvariantCulture)} " +
                     "stopped before flight ready in this scene - skipping reset");
+                RunSceneEntryTimelineStepsIfNotYetRun("stopped-tree");
                 ConsumeFreshRecordingAfterDiscardedRestore(restoreScheduled: false);
                 return;
             }
@@ -2755,43 +2757,7 @@ namespace Parsek
                     "OnFlightReady: no pending cleanup data — skipping CleanupOrphanedSpawnedVessels");
             }
 
-            // Seed lastLandedUT if vessel is already on the surface (save-loaded pad, Mun lander, etc.)
-            var activeVessel = FlightGlobals.ActiveVessel;
-            if (activeVessel != null &&
-                (activeVessel.situation == Vessel.Situations.LANDED ||
-                 activeVessel.situation == Vessel.Situations.SPLASHED))
-            {
-                lastLandedUT = Planetarium.GetUniversalTime();
-                ParsekLog.Verbose("Flight", $"Seeded lastLandedUT={lastLandedUT:F1} (vessel already {activeVessel.situation})");
-            }
-
-            // Phase 6b: Evaluate ghost chains and ghost claimed vessels
-            uint flightReadyPlayerPid = activeVessel != null ? activeVessel.persistentId : 0u;
-            bool playerGhostedBeforeChainFeed = flightReadyPlayerPid != 0
-                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
-            SpawnHost.EvaluateAndApplyGhostChains();
-            bool playerGhostedByChainFeed = !playerGhostedBeforeChainFeed && flightReadyPlayerPid != 0
-                && vesselGhoster != null && vesselGhoster.IsGhosted(flightReadyPlayerPid);
-            PlaybackHost.RestoreReFlyInvokeHoldsFromMarker(Planetarium.GetUniversalTime());
-            PlaybackHost.RestoreRewindVesselHolds(Planetarium.GetUniversalTime());
-            // A flight load outside Re-Fly onto a vessel a committed flight claims: the chain
-            // feed ghosted it, so the player leaves for the Space Center (design 12.5).
-            OnFlightReadyClaimedPlayerVesselLeave(flightReadyPlayerPid, playerGhostedByChainFeed);
-
-            // Capture active vessel PID at scene entry for stateless spawn dedup bypass.
-            // After revert, the pad vessel shares the same PID as recorded vessels — at
-            // spawn time, SpawnVesselOrChainTip checks this static PID instead of relying
-            // on per-recording transient flags that could be lost on Recording recreation.
-            SceneEntryVesselScope.SceneEntryActiveVesselPid =
-                (activeVessel != null) ? activeVessel.persistentId : 0;
-            SceneEntryVesselScope.SceneEntryActiveVesselGuid =
-                (activeVessel != null && activeVessel.id != Guid.Empty)
-                    ? activeVessel.id.ToString("N")
-                    : null;
-            if (SceneEntryVesselScope.SceneEntryActiveVesselPid != 0)
-                ParsekLog.Verbose("Flight",
-                    $"Scene entry active vessel pid={SceneEntryVesselScope.SceneEntryActiveVesselPid} " +
-                    $"guid={SceneEntryVesselScope.SceneEntryActiveVesselGuid ?? "(none)"}");
+            RunSceneEntryTimelineSteps("flight-ready");
 
             MaybeShowPendingTreeMergeDialogOnFlightReady();
 

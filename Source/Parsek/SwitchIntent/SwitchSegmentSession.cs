@@ -88,6 +88,16 @@ namespace Parsek
         /// </summary>
         internal string CommittedTreeId;
 
+        /// <summary>
+        /// The background member's recording this switch gave an ending
+        /// (<c>ParsekFlightSwitchContinuation.StampTerminalOnSwitchClosedBgOrigin</c>), because
+        /// the segment takes the vessel over. Null when the switch stamped nothing: a recording
+        /// that already had an ending is never named here. The scoped discard takes the ending
+        /// back (todo LOOK-AT-SHIP-STOPS-ITS-RECORDING). Optional key; an older save lacks it and
+        /// keeps the ending, as before.
+        /// </summary>
+        internal string EndingStampedRecordingId;
+
         internal const string NodeName = "SWITCH_SEGMENT_SESSION";
 
         /// <summary>Writes this session as a child node on <paramref name="parent"/>.</summary>
@@ -107,6 +117,8 @@ namespace Parsek
             node.AddValue("intentId", IntentId.ToString("D", ic));
             if (!string.IsNullOrEmpty(CommittedTreeId))
                 node.AddValue("committedTreeId", CommittedTreeId);
+            if (!string.IsNullOrEmpty(EndingStampedRecordingId))
+                node.AddValue("endingStampedRecordingId", EndingStampedRecordingId);
 
             // Emit the presence sentinel so absent-vs-empty round-trips
             // safely. Mirror of REFLY_SESSION_MARKER's preSessionBranchPointIdsPresent.
@@ -167,6 +179,7 @@ namespace Parsek
             string parentRecordingId = node.GetValue("parentRecordingId");
             string activeSegmentRecordingId = node.GetValue("activeSegmentRecordingId");
             string committedTreeId = node.GetValue("committedTreeId");
+            string endingStampedRecordingId = node.GetValue("endingStampedRecordingId");
 
             // LOW 17 (PR #876 review): log Verbose when an optional numeric
             // field fails to parse, instead of silently defaulting to 0.
@@ -214,6 +227,8 @@ namespace Parsek
                 EntryReason = entryReason,
                 IntentId = intentId,
                 CommittedTreeId = string.IsNullOrEmpty(committedTreeId) ? null : committedTreeId,
+                EndingStampedRecordingId = string.IsNullOrEmpty(endingStampedRecordingId)
+                    ? null : endingStampedRecordingId,
                 // Populated below conditional on presence sentinel: a sentinel
                 // of "false" loads as null (distinguishing it from the empty
                 // list "true" sentinel). LOW 11 (PR #876 review).
