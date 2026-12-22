@@ -5,6 +5,8 @@ C:ParsekLog.Verbose
 S:"Scenario"
 S:$"SpliceMissingCommittedRecordings: tree id={loadedTree.Id} has no in-memory "
 S:$"committed counterpart — nothing to splice"
+C:SettleUnreadableKeptRecordings
+S:"SpliceMissingCommittedRecordings"
 A:loadedBefore
 A:committedCount
 A:splicedRecordings

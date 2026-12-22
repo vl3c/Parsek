@@ -57,6 +57,8 @@ A:ctx.Status
 S:"running"
 A:onLoadInProgress
 C:ClearFlightSceneReadyForVesselSwitchFlag
+C:SidecarLockRetry.BeginScope
+S:"load"
 A:node
 A:ctx.Phase
 S:"reset-dialog"
@@ -918,6 +920,8 @@ C:LogScenarioLifecycleException
 S:"OnLoad"
 C:HoldSaveAfterColdLoadFault
 A:onLoadInProgress
+C:LogSidecarLockSummary
+C:SidecarLockRetry.EndScope
 C:SidecarVersionResolution.End
 S:"cold-onload"
 C:KerbalLoadRepairDiagnostics.Reset
