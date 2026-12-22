@@ -100,7 +100,9 @@ namespace Parsek.Tests
                 if (exempt.Contains(Path.GetFileName(path)))
                     continue;
 
-                if (StripComments(ParsekFlightSourceFiles.ReadText(path)).Contains("IsGhostOnBody("))
+                string raw = ParsekFlightSourceFiles.ReadText(path);
+                if (!SourceScanText.HoldsAny(raw, "IsGhostOnBody(")) continue;
+                if (StripComments(raw).Contains("IsGhostOnBody("))
                     offenders.Add(rel);
             }
 

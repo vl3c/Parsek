@@ -1132,8 +1132,8 @@ red. A comparison against "whatever main is now" decays into a comparison of a c
 with itself. Advancing that sha is a deliberate act, only correct alongside a fresh set
 of L3 measurements taken at the new sha, and a companion cell refuses any BASELINE_REFS
 entry that is not sha-shaped so a branch name cannot come back. `tests.yml` checks out
-at `fetch-depth: 0` so the sha resolves in CI and the class RUNS there rather than
-self-skipping - a skip in a CI log means that setting was lost, not that the claim is
+the full commit graph and fetches that sha's `mlib.py` before the suite, so the class
+RUNS in CI rather than self-skipping - a skip in a CI log means that setting was lost, not that the claim is
 unprovable.
 
 **A second AMENDMENT, 2026-10-25: the science-mode knobs (all optional).** The scripted

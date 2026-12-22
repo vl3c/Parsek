@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 
 namespace Parsek.Tests
 {
@@ -17,6 +18,9 @@ namespace Parsek.Tests
     ///   never given out.
     /// - The cache holds parsed files only, packed (see <see cref="Packed"/>), and the outputs of
     ///   the snapshot sidecar loader, never a Recording, a RecordingTree or a test result.
+    /// - Trajectory texts and snapshots are kept by file CONTENT: many fixtures are later states or
+    ///   career copies of another one, so about 40% of those files are byte-identical copies, and
+    ///   one parse serves them all. Neither reader puts the path into what it returns.
     /// - A file that is missing or fails to read is not cached: the caller sees exactly what the
     ///   uncached read gives it, every time.
     /// - One lock guards the maps: a class outside the Sequential collection may run in
@@ -34,6 +38,8 @@ namespace Parsek.Tests
             new Dictionary<string, Packed>(StringComparer.Ordinal);
         private static readonly Dictionary<string, SnapshotResult> snapshots =
             new Dictionary<string, SnapshotResult>(StringComparer.Ordinal);
+        private static readonly Dictionary<string, string> contentKeys =
+            new Dictionary<string, string>(StringComparer.Ordinal);
         private static readonly Dictionary<string, string> strings =
             new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -60,6 +66,36 @@ namespace Parsek.Tests
             return s;
         }
 
+        /// <summary>What ConfigNode.AddValue stores for <paramref name="value"/> (stock's private
+        /// CleanupInput: line breaks dropped, a tab made a space). Done once here, so a rebuild adds
+        /// the value as it is; cleaning a cleaned value again changes nothing.</summary>
+        private static string Cleaned(string value)
+            => value?.Replace("\n", "").Replace("\r", "").Replace("\t", " ");
+
+        /// <summary>The key of a file's content, read once per path and process.</summary>
+        private static string ContentKey(string fullPath)
+        {
+            if (contentKeys.TryGetValue(fullPath, out string key)) return key;
+            byte[] bytes = File.ReadAllBytes(fullPath);
+            using (var sha = SHA256.Create())
+                key = Convert.ToBase64String(sha.ComputeHash(bytes));
+            contentKeys[fullPath] = key;
+            return key;
+        }
+
+        /// <summary>The first path of each distinct file content, in the given order: a byte
+        /// identical copy in another fixture proves nothing the first one did not.</summary>
+        internal static IEnumerable<string> DistinctByContent(IEnumerable<string> paths)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string path in paths)
+            {
+                bool first;
+                lock (Gate) first = seen.Add(ContentKey(Path.GetFullPath(path)));
+                if (first) yield return path;
+            }
+        }
+
         private static Packed Pack(ConfigNode node)
         {
             if (node == null) return null;
@@ -75,7 +111,7 @@ namespace Parsek.Tests
             {
                 ConfigNode.Value v = node.values[i];
                 packed.Pairs[2 * i] = Pooled(v.name);
-                packed.Pairs[2 * i + 1] = Pooled(v.value);
+                packed.Pairs[2 * i + 1] = Pooled(Cleaned(v.value));
                 if (v.comment != null)
                 {
                     if (packed.ValueComments == null) packed.ValueComments = new string[count];
@@ -107,7 +143,12 @@ namespace Parsek.Tests
             if (!string.IsNullOrEmpty(packed.Comment)) node.comment = packed.Comment;
             string[] pairs = packed.Pairs;
             for (int i = 0; i < pairs.Length; i += 2)
-                node.AddValue(pairs[i], pairs[i + 1], packed.ValueComments?[i / 2]);
+            {
+                string comment = packed.ValueComments?[i / 2];
+                // AddValue on a value that is already cleaned is this Add; it refuses a null one.
+                if (pairs[i + 1] == null) node.AddValue(pairs[i], null, comment);
+                else node.values.Add(new ConfigNode.Value(pairs[i], pairs[i + 1], comment));
+            }
             foreach (Packed child in packed.Children)
                 UnpackInto(child, node.AddNode(child.Name));
         }
@@ -210,14 +251,15 @@ namespace Parsek.Tests
         /// ConfigNode.Load reads it. A missing file goes straight to ConfigNode.Load, uncached.</summary>
         internal static ConfigNode LoadTextNode(string path)
         {
-            string key = Path.GetFullPath(path);
+            string full = Path.GetFullPath(path);
             lock (Gate)
             {
+                if (!contentKeys.ContainsKey(full) && !File.Exists(full))
+                    return ConfigNode.Load(path);
+                string key = ContentKey(full);
                 if (!textNodes.TryGetValue(key, out Packed cached))
                 {
-                    if (!File.Exists(key))
-                        return ConfigNode.Load(path);
-                    ConfigNode loaded = ConfigNode.Load(key);
+                    ConfigNode loaded = ConfigNode.Load(full);
                     if (loaded == null)
                         return null;
                     cached = Pack(loaded);
@@ -228,8 +270,10 @@ namespace Parsek.Tests
             }
         }
 
-        private static string KeyOf(string path)
-            => string.IsNullOrEmpty(path) ? "" : Path.GetFullPath(path);
+        /// <summary>The content key of a snapshot file, "" when there is none (which is all the
+        /// loader reads of a path besides its log line).</summary>
+        private static string SnapshotKey(string path)
+            => string.IsNullOrEmpty(path) || !File.Exists(path) ? "" : ContentKey(Path.GetFullPath(path));
 
         private sealed class SnapshotResult
         {
@@ -241,9 +285,9 @@ namespace Parsek.Tests
 
         /// <summary>
         /// RecordingSidecarStore.LoadSnapshotSidecarsFromPaths with its decoded result kept per
-        /// input: the two paths, the recording's ghost snapshot mode and, when the recording
+        /// input: the two files' contents, the recording's ghost snapshot mode and, when the recording
         /// carries no launch guid yet, the guid the load backfills. Those are every input the
-        /// production loader reads besides the files and its log context, so a hit writes the
+        /// production loader reads besides its log context, so a hit writes the
         /// same four fields the loader would (as fresh copies). A load that throws is not
         /// cached and throws again on the next call.
         /// </summary>
@@ -255,9 +299,9 @@ namespace Parsek.Tests
                 return;
             }
             bool guidUnknown = string.IsNullOrEmpty(rec.RecordedVesselGuid);
-            string key = KeyOf(vesselPath) + "|" + KeyOf(ghostPath) + "|" + (int)rec.GhostSnapshotMode + "|" + (guidUnknown ? "?" : "known");
             lock (Gate)
             {
+                string key = SnapshotKey(vesselPath) + "|" + SnapshotKey(ghostPath) + "|" + (int)rec.GhostSnapshotMode + "|" + (guidUnknown ? "?" : "known");
                 if (!snapshots.TryGetValue(key, out SnapshotResult r))
                 {
                     RecordingSidecarStore.LoadSnapshotSidecarsFromPaths(rec, vesselPath, ghostPath);

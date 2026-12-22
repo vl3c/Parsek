@@ -12,6 +12,7 @@ has no git history (a tarball or shallow clone).
 
 import contextlib
 import datetime
+import functools
 import io
 import json
 import pathlib
@@ -2320,6 +2321,15 @@ class HistoryWindowDateTests(unittest.TestCase):
         self.assertEqual(files["Beta.cs"]["90d"]["commits"], 0)
 
 
+@functools.lru_cache(maxsize=None)
+def real_tree():
+    """(model, history, growth) of the real tree and repository, read once per process
+    for the two real-tree classes below (read-only)."""
+    rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
+    model = archview.build_model(REAL_SOURCE, rules, tooling)
+    return (model, *archview.read_history(archview.REPO_ROOT, model, rules))
+
+
 @unittest.skipUnless((REPO_ROOT / ".git").exists(), "no git checkout")
 class RealHistorySmokeTests(unittest.TestCase):
     """The real repository's history, read the way the Atlas reads it. Skips
@@ -2327,9 +2337,7 @@ class RealHistorySmokeTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
-        cls.model = archview.build_model(REAL_SOURCE, rules, tooling)
-        cls.history, cls.growth = archview.read_history(archview.REPO_ROOT, cls.model, rules)
+        cls.model, cls.history, cls.growth = real_tree()
 
     def setUp(self):
         if not self.history.get("measured"):
@@ -3962,11 +3970,9 @@ RATCHET_CUT_ORDER = [
 class RealTreeSmokeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        rules, tooling, _forbidden, _allowed = archview.load_rules(archview.DEFAULT_MODULES)
-        cls.model = archview.build_model(REAL_SOURCE, rules, tooling)
+        cls.model, cls.history, growth = real_tree()
         cls.by_name = {module["name"]: module for module in cls.model["modules"]}
         cls.types = {entry["name"]: entry for entry in cls.model["types"]}
-        cls.history, growth = archview.read_history(archview.REPO_ROOT, cls.model, rules)
         cls.has_history = cls.history["commits"] > 0
         cls.sizes = archview.size_report(
             cls.model, cls.history, growth, archview.load_size_settings(archview.DEFAULT_MODULES)
@@ -4745,7 +4751,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         pattern = re.compile(r"\brecord\s+(?:class\s+|struct\s+)?[A-Z]")
         for rel in archview.iter_source_files(REAL_SOURCE):
             text = (REAL_SOURCE / rel).read_text(encoding="utf-8-sig", errors="replace")
-            stripped = archview.strip_comments_and_strings(text)
+            stripped = archview.scan_source(text)[0]
             self.assertIsNone(pattern.search(stripped), "record declaration in %s" % rel.as_posix())
 
 

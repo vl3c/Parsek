@@ -165,7 +165,9 @@ namespace Parsek.Tests
             {
                 string rel = file.Substring(src.Length + 1).Replace('\\', '/');
                 if (rel.StartsWith("InGameTests/", StringComparison.Ordinal)) continue;
-                string text = WithoutBuilders(PartParityStateRulesTests.StripComments(File.ReadAllText(file)));
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "PartEventType.")) continue;
+                string text = WithoutBuilders(PartParityStateRulesTests.StripComments(raw));
                 if (Regex.IsMatch(text, InlineDecoupleOrDeath)) offenders.Add(rel);
             }
             Assert.True(offenders.Count == 0, string.Join("\n", offenders));
@@ -478,7 +480,9 @@ namespace Parsek.Tests
             string src = Path.Combine(Root(), "Source", "Parsek");
             foreach (string file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories))
             {
-                direct += Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "SpawnExplosionFx(")) continue;
+                direct += Regex.Matches(PartParityStateRulesTests.StripComments(raw),
                     @"\bSpawnExplosionFx\(").Count;
             }
             Assert.Equal(2, direct);   // its declaration and the fallback's last resort
@@ -506,8 +510,12 @@ namespace Parsek.Tests
             int notes = 0;
             string src = Path.Combine(Root(), "Source", "Parsek");
             foreach (string file in Directory.GetFiles(src, "*.cs", SearchOption.AllDirectories))
-                notes += Regex.Matches(PartParityStateRulesTests.StripComments(File.ReadAllText(file)),
+            {
+                string raw = SourceTextCache.ReadAllText(file);
+                if (!SourceScanText.HoldsAny(raw, "GhostTransientFxRecord.Note(")) continue;
+                notes += Regex.Matches(PartParityStateRulesTests.StripComments(raw),
                     @"GhostTransientFxRecord\.Note\(").Count;
+            }
             Assert.Equal(5, notes);
         }
 

@@ -205,7 +205,7 @@ namespace Parsek.Tests
             {
                 if (Path.GetFileName(f).StartsWith("StockUi", StringComparison.Ordinal))
                     continue;
-                string code = StripComments(File.ReadAllText(f));
+                string code = StripComments(SourceTextCache.ReadAllText(f));
                 Assert.False(code.Contains("\"(none)\""), Path.GetFileName(f) + " draws \"(none)\"");
             }
         }
@@ -264,7 +264,7 @@ namespace Parsek.Tests
             Assert.True(Directory.GetFiles(SourceDir("UI"), "*.cs").Length >= 90, "UI/ scan floor: the UI module folder moved or emptied");
             foreach (string f in Directory.GetFiles(SourceDir("UI"), "*.cs"))
             {
-                string code = StripComments(File.ReadAllText(f));
+                string code = StripComments(SourceTextCache.ReadAllText(f));
                 Assert.False(code.Contains("\"GoTo\""), Path.GetFileName(f) + " still labels a button \"GoTo\"");
             }
         }
