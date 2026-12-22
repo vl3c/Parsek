@@ -144,8 +144,10 @@ D14 = ["kerbin", "career", "scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# Measured 4 on `2026-10-25_1153`.
-count = { min = 4, max = 4 }
+# Measured 4 on `2026-10-25_1153`, 5 on `2026-12-22_0555`. The count is of `.prec` files on disk. A
+# flight that goes back to the landed ship records a new segment since fe8ffd6ed7; the Re-Fly start
+# drops that segment, but KSP's own Backup/ save still names it, so its file stays. The save holds 4.
+count = { min = 4, max = 5 }
 
 [expectations.logContracts]
 required = [
