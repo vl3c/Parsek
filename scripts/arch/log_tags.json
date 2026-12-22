@@ -1175,6 +1175,15 @@
    },
    "sites": 7
   },
+  "FactCapture": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Config": 1
+   },
+   "sites": 1
+  },
   "FairingGhostVisual": {
    "helperSites": 5,
    "levels": {
@@ -4233,7 +4242,7 @@
  "totals": {
   "forwarders": 75,
   "nonLiteralSites": 235,
-  "sites": 12617,
-  "tags": 360
+  "sites": 12618,
+  "tags": 361
  }
 }
