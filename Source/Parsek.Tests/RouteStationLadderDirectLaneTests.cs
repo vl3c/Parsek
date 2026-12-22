@@ -182,6 +182,10 @@ namespace Parsek.Tests
             var node = new ConfigNode("ROUTE");
             RouteCodec.SerializeInto(route, node);
             Route loaded = RouteCodec.DeserializeFrom(node);
+            // The running coast's lap is saved with the run, and reaches the build after the load.
+            Mission backing = RouteBackingMission.BuildMission(loaded, saveUT + 1.0);
+            Assert.Equal(n.LapS, backing.RouteLadderBase.CoastLapSeconds, 3);
+            Assert.Equal(n.LapS, backing.RouteLadderNext.CoastLapSeconds, 3);
             StationLaunchCommitment.ResetForTesting();
             StationLockMemo.ResetForTesting();
             ParsekLog.ResetRateLimitsForTesting();

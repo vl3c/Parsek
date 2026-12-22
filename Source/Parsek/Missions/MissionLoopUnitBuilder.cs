@@ -1336,7 +1336,8 @@ namespace Parsek
         /// <summary>
         /// The <c>LB:</c> signature token of a route's backing mission (lock plan 4.6 item 5):
         /// <see cref="StationLadder.BaseToken"/> of its chain base (<c>-</c> with none) and
-        /// <c>?</c> while the base is deferred. Pure.
+        /// <c>?</c> while the base is deferred. A chain built without a usable clock is marked
+        /// (<c>~</c>), so the unit is built again once there is one. Pure.
         /// </summary>
         internal static string LadderBaseSignatureToken(Mission m)
         {
@@ -1345,9 +1346,8 @@ namespace Parsek
             if (m.RouteLadderBaseDeferred)
                 return "?";
             StationLadderBase b = m.RouteLadderBase;
-            if (!b.Set)
-                return "-";
-            return StationLadder.BaseToken(b.Cycle);
+            string token = b.Set ? StationLadder.BaseToken(b.Cycle) : "-";
+            return (b.Set || m.RouteLadderNextSet) && double.IsNaN(m.RouteLadderBuildUT) ? token + "~" : token;
         }
 
         /// <summary>
@@ -1426,10 +1426,13 @@ namespace Parsek
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
-                            mission.RouteLadderBase, mission.Id, coast)
+                            mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT)
                         && sched.IsStationLadder)
                     {
-                        StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
+                        // Without a clock a launch let go may have been re-derived in the past: the
+                        // next build must not take that one for a launch that flew.
+                        if (!double.IsNaN(mission.RouteLadderBuildUT))
+                            StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                         relaunchSchedule = sched;
                         phaseAnchorUT = sched.FirstLaunchUT;
                         effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
@@ -1523,7 +1526,7 @@ namespace Parsek
             StationLadderCoast direct = StationLadderCoast.FromDirect(query, out DirectCoastRefusal refusal, out string detail);
             if (wholeLapHelps && (direct == null || !StationLadder.IsSameCoastLap(direct.PeriodSeconds, runningLapSeconds)))
                 return wholeLap;
-            // The save keeps a running launch's lap count, not its coast's lap.
+            // A save written before the route kept a launch's coast lap has its lap count alone.
             if (direct == null && wholeLap == null && double.IsNaN(runningLapSeconds))
             {
                 query.RunningLapSeconds = double.NaN;

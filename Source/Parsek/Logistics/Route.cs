@@ -671,10 +671,16 @@ namespace Parsek.Logistics
         /// <summary>The base launch's extra laps (rung 2).</summary>
         public long LadderBaseLaps;
 
+        /// <summary>The coast lap <see cref="LadderBaseLaps"/> is counted in (seconds), so a run
+        /// under way keeps its coast across a load. 0 with no extra lap, and in a save written
+        /// before it was kept.</summary>
+        public double LadderBaseCoastLapSeconds;
+
         /// <summary>
         /// The ladder launch announced after the base (4.6 item 4): seeds the schedule's
         /// commitment after a load, so an announced launch keeps its cycle, rung and UT while it
-        /// is still admissible. -1 = none. Same lifecycle and codec rule as the base.
+        /// is still admissible. Stored without a base while the route waits for its first launch.
+        /// -1 = none. Same lifecycle and codec rule as the base.
         /// </summary>
         public long LadderNextCycle = -1;
 
@@ -686,6 +692,10 @@ namespace Parsek.Logistics
 
         /// <summary>The announced launch's extra laps.</summary>
         public long LadderNextLaps;
+
+        /// <summary>The coast lap <see cref="LadderNextLaps"/> is counted in (see
+        /// <see cref="LadderBaseCoastLapSeconds"/>).</summary>
+        public double LadderNextCoastLapSeconds;
 
         /// <summary>True when the route stores a ladder base: a cycle, a known rung, and a
         /// finite UT (a virtual base carries its floor UT).</summary>
@@ -711,6 +721,13 @@ namespace Parsek.Logistics
             return rung == 2 || laps == 0;
         }
 
+        /// <summary>The coast lap kept with a ladder point: 0 unless the point flies extra laps
+        /// and the lap is finite and positive. Pure.</summary>
+        internal static double LadderCoastLapFor(long laps, double lapSeconds)
+        {
+            return laps != 0 && lapSeconds > 0.0 && !double.IsInfinity(lapSeconds) ? lapSeconds : 0.0;
+        }
+
         /// <summary>Copies the ladder base and the announced launch from <paramref name="from"/>
         /// (they travel with the cursors they count).</summary>
         internal void CopyLadderBaseFrom(Route from)
@@ -724,10 +741,12 @@ namespace Parsek.Logistics
             LadderBaseUT = from.LadderBaseUT;
             LadderBaseRung = from.LadderBaseRung;
             LadderBaseLaps = from.LadderBaseLaps;
+            LadderBaseCoastLapSeconds = from.LadderBaseCoastLapSeconds;
             LadderNextCycle = from.LadderNextCycle;
             LadderNextUT = from.LadderNextUT;
             LadderNextRung = from.LadderNextRung;
             LadderNextLaps = from.LadderNextLaps;
+            LadderNextCoastLapSeconds = from.LadderNextCoastLapSeconds;
         }
 
         /// <summary>Forgets the ladder base and the announced launch (the cursors were reset,
@@ -738,10 +757,18 @@ namespace Parsek.Logistics
             LadderBaseUT = double.NaN;
             LadderBaseRung = 0;
             LadderBaseLaps = 0;
+            LadderBaseCoastLapSeconds = 0.0;
+            ClearLadderNext();
+        }
+
+        /// <summary>Forgets the announced launch alone.</summary>
+        internal void ClearLadderNext()
+        {
             LadderNextCycle = -1;
             LadderNextUT = double.NaN;
             LadderNextRung = 0;
             LadderNextLaps = 0;
+            LadderNextCoastLapSeconds = 0.0;
         }
 
         /// <summary>

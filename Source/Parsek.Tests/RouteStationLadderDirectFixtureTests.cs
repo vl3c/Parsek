@@ -214,6 +214,11 @@ namespace Parsek.Tests
             Assert.Equal(1925.43, Lap(default(StationLadderBase), L(0, 1)));
             Assert.Equal(0.0, Lap(default(StationLadderBase)));
             Assert.Equal(double.NaN, Lap(B(5, 3)));
+            // The route keeps the lap with its base, so a load knows the running coast.
+            StationLadderBase saved = B(5, 3);
+            saved.CoastLapSeconds = 1900.0;
+            Assert.Equal(1900.0, Lap(saved));
+            Assert.Equal(1900.0, Lap(saved, L(6, 2)));
             Assert.Equal(double.NaN, Lap(B(5, 0), L(6, 2, 0.0)));
             Assert.Equal(0.0, StationLadder.RunningCoastLapSeconds(B(5, 0), null));
         }

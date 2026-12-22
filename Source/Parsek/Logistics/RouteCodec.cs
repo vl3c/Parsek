@@ -255,6 +255,8 @@ namespace Parsek.Logistics
                 node.AddValue("ladderBaseRung", route.LadderBaseRung.ToString(ic));
                 if (route.LadderBaseLaps != 0)
                     node.AddValue("ladderBaseLaps", route.LadderBaseLaps.ToString(ic));
+                if (route.LadderBaseCoastLapSeconds > 0.0)
+                    node.AddValue("ladderBaseCoastLap", route.LadderBaseCoastLapSeconds.ToString("R", ic));
             }
             if (route.HasLadderNext)
             {
@@ -263,6 +265,8 @@ namespace Parsek.Logistics
                 node.AddValue("ladderNextRung", route.LadderNextRung.ToString(ic));
                 if (route.LadderNextLaps != 0)
                     node.AddValue("ladderNextLaps", route.LadderNextLaps.ToString(ic));
+                if (route.LadderNextCoastLapSeconds > 0.0)
+                    node.AddValue("ladderNextCoastLap", route.LadderNextCoastLapSeconds.ToString("R", ic));
             }
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
@@ -462,7 +466,8 @@ namespace Parsek.Logistics
 
             // Sparse station ladder base and announced launch: missing -> unset (the unit's
             // first build derives the base). A half-written or invalid point is dropped whole,
-            // and a next launch without a base is dropped too (it seeds nothing on its own).
+            // a bad base with its next launch; a next launch alone is a route that waits for its
+            // first one.
             TryParseLong(node.GetValue("ladderBaseCycle"), ic, -1L, out route.LadderBaseCycle);
             TryParseDoubleWithDefault(node.GetValue("ladderBaseUT"), inv, ic, double.NaN, out route.LadderBaseUT);
             TryParseInt(node.GetValue("ladderBaseRung"), ic, -1, out int ladderBaseRung);
@@ -473,17 +478,22 @@ namespace Parsek.Logistics
             TryParseInt(node.GetValue("ladderNextRung"), ic, -1, out int ladderNextRung);
             route.LadderNextRung = ladderNextRung >= 0 && ladderNextRung <= 255 ? (byte)ladderNextRung : (byte)255;
             TryParseLong(node.GetValue("ladderNextLaps"), ic, 0L, out route.LadderNextLaps);
-            if (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps))
+            TryParseDoubleWithDefault(node.GetValue("ladderBaseCoastLap"), inv, ic, 0.0, out double ladderBaseLap);
+            route.LadderBaseCoastLapSeconds = Route.LadderCoastLapFor(route.LadderBaseLaps, ladderBaseLap);
+            TryParseDoubleWithDefault(node.GetValue("ladderNextCoastLap"), inv, ic, 0.0, out double ladderNextLap);
+            route.LadderNextCoastLapSeconds = Route.LadderCoastLapFor(route.LadderNextLaps, ladderNextLap);
+            bool noBaseWritten = node.GetValue("ladderBaseCycle") == null && node.GetValue("ladderBaseUT") == null;
+            if (noBaseWritten)
+                route.LadderBaseRung = 0;
+            if (!noBaseWritten
+                && (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps)))
             {
                 route.ClearLadderBase();
             }
             else if (!route.HasLadderNext || !Route.IsValidLadderLaps(route.LadderNextRung, route.LadderNextLaps)
                 || route.LadderNextCycle <= route.LadderBaseCycle)
             {
-                route.LadderNextCycle = -1;
-                route.LadderNextUT = double.NaN;
-                route.LadderNextRung = 0;
-                route.LadderNextLaps = 0;
+                route.ClearLadderNext();
             }
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);

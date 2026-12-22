@@ -173,6 +173,12 @@ namespace Parsek
         public double LaunchUT;
         public byte Rung;
         public long Laps;
+        /// <summary>The coast lap <see cref="Laps"/> is counted in (seconds); 0 with no changed
+        /// lap, and when it is not known (a base saved before the lap was).</summary>
+        public double CoastLapSeconds;
+        /// <summary>True when the build derived the base from cursors that counted another clock:
+        /// the launches an earlier ladder build announced are then another chain's.</summary>
+        public bool Derived;
 
         /// <summary>True for a virtual base (no launch of its own).</summary>
         public bool IsVirtual => Set && Rung == 0;
@@ -205,6 +211,8 @@ namespace Parsek
         /// <summary>Extra laps of the recorded coast (rung 2; negative = fewer than recorded);
         /// 0 on rungs 1 and 4. The run docks and ends this many coast laps later.</summary>
         public long Laps;
+        /// <summary>The coast lap <see cref="Laps"/> is counted in; 0 with no changed lap.</summary>
+        public double CoastLapSeconds;
         public StationLadderGrid Grid;
         public long GridK;
         public double GridOriginUT;
@@ -286,7 +294,7 @@ namespace Parsek
         /// <summary>
         /// The coast lap the route's running launch counts its changed laps in, or, when that one
         /// flies as recorded, its announced next launch: 0 when neither changes a lap, NaN when one
-        /// does but its lap is not known (a launch read from the save carries only the lap count).
+        /// does but its lap is not known (a save written before the route kept it).
         /// The coast chosen by the live stations' laps must not change under such a launch
         /// (<see cref="MissionLoopUnitBuilder.ChooseLadderCoast"/>). Pure.
         /// </summary>
@@ -295,6 +303,8 @@ namespace Parsek
         {
             long cycle = running.Set ? running.Cycle : -1;
             bool runningHasLaps = running.Set && running.Laps != 0;
+            if (runningHasLaps && running.CoastLapSeconds > 0.0)
+                return running.CoastLapSeconds;
             double next = 0.0;
             for (int i = 0; i < (launches?.Count ?? 0) && launches[i].Cycle <= cycle + 1; i++)
             {
@@ -469,14 +479,16 @@ namespace Parsek
         /// Builds the ladder schedule of a ladder constraint set (called by
         /// <see cref="MissionPeriodicity.TryBuildRelaunchSchedule"/>). <paramref name="floorUT"/>
         /// is the first-play floor; <paramref name="ladderBase"/> the route's chain base;
-        /// <paramref name="committedLaunches"/> the previous build's announced launches. False
-        /// when the input is degenerate. Pure apart from one Verbose line.
+        /// <paramref name="committedLaunches"/> the previous build's announced launches;
+        /// <paramref name="buildUT"/> the game UT of the build (NaN: none), which no launch derived
+        /// in place of an announced one may precede. False when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildSchedule(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches,
-            StationLadderBase ladderBase, string tag, StationLadderCoast coast = null)
+            StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
+            double buildUT = double.NaN)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
@@ -484,7 +496,7 @@ namespace Parsek
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast))
                 return false;
             var candidate = new MissionRelaunchSchedule(
-                input, floorUT, minSpacingSeconds, ladderBase, committedLaunches);
+                input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT))
                 return false;
             schedule = candidate;
@@ -502,7 +514,8 @@ namespace Parsek
                     $"cap={input.CapSeconds.ToString("F0", ic)}s floor={floorUT.ToString("F2", ic)} " +
                     $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
                     $"firstCycle={first.Cycle.ToString(ic)} firstLaunch={first.LaunchUT.ToString("F2", ic)} " +
-                    $"firstRung={first.Rung.ToString(ic)} firstLaps={first.Laps.ToString(ic)} kept={candidate.CommittedLaunchesKept.ToString(ic)}");
+                    $"firstRung={first.Rung.ToString(ic)} firstLaps={first.Laps.ToString(ic)} kept={candidate.CommittedLaunchesKept.ToString(ic)} " +
+                    $"buildUT={buildUT.ToString("F2", ic)}");
             }
             return true;
         }

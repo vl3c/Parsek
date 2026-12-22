@@ -305,6 +305,19 @@ All in `Missions/MissionPeriodicity.cs` unless named; every other schedule build
    launch) and the first ladder launch is at or after the build UT. Either way at most one run is
    owed after the load. The no-unit seed (`MarkCursorSeedPending("no-loop-unit")`, #3336) keeps its
    meaning; the seed never lowers a cursor, so with the base no ladder re-derivation needs it.
+   As built 2026-12-22 (review of step 5): "all in the future" needs the build's clock, which is not
+   the loop anchor the chain's floor is made of. `Mission.RouteLadderBuildUT` carries it (the tick's
+   UT, so after an F9, a revert or a rewind it is the earlier one). A launch the last build
+   announced and that has flown by then is installed as it was; from the first announced launch still
+   to come that is let go, every launch is searched from the clock on
+   (`MissionRelaunchSchedule.LadderEarliest`), the wait still measured from the due time, so a launch
+   let go under an unchanged reading comes back as it was. When the whole announced list has flown (one tick jumped
+   past it), the runs after it are owed at their own times and the clock does not hold them back. A
+   base with no announced launch, or one derived from cursors of another clock, is searched from the clock on
+   too. A route that waits for its first run stores its announced launch without a base, and a save
+   with several runs owed keeps the announced cycle (the ones between are derived from the base).
+   Two more sparse keys, `ladderBaseCoastLap` and `ladderNextCoastLap` (seconds, only with changed
+   laps), name the coast those laps are counted in, so a run under way keeps it across a load.
 5. **No ceiling stops a route** (review 5). `MaxScheduleSteps` (:824, 8192) counts launches since
    the chain's base, not since activation. The signature token `LB:<floor(ladderBaseCycle / 4096)>`
    rebuilds the unit every 4096 launches, re-based at the route's newest passed launch, so a chain
@@ -601,8 +614,8 @@ For 1.0.6 (rungs 1, 2, 4):
   due cell; the old ladder without the strict-increase step reds the four zero-spacing cases.
   Part 2 (the route wiring) BUILT 2026-12-20 on branch `claude/route-ladder-2b-wire`: the
   route's sparse keys `ladderBaseCycle` / `UT` / `Rung` / `Laps` and `ladderNextCycle` / `UT` /
-  `Rung` / `Laps` (`Route.cs`, `RouteCodec`: a half-written point, a next launch without a base,
-  one not after the base and a virtual next are dropped), copied by the load reconcile, taken from
+  `Rung` / `Laps` (`Route.cs`, `RouteCodec`: a half-written point, a next launch
+  not after the base and a virtual next are dropped), copied by the load reconcile, taken from
   the scratch by a trim (cleared) and cleared at every reset site (catch-up plan Appendix B, the
   ladder base table); `RouteLadderChain` (pure: `ResolveForBuild`, the base a build starts from,
   and `ComputeRecord`, what a tick records); `RouteBackingMission.CopyLadderChain` (the runtime
@@ -618,7 +631,7 @@ For 1.0.6 (rungs 1, 2, 4):
   ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE fixed beside it (`ClampStampedCursorsIntoSchedule`);
   the direct dock instant `RouteLoopClock.TryComputeLadderDockInstant` (method `Ladder`, checked
   against the drawn clock, else the bisection). Pre-first-launch rule: a fresh route stores no
-  base before its first launch (the chain from the floor is the same at every build), so the
+  base before its first launch, only that launch as announced (4.6 item 4, as built), so the
   token reads `-` until cycle 0 launches and `0` after (one rebuild). Moved stations: no ladder,
   the existing hold applies, the base is cleared. xUnit `RouteStationLadderTests` (synthetic: one
   long tick equals 25 s ticks over 15 ladder runs on rungs 1 and 4, each once and in order; the
@@ -726,8 +739,8 @@ For 1.0.6 (rungs 1, 2, 4):
   both sides of the coast); its 25 km cull hides a ship in orbit there anyway.
   Whether laps help is read from the live stations at every build, so the coast a launch already
   counts laps in is kept across that limit (`StationLadder.RunningCoastLapSeconds`: the base, else
-  the announced next launch); a save holds the lap
-  count only, so on the first build after a load a direct coast is kept without that test.
+  the announced next launch). The save keeps that coast's lap beside the lap count; a save written
+  before it did has the count only, and there a direct coast is kept without that test.
   Lane `LSD-12-route-direct-hop-laps` authored 2026-12-22 on PHC-1's fixture: one extra lap of a
   direct hop, its numbers from `RouteStationLadderDirectLaneTests`. Owed: its first flight.
 
