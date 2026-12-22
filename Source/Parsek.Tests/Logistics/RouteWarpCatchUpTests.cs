@@ -304,6 +304,7 @@ namespace Parsek.Tests.Logistics
             string[] RunPair(bool oneBigTick)
             {
                 RouteStore.ResetForTesting();
+                RouteEventLog.ResetForTesting();
                 RouteOrchestrator.FreezeCatchUpClockForTesting();
                 var env = new CountingEnv();
                 Route a = SingleStop(id: "route-a");
@@ -338,6 +339,68 @@ namespace Parsek.Tests.Logistics
                 "route-a@1750", "route-b@1850", "route-a@2050", "route-b@2150",
             }, fast);
             Assert.Equal(slow, fast);
+        }
+
+        // catches: a run of a warp whose cargo is booked at the tick instead of at the run's own
+        // instant (ruling A2 at warp), a run lost or moved by folding, and a warp that never folds.
+        // The same 40 runs flown one second at a time and by warp ticks of 3.3 runs each write the
+        // same rows at the same instants; only the ticks that wrote them differ.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Warp_EveryRunsCargoLandsAtItsInstant_AsAtNormalSpeed(bool twoStops)
+        {
+            string[] Fly(double step, double clockRate)
+            {
+                RouteStore.ResetForTesting();
+                RouteEventLog.ResetForTesting();
+                RouteOrchestrator.FreezeCatchUpClockForTesting();
+                RouteOrchestrator.SetClockRate(clockRate);
+                var env = new CountingEnv();
+                RouteStore.AddRoute(twoStops ? TwoStop(-1, -1, -1) : SingleStop(ksc: false));
+                InstallUnit(Unit());
+                if (twoStops)
+                    InstallRowEmitter();
+                else
+                    InstallFakeDelivery(env);
+                double end = DockInstant(39) + 60.0;
+                for (double ut = 1000.0 + step; ut < end; ut += step)
+                    RouteOrchestrator.Tick(ut, env);
+                RouteOrchestrator.Tick(end, env);
+                Assert.Equal(40, RouteStore.CommittedRoutes.Single().CompletedCycles);
+                return RouteEventLog.Events
+                    .Select(e => e.Type + " " + e.RouteCycleId + " stop=" + e.RouteStopIndex + "@" + e.RunUT.ToString("F3", IC))
+                    .ToArray();
+            }
+
+            string[] slow = Fly(1.0, 1.0);
+            Assert.DoesNotContain(RouteEventLog.StoredRows, e => e.RunTable != null);
+            string[] fast = Fly(1000.0, 50000.0);
+            Assert.True(RouteEventLog.StoredRows.Count < 8, "stored rows " + RouteEventLog.StoredRows.Count);
+            Assert.Equal(slow, fast);
+            Assert.Contains("RouteCargoDelivered cycle-17 stop=0@"
+                + (twoStops ? 1100.0 + 17 * Cadence : DockInstant(17)).ToString("F3", IC), fast);
+        }
+
+        // catches: the runs of a Parsek time jump (1x clock, one big backlog) kept as rows of
+        // their own, and the next run at 1x still counted to the jump's catch-up.
+        [Fact]
+        public void TimeJumpAndTheRunsAfterIt_FoldOnlyTheJump()
+        {
+            var env = new CountingEnv();
+            RouteStore.AddRoute(SingleStop(ksc: false));
+            InstallUnit(Unit());
+            InstallFakeDelivery(env);
+            RouteOrchestrator.Tick(1001.0, env);
+            RouteOrchestrator.NoteTimeJump("forward", 1001.0, DockInstant(19) + 1.0);
+            RouteOrchestrator.Tick(DockInstant(19) + 1.0, env);
+            Assert.Equal(20, Assert.Single(RouteEventLog.StoredRows).RunTable.RunCount);
+
+            RouteOrchestrator.Tick(DockInstant(19) + 2.0, env);
+            RouteOrchestrator.Tick(DockInstant(20) + 0.5, env);
+            Assert.Equal(20, RouteEventLog.StoredRows[0].RunTable.RunCount);
+            Assert.All(RouteEventLog.StoredRows.Skip(1), e => Assert.True(double.IsNaN(e.CatchUpUT)));
+            Assert.Equal(21, Rows(RouteEventType.RouteCargoDelivered).Count);
         }
 
         // ==================================================================

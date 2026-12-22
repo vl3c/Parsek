@@ -1283,6 +1283,7 @@ namespace Parsek
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
             engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
+            engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
             // Mission Rewatch countdown (owner ruling 2026-12-01): the rewatched root's ghost is
             // drawn standing at its first point before its start.
             engine.IsPreStartHeld = idx => farWatch != null && farWatch.IsRewatchRootIndex(idx);
@@ -1488,6 +1489,7 @@ namespace Parsek
             farWatch?.SampleCameraCarry();
             // Last: a mode ease or an SOI turn may have written the angles above.
             watchMode.SampleMapOpenView();
+            watchMode.SampleScreenMarkers();
         }
 
         private void OnCameraPreCull(Camera camera)
@@ -2175,6 +2177,7 @@ namespace Parsek
 
         /// <summary>The engine keeps the ended watched ghost drawn at its end spot (a mission line's end).</summary>
         internal bool IsWatchedLineEndHeldForFarWatch(int index) => engine != null && engine.IsUnitLineEndHeld(index);
+        internal bool IsWatchedLineEndCoastingForFarWatch(int index) => engine != null && engine.IsUnitLineEndCoasting(index);
 
         internal bool IsLoopUnitMemberForFarWatch(int index) => engine != null && engine.IsLoopUnitMember(index);
 
@@ -2214,6 +2217,7 @@ namespace Parsek
         internal bool WatchCameraUserOverrideForFarWatch => watchMode.UserModeOverrideForFarWatch;
         /// <summary>Whether the watch camera's mode change under way is the player's V press (else stock's rule on the ghost).</summary>
         internal bool WatchCameraModeChangeByPlayerForFarWatch => watchMode.LastModeChangeByPlayerForFarWatch;
+        internal bool IsMapViewOnForFarWatch => WatchModeController.IsMapViewOnForFarWatch;
         internal bool WatchCameraAutoModeHeldForFarWatch => watchMode.SuppressAutoModeForFarWatch;
         internal void ApplyCarriedWatchCameraModeForFarWatch(WatchCameraMode mode, bool userOverride, bool suppressAutoMode)
             => watchMode.ApplyCarriedWatchCameraModeForFarWatch(mode, userOverride, suppressAutoMode);
@@ -3297,11 +3301,11 @@ namespace Parsek
 
         /// <summary>The watch camera's mode toggle reaches the far watch through here, so the
         /// watch controller does not name the far watch's type (the architecture knot).</summary>
-        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode)
+        internal void ApplyFarWatchCameraModeToggle(WatchCameraMode previousMode, WatchCameraMode nextMode, bool carryView)
         {
             if (farWatch == null || !farWatch.IsRunning)
                 return;
-            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode);
+            farWatch.ApplyWatchCameraModeToggle(previousMode, nextMode, carryView);
         }
 
         /// <summary>The watch's entry framing was written again by its first reading: the far watch
@@ -3311,6 +3315,14 @@ namespace Parsek
             if (farWatch == null || !farWatch.IsRunning)
                 return;
             farWatch.PlaceEntryView();
+        }
+
+        /// <summary>The rewatch's lost watch was found again with its view (7.7).</summary>
+        internal void PlaceFarWatchLostWatchView()
+        {
+            if (farWatch == null || !farWatch.IsRunning)
+                return;
+            farWatch.PlaceLostWatchView();
         }
 
         /// <summary>

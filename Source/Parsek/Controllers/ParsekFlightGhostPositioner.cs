@@ -212,7 +212,7 @@ namespace Parsek
             TrackSection section)
         {
             BeginLoopTurnBack(state, drawnUT, recordingId);
-            activeRelativeAnchorRecordingId = GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId);
+            activeRelativeAnchorRecordingId = GhostPlaybackLogic.TurnBackAnchorKey(section);
         }
 
         private void EndLoopTurnBack()

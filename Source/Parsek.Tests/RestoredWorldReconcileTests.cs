@@ -846,14 +846,16 @@ namespace Parsek.Tests
         public void ReachedHire_DebugMenuKerbal_TakesPrecedenceOverThePreRewindCopy()
         {
             bool askedPreRewind = false;
-            KerbalsModule.PromoteReachedCommittedHires(
+            int count = KerbalsModule.PromoteReachedCommittedHires(
                 new[] { "Made Kerman" },
                 name => (ProtoCrewMember.KerbalType?)null,
                 name => true,
                 name => true,
                 name => null,
                 name => { askedPreRewind = true; return true; });
+            Assert.Equal(1, count);
             Assert.False(askedPreRewind);
+            Assert.Contains(logLines, l => l.Contains("'Made Kerman' was made by the debug menu"));
         }
 
         // ------------------------------------------------------------------ occupancy audit
@@ -1034,7 +1036,7 @@ namespace Parsek.Tests
         {
             string root = System.IO.Path.GetFullPath(System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string[] lines = System.IO.File.ReadAllLines(System.IO.Path.Combine(root, "Source", "Parsek", relPath));
+            string[] lines = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(root, "Source", "Parsek", relPath))).Split('\n');
             var code = new string[lines.Length];
             for (int i = 0; i < lines.Length; i++)
             {

@@ -379,6 +379,9 @@ namespace Parsek.Tests
         [Fact]
         public void ComputeConverterFold_ScienceRowOnANonScienceLeg_IsEmpty()
         {
+            // The funds event is one this leg observes, so only the row's own class keeps the fold empty.
+            GameStateEvent fundsEvent = ScienceEvent(LabUt, 0, 11.875, "ScienceTransmission");
+            fundsEvent.eventType = GameStateEventType.FundsChanged;
             var owner = LabCredit(LabUt, 12.5f, ScienceMethod.Transmitted);
             var leg = new PostWalkActionReconciler.PostWalkLeg
             {
@@ -390,7 +393,7 @@ namespace Parsek.Tests
             var fold = PostWalkActionReconciler.ComputeConverterFold(
                 owner, leg, LabUt - 0.1, LabUt + 0.1,
                 new List<GameAction> { ConverterTake(LabUt, 0.625f) },
-                new List<GameStateEvent> { ScienceEvent(LabUt, 0, 11.875, "ScienceTransmission") },
+                new List<GameStateEvent> { fundsEvent },
                 null, double.NegativeInfinity, hiddenTimeline: false);
 
             Assert.Equal(0.0, fold.Take);

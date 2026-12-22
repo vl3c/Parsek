@@ -136,7 +136,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Recording", "FlightRecorder.LiveSnapshot.cs");
-            string source = System.IO.File.ReadAllText(path);
+            string source = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int body = source.IndexOf("public static ConfigNode TryBackupSnapshot(", StringComparison.Ordinal);
             Assert.True(body >= 0);
             int guard = source.IndexOf("VesselUnloadState.IsMidUnload(vessel)", body, StringComparison.Ordinal);

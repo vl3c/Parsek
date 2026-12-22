@@ -32,6 +32,7 @@
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnCoOrbital -> Info(arg 4)",
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnInAir -> Info(arg 7)",
   "Parsek.InGameTests.GhostCoOrbitalRig::SpawnInAir -> Info(arg 7)",
+  "Parsek.InGameTests.Helpers.ForeignGhostPoseWitness::RemoveVessel -> Warn(arg 2)",
   "Parsek.KspStatePatcher::RunPatchStep -> Warn(arg 0)",
   "Parsek.LedgerOrchestrator::FinalizeScopedPendingScienceCommit -> Verbose(arg 0)",
   "Parsek.Logistics.RouteLoadReconcile::InstallFloorAfterLoad -> Info(arg 2)",
@@ -39,6 +40,10 @@
   "Parsek.Logistics.RouteLoadReconcile::RestoreLoopPositionAtRewindExit -> Info+Verbose(arg 3)",
   "Parsek.Logistics.RouteLoadReconcile::RestoreLoopPositionFromSave -> Verbose(arg 6)",
   "Parsek.Logistics.RouteRewindClassifier::ReconcileStoreAtRewind -> Info(arg 4)",
+  "Parsek.ModPartModulePoll::BindSharers -> VerboseRateLimited(arg 3)",
+  "Parsek.ModPartModulePoll::Cache -> VerboseRateLimited+WarnRateLimited(arg 1)",
+  "Parsek.ModPartModulePoll::CollectPart -> VerboseRateLimited+WarnRateLimited(arg 1)",
+  "Parsek.ModPartModulePoll::SeedPart -> Verbose+VerboseRateLimited+WarnRateLimited(arg 2)",
   "Parsek.ParsekLog/OnChangeMessage::Complete -> Verbose(arg 0)",
   "Parsek.ParsekLog/RateLimitedMessage::Complete -> Verbose(arg 0)",
   "Parsek.PartStatePoller::WithSurfaceDeployDeflection -> Verbose(arg 3)",
@@ -63,7 +68,7 @@
   "Parsek.PartStateSeeder::SeedLadders -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedLights -> Verbose(arg 3)",
   "Parsek.PartStateSeeder::SeedParachutes -> Verbose(arg 2)",
-  "Parsek.PartStateSeeder::SeedPartStates -> Verbose(arg 5)",
+  "Parsek.PartStateSeeder::SeedPartStates -> Verbose+VerboseRateLimited+WarnRateLimited(arg 5)",
   "Parsek.PartStateSeeder::SeedRcs -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedRealChuteCanopies -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedWheelDamage -> Verbose(arg 2)",
@@ -74,14 +79,15 @@
  "generator": "scripts/arch/logtags.py",
  "nonLiteral": {
   "byKind": {
-   "call": 206,
-   "other": 26
+   "call": 208,
+   "other": 27
   },
   "byMethod": {
    "Parsek.FlightRecorder::LogReFlyOrbitSegmentVelocityNonFinite": 1,
    "Parsek.GhostMarkerPopup::Show": 2,
    "Parsek.LiveStationIdentity::NoteOutcome": 2,
    "Parsek.LiveStationIdentityCache::EvictLeastRecentlyUsedHalf": 1,
+   "Parsek.ModPartModulePoll::Append": 1,
    "Parsek.ParsekFlight::MoveNext": 4,
    "Parsek.PartStatePoller::PollAeroSurfaces": 3,
    "Parsek.PartStatePoller::PollAnimateGeneric": 2,
@@ -102,11 +108,11 @@
    "Parsek.PartStatePoller::PollRobotics": 4,
    "Parsek.PartStatePoller::PollWheelDamage": 1,
    "Parsek.PartStateSeeder::<EmitEvaStateSeedEvents>g__Emit|25_0": 1,
-   "Parsek.PartStateSeeder::<EmitOpenBurstStops>g__Emit|39_0": 1,
+   "Parsek.PartStateSeeder::<EmitOpenBurstStops>g__Emit|41_0": 1,
    "Parsek.PartStateSeeder::<EmitSeedEvents>g__EmitDeployableFromUlongSet|2": 1,
    "Parsek.PartStateSeeder::<EmitSeedEvents>g__EmitFromUintSet|1": 1,
    "Parsek.PartStateSeeder::EmitOpenBurstStops": 1,
-   "Parsek.PartStateSeeder::EmitSeedEvents": 7,
+   "Parsek.PartStateSeeder::EmitSeedEvents": 8,
    "Parsek.Patches.VesselCycleReFlySwitchPatch::RunCycle": 1,
    "Parsek.TestCommands.PartParityAirContext::AdvanceCase": 4,
    "Parsek.TestCommands.PartParityAirContext::ArmChute": 2,
@@ -196,7 +202,7 @@
    "Parsek.TestCommands.PartParityStateDriver::AuthorVesselNode": 1,
    "Parsek.TestCommands.PartParityStateDriver::BuildStartGhost": 1,
    "Parsek.TestCommands.PartParityStateDriver::CaptureStartPair": 1,
-   "Parsek.TestCommands.PartParityStateDriver::CaptureStowedInputs": 3,
+   "Parsek.TestCommands.PartParityStateDriver::CaptureStowedInputs": 4,
    "Parsek.TestCommands.PartParityStateDriver::CaptureView": 1,
    "Parsek.TestCommands.PartParityStateDriver::DestroyStateParts": 4,
    "Parsek.TestCommands.PartParityStateDriver::FillSidecar": 1,
@@ -288,18 +294,18 @@
    "sites": 14
   },
   "BgRecorder": {
-   "helperSites": 6,
+   "helperSites": 7,
    "levels": {
     "INFO": 84,
-    "VERBOSE": 111,
+    "VERBOSE": 110,
     "WARN": 24,
-    "mixed": 4
+    "mixed": 6
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 222
+    "Recording": 223
    },
-   "sites": 223
+   "sites": 224
   },
   "Boundary": {
    "levels": {
@@ -311,6 +317,16 @@
     "Recording": 9
    },
    "sites": 9
+  },
+  "Calendar": {
+   "levels": {
+    "INFO": 1,
+    "WARN": 1
+   },
+   "modules": {
+    "UI": 2
+   },
+   "sites": 2
   },
   "CameraDrone": {
    "levels": {
@@ -330,16 +346,16 @@
   "CameraFollow": {
    "levels": {
     "ERROR": 2,
-    "INFO": 130,
-    "VERBOSE": 57,
+    "INFO": 134,
+    "VERBOSE": 58,
     "WARN": 29
    },
    "modules": {
-    "Controllers": 203,
-    "Ghost": 12,
+    "Controllers": 207,
+    "Ghost": 13,
     "Patches": 3
    },
-   "sites": 218
+   "sites": 223
   },
   "CareerSettings": {
    "levels": {
@@ -557,6 +573,16 @@
     "Patches": 12
    },
    "sites": 12
+  },
+  "ClawGrab": {
+   "levels": {
+    "VERBOSE": 4
+   },
+   "modules": {
+    "Controllers": 2,
+    "Patches": 2
+   },
+   "sites": 4
   },
   "ClickReserve": {
    "levels": {
@@ -1032,15 +1058,15 @@
   },
   "Engine": {
    "levels": {
-    "INFO": 15,
+    "INFO": 16,
     "VERBOSE": 94,
     "WARN": 6
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 112
+    "Ghost": 113
    },
-   "sites": 115
+   "sites": 116
   },
   "EngineFx": {
    "levels": {
@@ -1162,15 +1188,15 @@
   "FarWatch": {
    "levels": {
     "ERROR": 10,
-    "INFO": 95,
-    "VERBOSE": 28,
-    "WARN": 33
+    "INFO": 96,
+    "VERBOSE": 29,
+    "WARN": 34
    },
    "modules": {
-    "Controllers": 152,
+    "Controllers": 155,
     "Patches": 14
    },
-   "sites": 166
+   "sites": 169
   },
   "FarWatchFence": {
    "levels": {
@@ -1266,16 +1292,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 256,
+    "INFO": 258,
     "VERBOSE": 207,
     "WARN": 126
    },
    "modules": {
-    "Controllers": 568,
+    "Controllers": 570,
     "Ghost": 8,
     "Logistics": 16
    },
-   "sites": 592
+   "sites": 594
   },
   "FlightGhostPosition": {
    "levels": {
@@ -1551,18 +1577,18 @@
   "GhostMap": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 13,
-    "INFO": 90,
-    "VERBOSE": 179,
-    "WARN": 53
+    "ERROR": 11,
+    "INFO": 89,
+    "VERBOSE": 180,
+    "WARN": 50
    },
    "modules": {
     "Controllers": 18,
     "Display": 55,
-    "Ghost": 202,
+    "Ghost": 197,
     "Patches": 60
    },
-   "sites": 335
+   "sites": 330
   },
   "GhostMapSituation": {
    "levels": {
@@ -1614,12 +1640,12 @@
   },
   "GhostPartEvents": {
    "levels": {
-    "VERBOSE": 4
+    "VERBOSE": 6
    },
    "modules": {
-    "Ghost": 4
+    "Ghost": 6
    },
-   "sites": 4
+   "sites": 6
   },
   "GhostRenderTrace": {
    "levels": {
@@ -1646,15 +1672,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 220,
-    "WARN": 22
+    "VERBOSE": 241,
+    "WARN": 23
    },
    "modules": {
-    "Ghost": 247,
+    "Ghost": 269,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 249
+   "sites": 271
   },
   "GhostWarpFx": {
    "levels": {
@@ -2335,14 +2361,14 @@
    "levels": {
     "INFO": 14,
     "VERBOSE": 32,
-    "WARN": 4
+    "WARN": 5
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 48,
+    "Missions": 49,
     "UI": 1
    },
-   "sites": 50
+   "sites": 51
   },
   "MissionRewatchTest": {
    "levels": {
@@ -2411,13 +2437,13 @@
     "INFO": 34,
     "VERBOSE": 12,
     "WARN": 25,
-    "mixed": 8
+    "mixed": 9
    },
    "modules": {
     "InGameTests": 6,
-    "TestCommands": 73
+    "TestCommands": 74
    },
-   "sites": 79
+   "sites": 80
   },
   "PartPurchasePatch": {
    "levels": {
@@ -2586,17 +2612,17 @@
   },
   "Pipeline-Terrain": {
    "levels": {
-    "INFO": 1,
+    "INFO": 2,
     "VERBOSE": 10,
     "WARN": 1
    },
    "modules": {
     "Controllers": 4,
-    "InGameTests": 1,
+    "InGameTests": 2,
     "Recording": 2,
     "Rendering": 5
    },
-   "sites": 12
+   "sites": 13
   },
   "Playback": {
    "levels": {
@@ -2633,15 +2659,15 @@
   "Policy": {
    "helperSites": 1,
    "levels": {
-    "INFO": 74,
-    "VERBOSE": 55,
+    "INFO": 75,
+    "VERBOSE": 56,
     "WARN": 13
    },
    "modules": {
-    "Controllers": 110,
+    "Controllers": 112,
     "Ghost": 32
    },
-   "sites": 142
+   "sites": 144
   },
   "PostFlightDialog": {
    "levels": {
@@ -2939,21 +2965,21 @@
    "sites": 7
   },
   "Recorder": {
-   "helperSites": 7,
+   "helperSites": 10,
    "levels": {
     "ERROR": 4,
     "INFO": 72,
     "VERBOSE": 161,
     "WARN": 32,
-    "mixed": 5
+    "mixed": 9
    },
    "modules": {
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 250
+    "Recording": 254
    },
-   "sites": 274
+   "sites": 278
   },
   "Recording": {
    "levels": {
@@ -3152,17 +3178,17 @@
    "levels": {
     "ERROR": 10,
     "INFO": 134,
-    "VERBOSE": 49,
-    "WARN": 62,
+    "VERBOSE": 51,
+    "WARN": 64,
     "mixed": 2
    },
    "modules": {
     "Controllers": 224,
-    "Patches": 23,
+    "Patches": 27,
     "TestCommands": 1,
     "UI": 9
    },
-   "sites": 257
+   "sites": 261
   },
   "RewatchBodyTrace": {
    "levels": {
@@ -3292,27 +3318,27 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 154,
-    "VERBOSE": 182,
+    "INFO": 156,
+    "VERBOSE": 184,
     "WARN": 72
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 406
+    "Logistics": 410
    },
-   "sites": 411
+   "sites": 415
   },
   "RouteEventLog": {
    "levels": {
     "INFO": 3,
-    "VERBOSE": 7,
+    "VERBOSE": 11,
     "WARN": 5
    },
    "modules": {
-    "Logistics": 15
+    "Logistics": 19
    },
-   "sites": 15
+   "sites": 19
   },
   "RouteGhost": {
    "levels": {
@@ -3829,8 +3855,9 @@
    "levels": {
     "ERROR": 1,
     "INFO": 1,
-    "VERBOSE": 8,
-    "WARN": 2
+    "VERBOSE": 4,
+    "WARN": 2,
+    "mixed": 4
    },
    "modules": {
     "InGameTests": 12
@@ -3853,15 +3880,15 @@
   },
   "TestCommands": {
    "levels": {
-    "ERROR": 178,
-    "INFO": 466,
+    "ERROR": 179,
+    "INFO": 469,
     "VERBOSE": 52,
-    "WARN": 435
+    "WARN": 436
    },
    "modules": {
-    "TestCommands": 1131
+    "TestCommands": 1136
    },
-   "sites": 1131
+   "sites": 1136
   },
   "TestHelper": {
    "helperSites": 1,
@@ -3877,19 +3904,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 2,
+   "helperSites": 4,
    "levels": {
     "ERROR": 11,
-    "INFO": 460,
+    "INFO": 473,
     "VERBOSE": 237,
-    "WARN": 193,
+    "WARN": 194,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 902,
+    "InGameTests": 916,
     "TestCommands": 1
    },
-   "sites": 903
+   "sites": 917
   },
   "TestSub": {
    "levels": {
@@ -4105,14 +4132,14 @@
    "levels": {
     "ERROR": 3,
     "INFO": 20,
-    "VERBOSE": 12,
+    "VERBOSE": 13,
     "WARN": 5
    },
    "modules": {
-    "Controllers": 34,
+    "Controllers": 35,
     "UI": 6
    },
-   "sites": 40
+   "sites": 41
   },
   "Watch": {
    "levels": {
@@ -4193,9 +4220,9 @@
   }
  },
  "totals": {
-  "forwarders": 70,
-  "nonLiteralSites": 232,
-  "sites": 12520,
-  "tags": 357
+  "forwarders": 75,
+  "nonLiteralSites": 235,
+  "sites": 12598,
+  "tags": 359
  }
 }

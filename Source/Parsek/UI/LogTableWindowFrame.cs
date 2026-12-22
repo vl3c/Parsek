@@ -156,18 +156,20 @@ namespace Parsek
         /// <summary>
         /// The mission change signature both windows rebuild on: the committed-recordings
         /// version, whether the mission still resolves, its name, its excluded interval keys as
-        /// an order-independent set hash, and <see cref="DisplayNames.Version"/> (a vessel rename
-        /// moves no StateVersion). Pure; an in-memory compare value, never persisted.
+        /// an order-independent set hash, <see cref="DisplayNames.Version"/> (a vessel rename
+        /// moves no StateVersion), and the calendar the Time cells are split by. Pure; an
+        /// in-memory compare value, never persisted.
         /// </summary>
         internal static int ComputeChangeSignature(
             int stateVersion, bool missionFound, string missionName,
-            ICollection<string> excludedIntervalKeys, int displayNamesVersion)
+            ICollection<string> excludedIntervalKeys, int displayNamesVersion, GameCalendar calendar)
         {
             unchecked
             {
                 int h = 17;
                 h = h * 31 + stateVersion;
                 h = h * 31 + displayNamesVersion;
+                h = h * 31 + calendar.GetHashCode();
                 h = h * 31 + (missionFound ? 1 : 0);
                 h = h * 31 + (missionName != null ? StringComparer.Ordinal.GetHashCode(missionName) : 0);
                 int setHash = 0;

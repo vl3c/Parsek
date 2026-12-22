@@ -210,10 +210,10 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain(logLines, l => l.Contains("IntermediateStopRender:") && l.Contains("droppedStop"));
         }
 
-        // catches: the dropped-stop read reaching a Default route (its single-stop render,
-        // the mask and the log lines must stay what #3177 shipped).
+        // An untrimmed route reads the docks that are not its stops from its loop start too, so
+        // a dock it skips before its only stop hides the depot's parts like a trimmed one's.
         [Fact]
-        public void DefaultRoute_SameTree_NoDroppedStopsRead()
+        public void DefaultRoute_SameTree_SkippedDockHidesItsDepotParts()
         {
             RecordingTree tree = DroppedMiddleStopTree();
             Route route = RouteTrimTests.BuildStop(tree, interval: 3000.0).Route;
@@ -224,10 +224,9 @@ namespace Parsek.Tests.Logistics
             Assert.True(double.IsNaN(RouteBackingMission.TrimmedLoopStartUT(route)));
             Mission mission = BuildBackingMission(tree, route);
 
-            Assert.Null(mission.RouteHiddenPartPidsByRecordingId);
-            Assert.DoesNotContain(logLines, l => l.Contains("IntermediateStopRender:"));
-            Assert.Contains(logLines, l => l.Contains("BuildMission: id=")
-                && l.Contains(" stationLegKeys=0 hiddenPartRecordings=0 originStation="));
+            Assert.NotNull(mission.RouteHiddenPartPidsByRecordingId);
+            Assert.Equal(new HashSet<uint> { 50, 51 }, mission.RouteHiddenPartPidsByRecordingId["dockedA"]);
+            Assert.Single(mission.RouteHiddenPartPidsByRecordingId);
         }
 
         // catches: an empty dropped list changing a Default multi-stop render or its lines

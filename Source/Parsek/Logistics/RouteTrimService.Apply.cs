@@ -92,7 +92,9 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// What <paramref name="choice"/> would build on <paramref name="tree"/>: the analysis
-        /// and <see cref="RouteBuilder.BuildRoute"/> into a scratch route, never stored. The
+        /// and <see cref="RouteBuilder.BuildRoute"/> into a scratch route, never stored, and
+        /// for a trimmed choice the dry build of its loop unit
+        /// (<see cref="LoopUnitRefusal"/>; plan 3, T3). The
         /// interval is <paramref name="cadenceMultiplier"/> times the new span, so the scratch
         /// keeps that N. In Quiet mode (the Trim window, once per checkbox change) the
         /// builder's lines are suppressed and the analysis logs rate-limited.
@@ -121,6 +123,9 @@ namespace Parsek.Logistics
                 analysis, tree, isDefault ? null : choice, cadenceMultiplier, logMode, mode);
             if (built.Route == null)
                 return Refused(preview, RouteTrimRefusals.NotEligible, built.RejectReason);
+            string loopRefusal = isDefault ? null : LoopUnitRefusal(tree, built.Route, choice);
+            if (loopRefusal != null)
+                return Refused(preview, RouteTrimRefusals.NotEligible, loopRefusal);
 
             Func<RouteEndpoint, string> resolver = endpointName ?? DefaultEndpointName;
             Func<RouteEndpoint, string> name = ep => NameOrPlace(resolver, ep);

@@ -18,7 +18,8 @@ namespace Parsek.Tests
         {
             string ghostDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost");
-            string source = string.Concat(Directory.GetFiles(ghostDir, "GhostVisualBuilder*.cs").Select(File.ReadAllText));
+            string source = string.Concat(Directory.GetFiles(ghostDir, "GhostVisualBuilder*.cs")
+                .Select(p => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(p))));
             string[] markers =
             {
                 "[DIAG] FX parent align '", "[DIAG] FX placement '", "[DIAG] {heatSource} '",

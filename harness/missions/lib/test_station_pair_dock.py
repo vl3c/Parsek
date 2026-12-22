@@ -11,9 +11,9 @@ Three groups:
   4. THE PHASING TRANSFER (`phasingTransfer`, lane PHC-0): the pure orbit helpers, the
      SP-XF-* phases over a scripted transfer, their give-ups, and the rails-warp
      predicate.
-  3. SPEC / SCHEMA SYNC for every lane flying it (LSD-5, RDK-0, RDK-2, PHC-0): the mission
-     name, the fixture, every required param present and none undeclared, one mission
-     step after a load, and the first post-mission WarpToUT / TimeJump past the
+  3. SPEC / SCHEMA SYNC for every lane flying it (LSD-5, RDK-0, RDK-2, PHC-0, PHC-1):
+     the mission name, the fixture, every required param present and none undeclared, one
+     mission step after a load, and the first post-mission WarpToUT / TimeJump past the
      mission's game-time bound.
 
 NO krpc, NO KSP, NO network.
@@ -43,8 +43,10 @@ LANE = "LSD-5-route-start-station-moved"
 # Every lane that flies this mission; the re-dock lanes (todo ROUTES-FINISH-1-0-6 A7) turn
 # `redockSecondTarget` on.
 PHASING_LANE = "PHC-0-station-phasing-coast-record"
+# The same transfer with no whole laps: half a lap of coast between the burns.
+DIRECT_LANE = "PHC-1-station-direct-coast-record"
 LANES = (LANE, "RDK-0-redock-transfer-record", "RDK-2-redock-bounce-route-offered",
-         PHASING_LANE)
+         PHASING_LANE, DIRECT_LANE)
 REDOCK_LANES = LANES[1:3]
 FIXTURE = "station-pair-lko"
 # The fixture's game UT (harness/tools/build_station_pair_lko.py keeps lab-lko-sandbox's).
@@ -71,6 +73,8 @@ PHASING = mlib.spair_params_from_dict({
     "phasingTransfer": True, "phasingSmaMeters": PHASING_SMA,
     "arrivalSmaMeters": ARRIVAL_SMA, "phasingCoastLaps": 2,
     "secondStationPid": "2710513000", "secondStationSmaMeters": START_SMA})
+# Lane PHC-1's direct transfer: the same flight with no whole laps.
+DIRECT = dataclasses.replace(PHASING, xfer_laps=0.0)
 
 
 def _s(ut, **kw):
@@ -679,31 +683,39 @@ def _orb(ut, sma, **kw):
 
 
 # Burn 2's start and warp target for the scripted burn 1 below (its midpoint at UT 240,
-# 10 s long, the phasing orbit settled at 692240 m).
-BURN2_START, WARP_TARGET = mlib.spair_burn2_schedule(240.0, 10.0, 692240.0, 2.0, MU, 120.0)
+# 10 s long, the phasing orbit settled at 692240 m), by whole laps coasted.
+def _schedule(laps):
+    return mlib.spair_burn2_schedule(240.0, 10.0, 692240.0, laps, MU, 120.0)
+
+
+BURN2_START, WARP_TARGET = _schedule(2.0)
 # The scripted conjunction: the station 15 km above, passing at 72 m/s, closest at MEET_UT.
-MEET_UT = BURN2_START + 120.0
+MEET_AFTER_BURN2 = 120.0
+MEET_UT = BURN2_START + MEET_AFTER_BURN2
 RADIAL_SEP = 15000.0
 ALONG_SPEED = 72.0
 
 
-def _meet_distance(ut):
-    return (RADIAL_SEP ** 2 + (ALONG_SPEED * (ut - MEET_UT)) ** 2) ** 0.5
+def _meet_distance(ut, meet_ut=MEET_UT):
+    return (RADIAL_SEP ** 2 + (ALONG_SPEED * (ut - meet_ut)) ** 2) ** 0.5
 
 
-def _meet_frames():
+def _meet_frames(meet_ut=MEET_UT):
     """SP-XF-MEET frames every 0.5 s from 20 s before the closest approach to it."""
     frames = []
-    ut = MEET_UT - 20.0
-    while ut <= MEET_UT + 0.01:
+    ut = meet_ut - 20.0
+    while ut <= meet_ut + 0.01:
         frames.append(_orb(ut, ARRIVAL_SMA, target_set=True,
-                           target_distance=_meet_distance(ut), time_to_periapsis=100.0))
+                           target_distance=_meet_distance(ut, meet_ut),
+                           time_to_periapsis=100.0))
         ut += 0.5
     return frames
 
 
-def phasing_flight():
-    """FLIGHT up to leg 1's coast, then the transfer, then leg 2's dock."""
+def phasing_flight(laps=2.0):
+    """FLIGHT up to leg 1's coast, then the transfer with ``laps`` whole laps coasted,
+    then leg 2's dock."""
+    burn2_start, warp_target = _schedule(laps)
     head = FLIGHT[:13]                     # ... through SP-COAST's last frame (230)
     tail = [
         _orb(232.0, START_SMA, target_distance=30.0),           # SP-XF-SEP waits
@@ -718,16 +730,16 @@ def phasing_flight():
         _orb(245.0, 692240.0, ap_error=1.0, target_distance=130.0),   # -> SP-XF-COAST
         _orb(246.0, 692240.0),                                        # settling
         _orb(247.5, 692240.0),                                        # -> warp issued
-        _orb(1500.0, 692240.0, warp_mode="RAILS", warp_rate=50.0, warping_to=WARP_TARGET),
-        _orb(WARP_TARGET, 692240.0),                                  # -> SP-XF-ALIGN (2)
-        _orb(WARP_TARGET + 1.0, 692240.0, ap_error=1.0),
-        _orb(WARP_TARGET + 2.0, 692240.0, ap_error=1.0),
-        _orb(WARP_TARGET + 3.0, 692240.0, ap_error=1.0),
-        _orb(WARP_TARGET + 4.0, 692240.0, ap_error=1.0),              # aligned, not due
-        _orb(BURN2_START, 692240.0, ap_error=1.0),                    # -> SP-XF-BURN (2)
-        _orb(BURN2_START + 5.0, 688000.0, ap_error=1.0),
-        _orb(BURN2_START + 10.0, 684740.0, ap_error=1.0),             # -> SP-XF-MEET
-    ] + _meet_frames()
+        _orb(0.5 * (247.5 + warp_target), 692240.0, warp_mode="RAILS", warp_rate=50.0, warping_to=warp_target),
+        _orb(warp_target, 692240.0),                                  # -> SP-XF-ALIGN (2)
+        _orb(warp_target + 1.0, 692240.0, ap_error=1.0),
+        _orb(warp_target + 2.0, 692240.0, ap_error=1.0),
+        _orb(warp_target + 3.0, 692240.0, ap_error=1.0),
+        _orb(warp_target + 4.0, 692240.0, ap_error=1.0),              # aligned, not due
+        _orb(burn2_start, 692240.0, ap_error=1.0),                    # -> SP-XF-BURN (2)
+        _orb(burn2_start + 5.0, 688000.0, ap_error=1.0),
+        _orb(burn2_start + 10.0, 684740.0, ap_error=1.0),             # -> SP-XF-MEET
+    ] + _meet_frames(burn2_start + MEET_AFTER_BURN2)
     return head + tail
 
 
@@ -824,6 +836,8 @@ class SPairOrbitHelperTests(unittest.TestCase):
         self.assertAlmostEqual(mlib.spair_game_time_bound(0.0, PHASING) - plain,
                                mlib.spair_transfer_time_bound(PHASING), places=6)
         self.assertGreater(mlib.spair_transfer_time_bound(PHASING), 2.5 * lap)
+        self.assertAlmostEqual(mlib.spair_transfer_time_bound(PHASING)
+                               - mlib.spair_transfer_time_bound(DIRECT), 2.0 * lap, places=6)
 
 
 class SPairPhasingMachineTests(unittest.TestCase):
@@ -884,6 +898,23 @@ class SPairPhasingMachineTests(unittest.TestCase):
                  if a.kind == mlib.ACTION_WARP_TO_UT]
         self.assertEqual(len(warps), 1)
         self.assertAlmostEqual(warps[0].value, WARP_TARGET, places=6)
+
+    def test_no_whole_laps_coasts_half_a_lap_and_flies_every_phase(self):
+        # Lane PHC-1: phasingCoastLaps = 0 is a number, not "unset" (the default is 2).
+        self.assertEqual(mlib.spair_params_from_dict({"phasingCoastLaps": 0}).xfer_laps, 0.0)
+        st, log = _walk_phasing(phasing_flight(laps=0.0), DIRECT)
+        self.assertTrue(st.done)
+        self.assertIsNone(st.verdict, st.flake_reason)
+        self.assertEqual(st.phases_reached, _walk_phasing(phasing_flight())[0].phases_reached)
+        self.assertTrue(all(o.met for o in mlib.evaluate_spair_assertions(
+            [], DIRECT, st.phases_reached, st)))
+        lap = mlib.spair_orbit_period(692240.0, MU)
+        self.assertAlmostEqual(st.xfer_burn2_start_ut, 240.0 + 0.5 * lap - 5.0, places=6)
+        warps = [(ut, a.value) for _ph, acts, ut in log for a in acts
+                 if a.kind == mlib.ACTION_WARP_TO_UT]
+        self.assertEqual([ut for ut, _v in warps], [247.5])
+        self.assertAlmostEqual(warps[0][1], st.xfer_burn2_start_ut - 120.0, places=6)
+        self.assertLess(warps[0][1] - warps[0][0], lap)
 
     def test_the_shift_fires_just_before_the_closest_approach(self):
         st, log = _walk_phasing(phasing_flight())
@@ -1050,6 +1081,14 @@ class SPairSpecSyncTests(unittest.TestCase):
                 self.assertTrue(p.stabilize)
                 self.assertEqual(p.steady_max_angv, 0.03)
                 self.assertEqual(p.steady_timeout, 30.0)
+
+    def test_the_direct_lane_is_the_phasing_lane_with_no_whole_laps(self):
+        phasing = _load_spec(PHASING_LANE)["driver"]["missionParams"]
+        direct = _load_spec(DIRECT_LANE)["driver"]["missionParams"]
+        self.assertEqual({k for k in phasing if phasing[k] != direct.get(k)},
+                         {"phasingCoastLaps"})
+        self.assertEqual(set(direct), set(phasing))
+        self.assertEqual(direct["phasingCoastLaps"], 0)
 
     def test_exactly_one_mission_step_after_a_load(self):
         for lane in LANES:

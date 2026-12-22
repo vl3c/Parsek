@@ -618,8 +618,8 @@ namespace Parsek.Tests
         [Fact]
         public void LosslessContract_EveryCommittedFixturePrec_V2ReadsAsV1Reads()
         {
-            LosslessTally tally = RunLosslessOverFiles(CommittedPrecFiles());
-            Report("committed fixtures", tally);
+            LosslessTally tally = RunLosslessOverFiles(FixtureCorpus.DistinctByContent(CommittedPrecFiles()));
+            Report("committed fixtures (distinct files)", tally);
             Assert.True(tally.Files > 100, "expected the committed fixture .prec files, found " + tally.Files);
             Assert.True(tally.Failures.Count == 0, string.Join("\n", tally.Failures.Take(10)));
         }

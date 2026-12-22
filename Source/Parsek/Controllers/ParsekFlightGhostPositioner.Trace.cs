@@ -378,7 +378,7 @@ namespace Parsek
                 }
                 return TryResolveSurfaceAttitudeForTrace(
                     section.bodyFixedFrames, playbackUT, shiftSeconds, turnBack, "body-fixed", out expected, out rotRef,
-                    GhostPlaybackLogic.NormalizeTurnBackAnchorId(section.anchorRecordingId));
+                    GhostPlaybackLogic.TurnBackAnchorKey(section));
             }
 
             // 3. RELATIVE sections: recorded anchor only.
