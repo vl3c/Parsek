@@ -98,6 +98,21 @@ namespace Parsek.Tests
                 MissionCompositionBuilder.Build(structure), structure, view, names, partners);
         }
 
+        // catches: the live profile path building no firing spans on a recorded flight (todo
+        // MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN). Lane RDK-1 pins the same counts from the
+        // in-game build line of this fixture's mission.
+        [Fact]
+        public void RedockTransfer_LeavesTheBurnPointsOutOfItsMeasuredCoasts()
+        {
+            MissionProfile p = Load("bdock-redock-transfer-recorded", "78573ea3346d4deea0750c6db983ed67").Profile;
+            output.WriteLine("measured=" + p.Measured + "/" + p.MeasureAttempts + " refused="
+                + MissionProfileBuilder.FormatRefusals(p.MeasureRefusals) + " burnPoints=" + p.MeasureBurnPoints
+                + " rows=" + p.Rows.Count + " lines=" + p.LineCount);
+            Assert.Equal(1, p.MeasureAttempts);
+            Assert.Equal(1, p.Measured);
+            Assert.Equal(2, p.MeasureBurnPoints);
+        }
+
         // One row's identity and every cell the tab draws from it, so a profile built from
         // rows with another resolver, name map or partner set reads as different.
         internal static string RowSignature(MissionVesselRow r, int depth, string parentId)
@@ -219,9 +234,9 @@ namespace Parsek.Tests
             Assert.Equal("3m 1s", RowOf(p, "Mun orbit").Duration);
             Assert.Equal("Ap 140 km, Pe -20 km", RowOf(p, "Deorbit burn").Result);
             Assert.Equal("51s", RowOf(p, "Landing burn").Duration);
-            Assert.Equal("T+6:24:11", RowOf(p, "Landing burn").Time);
+            Assert.Equal("T+1d 0:24:11", RowOf(p, "Landing burn").Time);
             Assert.Equal("landed 3,854 m", RowOf(p, "Touchdown").Result);
-            Assert.Equal("T+6:25:08", RowOf(p, "Touchdown").Time);
+            Assert.Equal("T+1d 0:25:08", RowOf(p, "Touchdown").Time);
             Assert.Equal("1m 54s", RowOf(p, "On the surface").Duration);
         }
 
@@ -250,7 +265,7 @@ namespace Parsek.Tests
             Assert.Equal("Mun orbit", RowOf(p, "Transfer to Mun").Result);
             Assert.Equal("Ap 11,524 km, Pe 82 km", RowOf(p, "Transfer burn").Result);
             Assert.Equal("Mun encounter, Pe 229 km", RowOf(p, "Correction").Result);
-            Assert.Equal("T+7:03:27", RowOf(p, "Entered Mun SOI").Time);
+            Assert.Equal("T+1d 1:03:27", RowOf(p, "Entered Mun SOI").Time);
             Assert.Equal("229 x 229 km, 1.0" + Deg, RowOf(p, "Capture burn").Result);
             Assert.Equal("2h 26m", RowOf(p, "Mun orbit").Duration);
             Assert.Equal("45 x 30 km, 1.0" + Deg, RowOf(p, "Mun orbit").Result);
@@ -261,7 +276,7 @@ namespace Parsek.Tests
             Assert.Equal("direct entry", RowOf(p, "Reentry").Result);
             Assert.Equal("4m 30s", RowOf(p, "Reentry").Duration);
             Assert.Equal("Kerbin, Shores", RowOf(p, "Touchdown").Location);
-            Assert.Equal("T+18:22:02", RowOf(p, "Touchdown").Time);
+            Assert.Equal("T+3d 0:22:02", RowOf(p, "Touchdown").Time);
             AssertNear(362, EstimateOf(RowOf(p, "Circularization burn")), 8);
             AssertNear(860, EstimateOf(RowOf(p, "Transfer burn")), 17);
             AssertNear(220, EstimateOf(RowOf(p, "Capture burn")), 5);
@@ -269,6 +284,24 @@ namespace Parsek.Tests
             AssertNear(67, EstimateOf(RowOf(p, "Orbit change", 1)), 2);
             AssertNear(262, EstimateOf(RowOf(p, "Return burn")), 6);
             Assert.Contains(p.SummaryFacts, f => f.StartsWith("Crew of CS Mun Science: Jebediah Kerman (2 EVAs", StringComparison.Ordinal));
+        }
+
+        // catches: a cell or hover of the Profile that ignores the request's calendar (the Earth
+        // calendar keeps the whole mission inside its first day).
+        [Fact]
+        public void EarthCalendar_ReachesTheTimesDurationsAndHovers()
+        {
+            List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees("cs-career-mun4", -1);
+            Built b = BuildLikeTheWindow(trees, MunScienceTree, id => MissionNameOf(trees, id));
+            Assert.Equal("1d 2h", RowOf(b.Profile, "Transfer to Mun").Duration);
+            Assert.Contains("1d 2h", RowOf(b.Profile, "Transfer to Mun").Hover);
+            b.Request.Calendar = GameCalendar.StockEarth;
+            MissionProfile earth = MissionProfileBuilder.BuildProfile(b.Request);
+            Assert.Equal("T+18:22:02", RowOf(earth, "Touchdown").Time);
+            Assert.Equal("8h 37m", RowOf(earth, "Transfer to Mun").Duration);
+            Assert.Contains("8h 37m", RowOf(earth, "Transfer to Mun").Hover);
+            Assert.Equal("18h 22m", RowOf(earth, "CS Mun Science (Jebediah)").Duration);
+            Assert.Equal("18h 22m", RowOf(earth, "Summary").Duration);
         }
 
         // Appendix A.3: Kerbal X #2 (bdock-recorded, second tree): probe separation,
@@ -299,6 +332,50 @@ namespace Parsek.Tests
             AssertNear(592, EstimateOf(RowOf(p, "Circularization burn")), 12);
             AssertNear(18, EstimateOf(RowOf(p, "Phasing burn")), 2);
             Assert.Equal("own ship absorbed into the partner", RowOf(p, "Docked to Kerbal X (mission 'Kerbal X')").Result);
+        }
+
+        // catches: a value the removed result column showed that its row's hover does not say
+        // (owner report 2026-12-21; the column's text is still MissionProfileRow.Result).
+        [Theory]
+        [InlineData("mun-landing-recorded", MunLandingTree)]
+        [InlineData("cs-career-mun4", MunScienceTree)]
+        [InlineData("bdock-recorded", BdockDockingTree)]
+        [InlineData("bdock-recorded", BdockFirstTree)]
+        public void EveryResult_IsSaidByItsRowsHover(string fixture, string treeId)
+        {
+            MissionProfile p = Load(fixture, treeId).Profile;
+            Assert.True(p.Rows.Count(r => !string.IsNullOrEmpty(r.Result)) > 5);
+            Assert.All(p.Rows, r => Assert.True(MissingFromHover(r).Length == 0,
+                r.Element + ": hover lacks '" + string.Join(" ", MissingFromHover(r)) + "' of '" + r.Result + "': " + r.Hover));
+        }
+
+        // The numbers and words of a row's result its hover does not carry.
+        internal static string[] MissingFromHover(MissionProfileRow r)
+        {
+            char[] cut = { ' ', '(', ')' };
+            Func<string, string[]> words = t => (t ?? "").Split(cut, StringSplitOptions.RemoveEmptyEntries)
+                .Select(w => w.TrimEnd(',', '.', ';', ':').ToLowerInvariant()).ToArray();
+            var said = new HashSet<string>(words(r.Hover), StringComparer.Ordinal);
+            return words(r.Result).Where(w => w != "x" && w != ProfileLabels.Missing && !said.Contains(w)).ToArray();
+        }
+
+        // The four kinds the owner's question named, read as sentences.
+        [Fact]
+        public void Hovers_CarryTheNumbersTheResultColumnShowed()
+        {
+            MissionProfile landing = Load("mun-landing-recorded", MunLandingTree).Profile;
+            Assert.Contains("140 x 140 km, 0.8" + Deg, RowOf(landing, "Mun orbit").Hover);
+            Assert.EndsWith("Entered Mun SOI: Pe 140 km.", RowOf(landing, "Entered Mun SOI").Hover);
+            Assert.EndsWith("Touchdown: landed 3,854 m.", RowOf(landing, "Touchdown").Hover);
+            Assert.Contains("into Mun orbit", RowOf(landing, "Transfer to Mun").Hover);
+            Assert.Contains("to 70 km, Ap 80 km", RowOf(landing, "Ascent").Hover);
+            MissionProfile science = Load("cs-career-mun4", MunScienceTree).Profile;
+            Assert.Contains("Orbit after: Ap 11,524 km, Pe 82 km", RowOf(science, "Transfer burn").Hover);
+            Assert.EndsWith("; Mun encounter, Pe 229 km.", RowOf(science, "Correction").Hover);
+            Assert.EndsWith("; ends Recovered. Aboard: pod x1, crew x1.", RowOf(science, "CS Mun Science (Jebediah)").Hover);
+            Assert.Contains("direct entry", RowOf(science, "Reentry").Hover);
+            Assert.Contains("own ship absorbed into the partner",
+                RowOf(Load("bdock-recorded", BdockDockingTree).Profile, "Docked to Kerbal X (mission 'Kerbal X')").Hover);
         }
 
         // catches: the Profile's vessel lines drifting from the Missions tab's vessel rows on
@@ -649,6 +726,10 @@ namespace Parsek.Tests
                 "fixtures={0} missions={1} burns={2} dvEstimated={3} inferred={4} unclassified={5} quietParts={6} lonePhases={7}",
                 fixtures, missions, burns, estimated, inferred, unclassified, quietParts, lonePhases));
             foreach (string p in problems) output.WriteLine(p);
+            // quietParts is 0 today: no committed fixture has a quiet placed part, so that rule is
+            // proven by MissionProfileBuilderTests.PlacedGroundPart_QuietPart_IsOneEventRow only.
+            Assert.True(fixtures >= 50 && missions >= fixtures && burns > 0 && lonePhases > 0,
+                "the sweep must reach the committed fixtures and every rule it checks");
             Assert.Empty(problems);
         }
     }

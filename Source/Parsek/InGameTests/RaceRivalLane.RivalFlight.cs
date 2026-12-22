@@ -9,49 +9,15 @@ namespace Parsek.InGameTests
             Description = "A RivalFlight built from one of the save's own recordings: empty lists before its payload, the fixed rival answers, the recorded lists and the live coast bridges after it, a second payload refused, and an id no own-store lookup answers")]
         public void RivalFlightFromOwnRecording()
         {
-            Recording own = null;
-            foreach (Recording rec in EffectiveState.ComputeERS())
-            {
-                if (rec == null || rec.Points.Count < 2
-                    || rec.TrackSections.Exists(s => s.referenceFrame == ReferenceFrame.Relative))
-                    continue;
-                own = rec;
-                break;
-            }
+            Recording own = FirstOwnRecordingForARival();
             if (own == null)
             {
-                InGameAssert.Skip("Needs a committed recording with at least two points and no Relative track section (a flown and merged flight)");
+                InGameAssert.Skip(NeedsOwnRecording);
                 return;
             }
             IPlaybackTrajectory ownFace = own;
 
-            var flight = new RivalFlight(new RivalFlightHeader
-            {
-                PlayerId = "rival-lane-test",
-                RecordingId = own.RecordingId,
-                TreeId = own.TreeId,
-                VesselName = own.VesselName,
-                RecordingFormatVersion = own.RecordingFormatVersion,
-                StartUT = own.StartUT,
-                EndUT = own.EndUT,
-                Playable = true,
-                IsDebris = own.IsDebris,
-                TerminalStateValue = own.TerminalStateValue,
-                QuietDestroyedEnd = own.QuietDestroyedEnd,
-                TerminalPosition = own.TerminalPosition,
-                SurfacePos = own.SurfacePos,
-                TerrainHeightAtEnd = own.TerrainHeightAtEnd,
-                EndpointPhase = own.EndpointPhase,
-                EndpointBodyName = own.EndpointBodyName,
-                TerminalOrbitBody = own.TerminalOrbitBody,
-                TerminalOrbitSemiMajorAxis = own.TerminalOrbitSemiMajorAxis,
-                TerminalOrbitEccentricity = own.TerminalOrbitEccentricity,
-                TerminalOrbitInclination = own.TerminalOrbitInclination,
-                TerminalOrbitLAN = own.TerminalOrbitLAN,
-                TerminalOrbitArgumentOfPeriapsis = own.TerminalOrbitArgumentOfPeriapsis,
-                TerminalOrbitMeanAnomalyAtEpoch = own.TerminalOrbitMeanAnomalyAtEpoch,
-                TerminalOrbitEpoch = own.TerminalOrbitEpoch,
-            });
+            RivalFlight flight = RivalFlightWithoutPayload(own);
             IPlaybackTrajectory face = flight;
 
             InGameAssert.IsFalse(flight.HasPayload, "No payload before AttachPayload");
@@ -59,14 +25,7 @@ namespace Parsek.InGameTests
                 + face.PartEvents.Count, "Every list must be empty before the payload");
             InGameAssert.IsFalse(face.HasOrbitSegments, "No orbit segments before the payload");
 
-            var payload = new RivalFlightPayload
-            {
-                Points = new List<TrajectoryPoint>(own.Points),
-                OrbitSegments = new List<OrbitSegment>(own.OrbitSegments),
-                TrackSections = new List<TrackSection>(own.TrackSections),
-                PartEvents = new List<PartEvent>(own.PartEvents),
-                GhostVisualSnapshot = own.GhostVisualSnapshot?.CreateCopy(),
-            };
+            RivalFlightPayload payload = PayloadCopyOf(own);
             InGameAssert.IsTrue(flight.AttachPayload(payload, CoastBridgePlayback.LiveBodies, out string reason),
                 "The payload must attach, got " + reason);
             InGameAssert.IsTrue(flight.HasPayload, "HasPayload after AttachPayload");
@@ -100,6 +59,65 @@ namespace Parsek.InGameTests
                 "RaceRivalLane rival flight OK: source={0} points={1} segments={2} recordedSegments={3} sections={4}",
                 own.RecordingId, face.Points.Count, face.OrbitSegments.Count, own.OrbitSegments.Count,
                 face.TrackSections.Count));
+        }
+
+        private const string NeedsOwnRecording =
+            "Needs a committed recording with at least two points and no Relative track section (a flown and merged flight)";
+
+        private static Recording FirstOwnRecordingForARival()
+        {
+            foreach (Recording rec in EffectiveState.ComputeERS())
+            {
+                if (rec == null || rec.Points.Count < 2
+                    || rec.TrackSections.Exists(s => s.referenceFrame == ReferenceFrame.Relative))
+                    continue;
+                return rec;
+            }
+            return null;
+        }
+
+        private static RivalFlight RivalFlightWithoutPayload(Recording own)
+        {
+            return new RivalFlight(new RivalFlightHeader
+            {
+                PlayerId = "rival-lane-test",
+                RecordingId = own.RecordingId,
+                TreeId = own.TreeId,
+                VesselName = own.VesselName,
+                RecordingFormatVersion = own.RecordingFormatVersion,
+                StartUT = own.StartUT,
+                EndUT = own.EndUT,
+                Playable = true,
+                IsDebris = own.IsDebris,
+                TerminalStateValue = own.TerminalStateValue,
+                QuietDestroyedEnd = own.QuietDestroyedEnd,
+                EndIsLinkedOldTip = RecordingChainQueries.IsLinkedOldTip(own),
+                TerminalPosition = own.TerminalPosition,
+                SurfacePos = own.SurfacePos,
+                TerrainHeightAtEnd = own.TerrainHeightAtEnd,
+                EndpointPhase = own.EndpointPhase,
+                EndpointBodyName = own.EndpointBodyName,
+                TerminalOrbitBody = own.TerminalOrbitBody,
+                TerminalOrbitSemiMajorAxis = own.TerminalOrbitSemiMajorAxis,
+                TerminalOrbitEccentricity = own.TerminalOrbitEccentricity,
+                TerminalOrbitInclination = own.TerminalOrbitInclination,
+                TerminalOrbitLAN = own.TerminalOrbitLAN,
+                TerminalOrbitArgumentOfPeriapsis = own.TerminalOrbitArgumentOfPeriapsis,
+                TerminalOrbitMeanAnomalyAtEpoch = own.TerminalOrbitMeanAnomalyAtEpoch,
+                TerminalOrbitEpoch = own.TerminalOrbitEpoch,
+            });
+        }
+
+        private static RivalFlightPayload PayloadCopyOf(Recording own)
+        {
+            return new RivalFlightPayload
+            {
+                Points = new List<TrajectoryPoint>(own.Points),
+                OrbitSegments = new List<OrbitSegment>(own.OrbitSegments),
+                TrackSections = new List<TrackSection>(own.TrackSections),
+                PartEvents = new List<PartEvent>(own.PartEvents),
+                GhostVisualSnapshot = own.GhostVisualSnapshot?.CreateCopy(),
+            };
         }
     }
 }

@@ -105,6 +105,7 @@ namespace Parsek
         private float watchStartTime;                  // Time.time when watch mode was entered
         private long watchedOverlapCycleIndex = -1;    // which overlap cycle the camera is following (-1 = ready for next, -2 = holding after explosion)
         private double overlapRetargetAfterUT = -1;    // delay re-target after watched cycle explodes
+        private float missionHoldWaited;               // unpaused real seconds a due hold has found no mission copy to move to
         private GameObject overlapCameraAnchor;        // temp anchor so FlightCamera doesn't reference destroyed ghost
         private GameObject watchCycleBridgeAnchor;     // temp anchor parked at the watched ghost's last pose while the engine rebuilds it (loop-unit cycle change)
         private int overlapBridgeLastRetryFrame = -1;  // prevent double-counting bridge retries within one frame
@@ -144,6 +145,8 @@ namespace Parsek
         // A fresh watch entered before the ghost's class could be read: the first reading places
         // the entry framing in the mode it asks for, with no ease (nothing was set yet).
         private bool watchEntryClassUnread;
+        // The watch was moved to another ship ([ ], a jump, W) and that ghost's class is not read yet.
+        private bool watchStepFirstReading;
         private int watchEntryUnreadFrames; // watch frames the reading above has been missing
         private string watchOrbitClassBody;
         private bool hasRememberedFreeCameraState;
@@ -304,7 +307,7 @@ namespace Parsek
             switch (ClassifyWatchCycleBridgeDisposition(
                         hasBridgeAnchor: true,
                         cameraBoundToBridge: cameraOnBridge,
-                        replacementTargetUsable: state != null && state.cameraPivot != null))
+                        replacementTargetUsable: CanCameraRideGhost(state)))
             {
                 case WatchCycleBridgeDisposition.Release:
                     ParsekLog.Verbose("CameraFollow",
@@ -322,6 +325,7 @@ namespace Parsek
                     // a future caller could break that, and holding a LIVE anchor is the right
                     // degradation either way; read "retried next frame" as the consequence of
                     // not clearing the anchor, not as an expected cycle.
+                    float bridgeDistance = flightCamera.Distance;
                     if (!TryRetargetWatchCameraPreservingState(state))
                     {
                         ParsekLog.WarnRateLimited("CameraFollow",
@@ -333,10 +337,13 @@ namespace Parsek
                             minIntervalSeconds: 5.0);
                         return;
                     }
+                    // Stock clamps the zoom to 75..400 m on a Transform target; the rebind keeps it.
+                    flightCamera.SetDistance(bridgeDistance);
                     ParsekLog.Info("CameraFollow",
                         $"Watch cycle bridge rebound to the rebuilt ghost: rec=#{watchedRecordingIndex} " +
                         $"id={watchedRecordingId ?? "null"} cycle={watchedOverlapCycleIndex} " +
-                        $"target='{flightCamera.Target?.name ?? "null"}'");
+                        $"target='{flightCamera.Target?.name ?? "null"}' " +
+                        $"cameraOn={IsCameraPivotOn(flightCamera)}");
                     DestroyWatchCycleBridgeAnchor();
                     return;
 
@@ -345,7 +352,7 @@ namespace Parsek
                         "watch-cycle-bridge-hold:" + watchedRecordingIndex.ToString(CultureInfo.InvariantCulture),
                         $"Watch cycle bridge held: rec=#{watchedRecordingIndex} " +
                         $"id={watchedRecordingId ?? "null"} cycle={watchedOverlapCycleIndex} " +
-                        "- no usable replacement camera pivot yet",
+                        "- no shown replacement ghost yet",
                         2.0);
                     return;
             }
@@ -676,7 +683,7 @@ namespace Parsek
             string activeBody = activeVessel?.mainBody?.name ?? "null";
             string activeName = activeVessel?.vesselName ?? "null";
             string zone = state != null ? state.currentZone.ToString() : "None";
-            bool targetMatches = expectedTarget != null && actualTarget == expectedTarget;
+            bool targetMatches = IsCameraOnGhostTarget(actualTarget, expectedTarget);
 
             return
                 $"watch=active rec=#{watchedRecordingIndex} id={watchedRecordingId ?? "null"} " +
@@ -1204,7 +1211,7 @@ namespace Parsek
             bool rewatchTitle = rewatchFacts.Mode == RewatchOverlayMode.Show;
             string[] titleLines = rewatchTitle
                 ? RewatchDecisions.BuildOverlayTitleLines(rewatchFacts.MissionName, vesselName,
-                    RewatchDecisions.FormatMissionClock(rewatchFacts.ElapsedSeconds, ParsekTimeFormat.SecsPerDay),
+                    RewatchDecisions.FormatMissionClock(rewatchFacts.ElapsedSeconds),
                     text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding)
                 : BuildWatchOverlayTitleLines(vesselName, distText, modeLabel,
                     text => titleStyle.CalcSize(new GUIContent(text)).x, boxW - WatchOverlayTitlePadding);
@@ -1435,6 +1442,7 @@ namespace Parsek
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static bool ReadMapViewEnabledCore() => MapView.MapIsEnabled;
+        internal static bool IsMapViewOnForFarWatch => ReadMapViewEnabledCore();
 
         /// <summary>
         /// Once per watch frame: in the flight view the live camera state is kept as the last
@@ -1742,7 +1750,7 @@ namespace Parsek
                 ? CompensateTransferredWatchAngles(cameraState, watchTarget.rotation)
                 : (cameraState.Pitch, cameraState.Heading);
             if (watchTarget != null)
-                flightCamera.SetTargetTransform(watchTarget);
+                AimCameraAtGhostTarget(flightCamera, watchTarget, logContext ?? "switch");
 
             flightCamera.SetDistance(cameraState.Distance);
             // pitch / heading are in degrees (Parsek's internal convention); convert
@@ -1792,7 +1800,7 @@ namespace Parsek
                 return false;
 
             bool hasCapturedState = TryCaptureActiveWatchCameraState(out var cameraState);
-            flightCamera.SetTargetTransform(newTarget);
+            AimCameraAtGhostTarget(flightCamera, newTarget, "retarget");
             if (TryResolveRetargetedWatchAngles(
                     hasCapturedState,
                     cameraState,
@@ -1914,6 +1922,8 @@ namespace Parsek
             bool switching = watchedRecordingIndex >= 0 && watchedRecordingIndex != index;
             WatchCameraTransitionState switchCameraState = default(WatchCameraTransitionState);
             bool hasSwitchCameraState = switching && TryCaptureActiveWatchCameraState(out switchCameraState);
+            LostWatchView lostView = lostWatchView;
+            bool lostWatchFound = !switching && enteringForLostWatch && lostView.Valid;
             if (switching)
             {
                 if (hasSwitchCameraState)
@@ -1929,6 +1939,10 @@ namespace Parsek
                     ParsekLog.Warn("CameraFollow",
                         $"Watch camera capture unavailable (switch-source): rec=#{index} id={rec.RecordingId ?? "null"}");
                 }
+            }
+            else if (lostWatchFound)
+            {
+                ResetMapFocusHold();
             }
             else
             {
@@ -2073,10 +2087,12 @@ namespace Parsek
                 WriteCameraPivotRotation(switchPivotRotation);
             ResumeWatchCameraRoll(rollCarry, restoredSwitchCameraState);
             bool restoredFreshEntryCameraState = !switching
-                && TryApplySwitchedWatchCameraState(
-                    gs,
-                    BuildCanonicalFreshWatchCameraState(gs),
-                    logContext: "fresh-entry-apply");
+                && (lostWatchFound
+                    ? ApplyLostWatchView(gs, lostView)
+                    : TryApplySwitchedWatchCameraState(
+                        gs,
+                        BuildCanonicalFreshWatchCameraState(gs),
+                        logContext: "fresh-entry-apply"));
 
             if (!restoredSwitchCameraState && !restoredFreshEntryCameraState)
             {
@@ -2084,7 +2100,7 @@ namespace Parsek
                 // source camera basis (for example if FlightCamera was unavailable).
                 var watchTarget = GetWatchTarget(gs.cameraPivot) ?? gs.ghost?.transform;
                 if (watchTarget != null)
-                    FlightCamera.fetch.SetTargetTransform(watchTarget);
+                    AimCameraAtGhostTarget(FlightCamera.fetch, watchTarget, "entry-fallback");
                 FlightCamera.fetch.SetDistance(WatchMode.EntryDistance);  // override [75,400] entry clamp
                 ParsekLog.Warn("CameraFollow",
                     $"Watch camera transfer fallback: rec=#{index} id={rec.RecordingId ?? "null"} " +
@@ -2098,6 +2114,9 @@ namespace Parsek
             RememberCurrentWatchCameraState();
             watchEntryClassUnread = !switching && ReadFreshWatchOrbitClass(gs) == WatchOrbitClass.Unknown;
             watchEntryUnreadFrames = 0;
+            if (lostWatchFound)
+                watchEntryClassUnread = false;
+            watchStepFirstReading = switching;
 
             var activeWatchTarget = GetWatchTarget(gs.cameraPivot) ?? gs.ghost?.transform;
             watchedOverlapCycleIndex = gs.loopCycleIndex; // track which cycle we're following
@@ -2345,6 +2364,8 @@ namespace Parsek
             userModeOverride = false;
             suppressAutoModeAfterChainTransfer = false;
             ResetWatchOrbitClass();
+            watchStepFirstReading = false;
+            lostWatchView = default(LostWatchView);
             // The hand-back's keep belongs to the ghost it was carried onto (set after this entry).
             watchOrbitFirstReadingKeepsMode = false;
             currentCameraMode = WatchCameraMode.Free; // the entry framing picks the mode by the orbit class
@@ -2627,6 +2648,7 @@ namespace Parsek
             if (TryCompleteEndSpawnCountdownEarly(WatchEndWarp.NearReasonToken(endReason), skipCameraRestore))
                 return;
             InterruptEndCountdown(WatchEndWarp.NearReasonToken(endReason));
+            NoteViewForLostWatch();
             // While the camera drone is the active vessel the normal restore would go to the drone
             // or a ghost transform: skip it and re-target the drone in this same frame below; the
             // ship's camera comes back at the far-watch hand-back (design 7.5). While the drone
@@ -2991,7 +3013,15 @@ namespace Parsek
             else
             {
                 bool playerHeldMapFocus = TrackPlayerMapFocus();
-                host.EnterWatchMode(idx);
+                enteringForLostWatch = string.Equals(via, RewatchSession.LostWatchVia, StringComparison.Ordinal);
+                try
+                {
+                    host.EnterWatchMode(idx);
+                }
+                finally
+                {
+                    enteringForLostWatch = false;
+                }
                 if (IsWatchingGhost && watchedRecordingIndex == idx)
                     KeepMapFocusAcrossHandOver(playerHeldMapFocus);
             }
@@ -3090,7 +3120,7 @@ namespace Parsek
                 FlightCamera.fetch.camPitch * Mathf.Rad2Deg,
                 FlightCamera.fetch.camHdg * Mathf.Rad2Deg);
 
-            FlightCamera.fetch.SetTargetTransform(newTarget);
+            AimCameraAtGhostTarget(FlightCamera.fetch, newTarget, "mode");
             FlightCamera.fetch.camPitch = newPitchDeg * Mathf.Deg2Rad;
             FlightCamera.fetch.camHdg = newHdgDeg * Mathf.Deg2Rad;
         }
@@ -3161,13 +3191,31 @@ namespace Parsek
         /// switch by the orbit class: the outgoing mode's view is remembered, the incoming one's
         /// restored (else the target framing), and the view eases from the one on screen to it
         /// (the near watch in the held frame, the far watch in the drone's frame, 7.7).
+        /// With <paramref name="carryView"/> (an automatic switch on the ghost already on screen,
+        /// owner report 2026-12-21) the view and zoom on screen stay, whatever the incoming mode
+        /// had saved: stock's own automatic switch reads its angles back from where the camera
+        /// stands (FlightCamera.LateUpdate, SetCamCoordsFromPosition) and eases only the up.
         /// </summary>
-        private void ChangeWatchCameraMode(GhostPlaybackState state, WatchCameraMode nextMode, bool byPlayer)
+        private void ChangeWatchCameraMode(GhostPlaybackState state, WatchCameraMode nextMode, bool byPlayer,
+            bool carryView = false)
         {
             WatchCameraMode previousMode = currentCameraMode;
             lastModeChangeByPlayer = byPlayer;
             Vector3 viewOffset = Vector3.zero;
             bool hasViewOffset = nearFrameHoldActive && TryReadNearWatchViewOffset(out viewOffset);
+            FlightCamera heldCamera = carryView ? FlightCamera.fetch : null;
+            float heldPitch = 0f, heldHdg = 0f;
+            if (heldCamera != null)
+            {
+                heldPitch = heldCamera.camPitch;
+                heldHdg = heldCamera.camHdg;
+                if ((!hasViewOffset || !nearFrameCarryPending)
+                    && TryReadNearHeldViewDirection(heldCamera, out Vector3 heldDirection))
+                {
+                    viewOffset = heldDirection;
+                    hasViewOffset = true;
+                }
+            }
             // The frame flips below with the line of sight kept; which way is up eases on its own (7.7).
             ArmWatchCameraRoll(byPlayer ? "toggle" : "orbit");
             // The outgoing mode keeps the view an ease under way was going to (RememberCurrent...).
@@ -3187,20 +3235,26 @@ namespace Parsek
             lastLoggedHorizonVectorKey = null;
 
             PrimeWatchTargetOrientation(state);
-            bool remembered = TryRestoreRememberedWatchCameraState(
+            bool remembered = !carryView && TryRestoreRememberedWatchCameraState(
                 state,
                 nextMode,
                 modeOverride: userModeOverride,
                 logContext: byPlayer ? "toggle-restore" : "orbit-restore");
             if (!remembered)
                 ApplyCameraTarget(state);
+            if (heldCamera != null)
+            {
+                // The re-target turns the angles by the targets' rotations, which stock never reads.
+                heldCamera.camPitch = heldPitch;
+                heldCamera.camHdg = heldHdg;
+            }
             // A near watch holds the frame of the mode (7.7): the frame applies at once and the
             // view eases from the one on screen to the mode's.
-            PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? "toggle" : "orbit");
+            PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? "toggle" : "orbit", carryView);
             // A far watch holds the drone's frame and flips it here (7.7); its view eases in the
             // new frame after the near watch's restore, which knows only the ghost's rotation.
             if (host != null)
-                host.ApplyFarWatchCameraModeToggle(previousMode, nextMode);
+                host.ApplyFarWatchCameraModeToggle(previousMode, nextMode, carryView);
             // The new mode keeps the view its ease is going to, not the ease's first frame.
             RememberCurrentWatchCameraState();
         }
@@ -3354,8 +3408,14 @@ namespace Parsek
             if (watchEntryClassUnread && to == WatchOrbitClass.Unknown)
                 TickUnreadEntryFraming();
             bool entryFraming = watchEntryClassUnread;
+            // A step or a jump to another ship is a cut: its first reading gives the new mode's
+            // saved view. Every other automatic switch keeps the view on screen.
+            bool steppedGhost = watchStepFirstReading;
             if (to != WatchOrbitClass.Unknown)
+            {
                 watchEntryClassUnread = false;
+                watchStepFirstReading = false;
+            }
             if (to == from)
             {
                 // A first reading taken during the far watch's SOI turn waits for the turn's end:
@@ -3394,7 +3454,7 @@ namespace Parsek
             if (entryFraming)
                 PlaceEntryFramingInMode(state, to);
             else
-                ChangeWatchCameraMode(state, next, byPlayer: false);
+                ChangeWatchCameraMode(state, next, byPlayer: false, carryView: !steppedGhost);
         }
 
         /// <summary>
@@ -3975,6 +4035,7 @@ namespace Parsek
             // the rebind HERE is what makes the bridge self-clearing on the paths that never
             // enter the cycle fallback (see ResolveWatchCycleBridgeAnchor).
             ResolveWatchCycleBridgeAnchor(flightCamera, state);
+            KeepCameraOnWhileGhostHidden(flightCamera, state);
 
             // Keep sharpness zeroed -- KSP resets it on various events
             flightCamera.pivotTranslateSharpness = 0f;
@@ -4000,6 +4061,7 @@ namespace Parsek
         {
             if (watchedRecordingIndex < 0)
                 return;
+            KeepCameraOnDuringEndHold();
             TickNearWatchFrameCarry();
             TickNearModeEase();
         }
@@ -4511,7 +4573,10 @@ namespace Parsek
         private bool TryResolveOverlapRetarget()
         {
             if (watchedOverlapCycleIndex != -2 || overlapRetargetAfterUT <= 0)
+            {
+                missionHoldWaited = 0f;
                 return false;
+            }
 
             var ghostStates = host.Engine.ghostStates;
 
@@ -4602,7 +4667,12 @@ namespace Parsek
             }
             else
             {
-                // During hold, keep camera where it is (don't update position)
+                // During hold, keep camera where it is (don't update position), except beside a
+                // line-end ghost that coasts on its orbit: the camera stays on that ghost, never on the
+                // row's next copy, which takes its place when the mission relaunches during the hold.
+                missionHoldWaited = 0f;
+                if (host.Engine.TryGetCoastingLineEndGhost(watchedRecordingIndex, out GhostPlaybackState coasting))
+                    MoveHoldAnchorToGhost(coasting);
                 if (FlightCamera.fetch != null)
                     FlightCamera.fetch.pivotTranslateSharpness = 0f;
                 watchNoTargetFrames = 0;
@@ -4675,8 +4745,10 @@ namespace Parsek
         /// <summary>
         /// After a hold in an overlapping mission: the camera moves to a copy that is drawn now
         /// (<see cref="GhostPlaybackEngine.TryResolveSelfOverlapRestart"/>). With none, or one whose mesh
-        /// is not ready, the hold goes on and the next frame tries again: the mission relaunches, so the
-        /// watch session never ends here.
+        /// is not ready, the hold goes on and the next frame tries again, for at most
+        /// <see cref="WatchMode.MaxPendingHoldSeconds"/> as the player sees them (the same under physics warp,
+        /// none in the pause menu: <see cref="UnpausedFrameSeconds"/>): then the
+        /// watch ends as it does in a loop that does not overlap (todo LOOP-WATCH-HOLD-HAS-NO-LIMIT).
         /// </summary>
         private bool TryRestartMissionWatchAfterHold()
         {
@@ -4701,11 +4773,29 @@ namespace Parsek
                 }
             }
 
+            missionHoldWaited += UnpausedFrameSecondsNow();
+            if (missionHoldWaited >= WatchMode.MaxPendingHoldSeconds)
+            {
+                ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                    "Overlap: hold of #{0} ended after {1:F0} s with no copy of the mission to follow, exiting watch",
+                    endedIndex, missionHoldWaited));
+                ExitWatchModePreservingLineage(endReason: WatchEndWarp.ReasonGhostEnded);
+                return false;
+            }
+
             ParsekLog.VerboseRateLimited("CameraFollow",
                 "overlap-hold-waits:" + endedIndex.ToString(CultureInfo.InvariantCulture),
                 $"Overlap: hold of #{endedIndex} goes on, no copy of the mission to follow yet", 5.0);
             KeepHoldCameraStill();
             return false;
+        }
+
+        // Not inlined: transforms are Unity reads.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void MoveHoldAnchorToGhost(GhostPlaybackState state)
+        {
+            if (state?.ghost != null && overlapCameraAnchor != null)
+                overlapCameraAnchor.transform.position = state.ghost.transform.position;
         }
 
         // Not inlined: FlightCamera is a Unity read.
@@ -4889,7 +4979,7 @@ namespace Parsek
 
             Transform expectedTarget = GetWatchTarget(state.cameraPivot) ?? state.ghost?.transform;
             Transform actualTarget = FlightCamera.fetch.Target;
-            if (expectedTarget == null || actualTarget == expectedTarget)
+            if (expectedTarget == null || IsCameraOnGhostTarget(actualTarget, expectedTarget))
             {
                 lastLoggedWatchTargetMismatch = null;
                 return;

@@ -3985,29 +3985,6 @@ class HoldPrimitiveLedgerTests(unittest.TestCase):
         self.assertEqual(3, unevaluable[rc.UNEVAL_HOLD_PRIMITIVES_ABSENT])
 
 
-
-class PendingReconciliationTests(unittest.TestCase):
-
-    @unittest.skip("reconciled in wave 3 against "
-                   "Source/Parsek.Tests/Fixtures/RenderManifest/sample-manifest.txt")
-    def test_csharp_writer_fixture_reconciliation_pending(self):
-        """The SHAPE reconciliation against the shipped writer's sample already
-        runs (see CSharpWriterFixtureTests, which reads the real file). What is
-        still pending, and what this placeholder holds open, is the wave-2/3
-        work the shipped notes name:
-
-        - the GLOBAL record cap plus its TRUNCATED marker (per-pid caps do not
-          bound totals: 20 pids x 512 dwells is ~14 MB worst case), after which
-          this module's ``truncated`` handling needs a global-section row;
-        - the ``ExportRenderManifest`` verb, the in-game well-formedness cell,
-          and the ``run.py`` row wiring, none of which exist yet to test against;
-        - a manifest produced by an actual FLIGHT rather than the hand-built
-          sample, which is the only thing that can confirm the CLOCK_EVENT
-          detail-field conventions end to end.
-        """
-        raise AssertionError("unreachable: this cell is skipped by design")
-
-
 # ---------------------------------------------------------------------------
 # RC-OWN and the placement mode (map icons step 6b).
 # ---------------------------------------------------------------------------

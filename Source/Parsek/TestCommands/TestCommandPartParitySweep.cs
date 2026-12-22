@@ -21,8 +21,11 @@ namespace Parsek.TestCommands
         /// <summary>The base skin of each part only.</summary>
         Default,
 
-        /// <summary>Every skin a part offers.</summary>
+        /// <summary>Every skin a part offers, at the prefab size.</summary>
         All,
+
+        /// <summary>The scaled cases of each part a resize mod can scale, and nothing else.</summary>
+        Scaled,
     }
 
     /// <summary>What the resume rule decides for one case at the start of its turn (design 5.3).</summary>
@@ -147,6 +150,16 @@ namespace Parsek.TestCommands
         /// <summary>What a motion case presses and reads (Appendix H.1); null for every other
         /// case. Not part of the identity, like <see cref="StateOption"/>.</summary>
         internal PartParityMotionOption MotionOption;
+
+        /// <summary>The same case at another skin of its part.</summary>
+        internal PartParityCaseKey WithSkin(PartParitySkinOption option)
+        {
+            var key = (PartParityCaseKey)MemberwiseClone();
+            key.Skin = option.Skin;
+            key.SkinOrdinal = option.Ordinal;
+            key.SkinOption = option;
+            return key;
+        }
     }
 
     /// <summary>One case a step will consider, with its stable index and id.</summary>
@@ -168,7 +181,7 @@ namespace Parsek.TestCommands
     /// belong to the applier.
     ///
     /// <para>Grammar: <c>PartParitySweep label=&lt;label&gt; [op=reset|run]
-    /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all]
+    /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all|scaled]
     /// [states=none|all|&lt;csv&gt;] [contexts=none|&lt;csv&gt;] [fx=none|all|&lt;csv&gt;]
     /// [motion=none|all|&lt;csv&gt;] [frames=4..16] [views=required|all|&lt;csv&gt;] [tile=256..1024] [shard=&lt;k&gt;/&lt;n&gt;]
     /// [limit=&lt;n&gt;] [controls=true|false] [maxSeconds=60..480]</c>. Every present arg
@@ -626,6 +639,7 @@ namespace Parsek.TestCommands
             {
                 if (raw == "default") a.Skins = PartParitySkinSelection.Default;
                 else if (raw == "all") a.Skins = PartParitySkinSelection.All;
+                else if (raw == "scaled") a.Skins = PartParitySkinSelection.Scaled;
                 else { rejectReason = SkinsArgInvalidReason; return Reject("skins", raw, out rejectDetail); }
             }
 
@@ -1140,7 +1154,7 @@ namespace Parsek.TestCommands
                     if (c == null) continue;
                     if (!GlobMatch(args.Filter ?? DefaultFilter, c.Part ?? string.Empty)) continue;
                     if (args.Sources != null && !SourceSelected(args.Sources, c.Source)) continue;
-                    if (args.Skins == PartParitySkinSelection.Default && c.SkinOrdinal != 0) continue;
+                    if (!PartParitySkinRules.Selected(c, args.Skins)) continue;
                     kept.Add(c);
                 }
             }
@@ -1169,7 +1183,8 @@ namespace Parsek.TestCommands
         /// matched by <see cref="PartParityStateRules.ContextClass"/>, so <c>fgv</c> selects
         /// every FGV context), never a <c>stowed</c> / <c>alone</c> case, then the same filter / source / shard /
         /// limit selection. <c>skins=</c> governs stowed cases only (state cases are at the
-        /// base skin, ruling R2). An FX run (design E.5) plans ONLY the FX keys of its
+        /// base skin, ruling R2), except <c>scaled</c>, whose keys the runner made with
+        /// <see cref="PartParitySkinRules.AtScaledSizes"/>. An FX run (design E.5) plans ONLY the FX keys of its
         /// <c>fx=</c> families, the air cases for <c>contexts=air</c> and the orbit ones
         /// otherwise (<see cref="PartParityFxRules.KeySelected"/>), then the same selection. A
         /// motion run (Appendix H.1) plans ONLY the motion keys of its <c>motion=</c> families

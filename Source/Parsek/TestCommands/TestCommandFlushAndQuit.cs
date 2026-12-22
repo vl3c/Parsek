@@ -60,5 +60,64 @@ namespace Parsek.TestCommands
             {
                 new KeyValuePair<string, string>("saved", saved ? "true" : "false"),
             };
+
+        // ----- Shared boot (harness/run.py --shared-boot) -----
+        // The one optional argument, "stay", lets the harness fly several lanes in one KSP
+        // process. Only the harness's own closing commands carry it; no spec may.
+
+        internal const string Verb = "FlushAndQuit";
+        internal const string StayArgKey = "stay";
+
+        /// <summary>Terminal ERROR when the main menu never settled inside the budget.</summary>
+        internal const string BoundaryTimeoutReason = "flushandquit-menu-timeout";
+
+        /// <summary>Terminal REJECTED for a value other than <c>flush</c> / <c>menu</c>.</summary>
+        internal const string StayInvalidReason = "stay-invalid";
+
+        /// <summary>Budget of the menu return: an unloading career plus the menu scene.</summary>
+        internal const double BoundaryBudgetSeconds = 120.0;
+
+        /// <summary>Parse the <c>stay</c> argument. Absent (null) is the ordinary quit; an
+        /// unknown or empty value is refused, so a typo can never turn into a quit or a stay.</summary>
+        internal static bool TryParseStay(string raw, out FlushStayMode mode)
+        {
+            mode = FlushStayMode.Quit;
+            if (raw == null) return true;
+            switch (raw)
+            {
+                case "flush": mode = FlushStayMode.Flush; return true;
+                case "menu": mode = FlushStayMode.Menu; return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Whether the command channel was re-staged since the last read, so the read cursor
+        /// must go back to the start of the file. Armed only by a completed menu return; the
+        /// harness then truncates the four channel files for the next lane, which shows as a
+        /// command file shorter than what was already read.
+        /// </summary>
+        internal static bool ChannelRestarted(bool armed, long fileLength, long readOffset)
+            => armed && fileLength < readOffset;
+
+        internal static List<KeyValuePair<string, string>> BuildMenuPayload()
+            => new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("scene", "MAINMENU"),
+            };
+    }
+
+    /// <summary>What <c>FlushAndQuit</c> does after its save.</summary>
+    internal enum FlushStayMode
+    {
+        /// <summary>No <c>stay</c> argument: save, then quit the process.</summary>
+        Quit,
+
+        /// <summary><c>stay=flush</c>: the same save, and the process stays where it is.</summary>
+        Flush,
+
+        /// <summary><c>stay=menu</c>: no save; unload to the main menu and take the next
+        /// lane's command channel.</summary>
+        Menu,
     }
 }

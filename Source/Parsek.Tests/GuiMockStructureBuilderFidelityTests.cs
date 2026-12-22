@@ -207,7 +207,7 @@ namespace Parsek.Tests
 
             foreach (string path in GalleryFiles())
             {
-                foreach (string hit in ScopedHits(File.ReadAllText(path), assign))
+                foreach (string hit in ScopedHits(SourceTextCache.ReadAllText(path), assign))
                     violations.Add(Path.GetFileName(path) + ": " + hit);
             }
 

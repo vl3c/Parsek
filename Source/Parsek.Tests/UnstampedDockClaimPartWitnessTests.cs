@@ -487,7 +487,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", relative));
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
         }
     }
 }

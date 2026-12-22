@@ -189,7 +189,7 @@ namespace Parsek.Tests
         public void LaneJumps_KeepTheRouteLiveAtTheTrackingStationArrival()
         {
             Model m = LoadModel();
-            if (m == null) { output.WriteLine("SKIP: " + Leaf + " fixture not found"); return; }
+            Assert.True(m != null, "the committed " + Leaf + " fixture is missing");
             double saveUT = m.Fixture.SaveUT;
             List<double> deltas = SpecJumpDeltas();
             Assert.Equal(2, deltas.Count);
@@ -235,7 +235,7 @@ namespace Parsek.Tests
         public void OldAbsoluteTargets_LeaveTheRouteNotLive()
         {
             Model m = LoadModel();
-            if (m == null) { output.WriteLine("SKIP: " + Leaf + " fixture not found"); return; }
+            Assert.True(m != null, "the committed " + Leaf + " fixture is missing");
             double frozen = 50200.0 - m.Fixture.SaveUT;
             Arrival a = Evaluate(m, frozen, 50200.0);
             Report("old", frozen, 50200.0, a);

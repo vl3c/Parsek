@@ -597,6 +597,285 @@ namespace Parsek.Tests
             Assert.Equal(MeasuredOrbit.RefuseSpanTooShort, coast.LastRefusal);
         }
 
+        // ------------------------------------------------------------------ firing spans
+
+        private static PartEvent Ev(double ut, PartEventType type, uint pid = 7, int midx = 0, float value = 0f)
+            => new PartEvent { ut = ut, eventType = type, partPersistentId = pid, moduleIndex = midx, value = value };
+
+        private static List<MeasuredOrbit.Sample> EverySecond(double t0, double t1)
+        {
+            var pts = new List<MeasuredOrbit.Sample>();
+            for (double t = t0; t <= t1 + 1e-9; t += 1.0) pts.Add(new MeasuredOrbit.Sample(t, 0, t * 0.01, 80000));
+            return pts;
+        }
+
+        private static List<double> UTs(params PartEvent[] events) => events.Select(e => e.ut).ToList();
+
+        // catches: a steady RCS firing measured as coast between its events (todo
+        // MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN): only the points within 2 s of an event were
+        // dropped, so the middle of a 40 s firing at one power was used.
+        [Fact]
+        public void SteadyRcsSpan_EveryPointInsideIsDropped_NotOnlyNearItsEvents()
+        {
+            var events = new[]
+            {
+                Ev(1020, PartEventType.RCSActivated, value: 0.05f),
+                Ev(1060, PartEventType.RCSStopped),
+            };
+            var spans = MeasuredOrbit.BuildFiringSpans(events);
+            Assert.Single(spans);
+            Assert.Equal(1020.0, spans[0].StartUT);
+            Assert.Equal(1060.0, spans[0].EndUT);
+
+            var old = MeasuredOrbit.SelectUsable(EverySecond(1000, 1100), 1000, 1100, UTs(events));
+            Assert.Contains(old, s => s.UT == 1040);
+            var usable = MeasuredOrbit.SelectUsable(EverySecond(1000, 1100), 1000, 1100, UTs(events), spans);
+            // The 2 s event clearance is strict: a point exactly 2 s from an event stays.
+            Assert.DoesNotContain(usable, s => s.UT > 1018 && s.UT < 1062);
+            Assert.Contains(usable, s => s.UT == 1018);
+            Assert.Contains(usable, s => s.UT == 1062);
+        }
+
+        // catches: an engine span read from the RCS events only, or an ignition at zero throttle
+        // taken as firing (it pushes nothing until the throttle opens).
+        [Fact]
+        public void EngineSpan_IgnitionOrPositiveThrottleToShutdownOrZeroThrottle()
+        {
+            var events = new[]
+            {
+                Ev(1010, PartEventType.EngineIgnited, pid: 3, value: 0f),
+                Ev(1020, PartEventType.EngineThrottle, pid: 3, value: 0.7f),
+                Ev(1030, PartEventType.EngineThrottle, pid: 3, value: 0.4f),
+                Ev(1040, PartEventType.EngineThrottle, pid: 3, value: 0f),
+                Ev(1060, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1080, PartEventType.EngineShutdown, pid: 3),
+            };
+            var spans = MeasuredOrbit.BuildFiringSpans(events);
+            Assert.Equal(new[] { 1020.0, 1060.0 }, spans.Select(s => s.StartUT));
+            Assert.Equal(new[] { 1040.0, 1080.0 }, spans.Select(s => s.EndUT));
+
+            var usable = MeasuredOrbit.SelectUsable(EverySecond(1000, 1100), 1000, 1100, UTs(events), spans);
+            Assert.Contains(usable, s => s.UT == 1015);
+            Assert.DoesNotContain(usable, s => s.UT > 1018 && s.UT < 1042);
+            Assert.Contains(usable, s => s.UT == 1050);
+            Assert.DoesNotContain(usable, s => s.UT > 1058 && s.UT < 1082);
+        }
+
+        // catches: spans keyed by part alone (an engine's shutdown closing the RCS module on the
+        // same part and index, or one part's stop closing another's), or overlapping spans not
+        // read as one stretch.
+        [Fact]
+        public void OverlappingSpans_AcrossPartsAndKinds_DropTheirUnion()
+        {
+            var events = new[]
+            {
+                Ev(1010, PartEventType.RCSActivated, pid: 1, value: 0.1f),
+                Ev(1015, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                Ev(1025, PartEventType.RCSActivated, pid: 2, value: 0.1f),
+                Ev(1030, PartEventType.RCSActivated, pid: 1, midx: 1, value: 0.1f),
+                Ev(1035, PartEventType.EngineShutdown, pid: 1),
+                Ev(1040, PartEventType.RCSStopped, pid: 1),
+                Ev(1050, PartEventType.RCSThrottle, pid: 1, midx: 1, value: 0f),
+                Ev(1070, PartEventType.RCSStopped, pid: 2),
+            };
+            var spans = MeasuredOrbit.BuildFiringSpans(events);
+            Assert.Equal(4, spans.Count);
+            Assert.Contains(spans, s => s.StartUT == 1010 && s.EndUT == 1040);
+            Assert.Contains(spans, s => s.StartUT == 1015 && s.EndUT == 1035);
+            Assert.Contains(spans, s => s.StartUT == 1025 && s.EndUT == 1070);
+            Assert.Contains(spans, s => s.StartUT == 1030 && s.EndUT == 1050);
+
+            var usable = MeasuredOrbit.SelectUsable(EverySecond(1000, 1100), 1000, 1100, UTs(events), spans);
+            Assert.DoesNotContain(usable, s => s.UT > 1008 && s.UT < 1072);
+            Assert.Contains(usable, s => s.UT == 1008);
+            Assert.Contains(usable, s => s.UT == 1072);
+        }
+
+        // catches: a firing with no stop event dropped (its middle measured as coast again), or
+        // read as firing to the end of the line: a part that leaves the vessel while firing gets
+        // no stop event (FlightRecorder.PruneDepartedTrackingKeys), and every coast after it
+        // would be lost.
+        [Fact]
+        public void SpanWithNoStopEvent_EndsAtItsLastEvent()
+        {
+            var events = new[]
+            {
+                Ev(1030, PartEventType.RCSActivated, value: 0.2f),
+                Ev(1060, PartEventType.RCSThrottle, value: 0.013f),
+            };
+            var spans = MeasuredOrbit.BuildFiringSpans(events);
+            Assert.Single(spans);
+            Assert.Equal(1030.0, spans[0].StartUT);
+            Assert.Equal(1060.0, spans[0].EndUT);
+
+            var usable = MeasuredOrbit.SelectUsable(EverySecond(1000, 1100), 1000, 1100, UTs(events), spans);
+            Assert.DoesNotContain(usable, s => s.UT > 1028 && s.UT < 1062);
+            Assert.Contains(usable, s => s.UT == 1062);
+            Assert.Equal(1098, usable.Last().UT);
+        }
+
+        // catches: an older recording's RCS events read as firing spans. Its RCSActivated came at
+        // power 0 when the RCS action group went on, and its RCSThrottle powers moved in 0.05
+        // steps with no event when the power fell to nothing (fixture mun-landing-recorded's
+        // pod: activated at 0, 0.424 down to 0.013, silent for 1,350 s, never stopped), so a span
+        // opened by either would cover the deorbit fall the profile measures. Only an
+        // RCSActivated with power opens an RCS span; the current recorder writes RCSThrottle only
+        // inside one.
+        [Fact]
+        public void OlderRecordingsRcsToggle_OpensNoSpan_OnlyAnActivationWithPowerDoes()
+        {
+            var old = new[]
+            {
+                Ev(1010, PartEventType.RCSActivated, value: 0f),
+                Ev(1050, PartEventType.RCSThrottle, value: 0.4f),
+                Ev(1051, PartEventType.RCSThrottle, value: 0.013f),
+                Ev(1090, PartEventType.RCSThrottle, value: 0.07f),
+            };
+            Assert.Empty(MeasuredOrbit.BuildFiringSpans(old));
+
+            var current = new[]
+            {
+                Ev(1010, PartEventType.RCSActivated, value: 0.4f),
+                Ev(1030, PartEventType.RCSThrottle, value: 0.013f),
+                Ev(1060, PartEventType.RCSStopped),
+            };
+            var spans = MeasuredOrbit.BuildFiringSpans(current);
+            Assert.Single(spans);
+            Assert.Equal(1010.0, spans[0].StartUT);
+            Assert.Equal(1060.0, spans[0].EndUT);
+        }
+
+        // catches: an optimizer cut read as firing. RecordingOptimizer.BuildTransientStateSeeds
+        // writes the activation of every module left on again at each cut, so a stage dropped
+        // while burning (no shutdown is ever written) spanned from its ignition to the line's
+        // last cut, and an older recording's silent RCS opened a span at the cut. A real firing
+        // across a cut still runs to its stop, and a stopped module opens again.
+        [Fact]
+        public void ActivationOfAModuleLeftOn_OnlyRestatesIt()
+        {
+            var events = new[]
+            {
+                // The dropped stage: one real event, then the seeds of two cuts.
+                Ev(1001, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                Ev(1200, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                Ev(1900, PartEventType.EngineIgnited, pid: 1, value: 1f),
+                // The older recorder's RCS toggle, then a cut.
+                Ev(1010, PartEventType.RCSActivated, pid: 2, value: 0f),
+                Ev(1050, PartEventType.RCSThrottle, pid: 2, value: 0.013f),
+                Ev(1200, PartEventType.RCSActivated, pid: 2, value: 0.013f),
+                Ev(1900, PartEventType.RCSActivated, pid: 2, value: 0.013f),
+                // Burning across the first cut, stopped, lit again.
+                Ev(1190, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1200, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1220, PartEventType.EngineShutdown, pid: 3),
+                Ev(1300, PartEventType.EngineIgnited, pid: 3, value: 1f),
+                Ev(1310, PartEventType.EngineThrottle, pid: 3, value: 0f),
+                Ev(1320, PartEventType.EngineThrottle, pid: 3, value: 0.5f),
+                Ev(1330, PartEventType.EngineShutdown, pid: 3),
+            };
+            Assert.Equal(new[] { "1001-1001", "1190-1220", "1300-1310", "1320-1330" },
+                MeasuredOrbit.BuildFiringSpans(events).Select(s => string.Format(
+                    CultureInfo.InvariantCulture, "{0:F0}-{1:F0}", s.StartUT, s.EndUT)));
+        }
+
+        // catches: a stop with no start opening a span, a positive RCS throttle opening one or
+        // moving a firing's start, a non-thrust event read, or the input taken in list order
+        // instead of UT order (ties keep the order given: an activation and a stop at one UT make
+        // a span of no length).
+        [Fact]
+        public void BuildFiringSpans_StartsOnlyOnFiring_ReadsInUtOrder()
+        {
+            var events = new[]
+            {
+                Ev(1090, PartEventType.RCSStopped, pid: 5),
+                Ev(1005, PartEventType.RCSStopped, pid: 4),
+                Ev(1080, PartEventType.RCSThrottle, pid: 5, value: 0.2f),
+                Ev(1020, PartEventType.RCSActivated, pid: 6, value: 0.1f),
+                Ev(1020, PartEventType.RCSStopped, pid: 6),
+                Ev(1081, PartEventType.RCSActivated, pid: 5, value: 0.2f),
+                Ev(1010, PartEventType.LightOn, pid: 5),
+                Ev(1030, PartEventType.RCSNozzles, pid: 5, value: 3f),
+            };
+            var spans = MeasuredOrbit.BuildFiringSpans(events);
+            Assert.Equal(2, spans.Count);
+            Assert.Equal(1020.0, spans[0].StartUT);
+            Assert.Equal(1020.0, spans[0].EndUT);
+            Assert.Equal(1081.0, spans[1].StartUT);
+            Assert.Equal(1090.0, spans[1].EndUT);
+            Assert.Empty(MeasuredOrbit.BuildFiringSpans(null));
+        }
+
+        // catches: the span spared to the measurement (the old path with events only): the
+        // burning points (moved 1 degree along the track here, about 12 km) put the consistency
+        // midpoint off the conic, so the half arcs disagree and the pair is refused; with the
+        // span dropped, the clean points around it measure the conic.
+        [Fact]
+        public void Coast_BurningMiddleInsideASpan_IsMeasuredFromTheCleanPointsOnly()
+        {
+            Family fam = Families().First(f => f.Name == "kerbin-lko-80");
+            var samples = SampleConic(fam, 300, 10.0)
+                .Select(s => s.UT > Epoch + 100 && s.UT < Epoch + 200
+                    ? new MeasuredOrbit.Sample(s.UT, s.LatDeg, s.LonDeg + 1.0, s.AltM) : s)
+                .ToList();
+            var events = new[]
+            {
+                Ev(Epoch + 100, PartEventType.RCSActivated, value: 0.05f),
+                Ev(Epoch + 200, PartEventType.RCSStopped),
+            };
+
+            Assert.False(MeasuredOrbit.TryMeasureCoast(samples, Epoch, Epoch + 300, UTs(events),
+                Stock("Kerbin"), out var old));
+            Assert.Equal(MeasuredOrbit.RefuseHalfArcsDisagree, old.LastRefusal);
+
+            Assert.True(MeasuredOrbit.TryMeasureCoast(samples, Epoch, Epoch + 300, UTs(events),
+                Stock("Kerbin"), out var coast, MeasuredOrbit.BuildFiringSpans(events)));
+            Assert.True(Compare(coast.Last, fam.Seg).Within);
+            Assert.False(coast.Last.MidUT > Epoch + 100 && coast.Last.MidUT < Epoch + 200);
+        }
+
+        // catches (fixture, todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN): the tug of
+        // station-phasing-recorded undocks from Station A and coasts, then fires its RCS for its
+        // first transfer burn (UT 3023.85 to 3066.11). Its coast's pair used to run into that
+        // burn; with the span dropped, the pair reads the orbit before it, which must be Station
+        // A's (the orbit the tug undocked into): periapsis within 1 km of the station's terminal
+        // orbit (1.8 km off before the fix), the semi-major axis within 0.05 %.
+        [Fact]
+        public void Fixture_TugBeforeItsFirstRcsBurn_ReadsTheOrbitOfTheStationItLeft()
+        {
+            string saveDir = OptimizerRepeatPassSweepTests.FixtureSaveDirs()
+                .Single(d => System.IO.Path.GetFileName(d) == "station-phasing-recorded");
+            try
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                Assert.True(OptimizerRepeatPassSweepTests.LoadFixture(saveDir) > 0);
+                Recording tug = RecordingStore.CommittedRecordings.Single(r => r.RecordingId == "bb1348c6f8c54dc48471d47b4fe550af");
+                Recording station = RecordingStore.CommittedRecordings.Single(r => r.RecordingId == "9bd8f7a13d60415b9f63111f67b77ce3");
+
+                var points = new List<MeasuredOrbit.Sample>();
+                foreach (TrackSection s in tug.TrackSections)
+                {
+                    if (!IsPhysicsCoast(s) || s.endUT > 3067.2) continue;
+                    foreach (TrajectoryPoint p in PhysicsPoints(s))
+                        points.Add(new MeasuredOrbit.Sample(p.ut, p.latitude, p.longitude, p.altitude));
+                }
+                var events = tug.PartEvents.Where(e => IsThrustEvent(e.eventType)).Select(e => e.ut).ToList();
+                Assert.True(MeasuredOrbit.TryMeasureCoast(points, 2952.59, 3067.13, events,
+                    Stock("Kerbin"), out var coast, MeasuredOrbit.BuildFiringSpans(tug.PartEvents)));
+                Assert.True(coast.Last.EndUT < 3023.85, "the pair runs into the burn: ends at " + coast.Last.EndUT);
+
+                double stationPe = station.TerminalOrbitSemiMajorAxis * (1 - station.TerminalOrbitEccentricity);
+                output.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                    "tug before the burn: a={0:F0} pe={1:F0}; Station A: a={2:F0} pe={3:F0}",
+                    coast.Last.SemiMajorAxis, coast.Last.PeriapsisRadius, station.TerminalOrbitSemiMajorAxis, stationPe));
+                Assert.True(Math.Abs(coast.Last.PeriapsisRadius - stationPe) < 1000.0);
+                Assert.True(Math.Abs(coast.Last.SemiMajorAxis / station.TerminalOrbitSemiMajorAxis - 1.0) < 0.0005);
+            }
+            finally
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+            }
+        }
+
         // ------------------------------------------------------------------ margins
 
         [Fact]
@@ -707,14 +986,18 @@ namespace Parsek.Tests
             public double WorstApsisRel, WorstInc;
             public string WorstApsisWhere, WorstIncWhere;
             public readonly List<string> Failures = new List<string>();
-            public readonly List<string> KnownOutside = new List<string>();
+            public readonly List<string> BurnBetween = new List<string>();
         }
 
-        // Comparisons that read outside because a sustained RCS burn lies in the measured points:
-        // the usable points keep clear of thrust events only, and a steady firing has none for 15
-        // to 20 s (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN). Both are the transfer burns of the
-        // tug in station-phasing-recorded (lane PHC-0). Exact rows: the fix empties this list.
-        private static readonly string[] KnownSteadyRcsRows =
+        // The gate measures each coast as the analyzer does: clear of the engine and RCS events
+        // and outside every firing span (MeasuredOrbit.BuildFiringSpans), so the middle of a
+        // steady RCS burn is never read as coast (todo MEASURED-ORBIT-COUNTS-STEADY-RCS-BURN, the
+        // tug's two transfer burns in station-phasing-recorded, lane PHC-0). Every pair is
+        // compared. A pair may read outside only when a firing span lies between it and its
+        // checkpoint: across a burn the two describe different orbits. Those rows are pinned
+        // exactly, both the todo's: the 7788 "before" row still reads the orbit after the burns as
+        // the coast's start orbit (todo MEASURED-COAST-HOLDS-A-FIRING).
+        private static readonly string[] KnownBurnBetweenRows =
         {
             "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 2952.6-3067.1 after",
             "station-phasing-recorded bb1348c6f8c54dc48471d47b4fe550af Kerbin 7788.4-8394.9 before",
@@ -743,12 +1026,12 @@ namespace Parsek.Tests
             output.WriteLine("refusals: " + string.Join(", ",
                 tally.Refusals.OrderBy(k => k.Key, StringComparer.Ordinal).Select(k => k.Key + " " + k.Value)));
             foreach (string f in tally.Failures) output.WriteLine("OUT " + f);
-            foreach (string f in tally.KnownOutside) output.WriteLine("KNOWN OUT " + f);
+            foreach (string f in tally.BurnBetween) output.WriteLine("OUT ACROSS A BURN " + f);
 
             Assert.True(tally.Comparisons >= 30, "the gate compared only " + tally.Comparisons + " coasts");
             Assert.True(tally.Outside == 0, string.Join("\n", tally.Failures));
-            Assert.Equal(KnownSteadyRcsRows.OrderBy(k => k, StringComparer.Ordinal),
-                tally.KnownOutside.OrderBy(k => k, StringComparer.Ordinal));
+            Assert.Equal(KnownBurnBetweenRows.OrderBy(k => k, StringComparer.Ordinal),
+                tally.BurnBetween.OrderBy(k => k, StringComparer.Ordinal));
             // The design's script run read 0.15 % worst; a worst case far from that order means
             // the measurement is not understood and the tier must not be wired in.
             Assert.True(tally.WorstApsisRel < 0.005, "worst apsis " + tally.WorstApsisRel);
@@ -761,6 +1044,7 @@ namespace Parsek.Tests
             if (secs == null || secs.Count < 2) return;
             var events = (rec.PartEvents ?? new List<PartEvent>())
                 .Where(e => IsThrustEvent(e.eventType)).Select(e => e.ut).ToList();
+            List<MeasuredOrbit.FiringSpan> spans = MeasuredOrbit.BuildFiringSpans(rec.PartEvents);
             int i = 0;
             while (i < secs.Count)
             {
@@ -785,24 +1069,30 @@ namespace Parsek.Tests
 
                 tally.Coasts++;
                 double start = secs[first].startUT, end = secs[last].endUT;
-                MeasuredOrbit.TryMeasureCoast(points, start, end, events, Stock(body), out var coast);
+                MeasuredOrbit.TryMeasureCoast(points, start, end, events, Stock(body), out var coast, spans);
                 string where = string.Format(CultureInfo.InvariantCulture, "{0} {1} {2} {3:F1}-{4:F1}",
                     fixture, rec.RecordingId, body, start, end);
                 if (hasBefore)
                 {
                     TryCheckpointBeside(secs[first - 1], body, true, out OrbitSegment cp);
-                    Judge(coast.HasFirst, coast.First, coast.FirstRefusal, cp, where + " before", body, tally);
+                    Judge(coast.HasFirst, coast.First, coast.FirstRefusal, cp, where + " before", body, tally,
+                        coast.HasFirst && FiresBetween(spans, start, coast.First.StartUT));
                 }
                 if (hasAfter)
                 {
                     TryCheckpointBeside(secs[last + 1], body, false, out OrbitSegment cp);
-                    Judge(coast.HasLast, coast.Last, coast.LastRefusal, cp, where + " after", body, tally);
+                    Judge(coast.HasLast, coast.Last, coast.LastRefusal, cp, where + " after", body, tally,
+                        coast.HasLast && FiresBetween(spans, coast.Last.EndUT, end));
                 }
             }
         }
 
+        // True when an engine or RCS module fires at any time in the open interval (a, b).
+        private static bool FiresBetween(List<MeasuredOrbit.FiringSpan> spans, double a, double b)
+            => spans.Any(s => s.StartUT < b && s.EndUT > a);
+
         private static void Judge(bool has, MeasuredOrbit.Elements m, string refusal, OrbitSegment cp,
-            string where, string body, GateTally tally)
+            string where, string body, GateTally tally, bool burnBetween)
         {
             if (!has)
             {
@@ -813,9 +1103,9 @@ namespace Parsek.Tests
             tally.Comparisons++;
             tally.ByBody[body] = tally.ByBody.TryGetValue(body, out int c) ? c + 1 : 1;
             Errors e = Compare(m, cp);
-            if (!e.Within && KnownSteadyRcsRows.Contains(where))
+            if (!e.Within && burnBetween)
             {
-                tally.KnownOutside.Add(where);
+                tally.BurnBetween.Add(where);
                 return;
             }
             double apsisRel = Math.Max(e.PeRel, double.IsNaN(e.ApRel) ? 0.0 : e.ApRel);

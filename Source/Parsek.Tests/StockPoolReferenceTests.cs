@@ -983,6 +983,34 @@ namespace Parsek.Tests
             Assert.False(lastMeasurement.LeakKept);
         }
 
+        // DMagic Orbital Science corrects a recovered asteroid subject from inside stock's
+        // OnScienceRecieved: AddScience(-(paid - own value), ScienceTransmission), which no
+        // converter turns into a row. The handlers' order is not fixed, so the correction is in
+        // the live pool either before the earning's row is written or after its patch.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AModsScienceCorrectionInsideTheAward_IsFiledOnce_InEitherHandlerOrder(bool modHandlerFirst)
+        {
+            ledger.Add(ScienceSeed(100));
+            PatchScience(0, 100);
+            ledger.Add(new GameAction
+            {
+                ActionId = "sci", UT = 10, Type = GameActionType.ScienceEarning,
+                SubjectId = "asteroidScience@KerbinSrfLanded", ScienceAwarded = 40f, SubjectMaxValue = 200f,
+            });
+
+            // Stock paid 40, the mod takes 25 back.
+            double afterRow = PatchScience(10, live: modHandlerFirst ? 115 : 140);
+            Assert.Equal(modHandlerFirst ? 115.0 : 140.0, afterRow, 6);
+            double write = PatchScience(12, live: 115);
+
+            Assert.Equal(115.0, write, 6);
+            Assert.Equal(-25.0, Adjusted(StockPool.Science), 6);
+            Assert.Equal(115.0, PatchScience(20, live: 115), 6);
+            Assert.Single(ledger, a => a.Type == GameActionType.StockPoolAdjustment);
+        }
+
         [Fact]
         public void R5_StockFailAndTheSyntheticFailInOneMeasuredPatch_LeaveNoLastingLeak()
         {
@@ -1232,6 +1260,7 @@ namespace Parsek.Tests
         [Fact]
         public void AffectsPool_CoversEveryTypeWithADelta()
         {
+            int fundsTypes = 0, scienceTypes = 0;
             foreach (GameActionType type in Enum.GetValues(typeof(GameActionType)))
             {
                 var a = new GameAction
@@ -1243,11 +1272,21 @@ namespace Parsek.Tests
                     AdjustmentAmount = 1,
                 };
                 if (FundsModule.TryGetRowDelta(a, out double fd) && fd != 0.0)
+                {
+                    fundsTypes++;
                     Assert.True(StockPoolReference.IsPoolRow(StockPool.Funds, a), type.ToString());
+                }
                 a.AdjustmentPool = StockPool.Science;
                 if (ScienceModule.TryGetRowDelta(a, out double sd) && sd != 0.0)
+                {
+                    scienceTypes++;
                     Assert.True(StockPoolReference.IsPoolRow(StockPool.Science, a), type.ToString());
+                }
             }
+            // The sweep only checks types whose probe row has a delta: a new paying field left out
+            // of the probe above would skip its type in silence.
+            Assert.Equal(13, fundsTypes);
+            Assert.Equal(10, scienceTypes);
         }
 
         [Fact]

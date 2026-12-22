@@ -40,6 +40,12 @@
 # (todo REWATCH-STEP-LANDED-GHOST-CAMERA names the flight that would); the probes stay as a
 # reading only.
 #
+# THE CAMERA STAYS ON (todo REWATCH-EVA-BLEEP). At an EVA exit and a board the watch moves to a
+# ghost built in that frame, which stays hidden until its first placed frame; a camera parented
+# under it used to go off with it, and the game's sound with the camera. Required: the hand-over
+# parks the camera beside the hidden ghost with cameraOn=True and the rebind finds it on.
+# Forbidden: any cameraOn=False.
+#
 # HOST: `gloops-airshow` with EVA-5's crewInventory patch, MRW-7's flight with a rails warp after
 # the placement, a board under physics warp and 60 s more on the pad before the stop.
 #
@@ -149,12 +155,15 @@ required = [
   # longer prints and the camera hand-over from the kerbal to the capsule is the evidence.
   "Tree merge created: type=Board, bp=([0-9a-f]+), parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*(?:: rec 'Jebediah Kerman' \\(\\2\\) ended Boarded at branch \\1 type=Board bpUT=[0-9.]+ recEndUT=[0-9.]+ - following the vessel it merged into|Auto-following: #[0-9]+ \"Jebediah Kerman\" -> #[0-9]+ \"mk1-capsule\")",
   "Tree merge created: type=Board, bp=[0-9a-f]+, parents=\\[([0-9a-f]+),[0-9a-f]+\\], child=([0-9a-f]+) [\\s\\S]*\\[Rewatch\\] Adopted drone=[\\s\\S]*follow re-keyed to the watched recording from=#[0-9]+ id=\\1 to=#[0-9]+ id=\\2",
+  # The camera waits beside the hidden ghost, on, and rides it once it is shown.
+  "\\[Rewatch\\] Adopted drone=[\\s\\S]*Watch camera waits beside a hidden ghost: context=segment-apply rec=#([0-9]+) id=[0-9a-f]+ target='[A-Za-z]+' cameraOn=True[\\s\\S]*Watch cycle bridge rebound to the rebuilt ghost: rec=#\\1 id=[0-9a-f]+ cycle=-?[0-9]+ target='(?:horizonProxy|cameraPivot)' cameraOn=True",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  "\\[CameraFollow\\] Watch [^\\n]*cameraOn=False",
   "evagroundscience failed",
   "evagroundscience refused",
   "evaboard (failed|refused)",

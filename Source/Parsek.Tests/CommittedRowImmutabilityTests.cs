@@ -80,7 +80,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(OptimizerRepeatPassSweepTests.RepoRoot(),
                 "Source", "Parsek", "Controllers", "ParsekFlight.TreeRestore.cs");
-            string src = File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int method = src.IndexOf("internal bool TryRestoreCommittedTreeForSpawnedActiveVessel(", StringComparison.Ordinal);
             Assert.True(method >= 0);
             int gap = src.IndexOf("IsResumeAcrossRecordingGap(", method, StringComparison.Ordinal);

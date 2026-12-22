@@ -356,6 +356,7 @@ namespace Parsek
             built.SetDrawnWith(map);
             if (members == null || trajectories == null)
                 return;
+            MapLockedStations(built, members, trajectories, units, map);
             for (int k = 0; k < members.Length; k++)
             {
                 int idx = members[k];
@@ -386,6 +387,64 @@ namespace Parsek
                     anchorBodies.CopyDrawnWithInto(map);
                 }
             }
+        }
+
+        /// <summary>
+        /// Maps the live stations a loop unit is timed to meet to <paramref name="built"/>: the
+        /// unit's station approach station (its pid and the pid each section of the approach run
+        /// names) and its station ladder's start station. The unit launches when such a station
+        /// stands where the recording had it in space, so a stretch recorded beside it is drawn
+        /// where it was in space, like the coast before it, and not over the ground it flew over.
+        /// An anchor that is only a live vessel (no plan) stays unmapped: never turned.
+        /// </summary>
+        private static void MapLockedStations(
+            LoopTurnBackBodies built, int[] members, IReadOnlyList<IPlaybackTrajectory> trajectories,
+            LoopUnitSet units, Dictionary<string, LoopTurnBackBodies> map)
+        {
+            if (units == null)
+                return;
+            for (int k = 0; k < members.Length; k++)
+            {
+                if (!units.TryGetUnitForMember(members[k], out LoopUnit unit))
+                    continue;
+                LoopStationApproachPlan plan = unit.StationApproach;
+                if (plan == null)
+                    continue;
+                MapLockedStation(plan.StationPid, built, map);
+                if (unit.RelaunchSchedule != null
+                    && unit.RelaunchSchedule.TryGetLadderStartStation(out uint startPid, out _, out _))
+                    MapLockedStation(startPid, built, map);
+                if (plan.IsReanchored || plan.CarrierIndex < 0 || plan.CarrierIndex >= trajectories.Count)
+                    return;
+                List<TrackSection> run = UnwrapForTurnBack(trajectories[plan.CarrierIndex])?.TrackSections;
+                if (run == null)
+                    return;
+                for (int s = Math.Max(0, plan.SectionIndex); s <= plan.RunLastSectionIndex && s < run.Count; s++)
+                    if (run[s].referenceFrame == ReferenceFrame.Relative)
+                        MapLockedStation(run[s].anchorVesselId, built, map);
+                return;
+            }
+        }
+
+        private static void MapLockedStation(
+            uint pid, LoopTurnBackBodies built, Dictionary<string, LoopTurnBackBodies> map)
+        {
+            if (pid != 0u)
+                map[LoopTurnBack.LiveAnchorKey(pid)] = built;
+        }
+
+        /// <summary>
+        /// The key a Relative section's body-fixed samples look their anchor up with
+        /// (<see cref="LoopTurnBack.AnchoredShiftFor"/>): the anchor's recording id, or, for a
+        /// section anchored to a live vessel with no recording, that vessel's
+        /// <see cref="LoopTurnBack.LiveAnchorKey"/>; "" for neither.
+        /// </summary>
+        internal static string TurnBackAnchorKey(TrackSection section)
+        {
+            string id = NormalizeTurnBackAnchorId(section.anchorRecordingId);
+            return id.Length > 0 || section.anchorVesselId == 0u
+                ? id
+                : LoopTurnBack.LiveAnchorKey(section.anchorVesselId);
         }
 
         /// <summary>A Relative section's anchor recording id as the turn-back keys it: trimmed,

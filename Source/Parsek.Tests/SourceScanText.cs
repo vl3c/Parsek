@@ -53,6 +53,36 @@ namespace Parsek.Tests
             return Stripped.GetValue(source, s => new Derived(StripCSharpCommentsCore(s))).Text;
         }
 
+        /// <summary>
+        /// Whether <paramref name="raw"/> holds any of <paramref name="literals"/>: the cheap
+        /// question a gate asks of a file's raw text before it strips the file. Blanking
+        /// comments and literal contents only turns characters into spaces, so a literal with
+        /// no whitespace in it is in the stripped text only where it is in the raw text, and a
+        /// file this refuses has no hit. A literal WITH whitespace could appear by blanking
+        /// (<c>new/**/X</c>), so it is refused as a question.
+        /// </summary>
+        internal static bool HoldsAny(string raw, params string[] literals)
+        {
+            if (literals == null || literals.Length == 0)
+                throw new ArgumentException("no literal to look for", nameof(literals));
+            bool found = false;
+            foreach (string literal in literals)
+            {
+                if (string.IsNullOrEmpty(literal) || HasWhiteSpace(literal))
+                    throw new ArgumentException("a literal must be non-empty and hold no whitespace: '" + literal + "'",
+                        nameof(literals));
+                found = found || raw.IndexOf(literal, StringComparison.Ordinal) >= 0;
+            }
+            return found;
+        }
+
+        private static bool HasWhiteSpace(string literal)
+        {
+            foreach (char c in literal)
+                if (char.IsWhiteSpace(c)) return true;
+            return false;
+        }
+
         // Both transforms are pure, and the gates hand them the same text instance again and
         // again (SourceTextCache keeps one instance per file and per joined partial class), so
         // each result is kept for as long as its input instance lives.
@@ -79,6 +109,8 @@ namespace Parsek.Tests
             while (i < n)
             {
                 char c = source[i];
+                // The only characters any arm below starts on.
+                if (c != '/' && c != '"' && c != '\'' && c != '@' && c != '$') { i++; continue; }
                 char d = i + 1 < n ? source[i + 1] : '\0';
 
                 if (c == '/' && d == '/')
@@ -157,6 +189,7 @@ namespace Parsek.Tests
             while (i < n)
             {
                 char c = source[i];
+                if (c != '"' && c != '\'' && c != '@' && c != '$') { i++; continue; }
                 if (IsVerbatimStringStart(source, i, out int verbatimPrefix))
                 {
                     i += verbatimPrefix + 1;

@@ -72,7 +72,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", dir, file);
             Assert.True(File.Exists(path), "source file moved, this gate is vacuous: " + path);
-            return SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+            return SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
         }
 
         private static string RepoRoot()

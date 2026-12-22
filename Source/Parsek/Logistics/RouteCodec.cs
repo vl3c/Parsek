@@ -489,11 +489,11 @@ namespace Parsek.Logistics
             TryParseInt(node.GetValue("ladderNextRung"), ic, -1, out int ladderNextRung);
             route.LadderNextRung = ladderNextRung >= 0 && ladderNextRung <= 255 ? (byte)ladderNextRung : (byte)255;
             TryParseLong(node.GetValue("ladderNextLaps"), ic, 0L, out route.LadderNextLaps);
-            if (!route.HasLadderBase || route.LadderBaseLaps < 0)
+            if (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps))
             {
                 route.ClearLadderBase();
             }
-            else if (!route.HasLadderNext || route.LadderNextLaps < 0
+            else if (!route.HasLadderNext || !Route.IsValidLadderLaps(route.LadderNextRung, route.LadderNextLaps)
                 || route.LadderNextCycle <= route.LadderBaseCycle)
             {
                 route.LadderNextCycle = -1;
