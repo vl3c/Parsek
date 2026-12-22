@@ -1037,6 +1037,12 @@ LiveHomeBodyReaderForTesting = "test-hook"
 BodyNameReaderForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.SessionMerger"
+reason = "the commit merge of a tree's sections; pure but for the live body radius read"
+[type.fields]
+LiveBodyRadiusReaderForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.StockExplosionPrefabCache"
 reason = "silent copies of stock's explosion prefabs kept from the flight scene"
 [type.fields]

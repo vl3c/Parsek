@@ -146,7 +146,7 @@ namespace Parsek
                 if (o.Energy != ProfileOrbitEnergy.Bound || o.Periapsis != ProfilePeriapsis.Clear) return 0;
                 a = c.FirstElements.semiMajorAxis;
             }
-            else if (c.HasMeasured)
+            else if (c.HasMeasuredFirst)
                 return MeasuredRevolutions(c.MeasuredFirst, f, c.Body, flown);
             else if (!double.IsNaN(c.HeldAltitude))
                 a = f.Radius + c.HeldAltitude;
@@ -185,7 +185,7 @@ namespace Parsek
             var f = ctx.Facts(c.Body);
             if (!f.Known) return false;
             double ap, pe;
-            if (!c.HasElements && c.HasMeasured)
+            if (!c.HasElements && c.HasMeasuredLast)
                 return ReachesMeasured(f, c.Body, c.MeasuredLast, target, ctx.Facts(target));
             if (c.HasElements)
             {

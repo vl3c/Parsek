@@ -76,8 +76,10 @@ namespace Parsek
             public OrbitSegment FirstElements;
             public OrbitSegment LastElements;
             // Measured tier (4.8.1), only when no stored elements: near the coast's start and
-            // near its end (one measurement serves both when there is one).
-            public bool HasMeasured;
+            // near its end (one measurement serves both when there is one, unless a firing cuts
+            // the coast: then a side that could not be measured is unknown).
+            public bool HasMeasuredFirst;
+            public bool HasMeasuredLast;
             public MeasuredOrbit.Elements MeasuredFirst;
             public MeasuredOrbit.Elements MeasuredLast;
             public double HeldAltitude = double.NaN;
@@ -702,7 +704,7 @@ namespace Parsek
                 if (c.Type != ItemType.Coast) continue;
                 FindElements(ctx, c, i == ctx.Items.Count - 1, lastBurnEnd);
                 if (!c.HasElements) MeasureCoast(ctx, c);
-                if (!c.HasElements && !c.HasMeasured) c.HeldAltitude = HeldAltitude(ctx, c);
+                if (!c.HasElements && !(c.HasMeasuredFirst && c.HasMeasuredLast)) c.HeldAltitude = HeldAltitude(ctx, c);
                 c.PredictedFall = i == ctx.Items.Count - 1 && PredictedConicHitsGround(ctx, c);
             }
             MarkDirectEncounters(ctx);
@@ -808,6 +810,7 @@ namespace Parsek
             MeasuredOrbit.TryMeasureCoast(points, c.Start, c.End, ThrustEventsNear(ctx, c.Start, c.End),
                 body, out MeasuredOrbit.CoastMeasurement m, FiringSpans(ctx));
             ctx.Plan.MeasureBurnPoints += m.BurnPoints;
+            if (m.CutByFiring) ctx.Plan.MeasureCutCoasts++;
             if (!m.HasFirst && !m.HasLast)
             {
                 string reason = m.LastRefusal ?? m.FirstRefusal ?? "unknown";
@@ -815,8 +818,11 @@ namespace Parsek
                 return;
             }
             ctx.Plan.Measured++;
-            c.HasMeasured = true;
-            // A coast is thrust-free: one slot measured serves both, as one checkpoint does.
+            // A thrust-free coast has one orbit, so one slot measured serves both, as one
+            // checkpoint does. A coast cut by a firing can have two: a side that was not measured
+            // stays unknown.
+            c.HasMeasuredFirst = m.HasFirst || !m.CutByFiring;
+            c.HasMeasuredLast = m.HasLast || !m.CutByFiring;
             c.MeasuredFirst = m.HasFirst ? m.First : m.Last;
             c.MeasuredLast = m.HasLast ? m.Last : m.First;
         }
@@ -962,7 +968,8 @@ namespace Parsek
         // does (no correction).
         private static bool IsCorrection(Item before, Item after)
         {
-            if (!(before.HasElements || before.HasMeasured) || !(after.HasElements || after.HasMeasured)) return false;
+            if (!(before.HasElements || before.HasMeasuredLast) || !(after.HasElements || after.HasMeasuredFirst))
+                return false;
             bool m0 = !before.HasElements, m1 = !after.HasElements;
             double a0 = m0 ? before.MeasuredLast.SemiMajorAxis : before.LastElements.semiMajorAxis;
             double a1 = m1 ? after.MeasuredFirst.SemiMajorAxis : after.FirstElements.semiMajorAxis;
@@ -989,7 +996,7 @@ namespace Parsek
             ProfileOrbit o;
             if (c.HasElements)
                 o = FromSegment(atEnd ? c.LastElements : c.FirstElements, f, ProfileEvidenceTier.Stored);
-            else if (c.HasMeasured)
+            else if (atEnd ? c.HasMeasuredLast : c.HasMeasuredFirst)
                 o = FromMeasured(atEnd ? c.MeasuredLast : c.MeasuredFirst, f, c.Body);
             else if (!double.IsNaN(c.HeldAltitude))
                 o = Held(c.HeldAltitude, c.Body);

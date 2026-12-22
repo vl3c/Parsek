@@ -1519,10 +1519,11 @@ namespace Parsek.Display
                 // of the body's spin it is turned forward by, so it meets the conic's end
                 // (ForwardLegSeamSpinSeconds). 0 for every other leg.
                 public double seamSpinSeconds;
-                // A coast on one orbit with no conic of its own recording on both sides
-                // (design-map-lines-by-section.md 3.8, DecideLegInSpace): every sample is drawn
-                // where it was in space, at the body's rotation of its own UT against the head's
-                // (inSpaceHeadUT), so the stretch lies on the orbit around it.
+                // A coast on one orbit, or a stretch that leads into an orbit, with no conic of its
+                // own recording on both sides (design-map-lines-by-section.md 3.8,
+                // DecideLegInSpace): every sample is drawn where it was in space, at the body's
+                // rotation of its own UT against the head's (inSpaceHeadUT), so the stretch lies on
+                // the orbit around it or ends on the one after it.
                 public bool inSpace;
                 public double inSpaceHeadUT;
                 // Phase 5b: evaluate the orbit<->landing G1 tangent seam after this leg draws (the
@@ -4100,7 +4101,8 @@ namespace Parsek.Display
                             if (legBody == null) continue;
                             if (!WillLegDraw(leg.PointCount, true)) continue;
                             // A coast on one orbit cut out of its own recording's conics (an EVA, a
-                            // short physics spell) lies on that orbit (3.8): no seam turn.
+                            // short physics spell) lies on that orbit, and a stretch that leads into
+                            // an orbit ends on it (3.8): no seam turn.
                             bool legInSpace = DecideLegInSpace(
                                 runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
                             double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);
