@@ -362,8 +362,10 @@ namespace Parsek
         /// those read live stock state and the rows already in the ledger: moving that walk to
         /// the end of the batch would move the moment of the capture. Each capture counts as
         /// settled once taken, or (the stock module captures read) when its stock source is
-        /// absent, so the capture defers whatever the moment. The live probes are read only
-        /// for a capture not yet taken.
+        /// absent, so the capture defers whatever the moment. A currency seed is settled the same
+        /// way in a game mode that never creates its pool
+        /// (<see cref="PoolNeverCreatedInThisMode"/>). The live probes are read only for a
+        /// capture not yet taken.
         /// </summary>
         internal static string DescribeLiveRecalcCoalesceRefusal()
         {
@@ -374,13 +376,24 @@ namespace Parsek
             bool contractSettled = Ledger.ContractAdoption.Captured
                 || !ReadContractAdoptionProbe().ContractSystemPresent;
             return LiveRecalcBatch.DecideCoalesceRefusal(
-                fundsSeedDone,
-                scienceSeedDone,
-                repSeedDone,
+                fundsSeedDone || PoolNeverCreatedInThisMode(CurrencySingletons.Funding),
+                scienceSeedDone || PoolNeverCreatedInThisMode(CurrencySingletons.ResearchAndDevelopment),
+                repSeedDone || PoolNeverCreatedInThisMode(CurrencySingletons.Reputation),
                 progressSettled,
                 subjectSettled,
                 contractSettled,
                 Ledger.OpenGapTakeover != null);
+        }
+
+        /// <summary>
+        /// True when stock creates no <paramref name="pool"/> in the current game mode (Science
+        /// mode has no funds and no reputation) and none is live, so its seed can never be
+        /// captured. An unknown mode counts every pool as created.
+        /// </summary>
+        private static bool PoolNeverCreatedInThisMode(CurrencySingletons pool)
+        {
+            return (CurrencyScenarioReadiness.ExpectedForCurrentGame() & pool) == CurrencySingletons.None
+                && (CurrencyScenarioReadiness.PresentNow() & pool) == CurrencySingletons.None;
         }
 
         /// <summary>
