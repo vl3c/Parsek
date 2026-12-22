@@ -1518,8 +1518,8 @@ and revert machinery to Rewind, sidecar I/O and recorder policy to Recording,
 playback and spawn support to Ghost, scene-level control including the
 `WarpToTime` family to Controllers, dialogs and Unity-instantiated overlays to
 UI, and in-game test support to a new `Harness` module in `[tooling]`. R0
-rules sit above R1 and win on first match. The 13 files that stay in `Core`
-are the kernel vocabulary (`BranchPoint`, `IPlaybackTrajectory`,
+rules sit above R1 and win on first match. The 14 files that stay in `Core`
+are the kernel vocabulary (`BranchPoint`, `IPlaybackTrajectory`, `PlaybackTrajectoryStyle`,
 `VesselLaunchIdentity`, `VesselSnapshotOps`, `MilestoneStore`,
 `GroupHierarchyStore`, `InventoryManifest`, `PlaybackTrajectoryBoundsResolver`,
 the far-watch camera drone's plain ids `CameraDroneIdentity`, `Crc32`,
