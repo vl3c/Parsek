@@ -104,6 +104,7 @@ armSeconds             = 5
 targetTimeoutSeconds   = 30
 standoffMeters         = 2
 approachTimeoutSeconds = 300
+missDistanceMeters     = 3.2  # a missed grab fails at once (AST-1's comment)
 holdSeconds            = 15
 release                = true
 releaseTimeoutSeconds  = 30
@@ -128,11 +129,12 @@ allowedAnomalies = []
 count = { min = 4, max = 4 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. The reading run of 2026-11-15 (`2026-11-15_1932_AST-2-klaw-release`) matched
-# every window below; arming is the operator's call. One Dock (the grab), one Undock (the
+# Report-only until 2026-12-22. The reading run of 2026-11-15 (`2026-11-15_1932_AST-2-klaw-release`) matched
+# every window below. One Dock (the grab), one Undock (the
 # release), the rock a recording of its own, two spawned tips (the probe and the rock), one
 # rock part in the produced save.
-gating            = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0256`; every bound inverted reds.
+gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
@@ -142,9 +144,10 @@ vesselNames       = { "AST Klaw" = { min = 1, max = 1 }, "AST Watcher" = { min =
 recordingNames    = { "AST Klaw" = { min = 3, max = 3 }, "Ast. VPA-167" = { min = 1, max = 1 } }
 
 [expectations.rewind]
-# REPORT-ONLY (SIBLING FIX: main authors one at the release). The reading run of 2026-11-15
+# Report-only until 2026-12-22 (SIBLING FIX: main authors one at the release). The reading run of 2026-11-15
 # (`2026-11-15_1932_AST-2-klaw-release`) matched: no point, no supersede, no tombstone.
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0256`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

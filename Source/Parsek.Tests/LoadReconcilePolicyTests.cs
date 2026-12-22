@@ -409,6 +409,25 @@ namespace Parsek.Tests
                 + LoadReconcilePolicy.Decide(LoadKind.QuickloadFlight, LoadStateCategory.UntaggedLedgerRowsAfterCutoff).Reason);
         }
 
+        // catches: a load kind added to or dropped from ParsekScenario.ClearDockMarksUndoneByLoad,
+        // which reads this cell (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).
+        [Theory]
+        [InlineData("Cold", "Save", "RecordingTreeRecordCodec")]
+        [InlineData("PlainRewind", "ReconcileAtCutoff", "ClearDockMarksUndoneByRewind")]
+        [InlineData("ReFlyStart", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByReFlyStart")]
+        [InlineData("DiscardReFly", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByLoad")]
+        [InlineData("StockRevert", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByLoad")]
+        [InlineData("QuickloadFlight", "MemoryUndoRevertedFlight", "ClearDockMarksUndoneByLoad")]
+        [InlineData("InSessionOther", "Memory", "scene change")]
+        public void DockSupersedeMarksCells_NameTheirPass(string kind, string action, string pass)
+        {
+            var d = LoadReconcilePolicy.Decide(
+                (LoadKind)Enum.Parse(typeof(LoadKind), kind), LoadStateCategory.DockSupersedeMarks);
+            Assert.Equal(action, d.Action.ToString());
+            Assert.Contains(pass, d.Reason);
+            Assert.False(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.DockSupersedeMarks));
+        }
+
         [Fact]
         public void InSessionHandoffCells_HoldTheDecisionsStepAAndStepBRead()
         {
@@ -530,8 +549,8 @@ namespace Parsek.Tests
                 other++;
                 Assert.DoesNotContain("an F9 at the Space Center", o);
             }
-            Assert.Equal(10, quickload);
-            Assert.Equal(10, other);
+            Assert.Equal(11, quickload);
+            Assert.Equal(11, other);
             // No other kind carries the notes.
             foreach (LoadKind kind in AllKinds())
             {
@@ -694,33 +713,33 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[LoadPolicy]")
                 && l.Contains("DiscardReFly load intent armed target=Launch sess=sess-1 expectedScene=SPACECENTER"));
 
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out RevertTarget target));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out RevertTarget target, out _));
             Assert.Equal(RevertTarget.Launch, target);
             Assert.False(DiscardReFlyLoadIntent.IsArmed);
             Assert.Contains(logLines, l => l.Contains("[LoadPolicy]")
                 && l.Contains("DiscardReFly load intent consumed at test: target=Launch sess=sess-1 scene=SPACECENTER"));
 
             // One-shot: the next load is not the discard's.
-            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _));
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, out _));
         }
 
         [Fact]
         public void DiscardIntent_ConsumeLine_SaysWhetherTheLoadLandedOnTheRewindPoint()
         {
             DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-1", 1234.5);
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, 1234.5));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, out _, 1234.5));
             Assert.Contains(logLines, l => l.Contains("DiscardReFly load intent consumed at test:")
                 && l.Contains("rpSaveUT=1234.50 loadedUT=1234.50 landedAtRewindPoint=true"));
 
             // A landing at the session's last persistent write (an F9 later in the attempt).
             DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-2", 1234.5);
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, 1300.0));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, out _, 1300.0));
             Assert.Contains(logLines, l => l.Contains("sess=sess-2")
                 && l.Contains("landedAtRewindPoint=false"));
 
             // No clock passed: unknown, and the next arm starts clean.
             DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-3");
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, out _));
             Assert.Contains(logLines, l => l.Contains("sess=sess-3")
                 && l.Contains("rpSaveUT=NaN loadedUT=NaN landedAtRewindPoint=unknown"));
         }
@@ -744,7 +763,7 @@ namespace Parsek.Tests
             Assert.Equal(GameScenes.SPACECENTER, DiscardReFlyLoadIntent.ExpectedSceneFor(RevertTarget.Launch));
 
             DiscardReFlyLoadIntent.Arm(RevertTarget.Prelaunch, "sess-2");
-            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget target));
+            Assert.True(DiscardReFlyLoadIntent.TryConsume(GameScenes.EDITOR, "test", out RevertTarget target, out _));
             Assert.Equal(RevertTarget.Prelaunch, target);
         }
 
@@ -753,7 +772,7 @@ namespace Parsek.Tests
         {
             DiscardReFlyLoadIntent.Arm(RevertTarget.Launch, "sess-3");
 
-            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _));
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.FLIGHT, "test", out _, out _));
             Assert.False(DiscardReFlyLoadIntent.IsArmed);
             Assert.Contains(logLines, l => l.Contains("[LoadPolicy]") && l.Contains("[WARN]")
                 && l.Contains("DiscardReFly load intent dropped as stale at test: target=Launch sess=sess-3 "
@@ -772,7 +791,7 @@ namespace Parsek.Tests
             Assert.False(DiscardReFlyLoadIntent.IsArmed);
             Assert.Contains(logLines, l => l.Contains("[LoadPolicy]")
                 && l.Contains("DiscardReFly load intent cleared reason=DiscardReFly:scene-dispatch-failed target=Launch sess=sess-4"));
-            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _));
+            Assert.False(DiscardReFlyLoadIntent.TryConsume(GameScenes.SPACECENTER, "test", out _, out _));
         }
 
         [Fact]

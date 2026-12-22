@@ -1,0 +1,140 @@
+schema = 1
+id = "EVA-21-eva-spawn-standin-away"
+# NIGHTLY (seam lane on a recorded fixture). LIVE-PROVEN 2026-12-22 on its third flight (todo
+# CREWLESS-EVA-SPAWN); the first two reds were real, the snapshot rule below made it green.
+#   b4815247f (no fix): `stand-in 'Mitcal Kerman' for reserved 'Jebediah Kerman' is Assigned`,
+#   the seat left empty in PART[0], then `Vessel spawned for #9 "Jebediah Kerman" ...
+#   sit=LANDED`. The save holds a spacewalk vessel with nobody in it; Jeb is Available.
+#   1e6a1877c (first fix): the seat emptied by the same line, then `Spawn ABANDONED
+#   (RespawnVessel) for EVA rec=...`. That fix asked the recording's evaCrewName, which is set
+#   only when a kerbal leaves a ship already being recorded; here the recording starts on Jeb
+#   outside and has none. The second fix read the snapshot (every part is a kerbalEVA).
+# The two UTs of ACT 2 and ACT 3 fit on both flights.
+# RE-PINNED 2026-12-22, RE-FLIGHT OWED (todo REWIND-CREW-XP-LOST-TO-STAND-IN): the Space Center
+# no longer looks at stand-ins at all, the crew who flew the recording take their own seats, so
+# the line the third flight read (`... is Assigned - 'Jebediah Kerman' keeps his own seat in
+# PART[0]`) is gone and `Crew seats for #i ...` is read in its place.
+#
+# THE STORY (ordinary play): a kerbal's EVA is recorded and committed, the player rewinds to
+# before it, so the kerbal is held and his stand-in takes his place. The stand-in flies another
+# ship, the player goes back to the Space Center, and the EVA's end arrives while the stand-in
+# is still away. The Space Center spawn put the stand-in into the EVA's one seat and, finding
+# him Assigned, emptied that seat: an EVA vessel with no kerbal, which stock cannot start
+# (KerbalEVA.OnStart reads crew member 0 unchecked). Now the kerbal who was outside comes back
+# himself, as he does when the EVA ends in a flight.
+#
+# HOST AND ACTS. EVA-7's host, boot hygiene, recording and rewind (its header is the authority),
+# without the crew-inventory assertions, plus RR-1's editor road:
+#   ACT 1  Jeb steps out of the landed capsule and a recording starts on him (UT ~1277). He
+#          stands there to UT 1360 and only THEN places the seismometer: the placement is what
+#          keeps the recording's end late (an idle tail is trimmed at the commit), which leaves
+#          ~95 s of game time for ACT 2 before the EVA's end is due.
+#   ACT 2  Rewind-to-Launch (lands at the Space Center ~UT 1265), launch the stock Kerbal X from
+#          the SPH: the editor's own auto-assign seats Jeb first and CrewAutoAssignPatch swaps
+#          the held Jeb for his stand-in, who is then Assigned. Back to the Space Center.
+#   ACT 3  warp to UT 1350, then 1x past the EVA's end.
+# If a flight finds the EVA's end already passed when ACT 2 is over (the kerbal then comes
+# back in FLIGHT and no `[KSCSpawn]` line prints for him), raise the two UTs; that is a lane
+# defect, not a Parsek one.
+#
+# FAST-LANE CHECKLIST: EVA-7 cannot host this (its stand-in stays home); waits are WarpToUT to
+# explicit UTs, rails where nothing is watched; no dwell, no burn.
+
+tier = "nightly"
+description = "A kerbal whose recorded EVA ends while his stand-in is flying another ship comes back himself: on kerbin-splashdown-recorded Jeb steps out and is recorded, commit, Rewind-to-Launch, the stock Kerbal X is launched with his stand-in aboard, and back at the Space Center the EVA's end spawns Jeb instead of an EVA vessel with nobody in it."
+instanceProfile = "stock-minimal"
+tags = ["eva", "crew", "stand-in", "rewind-to-launch", "spawn", "editor-route", "EVA-21"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "evaChute,DeployedSeismicSensor"
+
+[driver]
+kind = "seam"
+steps = [
+  # ACT 0: boot hygiene (EVA-7).
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # ACT 1: the recorded EVA, with its last event at UT ~1360.
+  { cmd = "EvaExit",    args = { release = "true" },                         expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1360" },                              expect = "OK", budget = 180 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  # ACT 2: rewind to before the EVA, then the stand-in leaves on another ship.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Kerbal X" },     expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "eva21-standin-flying" },          expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
+  # ACT 3: the EVA's end arrives at the Space Center.
+  { cmd = "WarpToUT",   args = { ut = "1350" },                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1400", maxRate = "1" },               expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "eva21-after-end" },               expect = "OK" },
+  { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# EVA-7's cells plus the editor; no registry cell names a stand-in who is away.
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-editor"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# EVA-7's measured count for the same recording: the fixture's nine plus the kerbal and the
+# placed-part member. The Kerbal X is not recorded.
+count = { min = 11, max = 11 }
+
+# Report-only until the first green flight: Jeb once (himself), the placed part, the kept capsule and
+# the stand-in's ship.
+[expectations.recordings.structure]
+vesselNames = { "Grand Slam Passive Seismometer" = 1, "Jebediah Kerman" = 1, "#autoLOC_501232" = 1, "Kerbal X" = 1 }
+
+[expectations.logContracts]
+required = [
+  "evaexit complete",
+  "evagroundscience place complete part=DeployedSeismicSensor partPid=[0-9]+ ",
+  "committree committed=true",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # The stand-in boards the Kerbal X in Jeb's place.
+  "\\[CrewAutoAssign\\] Swapped reserved 'Jebediah Kerman' -> stand-in '[^'\\r\\n]+' in part",
+  # The fix, inside Jeb's own Space Center spawn: his stand-in is away, and he is the one seated
+  # and spawned.
+  "MISSIONMARK label=eva21-standin-flying[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #([0-9]+) \\\"Jebediah Kerman\\\" \\(id=[0-9a-f]+\\)[\\s\\S]*?\\[KSCSpawn\\] Crew seats for #\\1 \\\"Jebediah Kerman\\\": the crew who flew it: Jebediah Kerman \\(standIns=0\\)[\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \\\"Jebediah Kerman\\\" pid=[0-9]+ sit=LANDED[\\s\\S]*MISSIONMARK label=eva21-after-end",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The defect: the EVA's one seat emptied, or the empty EVA refused only at the last gate.
+  "Crew dedup: 'Jebediah Kerman' is already aboard",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+  "Spawn RETIRED",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "invokerewindtolaunch refused",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -319,6 +319,18 @@ namespace Parsek
         internal System.Func<int, bool> IsPreStartHeld;
 
         /// <summary>
+        /// The trajectory of one copy of a slot: (index, the slot's trajectory this frame, the copy's
+        /// loop cycle). A re-aimed loop member's copies fly different windows, and the slot's entry is
+        /// the primary's; null (or the same object back) plays every copy on the slot's trajectory.
+        /// </summary>
+        internal System.Func<int, IPlaybackTrajectory, long, IPlaybackTrajectory> ResolveCopyTrajectory;
+
+        private IPlaybackTrajectory CopyTrajectory(int index, IPlaybackTrajectory slotTraj, long copyCycle)
+            => ResolveCopyTrajectory != null
+                ? ResolveCopyTrajectory(index, slotTraj, copyCycle) ?? slotTraj
+                : slotTraj;
+
+        /// <summary>
         /// Delegate set by the flight host: the trajectory is a part a kerbal placed on the
         /// ground (a GroundPartPlaced tree member). Such a slot whose recording starts before its
         /// first playable sample is drawn standing at that sample from its start on

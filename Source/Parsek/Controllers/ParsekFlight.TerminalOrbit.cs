@@ -1130,7 +1130,8 @@ namespace Parsek
                         {
                             // Last-resort fallback: PQS terrain. Logs a warning so it's visible
                             // if the mesh-object fix silently degrades on a future recording.
-                            captured = vessel.mainBody.TerrainAltitude(vessel.latitude, vessel.longitude);
+                            captured = LiveGround.ReadAltitude(
+                                vessel.mainBody, vessel.latitude, vessel.longitude);
                             source = "PQS fallback";
                             ParsekLog.Warn("TerrainCorrect",
                                 $"CaptureTerminalPosition: vessel '{vessel.vesselName}' is packed and " +
@@ -1139,7 +1140,8 @@ namespace Parsek
                     }
 
                     rec.TerrainHeightAtEnd = captured;
-                    double pqs = vessel.mainBody.TerrainAltitude(vessel.latitude, vessel.longitude);
+                    double pqs = LiveGround.ReadAltitude(
+                        vessel.mainBody, vessel.latitude, vessel.longitude);
                     ParsekLog.Verbose("TerrainCorrect",
                         $"Captured surface height at recording end: {rec.TerrainHeightAtEnd:F1}m " +
                         $"(source={source}, vessel alt={vessel.altitude:F1}m, " +

@@ -101,11 +101,12 @@ namespace Parsek.TestCommands
     /// (<c>SafeWarpRates</c> / <c>SafeMaxRateIndexForActiveVessel</c>) and the selection
     /// math stays a pure function of whatever rungs it is handed.</para>
     ///
-    /// <para><b>The ladder lowers itself.</b> <see cref="SelectRateIndex"/> requires at
-    /// least <see cref="MinRealSecondsAtRate"/> REAL seconds of running at a rate before
-    /// it will select it (<see cref="BottomRungMinRealSeconds"/> on the bottom rung), so as
-    /// the target nears the selection walks back down the ladder and reaches index 0 in the
-    /// last few game-seconds; every downshift is instant
+    /// <para><b>The ladder lowers itself.</b> <see cref="SelectRateIndex"/> raises the warp to
+    /// a rung only with at least <see cref="MinRealSecondsAtRate"/> REAL seconds of running at
+    /// it left, and keeps a rung (or steps down to one) only while
+    /// <see cref="HoldMinRealSeconds"/> remain (<see cref="BottomRungMinRealSeconds"/> on the
+    /// bottom rung), so as the target nears the selection walks back down the ladder and reaches
+    /// index 0 in the last few game-seconds; every downshift is instant
     /// (<see cref="ShouldSetRateInstantly"/>). That is the mirror-direction guarantee (a
     /// verb that raises warp must lower it deterministically): the ladder lowers on approach,
     /// the applier force-sets rate 0 the instant the target is reached, AND the timeout /
@@ -142,19 +143,42 @@ namespace Parsek.TestCommands
         internal const double MaxAbsTargetUt = 1e12;
 
         /// <summary>
-        /// The minimum REAL seconds a selected rate must be able to run for. Mirrors
-        /// stock's own <c>WarpTo</c> default <c>minTimeWarping = 2.5</c>. It is what
-        /// makes the ladder step DOWN on approach rather than overshooting: selecting
-        /// rate R is only allowed while at least <c>R * 2.5</c> game-seconds remain, so
-        /// the worst-case overshoot past the target is bounded by one poll frame at the
-        /// last selected rate.
+        /// The minimum REAL seconds a rate must be able to run for before the ladder goes UP to
+        /// it. Mirrors stock's own <c>WarpTo</c> default <c>minTimeWarping = 2.5</c>, which stock
+        /// too reads once, to pick the peak rate (decompiled <c>getMaxWarpRateForTravel</c>). It
+        /// decides which rungs a warp of a given span reaches, so lowering it would run lanes at
+        /// rates they have never run at; the way down has its own margin
+        /// (<see cref="HoldMinRealSeconds"/>).
         /// </summary>
         internal const double MinRealSecondsAtRate = 2.5;
 
         /// <summary>
+        /// The minimum REAL seconds a rung above the bottom one must still be able to run for the
+        /// warp to STAY on it, or to step down to it. At 2.5 s here a tenfold step (100x to 10x,
+        /// 1000x to 100x) held the lower rung for 22.5 real seconds, and the way down from 1000x
+        /// took 42 s; at 0.5 s the lower rung holds 4.5 s and the way down takes 10.
+        ///
+        /// <para>Why it cannot overshoot. Rails warp moves UT by 0.02 s times the rate per fixed
+        /// step (decompiled <c>Planetarium.FixedUpdate</c>, <c>TimeWarp.updateRate</c>) and Unity
+        /// caps the fixed steps of one rendered frame at Time.maximumDeltaTime
+        /// (<c>GameSettings.PHYSICS_FRAME_DT_LIMIT</c>: 0.03 s on the harness instance, 0.04 s
+        /// stock default), so a hitch cannot skip game time. The last frame at rung R starts with
+        /// at least <c>R * 0.5</c> game-seconds left and advances <c>R * dt</c>, so it reaches the
+        /// arrival latch only when <c>dt &gt;= 0.5 - 0.25 / R</c>: 0.475 s at 10x, 0.417 s at the
+        /// physics ladder's 3x. The longest advance measured in 1,835 archived step-downs is
+        /// 0.040 s on rails and 0.060 s in physics warp. The final approach is therefore the same
+        /// 2.5 game-seconds at 1x as before.</para>
+        ///
+        /// <para>A smaller value still would not overshoot, but halving it to 0.25 s saves only
+        /// about an eighth more (0.5 s takes most of what there is) and halves again the time a
+        /// warp spends at or under 50x before its target, where the ghosts are drawn.</para>
+        /// </summary>
+        internal const double HoldMinRealSeconds = 0.5;
+
+        /// <summary>
         /// The minimum REAL seconds for the BOTTOM rung only (<see cref="BottomRungIndex"/>:
-        /// the lowest rate above 1x on the ladder handed in - rails 5x, physics 2x). Every
-        /// higher rung keeps <see cref="MinRealSecondsAtRate"/>. At 2.5 s the bottom rung
+        /// the lowest rate above 1x on the ladder handed in - rails 5x, physics 2x), both to
+        /// enter it and to stay on it. At 2.5 s the bottom rung
         /// dropped to 1x with <c>5 * 2.5 = 12.5</c> game-seconds left on rails (measured
         /// 12.2-12.3 s of 1x tail on every capped rails warp) and <c>2 * 2.5 = 5</c> on the
         /// physics ladder (measured 4.8 s); at 0.5 s the tail is 2.5 and 1.0 game-seconds.
@@ -587,12 +611,14 @@ namespace Parsek.TestCommands
             => WarpLadder.BottomRungIndex(warpRates);
 
         /// <summary>
-        /// The minimum REAL seconds rung <paramref name="index"/> must be able to run for:
-        /// <see cref="BottomRungMinRealSeconds"/> on the bottom rung, otherwise
-        /// <see cref="MinRealSecondsAtRate"/>.
+        /// The minimum REAL seconds rung <paramref name="index"/> must be able to run for while
+        /// the warp is on <paramref name="currentIndex"/>: <see cref="BottomRungMinRealSeconds"/>
+        /// on the bottom rung, <see cref="HoldMinRealSeconds"/> on a rung at or below the current
+        /// one, otherwise <see cref="MinRealSecondsAtRate"/>.
         /// </summary>
-        internal static double MinRealSecondsForRung(int index, int bottomRungIndex)
-            => WarpLadder.MinRealSecondsForRung(index, bottomRungIndex, MinRealSecondsAtRate, BottomRungMinRealSeconds);
+        internal static double MinRealSecondsForRung(int index, int bottomRungIndex, int currentIndex)
+            => WarpLadder.MinRealSecondsForRung(index, bottomRungIndex, currentIndex,
+                MinRealSecondsAtRate, HoldMinRealSeconds, BottomRungMinRealSeconds);
 
         /// <summary>
         /// Whether the applier requests <paramref name="desiredIndex"/> with stock's INSTANT
@@ -610,9 +636,8 @@ namespace Parsek.TestCommands
         ///
         /// <para>Highest index <c>i</c> in <c>[0, maxAllowedIndex]</c> such that
         /// <c>warpRates[i]</c> is within the optional cap AND at least
-        /// <see cref="MinRealSecondsAtRate"/> real seconds of running remain at that rate
-        /// (<c>warpRates[i] * MinRealSecondsAtRate &lt;= remainingSeconds</c>; the bottom
-        /// rung uses <see cref="BottomRungMinRealSeconds"/> instead). Index 0
+        /// <see cref="MinRealSecondsForRung"/> real seconds of running remain at that rate
+        /// (<c>warpRates[i] * margin &lt;= remainingSeconds</c>). Index 0
         /// (1x) is the floor and is returned when nothing qualifies, when the ladder is
         /// missing, or when the target is already reached
         /// (<c>remainingSeconds &lt;= 0</c>).</para>
@@ -622,10 +647,13 @@ namespace Parsek.TestCommands
         /// for no-active-vessel); it is clamped into the ladder's own bounds here so a
         /// stale or out-of-range ceiling can never index past the array.
         /// <paramref name="maxRateCap"/> at or below <see cref="UncappedMaxRate"/> means
-        /// uncapped.</para>
+        /// uncapped. <paramref name="currentIndex"/> is the rung stock is on now (read back, so a
+        /// rung stock clamped away is entered again only with the full entry margin); 0, the
+        /// default, is a warp that has not started climbing.</para>
         /// </summary>
         internal static int SelectRateIndex(
-            double remainingSeconds, IList<float> warpRates, int maxAllowedIndex, double maxRateCap)
+            double remainingSeconds, IList<float> warpRates, int maxAllowedIndex, double maxRateCap,
+            int currentIndex = 0)
         {
             // The 1x wait never leaves rung 0, whatever a ladder holds above it: its
             // lock-free admission (OneXWaitIgnoresTimeWarpLock) relies on that.
@@ -634,7 +662,8 @@ namespace Parsek.TestCommands
             // margins. It clamps only the ceiling's upper end: a negative ceiling runs its
             // descending loop zero times and answers 0, the answer a lower clamp would give.
             return WarpLadder.SelectRateIndex(remainingSeconds, warpRates, maxAllowedIndex,
-                maxRateCap > UncappedMaxRate ? maxRateCap : 0.0, MinRealSecondsAtRate, BottomRungMinRealSeconds);
+                maxRateCap > UncappedMaxRate ? maxRateCap : 0.0, currentIndex,
+                MinRealSecondsAtRate, HoldMinRealSeconds, BottomRungMinRealSeconds);
         }
 
         /// <summary>

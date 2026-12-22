@@ -127,6 +127,10 @@ namespace Parsek
         /// <c>ParsekRaceScenario.OnLoad</c> from the race scenario module's own node in the loaded
         /// save, never from the PARSEK node. Absent from every single-player save.</summary>
         RaceLink,
+        /// <summary><c>Recording.TerminalSpawnSupersededByRecordingId</c>: the mark a docking puts on
+        /// the committed ship it absorbs, so no replay spawns that ship again; saved on the
+        /// recording's row (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).</summary>
+        DockSupersedeMarks,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -161,7 +165,8 @@ namespace Parsek
         /// (<c>VesselNameStore.UndoCurrentFlightEpoch</c>; design-vessel-and-mission-names.md
         /// 7.6, ruling 5); and, on a stock revert, the unrecorded departures the reverted flight
         /// noted (<c>UnrecordedDepartures.RevertToFlightEntry</c>: back to the set the revert
-        /// target held at its flight entry, owner ruling O2).</summary>
+        /// target held at its flight entry, owner ruling O2); and the dock marks of a docking the
+        /// load undid (<c>ParsekScenario.ClearDockMarksUndoneByLoad</c>).</summary>
         MemoryUndoRevertedFlight,
     }
 
@@ -597,6 +602,7 @@ namespace Parsek
                 case LoadStateCategory.RestoredWorldCarry:
                 case LoadStateCategory.LiveOnlyLedgerRows:
                 case LoadStateCategory.UninstallGapDetection:
+                case LoadStateCategory.DockSupersedeMarks:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -663,6 +669,7 @@ namespace Parsek
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
                 case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
                 case LoadStateCategory.RaceLink: return DecideRaceLink(kind);
+                case LoadStateCategory.DockSupersedeMarks: return DecideDockSupersedeMarks(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1020,13 +1027,15 @@ namespace Parsek
                     return Today(LoadReconcileAction.Save,
                         "RouteStore.LoadRoutesFrom on the cold path replaces the routes, the route event log "
                         + "(ROUTE_EVENT_LOG) and the retired route cargo with the save's own PARSEK node's, then "
-                        + "RevalidateSources; rows of the reserved route types in the save's ledger are kept verbatim as unreadable");
+                        + "RevalidateSources; rows of the reserved route types in the save's ledger are kept verbatim as unreadable. "
+                        + "A save a Discard Re-fly wrote and nothing replaced (SAVED_ROUTE_STATE) runs that load's reconcile "
+                        + "on them (RouteLoadReconcile.ReconcileColdLoadAfterDiscard)");
                 case LoadKind.PlainRewind:
                     return Today(LoadReconcileAction.ReconcileAtCutoff,
                         "ParsekScenario.HandleRewindOnLoad -> RouteLoadReconcile.ReconcileAtGoBackRewind: "
                         + "RouteEventLog.RetireFutureRouteActionsAtRewind + RouteRewindClassifier.ReconcileStoreAtRewind at "
                         + "the rewind save's own UT (before the lead-time windback; RewindAdjustedUT when no route copy "
-                        + "was read), then each kept route takes its loop position back from that save's route copy "
+                        + "was read), then each kept route takes its loop position, status, arms and endpoint vessels back from that save's route copy "
                         + "(read from the parsed save in RecordingStore.ExecuteRewindSaveLoad; the OnLoad node is "
                         + "persistent.sfs); a cutoff ahead of the clock becomes the route state floor "
                         + "(RouteStore.StateFloorUT) that saves carry until the clock passes it");
@@ -1035,8 +1044,12 @@ namespace Parsek
                         BundleRestores + ", retires the captured route events after the loaded UT, and reconciles routes there "
                         + "(RouteRewindClassifier.ReconcileStoreAtRewind), "
                         + "raised to the route state floor the RP quicksave carries, then each kept route takes its "
-                        + "loop position back from the RP quicksave's own route copy (the OnLoad node)");
+                        + "loop position, status, arms and endpoint vessels back from the RP quicksave's own route copy (the OnLoad node)");
                 case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.ReconcileAtCutoff,
+                        InSessionRouteReconcile + "; that copy, the floor and the event log are the ones the "
+                        + "handler read from the rewind point's quicksave (DiscardReFlyLoadIntent), because the "
+                        + "loaded file carries the abandoned session's Parsek node");
                 case LoadKind.StockRevert:
                     return Today(LoadReconcileAction.ReconcileAtCutoff, InSessionRouteReconcile);
                 case LoadKind.QuickloadFlight:
@@ -1053,12 +1066,12 @@ namespace Parsek
         private const string InSessionRouteReconcile =
             "ParsekScenario.OnLoad -> RouteLoadReconcile.ReconcileAtInSessionLoad, before the recalculation: "
             + "RouteEventLog.RetireFutureRouteActionsAtRewind + RouteRewindClassifier.ReconcileStoreAtRewind at the "
-            + "loaded save's UT (a stock revert: the earlier of it and the revert prune's launch boundary), "
+            + "loaded save's UT (a stock revert with no readable save clock: the revert prune's launch boundary), "
             + "raised to the route state floor the save carries (written inside a go-back rewind's lead-time "
             + "window, the outgoing node of a scene change in it included; such a save's load also retires the route "
             + "events in (its clock, floor] its own log does not hold and sends the routes its copy does not hold, "
             + "created after its clock, dormant), then each kept route takes its loop "
-            + "position back from the loaded save's own route copy";
+            + "position, status, arms and endpoint vessels back from the loaded save's own route copy";
 
         private const string CrewAndSlotsFromNode =
             "ParsekScenario.LoadCrewAndGroupState reads the loaded node";
@@ -1529,6 +1542,42 @@ namespace Parsek
                     return QuickloadOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Keep, UninstallGapNotRead);
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string DockMarksUndone =
+            "the committed rows stay in memory with their marks; ParsekScenario.ClearDockMarksUndoneByLoad drops "
+            + "one whose docking recording is no longer committed when the loaded save's own row carries no mark";
+
+        // Todo DOCK-MARK-SURVIVES-UNDONE-DOCK.
+        private static LoadReconcileDecision DecideDockSupersedeMarks(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "RecordingTreeRecordCodec reads terminalSpawnSupersededBy with the row it rebuilds");
+                case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.ReconcileAtCutoff,
+                        "ParsekScenario.ClearDockMarksUndoneByRewind drops a mark whose docking recording is gone when "
+                        + "the rewind lands before the end of the marked ship's recorded flight "
+                        + "(RewindSpawnScope.RewindLandsBeforeDocking)");
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        DockMarksUndone + "; run by RewindInvoker.ConsumePostLoad right after the bundle restore "
+                        + "(ClearDockMarksUndoneByReFlyStart), because the active-tree restore can hold a committed "
+                        + "docking mission detached until then");
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight,
+                        DockMarksUndone + " (the rewind point's save, parked by DiscardReFlyHandler)");
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.MemoryUndoRevertedFlight, DockMarksUndone);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.MemoryUndoRevertedFlight, DockMarksUndone);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Memory,
+                        "the committed rows stay in memory with their marks: a scene change undoes no docking");
             }
             throw UnknownKind(kind);
         }

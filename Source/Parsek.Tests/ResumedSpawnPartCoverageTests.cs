@@ -249,19 +249,24 @@ namespace Parsek.Tests
             };
             uint guardPid = ParsekFlight.ResolveDuplicateGuardFocusedPid(
                 ResumedSession(), "tree-miner", "seg-1", 4242u);
+            var load = new StockActionIntentLoadState
+            {
+                IntentId = marker.IntentId,
+                Stage = StockActionIntentLoadStage.Loaded,
+            };
 
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.Authorized,
                 StockActionIntentConsumeDecision.Evaluate(
                     marker, 4242u, process, 101f, 1000.5,
                     missedSwitchRecoveryInProgress: false,
                     activeSessionFocusedPid: guardPid,
-                    targetIsOnSurface: false));
+                    targetIsOnSurface: false, load: load));
             Assert.Equal(StockActionIntentConsumeDecision.Outcome.OnSurfaceDeferToTrigger,
                 StockActionIntentConsumeDecision.Evaluate(
                     marker, 4242u, process, 101f, 1000.5,
                     missedSwitchRecoveryInProgress: false,
                     activeSessionFocusedPid: guardPid,
-                    targetIsOnSurface: true));
+                    targetIsOnSurface: true, load: load));
         }
 
         // catches: the new entry reason (and its empty intent id) not surviving a save / load

@@ -16,6 +16,7 @@ namespace Parsek
         // its dispatch (CreatePendingSpawnState) is stamped with, and the live UT.
         private LoopTurnBackBodies loopTurnBackScopeBodies;
         private double loopTurnBackScopeLiveUT;
+        private string turnedConicScopeBody;
         // The landing-turn rider body of the entry (todo REAIM-LANDING-DROPPED-STAGE-TURN): set by
         // TryUpdateLoopSyncedDebris for a turned rider of a turned window, null otherwise. A state
         // created inside the entry is stamped with it (review C3: the stamp exists before the
@@ -52,20 +53,21 @@ namespace Parsek
                 ? GhostPlaybackLogic.ResolveLoopTurnBackBodies(loopTurnBackCache, i, trajectories, currentLoopUnits)
                 : null;
             loopTurnBackScopeLiveUT = liveUT;
+            turnedConicScopeBody = Reaim.ReaimedPieceTrajectory.TurnedConicBodyOf(traj);
             // Every entry starts unstamped as a landing rider; TryUpdateLoopSyncedDebris stamps a
             // turned rider again once its parent clock has named the window.
             landingRiderScopeBody = null;
 
             if (ghostStates.TryGetValue(i, out GhostPlaybackState primary))
             {
-                GhostPlaybackLogic.StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT);
+                GhostPlaybackLogic.StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);
                 GhostPlaybackLogic.StampLandingTurnRider(primary, null, liveUT);
             }
             if (overlapGhosts.TryGetValue(i, out List<GhostPlaybackState> copies) && copies != null)
             {
                 for (int k = 0; k < copies.Count; k++)
                 {
-                    GhostPlaybackLogic.StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT);
+                    GhostPlaybackLogic.StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);
                     GhostPlaybackLogic.StampLandingTurnRider(copies[k], null, liveUT);
                 }
             }
@@ -74,6 +76,7 @@ namespace Parsek
         private void EndLoopTurnBackScope()
         {
             loopTurnBackScopeBodies = null;
+            turnedConicScopeBody = null;
             landingRiderScopeBody = null;
         }
 
@@ -92,7 +95,8 @@ namespace Parsek
         /// <summary>Stamps a state created inside the current entry's scope.</summary>
         private void StampNewStateLoopTurnBack(GhostPlaybackState state)
         {
-            GhostPlaybackLogic.StampLoopTurnBack(state, loopTurnBackScopeBodies, loopTurnBackScopeLiveUT);
+            GhostPlaybackLogic.StampLoopTurnBack(state, loopTurnBackScopeBodies, loopTurnBackScopeLiveUT,
+                turnedConicScopeBody);
             GhostPlaybackLogic.StampLandingTurnRider(state, landingRiderScopeBody, landingRiderScopeLiveUT);
         }
     }

@@ -224,12 +224,26 @@ namespace Parsek.Tests
         [Fact]
         public void ATakenLookMovesThePickToAFreeOne()
         {
-            var form = new RaceJoinForm { Look = 2 };
+            // Vera's own file is still on its way, so her look seems free.
+            RaceJoinForm form = Shown(RaceJoinPlanTests.Shared(creator: false));
+            form.Pick(2);
+            Assert.Equal(2, form.Look);
             Assert.Equal(0, Shown(RaceJoinPlanTests.Shared(), form).Look);
-            form.Look = 1;
+            form.Pick(1);
+            Assert.Equal(1, form.Look);
             Shown(RaceJoinPlanTests.Shared().WithPlayer(RaceJoinPlanTests.Player('b', "<b>Ana", 1, 1)), form);
             Assert.Equal(0, form.Look);
             Assert.Equal("bAna", form.WhoHasLook(1));
+        }
+
+        [Fact]
+        public void ATakenLookIsNeverPicked()
+        {
+            RaceJoinForm form = Shown(RaceJoinPlanTests.Shared());
+            form.Pick(3);
+            form.Pick(2);
+            Assert.Equal(3, form.Look);
+            Assert.Equal(3, form.Request().Look);
         }
 
         [Fact]

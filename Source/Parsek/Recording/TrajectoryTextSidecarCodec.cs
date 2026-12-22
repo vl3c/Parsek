@@ -969,10 +969,11 @@ namespace Parsek
             if (flatPoints == null || flatPoints.Count == 0 || points == null || points.Count == 0)
                 return true;
 
+            FrameTrackSectionCoverage(tracks, out List<double> starts, out List<double> ends);
             for (int i = 0; i < flatPoints.Count; i++)
             {
                 TrajectoryPoint point = flatPoints[i];
-                if (FrameTrackSectionCoversUT(tracks, point.ut))
+                if (CoversUT(starts, ends, point.ut))
                     continue;
 
                 if (points.Count > 0)
@@ -992,14 +993,18 @@ namespace Parsek
             return TrajectoryPointListIsMonotonicNonDecreasing(points);
         }
 
-        private static bool FrameTrackSectionCoversUT(List<TrackSection> tracks, double ut)
+        // The spans of the frame sections, in order of time and joined where they share a time, so a
+        // point is held against them with one binary search instead of a walk over every section.
+        private static void FrameTrackSectionCoverage(
+            List<TrackSection> tracks, out List<double> starts, out List<double> ends)
         {
+            starts = new List<double>();
+            ends = new List<double>();
             if (tracks == null)
-                return false;
-            if (double.IsNaN(ut) || double.IsInfinity(ut))
-                return false;
+                return;
 
             const double epsilon = 1e-6;
+            var spans = new List<KeyValuePair<double, double>>();
             for (int i = 0; i < tracks.Count; i++)
             {
                 TrackSection section = tracks[i];
@@ -1015,11 +1020,36 @@ namespace Parsek
                 if (IsPayloadFreeTrackSection(section))
                     continue;
 
-                if (ut >= section.startUT - epsilon && ut <= section.endUT + epsilon)
-                    return true;
+                double start = section.startUT - epsilon;
+                double end = section.endUT + epsilon;
+                // False for a span that ends before it starts and for a time that is not a number.
+                if (end >= start)
+                    spans.Add(new KeyValuePair<double, double>(start, end));
             }
 
-            return false;
+            spans.Sort((a, b) => a.Key.CompareTo(b.Key));
+            for (int i = 0; i < spans.Count; i++)
+            {
+                int last = ends.Count - 1;
+                if (last >= 0 && spans[i].Key <= ends[last])
+                {
+                    ends[last] = Math.Max(ends[last], spans[i].Value);
+                    continue;
+                }
+                starts.Add(spans[i].Key);
+                ends.Add(spans[i].Value);
+            }
+        }
+
+        private static bool CoversUT(List<double> starts, List<double> ends, double ut)
+        {
+            if (double.IsNaN(ut) || double.IsInfinity(ut))
+                return false;
+
+            int at = starts.BinarySearch(ut);
+            if (at < 0)
+                at = ~at - 1;
+            return at >= 0 && ut <= ends[at];
         }
 
         // #378: warn-threshold for the exact-match rebuild-and-compare check.
@@ -1341,7 +1371,11 @@ namespace Parsek
             }
 
             double minUt = rebuiltPoints[rebuiltPoints.Count - 1].ut;
-            for (int start = rebuiltPoints.Count; start < flatPoints.Count; start++)
+            // The points from here on never step back in time, those from any earlier one do.
+            int ordered = flatPoints.Count - 1;
+            while (ordered > rebuiltPoints.Count && !(flatPoints[ordered].ut < flatPoints[ordered - 1].ut))
+                ordered--;
+            for (int start = Math.Max(ordered, rebuiltPoints.Count); start < flatPoints.Count; start++)
             {
                 if (flatPoints[start].ut < minUt)
                     continue;
@@ -1351,9 +1385,6 @@ namespace Parsek
                 {
                     continue;
                 }
-
-                if (!TrajectoryPointSuffixIsMonotonicNonDecreasing(flatPoints, start))
-                    continue;
 
                 return start;
             }
@@ -1431,24 +1462,6 @@ namespace Parsek
             }
 
             return -1;
-        }
-
-        private static bool TrajectoryPointSuffixIsMonotonicNonDecreasing(
-            List<TrajectoryPoint> points,
-            int startIndex)
-        {
-            if (points == null || startIndex >= points.Count)
-                return true;
-
-            double previousUt = points[startIndex].ut;
-            for (int i = startIndex + 1; i < points.Count; i++)
-            {
-                if (points[i].ut < previousUt)
-                    return false;
-                previousUt = points[i].ut;
-            }
-
-            return true;
         }
 
         private static bool OrbitSegmentSuffixIsMonotonicNonDecreasing(

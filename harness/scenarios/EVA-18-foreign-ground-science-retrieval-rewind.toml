@@ -55,7 +55,7 @@ id = "EVA-18-foreign-ground-science-retrieval-rewind"
 #     Bob and the part's spot), commit in flight. B's commit links A's adopted terminal spawn
 #     to the retrieval member (`reason=spawned-pid-match`).
 #   ACT C: Rewind-to-Launch of tree B (`tree=latest`), EVA-13's Space Center SaveGame +
-#     LoadGame into FLIGHT on the pad Kerbal X, and 1x flight time to UT 165, past Bill's
+#     LoadGame into FLIGHT on the pad Kerbal X, and 1x flight time to UT 147, past Bill's
 #     end. The rewind's strip scope keeps P as A's committed history (its superseding
 #     continuation flies a transfer-adopted vessel, so it does not re-produce it), the hold
 #     takes P out of the rewound world (`held=1`, `evidence=flies`, the retrieval member as
@@ -76,7 +76,7 @@ id = "EVA-18-foreign-ground-science-retrieval-rewind"
 # one adoption member; the switch click's armed trees and the commits' re-taken copies are
 # discarded before anything records), never measured.
 #
-# GUESSES the first flight confirms (read these first): every absolute UT (100 / 130 / 165);
+# GUESSES the first flight confirms (read these first): every absolute UT (100 / 130 / 147);
 # the in-flight commit's leaf adoption of the placed part (if that line is missing, P has no
 # A-side spawn stamp, the supersede and strip-scope pins cannot print, and the hold must
 # still read `held=1 ... evidence=flies` on the member alone; re-cut the shape pins, not the
@@ -88,7 +88,7 @@ id = "EVA-18-foreign-ground-science-retrieval-rewind"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): (1) no host flight is a
 # prefix: EVA-12 / EVA-13 / EVA-16 share the fixture but none places a ground part, and EVA-10
 # picks up its OWN tree's member (the in-tree path this lane forbids); (2) every wait is an
-# explicit-UT WarpToUT; (3) the UT 130 1x wait is the hold window the reload needs, the UT 165
+# explicit-UT WarpToUT; (3) the UT 130 1x wait is the hold window the reload needs, the UT 147
 # wait is Bill's end plus margin, the UT 100 warp is the history gap at 10x; (4) / (5) no
 # burns, no coast; (6) every verb fails fast on its own refusal, retry once; (7) recordings
 # pinned 4..4, parts exact; (8) nightly until measured; (9) flight_efficiency.py after the
@@ -173,7 +173,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   # 1x past Bill's end (the pick-up at ~UT 130, his commit a few seconds later).
-  { cmd = "WarpToUT",   args = { ut = "165", maxRate = "1" },                expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",   args = { ut = "147", maxRate = "1" },                expect = "OK", budget = 240 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva18-spawned-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-c-${c2.rec2}-${c2.rec2spawned}-${c2.rec2spawnedPid}-d-${c2.rec3}-${c2.rec3spawned}-${c2.rec3spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
@@ -279,7 +279,7 @@ forbidden = [
 [runtime]
 # EVA-13's measured-safe 2100 for the same two-tree shape (a commit, a switch click, a 10x
 # history gap, a second EVA flight, a rewind and a flight reload), less its 1x act A wait,
-# plus this lane's ~25 s hold-window wait and the ~25 s longer tail to UT 165.
+# plus this lane's ~25 s hold-window wait and the ~25 s longer tail to UT 147.
 budgetSeconds = 2100
 
 [retry]

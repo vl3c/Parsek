@@ -178,7 +178,7 @@ namespace Parsek
                     create.TakeFromPanel(chosen.Difficulty.AllowOtherLaunchSites);
                     ParsekLog.Info(Tag, "Difficulty panel closed: accepted=" + accepted + " preset=" + chosen.preset);
                     if (Page == RaceSetupPage.CreateGame)
-                        ShowOrStock();
+                        ShowOrStock(null);
                 });
             }
             catch (Exception ex)
@@ -187,7 +187,7 @@ namespace Parsek
                 foreach (DifficultyOptionsMenu half in UnityEngine.Object.FindObjectsOfType<DifficultyOptionsMenu>())
                     UnityEngine.Object.Destroy(half.gameObject);
                 presetsOnly = true;
-                ShowOrStock();
+                ShowOrStock(page);
             }
             Dismiss(page);
         }
@@ -211,19 +211,6 @@ namespace Parsek
 
         // ---- the parts both have ----
 
-        /// <summary>Shows the current page again; stock's window when that fails.</summary>
-        private void ShowOrStock()
-        {
-            try
-            {
-                Show();
-            }
-            catch (Exception ex)
-            {
-                OpenStockInstead(ex);
-            }
-        }
-
         /// <summary>
         /// The four looks as pictures, each over its color and with its name; the player clicks one. A
         /// taken one is greyed and says who has it. Where this install has no picture of a suit, the
@@ -232,12 +219,10 @@ namespace Parsek
         private DialogGUIBase SuitRow(int picked, Action<int> pick, Func<int, string> whoHas)
         {
             var suits = new DialogGUIToggle[RaceLookTable.LookCount];
-            bool anyFree = false;
             for (int i = 0; i < suits.Length; i++)
             {
                 int look = i;
                 string owner = whoHas(look);
-                anyFree |= owner == null;
                 RaceLook row = RaceLookTable.LookAt(look);
                 var color = new Color32((byte)(row.UiRgb >> 16), (byte)(row.UiRgb >> 8), (byte)row.UiRgb, 255);
                 var size = new Vector2(64f, 64f);
@@ -258,9 +243,7 @@ namespace Parsek
                     new DialogGUIImage(new Vector2(88f, 10f), Vector2.zero, color, Texture2D.whiteTexture),
                     SuitLine(SuitName(row.Suit), RowTitle), SuitLine(owner == null ? "" : owner + " has it", RowDetail)));
             }
-            // A group with nothing picked picks its first by itself, taken or not.
-            return new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.UpperLeft,
-                anyFree ? new DialogGUIBase[] { new DialogGUIToggleGroup(suits) } : suits);
+            return new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.UpperLeft, new DialogGUIToggleGroup(suits));
         }
 
         private DialogGUILabel SuitLine(string text, int style)

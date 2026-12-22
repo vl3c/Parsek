@@ -165,7 +165,9 @@ allowedAnomalies = []
 # re-fly that lost the committed corpus would sink below 1 and red. (No ceiling:
 # the merge adds the re-fly fork's recording(s), a count the headless path does not
 # pin.)
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-12-13_0049` read 4; this window holds on its last 6 PASS runs.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 # The two grep-stable re-fly milestones (RewindInvoker.cs:536 / :963): StartInvoke

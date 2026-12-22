@@ -313,7 +313,8 @@ namespace Parsek
             endReason = FarWatchEndReason.WatchExit;
             shipLoadedFrames = 0;
             framesInState = 0;
-            PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
+            if (!BeginShipUnloadFirst())
+                PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
         /// <summary>

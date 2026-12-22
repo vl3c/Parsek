@@ -99,7 +99,7 @@ id = "QL-4b-quickload-from-space-center"
 #   UT 150  WarpToUT: about 30 s of abandoned future, the booster still airborne.
 #   ~UT 150 ExitToSpaceCenter: the exit save advances the epochs; auto-merge at the KSC.
 #   F9      LoadGame quicksave at the KSC -> FLIGHT at ~UT 120: salvage, detach, resume, trim.
-#   UT 400  WarpToUT: the booster lands in the replay.
+#   UT 255  WarpToUT: the booster lands in the replay.
 #   exit    ExitToSpaceCenter: the scene-exit auto-merge commits the resumed tree.
 #
 # BEFORE-FIX CONVENTION: PLAIN. This lane lands in the same PR as the fix, so it carries no
@@ -212,8 +212,10 @@ steps = [
   # sent 0.2 s after OnFlightReady it read `warp-locked holders=physicsHold`; the unpack
   # lands 1.0-1.2 s after it) is WarpToUT's own bounded defer since TC-1
   # (`warp-physics-hold`), which replaced the 150-step pad here.
-  # The replay: the booster lands (CA-1's verb, target and cap).
-  { cmd = "WarpToUT",       args = { ut = "400", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
+  # The replay: the booster lands (CA-1's verb and cap). It touched down at UT 230.6 on
+  # `2026-12-13_0620` and nothing read below happens later, so the wait ends at 255 (was 400).
+  # 255 also clears the latest touchdown ever read on this profile (QL-4, about UT 247).
+  { cmd = "WarpToUT",       args = { ut = "255", maxRate = "2", ladder = "phys" },     expect = "OK", budget = 540 },
   # THE COMMIT: the scene-exit auto-merge of the resumed tree.
   { cmd = "ExitToSpaceCenter",                                                         expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                              expect = "OK" },
@@ -248,14 +250,17 @@ allowedAnomalies = []
 [expectations.recordings]
 # The pod and the booster; the ceiling absorbs touchdown debris (GS-1's reason) and the
 # optimizer's surface splits at the final scene-exit commit.
-count = { min = 2, max = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 8}: the last archived PASS
+# `2026-12-13_0620` read 3; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 4 }
 
-# REPORT-ONLY until a reading run. Predicted on the FIXED build: one tree, committed once
+# Report-only until 2026-12-22. Predicted on the FIXED build: one tree, committed once
 # (the F9 detached the first commit and the second exit re-committed it), both stages
 # Landed, nothing SubOrbital, and the rewind point reaped with both slots closed. A pre-fix
 # build keeps the first commit's tree and leaves the resumed flight unrecorded.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0620`; every bound inverted reds.
+gating         = true
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 2, max = 8 }
@@ -263,7 +268,8 @@ terminalStates = { Landed = { min = 2 }, SubOrbital = { max = 0 } }
 branchPoints   = { JointBreak = { min = 1 } }
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0620`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

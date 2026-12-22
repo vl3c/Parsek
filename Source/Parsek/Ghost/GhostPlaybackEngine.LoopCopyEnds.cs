@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -16,6 +17,46 @@ namespace Parsek
         // A copy found this far past its end (game seconds) did not reach it on a drawn frame: a warp or
         // a time jump skipped it, so its last part events replay with no puffs or sounds.
         internal const double EndEventEffectsMaxOvershootSeconds = 2.0;
+
+        /// <summary>
+        /// Whether a loop cycle's end is too long past for its explosion and splash: warp hid the ghost
+        /// at the end, and it is drawn again only now. The limit is
+        /// <see cref="EndEventEffectsMaxOvershootSeconds"/> real seconds, because above 1x one drawn
+        /// frame steps many game seconds and a crash in view at warp still explodes (ruling L2). Pure.
+        /// </summary>
+        internal static bool IsCycleEndTooOldForEffects(double endAgeSeconds, float warpRate)
+            => endAgeSeconds > EndEventEffectsMaxOvershootSeconds * Math.Max(1f, warpRate);
+
+        /// <summary>
+        /// Game seconds since launch <paramref name="cycle"/> of a loop reached its recorded end
+        /// (negative while it has not). Pure.
+        /// </summary>
+        internal static double CycleEndAgeSeconds(
+            double currentUT, double scheduleStartUT, double duration, double intervalSeconds, long cycle)
+            => currentUT - (scheduleStartUT
+                + cycle * Math.Max(intervalSeconds, LoopTiming.MinCycleDuration) + duration);
+
+        // The same for this frame's single-copy loop, on the clock TryComputeLoopPlaybackUT reads.
+        // NaN (never too old) when the loop has no schedule.
+        private double ResolveCycleEndAgeSeconds(
+            int index, IPlaybackTrajectory traj, FrameContext ctx, long cycle)
+        {
+            if (!TryResolveLoopSchedule(traj, ctx.autoLoopIntervalSeconds, index,
+                    out _, out double scheduleStartUT, out double duration, out double intervalSeconds))
+                return double.NaN;
+            if (loopPhaseOffsets.TryGetValue(index, out double phaseOffset))
+                scheduleStartUT -= phaseOffset;
+            return CycleEndAgeSeconds(ctx.currentUT, scheduleStartUT, duration, intervalSeconds, cycle);
+        }
+
+        private static void LogOldCycleEnd(int index, IPlaybackTrajectory traj, double endAgeSeconds, string where)
+        {
+            ParsekLog.VerboseRateLimited("Engine",
+                "loop-end-too-old-" + index.ToString(CultureInfo.InvariantCulture),
+                "Loop end effects skipped for ghost #" + index.ToString(CultureInfo.InvariantCulture)
+                    + " \"" + (traj?.VesselName ?? "?") + "\" at " + where + ": the end is "
+                    + endAgeSeconds.ToString("F1", CultureInfo.InvariantCulture) + "s past, warp hid it");
+        }
 
         // How many frames an ended watched copy waits for a next row that has already started: its copy
         // is built for the handoff, so one frame is normal and a copy not ready after these never is.

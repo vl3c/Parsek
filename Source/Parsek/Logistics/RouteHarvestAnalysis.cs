@@ -192,8 +192,8 @@ namespace Parsek.Logistics
         /// (legacy single-recording analysis) - the lineage is then the source
         /// recording alone, and any parent link forces the legacy fallback.
         ///
-        /// <para>M3 composition (plan D3 / item 7): <paramref name="loadedManifest"/>
-        /// is the window's pickup LOAD manifest
+        /// <para>M3 composition (plan D3 / item 7): the loaded amounts are the pickup
+        /// LOAD manifests
         /// (<see cref="RouteAnalysisEngine.BuildResourceLoadManifest"/>). A pickup
         /// window LEGITIMATELY raises the dock transport above the anchor start, so
         /// without this term the gain check would false-reject a pickup window as
@@ -203,7 +203,7 @@ namespace Parsek.Logistics
         /// bridges); it does NOT inflate the harvested-only manifest the D8 debit
         /// reduction / refined undocked-start gate read
         /// (<see cref="HarvestGainCheckResult.HarvestedManifest"/> stays
-        /// harvest-only). Pass null (or the legacy two-arg overload) for a
+        /// harvest-only). The four-arg overload covers nothing: a
         /// delivery-only window.</para>
         /// </summary>
         internal static HarvestGainCheckResult CheckTransportGains(
@@ -212,21 +212,21 @@ namespace Parsek.Logistics
             RouteConnectionWindow window,
             RouteAnalysisLogMode logMode)
         {
-            return CheckTransportGains(tree, source, window, logMode, null);
+            return CheckTransportGains(tree, source, window, logMode, _ => null);
         }
 
         /// <summary>
-        /// M3 overload: <paramref name="loadedManifest"/> is the window's pickup
-        /// LOAD manifest, folded into the COVERED totals by the verdict phase so a
-        /// pickup window is not false-rejected as an untracked gain. Pass null for
-        /// a delivery-only window (the four-arg overload does this).
+        /// The gain is measured from the anchor leg's start, so only
+        /// cargo loaded at or after that leg can explain it, and which leg that is comes out
+        /// of the lineage walk here. <paramref name="loadedFromAnchor"/> is asked for the
+        /// load to cover once the anchor leg is known (null answer: nothing loaded).
         /// </summary>
         internal static HarvestGainCheckResult CheckTransportGains(
             RecordingTree tree,
             Recording source,
             RouteConnectionWindow window,
             RouteAnalysisLogMode logMode,
-            Dictionary<string, double> loadedManifest)
+            Func<Recording, Dictionary<string, double>> loadedFromAnchor)
         {
             if (!TryResolveHarvestLineage(tree, source, window, logMode,
                     out HarvestLineageResolution resolution, out HarvestGainCheckResult fallback))
@@ -258,7 +258,7 @@ namespace Parsek.Logistics
 
             HarvestGainCheckResult result = EvaluateGainVerdict(
                 source, logMode, lineage, anchorLeg, harvested, gains, firstWindow,
-                loadedManifest, edgeSlack, freeInputsCheatSkipped);
+                loadedFromAnchor?.Invoke(anchorLeg), edgeSlack, freeInputsCheatSkipped);
             result.FreeInputsCheatSkipped = freeInputsCheatSkipped;
             result.PlausibleHarvestedManifest = plausible;
             result.ConvertedInputManifest = converted;
@@ -916,7 +916,7 @@ namespace Parsek.Logistics
 
         // The single recording in the tree that precedes this one in its split chain
         // (same ChainId and ChainBranch, the previous chain index); null when none or ambiguous.
-        private static Recording FindChainPredecessor(RecordingTree tree, Recording rec)
+        internal static Recording FindChainPredecessor(RecordingTree tree, Recording rec)
         {
             if (tree?.Recordings == null || rec == null
                 || string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex <= 0)
@@ -1137,7 +1137,7 @@ namespace Parsek.Logistics
             return false;
         }
 
-        private static bool HasResourceStorage(Dictionary<string, ResourceAmount> resources)
+        internal static bool HasResourceStorage(Dictionary<string, ResourceAmount> resources)
         {
             if (resources == null)
                 return false;

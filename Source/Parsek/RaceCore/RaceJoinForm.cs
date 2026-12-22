@@ -17,7 +17,7 @@ namespace Parsek
 
         internal string SharedFolder = "";
         internal string DisplayName = "";
-        internal int Look;
+        internal int Look { get; private set; }
         internal bool JoinAnyway;
 
         /// <summary>The players who can be started over as, in the order they joined.</summary>
@@ -49,6 +49,13 @@ namespace Parsek
         internal bool CanJoin => !IsFull && (!StillArriving || JoinAnyway);
 
         internal int PlayersFound => view.Folders.Players.Count;
+
+        /// <summary>A look somebody has is never picked, whatever the page's tiles say.</summary>
+        internal void Pick(int look)
+        {
+            if (WhoHasLook(look) == null)
+                Look = look;
+        }
 
         /// <summary>The name of the player with this look; null when it is free.</summary>
         internal string WhoHasLook(int look)

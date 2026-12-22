@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Text;
 using Xunit;
 
@@ -75,10 +76,12 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class RaceSetupDialogTests : IDisposable
     {
+        private readonly string saves = Path.Combine(Path.GetTempPath(), "parsek-race-setup-" + Guid.NewGuid().ToString("N"));
         private readonly List<string> log = new List<string>();
 
         public RaceSetupDialogTests()
         {
+            Directory.CreateDirectory(saves);
             ParsekLog.TestSinkForTesting = log.Add;
         }
 
@@ -86,6 +89,7 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             InputLockManager.RemoveControlLock(RaceSetupDialog.LockId);
+            Directory.Delete(saves, true);
         }
 
         private sealed class Host : IRaceSetupHost
@@ -93,10 +97,20 @@ namespace Parsek.Tests
             internal int StockOpened;
             internal bool StockThrows;
             internal ulong LockWhenStockOpened;
+            internal bool HasArt;
+            internal string Saves;
+            internal readonly List<string> Continued = new List<string>();
 
             public RaceSetupArt ReadArt()
             {
-                throw new InvalidOperationException("no skin");
+                if (!HasArt)
+                    throw new InvalidOperationException("no skin");
+                return new RaceSetupArt();
+            }
+
+            public RaceSaveScan FindSaves()
+            {
+                return new RaceSaveScan(Saves);
             }
 
             public void OpenStockNewGame()
@@ -111,6 +125,7 @@ namespace Parsek.Tests
 
             public void Continue(RaceSaveRow save)
             {
+                Continued.Add(save.Save);
             }
 
             public RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
@@ -137,6 +152,152 @@ namespace Parsek.Tests
             {
                 throw new NotSupportedException();
             }
+        }
+
+        /// <summary>The dialog over windows that only stand and fall, opened as stock's <c>SpawnPopupDialog</c> does.</summary>
+        private sealed class Shown : RaceSetupDialog
+        {
+            private RaceSetupPage standingPage;
+
+            internal readonly List<PopupDialog> Standing = new List<PopupDialog>();
+            internal int Opened;
+            internal bool FailsToOpen;
+
+            internal Shown(IRaceSetupHost host) : base(host)
+            {
+            }
+
+            protected override PopupDialog OpenWindow()
+            {
+                if (FailsToOpen)
+                    throw new InvalidOperationException("no window");
+                bool searches = Busy;
+                // A window of the same name goes first, and the new one is updated once before it is handed over.
+                if (standingPage == Page)
+                    Standing.Clear();
+                standingPage = Page;
+                var window = (PopupDialog)FormatterServices.GetUninitializedObject(typeof(PopupDialog));
+                Standing.Add(window);
+                Opened++;
+                if (searches)
+                    Search();
+                return window;
+            }
+
+            protected override void Dismiss(PopupDialog window)
+            {
+                Standing.RemoveAll(w => ReferenceEquals(w, window));
+            }
+        }
+
+        private Shown OnContinue(Host host, params string[] folders)
+        {
+            host.HasArt = true;
+            host.Saves = Path.Combine(saves, "saves");
+            Directory.CreateDirectory(host.Saves);
+            foreach (string folder in folders)
+                Directory.CreateDirectory(Path.Combine(host.Saves, folder));
+            var dialog = new Shown(host);
+            foreach (RaceSetupAct act in new[] { RaceSetupAct.Open, RaceSetupAct.Multiplayer, RaceSetupAct.Continue })
+                dialog.Press(act);
+            Assert.Equal(RaceSetupPage.Continue, dialog.Page);
+            return dialog;
+        }
+
+        private void WriteSave(string name, string linkFormat)
+        {
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            var mark = new ConfigNode("SCENARIO");
+            mark.AddValue("name", RaceFormat.ScenarioModuleName);
+            RaceLinkCodec.Write(mark, plan.Link);
+            if (linkFormat != null)
+                mark.SetValue(RaceLinkCodec.KeyRaceLinkFormat, linkFormat);
+            var root = new ConfigNode();
+            root.AddNode("GAME").AddNode(mark);
+            string folder = Path.Combine(Path.Combine(saves, "saves"), name);
+            Directory.CreateDirectory(folder);
+            root.Save(Path.Combine(folder, "persistent.sfs"));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void TheSearchNeverReplacesAWindowThatIsStillOpening(int folders)
+        {
+            var host = new Host();
+            Shown dialog = OnContinue(host, Enumerable.Range(0, folders).Select(i => "save" + i).ToArray());
+            // Even a search with nothing to read is shown first and ends in the window's next update.
+            Assert.True(dialog.Busy);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            for (int i = 0; dialog.Busy; i++)
+            {
+                Assert.True(i < 10);
+                dialog.Search();
+            }
+            Assert.Equal(4, dialog.Opened);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+
+            dialog.Press(RaceSetupAct.Back);
+            Assert.Equal(RaceSetupPage.Multiplayer, dialog.Page);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Empty(dialog.Standing);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Assert.Equal(0, host.StockOpened);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheSearchWindowGoesWhenTheListCannotBeShown(bool stockThrows)
+        {
+            var host = new Host { StockThrows = stockThrows };
+            Shown dialog = OnContinue(host);
+            dialog.FailsToOpen = true;
+            Exception thrown = Record.Exception(() => dialog.Search());
+            Assert.Equal(stockThrows, thrown != null);
+            Assert.Empty(dialog.Standing);
+            Assert.Null(dialog.Popup);
+            Assert.Equal(1, host.StockOpened);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        [Fact]
+        public void AGreyedSaveNeverLoads()
+        {
+            WriteSave("newer", "99");
+            var host = new Host();
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            RaceSaveScan scan = host.FindSaves();
+            scan.ReadNext();
+            RaceSaveRow newer = Assert.Single(scan.Rows);
+            Assert.False(newer.Loads);
+            // Unity's toggle group turns its first row on, greyed or not.
+            dialog.OnRow(newer, true);
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Empty(host.Continued);
+            Assert.Equal(RaceSetupPage.Continue, dialog.Page);
+            Assert.Single(dialog.Standing);
+        }
+
+        [Fact]
+        public void TheFirstSaveThatLoadsIsPicked_AndAGreyedRowDoesNotTakeItsPlace()
+        {
+            WriteSave("newer", "99");
+            WriteSave("mine", null);
+            var host = new Host();
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            dialog.OnRow(new RaceSaveRow { Save = "newer" }, true);
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Equal("mine", Assert.Single(host.Continued));
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
         }
 
         [Fact]

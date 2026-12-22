@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 
 namespace Parsek
@@ -7,6 +8,25 @@ namespace Parsek
     internal static class SidecarFileCommitBatch
     {
         internal static Action<string> DeleteTransientArtifactOverrideForTesting;
+
+        /// <summary>The three renames a batch makes.</summary>
+        internal enum FileOperation
+        {
+            /// <summary><c>File.Replace(staged, head, backup)</c>: a write over an existing head.</summary>
+            ReplaceHead,
+            /// <summary><c>File.Move(staged, head)</c>: a write where no head exists.</summary>
+            MoveStagedToHead,
+            /// <summary><c>File.Move(head, backup)</c>: a delete.</summary>
+            MoveHeadAside,
+        }
+
+        /// <summary>
+        /// TEST SEAM ONLY - null in the game. Called with (operation, source, destination,
+        /// backup) just before each rename; an exception it throws is that rename's failure (a
+        /// hook may also move files first, to leave the state a partial failure leaves). Lets
+        /// the tests make a rename fail the way a locked file fails on Windows, also under mono.
+        /// </summary>
+        internal static Action<FileOperation, string, string, string> BeforeFileOperationForTesting;
 
         internal sealed class StagedChange
         {
@@ -129,6 +149,8 @@ namespace Parsek
                 return;
 
             var committed = new List<CommittedChange>(changes.Count);
+            // Outside a save or load scope this batch has a lock-wait budget of its own.
+            int lockWaitedMs = 0;
             try
             {
                 for (int i = 0; i < changes.Count; i++)
@@ -150,25 +172,31 @@ namespace Parsek
                         change.StagedHash = SidecarContentHash.ComputeFile(change.StagedPath);
                     }
 
+                    // Listed before its rename: a replace that fails after moving the head to
+                    // the backup name marks the state committed, and the rollback below then
+                    // puts the head back. A state still uncommitted is skipped by the rollback.
+                    committed.Add(state);
+
                     if (change.DeleteExisting)
                     {
                         if (state.HadOriginalFile)
                         {
-                            File.Move(change.FinalPath, state.BackupPath);
+                            RunWithLockRetry(FileOperation.MoveHeadAside,
+                                change.FinalPath, state.BackupPath, null, state, ref lockWaitedMs, suppressLogging);
                             state.Committed = true;
                         }
                     }
                     else if (!string.IsNullOrEmpty(change.StagedPath))
                     {
                         if (state.HadOriginalFile)
-                            File.Replace(change.StagedPath, change.FinalPath, state.BackupPath, true);
+                            RunWithLockRetry(FileOperation.ReplaceHead,
+                                change.StagedPath, change.FinalPath, state.BackupPath, state, ref lockWaitedMs, suppressLogging);
                         else
-                            File.Move(change.StagedPath, change.FinalPath);
+                            RunWithLockRetry(FileOperation.MoveStagedToHead,
+                                change.StagedPath, change.FinalPath, null, state, ref lockWaitedMs, suppressLogging);
 
                         state.Committed = true;
                     }
-
-                    committed.Add(state);
                 }
             }
             catch
@@ -204,6 +232,106 @@ namespace Parsek
             }
 
             CleanupCommittedBackups(committed, suppressLogging);
+        }
+
+        /// <summary>
+        /// Runs one rename, waiting through a hold by another program within the save's or the
+        /// load's shared budget (<see cref="SidecarLockRetry"/>). Retried only when the failure
+        /// is a sharing or lock violation (or, for a replace, ReplaceFile's 1175 / 1176, after
+        /// which Microsoft's documentation says both files keep their names) AND every file still
+        /// has the name it had before the attempt. A replace that failed after the head was
+        /// moved to the backup name (ReplaceFile's 1177, or any failure that leaves that state)
+        /// marks <paramref name="state"/> committed, so the batch's rollback moves the head back.
+        /// Every other failure is thrown at once.
+        /// </summary>
+        private static void RunWithLockRetry(
+            FileOperation op, string source, string destination, string backup,
+            CommittedChange state, ref int lockWaitedMs, Func<bool> suppressLogging)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    BeforeFileOperationForTesting?.Invoke(op, source, destination, backup);
+                    switch (op)
+                    {
+                        case FileOperation.ReplaceHead:
+                            File.Replace(source, destination, backup, true);
+                            break;
+                        default:
+                            File.Move(source, destination);
+                            break;
+                    }
+                    if (attempt > 1 && (suppressLogging == null || !suppressLogging()))
+                    {
+                        ParsekLog.Info(Tag,
+                            $"Sidecar file was held by another program; {op} succeeded on attempt " +
+                            $"{attempt.ToString(CultureInfo.InvariantCulture)}: path='{destination}'");
+                    }
+                    return;
+                }
+                catch (IOException ex) when (IsRetryableHold(ex, op) && NamesIntact(op, source, destination, backup))
+                {
+                    if (!SidecarLockRetry.TryWait(ref lockWaitedMs))
+                    {
+                        if (suppressLogging == null || !suppressLogging())
+                        {
+                            ParsekLog.Warn(Tag,
+                                $"Sidecar file still held by another program at the wait cap: op={op} " +
+                                $"path='{destination}' code={(ex.HResult & 0xFFFF).ToString(CultureInfo.InvariantCulture)} " +
+                                $"attempts={attempt.ToString(CultureInfo.InvariantCulture)} " +
+                                $"capMs={SidecarLockRetry.BudgetMs.ToString(CultureInfo.InvariantCulture)} - the write fails");
+                        }
+                        throw;
+                    }
+                }
+                catch (IOException ex) when (op == FileOperation.ReplaceHead
+                    && IsReplacedHeadUnderBackupName(destination, backup))
+                {
+                    state.Committed = true;
+                    if (suppressLogging == null || !suppressLogging())
+                    {
+                        ParsekLog.Warn(Tag,
+                            $"Sidecar replace failed after the head moved to its backup name: path='{destination}' " +
+                            $"backup='{backup}' code={(ex.HResult & 0xFFFF).ToString(CultureInfo.InvariantCulture)} " +
+                            "- the rollback moves it back");
+                    }
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>
+        /// A failure a wait may cure: a sharing or lock violation (32 / 33), or for a replace
+        /// ReplaceFile's ERROR_UNABLE_TO_REMOVE_REPLACED (1175) and ERROR_UNABLE_TO_MOVE_REPLACEMENT
+        /// (1176). Never 1177 (ERROR_UNABLE_TO_MOVE_REPLACEMENT_2), which leaves the head under the
+        /// backup name.
+        /// </summary>
+        internal static bool IsRetryableHold(IOException ex, FileOperation op)
+        {
+            if (ex == null)
+                return false;
+            if (FileIOUtils.IsSharingViolation(ex))
+                return true;
+            int code = ex.HResult & 0xFFFF;
+            return op == FileOperation.ReplaceHead && (code == 1175 || code == 1176);
+        }
+
+        /// <summary>True when every file of the rename still has its name from before the attempt.</summary>
+        internal static bool NamesIntact(FileOperation op, string source, string destination, string backup)
+        {
+            if (string.IsNullOrEmpty(source) || string.IsNullOrEmpty(destination) || !File.Exists(source))
+                return false;
+            if (op == FileOperation.ReplaceHead)
+                return File.Exists(destination) && (string.IsNullOrEmpty(backup) || !File.Exists(backup));
+            return !File.Exists(destination);
+        }
+
+        /// <summary>A failed replace whose head is gone from its name and sits under the backup name.</summary>
+        internal static bool IsReplacedHeadUnderBackupName(string destination, string backup)
+        {
+            return !string.IsNullOrEmpty(destination) && !string.IsNullOrEmpty(backup)
+                && !File.Exists(destination) && File.Exists(backup);
         }
 
         internal static void CleanupStagedArtifacts(List<StagedChange> changes, Func<bool> suppressLogging)

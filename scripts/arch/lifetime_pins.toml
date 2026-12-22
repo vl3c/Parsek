@@ -13,7 +13,6 @@
 keys = [
     "Parsek.CaptureSequence::highWater",
     "Parsek.CareerSettingsLock::allowNegative",
-    "Parsek.ClaimedVesselHoldGhost::rewindSaveVessels",
     "Parsek.CommittedMilestoneReach::subjectScienceMirror",
     "Parsek.CommittedMilestoneReach::subjectScienceMirrorClock",
     "Parsek.ConversionCauseScope::stack",

@@ -1819,6 +1819,18 @@ class KrpcMissionControl(MissionControl):
                 ap.deceleration_time = (15.0, 15.0, 15.0)
             except Exception:
                 pass  # tuning is best-effort; the attitude gate is the safety
+            if action.value is not None:
+                # The slew-rate cap: kRPC's max angular velocity is the available
+                # angular acceleration times stopping_time (default 0.5 s).
+                try:
+                    ap.stopping_time = (float(action.value),) * 3
+                    _stdout_sink(mlib.format_mission_log_line(
+                        "Info", "Autopilot", "retrograde slew stopping_time=%.2f s"
+                        % float(action.value)))
+                except Exception as exc:
+                    _stdout_sink(mlib.format_mission_log_line(
+                        "Warn", "Autopilot", "stopping_time not set (%s: %s); the slew "
+                        "runs at kRPC's default" % (type(exc).__name__, exc)))
             ap.engage()
         elif kind == mlib.ACTION_AP_POINT_PROGRADE:
             # The prograde sibling of AP_POINT_RETROGRADE above (SOI-1): the same
@@ -2650,6 +2662,13 @@ class KrpcMissionControl(MissionControl):
             if action.value is not None:
                 dk.speed_limit = float(action.value)
             dk.enabled = True
+        elif kind == mlib.ACTION_MJ_SET_DOCKING_SPEED:
+            # Unguarded like the enable: a speed that did not drop would dock at the
+            # far-leg speed, so the mission must fail instead.
+            self._mechjeb.docking_autopilot.speed_limit = float(action.value)
+            _stdout_sink(mlib.format_mission_log_line(
+                "Info", "Dock", "docking speed_limit=%.2f m/s for the final approach"
+                % float(action.value)))
         elif kind == mlib.ACTION_MJ_SET_NODE_AUTOWARP:
             # The rendezvous node-wait hold (mlib RENDEZVOUS NODE WAITS): off
             # while the machine rails-warps toward the node itself, so the
@@ -6468,9 +6487,9 @@ class MissionSpec:
         inject their own control and never call this.
       - ``allow_rails_warp``: a bool, or a callable ``(state) -> bool`` evaluated per
         frame on the live machine state; whether RAILS warp is a PERMITTED warp state for this
-        mission's fly loop (design edge 7). B1 flies 1x throughout (False); B2
-        permits RAILS on its exo-atmospheric coast (True). PHYSICS warp is never
-        permitted for either. An unexpected warp state flakes the mission.
+        mission's fly loop (design edge 7). B1 never leaves the atmosphere (False); B2
+        permits RAILS on its exo-atmospheric coast (True). PHYSICS warp has its own
+        bound, ``max_physics_warp``. An unexpected warp state flakes the mission.
     """
     name: str
     build_state: Callable[[dict], object]
@@ -6478,7 +6497,8 @@ class MissionSpec:
     evaluate: Callable
     make_control: Callable[[], MissionControl]
     allow_rails_warp: Union[bool, Callable[[object], bool]] = False
-    # Highest PERMITTED physics-warp rate (0.0 = never, the B1 default). B2
+    # Highest PERMITTED physics-warp rate (0.0 = never), or a callable of the
+    # live state (the raw-kRPC hops: 2x under a settled canopy only). B2
     # sets 2.0: MechJeb's AscentAutopilot engages its own 2x physics warp
     # during ascent and KRPC.MechJeb 0.8.1 exposes no toggle for it (observed
     # live 2026-07-20). Above the bound (plus the ramp allowance) the warp

@@ -103,7 +103,7 @@ tier = "operator"
 # (`warp-locked ut=2400 holders=MissionSummaryDialog`, the in-flight Recover's summary). The
 # defect read again, measured: `Credited milestone` SurfaceEVA UT=59.9 / FlagPlant UT=61.3,
 # `Duplicate` SurfaceEVA UT=900.0 / FlagPlant UT=901.3, `leak` amount=3200 at UT 909.12, end
-# funds 507785. Re-cut: no Space Center warp; only a 1x wait to 980 after the runway launch.
+# funds 507785. Re-cut: no Space Center warp; only a 1x wait to 935 after the runway launch.
 #
 # OTHER PRE-REGISTERED READINGS (what to check first if the first flight reds):
 #   - `plantflag refused` on either flight: read the reason; a flag lock means the host's
@@ -194,7 +194,7 @@ steps = [
   # near 909 (flight 2's end).
   { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Auto-Saved Ship" },        expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",       args = { ut = "980", maxRate = "1" },                          expect = "OK", budget = 150 },
+  { cmd = "WarpToUT",       args = { ut = "935", maxRate = "1" },                          expect = "OK", budget = 150 },
   { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK" },
   { cmd = "RunTests",       args = { category = "LedgerGroundTruth" },                     expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                                  expect = "OK" },
@@ -213,7 +213,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # Two pad flag flights; the check launch is unrecorded and the rewind removes no recording.
 # EVA-1 measured 4 per flight; a window until the first flight measures 8.
-count = { min = 6, max = 10 }
+# RE-PINNED 2026-12-22 (lane review) from {6, 10}: the last archived PASS
+# `2026-12-16_2220` read 8; this window holds on its last 6 PASS runs.
+count = { min = 8, max = 8 }
 
 [expectations.logContracts]
 # The Credited line is Verbose (the verboseLogging pin above). Its UT window follows from the

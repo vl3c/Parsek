@@ -930,10 +930,14 @@ namespace Parsek.Tests
                 "AtomicMarkerWrite(rp, selected, stripResult, sessionId)",
                 "ParsekScenario.ReconcileRestoredWorldAtReFlyStart(",
                 "HoldResurrectedVesselsWithCommittedFuture(stripResult, retireCutoffUT, sessionId)",
-                "ParsekScenario.ApplyRestoredWorldStaleVessels(",
                 "BuildInvokeHoldExcludedPids(stripResult)",
+                "ParsekScenario.ApplyRestoredWorldStaleVessels(",
                 "liveWorld: true",
                 "ParsekScenario.ApplyUnrecordedWorldVessels(",
+                "RecalculateLedgerAfterInvokeLoad(retireCutoffUT)");
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Rewind", "RewindInvoker.StripActivate.cs"),
+                    "private static void RecalculateLedgerAfterInvokeLoad("),
                 "LedgerOrchestrator.RecalculateAndPatch(");
         }
 

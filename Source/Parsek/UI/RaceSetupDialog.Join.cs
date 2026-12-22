@@ -35,7 +35,7 @@ namespace Parsek
                 WhiteLabel(join.Rules(ModeText)),
                 FieldRow("Your name:", join.DisplayName, null, RaceText.MaxNameLength, text => join.DisplayName = text),
                 new DialogGUILabel("Your color and suit:", true),
-                SuitRow(join.Look, look => join.Look = look, join.WhoHasLook),
+                SuitRow(join.Look, join.Pick, join.WhoHasLook),
                 WhiteLabel(join.Site()),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check again", () => ReadRaceAgain(null)), WhiteLabel(RaceSetupText.PlayersFound(join.PlayersFound))),
@@ -86,7 +86,7 @@ namespace Parsek
             ReadRace();
             if (reason != null)
                 joinAnswer = Problem(RaceSetupText.ForReason(reason));
-            ShowOrStock();
+            ShowOrStock(Popup);
         }
 
         private void JoinNow(RaceJoinRequest request)
@@ -101,17 +101,17 @@ namespace Parsek
         /// <summary>Stock's confirmation dialog in the page's place; anything but yes comes back to the page.</summary>
         private void AskStartOver(PlayerManifest player)
         {
-            PopupDialog page = Popup, question = null;
-            Popup = null;
+            PopupDialog question = null;
             var centre = new Vector2(0.5f, 0.5f);
             question = PopupDialog.SpawnPopupDialog(centre, centre,
                 new MultiOptionDialog(NamePrefix + "StartOver", RaceJoinForm.StartOverWarning(player),
                     "Start over as " + RaceText.CleanName(player.DisplayName) + "?", null,
                     new DialogGUIButton("Start over", () => JoinNow(join.StartOverRequest(player)), true),
-                    new DialogGUIButton(CancelText, ShowOrStock, true)),
+                    new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
                 false, null);
+            PopupDialog page = Popup;
             Popup = question;
-            question.OnDismiss = ShowOrStock;
+            question.OnDismiss = () => ShowOrStock(null);
             question.onDestroy.AddListener(() => OnWindowGone(question));
             MenuNavigation.SpawnMenuNavigation(question.gameObject, Navigation.Mode.Vertical, true);
             Dismiss(page);

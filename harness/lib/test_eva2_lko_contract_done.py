@@ -102,7 +102,11 @@ class L15SpecFixtureSyncTests(unittest.TestCase):
                     for s in steps if s["cmd"] == "WarpToUT"]
         mine = warps(self.spec["driver"]["steps"])
         theirs = warps(self.fw22["driver"]["steps"])
-        self.assertEqual(theirs[:len(mine)], mine)
+        # One difference: FW-22 waits to 428 at 5x. L15 waits at 1x, because leaving a warp
+        # runs the crossing walk and the required window would start after the crew rows.
+        self.assertEqual([("428", "5") if w == ("428", "1") else w for w in mine],
+                         theirs[:len(mine)])
+        self.assertIn(("428", "1"), mine)
         self.assertEqual("1150", mine[-1][0])
 
     def test_the_deadline_is_inside_the_crossing_the_spec_requires(self):

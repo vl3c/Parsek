@@ -272,7 +272,7 @@ namespace Parsek.Tests
         [Fact]
         public void LoneStation_ClosedForm_ByteIdenticalToTheIteratedGrid_ForTheFirst8192Launches()
         {
-            const int count = MissionPeriodicity.MaxScheduleSteps;
+            const int count = 8192; // the cache's old length cap
             MissionPeriodicity.SuppressLogging = true;
             foreach (var shape in GridShapes)
             {
@@ -351,7 +351,7 @@ namespace Parsek.Tests
                     double expectLaunch = g + (k0 + expectIdx * step) * StationPeriod;
                     Assert.True(sched.TryResolveActiveLaunch(q, out double launchUT, out long idx));
                     Assert.Equal(expectIdx, idx);
-                    Assert.True(idx >= MissionPeriodicity.MaxScheduleSteps || laps < 8192 * step,
+                    Assert.True(idx >= 8192 || laps < 8192 * step,
                         "the query is past the old cache");
                     Assert.Equal(expectLaunch, launchUT, 6);
                     Assert.True(launchUT <= q && q - launchUT < step * StationPeriod);

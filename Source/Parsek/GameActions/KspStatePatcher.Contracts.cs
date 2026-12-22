@@ -366,6 +366,16 @@ namespace Parsek
                 ParsekLog.Info(Tag,
                     $"PatchContracts: contract adoption has not run yet - kept all {keptUnadopted.ToString(IC)} " +
                     "live Active contract(s) in place");
+            CommittedFutureIndex resolutionIndex = CommittedFutureIndexCache.Current;
+            List<Guid> keptForStockExpiry = AddUnchargedDeadlineKeeps(
+                activeIdSet, contracts.GetUnchargedDeadlineFails(), currentEntries,
+                (id, acceptUT) => HasCommittedContractResolution(
+                    resolutionIndex, id, acceptUT - ContractAcceptClockToleranceSeconds));
+            if (keptForStockExpiry.Count > 0)
+                ParsekLog.Info(Tag,
+                    $"PatchContracts: left {keptForStockExpiry.Count.ToString(IC)} Active contract(s) past their " +
+                    "deadline for stock to expire and charge: " +
+                    $"[{string.Join(", ", keptForStockExpiry.ConvertAll(g => g.ToString()).ToArray())}]");
             var terminalIds = contracts.GetTerminalContractIds();
             var terminalIdSet = new HashSet<Guid>();
             foreach (var idStr in terminalIds)
@@ -816,6 +826,42 @@ namespace Parsek
                 }
             }
             return keptAdopted;
+        }
+
+        /// <summary>
+        /// Pure: keeps in stock's Active list every live Active contract whose only end in the
+        /// walk is a deadline fail the pre-pass injected
+        /// (<see cref="ContractsModule.GetUnchargedDeadlineFails"/>). That row charges nothing,
+        /// so a contract taken off the list before stock's own update reaches it would lose its
+        /// penalty for good (two deadlines inside one warp tick, or a deadline in the tick that
+        /// also crosses a committed row). A contract whose accepted lifecycle has a committed
+        /// resolution (<paramref name="hasCommittedResolution"/>, given the accept UT) is not kept:
+        /// <c>ContractEarlyFailPatch</c> refuses stock's expiry of it and the committed row ends
+        /// it. Adds only to <paramref name="activeIdSet"/>, never to the restore list, so nothing
+        /// is rebuilt for it. Returns the ids it added.
+        /// </summary>
+        internal static List<Guid> AddUnchargedDeadlineKeeps(
+            HashSet<Guid> activeIdSet,
+            IReadOnlyDictionary<string, double> unchargedDeadlineFails,
+            IReadOnlyList<ContractFilterEntry> currentEntries,
+            Func<string, double, bool> hasCommittedResolution)
+        {
+            var kept = new List<Guid>();
+            if (activeIdSet == null || unchargedDeadlineFails == null || currentEntries == null)
+                return kept;
+            foreach (var fail in unchargedDeadlineFails)
+            {
+                if (!Guid.TryParse(fail.Key, out Guid g) || activeIdSet.Contains(g))
+                    continue;
+                bool liveActive = false;
+                for (int i = 0; i < currentEntries.Count && !liveActive; i++)
+                    liveActive = currentEntries[i].IsActive && currentEntries[i].Id == g;
+                if (!liveActive || (hasCommittedResolution != null && hasCommittedResolution(fail.Key, fail.Value)))
+                    continue;
+                activeIdSet.Add(g);
+                kept.Add(g);
+            }
+            return kept;
         }
 
         private static HashSet<Guid> CollectContractGuids(List<Contract> current, List<Contract> finished)

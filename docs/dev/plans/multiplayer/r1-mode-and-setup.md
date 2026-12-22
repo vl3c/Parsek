@@ -1249,14 +1249,17 @@ Singleplayer / Multiplayer before the career type selection".
     breaking-ground", "folder-missing"): plain words. A long path showed its beginning: the player must
     see the folder it ENDS in.
   - The pages fit at UI scale 1.5 and 2.
-- **Proof:** xUnit `RaceSetupDialogModelTests` (pure page state: which page follows which button, the
-  values kept over Back and over Escape, every way out releases the lock);
-  `AgentInstructionMirrorTests`; the Start New window (both choices and the way back; Singleplayer
-  reaches stock's own window) and the dialog are driven by T-43's lane
-  RACE-19 (`UiAction op=raise` / `op=state` from a MAINMENU seam step, then `op=dialog` per
-  page; 2026-11-15, replacing the manual check); the keyboard feel stays on the owner list
-  (test-and-harness section 1). Logs: `[Race] Start New window: opened`, `[Race] Start New window:
-  choice=singleplayer|multiplayer|cancel`, `[Race] Setup page: from=.. to=..`.
+- **Proof:** xUnit `RaceSetupFlowTests` (which page follows which button, every page has a way out),
+  `RaceSetupDialogTests` (a page that cannot be built opens stock's window, every way out releases the
+  lock, the search never replaces a window that is still opening, a greyed save never loads) and
+  `RaceSaveListingTests`; `AgentInstructionMirrorTests`; in the game lane RACE-21 (category
+  `RaceSetupMenu`: both choices and the way back, Singleplayer reaches stock's own window, the list
+  opens at its first row, a picture of every page), and later T-43's lane RACE-19 over the seam
+  (`UiAction op=raise` / `op=state` from a MAINMENU seam step, then `op=dialog` per page); the
+  keyboard feel stays on the owner list (test-and-harness section 1). Logs, under `StartNew` and not
+  `Race`, because every single-player session passes here: `[StartNew] Start New taken: kept=..`
+  (verbose), `[StartNew] Setup page: from=.. to=.. act=..` for opening, every choice and every way
+  out; only the Continue page logs under `[Race]`.
 - **Registers:** `CLAUDE.md` + `AGENTS.md` (and the umbrella copies by hand after merge, a
   docs change); `design-gui-inventory.md` (dialog count; R1 posts no screen message: the
   clash note is posted by R3E-18 through the sync driver);
@@ -1968,7 +1971,7 @@ Unit (xUnit, headless, `Source/Parsek.Tests/`):
 | `RaceFolderCheckTests`, `RaceCalendarTests`, `RaceInstallCheckTests` | every refusal of design 7.2; `date-unit-not-second` under R4-01's rule; the empty Kerbin slot; the 250-character budget |
 | `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceJoinPlanTests`, `RaceModDiffTests` | the files and save a create or join will write, before any I/O; the joiner's mod differences |
 | `TestCommandRaceCommandTests`, `TestCommandRaceSetupTests` | the `status`, `create` and `join` actions parse with T-11 / T-12's argument names; every refusal |
-| `RaceSaveListingTests`, `RaceSetupDialogModelTests`, `RaceSetupFormTests`, `RaceJoinFormTests`, `RacePlayerSettingsTests` | the dialog and Settings logic without drawing |
+| `RaceSaveListingTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSetupFormTests`, `RaceJoinFormTests`, `RacePlayerSettingsTests` | the dialog and Settings logic without drawing |
 | `SaveFormatTests`, `SaveFormatGoldenGateTests`, `FormatGoldenRaceTests`, `RaceFormatPinTests` (R1-12's cells) | the two rows at 1, pinned to `RaceFormat.LinkCurrent` and `RaceFormat.Current`, and the frozen race folder |
 | `GameplayFingerprintTests`, `RaceContentTableTests` | R1-19: a cosmetic key changes nothing, each listed value changes the hash, an added module is named; the generated table equals the committed dump's output byte for byte |
 | `RaceContentCheckTests` | R1-20: every difference kind; what is not a difference; Sandbox parts only; `Describe` invariant; `Decide` for the setting on and off |
