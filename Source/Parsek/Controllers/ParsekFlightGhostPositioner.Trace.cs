@@ -352,7 +352,7 @@ namespace Parsek
             // expectation decodes the same display
             // substitute (the pre-turn and the seam eases happen after the decode and stay in
             // the residual).
-            GhostAttitudeSeams seams = host.PlaybackHost.AttitudeSeams;
+            GhostAttitudeSeams seams = lane.AttitudeSeams;
             bool aligned = seams.TryGetAlignedAxes(
                 state?.ghost, out Quaternion forwardOfr, out Quaternion reversedOfr, out Vector3 noseLocal);
 

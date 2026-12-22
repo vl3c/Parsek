@@ -1473,9 +1473,9 @@ namespace Parsek
             // Flight map ghost marker menu: map closed, Escape, pause, ghost gone, outside press.
             mapMarkers?.TickGhostMarkerMenu();
 
-            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate);
+            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate, Lane, Positioner);
 
-            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
+            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate, Lane);
             Lane.ghostLateUpdateReapplyFrame = Time.frameCount;
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
@@ -1522,8 +1522,8 @@ namespace Parsek
                 return;
 
             Lane.ghostPreCullReapplyFrame = frame;
-            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
-            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
+            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull, Lane, Positioner);
+            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull, Lane);
             Lane.ghostPosEntries.Clear();
         }
 

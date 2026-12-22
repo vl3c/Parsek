@@ -101,7 +101,7 @@ members = [
 "Parsek.ParsekFlightGhostPositioner::ResolveCameraAnchorWorldPosition()" = { count = 1, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:477" }
 "Parsek.ParsekFlightGhostPositioner::ResolveImmediateLandedGhostClearanceMeters(int32,string,string,float64,float64,float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:302,323" }
 "Parsek.ParsekFlightGhostPositioner::ResolvePlaybackActiveVesselDistanceForEngine(int32,Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,float64)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightGhostPositioner.cs:488,489" }
-"Parsek.ParsekFlightPlaybackHost::ClampGhostsToTerrain(Parsek.ParsekFlight/GhostPositionReapplyPhase)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:615,616" }
+"Parsek.ParsekFlightPlaybackHost::ClampGhostsToTerrain(Parsek.ParsekFlight/GhostPositionReapplyPhase,Parsek.ParsekFlightPlaybackLane)" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:615,616" }
 "Parsek.ParsekFlightPlaybackHost::LogReFlySettleActiveVesselPoseIfArmed(string,int32)" = { count = 4, codes = ["UNREACHABLE"], audit = "A ParsekFlightPlaybackHost.cs:1504,1505,1510; kept (step 2 review): the settle log is armed only inside a Re-Fly session, and the far-watch entry refuses while one is active (refly-active)" }
 "Parsek.ParsekFlightPlaybackHost::PositionClaimedVesselHoldGhost(Parsek.ParsekFlight/ClaimedVesselHoldGhostState,float64)" = { count = 1, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:3216" }
 "Parsek.ParsekFlightPlaybackHost::UpdateTimelinePlaybackViaEngine()" = { count = 2, codes = ["CAMERA-OK"], audit = "A ParsekFlightPlaybackHost.cs:1945,1946" }

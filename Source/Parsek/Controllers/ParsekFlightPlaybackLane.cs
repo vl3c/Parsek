@@ -41,6 +41,10 @@ namespace Parsek
         // the signature-cached build behind it (builtLoopUnits).
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
+        // The attitude seam ease the final writer applies (design-ghost-attitude-seams.md). It follows
+        // the ghost this lane's watch names and caches coast plans by recording id.
+        internal readonly GhostAttitudeSeams AttitudeSeams = new GhostAttitudeSeams();
+
         // One ghost's last positioning inputs (ParsekFlight's floating-origin correction).
         internal struct GhostPosEntry
         {

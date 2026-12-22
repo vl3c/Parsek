@@ -620,6 +620,35 @@ namespace Parsek.Tests
                     "..", "..", "..", "..", "..", "Source", "Parsek")));
             Assert.Contains("lane.AddOrReplaceGhostPosEntry(", source);
             Assert.DoesNotMatch(@"\bhost\s*\??\.\s*Lane\b", source);
+            // The attitude seams are the lane's too; the playback host is the own engine's.
+            Assert.Contains("lane.AttitudeSeams", source);
+            Assert.DoesNotMatch(@"\bhost\s*\??\.\s*PlaybackHost\b", source);
+        }
+
+        // The late-update pass re-applies the entries of the lane it is handed, through the
+        // positioner built on it. A read of host.Lane or host.Positioner in it would re-apply one
+        // engine's ghosts with another engine's orbits and attitude seams.
+        [Fact]
+        public void LateUpdatePass_ReadsTheLaneAndPositionerItIsHanded_NeverTheHosts()
+        {
+            string host = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "ParsekFlightPlaybackHost.cs"));
+            foreach (string head in new[]
+                {
+                    "internal void ApplyGhostPosEntries(",
+                    "private void ReapplyPointInterpEntry(",
+                    "private void ReapplySinglePointEntry(",
+                    "private void ReapplyOrbitEntry(",
+                    "private void ReapplyCheckpointPointEntry(",
+                    "private void ReapplySurfaceEntry(",
+                    "private void ReapplyRelativeEntry(",
+                    "private void ApplyGhostReapplyTransform(",
+                    "internal void ClampGhostsToTerrain(",
+                })
+            {
+                string body = FarWatchSource.Body(host, head);
+                Assert.Matches(@"\b(lane|positioner)\b", body);
+                Assert.False(System.Text.RegularExpressions.Regex.IsMatch(body, @"\bhost\b"), head);
+            }
         }
 
         // --- relative anchor focus tree ---
