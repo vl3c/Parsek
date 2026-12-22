@@ -121,6 +121,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
+  (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
   Mission Profile and the rewatch box, not thousands of hours or days. (MISSION-CLOCK-YEARS-DAYS)
 - **Switching away from a probe of your mission no longer swaps it for a copy on another path,**
