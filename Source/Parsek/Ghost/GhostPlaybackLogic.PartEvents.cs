@@ -297,7 +297,8 @@ namespace Parsek
                         GhostPartEventSurface.Deployable,
                         evt.partPersistentId,
                         ApplyDeployableStateWithOutcome(
-                            state, evt, deployed: true, immediate: false));
+                            state, evt, deployed: true,
+                            immediate: IsDeployStartSeed(state, evt, trajectoryStartUT)));
                     RecordDeployDrivenLoop(tally, state, evt, deployed: true);
                     break;
                 case PartEventType.DeployableRetracted:

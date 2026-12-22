@@ -74,7 +74,10 @@ namespace Parsek
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
             if (info != null && row.startMarked)
+            {
                 info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
+                info.startSeedSnaps = true;
+            }
             else if (info != null)
                 StampEndMarkedDeployMotion(info, partName, persistentId, row.moduleName, 1f, 1f, 1f);
             else
