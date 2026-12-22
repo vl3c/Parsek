@@ -2166,9 +2166,11 @@ Decompiled: `FlightDriver.PostInit` waits 15 frames from its Awake, writes `pers
 
 Finding B4 of the review (a `[` / `]` step during the next-ship countdown always waits the full 3 s) was NOT reproduced: `NotePlayerMemberStep` reads the far watch's followed id, which moves only in the far watch's own follow tick (`RekeyToWatchedRecording`), after the step, so the wait ends at that tick (test `S8_PlayersStepDuringTheCount_DropsIt_TheApproachRestartsOnTheNewShip`). No change.
 
-## ~~REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START: a save file held by another program while a rewatch puts the save back leaves the restore to the next start~~ DONE 2026-12-22 (project review; rewatch, save safety; design `docs/dev/design-mission-rewatch.md` 6.2 and 6.4; xUnit `RewatchPutBackTests`; lane MRW-19 owed its first flight)
+## ~~REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START: a save file held by another program while a rewatch puts the save back leaves the restore to the next start~~ DONE 2026-12-22 (project review; rewatch, save safety; design `docs/dev/design-mission-rewatch.md` 6.2 and 6.4; xUnit `RewatchPutBackTests`; lane MRW-19 red on the old code, green on the fix)
 
 One file in use at the start stopped the put-back without a word; the save opened as the rewound world, or as the career with the visit's quicksaves and craft, and the next start put the old career over whatever was played since. Now the put-back waits up to about 2 s for held files, stages the copies and swaps `persistent.sfs` last, and a save that is not back does not open: Load at the main menu tries again and is refused with one message that names the file. The 4th try, at least a minute after the first, always lets the player in.
+
+Flown 2026-12-22. Old code (154399c47), MRW-19: `Return restore failed ... Sharing violation ... persistent.loadmeta`, and boot 2's first LoadGame opened the rewound world at UT 3.6. Fix (1130ec69b), MRW-19 green: `Load refused folder=b1-pad-craft ... file=persistent.loadmeta held=True`, then `Put-back finished ... result=PutBack refusedLoads=1`, careers equal. MRW-1, MRW-2 and MRW-4 green on the same build.
 
 What still overwrites newer play is REWATCH-PUT-BACK-KEEP-BOTH.
 
