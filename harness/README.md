@@ -1909,7 +1909,9 @@ python tools/ksp_lease.py release                               # when the threa
   --remove`) aborts `EC-10` naming the lease, the parallel runner exits 3,
   `tier_runner.py` skips. Each takes the machine lock first and checks the
   registry while holding it (`leaseio.acquire_machine`), so a lease and a
-  machine owner never both hold the PC. Three cases fail closed: an expired
+  machine owner never both hold the PC. Four cases fail closed: a lease or slot
+  lock on a profile this checkout does not know (claimed from a newer branch)
+  counts like any other, and `status` marks it; an expired
   lease still counts as live while a live process holds its copy's slot lock
   (an attempt longer than the lease, whose next boundary renews it); a
   registry file that exists but cannot be read counts as live until its mtime

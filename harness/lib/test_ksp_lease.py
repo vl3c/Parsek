@@ -253,6 +253,51 @@ class AcquireMachineTests(_Box):
         self.assertEqual(leaseio.REFUSED_SLOT_HELD, reason)
         self.assertFalse(os.path.exists(machinelock.lock_path_for(self.um)))
 
+    def _write_unknown_profile_lease(self, renewed_at, ttl=3600, slot="future-pack-2"):
+        payload = {"schema": leases.LEASE_SCHEMA, "slot": slot, "token": "t",
+                   "owner": "newer-branch", "worktree": self.worktrees["b"],
+                   "claimedAt": renewed_at, "claimedIso": "iso", "renewedAt": renewed_at,
+                   "ttlSeconds": ttl, "dllSha256": None, "dllSource": None, "pinnedIso": None}
+        path = os.path.join(self.um, "automation", ".ksp-lease-%s.json" % slot)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+
+    def test_a_lease_on_a_profile_this_checkout_does_not_know_counts(self):
+        # A sibling worktree on a newer branch leased a copy of a profile that is
+        # not in this checkout's slots.PROFILE_PORT_BASE.
+        _provision_copy(self.um, "stock-minimal")
+        self._write_unknown_profile_lease(self.clock.t)
+        path, reason, _holder = self.acquire()
+        self.assertEqual((None, leaseio.REFUSED_LEASED), (path, reason))
+        code, out = self.run_cli("a", "claim", "--owner", "x", "--cap", "1")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("cap-reached", out)
+        code, out = self.run_cli("a", "status")
+        self.assertEqual(0, code, out)
+        self.assertIn("LIVE slot=future-pack-2 owner=newer-branch", out)
+        self.assertIn("profile unknown to this checkout", out)
+        # Its worktree, switched to this older checkout, is told so and holds nothing new.
+        code, out = self.run_cli("b", "claim", "--owner", "x", "--cap", "3")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("holds-another-slot", out)
+        self.assertIn("unknown to this checkout", out)
+        # It ends with its own time to live, like every other lease.
+        self.clock.t += 3601
+        path, reason, _holder = self.acquire()
+        self.assertIsNotNone(path, reason)
+        machinelock.release(path)
+
+    def test_a_live_slot_lock_of_an_unknown_profile_keeps_its_expired_lease_and_refuses(self):
+        lock = os.path.join(self.um, "automation", ".ksp-slot-future-pack-2.lock")
+        with open(lock, "w", encoding="utf-8") as fh:
+            json.dump({"pid": 4242, "timestamp": self.clock.t, "worktree": "w",
+                       "selection": "X1", "startedIso": "iso"}, fh)
+        path, reason, _holder = self.acquire()
+        self.assertEqual((None, leaseio.REFUSED_SLOT_HELD), (path, reason))
+        self._write_unknown_profile_lease(self.clock.t - 7200)
+        path, reason, _holder = self.acquire()
+        self.assertEqual((None, leaseio.REFUSED_LEASED), (path, reason))
+
     def test_an_unreadable_lease_file_fails_closed_until_it_is_too_old(self):
         path = os.path.join(self.um, "automation", leases.lease_file_name("stock-minimal"))
         with open(path, "w") as fh:

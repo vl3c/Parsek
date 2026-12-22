@@ -93,15 +93,10 @@ def lease_path(umbrella_root: str, slot: str) -> str:
 
 
 def slot_from_lease_name(filename: str) -> Optional[str]:
-    """The slot a registry file name belongs to, or None (temp files, other names)."""
-    if not (filename.startswith(LEASE_PREFIX) and filename.endswith(LEASE_SUFFIX)):
-        return None
-    slot = filename[len(LEASE_PREFIX):-len(LEASE_SUFFIX)]
-    try:
-        slots.parse_slot_name(slot)
-    except slots.SlotError:
-        return None
-    return slot
+    """The slot a registry file name belongs to, or None (temp files, other names).
+    A lease on a profile this checkout does not know counts like any other
+    (``slots.slot_from_file_name``)."""
+    return slots.slot_from_file_name(filename, LEASE_PREFIX, LEASE_SUFFIX)
 
 
 def worktree_lease_path(worktree_root: str) -> str:
@@ -241,10 +236,11 @@ def describe_lease(lease: Mapping, now: float) -> str:
     end = expires_at(lease)
     left = "?" if end is None else ("%dm" % max(0, int((end - now) // 60)))
     pin = lease.get("dllSha256")
-    return "slot=%s owner=%s worktree=%s since=%s expiresIn=%s dll=%s%s" % (
+    return "slot=%s owner=%s worktree=%s since=%s expiresIn=%s dll=%s%s%s" % (
         lease.get("slot"), lease.get("owner") or "?", lease.get("worktree") or "?",
         lease.get("claimedIso") or "?", left, (pin[:12] if pin else "unpinned"),
-        (" (%s)" % lease.get("dllSource")) if pin and lease.get("dllSource") else "")
+        (" (%s)" % lease.get("dllSource")) if pin and lease.get("dllSource") else "",
+        "" if slots.is_known_slot(lease.get("slot")) else " (profile unknown to this checkout)")
 
 
 # ---------------------------------------------------------------------------
@@ -275,6 +271,11 @@ def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: s
     wanted = slots.slot_name(profile, copy) if copy is not None else None
     for slot, lease in sorted(live.items()):
         if same_worktree(lease.get("worktree"), worktree):
+            if not slots.is_known_slot(slot):
+                return ClaimDecision(False, CLAIM_HOLDS_OTHER_SLOT, slot,
+                                     "this worktree already leases %s, a profile unknown to this "
+                                     "checkout; release it from the branch that claimed it, or "
+                                     "wait until it expires" % slot)
             if wanted is not None and wanted != slot:
                 return ClaimDecision(False, CLAIM_HOLDS_OTHER_SLOT, slot,
                                      "this worktree already leases %s; release it first" % slot)
