@@ -4694,7 +4694,7 @@ fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
 
-## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`; P2b-09 and P2b-10 open; refactor, no product change]
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS: P2b-02 to P2b-06 done on branch `mp/p2b-02-playback-lane`, P2b-07 and P2b-08 on `mp/p2b-07-lane-late-update`, P2b-09 on `mp/p2b-09-lane-resets`; P2b-10 open; refactor, no product change]
 
 `ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
 one playback engine positions its ghosts with:
@@ -4724,6 +4724,10 @@ one playback engine positions its ghosts with:
   and the zone rendering with its watch cutoff and protection) and `GhostWorlds`
   (`IGhostWorldLookup`: a ghost's position by recording id, for the trace). `ParsekFlight` implements
   both for its own lane. The positioner now reads nothing but `Log` from its host.
+- P2b-09: the recording catalog (`IPlaybackCatalog`) is the lane's `Catalog`: the own lane is built with
+  `RecordingPlaybackCatalog.Own`, the positioner reads `lane.Catalog` and takes no catalog of its own,
+  and the playback host's Re-Fly anchor candidates read `host.Lane.Catalog`. A lane has no default
+  catalog, so a second engine cannot fall back to the player's timeline by leaving it out.
 
 Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
 reports no moved-body difference; P2b-07 replaces field reads with parameters, which no fold covers,

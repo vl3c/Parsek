@@ -943,7 +943,7 @@ namespace Parsek
         // positioner and the playback host share per engine. Created on first use.
         private ParsekFlightPlaybackLane lane;
         internal ParsekFlightPlaybackLane Lane =>
-            lane ?? (lane = new ParsekFlightPlaybackLane(this, this));
+            lane ?? (lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.Own));
 
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
         // only it reads (ParsekFlightGhostPositioner). Created on first use; holds this host and its lane.

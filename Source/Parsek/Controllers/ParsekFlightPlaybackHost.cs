@@ -90,7 +90,7 @@ namespace Parsek
 
         /// <summary>
         /// Re-applies one engine's position entries: <paramref name="lane"/> is that engine's state and
-        /// <paramref name="positioner"/> the one built on it, whose attitude seams and catalog the
+        /// <paramref name="positioner"/> the one built on it, whose attitude seams and lane catalog the
         /// re-apply uses.
         /// </summary>
         internal void ApplyGhostPosEntries(
@@ -2839,7 +2839,7 @@ namespace Parsek
                 focusTree,
                 focusedRecordingId,
                 marker,
-                RecordingPlaybackCatalog.Own,
+                host.Lane.Catalog,
                 // The recorder's own anchor poses stay on the straight line.
                 drawCoastArc: false);
 

@@ -140,7 +140,7 @@ namespace Parsek
                     traj,
                     targetUT,
                     out DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic,
-                    catalog))
+                    lane.Catalog))
             {
                 RetireUnresolvedRecordedRelative(
                     ghost,
@@ -160,7 +160,7 @@ namespace Parsek
                     traj,
                     targetUT,
                     out diagnostic,
-                    catalog))
+                    lane.Catalog))
             {
                 RetireUnresolvedRecordedRelative(
                     ghost,

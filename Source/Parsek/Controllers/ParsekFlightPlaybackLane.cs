@@ -16,10 +16,18 @@ namespace Parsek
         internal readonly IGhostLaneWatch Watch;
         internal readonly IGhostWorldLookup GhostWorlds;
 
-        internal ParsekFlightPlaybackLane(IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds)
+        // The timeline whose recordings this lane resolves by id (focus trees, anchor and parent
+        // recordings, tail-lift plans). Recording and tree ids of another timeline never resolve
+        // through it, so a lane states its catalog and has no default. Never null on a lane that
+        // positions ghosts.
+        internal readonly IPlaybackCatalog Catalog;
+
+        internal ParsekFlightPlaybackLane(
+            IGhostLaneWatch watch, IGhostWorldLookup ghostWorlds, IPlaybackCatalog catalog)
         {
             Watch = watch;
             GhostWorlds = ghostWorlds;
+            Catalog = catalog;
         }
 
         // Cache to avoid reconstructing Orbit objects every frame
