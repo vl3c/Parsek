@@ -21,10 +21,10 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #     samples are 2,736 km off the orbit: a SameBody jump (forbidden) at T+10702, T+10721,
 #     T+11299 and T+11690.
 #
-# RED ON 866be813e4, BY DESIGN: there the drawn ghost is shifted, but the position the far watch
-# reads (ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition, Absolute sections) is not,
-# so it logs the SameBody jump and a maxGhostDevM of about 2,736,000 m. A player watching that
-# burn loses the ship. It turns green with the shift in the position read, and with nothing else.
+# RED ON 866be813e4: there the drawn ghost is shifted, but the position the far watch reads
+# (ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition) is not, so it logs the SameBody
+# jump and a maxGhostDevM of about 2,736,000 m. The read takes the same shift in every build
+# after it (LaunchCutClock), so a jump or a large deviation now is a real defect.
 #
 # WHAT IT DOES NOT PROVE: the climb from the pad. On load the optimizer cuts this recording at
 # the top of the air (V9: 5 recordings load as 6), so the climb is its own row and always played.
@@ -69,7 +69,7 @@ id = "LH-2-reaim-later-loop-launch-burns"
 #   8 / 9 owed after the first green flight. Expected about 3 min of flight, V3L2's shape.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-22, NEVER FLOWN (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through its parking burns, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Red on 866be813e4 until the position read carries the same shift as the draw."
+description = "AUTHORED 2026-12-22, NEVER FLOWN (todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Loop 1 of the looped Kerbin -> Dres flight on dres-orbit-recorded, far-watched from a Jumping Flea on the pad through its parking burns, the 8,436,248 s cut of its parking orbit and the transfer burn after it: the ghost is drawn on its recorded launch in a later loop, and the watch's follow target never jumps on Kerbin (2,736 km off the orbit without the fix). Needs a build whose position read carries the draw's shift (after 866be813e4)."
 instanceProfile = "stock-minimal"
 tags = ["loop-playback", "reaim", "launch-hold", "loiter-cut", "interplanetary", "dres", "far-watch", "editor-route", "pending-flight"]
 

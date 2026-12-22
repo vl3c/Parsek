@@ -52,7 +52,10 @@ namespace Parsek
             // re-show the just-hidden ghost at its stale (0,0,0) transform.
             // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the recorded anchor pose turns
             // iff its anchor is drawn turned, and the body-fixed fallback with it.
+            // Past a cut parking orbit both take the cut's shift. The phasing knob's is not opened
+            // here: the recorded anchor pose does not take it, and the fallback stays beside it.
             BeginLoopTurnBack(state, ut, traj.RecordingId);
+            activeBodyFixedShiftSeconds = activeLoopTurnBack.LaunchCutShiftSeconds;
             try
             {
                 InterpolateAndPositionRecordedRelative(state.ghost, traj, sectionFrames, ref playbackIdx,
@@ -62,6 +65,7 @@ namespace Parsek
             }
             finally
             {
+                activeBodyFixedShiftSeconds = 0.0;
                 EndLoopTurnBack();
             }
             state.SetInterpolated(interpResult);

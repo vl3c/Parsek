@@ -191,8 +191,9 @@ namespace Parsek.Reaim
         /// wrapped recording on the launch side of a re-aim window where none of its segments covers
         /// the UT (the climb, a burn between two parking orbits), <paramref name="traj"/> itself
         /// everywhere else and for every other trajectory. Every reader of a window at a UT that
-        /// needs samples or sections (the draw, the position read, the environment tests) asks here,
-        /// so they agree. Pure.
+        /// needs samples or sections (the draw, the position read, the environment tests) asks here, so
+        /// they read the same samples. Where the ghost stands is more than that: past a cut parking
+        /// orbit the draw and the position read also shift them (<see cref="LaunchCutClock"/>). Pure.
         /// </summary>
         internal static IPlaybackTrajectory DrawnSourceAt(IPlaybackTrajectory traj, double ut)
             => traj is ReaimedTrajectory window && window.DrawsRecordedLaunchAt(ut) ? window.inner : traj;

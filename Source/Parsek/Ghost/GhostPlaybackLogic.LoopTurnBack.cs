@@ -75,6 +75,7 @@ namespace Parsek
             {
                 StartStation = state.startStationPhase,
                 TurnedConicBody = state.turnedConicBody,
+                LaunchCutShiftSeconds = state.launchCut != null ? state.launchCut.ShiftAt(drawnUT) : 0.0,
             };
         }
 
@@ -93,6 +94,7 @@ namespace Parsek
             state.loopTurnBackLiveUT = liveUT;
             state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
+            state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
         }

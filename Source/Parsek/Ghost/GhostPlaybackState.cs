@@ -76,6 +76,12 @@ namespace Parsek
         // Absolute body-fixed point playback by it (TrajectoryMath.FrameTransform.Shift*). Never
         // persisted.
         public double bodyFixedShiftSeconds;
+        // The launch cut bodyFixedShiftSeconds was worked out from, null when it is not a launch cut's
+        // (GhostPlaybackEngine stamps the two together). A position read asks it for the shift of the
+        // recorded time it reads (GhostPlaybackLogic.ResolveReadKnobShiftSeconds): on the tick that
+        // crosses the cut the stamped number is still the last frame's, hundreds of km off.
+        // Never persisted.
+        internal LaunchCutClock launchCut;
         // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH). The engine stamps the loop's
         // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
         // ghost in; each positioner entry writes the replay offset of the placement it draws

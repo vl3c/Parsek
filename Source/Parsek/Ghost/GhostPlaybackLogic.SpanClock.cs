@@ -240,6 +240,7 @@ namespace Parsek
                 ArrivalTurnSource = arrivalTurnSource;
                 DescentCaptureShiftSource = descentCaptureShiftSource;
                 LaunchCutShiftEndUT = launchCutShiftEndUT;
+                LaunchCut = BuildLaunchCutClock(loiterCuts, launchCutShiftEndUT);
             }
 
             /// <summary>
@@ -250,6 +251,10 @@ namespace Parsek
             /// other unit. Runtime-only, never persisted.
             /// </summary>
             internal double LaunchCutShiftEndUT { get; }
+
+            /// <summary>The same decision with its cuts, as the shift of any recorded time; null
+            /// where <see cref="LaunchCutShiftEndUT"/> is NaN. Runtime-only, never persisted.</summary>
+            internal LaunchCutClock LaunchCut { get; }
 
             /// <summary>
             /// The per-window capture shift source (W1 landings PR A3,

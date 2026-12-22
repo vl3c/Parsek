@@ -11997,8 +11997,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "operator by the reading-run discipline; AUTHORED 2026-12-22, NEVER FLOWN (tag "
             "`pending-flight`; todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, "
             "REAIM-LOOP-CLIMB-NOT-IN-WINDOW): loop 1 of dres-orbit-recorded far-watched "
-            "through its parking burns, the parking orbit cut and the transfer burn. Red until "
-            "the position read is shifted like the draw; owes its first flight, not a human call",
+            "through its parking burns, the parking orbit cut and the transfer burn; owes its "
+            "first flight, not a human call",
         "RF-23-second-refly-hides-first-attempt.toml":
             "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
             "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "

@@ -25,15 +25,64 @@ namespace Parsek
         /// </summary>
         internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT)
         {
-            // The negated comparison also refuses a NaN end (every unit without a launch-side cut).
-            if (!(loopUT < unit.LaunchCutShiftEndUT))
-                return 0.0;
-            IReadOnlyList<LoopCut> cuts = unit.LoiterCuts;
-            double removed = 0.0;
-            for (int i = 0; cuts != null && i < cuts.Count; i++)
-                if (cuts[i].EndUT <= loopUT)
-                    removed += cuts[i].LengthSeconds;
-            return removed == 0.0 ? 0.0 : -removed;
+            LaunchCutClock cut = unit.LaunchCut;
+            return cut != null ? cut.ShiftAt(loopUT) : 0.0;
+        }
+
+        /// <summary>The unit's cuts and shift end as one object; null for a NaN end (no shift). Pure.</summary>
+        private static LaunchCutClock BuildLaunchCutClock(IReadOnlyList<LoopCut> cuts, double shiftEndUT)
+        {
+            if (double.IsNaN(shiftEndUT))
+                return null;
+            int count = cuts != null ? cuts.Count : 0;
+            var ends = new double[count];
+            var lengths = new double[count];
+            for (int i = 0; i < count; i++)
+            {
+                ends[i] = cuts[i].EndUT;
+                lengths[i] = cuts[i].LengthSeconds;
+            }
+            return new LaunchCutClock(ends, lengths, shiftEndUT);
+        }
+
+        /// <summary>
+        /// The launch cut committed index <paramref name="index"/> is drawn with when it has no ghost
+        /// state to ask: its own loop unit's, or its parent's for a loop-synced dropped stage
+        /// (<paramref name="loopSyncParentIdx"/>), as the engine stamps them. Null when it is drawn by
+        /// no loop unit that carries one. Pure.
+        /// </summary>
+        internal static LaunchCutClock ResolveLaunchCutOf(int index, int loopSyncParentIdx, LoopUnitSet units)
+        {
+            if (units == null)
+                return null;
+            if (units.TryGetUnitForMember(index, out LoopUnit unit)
+                || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
+                return unit.LaunchCut;
+            return null;
+        }
+
+        /// <summary>
+        /// The launch cut's shift (seconds) of the map marker of one launch of loop member
+        /// <paramref name="index"/> at its own head <paramref name="headUT"/>: the early second ghost
+        /// of a re-aimed loop, which the engine draws with the same shift. 0 for every other copy. Pure.
+        /// </summary>
+        internal static double ResolveCopyMarkerShiftSeconds(int index, double headUT, LoopUnitSet units)
+            => ResolveLaunchCutOf(index, -1, units)?.ShiftAt(headUT) ?? 0.0;
+
+        /// <summary>
+        /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time
+        /// <paramref name="playbackUT"/> takes, so it answers where the ghost is drawn: the launch cut's
+        /// shift of that time when the engine stamped one, else the shift it stamped for the frame. A
+        /// null state has no stamp, so its caller names the cut (<see cref="ResolveLaunchCutOf"/>) or
+        /// reads the recorded place. Pure.
+        /// </summary>
+        internal static double ResolveReadKnobShiftSeconds(
+            GhostPlaybackState state, LaunchCutClock unstampedCut, double playbackUT)
+        {
+            LaunchCutClock cut = state != null ? state.launchCut : unstampedCut;
+            if (cut != null)
+                return cut.ShiftAt(playbackUT);
+            return state != null ? state.bodyFixedShiftSeconds : 0.0;
         }
 
         /// <summary>

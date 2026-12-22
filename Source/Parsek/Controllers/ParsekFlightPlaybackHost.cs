@@ -2501,8 +2501,11 @@ namespace Parsek
 
         /// <summary>
         /// Mesh-independent world position of a committed recording at a UT, for its ghost
-        /// CommNet node. The index hint is verified against the recording id because the
-        /// committed list can shift between the host tick and the CommNet rebuild.
+        /// CommNet node. The node stands for the real flight on the live clock, never for a loop
+        /// copy (<see cref="GhostCommNetMath.EvaluateEligibility"/> opens only the recording's own
+        /// window), so no loop shift applies: the planet has really turned that far. The index hint is
+        /// verified against the recording id because the committed list can shift between the host
+        /// tick and the CommNet rebuild.
         /// </summary>
         internal bool TryResolveGhostCommNetRecordingPosition(
             string recordingId, int indexHint, double ut, out Vector3d worldPos)

@@ -212,6 +212,8 @@ namespace Parsek.Tests
                     }
                     Assert.True(engine.ghostStates.TryGetValue(i, out GhostPlaybackState state), "phase " + phase + " #" + i);
                     Assert.Equal(expected, state.bodyFixedShiftSeconds);
+                    // The rule itself too: a read between two frames is at another recorded time.
+                    Assert.Same(unit.LaunchCut, state.launchCut);
                 }
             }
             Assert.Contains(logLines, l => l.Contains("[VERBOSE][Engine]")
@@ -249,6 +251,7 @@ namespace Parsek.Tests
             {
             }
             Assert.Equal(-20.0, second.bodyFixedShiftSeconds);
+            Assert.Same(unit.LaunchCut, second.launchCut);
             Assert.Equal(0.0, engine.ghostStates[0].bodyFixedShiftSeconds);
         }
     }

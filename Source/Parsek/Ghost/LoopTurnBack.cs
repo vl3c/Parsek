@@ -145,6 +145,9 @@ namespace Parsek
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival; null for every other placement).</summary>
         public string TurnedConicBody;
+        /// <summary>The launch cut's shift of the drawn UT (<see cref="LaunchCutClock"/>; 0 for every
+        /// other placement), for a pose built from another recording of the same loop.</summary>
+        public double LaunchCutShiftSeconds;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
         {
@@ -243,6 +246,20 @@ namespace Parsek
         internal double AnchoredTurnBackFor(string anchorRecordingId, string bodyName)
         {
             return ResolveAnchoredShiftSeconds(anchorRecordingId, bodyName, 0.0, ReplayOffsetSeconds, Bodies);
+        }
+
+        /// <summary>
+        /// The turn of a recorded anchor pose built from <paramref name="anchorRecordingId"/>'s
+        /// body-fixed samples: <see cref="AnchoredTurnBackFor"/>, or, past a launch cut, the cut's
+        /// shift when that recording replays in this same loop (it is drawn with the shift itself, so
+        /// what is placed beside it moves with it). Pure.
+        /// </summary>
+        internal double AnchorPoseTurnFor(string anchorRecordingId, string bodyName)
+        {
+            double turnBack = AnchoredTurnBackFor(anchorRecordingId, bodyName);
+            if (turnBack != 0.0 || LaunchCutShiftSeconds == 0.0 || !IsActive)
+                return turnBack;
+            return ReferenceEquals(Bodies.DrawnBodiesFor(anchorRecordingId), Bodies) ? LaunchCutShiftSeconds : 0.0;
         }
 
         /// <summary>
