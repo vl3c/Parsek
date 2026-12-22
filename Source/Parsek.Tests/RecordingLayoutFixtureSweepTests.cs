@@ -196,7 +196,10 @@ namespace Parsek.Tests
             "eve3-landing-stock",
             "fw24",
             "fw24-switch-link-105",
+            "minmus-duna-recorded",
+            "minmus-kpark-duna-recorded",
             "moho2-landing-stock",
+            "mun-duna-recorded",
             "station-phasing-recorded",
         };
 
