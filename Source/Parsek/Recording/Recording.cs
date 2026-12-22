@@ -558,8 +558,10 @@ namespace Parsek
         public RecordingEndpointPhase EndpointPhase;
         public string EndpointBodyName;
 
-        // Terrain height at recording end (for terrain correction on spawn)
-        // NaN = not set (non-surface terminal state)
+        // Terrain height above sea level under the recording's end (ghost tail lift, spawn
+        // corrections). NaN = not set (non-surface terminal state). A landed end that builds up
+        // to 1.0.5 finalized from the cache (a dropped booster) holds its height ABOVE GROUND
+        // here; the tail lift detects it (TerrainCorrector.StoredTerrainIsHeightAboveGround).
         public double TerrainHeightAtEnd = double.NaN;
 
         // Per-crew end state (inferred at commit time from terminal state + snapshot)
