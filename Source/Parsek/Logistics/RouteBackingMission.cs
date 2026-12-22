@@ -2893,6 +2893,53 @@ namespace Parsek.Logistics
             return derived;
         }
 
+        /// <summary>
+        /// The docked stays inside the run of a STORED route (<see cref="RouteDockedStays.ReadStored"/>):
+        /// the cargo windows on the transport's own line, and the rest of the run as the loop
+        /// draws it, that is the intervals of <paramref name="tree"/> left after
+        /// <paramref name="excludedIntervalKeys"/> (the backing mission's own set) and the route's
+        /// start floor. <paramref name="spanStartUT"/> is where that loop starts and
+        /// <paramref name="spanEndUT"/> the route's last dock. Empty when the tree, the dock or
+        /// the selection does not resolve. Pure.
+        /// </summary>
+        internal static List<RouteDockedStay> ReadDockedStays(
+            Route route, RecordingTree tree, ICollection<string> excludedIntervalKeys,
+            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
+            out double spanStartUT, out double spanEndUT)
+        {
+            spanStartUT = double.NaN;
+            spanEndUT = double.NaN;
+            var none = new List<RouteDockedStay>();
+            if (route?.Stops == null || tree?.Recordings == null)
+                return none;
+            HashSet<string> transportLine = ResolveTransporterLine(tree, route.RecordedDockUT, out _);
+            if (transportLine == null)
+                return none;
+            MissionStructure structure = MissionStructureBuilder.Build(tree);
+            var recordings = new List<Recording>(tree.Recordings.Values);
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
+                MissionMemberWindows.ComputeTrimmedMemberWindows(
+                    MissionThroughLineBuilder.Build(structure), MissionCompositionBuilder.Build(structure),
+                    recordings, excludedIntervalKeys, null, out _, out _, route.SpanStartFloorUT);
+            if (windows.Count == 0)
+                return none;
+            var drawn = new List<RouteDrawnStretch>(windows.Count);
+            spanStartUT = double.PositiveInfinity;
+            spanEndUT = route.RecordedDockUT;
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> kv in windows)
+            {
+                spanStartUT = Math.Min(spanStartUT, kv.Value.StartUT);
+                drawn.Add(new RouteDrawnStretch
+                {
+                    Recording = recordings[kv.Key],
+                    StartUT = kv.Value.StartUT,
+                    EndUT = kv.Value.EndUT
+                });
+            }
+            return RouteDockedStays.ReadStored(route.Stops, tree.Recordings, transportLine, drawn,
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod);
+        }
+
         // Topology signature over the backing tree: the BranchPoints/Recordings
         // counts (mirroring the per-tree fold in
         // MissionLoopUnitBuilder.BuildSignature) PLUS rolling ordinal hashes of

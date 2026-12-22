@@ -681,9 +681,9 @@ namespace Parsek.Logistics
                     $"spanEndUT={recordedDockUT.ToString("R", ic)} " +
                     $"stops={stops.Count.ToString(ic)}");
             }
-            // Measured only (plan-route-instant-docks.md step 1a): the docked stays inside
-            // the run, one line; nothing reads them.
-            LogDockedStays(routeId, analysis, committedTree, spanStartUT, recordedDockUT);
+            // Measured only (plan-route-instant-docks.md): the docked stays inside the run and
+            // what would be left out of them, two lines; nothing reads them.
+            LogDockedStays(route, analysis, committedTree, spanStartUT, recordedDockUT);
 
             return new RouteBuildOutcome { Route = route };
         }
@@ -708,23 +708,32 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The build's one <c>Docked stays:</c> Info line (plan-route-instant-docks.md step
-        /// 1a). Skipped while logging is suppressed: the Trim window's Quiet scratch builds
-        /// and dry probes run inside <see cref="ParsekLog.SuppressScope"/>, so only a real
-        /// build (create, Trim Apply) reads and writes. Body data from the live bodies. Never
-        /// throws: a reader fault is one Warn and the build is unchanged.
+        /// The build's <c>Docked stays:</c> and <c>Docked stay cuts:</c> Info lines
+        /// (plan-route-instant-docks.md): the stays as the analysis holds them, then the plan
+        /// made from the finished route, the way a stored route reads it (without the station
+        /// legs the backing mission also leaves out, which can only keep more). Skipped while
+        /// logging is suppressed: the Trim window's Quiet scratch builds and dry probes run
+        /// inside <see cref="ParsekLog.SuppressScope"/>, so only a real build (create, Trim
+        /// Apply) reads and writes. Body data from the live bodies. Never throws: a reader
+        /// fault is one Warn and the build is unchanged.
         /// </summary>
         private static void LogDockedStays(
-            string routeId, RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT)
+            Route route, RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT)
         {
             if (ParsekLog.SuppressLogging)
                 return;
+            string routeId = route.Id;
             try
             {
                 IBodyInfo bodies = FlightGlobalsBodyInfo.Instance;
                 List<RouteDockedStay> stays = ReadDockedStays(analysis, tree, spanStartUT, spanEndUT,
                     bodies.GravParameter, bodies.RotationPeriod);
                 ParsekLog.Info(Tag, RouteDockedStays.FormatLogLine(routeId, spanStartUT, spanEndUT, stays));
+                List<RouteDockedStay> stored = RouteBackingMission.ReadDockedStays(route, tree,
+                    route.ExcludedIntervalKeys, bodies.GravParameter, bodies.RotationPeriod,
+                    out double loopStartUT, out double loopEndUT);
+                ParsekLog.Info(Tag, RouteStayCuts.FormatLogLine(routeId, loopStartUT, loopEndUT,
+                    RouteStayCuts.Plan(stored, loopStartUT, loopEndUT)));
             }
             catch (Exception ex)
             {

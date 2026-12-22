@@ -1,5 +1,7 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
+Status 2026-12-22: step 2 has started, INERT (branch `claude/instant-docks-local`): section 9.2 says
+what is built and what the switch-on needs. Nothing a player sees has changed.
 Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 is merged into step
 1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
 three blockers of the Fable review of 2026-12-19 are fixed there (section 9.1, "Review fixes"), the
@@ -260,9 +262,11 @@ steps 1 to 3 have flown.
     before step 2 cuts on its answer.
   - A stay already under the 10 s pause (O5) gets no cut.
   - The O8 re-baseline of existing routes is filed as a `CursorSeedPending` reset (the kind-2 reset
-    of `plan-route-warp-catch-up.md`), not a new mechanism.
-  - Open owner question: a ground visit of several docks at one vessel pauses about 10 s once (per
-    visit) or once per dock?
+    of `plan-route-warp-catch-up.md`), not a new mechanism. SUPERSEDED 2026-12-22: that seed leaves
+    the newest dock owed, so one delivery would fire at the load, which O8 forbids. The route
+    finishes a run under way on its old timing and only then restarts its observation.
+  - A ground visit of several docks at one vessel pauses about 10 s at each dock (built that way
+    2026-12-22; one constant).
 
 ### Step 3: orbit docks skip whole orbits
 
@@ -485,6 +489,32 @@ Architecture after the merge (Debug build, `PARSEK_ARCH_IL` suite, 672 tests OK,
 pin moved and none re-pinned. Semantic knot 450, ratchet measure 123 (as on the branch before the
 merge); text-scan knot 485, residue 224 (main's growth; the reader names no knot type); no new
 backward layer pair, no unpinned method at complexity 45 or more, no untagged static.
+
+### 9.2 Step 2, the inert half (2026-12-22)
+
+Built in the order the switch-on needs it; until `RouteBackingMission.BuildMission` sets the cuts,
+every route, loop and lane is unchanged.
+
+**The stay reader over a stored route, and the cut plan.** `RouteBackingMission.ReadDockedStays(route,
+tree, excludedIntervalKeys, ...)` reads the stays of a route that keeps no analysis: the cargo windows
+on the transport's own line (`ResolveTransporterLine` back from the last dock), each told to its stop
+by the recorded dock, a later dock at the same vessel to the visit before it. The rest of the run is
+read from what the loop draws (the selected intervals, clipped to them), so a stage the route leaves
+out no longer turns a drive into a flight. A landed stay may hold up to 5 s recorded off the ground
+(`GrazeToleranceSeconds`, summed over the stay); recorded orbit inside one still reads
+`pieces-disagree`. An orbit stay also reports its longest on-rails stretch of one orbit and that
+stretch's own lap (`onRails=<start>..<end> lap=<s>`), for step 3.
+
+`Logistics/RouteStayCuts.cs` turns the stays into cuts. Only the `landed-ground` row is cut: 5 s after
+the dock and 5 s before the undock stay, so each DOCK keeps 10 s (`GroundPauseSecondsPerDock`, the one
+place that sets it), a visit of several docks included. Everything else is kept with a reason
+(`short-stay`, `row-not-cut`, `outside-run`, `overlaps-another-stay`, or the reader's own). A build
+logs `[Route] Docked stay cuts: id=... run=... cuts=N cut=... shortRun=... [start..end] kept=K
+[window=... reason]` after `Docked stays:`. On `rover-relay-c-recorded`: 160.82 to 207.54 is left out
+(46.72 s) and the run is 116.02 s instead of 162.74 s.
+
+Not handled, to decide before the switch-on: a combined vessel that DRIVES while docked stands in
+another place after the cut, so its ghost would jump there.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 
