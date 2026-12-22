@@ -165,6 +165,10 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
+  your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
+- **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
+  get at least 10 s to load the flight. (REWIND-FAILURE-LEFTOVERS)
 - **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**

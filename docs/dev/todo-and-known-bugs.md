@@ -388,10 +388,10 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## SECOND-REFLY-SHOWS-FIRST-ATTEMPT: flying an Unfinished Flight a second time can show the first attempt's ghost beside the live ship [FILED 2026-12-22 from the project review, finding RWD2-4; Re-Fly, medium]
+## ~~SECOND-REFLY-SHOWS-FIRST-ATTEMPT: flying an Unfinished Flight a second time can show the first attempt's ghost beside the live ship~~ DONE 2026-12-22 (project review RWD2-4; Re-Fly; xUnit `SecondReFlyClosureTests`; OWES a flight)
 
-- Cause: `EffectiveState.EnqueuePidPeerSiblings` (about 2954) compares with `InvokedUT`, the clock after a wait of varying length.
-- Proof: test `RWD2-4` for the rule. Fix (S): use `RewindPointUT` when it is finite and above 0.
+- Built: `EffectiveState.ResolvePidPeerMinStartUT` compares with the rewind point's time, not the clock after a wait of varying length. When the clock is the earlier of the two (only the `refly-midsession-saved` fixture, 21.2 against 81.2) the clock still counts.
+- Owed: Re-Fly one slot, crash, merge, Re-Fly it again. Read `invokedUT` of both sessions and expect no ghost of the first attempt.
 
 ---
 

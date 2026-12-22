@@ -1566,7 +1566,7 @@ Closure-helper split in `EffectiveState`:
 
 ```csharp
 // New: takes an explicit root, parameterized over the existing closure
-// algorithm (PID-peer expansion via marker.InvokedUT, mixed-parent halt,
+// algorithm (PID-peer expansion via marker.RewindPointUT, mixed-parent halt,
 // chain-sibling expansion, all preserved). Cache key includes rootOverride.
 internal static IReadOnlyCollection<string> ComputeSubtreeClosureInternal(
     ReFlySessionMarker marker, string rootOverride)
