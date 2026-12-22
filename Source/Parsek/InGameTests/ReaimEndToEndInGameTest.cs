@@ -28,8 +28,7 @@ namespace Parsek.InGameTests
     // where eccentric-target drift across synodic windows (Duna ecc 0.051 breaks exact synodic
     // recurrence) pushes later windows outside the resolver's +-6% recorded-tof search. Now the
     // scan base is a PINNED constant: stock ephemerides are functions of UT and nothing in the
-    // driven path reads the live clock (the resolver's currentUT is synthesized from the
-    // schedule fields).
+    // driven path reads the live clock (the resolver is asked by window index).
     //
     // Determinism is PER-FRAME, not absolute (measured, 2026-06-10 in-game run): KSP re-bases
     // each body orbit's epoch/meanAnomalyAtEpoch every frame, so positions at a FIXED UT carry
@@ -329,7 +328,6 @@ namespace Parsek.InGameTests
             // the Shared playback cache stays untouched.
             var resolver = new ReaimPlaybackResolver();
             string memberId = "reaim-e2e-mid-" + midIdx.ToString(ic);
-            double span = spanEnd - spanStart;
             int resolved = 0;
             // Bug A NEVER-UNREACHABLE invariant (plan section 5.2 #3): snapshot the tilt-correction counters
             // before driving the windows. A re-aimed Duna window must never hit the achievability gate's
@@ -349,8 +347,6 @@ namespace Parsek.InGameTests
             double firstAop = double.NaN, lastAop = double.NaN;
             for (long k = 0; k < WindowsToCheck; k++)
             {
-                // A synthetic live UT inside window k's recorded span (phaseAnchor + k*cadence + mid-span).
-                double currentUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
                 // Per-window retain snapshot (see AssertSaneWindowSegments). For Duna this MUST stay 0 in
                 // every window - the loop-level assert below states that as its own contract - so the
                 // fired/noop tilt bound is what actually runs here, unchanged.
@@ -358,7 +354,7 @@ namespace Parsek.InGameTests
                 long repinMissBeforeWindow = ReaimTransferSynthesizer.RepinMissRetainedCount;
                 bool ok = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
-                    sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
+                    k,
                     out List<OrbitSegment> segs, out long windowIndex);
                 long retainedInWindow = ReaimTransferSynthesizer.RetainedTiltCount - retainedBeforeWindow;
                 // Both retain routes keep an un-corrected conic above the tilt bound (the gate's Retain and a
@@ -1166,15 +1162,13 @@ namespace Parsek.InGameTests
 
                 var resolver = new ReaimPlaybackResolver();
                 string memberId = memberIdPrefix + "-" + i.ToString(ic);
-                double span = spanEnd - spanStart;
                 var map = new StringBuilder(WindowsToCheck);
                 int resolvedCount = 0;
                 for (long k = 0; k < WindowsToCheck; k++)
                 {
-                    double currentUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
                     bool ok = resolver.TryResolveWindowSegments(
                         memberId, memberSegments, plan, sched,
-                        sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
+                        k,
                         out List<OrbitSegment> _, out long _);
                     if (ok)
                     {
@@ -1228,19 +1222,17 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(sched.Valid, "window schedule must be valid: " + (sched.Reason ?? ""));
 
             var resolver = new ReaimPlaybackResolver();
-            double span = spanEnd - spanStart;
             resolvedCount = 0;
             declinedCount = 0;
             retainedTiltTotal = 0L;
             var map = new StringBuilder(WindowsToCheck);
             for (long k = 0; k < WindowsToCheck; k++)
             {
-                double currentUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
                 long retainedBeforeWindow = ReaimTransferSynthesizer.RetainedTiltCount;
                 long repinMissBeforeWindow = ReaimTransferSynthesizer.RepinMissRetainedCount;
                 bool ok = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
-                    sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
+                    k,
                     out List<OrbitSegment> segs, out long windowIndex);
                 long retainedInWindow = ReaimTransferSynthesizer.RetainedTiltCount - retainedBeforeWindow;
                 // Both retain routes keep an un-corrected conic above the tilt bound (the gate's Retain and a
@@ -1275,7 +1267,7 @@ namespace Parsek.InGameTests
                 resolver.ResetForTesting();
                 bool ok2 = resolver.TryResolveWindowSegments(
                     memberId, memberSegments, plan, sched,
-                    sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
+                    k,
                     out List<OrbitSegment> segs2, out long windowIndex2);
                 InGameAssert.IsTrue(ok == ok2,
                     $"window k={k} outcome must be deterministic (first={ok} re-solve={ok2})");
@@ -1342,15 +1334,13 @@ namespace Parsek.InGameTests
 
                 var resolver = new ReaimPlaybackResolver();
                 string memberId = "reaim-e2e-sweep-" + i.ToString(ic);
-                double span = spanEnd - spanStart;
                 var map = new StringBuilder(WindowsToCheck);
                 int resolvedCount = 0;
                 for (long k = 0; k < WindowsToCheck; k++)
                 {
-                    double currentUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
                     bool ok = resolver.TryResolveWindowSegments(
                         memberId, memberSegments, plan, sched,
-                        sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
+                        k,
                         out List<OrbitSegment> _, out long _);
                     if (ok)
                     {
@@ -1635,11 +1625,9 @@ namespace Parsek.InGameTests
 
             // Drive the resolver at window 0 of this schedule.
             var resolver = new ReaimPlaybackResolver();
-            double span = spanEnd - spanStart;
-            double currentUT = sched.PhaseAnchorUT + k * sched.CadenceSeconds + 0.5 * span;
             bool ok = resolver.TryResolveWindowSegments(
                 memberId, memberSegments, plan, sched,
-                sched.PhaseAnchorUT, spanStart, spanEnd, sched.CadenceSeconds, currentUT,
+                k,
                 out List<OrbitSegment> segs, out long windowIndex);
             if (requireResolve)
                 InGameAssert.IsTrue(ok, "this parking-departure window must resolve a re-aimed transfer");

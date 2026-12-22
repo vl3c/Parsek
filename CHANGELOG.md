@@ -147,6 +147,8 @@ Not released yet.
   so its correction burns stay done. (TREE-CLAIMS-OWN-PROBE-RESPAWN-WRONG-ORBIT)
 - **A looped mission to another planet no longer jumps millions of km at each planet after its
   first loop:** every loop draws its own transfer. (REAIM-STALE-ORBIT-CACHE-SEAM-JUMP)
+- **A looped mission or supply route no longer stops for good after its 8192nd launch,** and
+  looped moon missions no longer cause a hitch late in a career. (LOOP-SCHEDULE-STOPS-AT-8192)
 - **Fewer hitches with the Missions window open:** a mission is worked out again only when
   something in it changes. (MISSIONS-WINDOW-REBUILDS-EVERY-FRAME)
 - **The Recordings window no longer slows a large career to a crawl** once a flight has left a

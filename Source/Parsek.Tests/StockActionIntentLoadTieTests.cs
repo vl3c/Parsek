@@ -70,7 +70,8 @@ namespace Parsek.Tests
 
         private static void StartLoad(GameScenes destination, bool ran = true)
         {
-            HighLogic_LoadScene_Patch.Postfix(destination, __runOriginal: ran);
+            HighLogic_LoadScene_Outcome_Patch.Prefix(ran, out bool state);
+            HighLogic_LoadScene_Outcome_Patch.Postfix(destination, state);
         }
 
         // The new scene's own scenario instance reads the file, `seconds` after the last step.

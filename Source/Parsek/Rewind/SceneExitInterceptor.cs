@@ -1273,19 +1273,36 @@ namespace Parsek
 
             return false;   // block stock LoadScene; dialog drives it
         }
+    }
+
+    /// <summary>
+    /// Learns whether a <see cref="HighLogic.LoadScene(GameScenes)"/> ran or was refused by any
+    /// prefix (the dialog above, a failed save, another mod). Its own class with a priority below
+    /// Last, so its prefix comes after every refusal (not -1, which Harmony reads as "not set" and
+    /// so as Normal), and the answer goes to the postfix through <c>__state</c>: the installed
+    /// Harmony (2.2.1) hands <c>__runOriginal</c> to prefixes only and gives a postfix a constant
+    /// false. A prefix Harmony skips leaves <c>__state</c> false, which is "did not run" too.
+    /// </summary>
+    [HarmonyPatch(typeof(HighLogic), nameof(HighLogic.LoadScene), new[] { typeof(GameScenes) })]
+    [HarmonyPriority(Priority.Last - 100)]
+    internal static class HighLogic_LoadScene_Outcome_Patch
+    {
+        [HarmonyPrefix]
+        internal static void Prefix(bool __runOriginal, out bool __state)
+        {
+            __state = __runOriginal;
+        }
 
         /// <summary>
-        /// Runs after the load, or after its refusal by any prefix (the dialog above, a failed
-        /// save, another mod): on a refusal in flight the id tables stock cleared are refilled.
-        /// A load that ran is told to the Fly click waiting for one (nothing waits in an inert
-        /// game: no click arms there).
+        /// On a refusal in flight the id tables stock cleared are refilled. A load that ran is told
+        /// to the Fly click waiting for one (nothing waits in an inert game: no click arms there).
         /// </summary>
         [HarmonyPostfix]
-        internal static void Postfix(GameScenes scene, bool __runOriginal)
+        internal static void Postfix(GameScenes scene, bool __state)
         {
-            if (__runOriginal) StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
-            if (!SceneExitInterceptor.ShouldRefillVesselIdTables(__runOriginal, HighLogic.LoadedScene)) return;
-            if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Patch.Postfix")) return;
+            if (__state) StockActionIntentLoadTie.NoteSceneLoadStarted(scene);
+            if (!SceneExitInterceptor.ShouldRefillVesselIdTables(__state, HighLogic.LoadedScene)) return;
+            if (ParsekGameModeGate.CheckInert("HighLogic_LoadScene_Outcome_Patch.Postfix")) return;
             VesselIdTables.Refill("scene-load-refused dest=" + scene);
         }
     }

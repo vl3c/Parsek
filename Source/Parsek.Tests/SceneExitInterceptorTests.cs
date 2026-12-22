@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -505,16 +508,80 @@ namespace Parsek.Tests
             HighLogic.LoadedScene = GameScenes.FLIGHT;
             try
             {
-                HighLogic_LoadScene_Patch.Postfix(GameScenes.SPACECENTER, __runOriginal: true);
+                HighLogic_LoadScene_Outcome_Patch.Postfix(GameScenes.SPACECENTER, Outcome(ran: true));
                 Assert.Empty(refills);
 
-                HighLogic_LoadScene_Patch.Postfix(GameScenes.SPACECENTER, __runOriginal: false);
+                HighLogic_LoadScene_Outcome_Patch.Postfix(GameScenes.SPACECENTER, Outcome(ran: false));
                 Assert.Equal(new[] { "scene-load-refused dest=SPACECENTER" }, refills);
             }
             finally
             {
                 HighLogic.LoadedScene = priorScene;
             }
+        }
+
+        private static bool Outcome(bool ran)
+        {
+            HighLogic_LoadScene_Outcome_Patch.Prefix(ran, out bool state);
+            return state;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void LoadStandIn(GameScenes scene) { }
+
+        private static bool RefuseSpaceCenter(GameScenes scene) => scene != GameScenes.SPACECENTER;
+
+        // The shipped prefix and postfix under the real Harmony, on a method shaped like LoadScene.
+        [Fact]
+        public void LoadSceneOutcomePair_UnderHarmony_RefillsAfterARefusedLoadOnly()
+        {
+            var refills = new List<string>();
+            VesselIdTables.RefillForTesting = refills.Add;
+            GameScenes priorScene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            string id = "parsek.tests.load-outcome." + Guid.NewGuid().ToString("N");
+            var harmony = new HarmonyLib.Harmony(id);
+            HarmonyLib.HarmonyMethod Patch(Type type, string name, int priority)
+                => new HarmonyLib.HarmonyMethod(HarmonyLib.AccessTools.Method(type, name)) { priority = priority };
+            Type pair = typeof(HighLogic_LoadScene_Outcome_Patch);
+            try
+            {
+                MethodInfo load = HarmonyLib.AccessTools.Method(typeof(SceneExitInterceptorTests), nameof(LoadStandIn));
+                harmony.Patch(load, prefix: Patch(pair, "Prefix", HarmonyLib.Priority.Last - 100),
+                    postfix: Patch(pair, "Postfix", HarmonyLib.Priority.Last - 100));
+                harmony.Patch(load, prefix: Patch(typeof(SceneExitInterceptorTests), nameof(RefuseSpaceCenter),
+                    HarmonyLib.Priority.Last));
+
+                LoadStandIn(GameScenes.FLIGHT);
+                Assert.Empty(refills);
+
+                LoadStandIn(GameScenes.SPACECENTER);
+                Assert.Equal(new[] { "scene-load-refused dest=SPACECENTER" }, refills);
+            }
+            finally
+            {
+                harmony.UnpatchAll(id);
+                HighLogic.LoadedScene = priorScene;
+            }
+        }
+
+        // The installed Harmony gives a postfix or finalizer that asks for __runOriginal a constant
+        // false (found in flight 2026-12-22: every load into FLIGHT read as refused).
+        [Fact]
+        public void NoHarmonyPostfixOrFinalizer_ReadsRunOriginal()
+        {
+            const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            int prefixes = 0;
+            var bad = new List<string>();
+            foreach (Type type in typeof(HighLogic_LoadScene_Patch).Assembly.GetTypes())
+                foreach (MethodInfo m in type.GetMethods(all))
+                {
+                    if (!m.GetParameters().Any(p => p.Name == "__runOriginal")) continue;
+                    if (m.Name == "Prefix" || m.GetCustomAttributes(typeof(HarmonyLib.HarmonyPrefix), false).Length > 0) prefixes++;
+                    else bad.Add(type.FullName + "." + m.Name);
+                }
+            Assert.Empty(bad);
+            Assert.True(prefixes >= 4, "prefixes that read __runOriginal: " + prefixes);
         }
 
         // A save that was parsed and not loaded leaves rows with a null vessel, which the refill
