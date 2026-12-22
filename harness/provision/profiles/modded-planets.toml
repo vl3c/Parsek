@@ -4,14 +4,14 @@ baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbr
 instanceDir = "automation/modded-planets"   # created by CLONE
 
 # modded-planets = modded-compat PLUS Outer Planets Mod (PINNED in pins.toml; its zip
-# bundles the terrain texture pack it reads), the install that shows whether Parsek works
+# bundles the terrain texture pack it reads) and the calendar mod Kronometer, the install that shows whether Parsek works
 # on a planet pack (todo PLANET-MOD-SUPPORT-PRIORITY, plan docs/dev/plans/planet-mod-support-priority.md
 # rank 1; owner approval 2026-12-21). Outer Planets Mod adds the planets Sarnus, Urlum,
 # Neidon and Plock with their moons through Kopernicus and moves Eeloo into orbit around
 # Sarnus. It is a separate profile (not an addition to modded-compat) because every other
 # modded lane flies recordings whose Eeloo orbits the Sun.
 #
-# NEVER PROVISIONED yet (pin filled 2026-12-21 from the owner's PC).
+# First provisioned 2026-12-22.
 #
 # EVERY other key is modded-compat's, byte for byte in meaning: the same devSourcedMods in
 # the same order, the same stack components, the same pinned optional mods ahead of the one
@@ -82,7 +82,13 @@ reason = "Owner request 2026-11-26: PicoPort 0.1.6.4 docking ports (GameData/SHE
 name = "OuterPlanetsMod"
 required = true
 pin = "outerplanetsmod"
-reason = "Owner approval 2026-12-21: Outer Planets Mod 2.2.12 with its bundled CTTP and Nereid folders, pinned in pins.toml; lane OPM-1."
+reason = "Owner approval 2026-12-21: Outer Planets Mod 2.2.12 with its bundled CTTP folder, pinned in pins.toml; lane OPM-1."
+
+[[optionalMods]]
+name = "Kronometer"
+required = true
+pin = "kronometer"
+reason = "Todo PLANET-MOD-SUPPORT-PRIORITY, calendar mods: Kronometer 1.12.0.2 replaces the game's date formatter, pinned in pins.toml; lane OPM-1's ModdedCalendar cells."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

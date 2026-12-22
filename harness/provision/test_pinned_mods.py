@@ -192,7 +192,7 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual("2.2.12", pin["version"])
         self.assertEqual("092805fb869c9984e7c469b7a3fc432fff4e07f2e6d44615e49c4523afac561e",
                          pin["sha256"])
-        self.assertEqual(["OPM", "CTTP", "Nereid"], pin["gamedataFolders"])
+        self.assertEqual(["OPM", "CTTP"], pin["gamedataFolders"])
         self.assertNotIn("communityterraintexturepack", self.pins)
 
     def test_the_part_mod_pins_carry_the_owners_downloads(self):
@@ -231,12 +231,21 @@ class PinnedModArtifactTests(unittest.TestCase):
                    if o.get("pin") in want}
         self.assertEqual({"modded-parts.toml"}, holders)
 
-    def test_only_modded_planets_pins_the_planet_pack(self):
+    def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
+        # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
+        pin = self.pins["kronometer"]
+        self.assertEqual("1.12.0.2", pin["version"])
+        self.assertEqual("f9a18d3744cc52474029ad663a212ce038486e01ace66bb97842d49aaf8a96df",
+                         pin["sha256"])
+        self.assertEqual(["Kronometer"], pin["gamedataFolders"])
+
+    def test_only_modded_planets_pins_the_planet_pack_and_the_calendar_mod(self):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
-        holders = [n for n in names
-                   if any(o.get("pin") == "outerplanetsmod"
-                          for o in _load("profiles/" + n).get("optionalMods", []))]
-        self.assertEqual(["modded-planets.toml"], holders)
+        for key in ("outerplanetsmod", "kronometer"):
+            holders = [n for n in names
+                       if any(o.get("pin") == key
+                              for o in _load("profiles/" + n).get("optionalMods", []))]
+            self.assertEqual(["modded-planets.toml"], holders, key)
 
     def test_both_modded_profiles_pin_the_mod_parts(self):
         for prof in ("profiles/modded-compat.toml", "profiles/modded-restock.toml",

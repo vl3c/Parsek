@@ -24,8 +24,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 182 |
 | seam-only lanes | 705 |
-| LIVE-PROVEN date in status row | 758 |
-| no LIVE-PROVEN date | 129 |
+| LIVE-PROVEN date in status row | 759 |
+| no LIVE-PROVEN date | 128 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -33,7 +33,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 76 implemented): `CleanVessel`
 - Dimension values (2 of 254 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (6 of 171 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
+- In-game test categories (6 of 172 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`
 
 ## Lanes per family
 
@@ -125,7 +125,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
 | OC | 1 | - | 1 | - | - | - | 1 |
-| OPM | 1 | - | - | 1 | - | - | - |
+| OPM | 1 | - | - | 1 | - | - | 1 |
 | OSC | 1 | - | 1 | - | - | - | 1 |
 | PAD | 1 | - | 1 | - | - | - | 1 |
 | PADG | 1 | - | 1 | - | - | - | 1 |
@@ -459,7 +459,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Tylo | 13 | 6 | 13 | B 6, V 6, SPW 1 |
 | Bop | 8 | 4 | 8 | B 4, V 4 |
 | Pol | 4 | 2 | 4 | B 2, V 2 |
-| Eeloo | 4 | 1 | - | V 2, B 1, OPM 1 |
+| Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
 | (none derived) | 184 | 7 | 158 | H 62, RVR 22, S 9, CS 8, GUI 7, IR 7, VN 7, L 5, CN 4 +39 |
 
@@ -928,6 +928,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 260 lan
 | MapView | 1 | H47-map-view |
 | MergeDialog | 1 | H63-merge-dialog-isolated |
 | MiningHarvest | 1 | MINE-5a-rover-live-drill-harvest-cap |
+| ModdedCalendar | 1 | OPM-1-outer-planets-replays |
 | ModPartModules | 1 | PP-23-part-parity-sspx-states |
 | Optimizer | 1 | LT-2-long-tail-spacecenter |
 | OrbitSpawnClearance | 1 | OSC-1-orbit-spawn-clearance-lko |
@@ -1985,7 +1986,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| OPM-1-outer-planets-replays | operator | gloops-airshow +inj outer-planets | seam | Eeloo | warp, scene-change | OuterPlanetsReplay | AUTHORED 2026-12-21, NEVER FLOWN |
+| OPM-1-outer-planets-replays | operator | gloops-airshow +inj outer-planets | seam | Eeloo | warp, scene-change | OuterPlanetsReplay, ModdedCalendar | LIVE-PROVEN 2026-12-22 |
 
 ### OSC (1)
 
