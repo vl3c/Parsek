@@ -49,6 +49,15 @@ namespace Parsek.InGameTests
                 // A one-way clip never deploys: OneShotClipsPlayOnceAndHold covers it.
                 if (ModPartModulePoll.IsOneWay(row, module)) continue;
                 string what = prefab.partInfo.name;
+                // A Universal Storage part loads without that mod, but the bay model that carries
+                // its clip does not: the real part cannot move either.
+                string clipName = ModPartMember.ReadText(module, row.clipField);
+                if (prefab.FindModelAnimators(clipName).Length == 0)
+                {
+                    ParsekLog.Info("TestRunner",
+                        $"DMagicPartModules deploy '{what}': not tested, its models carry no clip '{clipName}'");
+                    continue;
+                }
                 double t0 = Planetarium.GetUniversalTime();
                 Recording rec = ModPartModuleGhostTests.Fixture(prefab, t0, (row.moduleName, row.stateField, "False"));
                 ModPartModuleGhostTests.AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended);

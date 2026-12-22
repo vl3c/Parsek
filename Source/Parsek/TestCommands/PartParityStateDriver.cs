@@ -648,6 +648,8 @@ namespace Parsek.TestCommands
         private static string PressModules(PartParityStateRun run, Part part, out string detail)
         {
             detail = null;
+            int shroudOwner = run.Option.Family == PartParityStateRules.FamilyJettison ? FindShroudOwner(part) : -1;
+            if (shroudOwner >= 0) return InvokeEvent(run, part, shroudOwner, SigintJettisonEvent, out detail);
             foreach (int idx in run.Option.ModuleIndices)
             {
                 PartModule m = idx >= 0 && idx < part.Modules.Count ? part.Modules[idx] : null;
@@ -673,6 +675,22 @@ namespace Parsek.TestCommands
                 }
             }
             return PartParityStateRules.ActionInvoked;
+        }
+
+        private const string SigintJettisonEvent = "jettison";
+
+        /// <summary>
+        /// The DMagic signals dish on this part whose own button throws the shroud, or -1. The mod
+        /// switches the button of <c>ModuleJettison</c> off (decompiled <c>DMSIGINT.OnStart</c>),
+        /// and its own (<c>DMSIGINT.jettison</c>) also shows the dish it hides under the shroud:
+        /// pressing the stock event leaves the dish hidden, which no player can do.
+        /// </summary>
+        private static int FindShroudOwner(Part part)
+        {
+            for (int i = 0; i < part.Modules.Count; i++)
+                if (part.Modules[i].moduleName == ModPartModuleTable.SigintModuleName
+                    && part.Modules[i].Events[SigintJettisonEvent]?.active == true) return i;
+            return -1;
         }
 
         /// <summary>One module's stock KSPEvent, recording whether the event was visible (the
