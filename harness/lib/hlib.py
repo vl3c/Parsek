@@ -1346,7 +1346,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:577"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1381,8 +1381,10 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
     # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
     # same todo landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2855"),
+    # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
+    # census's per-ghost accounting and next-recording lookup landed above them.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:849"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2973"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

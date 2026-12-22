@@ -336,8 +336,9 @@ namespace Parsek
 
                     // A single rate-limited summary per overlap recording (per the batch-counting
                     // convention): how many of the N live cycles actually drew a polyline marker this
-                    // frame (an instance skips when its head is out-of-window / between legs / off-line,
-                    // or when its cycle is currently drawn by a live non-suppressed proto icon).
+                    // frame (an instance skips when its head is out-of-window or has neither a drawn line
+                    // nor a recorded place, or when its cycle is currently drawn by a live non-suppressed
+                    // proto icon).
                     int recIdxForOverlapLog = kvp.Key;
                     int liveCyclesForLog = overlapHeadUtBuffer.Count;
                     int drawnForLog = instancesDrawn;
@@ -816,8 +817,9 @@ namespace Parsek
         /// <summary>
         /// Slice (iii): draw ONE per-instance overlap marker for a single live overlap cycle at its
         /// own playback head UT (<paramref name="headUT"/> = <c>ComputeOverlapCyclePlaybackUT(cycle)</c>),
-        /// riding the SINGLE shared polyline keyed by RecordingId. Returns true when a marker drew, false
-        /// when the instance was skipped (head out-of-window / between legs / off-line, or the cycle is
+        /// riding the SINGLE shared polyline keyed by RecordingId, or at the copy's own recorded place
+        /// where that line is not drawn. Returns true when a marker drew, false when the instance was
+        /// skipped (head out-of-window, neither a drawn line nor a recorded place, or the cycle is
         /// currently represented by a live non-suppressed proto icon). Map-view only (the caller gates
         /// on isMapView).
         ///
@@ -825,13 +827,13 @@ namespace Parsek
         /// ProtoVessels with orbit icons. If this cycle has a live instance proto AND its icon is NOT
         /// suppressed, the proto icon already draws the cycle - skip the polyline marker. Otherwise (no
         /// proto for the cycle: pure-suborbital or pre-materialize, OR the icon is suppressed for a
-        /// non-orbital phase) the polyline marker is the sole indicator - draw it. For the maintainer's
-        /// pure-suborbital case overlapInstanceVessels is empty so every cycle takes the draw branch.
+        /// non-orbital phase) the marker is the sole indicator - draw it.
         ///
-        /// Position contract mirrors the single-instance polyline tail in DrawMapMarkers verbatim:
-        /// resolve the body-fixed head via TryComputeGhostWorldPosition (skip on failure), then RIDE the
-        /// shared polyline via TryAnchorMarkerToPolyline - use the on-line position when it rides, else
-        /// skip this instance's marker (never draw off-line). The per-instance marker key is
+        /// Position contract: resolve the body-fixed head (skip on failure), then
+        /// <c>PlaceOverlapCopyMarker</c> - the on-line position when the shared line is drawn at this
+        /// head, else the resolved head itself, where <c>MayMarkOverlapCopyOffLine</c> allows it. The
+        /// recording's line is drawn only where its one head is, so a copy elsewhere would otherwise
+        /// show neither icon nor marker. The per-instance marker key is
         /// <c>recId + "#" + cycle</c> so hover/sticky state is independent across instances; the visible
         /// label is the shared mission name for all N (they ARE the same mission).
         /// </summary>
@@ -846,8 +848,8 @@ namespace Parsek
                 return false;
 
             // Orbital no-double-marker join: if a live, non-suppressed proto icon already draws this
-            // cycle, skip the polyline marker. A pid of 0 means no proto for the cycle (pure-suborbital
-            // or not yet materialized) -> draw the polyline marker.
+            // cycle, skip the marker. A pid of 0 means no proto for the cycle (pure-suborbital
+            // or not yet materialized) -> draw the marker.
             uint instancePid = GhostMapPresence.TryGetOverlapInstancePidForCycle(recordingIndex, cycle);
             if (instancePid != 0
                 && !GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(instancePid))
@@ -872,9 +874,15 @@ namespace Parsek
                 && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(placement.Refusal, true))
                 return false;
 
-            // Ride the SINGLE shared polyline at this instance's head; never draw off-line.
-            if (!Parsek.Display.GhostTrajectoryPolylineRenderer.TryAnchorMarkerToPolyline(
-                    rec.RecordingId, headUT, out Vector3 markerPos))
+            // On the SINGLE shared line while it is drawn at this copy's instant, else at the copy's
+            // own recorded place (the line follows the recording's one head, not this copy). The
+            // caller only visits recordings with a live engine ghost, so none is suppressed here.
+            var place = Parsek.Display.GhostTrajectoryPolylineRenderer.PlaceOverlapCopyMarker(
+                rec.RecordingId, headUT, placed, (Vector3)placement.WorldPos,
+                GhostMapPresence.MayMarkOverlapCopyOffLine(
+                    rec, recordingIndex, instancePid, null, committed, flight.Engine.CurrentLoopUnits),
+                out Vector3 markerPos, out _, out _);
+            if (place == Parsek.Display.GhostTrajectoryPolylineRenderer.OverlapCopyMarkerPlace.None)
                 return false;
 
             // Per-instance key (hover-collision fix): distinct keys, identical labels are fine
@@ -896,8 +904,8 @@ namespace Parsek
                 MapRenderTrace.EmitMarker(
                     MapRenderTrace.RenderSurface.ImguiLabeledMarker, rec.RecordingId, headUT,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "vessel={0} cycle={1} markerPos={2} overlapInstance=True",
-                        label, cycle, MapRenderTrace.FormatVector3(markerPos)));
+                        "vessel={0} cycle={1} markerPos={2} overlapInstance=True place={3}",
+                        label, cycle, MapRenderTrace.FormatVector3(markerPos), place));
 
             return true;
         }
