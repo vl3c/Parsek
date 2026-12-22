@@ -13,11 +13,21 @@ namespace Parsek
     /// <c>SCENARIO</c> proto already in <c>game.scenarios</c> (a race save gets its proto before
     /// it first starts, R1-10). Instance state only: nothing here survives the instance, so the
     /// Cold load roots do not change.</para>
+    ///
+    /// <para>While Parsek is inert (<see cref="ParsekGameModeGate"/>: a mission or scenario game,
+    /// a failed first backup, a load fault, a pre-Parsek backup folder, the teleport test mode) the
+    /// whole node goes back as loaded. All but the first of those are decided inside
+    /// <c>ParsekScenario.OnLoad</c>, and stock loads the modules in the save's node order
+    /// (decompiled <c>ScenarioRunner.LoadModules</c>), so OnSave asks the gate again: a mark that
+    /// loaded before ParsekScenario armed a hold is still written back untouched.</para>
     /// </summary>
-    // The creation option must keep stock from adding this module to a game on its own
-    // (GamePersistence.UpdateScenarioModules adds only for an AddToNew* / AddToExisting* option)
-    // while keeping a proto the save already carries. It appears only here; RaceModeTests
-    // .MarkSurvivesSaveLoad is the live proof.
+    // None keeps stock from adding this module to a game on its own and from ever removing it:
+    // stock reads the option bits only to add (AddToNew* / AddToExisting*) or remove
+    // (RemoveFrom*) a proto, in GamePersistence.CreateNewGame / UpdateScenarioModules. A proto the
+    // save carries needs no option (decompiled, KSP 1.12.5): Game(ConfigNode) keeps every SCENARIO
+    // child, ScenarioRunner.LoadModules instantiates by type name and target scene, Game.Save
+    // writes every proto, and one with no live module goes back as loaded, so the mark also
+    // survives a session without Parsek. RaceModeTests.MarkSurvivesSaveLoad is the live proof.
     [KSPScenario(ScenarioCreationOptions.None,
         GameScenes.FLIGHT, GameScenes.SPACECENTER, GameScenes.TRACKSTATION, GameScenes.EDITOR)]
     public sealed class ParsekRaceScenario : ScenarioModule
@@ -66,13 +76,14 @@ namespace Parsek
 
         public override void OnSave(ConfigNode node)
         {
+            bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
             int handlerWritten;
             int written = RaceScenarioChildren.WriteBack(
-                keptNode, node, held ? null : childHandlers, out handlerWritten);
+                keptNode, node, verbatim ? null : childHandlers, out handlerWritten);
             ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Mark saved: {0} entr{1} written back, {2} child(ren) by handler{3}",
                 written, written == 1 ? "y" : "ies", handlerWritten,
-                keptNode == null ? " (no node was loaded)" : held ? " (held verbatim)" : ""));
+                keptNode == null ? " (no node was loaded)" : verbatim ? " (held verbatim)" : ""));
         }
 
         private void LogHeld(string reason)
