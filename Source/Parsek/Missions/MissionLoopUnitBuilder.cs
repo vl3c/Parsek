@@ -651,6 +651,13 @@ namespace Parsek
                 }
             }
 
+            // 7e-ii. A supply route's docked time left out of its loop: the timing above is final, so
+            //        the unit is known to be flat or not. Null (every other mission) changes nothing.
+            ApplyRouteStayCuts(
+                mission, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
+                relaunchSchedule, phaseLocked, solution.P,
+                ref loiterCuts, ref effectiveCadence, ref effectiveOverlapCadence);
+
             // M4c arrival-amber transition (set/clear once per change): evaluated on EVERY build,
             // not just inside the re-aim branch, so the amber also CLEARS when re-aim disengages,
             // the station vanishes, or the dual constraint resolves (arrivalHold defaults to None
@@ -2905,6 +2912,7 @@ namespace Parsek
                     // mission without one keeps its signature byte-identical.
                     if (m.SpanStartFloorUT > 0.0)
                         sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
+                    AppendRouteStayCuts(sb, m);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold
                     // them in (a start/end-trim change must rebuild).

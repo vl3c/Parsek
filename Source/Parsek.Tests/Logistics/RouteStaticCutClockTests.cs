@@ -235,32 +235,46 @@ namespace Parsek.Tests.Logistics
         // One copy, in every reader
         // ------------------------------------------------------------------
 
-        // catches: the trap of a cut run repeating faster than its recording is long: every
-        // reader that compares the cadence with the recorded span draws or follows a second
-        // ghost ship. Flight, the KSC and the map overlap sweeps (UnitMemberOverlaps), the watch
-        // clock, the "Warp to..." next launch and the map shadow driver.
+        // The trap of a run that repeats faster than its recording is long: every reader that
+        // compares the cadence with the recorded span draws or follows a second ghost ship.
+
+        // catches: flight, the KSC and the map sweeps drawing two copies.
         [Fact]
-        public void ACutRunRepeatingBackToBack_IsOneCopyEverywhere()
+        public void ACutRunRepeatingBackToBack_IsOneCopy()
         {
             LoopUnit unit = Relay();
-            Assert.True(unit.OverlapCadenceSeconds < End - Start); // the raw span would say overlap
+            Assert.True(unit.OverlapCadenceSeconds < End - Start); // the recorded span would say overlap
             Assert.False(GhostPlaybackLogic.UnitMemberOverlaps(unit));
+        }
 
-            // 100 s into launch 3 the one ghost is past the cut: recorded 111.44 + 100 + 46.72. An
-            // overlap reading would give a copy 100 s into the recording, inside the cut.
-            double now = Anchor + 3 * Played + 100.0;
+        // catches: the watch camera following a copy that is not drawn. 100 s into launch 3 the
+        // ghost is past the cut, at recorded 111.44 + 100 + 46.72; an overlap reading gives a copy
+        // 100 s into the recording.
+        [Fact]
+        public void WatchClock_FollowsTheOneCopy()
+        {
             var engine = new GhostPlaybackEngine(null);
-            engine.SetLoopUnits(Set(unit));
-            Assert.True(engine.TryResolveUnitMemberPlaybackUT(0, now, Start, End, out double loopUT));
+            engine.SetLoopUnits(Set(Relay()));
+            Assert.True(engine.TryResolveUnitMemberPlaybackUT(
+                0, Anchor + 3 * Played + 100.0, Start, End, out double loopUT));
             Assert.Equal(258.16, loopUT, 6);
+        }
 
-            // With a wait of its own, a cut unit's next launch is on the span clock's cadence.
-            LoopUnit uneven = new LoopUnit(0, new[] { 0 }, Start, End, 150.0, Anchor, 120.0, null, null, null, null,
+        // catches: "Warp to..." reading the overlap cadence of a unit that does not overlap.
+        [Fact]
+        public void NextRelaunch_IsTheSpanClocks()
+        {
+            var unit = new LoopUnit(0, new[] { 0 }, Start, End, 150.0, Anchor, 120.0, null, null, null, null,
                 new List<LoopCut> { Cut(CutStart, CutEnd) });
-            Assert.Equal(Anchor + 150.0, MissionsWindowUI.ComputeNextRelaunchUT(uneven, Anchor + 1.0), 6);
+            Assert.Equal(Anchor + 150.0, MissionsWindowUI.ComputeNextRelaunchUT(unit, Anchor + 1.0), 6);
+        }
 
+        // catches: the map shadow driver reading an overlap.
+        [Fact]
+        public void MapShadowDriver_ReadsOneCopy()
+        {
             Assert.Equal(ShadowRenderDriver.ShadowScope.Faithful,
-                ShadowRenderDriver.ClassifyOverlapForMember(Set(unit), 0, out _, out _, Start, End));
+                ShadowRenderDriver.ClassifyOverlapForMember(Set(Relay()), 0, out _, out _, Start, End));
         }
 
         // catches: the played run hiding a real overlap: a launch every 60 s of a 116 s run is

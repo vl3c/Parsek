@@ -105,6 +105,13 @@ namespace Parsek
         // player mission never sets it.
         public double SpanStartFloorUT = -1.0;
 
+        // Route-owned backing missions only (never saved): the docked time a supply route's loop
+        // leaves out, sorted by start (Logistics/RouteStayCuts, plan-route-instant-docks.md). The
+        // loop-unit build puts them on a flat unit and refuses them on any other
+        // (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second; no
+        // code sets it yet.
+        public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedStayCuts;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost

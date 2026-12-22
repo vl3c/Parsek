@@ -529,6 +529,27 @@ Deviation from the brief: `UnitHasUniformCycles` still refuses a cut unit. The o
 admits plays each member 1:1 from its recorded offset after the launch, so a stage dropped after the
 stop would fall late by the cut; the per-cycle fall path already reads the cuts.
 
+**The loop builder takes the cuts.** `Mission.DockedStayCuts` (route-owned missions only, never saved,
+set by nobody yet). `MissionLoopUnitBuilder.TryBuildMissionUnit` puts them on a flat unit once its
+timing is final and lets it repeat as fast as the cut run plays (whole days on a pad-locked unit). It
+refuses them, and leaves the unit's recorded length and timing alone, with one reason: `scheduled-unit`
+(that clock ignores a unit's cuts; they must enter each launch's timing entry), `re-aimed-unit`, or
+`invalid-cuts` (unsorted, overlapping, outside the span, nothing left). A consumer learns that a unit
+took them from `CarriesStaticCuts(unit)`. `BuildSignature` carries `SC:<start>+<length>,|` only when
+cuts are set. With none set the unit and the signature are unchanged (`NoCutsSet_NothingChanges`).
+
+Step 1b's probe seam and its two flights are replaced by cells: on the relay fixture the docked rover
+moves 0.18 m across its cut (it settles on its wheels in the recording) while the same length taken from its drive jumps, and on an
+orbit two whole laps leave the ship in place while one and a half do not. The first lanes of the
+switch-on are the in-game proof.
+
+What the switch-on still needs: `BuildMission` reads and plans the stays and sets `DockedStayCuts`,
+cached on the route by its tree's signature (`RouteTrimService.LoopProbe` must save and restore that
+cache); a stored run length (new optional key, written only once the live unit took the cuts) that the
+interval, the countdown texts, the Trim window and the history read instead of `TransitDuration`; an
+existing route finishes a run under way on its old timing before it switches, with nothing owed; a
+rewind puts the run length back from the save before the clock is compared; the lanes re-pinned.
+
 Not handled, to decide before the switch-on: a combined vessel that DRIVES while docked stands in
 another place after the cut, so its ghost would jump there.
 
