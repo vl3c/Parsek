@@ -71,6 +71,41 @@ namespace Parsek.Tests
             Assert.Equal(2, CountGhostSkipLines("rec-cache-a"));
         }
 
+        // A second engine's ghosts outlive the own timeline's cleanup, so its lane keeps everything.
+        [Fact]
+        public void DestroyAllTimelineGhosts_ResetsTheOwnLane_AndLeavesASecondLaneAlone()
+        {
+            ParsekFlight host = CreateFlightHostForDestroyAllTimelineGhosts(new HashSet<string>());
+            ParsekFlightPlaybackLaneTests.Fill(host.Lane);
+            var other = new ParsekFlightPlaybackLane(null, null, null);
+            ParsekFlightPlaybackLaneTests.Fill(other);
+
+            host.DestroyAllTimelineGhosts("test-cleanup");
+
+            ParsekFlightPlaybackLaneTests.AssertCleared(
+                host.Lane, ParsekFlightPlaybackLaneTests.TeardownMembers);
+            ParsekFlightPlaybackLaneTests.AssertCleared(other);
+            Assert.Single(logLines, l => l.Contains("[Parsek][VERBOSE][Flight] Playback lane cleared: "
+                + "reason=test-cleanup logKeys=7"));
+        }
+
+        // The manual preview draws with the own lane, and its stop drops only the orbit keys.
+        [Fact]
+        public void StopPlayback_DropsTheOwnLanesOrbitKeys_AndLeavesASecondLaneAlone()
+        {
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            ParsekFlightPlaybackLaneTests.Fill(host.Lane);
+            var other = new ParsekFlightPlaybackLane(null, null, null);
+            ParsekFlightPlaybackLaneTests.Fill(other);
+
+            host.PlaybackHost.StopPlayback();
+
+            ParsekFlightPlaybackLaneTests.AssertCleared(
+                host.Lane, ParsekFlightPlaybackLaneTests.IndexKeyedMembers);
+            ParsekFlightPlaybackLaneTests.AssertCleared(other);
+            Assert.Single(logLines, l => l.Contains("reason=preview-stop index=-1 logKeys=2"));
+        }
+
         [Theory]
         [InlineData(GameScenes.FLIGHT, "scene-change-FLIGHT")]
         [InlineData(GameScenes.SPACECENTER, "scene-change-SPACECENTER")]
