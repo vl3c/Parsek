@@ -732,7 +732,7 @@ namespace Parsek.Tests
             const uint livePid = 3221171894u;
             const string liveGuid = "85ee72ccb9e04e6cb39113fd6f1b5bac";
             string dir = F.FixtureDir("bdock-relative-recorded");
-            if (dir == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            Assert.True(dir != null, "the committed bdock-relative-recorded fixture is missing");
 
             ConfigNode root = ConfigNode.Load(Path.Combine(dir, "persistent.sfs"));
             var model = Parsek.Tests.Analyzer.SaveDirectoryLoader.Load(dir, _ => null);

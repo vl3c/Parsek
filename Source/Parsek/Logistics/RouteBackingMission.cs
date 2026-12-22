@@ -2443,11 +2443,11 @@ namespace Parsek.Logistics
             HashSet<string> excludedKeys)
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows =
-                MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+                MissionMemberWindows.ComputeTrimmedMemberWindows(
                     view, roots, recordings, excludedKeys, null, out _, out _);
             return windows.Count == 0
                 ? double.NegativeInfinity
-                : MissionLoopUnitBuilder.ComputeTimingSpanEndUT(windows, recordings, out _);
+                : MissionMemberWindows.ComputeTimingSpanEndUT(windows, recordings, out _);
         }
 
         // One middle dock of ComputeIntermediateStopRender (a kept middle stop or a dropped

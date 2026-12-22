@@ -1,0 +1,283 @@
+schema = 1
+id = "PHC-1-station-direct-coast-record"
+tier = "operator"
+# =====================================================================================
+# PHC-1: RECORD A STATION-TO-STATION ROUTE FLIGHT WITH A DIRECT TRANSFER, its coast on rails
+# UNDER ONE LAP, the fixture `station-direct-recorded` the station ladder's step 5 is built
+# and proven on (docs/dev/plans/plan-route-destination-lock.md step 5, plan-routes-1-0-6
+# T2.5 / T5.0f). Step 4 repeats a whole recorded lap; a direct hop has none, so step 5 needs
+# a flight of this shape and `station-phasing-recorded` (PHC-0) cannot stand in for it.
+#
+# AUTHORED 2026-12-22, NEVER FLOWN (tag `pending-flight`). PHC-0's lane and mission with
+# other numbers only: no C# and no mission change.
+#
+# THE HOST: `station-pair-lko` (harness/tools/build_station_pair_lko.py is the authority;
+# LSD-5's header has the details), all three vessels on one orbit O (SMA 699745.83, ECC
+# 0.01035, periapsis 92.5 km, apoapsis 107.0 km, period 1957.06 s), save UT 355.83:
+#   `LSD5 Tug`  (active, pid 2710511000): one EMPTY RadialOreTank (part pid 2710011007),
+#               four RV-105 blocks, 80 MonoPropellant, an OKTO (reaction wheel).
+#   `Station A` (pid 2710512000) 40 m ahead: 225 Ore.
+#   `Station B` (pid 2710513000) 40 m behind: three EMPTY RadialOreTanks (the first part pid
+#               2710013003).
+#
+# THE DRIVE:
+#   0. Before the recording, Station B is phased AHEAD on O by the seam: at UT 365 its SMA
+#      drops 15 km (SetVesselOrbit op=shift dSma=-15000), it gains on A for 575 s at
+#      1.060698e-4 rad/s, and at UT 940 the SMA goes back up 15 km: B is on O again, 0.0610
+#      rad (42.7 km) ahead of A. PHC-0 holds it 2471 s for 0.2620 rad, because its coast is
+#      two laps longer. The recording starts after that.
+#   1. MISSION `station_pair_dock` with `phasingTransfer = true` and `phasingCoastLaps = 0`
+#      (recording on the tug from UT about 940, the mission from 959): dock with Station A
+#      (MechJeb), 75 Ore into the tug's tank, undock, switch to the tug, steady, back off
+#      1 s, coast 10 s, steady; 50 m clear of A; BURN 1, RCS backward to SMA 692245.83 (about
+#      12.1 m/s); burn 2 is scheduled half a period of the measured transfer orbit after
+#      burn 1's midpoint (`mlib.spair_burn2_schedule`: (laps + 0.5) x 1925.7 s, so 962.8 s);
+#      rails-warp to 60 s before it, about 872 s = 0.45 of a lap; BURN 2 to SMA 684745.83
+#      (about 12.4 m/s); the MEET: the tug passes 15.0 km under Station B and, 0.3 s before
+#      the closest approach, the seam shifts B's SMA by about -14,860 m so B sits 150 m above
+#      the tug; dock with Station B (MechJeb) and settle.
+#   2. Post-mission seam steps: the tug's 75 Ore into Station B's first tank, the undock, a
+#      rails warp to UT 7350, the parked reads, commit, quit. NO seal and NO route: the
+#      fixture ships the committed, unsealed tree (RDK-0's convention), and step 5's lane
+#      seals it and makes the route.
+#   3. What the fixture holds: one tree whose cargo windows are A (the mid-tree docked
+#      origin, a 75 Ore load) and B (75 Ore delivered), the two stations on DIFFERENT
+#      orbits: A on O (period 1957.06 s), B on the arrival orbit (period about 1895 s), and
+#      the coast between them one on-rails orbit segment of under one lap.
+#
+# THE NUMBERS, derived before the flight (two-body simulation of both burns from the
+# fixture's own elements, plus PHC-0's measured dock and separation times):
+#   dock A about UT 1050, undock 1056.6; burn 1 about 1141 to 1168, the transfer orbit about
+#        80 x 104 km; the on-rails coast about 1171 to 2043; burn 2 about 2103 to 2130, the
+#        tug on 77.5 x 92.0 km; the closest approach 15.0 km about 84 s after burn 2 (UT
+#        about 2214) at about 74 m/s; B then on SMA about 684,880 (lap about 1895.0 s), about
+#        215 m from the tug at about 0.3 m/s; dock B about 2693; green end about 2700.
+#   The meet does not depend on when burn 1 happens: any UT from 1100 to 2900 gives it 84 to
+#        88 s after burn 2. 10 s more or less of B's hold moves it 10 s. The same simulation
+#        puts PHC-0's meet 42 s later than it flew after 2.5 laps, so even that whole error
+#        leaves 40 s, and the machine needs a few seconds of distance samples.
+#   Ore: A 225 -> 150; the tug 0 -> 75 -> 0; B 0 -> 75. A + B + tug = 225 at every read.
+#   The mission's game-time bound (mlib.spair_game_time_bound, phasing and stabilize on) is
+#        UT 959 + 6332.8 = 7291.8, of which the transfer is 2916.8; the first post-mission
+#        wait (WarpToUT 7350) is past it plus 30 s.
+#   Recordings: PHC-0's measured 7 (the tug root, the A dock child, the A undock's two
+#        children, the B dock child, the B undock's two children), names `LSD5 Tug` 3,
+#        `Station A` 2, `Station B` 2.
+#
+# WATCH ITEMS on the first flight:
+#   - the coast's rails warp is only about 17 s of wall time at 50x. If it never starts the
+#     mission still flies the half lap at 1x and docks, but the recording then has no orbit
+#     segment: the coast's log pattern, with its two UT windows, is what reds that run;
+#   - that pattern's start window ends at UT 1499, 330 s past the expected 1171. A slow dock
+#     with A past it is red with a good flight: widen the pin, never the coast;
+#   - the meet: `gate xferMeetUt` / `xferShiftDSma` in the mission log, about 84 s after
+#     burn 2 against PHC-0's 39 s.
+#
+# HARVEST (the first action after a green run; no --force), from the run's own snapshot:
+#   python harness/tools/harvest_bdock_station.py --save-dir harness/results/<runId>_save
+#       --target-name station-direct-recorded --keep-parsek --expect-situation ORBITING
+# Then read the harvested tree: the docking tug recording (the one that starts at the undock
+# from A) must hold one on-rails ORBIT_SEGMENT longer than 600 s and shorter than 1500 s, not
+# predicted, and no segment of 1925 s or more before the dock with B.
+# In the SAME commit as the fixture, as PHC-0's harvest did (PR #3359):
+#   `test_saveparse` RECORDED_FIXTURES (beside `station-phasing-recorded`);
+#   `RecordingLayoutFixtureSweepTests`; the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
+#   rows only); `ReaimLandingCensusTests`' unit count and digest; `MeasuredOrbitTests`' fixture
+#   gate; the lane's measured numbers here, the tag `flown` and the status row.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: PHC-0's host and mission. Its flight cannot carry this claim: one tree has one
+#     transfer, and there the coast is 2.45 laps.
+#   2 explicit-UT waits only (WarpToUT 365 / 940 / 959 / 7350); the mission's coast is one
+#     native rails warp to an explicit UT.
+#   3 minimal dwells: PHC-0's (start 5 s, settle 5 s, back-off 1 s, coast 10 s, the 60 s
+#     align lead before burn 2, 2 s orbit settles).
+#   4 both burns at 1x; every wait around them warps.
+#   5 no coast lead: the transfer stays in Kerbin's SOI.
+#   6 fail fast: every mission phase has a named give-up; retry once, since the docks vary.
+#   7 tight windows: Ore pinned by `expect` reads; recordings 7 exactly; the coast's two UTs.
+#   8 tier operator: about 1,100 s of wall time expected (PHC-0 measured 1,217 s with 6,000
+#     more game seconds of 50x warp), under the 1,800 s longhaul floor.
+#   9 flight_efficiency.py after the first green flight; PHC-0's leftover was the 1x waits
+#     for the separation from A (39 s) and for the meet (30 s), kept at 1x on purpose.
+# =====================================================================================
+description = "PHC-1 (plan-route-destination-lock step 5, plan-routes-1-0-6 T5.0f / T2.5): records the fixture station-direct-recorded. Station B is phased a little ahead on the shared orbit by the seam; a tug docks with Station A and takes 75 Ore, undocks, flies an RCS transfer 15 km down in two burns half a lap apart, its coast of about 872 s (0.45 of a lap) on rails, the seam lowers Station B onto its orbit as it passes under, and the tug docks with B and delivers the 75 Ore; the tree is committed unsealed."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "direct-hop", "dock", "undock", "mechjeb", "rcs",
+        "warp-rails", "fixture-producer", "harvest", "PHC-1", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-pair-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "station_pair_dock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Station A holds 225 Ore; the tug and Station B none.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710511000,2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  # 0: phase Station B 0.0610 rad ahead on O (15 km down for about 575 s, then back up).
+  { cmd = "WarpToUT",            args = { ut = "365", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "phc1-phase" },                         expect = "OK" },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "shift", dSma = "-15000" }, label = "pd", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "940", maxRate = "50" },                   expect = "OK", budget = 300 },
+  { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "shift", dSma = "15000" }, label = "pu", expect = "OK" },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "959", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "phc1-fly" },                           expect = "OK" },
+  # 1: dock A and take 75 Ore, undock, the direct transfer (half a lap between the burns),
+  # the shift, dock B.
+  { phase = "mission",           expect = "MISSION-OK", budget = 5400 },
+  { cmd = "MissionMark",         args = { label = "phc1-docked-b" },                      expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "active" }, label = "dk",                expect = "OK" },
+  # 2: the tug's 75 Ore into Station B's first tank, the undock, a rails warp past the bound.
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710013003", resource = "Ore" }, label = "tr", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "phc1-undock" },                        expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "7350", maxRate = "50" },                  expect = "OK", budget = 540 },
+  { cmd = "MissionMark",         args = { label = "phc1-parked" },                        expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rfa", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rfb", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "rft", expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "phc1-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[driver.missionParams]
+tugName                = "LSD5 Tug"
+firstTargetName        = "Station A"
+secondTargetName       = "Station B"
+startSettleSeconds     = 5
+targetTimeoutSeconds   = 60
+settleSeconds          = 5
+transferPart           = "RadialOreTank"
+transferPartPid        = "2710011007"
+transferResource       = "Ore"
+seamTimeoutSeconds     = 60
+switchTimeoutSeconds   = 60
+# A short back-off: its push changes the tug's orbit shape, which the meet inherits as
+# relative speed (0.6 m/s gives under 0.7 m/s at B).
+backoffSeconds         = 1
+backoffTranslation     = 0.3
+coastSeconds           = 10
+# After the undock: Station A, then the tug, held under SAS until it turns slower than
+# 0.03 rad/s (30 s give-up each), as RDK-0.
+stabilizeAfterUndock        = true
+stabilizeMaxAngularVelocity = 0.03
+stabilizeTimeoutSeconds     = 30
+# THE DIRECT TRANSFER (mlib's station_pair_dock section, "THE PHASING TRANSFER" with no
+# whole laps): 15 km down in two burns, half a lap of the 692245.83 m transfer orbit
+# between their middles.
+phasingTransfer                 = true
+phasingSmaMeters                = 692245.83
+arrivalSmaMeters                = 684745.83
+phasingCoastLaps                = 0
+phasingMinSeparationMeters      = 50
+phasingSeparationTimeoutSeconds = 300
+phasingGuardDistanceMeters      = 20
+phasingAlignErrorDegrees        = 3
+phasingAlignTimeoutSeconds      = 120
+phasingAlignLeadSeconds         = 60
+phasingBurnTranslation          = 0.3
+phasingFineTranslation          = 0.1
+phasingFineBandMeters           = 600
+phasingBurnMaxApErrorDegrees    = 10
+phasingBurnTimeoutSeconds       = 180
+phasingBurn2LateSeconds         = 30
+phasingSettleSeconds            = 2
+# The meet: Station B (on O, SMA 699745.83 after the pre-phase) lowered to 150 m above the
+# tug 0.3 s before the closest approach, which must read 5 to 30 km.
+secondStationPid        = "2710513000"
+secondStationSmaMeters  = 699745.83
+meetRadialOffsetMeters  = 150
+meetFireLeadSeconds     = 0.3
+meetLateSeconds         = 5
+meetMinSeparationMeters = 5000
+meetMaxSeparationMeters = 30000
+meetTimeoutSeconds      = 900
+# bdock_dock_transfer's DOCK keys (as RDK-0's; the B dock starts 150 to 310 m out).
+dockSpeedMetersPerSec  = 0.5
+dockTimeoutSeconds     = 1500
+dockNoProgressSeconds  = 120
+
+[dimensionsCovered]
+# dock-producer <- `Route proof dock window captured: ... kind=DockingPort` (A, then B)
+# warp-rails    <- the coast's on-rails section (`Reference frame transition: ->
+#                  OrbitalCheckpoint` then `OrbitalCheckpoint -> Absolute`) inside the mission
+D5  = ["cross-tree-foreign-dock", "undock-split"]
+D7  = ["dock-undock"]
+D10 = ["dock-producer", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# PHC-0's measured shape (2026-12-20): the same flight with a shorter coast.
+count = { min = 7, max = 7 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY, as PHC-0 measured: two docks, two undocks, one committed tree.
+gating            = false
+trees             = { min = 1, max = 1 }
+committedTrees    = { min = 1, max = 1 }
+branchPoints      = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
+recordingNames    = { "LSD5 Tug" = { min = 3, max = 3 }, "Station A" = { min = 2, max = 2 }, "Station B" = { min = 2, max = 2 } }
+
+[expectations.logContracts]
+required = [
+  "readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  # 0. THE PRE-PHASE: Station B 15 km down at UT 365 (loaded, beside the tug; the radius
+  # scales with the SMA: posDelta about 15,030 m), back up at UT 940 (about 43 km
+  # ahead, unloaded; the seam keeps the first remembered orbit).
+  "(?s)MISSIONMARK label=phc1-phase (?:(?!MISSIONMARK label=phc1-fly ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=36[0-9]\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=-15000\\.0 dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=6847[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.01[0-9]{4} peAfter=77[0-9]{3} apAfter=9[0-9]{4} posDelta=(?:14[6-9]|15[0-3])[0-9]{2}\\.[0-9] memory=new",
+  "(?s)MISSIONMARK label=phc1-phase (?:(?!MISSIONMARK label=phc1-fly ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=9(?:39|4[0-9])\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=15000\\.0 dInc=0\\.000 smaBefore=6847[0-9]{2}\\.[0-9] smaAfter=6997[0-9]{2}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.01[0-9]{4} peAfter=92[0-9]{3} apAfter=10[0-9]{4} posDelta=(?:14[6-9]|15[0-3])[0-9]{2}\\.[0-9] memory=kept",
+  # 1. THE FLIGHT: the A dock window, the transfer into the tug, the A undock; the coast on
+  # rails, one stretch from UT 1100 to 1499 to UT 2000 to 2399 (so 501 to 1299 s: never a
+  # whole 1925.7 s lap, and a coast that never warped is red); the meet's shift (B 15 km
+  # above the tug lowered to 150 m above it: dSma about -14,860, B far enough away to be on
+  # rails); the B dock window.
+  "Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710512000 kind=DockingPort ",
+  "(?s)MISSIONMARK label=phc1-fly (?:(?!MISSIONMARK label=phc1-docked-b ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=75\\.0000 sources=1 destBefore=0\\.0000 destAfter=75\\.0000 destMax=75\\.0000(?:(?!MISSIONMARK label=phc1-docked-b ).)*?partaction applied button=undock ",
+  "(?s)MISSIONMARK label=phc1-fly (?:(?!MISSIONMARK label=phc1-docked-b ).)*?Reference frame transition: -> OrbitalCheckpoint at UT=1[1-4][0-9]{2}\\.[0-9]{2}(?:(?!MISSIONMARK label=phc1-docked-b |Reference frame transition: ).)*?Reference frame transition: OrbitalCheckpoint -> Absolute at UT=2[0-3][0-9]{2}\\.[0-9]{2}",
+  "(?s)MISSIONMARK label=phc1-fly (?:(?!MISSIONMARK label=phc1-docked-b ).)*?setvesselorbit applied: op=shift pid=2710513000 vessel='Station B' body=Kerbin ut=[0-9]+\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=-1[3-6][0-9]{3}\\.[0-9] dInc=0\\.000 smaBefore=6997[0-9]{2}\\.[0-9] smaAfter=68[0-9]{4}\\.[0-9] incBefore=[0-9.]+ incAfter=[0-9.]+ ecc=0\\.01[0-9]{4} peAfter=7[0-9]{4} apAfter=9[0-9]{4} posDelta=1[3-6][0-9]{3}\\.[0-9] memory=kept",
+  "Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710513000 kind=DockingPort ",
+  # 2. The tug's 75 Ore into Station B's first tank, the undock.
+  "(?s)MISSIONMARK label=phc1-docked-b (?:(?!MISSIONMARK label=phc1-undock ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=75\\.0000 sources=1 destBefore=0\\.0000 destAfter=75\\.0000 destMax=75\\.0000",
+  "(?s)MISSIONMARK label=phc1-undock (?:(?!partaction applied button=).)*?partaction applied button=undock pid=[0-9]+ part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* ",
+  # The parked reads: A 150, B 75, the tug 0.
+  "(?s)MISSIONMARK label=phc1-parked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=75\\.0000 actual=(?:74|75)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=0\\.0000 actual=0\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+  "setvesselorbit rejected",
+]
+
+[runtime]
+# A LoadGame (300 s), one rails warp before the recording (about 15 s), the mission (up to
+# 5,400 s wall, the step's own cap: two MechJeb docks and two burns at 1x, the coast
+# natively warped), a rails warp of about 4,650 game s at 50x, a commit and a save. About
+# 1,100 s expected.
+budgetSeconds = 6000
+
+[retry]
+policy = "once"

@@ -101,16 +101,9 @@ namespace Parsek.Tests
             Assert.True(File.Exists(reconcilerPath),
                 "GhostRenderReconciler.cs missing: " + reconcilerPath);
 
-            bool sawDefinition = false;
-            foreach (string line in File.ReadLines(reconcilerPath))
-            {
-                // The method DEFINITION carries no leading dot, so it is NOT the forbidden call-form token.
-                if (line.IndexOf("void CheckIntentAgainstOldTruth(", StringComparison.Ordinal) >= 0)
-                {
-                    sawDefinition = true;
-                    break;
-                }
-            }
+            // The method DEFINITION carries no leading dot, so it is NOT the forbidden call-form token.
+            bool sawDefinition = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(reconcilerPath))
+                .IndexOf("void CheckIntentAgainstOldTruth(", StringComparison.Ordinal) >= 0;
 
             Assert.True(sawDefinition,
                 "the Phase-8 unwiring KEEPS the CheckIntentAgainstOldTruth method (exercised by "

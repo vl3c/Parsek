@@ -408,8 +408,8 @@ namespace Parsek.Tests
                 ParsekScenarioOnLoadStepOrderTests.PhasesBeforeTheLastStoreLoads().Select(row => (string)row[0]));
             string controllers = System.IO.Path.Combine(
                 OptimizerTransferCohesionTests.RepoRoot(), "Source", "Parsek", "Controllers");
-            string all = ParsekScenarioSourceFiles.ReadAll(controllers);
-            string main = System.IO.File.ReadAllText(System.IO.Path.Combine(controllers, "ParsekScenario.cs"));
+            string all = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadAll(controllers));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(System.IO.Path.Combine(controllers, "ParsekScenario.cs")));
             int cold = main.IndexOf("private void OnLoadFlowCold(", System.StringComparison.Ordinal);
             Assert.True(cold >= 0, "OnLoadFlowCold moved out of ParsekScenario.cs");
             int coldEnd = main.IndexOf("\n        }\n", cold, System.StringComparison.Ordinal);

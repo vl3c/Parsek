@@ -2090,8 +2090,8 @@ namespace Parsek.Tests
         [Fact]
         public void TheRewatchFlightStartReappliesTheDroneRightAfterTheLoadClear()
         {
-            string scenario = File.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekScenario.cs")));
+            string scenario = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers", "ParsekScenario.cs"))));
             int clear = scenario.IndexOf("CameraDroneIdentity.ClearOnLoad(\"OnLoad\");", StringComparison.Ordinal);
             int reapply = scenario.IndexOf("RewatchSession.ReapplyDroneIdentityOnLoad(", StringComparison.Ordinal);
             Assert.True(clear > 0 && reapply > clear && reapply - clear < 400,

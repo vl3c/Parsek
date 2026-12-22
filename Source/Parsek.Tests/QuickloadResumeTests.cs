@@ -1609,8 +1609,8 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
-            string scenarioSrc = ParsekScenarioSourceFiles.ReadText(
-                System.IO.Path.Combine(srcRoot, "Controllers/ParsekScenario.cs"));
+            string scenarioSrc = SourceScanText.StripCSharpComments(ParsekScenarioSourceFiles.ReadText(
+                System.IO.Path.Combine(srcRoot, "Controllers/ParsekScenario.cs")));
 
             int methodStart = scenarioSrc.IndexOf(
                 "private static void SaveActiveTreeIfAny(ConfigNode node)",
@@ -1642,8 +1642,8 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
-            string flightSrc = ParsekFlightSourceFiles.ReadText(
-                System.IO.Path.Combine(srcRoot, "Controllers/ParsekFlight.cs"));
+            string flightSrc = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(
+                System.IO.Path.Combine(srcRoot, "Controllers/ParsekFlight.cs")));
 
             Assert.Contains("CopyRewindSaveToRoot(activeTree, recorder,", flightSrc);
             Assert.Contains("ParsekFlight.CopyRewindSaveToRoot(host.activeTree, splitRecorder);", flightSrc);
@@ -1656,8 +1656,8 @@ namespace Parsek.Tests
             string srcRoot = System.IO.Path.GetFullPath(
                 System.IO.Path.Combine(System.AppDomain.CurrentDomain.BaseDirectory,
                     "..", "..", "..", "..", "Parsek"));
-            string flightSrc = ParsekFlightSourceFiles.ReadText(
-                System.IO.Path.Combine(srcRoot, "Controllers/ParsekFlight.cs"));
+            string flightSrc = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadText(
+                System.IO.Path.Combine(srcRoot, "Controllers/ParsekFlight.cs")));
 
             int methodStart = flightSrc.IndexOf(
                 "IEnumerator RestoreActiveTreeFromPending()",

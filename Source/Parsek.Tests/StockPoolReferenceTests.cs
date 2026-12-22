@@ -1232,6 +1232,7 @@ namespace Parsek.Tests
         [Fact]
         public void AffectsPool_CoversEveryTypeWithADelta()
         {
+            int fundsTypes = 0, scienceTypes = 0;
             foreach (GameActionType type in Enum.GetValues(typeof(GameActionType)))
             {
                 var a = new GameAction
@@ -1243,11 +1244,21 @@ namespace Parsek.Tests
                     AdjustmentAmount = 1,
                 };
                 if (FundsModule.TryGetRowDelta(a, out double fd) && fd != 0.0)
+                {
+                    fundsTypes++;
                     Assert.True(StockPoolReference.IsPoolRow(StockPool.Funds, a), type.ToString());
+                }
                 a.AdjustmentPool = StockPool.Science;
                 if (ScienceModule.TryGetRowDelta(a, out double sd) && sd != 0.0)
+                {
+                    scienceTypes++;
                     Assert.True(StockPoolReference.IsPoolRow(StockPool.Science, a), type.ToString());
+                }
             }
+            // The sweep only checks types whose probe row has a delta: a new paying field left out
+            // of the probe above would skip its type in silence.
+            Assert.Equal(13, fundsTypes);
+            Assert.Equal(10, scienceTypes);
         }
 
         [Fact]

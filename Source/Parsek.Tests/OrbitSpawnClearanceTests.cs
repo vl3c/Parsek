@@ -394,7 +394,7 @@ namespace Parsek.Tests
         {
             string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek", folder, file));
-            return Regex.Replace(File.ReadAllText(path), @"//[^\r\n]*", string.Empty).Replace("\r", "");
+            return Regex.Replace(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)), @"//[^\r\n]*", string.Empty).Replace("\r", "");
         }
 
         private static string Body(string source, string signature)

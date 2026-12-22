@@ -94,8 +94,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", ".."));
-            string src = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers",
-                "FarWatchController.Gaps.cs"));
+            string src = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(root, "Source", "Parsek", "Controllers",
+                "FarWatchController.Gaps.cs")));
             int start = src.IndexOf("private void UpdateMissionCopyAfterHold()", StringComparison.Ordinal);
             Assert.True(start >= 0);
             int end = src.IndexOf("switch (step)", start, StringComparison.Ordinal);
@@ -392,7 +392,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
                 "..", "..", "..", "..", "..", "Source", "Parsek"));
-            return File.ReadAllText(Path.Combine(root, rel));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(root, rel)));
         }
 
         private static string Body(string src, string signature)
@@ -587,6 +587,7 @@ namespace Parsek.Tests
             int check = follow.IndexOf("CameraDrone.ValidateState(world - body.position, heldVObt,", StringComparison.Ordinal);
             Assert.True(make >= 0 && make < check);
             Assert.Equal(CountOf(Read("Controllers/CameraDrone.cs"), ".UpdateFromStateVectors("), 2);
+            Assert.Contains("MakeHoldableForWrite(worldPos - body.position, ref worldObtVel, body, \"build\");", drone);
             Assert.True(drone.IndexOf("MakeHoldableForWrite(worldPos - body.position, ref worldObtVel, body, \"build\");", StringComparison.Ordinal)
                 < drone.IndexOf("orbit.UpdateFromStateVectors((worldPos", StringComparison.Ordinal));
         }
@@ -662,6 +663,7 @@ namespace Parsek.Tests
         {
             string flight = Read("Controllers/ParsekFlight.cs");
             string exit = Body(flight, "internal void EndFarWatchOnWatchExit()");
+            Assert.Contains("TryHoldForEndSpawn", exit);
             Assert.True(exit.IndexOf("TryHoldForEndSpawn", StringComparison.Ordinal)
                 < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
             string act = Body(flight, "internal void OnWatchedGhostSpawnedFromPolicy(uint vesselPid)");
@@ -694,6 +696,7 @@ namespace Parsek.Tests
             Assert.True(force >= 0 && force < upd.IndexOf("DestroyDrone(\"end-spawn-switch\")", StringComparison.Ordinal));
             Assert.Contains("host.VoidShipRunManifestForEndSpawnSwitch(", upd);
             Assert.DoesNotContain("RestoreShipCamera", upd);
+            Assert.Contains("endReason = FarWatchEndReason.WatchExit;", upd);
             Assert.True(upd.IndexOf("endReason = FarWatchEndReason.WatchExit;", StringComparison.Ordinal)
                 < upd.IndexOf("PlaceBesideShip(CameraDrone.HandbackOffsetMeters)", StringComparison.Ordinal));
             string tick = Body(gaps, "private void TickEndSpawnPending()");
@@ -703,15 +706,19 @@ namespace Parsek.Tests
             string main = Read("Controllers/FarWatchController.cs");
             Assert.Contains("TickEndSpawnPending();", main);
             string back = Body(main, "private void BeginHandoverBack()");
+            Assert.Contains("if (endSpawnTarget != null)", back);
             Assert.True(back.IndexOf("if (endSpawnTarget != null)", StringComparison.Ordinal)
                 < back.IndexOf("PlaceBesideShip(", StringComparison.Ordinal));
             string hb = Body(main, "private void UpdateHandoverBack()");
+            Assert.Contains("UpdateEndSpawnSwitch();", hb);
             Assert.True(hb.IndexOf("UpdateEndSpawnSwitch();", StringComparison.Ordinal)
                 < hb.IndexOf("RestoreShipCamera();", StringComparison.Ordinal));
             // The hand-back's failures fall back to the spawned vessel before any abort.
             Assert.Contains("TryFallBackToSpawnedVessel(\"ship-gone\")", hb);
+            Assert.Contains("TryFallBackToSpawnedVessel(\"ship-never-loaded\")", hb);
             Assert.True(hb.IndexOf("TryFallBackToSpawnedVessel(\"ship-never-loaded\")", StringComparison.Ordinal)
                 < hb.IndexOf("Transition(FarWatchTrigger.ShipNeverLoaded", StringComparison.Ordinal));
+            Assert.Contains("TryFallBackToSpawnedVessel(\"switch-failed-after-retry\")", hb);
             Assert.True(hb.IndexOf("TryFallBackToSpawnedVessel(\"switch-failed-after-retry\")", StringComparison.Ordinal)
                 < hb.IndexOf("AbortHandbackSwitch(cameraLost ? \"camera-lost\" : \"switch-failed-after-retry\"", StringComparison.Ordinal));
             // The near watch: the spawn is announced once and takes focus only as a fallback.
@@ -739,6 +746,7 @@ namespace Parsek.Tests
         public void Cycle_TriesTheNewerMissionCopyFirst()
         {
             string body = Body(Read("Controllers/WatchModeController.cs"), "internal void CycleToNextWatchable()");
+            Assert.Contains("TryCycleToNewerMissionCopyInFarWatch()", body);
             Assert.True(body.IndexOf("TryCycleToNewerMissionCopyInFarWatch()", StringComparison.Ordinal)
                 < body.IndexOf("ResolveCycleTarget(", StringComparison.Ordinal));
         }
@@ -761,6 +769,7 @@ namespace Parsek.Tests
         {
             string body = Body(Read("Controllers/ParsekFlight.cs"),
                 "internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)");
+            Assert.Contains("FindWatchedOverlapCopyForFarWatch(index)", body);
             Assert.True(body.IndexOf("FindWatchedOverlapCopyForFarWatch(index)", StringComparison.Ordinal)
                 < body.IndexOf("engine.ghostStates.TryGetValue(index, out state)", StringComparison.Ordinal));
         }
@@ -774,6 +783,7 @@ namespace Parsek.Tests
             int notify = src.IndexOf("host.NotifyFarWatchMissionCopyNotDrawn(rootIndex);", StringComparison.Ordinal);
             Assert.True(line >= 0 && notify > line);
             string exit = Body(Read("Controllers/ParsekFlight.cs"), "internal void EndFarWatchOnWatchExit()");
+            Assert.Contains("ConsumeWatchExitKeep()", exit);
             Assert.True(exit.IndexOf("ConsumeWatchExitKeep()", StringComparison.Ordinal)
                 < exit.IndexOf("RequestEnd(FarWatchEndReason.WatchExit)", StringComparison.Ordinal));
         }
@@ -786,6 +796,7 @@ namespace Parsek.Tests
             string src = Read("Controllers/FarWatchController.cs");
             Assert.Contains("HideStageStack();", Body(src, "private void SetInputLock()"));
             string remove = Body(src, "private void RemoveInputLock()");
+            Assert.Contains("RestoreStageStack(", remove);
             Assert.True(remove.IndexOf("RestoreStageStack(", StringComparison.Ordinal)
                 < remove.IndexOf("if (!inputLockSet) return;", StringComparison.Ordinal));
             Assert.Contains("DeleteDroneAlarms(d.persistentId, reason);", Body(src, "private void DestroyDrone(string reason)"));
@@ -797,6 +808,7 @@ namespace Parsek.Tests
         public void ShipLost_CapturesTheLastPlaceFirst()
         {
             string body = Body(Read("Controllers/FarWatchController.cs"), "internal void OnVesselWillDestroy(Vessel v)");
+            Assert.Contains("CaptureShipLastPlace(v);", body);
             Assert.True(body.IndexOf("CaptureShipLastPlace(v);", StringComparison.Ordinal)
                 < body.IndexOf("ship = null;", StringComparison.Ordinal));
             Assert.Contains("HandleShipLost();", body);

@@ -134,8 +134,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string text = SourceTextCache.ReadAllText(Path.Combine(
-                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Checkpoint.cs"));
+            string text = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "Controllers", "ParsekFlightGhostPositioner.Checkpoint.cs")));
             Assert.DoesNotContain("before = section.frames[0]", text);
             Assert.Contains("DecideCheckpointPlacementSurface(", text);
         }
@@ -194,7 +194,7 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            return SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", fileName));
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", fileName)));
         }
 
         /// <summary>

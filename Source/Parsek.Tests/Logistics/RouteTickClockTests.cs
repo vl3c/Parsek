@@ -79,8 +79,8 @@ namespace Parsek.Tests.Logistics
         {
             string projectRoot = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string source = ParsekScenarioSourceFiles.ReadText(Path.Combine(projectRoot, "Source", "Parsek", "Controllers", "ParsekScenario.cs"))
-                .Replace("\r\n", "\n");
+            string source = SourceScanText.StripCSharpComments(SourceScanText.NormalizeLineEndings(
+                ParsekScenarioSourceFiles.ReadText(Path.Combine(projectRoot, "Source", "Parsek", "Controllers", "ParsekScenario.cs"))));
             int start = source.IndexOf("        private void Update()\n", StringComparison.Ordinal);
             Assert.True(start >= 0, "ParsekScenario.Update is missing");
             int end = source.IndexOf("\n        }\n", start, StringComparison.Ordinal);

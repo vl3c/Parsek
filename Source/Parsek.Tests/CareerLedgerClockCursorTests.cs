@@ -80,6 +80,34 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RowPassedWithoutRecalculating_IsJudgedOnceAndMovesTheReachedClock()
+        {
+            var judged = new List<KeyValuePair<double, double>>();
+            var cursor = new CareerLedgerClockCursor(
+                "ts",
+                nextActionUTAfter: afterUT => afterUT < 500.0 ? 500.0 : double.PositiveInfinity,
+                recalculate: (ut, reason) => recalcs.Add(new KeyValuePair<double, string>(ut, reason)),
+                passesWithoutRecalculation: (afterUT, nowUT) =>
+                {
+                    judged.Add(new KeyValuePair<double, double>(afterUT, nowUT));
+                    return true;
+                });
+            cursor.Advance(100.0);
+
+            Assert.False(cursor.Advance(800.0));
+            Assert.False(cursor.Advance(900.0));
+
+            // The row at 500 was judged at 800; 900 has no row left to judge.
+            Assert.Equal(
+                new[] { new KeyValuePair<double, double>(100.0, 800.0) }, judged);
+            Assert.Empty(recalcs);
+
+            // The clock did reach 800, so moving back behind it recalculates.
+            Assert.True(cursor.Advance(700.0));
+            Assert.Equal("ts-clock-backward", recalcs[0].Value);
+        }
+
+        [Fact]
         public void KscReasonHelper_MatchesCursorFormat()
         {
             Assert.Equal(

@@ -82,7 +82,8 @@ namespace Parsek.Tests
         [Fact]
         public void Comparator_DocumentsSeamOmission_AndNamesThisGate()
         {
-            string src = ReadParsekSource("MapRender/GeometryParityComparator.cs");
+            // The one check here whose subject IS a comment, so it reads the raw text.
+            string src = SourceTextCache.ReadAllText(SourcePath("MapRender/GeometryParityComparator.cs"));
             Assert.Contains("SeamFieldsDrawIrrelevantSourceGateTests", src);
             Assert.Contains("Phase-10 A4", src);
         }
@@ -90,6 +91,9 @@ namespace Parsek.Tests
         // ---- helpers (mirrors FailClosedWiringSourceGateTests) ----
 
         private static string ReadParsekSource(string relPath)
+            => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(SourcePath(relPath)));
+
+        private static string SourcePath(string relPath)
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
@@ -97,7 +101,7 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(root, "Parsek", relPath.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            return File.ReadAllText(path);
+            return path;
         }
 
         private static string ReadDrawPathSource(string relPath)
@@ -110,7 +114,7 @@ namespace Parsek.Tests
             string dir = Path.Combine(root, "Source", "Parsek", "Display");
             if (!Directory.Exists(dir))
                 dir = Path.Combine(root, "Parsek", "Display");
-            return GhostTrajectoryPolylineRendererSourceFiles.ReadAll(dir);
+            return SourceScanText.StripCSharpComments(GhostTrajectoryPolylineRendererSourceFiles.ReadAll(dir));
         }
 
         private static string StripLineComments(string source)

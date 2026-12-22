@@ -229,12 +229,10 @@ namespace Parsek.Tests
                 dir = Path.GetDirectoryName(dir);
             Assert.NotNull(dir);
             var text = new StringBuilder();
-            foreach (string raw in File.ReadAllLines(
-                         Path.Combine(new[] { dir, "Source", "Parsek" }.Concat(parts).ToArray())))
+            foreach (string raw in SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                         Path.Combine(new[] { dir, "Source", "Parsek" }.Concat(parts).ToArray()))).Split('\n'))
             {
                 string line = raw.Trim();
-                int comment = line.IndexOf("//", StringComparison.Ordinal);
-                if (comment >= 0) line = line.Substring(0, comment).Trim();
                 if (line.Length > 0) text.Append(line).Append(' ');
             }
             return text.ToString().Replace("( ", "(");

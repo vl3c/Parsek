@@ -362,10 +362,10 @@ namespace Parsek.Tests
         }
 
         private static string Source(params string[] path)
-            => File.ReadAllText(Path.Combine(new[]
+            => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(new[]
             {
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek",
-            }.Concat(path).ToArray()));
+            }.Concat(path).ToArray())));
 
         // The headless host cannot build the flight scene, so the two resolvers are read from the source.
         [Fact]

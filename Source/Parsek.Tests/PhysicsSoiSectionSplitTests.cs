@@ -305,13 +305,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string path = Path.Combine(root, "Source", "Parsek", file);
             Assert.True(File.Exists(path), "Source file not found at " + path);
-            var sb = new StringBuilder();
-            foreach (string line in File.ReadAllText(path).Split('\n'))
-            {
-                int idx = line.IndexOf("//", StringComparison.Ordinal);
-                sb.Append(idx >= 0 ? line.Substring(0, idx) : line).Append('\n');
-            }
-            string src = sb.ToString();
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int sig = src.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(sig >= 0, "signature not found: " + signature);
             int open = src.IndexOf('{', sig);

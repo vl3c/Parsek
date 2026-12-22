@@ -135,17 +135,6 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, true, true, false, false));
         }
 
-        [Fact]
-        public void WalkInclusion_VisibleGhost_KeepsTheRenderHiddenTable()
-        {
-            GhostTrajectoryPolylineRenderer.DecidePolylineWalkInclusion(
-                ghostVisible: true, primaryRenders: false, hasSecondary: true,
-                out bool skip, out bool drawPrimary, out bool drawSecondary);
-            Assert.False(skip);
-            Assert.False(drawPrimary);
-            Assert.True(drawSecondary);
-        }
-
         // A chain run is refused when the member holding the head is hidden, even if the walk
         // reached a later visible member first; this picks that member.
         [Fact]

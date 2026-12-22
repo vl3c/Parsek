@@ -172,8 +172,8 @@ namespace Parsek.Tests
         }
 
         private static string Source(string relative)
-            => File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "Source", "Parsek", relative));
+            => SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", relative)));
 
         [Fact]
         public void Wiring_TheOriginShiftPatchDrivesTheGhosts()

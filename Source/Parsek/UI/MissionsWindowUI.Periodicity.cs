@@ -259,7 +259,7 @@ namespace Parsek
                 return false;
 
             var (_, view) = GetMissionView(tree);
-            var windows = MissionLoopUnitBuilder.ComputeTrimmedMemberWindows(
+            var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, excludedIntervalKeys,
                 null, out _, out _);
 
