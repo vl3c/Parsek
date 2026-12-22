@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 402
+bound = 406
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -353,6 +353,10 @@ keys = [
     "Parsek.Reaim.BrokenPlaneTransfer::TryChooseHinge(Parsek.Reaim.ITransferSolver,float64,Vector3d,Vector3d,float64,Vector3d,Vector3d,float64,Parsek.Reaim.BrokenPlaneTransfer/Choice&)",
     "Parsek.Reaim.BrokenPlaneTransfer::TrySolve(Parsek.Reaim.ITransferSolver,float64,Vector3d,Vector3d,float64,Vector3d,Vector3d,Parsek.Reaim.BrokenPlaneTransfer/Legs&)",
     "Parsek.Reaim.BrokenPlaneTransfer::TryUnit(Vector3d,Vector3d&)",
+    "Parsek.Reaim.OrbitDepartureTurn::AngleDeg(Vector3d,Vector3d)",
+    "Parsek.Reaim.OrbitDepartureTurn::Solve(Parsek.Reaim.OrbitDepartureTurn/Inputs&)",
+    "Parsek.Reaim.OrbitDepartureTurn::SolveLeg(Parsek.Reaim.OrbitDepartureTurn/Inputs&,Vector3d,Vector3d,Vector3d&,Vector3d&,Parsek.BallisticExtrapolator/TwoBodyOrbit&,string&)",
+    "Parsek.Reaim.OrbitDepartureTurn::TurnedLaunchAdvanceSeconds(float64,float64,float64)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
