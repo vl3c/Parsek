@@ -1260,9 +1260,10 @@ namespace Parsek
         // watch entry syncs ghost visuals at the same clock the engine renders the member at.
         // Returns false (loopUT = currentUT) for non-unit-member / non-looping watch.
         internal bool TryResolveUnitMemberPlaybackUTForWatch(
-            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
+            int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT,
+            long copyCycle = -1)
             => engine.TryResolveUnitMemberPlaybackUT(
-                recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT);
+                recordingIndex, currentUT, memberStartUT, memberEndUT, copyCycle, out loopUT, out _);
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
         /// <summary>
@@ -2258,8 +2259,9 @@ namespace Parsek
         // cycle, a plain loop on its own schedule, anything else on the game UT.
         internal double ResolveGhostPlaybackUTForFarWatch(int index, Recording rec, double currentUT)
         {
-            // The copy the camera watches, on that copy's own cycle clock (a per-recording overlap
-            // loop resolves the clock from the state's cycle); the slot's copy otherwise.
+            // The copy the camera watches, on that copy's own cycle clock (read from the state's
+            // cycle, for a loop of one recording and a mission's member alike); the slot's copy
+            // otherwise.
             GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
             if (state == null && engine != null && engine.ghostStates != null)
                 engine.ghostStates.TryGetValue(index, out state);

@@ -41,7 +41,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: strip threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: post-load strip error ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: post-load strip error ({ex.Message})", retireCutoffUT);
                     return;
                 }
 
@@ -50,7 +50,7 @@ namespace Parsek
                     ParsekLog.Error(InvokeTag,
                         $"Activate failed: selected vessel not present on reload " +
                         $"rp={rp.RewindPointId} slot={slotIdx}");
-                    ShowUserError("Rewind failed: selected vessel not present in quicksave");
+                    FailAfterLoad("Rewind failed: selected vessel not present in quicksave", retireCutoffUT);
                     return;
                 }
 
@@ -63,7 +63,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Activate failed: SetActiveVessel threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: could not activate vessel ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: could not activate vessel ({ex.Message})", retireCutoffUT);
                     return;
                 }
 
@@ -163,7 +163,7 @@ namespace Parsek
                 {
                     ParsekLog.Error(InvokeTag,
                         $"Invocation failed: atomic marker write threw: {ex.Message}");
-                    ShowUserError($"Rewind failed: marker write error ({ex.Message})");
+                    FailAfterLoad($"Rewind failed: marker write error ({ex.Message})", retireCutoffUT);
                     return;
                 }
 
@@ -220,21 +220,24 @@ namespace Parsek
                 // back through its replay and end spawn. The re-flown and stripped vessels and the
                 // session's own tree are left alone. Before the step 5 recalc, so the kerbals the
                 // removal sets Available are what the recalc reserves from.
-                HashSet<uint> invokeExcludedPids;
-                ParsekScenario.ApplyRestoredWorldStaleVessels(
-                    restoredWorldPlan?.Inventory, retireCutoffUT,
-                    restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
-                    invokeExcludedPids = BuildInvokeHoldExcludedPids(stripResult),
-                    liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart);
+                HashSet<uint> invokeExcludedPids = BuildInvokeHoldExcludedPids(stripResult);
+                RunStepOfLiveSession("Restored-world stale vessels", () =>
+                    ParsekScenario.ApplyRestoredWorldStaleVessels(
+                        restoredWorldPlan?.Inventory, retireCutoffUT,
+                        restoredWorldPlan?.ExemptTreeId ?? ParsekScenario.Instance?.ActiveReFlySessionMarker?.TreeId,
+                        invokeExcludedPids,
+                        liveWorld: true, context: RewindSpawnScope.RestoredWorldContextReFlyStart));
 
                 // Step 4d (todo REWIND-RESTORED-WORLD-PHASE-3 part B): the vessels no recording
                 // covers. One the rewind point lacks that existed by the rewind UT comes back as it
                 // was before the Re-Fly; one that left the world is removed, or held until it
                 // leaves. The re-flown and stripped vessels are left alone. Before the step 5 recalc.
-                ParsekScenario.ApplyUnrecordedWorldVessels(
-                    retireCutoffUT, invokeExcludedPids, true /* live world */,
-                    RewindSpawnScope.RestoredWorldContextReFlyStart);
-                ParsekScenario.ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextReFlyStart);
+                RunStepOfLiveSession("Unrecorded world vessels", () =>
+                    ParsekScenario.ApplyUnrecordedWorldVessels(
+                        retireCutoffUT, invokeExcludedPids, true /* live world */,
+                        RewindSpawnScope.RestoredWorldContextReFlyStart));
+                RunStepOfLiveSession("Restored-world carry", () =>
+                    ParsekScenario.ApplyRestoredWorldCarry(RewindSpawnScope.RestoredWorldContextReFlyStart));
 
                 // Phase 2 (ghost rendering pipeline, design doc §6.3 / §17.2 /
                 // §18 Phase 2): rebuild the in-memory anchor ε map from the
@@ -254,48 +257,7 @@ namespace Parsek
                 }
 
                 // Step 5: post-atomic ledger recalc.
-                // Pass `double.MaxValue` as the cutoff so every action in
-                // the reconciled ledger applies, and — critically — so
-                // `bypassPatchDeferral` flips true inside `RecalculateAndPatch`.
-                // Without that bypass, `LedgerOrchestrator` skips tech-tree
-                // patching when no cutoff is supplied, and the live KSP R&D
-                // state stays at the OLD RP quicksave's pre-rewind tech set.
-                // Tech unlocks made after the RP would silently disappear,
-                // violating the design's "career state sticks" rule (§2.3
-                // of the rewind-staging design doc). `double.MaxValue`
-                // means "no time filter" — the full ledger walks and every
-                // tech unlock re-applies to KSP's R&D after the quicksave's
-                // old state overwrote it.
-                //
-                // Rewind read-back divergence guard (audit rec #1): arm the guard with the
-                // two economy witnesses immediately before the recalc that PatchAll runs.
-                // E_before = the pre-rewind live career parked on the context before
-                // LoadGame; E_rp = the live economy NOW (post-load = the loaded quicksave /
-                // OLD at-RP economy). The floor = min(E_before, E_rp); the recalc target is
-                // flagged (and optionally aborted) only when it drops below that floor. The
-                // finally clears the guard so it never stays armed past this boundary, even
-                // if the recalc throws — it must never leak onto an ordinary recalc patch.
-                EconomySnapshot eBefore =
-                    RewindInvokeContext.ReadbackPreRewind ?? new EconomySnapshot();
-                EconomySnapshot eRp = EconomySnapshot.Capture();
-                RewindReadbackGuard.Arm(eBefore, eRp);
-                try
-                {
-                    // The cutoff is a horizon, not a clock: contract deadlines are judged
-                    // at the session's own UT (design section 2.12 Rule 3), so a deadline
-                    // still ahead of the session does not read as expired.
-                    LedgerOrchestrator.RecalculateAndPatch(
-                        double.MaxValue, deadlineClockUT: retireCutoffUT);
-                }
-                catch (Exception ex)
-                {
-                    ParsekLog.Warn(InvokeTag,
-                        $"Post-invoke ledger recalculate threw (non-fatal): {ex.Message}");
-                }
-                finally
-                {
-                    RewindReadbackGuard.Clear();
-                }
+                RecalculateLedgerAfterInvokeLoad(retireCutoffUT);
 
                 ParsekLog.Info(InvokeTag,
                     $"Invocation complete: sess={sessionId} rp={rp.RewindPointId} " +
@@ -309,7 +271,8 @@ namespace Parsek
                 // not in-place continuation (placeholder pattern keeps the live
                 // pre-rewind active vessel in scene; killing matching debris there
                 // would risk taking the player's actively-re-flown vessel).
-                StripPreExistingDebrisForInPlaceContinuation(stripResult);
+                RunStepOfLiveSession("Pre-existing debris strip",
+                    () => StripPreExistingDebrisForInPlaceContinuation(stripResult));
 
                 // Bug: KSP's StageManager stack ends up unresponsive after a
                 // ProtoVessel.Load when the underlying quicksave was captured
@@ -326,7 +289,8 @@ namespace Parsek
                 // stack was already correct, so we run it on every Re-Fly
                 // load (in-place AND placeholder paths). See open-bug entry
                 // "capsule upper-stage staging unresponsive after Re-Fly load".
-                ForceStageManagerRebuildAfterReFlyLoad(stripResult, sessionId);
+                RunStepOfLiveSession("Stage rebuild",
+                    () => ForceStageManagerRebuildAfterReFlyLoad(stripResult, sessionId));
 
                 // Diagnostic hint: a pre-existing quicksave vessel whose name
                 // matches a recording in the re-fly tree produces two
@@ -335,12 +299,13 @@ namespace Parsek
                 // prior-career "Kerbal X" at 162 km. Warn so the player knows
                 // not to blame the re-fly pipeline — the real vessel predates
                 // the rewind and is outside the tree.
-                WarnOnLeftAloneNameCollisions(stripResult);
+                RunStepOfLiveSession("Name collision check", () => WarnOnLeftAloneNameCollisions(stripResult));
 
                 // Vessel names (design 7.6): the Re-Fly attempt starts a new flight epoch (its
                 // Discard / Retry cancel exactly its stock renames), and the post-load live write
                 // pass runs now that the strip has finished.
-                VesselNameLiveSync.OnReFlyStripComplete(sessionId, UnityEngine.Time.realtimeSinceStartup);
+                RunStepOfLiveSession("Vessel name pass", () =>
+                    VesselNameLiveSync.OnReFlyStripComplete(sessionId, UnityEngine.Time.realtimeSinceStartup));
             }
             finally
             {
@@ -349,6 +314,75 @@ namespace Parsek
                 // in the save root is user-visible clutter.
                 TryDeleteTemp(tempPath);
                 RewindInvokeContext.Clear();
+            }
+        }
+
+        /// <summary>
+        /// Runs one step of <see cref="RunStripActivateMarker"/> that follows the marker write.
+        /// The Re-Fly session is live from that write on, so a step that throws is logged and the
+        /// next one runs: an escaping exception would tell the player the rewind failed while
+        /// they are flying it.
+        /// </summary>
+        internal static void RunStepOfLiveSession(string step, Action run)
+        {
+            try
+            {
+                run();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(InvokeTag,
+                    $"{step} threw, the Re-Fly goes on (non-fatal): {ex.GetType().Name}: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// The career recalculation after a Re-Fly's load, for a started Re-Fly (step 5) and for
+        /// one that failed after its load (<see cref="FailAfterLoad"/>).
+        /// </summary>
+        private static void RecalculateLedgerAfterInvokeLoad(double retireCutoffUT)
+        {
+            // Pass `double.MaxValue` as the cutoff so every action in
+            // the reconciled ledger applies, and — critically — so
+            // `bypassPatchDeferral` flips true inside `RecalculateAndPatch`.
+            // Without that bypass, `LedgerOrchestrator` skips tech-tree
+            // patching when no cutoff is supplied, and the live KSP R&D
+            // state stays at the OLD RP quicksave's pre-rewind tech set.
+            // Tech unlocks made after the RP would silently disappear,
+            // violating the design's "career state sticks" rule (§2.3
+            // of the rewind-staging design doc). `double.MaxValue`
+            // means "no time filter" — the full ledger walks and every
+            // tech unlock re-applies to KSP's R&D after the quicksave's
+            // old state overwrote it.
+            //
+            // Rewind read-back divergence guard (audit rec #1): arm the guard with the
+            // two economy witnesses immediately before the recalc that PatchAll runs.
+            // E_before = the pre-rewind live career parked on the context before
+            // LoadGame; E_rp = the live economy NOW (post-load = the loaded quicksave /
+            // OLD at-RP economy). The floor = min(E_before, E_rp); the recalc target is
+            // flagged (and optionally aborted) only when it drops below that floor. The
+            // finally clears the guard so it never stays armed past this boundary, even
+            // if the recalc throws — it must never leak onto an ordinary recalc patch.
+            EconomySnapshot eBefore =
+                RewindInvokeContext.ReadbackPreRewind ?? new EconomySnapshot();
+            EconomySnapshot eRp = EconomySnapshot.Capture();
+            RewindReadbackGuard.Arm(eBefore, eRp);
+            try
+            {
+                // The cutoff is a horizon, not a clock: contract deadlines are judged
+                // at the session's own UT (design section 2.12 Rule 3), so a deadline
+                // still ahead of the session does not read as expired.
+                LedgerOrchestrator.RecalculateAndPatch(
+                    double.MaxValue, deadlineClockUT: retireCutoffUT);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(InvokeTag,
+                    $"Post-invoke ledger recalculate threw (non-fatal): {ex.Message}");
+            }
+            finally
+            {
+                RewindReadbackGuard.Clear();
             }
         }
 

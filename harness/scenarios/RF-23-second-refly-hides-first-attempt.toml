@@ -1,0 +1,107 @@
+schema = 1
+id = "RF-23-second-refly-hides-first-attempt"
+# =====================================================================================
+# A SECOND RE-FLY OF A SLOT DRAWS NO GHOST OF THE FIRST ATTEMPT (todo
+# SECOND-REFLY-SHOWS-FIRST-ATTEMPT, project review RWD2-4). AUTHORED 2026-12-22, NEVER FLOWN.
+#
+# THE DEFECT. A Re-Fly hides what it replaces. A first attempt at the same slot is found
+# only by "same vessel, starts at or after the rewind", and before commit 7475f3196 that
+# start was compared with the clock after the load. When the second load took longer than
+# the first, the first attempt read as older history and its ghost played beside the ship.
+#
+# THE HOST is `refly-autopilot-recorded` (RF-9's produced save, RF-11's host): its one
+# rewind point (UT 131.54) has slot 0 already re-flown once, crashed and merged, and still
+# open. That first attempt is `rec_c54a110c...`, starting at 131.86. So the first Re-Fly
+# and its end are the fixture's, flown for real, and this lane flies the second one.
+#
+# THE SLOWER LOAD. `[fixture.rewindPointClock]` moves the point's quicksave 1.25 s later
+# (131.56 -> 132.81), past the first attempt's start. Without it both loads take about
+# 0.3 s and the old code is right or wrong by chance, so a plain repeat proves nothing.
+#
+# EXPECTED ON THE OLD CODE (1130ec69b, the parent of 7475f3196): PARSEK-FAIL(expectation)
+# on the one required token `Start. sess=... SuppressedSubtree=[... rec_c54a110c...]`. The
+# cutoff is 132.81 - 0.05 there, so the first attempt is not in the list. The premise is
+# checked headless on this fixture: xUnit `SecondReFlyClosureTests.LaneFixture_*`.
+#
+# WHAT THE GHOST TOKEN IS WORTH. The forbidden `phase=MeshSpawned ... recId=rec_c54a110c`
+# is the drawn ghost itself, but the fixture's first attempt holds only a predicted tail,
+# which may not draw while its vessel is live. The old code may therefore red on the list
+# alone. The list is what every ghost of the session is filtered by (SessionSuppressionState).
+#
+# FAST-LANE CHECKLIST: an existing host, seam only, no burn or coast; the one dwell is a 1x
+# WarpToUT of about 5 s, so ghosts have time to appear; the wait for the recorder is awaited;
+# every verb fails fast; operator until measured (RF-11, twice this lane, takes about 62 s).
+# =====================================================================================
+tier = "operator"
+description = "Second Re-Fly of a slot (todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): on refly-autopilot-recorded, whose slot 0 was already re-flown, crashed and merged, re-fly slot 0 again from a rewind point quicksave whose clock is 1.25 s later (a slower load). The session must hide the first attempt and draw no ghost of it."
+instanceProfile = "stock-minimal"
+tags = ["RF-23", "rewind", "refly", "second-attempt", "ghost", "render-tracing",
+        "runtime-handles", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/refly-autopilot-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.rewindPointClock]
+rp           = "rp_404ea488f5ce40b6bd0bef9405f8c1d9"
+laterSeconds = 1.25
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The MeshSpawned lifecycle lines.
+  { cmd = "SetSetting",        args = { name = "ghostRenderTracing", value = "true" },  expect = "OK" },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "rf23-second" },                        expect = "OK" },
+  { cmd = "InvokeRewind",      args = { rp = "rp_404ea488f5ce40b6bd0bef9405f8c1d9", slot = "0" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",       args = { kind = "chains" },                              expect = "OK" },
+  { cmd = "RecordingState",    args = { awaitRecorderLive = "refly" },                  expect = "OK" },
+  # The session starts at about UT 133.
+  { cmd = "WarpToUT",          args = { ut = "138", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # Ghosts may play again after the discard, so the ghost check ends here.
+  { cmd = "MissionMark",       args = { label = "rf23-end" },                           expect = "OK" },
+  { cmd = "AnswerMergeDialog", args = { choice = "discard" },                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+# Basics only until the first flight.
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture ships 11 and the discard takes the second attempt away again.
+count = { min = 11, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=\\S+ rp=rp_404ea488f5ce40b6bd0bef9405f8c1d9 slot=0",
+  "Invocation complete: .* slot=0 activePid=3620499050",
+  # THE SUBJECT: the first attempt is on the session's list of hidden recordings.
+  "MISSIONMARK label=rf23-second (?:(?!MISSIONMARK label=)[\\s\\S])*?\\[ReFlySession\\] Start\\. sess=\\S+ SuppressedSubtree=\\[[0-9]+ ids: [^\\]\\r\\n]*rec_c54a110cecb542e5b848e4e9d7fbd920",
+  "warptout complete reachedUT=\\S+ ut=138",
+  "answermergedialog choice=discard",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "listhandles kind=chains .* evaluated=false",
+  "MISSIONMARK label=rf23-second (?:(?!MISSIONMARK label=)[\\s\\S])*?phase=MeshSpawned rec=\\S+ recId=rec_c54a110cecb542e5b848e4e9d7fbd920 ",
+]
+
+[runtime]
+# LoadGame 660 + SetSetting x3 360 + StopRecording 120 + MissionMark x2 240 + InvokeRewind 660
+# + ListHandles 120 + RecordingState 120 + WarpToUT 660 + AnswerMergeDialog 180
+# + FlushAndQuit 120 = 3240.
+budgetSeconds = 3400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

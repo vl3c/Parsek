@@ -22,8 +22,12 @@ Not released yet.
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **Ships of a looped mission that overlap no longer all follow one ship's orbit** in map view
+  and the Tracking Station. (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
   the ship's ghost goes on instead of being built again. (SEAM-GHOST-HANDOVER)
+- **The far camera stays on the copy of a looped mission you watch** when a newer copy launches
+  beside your ship. (FAR-WATCH-DROPS-COPY-AT-A-LAUNCH)
 - **A watched loop that ends in orbit keeps flying at its end,** and a watch left with no ghost of
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
@@ -179,6 +183,10 @@ Not released yet.
   discarded flight.** (VESSEL-NAME-STALE-COVERED-IDS)
 - **Switching to a ship flown on from a saved mission no longer adds an empty, zero-length piece**
   to its recording list. (CHAIN-PIECE-ONE-POINT-REMNANT)
+- **Flying an Unfinished Flight a second time no longer shows your first attempt's ghost** beside
+  your ship. (SECOND-REFLY-SHOWS-FIRST-ATTEMPT)
+- **A Re-Fly that cannot start after loading now says so** and puts your career right; slow PCs
+  get at least 10 s to load the flight. (REWIND-FAILURE-LEFTOVERS)
 - **Esc on a Re-Fly's revert question, or on the Seal question, no longer locks every control,**
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
@@ -227,6 +235,10 @@ Not released yet.
   contract,** as in stock, instead of staying free to use. (CONTRACT-CLOSE-SKIPS-CLEANUP)
 - **Two contracts that run out in the same moment of a fast time warp now both charge their
   penalty,** as in stock. Before, only the first did. (WARP-LOSES-DEADLINE-PENALTY)
+- **A contract that comes back after a rewind or Re-Fly no longer gets the progress of a flight
+  you discarded.** (CONTRACT-SNAPSHOTS-LEFT-BEHIND)
+- **A one-time strategy, such as Bail-Out Grant, no longer blocks an Administration slot** after
+  a rewind.
 - **Parsek's dates, durations, route intervals and Warp to time now follow a modded calendar,**
   such as Kronometer's, instead of stock's days and years. (PLANET-MOD-SUPPORT-PRIORITY)
 
@@ -248,6 +260,10 @@ Not released yet.
   saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
 - **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
+- **A rewind stops with a message when another program is using your save file,** and your game
+  stays as it is, though a Re-Fly under way may end. (REWIND-FAILURE-LEFTOVERS)
+- **A station held back by a rewind no longer shows its ghost in the shape of an earlier rewind**
+  when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
 

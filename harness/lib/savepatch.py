@@ -1000,6 +1000,85 @@ def apply_ts_intro_done(text: str, declared: bool) -> Tuple[str, List[str]]:
             ["tsComplete %s->True" % before])
 
 
+# ---------------------------------------------------------------------------
+# The rewind point clock surface: `[fixture.rewindPointClock]`.
+# ---------------------------------------------------------------------------
+
+# WHY IT EXISTS. A Re-Fly loads its rewind point's own quicksave
+# (`Parsek/RewindPoints/<rpId>.sfs`), whose FLIGHTSTATE `UT` is the clock the session
+# starts at. How much later than the rewind point the session's marker is written
+# depends on how long that load took, a few tenths of a second that no step controls.
+# This surface moves the quicksave's clock later by a stated amount in the STAGED
+# copy, so a lane can stand for a slower load every time:
+#
+#     [fixture.rewindPointClock]
+#     rp           = "rp_404ea488f5ce40b6bd0bef9405f8c1d9"
+#     laterSeconds = 1.25
+#
+# Only that one `UT` line moves: the vessels keep their orbits and epochs, so KSP
+# puts them where they are at the later time, and the point's own `ut` in
+# persistent.sfs is untouched. A plain `.sfs` only: a compressed point carries a
+# checksum. Anything the bytes do not satisfy fails closed.
+RP_CLOCK_KEY = "rewindPointClock"
+RP_CLOCK_KEYS = ("rp", "laterSeconds")
+RP_CLOCK_MAX_SECONDS = 5.0
+_RP_ID_RE = _re.compile(r"rp_[0-9A-Za-z_]+")
+
+
+def validate_rewind_point_clock(fixture: Any) -> List[str]:
+    """Validate `[fixture.rewindPointClock]`. Pure; pre-launch."""
+    if not isinstance(fixture, dict) or RP_CLOCK_KEY not in fixture:
+        return []
+    where = "fixture.%s" % RP_CLOCK_KEY
+    entry = fixture[RP_CLOCK_KEY]
+    if not isinstance(entry, dict):
+        return ["%s: must be a table { rp = \"rp_...\", laterSeconds = <s> }" % where]
+    errs: List[str] = []
+    unknown = sorted(k for k in entry if k not in RP_CLOCK_KEYS)
+    if unknown:
+        errs.append("%s: unknown key(s) %s (accepted: %s)"
+                    % (where, unknown, list(RP_CLOCK_KEYS)))
+    rp = entry.get("rp")
+    # The id becomes a file name, so it is matched whole.
+    if not isinstance(rp, str) or _RP_ID_RE.fullmatch(rp) is None:
+        errs.append("%s.rp: %r is not a rewind point id" % (where, rp))
+    later = entry.get("laterSeconds")
+    if not _is_number(later) or not 0 < later <= RP_CLOCK_MAX_SECONDS:
+        errs.append("%s.laterSeconds: %r must be a number above 0 and at most %g"
+                    % (where, later, RP_CLOCK_MAX_SECONDS))
+    return errs
+
+
+def declared_rewind_point_clock(fixture: Any) -> Optional[Tuple[str, float]]:
+    """(rewind point id, seconds) or None. Called after validation."""
+    if not isinstance(fixture, dict) or RP_CLOCK_KEY not in fixture:
+        return None
+    entry = fixture[RP_CLOCK_KEY]
+    return entry["rp"], float(entry["laterSeconds"])
+
+
+def apply_rewind_point_clock(text: str, later_seconds: float) -> Tuple[str, str]:
+    """Move the FLIGHTSTATE `UT` of a rewind point quicksave later. Pure.
+
+    Returns (patchedText, note)."""
+    crlf = "\r\n" in text
+    lines = text.replace("\r\n", "\n").split("\n")
+    game = find_node(lines, "GAME")
+    states = [] if game is None else child_nodes(lines, game, "FLIGHTSTATE")
+    if len(states) != 1:
+        raise LiveStatePatchError("%s: expected one GAME / FLIGHTSTATE node, found %d"
+                                  % (RP_CLOCK_KEY, len(states)))
+    before = get_value(lines, states[0], "UT")
+    try:
+        after = repr(float(before) + later_seconds)
+    except (TypeError, ValueError):
+        raise LiveStatePatchError("%s: FLIGHTSTATE carries no readable UT (%r)"
+                                  % (RP_CLOCK_KEY, before))
+    if not set_value(lines, states[0], "UT", after):
+        raise LiveStatePatchError("%s: UT could not be rewritten" % RP_CLOCK_KEY)
+    return ("\r\n" if crlf else "\n").join(lines), "UT %s->%s" % (before, after)
+
+
 def _roster_kerbal_node(lines: List[str], kerbal: str) -> Tuple[int, int]:
     """The (single) ROSTER KERBAL span named ``kerbal``, re-read after a splice."""
     roster = find_node(lines, "ROSTER")
