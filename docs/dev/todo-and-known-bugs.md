@@ -4099,7 +4099,8 @@ cap the header and the writer already had) and reads one byte more; a stream wit
 bytes is refused with the same reason as before, `uncompressed length mismatch`. No limit was
 lowered: a file loads exactly when its declared length is its real one, which was the rule already.
 `TrajectorySidecarV2` stops the same way and is unchanged. Proof: `SnapshotSidecarCodecTests` (a
-64 MiB bomb behind 1 KB, a length off by one, a cut file, a payload of exactly 16 MiB, and every
+64 MiB bomb behind 1 KB, a length off by one, a cut file, a stream of short reads, a payload of
+exactly 16 MiB, and every
 snapshot of the committed fixture saves equal to an unbounded read). The rival loader (plan R3W-04)
 turns the refusal into an unplayable flight.
 
