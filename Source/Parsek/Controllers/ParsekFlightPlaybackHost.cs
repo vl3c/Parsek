@@ -96,9 +96,9 @@ namespace Parsek
             if (ParsekFlight.ShouldProcessGhostPositionReapply(phase))
                 host.Positioner.BeginAttitudeFrame();
             int skippedNonReFlyPreCull = 0;
-            for (int i = 0; i < host.ghostPosEntries.Count; i++)
+            for (int i = 0; i < host.Lane.ghostPosEntries.Count; i++)
             {
-                var e = host.ghostPosEntries[i];
+                var e = host.Lane.ghostPosEntries[i];
                 if (e.ghost == null || !e.ghost.activeSelf) continue;
                 if (!ParsekFlight.ShouldProcessGhostPositionReapply(phase))
                 {
@@ -135,7 +135,7 @@ namespace Parsek
             LogSkippedNonReFlyCameraPreCull("reapply", PreCullReapplySkipKey, skippedNonReFlyPreCull);
         }
 
-        private void ReapplyPointInterpEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyPointInterpEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null || e.bodyAfter == null) return;
 
@@ -211,7 +211,7 @@ namespace Parsek
                 phase);
         }
 
-        private void ReapplySinglePointEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplySinglePointEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null) return;
             Vector3d pos = e.bodyBefore.GetWorldSurfacePosition(
@@ -223,10 +223,10 @@ namespace Parsek
                 phase);
         }
 
-        private void ReapplyOrbitEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyOrbitEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             Orbit orbit;
-            if (host.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
+            if (host.Lane.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
             {
                 // Keep the raw orbit position for rotation math
                 // (orbital frame derives radialOut from
@@ -316,7 +316,7 @@ namespace Parsek
             }
         }
 
-        private void ReapplyCheckpointPointEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyCheckpointPointEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null || e.bodyAfter == null) return;
             Vector3d posBefore = e.bodyBefore.GetWorldSurfacePosition(
@@ -342,7 +342,7 @@ namespace Parsek
             Quaternion targetRot = e.ghost.transform.rotation;
 
             Orbit orbit;
-            if (host.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
+            if (host.Lane.orbitCache.TryGetValue(e.orbitCacheKey, out orbit))
             {
                 // FRAME: same world/world orbital-frame contract as the Orbit-mode
                 // block above (and as ComputeOrbitalRotation); the Zup velocity is
@@ -410,7 +410,7 @@ namespace Parsek
             ApplyGhostReapplyTransform(e, targetPos, targetRot, phase);
         }
 
-        private void ReapplySurfaceEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplySurfaceEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             if (e.bodyBefore == null) return;
             Vector3d surfacePos = e.bodyBefore.GetWorldSurfacePosition(
@@ -422,7 +422,7 @@ namespace Parsek
                 phase);
         }
 
-        private void ReapplyRelativeEntry(ref ParsekFlight.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
+        private void ReapplyRelativeEntry(ref ParsekFlightPlaybackLane.GhostPosEntry e, ParsekFlight.GhostPositionReapplyPhase phase)
         {
             Vector3d anchorPos = Vector3d.zero;
             Quaternion anchorRotation = Quaternion.identity;
@@ -515,7 +515,7 @@ namespace Parsek
             }
         }
         private void ApplyGhostReapplyTransform(
-            ParsekFlight.GhostPosEntry entry,
+            ParsekFlightPlaybackLane.GhostPosEntry entry,
             Vector3d targetPosition,
             Quaternion targetRotation,
             ParsekFlight.GhostPositionReapplyPhase phase)
@@ -569,7 +569,7 @@ namespace Parsek
             return pivot != null && pivot.IsChildOf(ghostRoot) ? pivot : null;
         }
 
-        internal static string ResolveGhostPosEntryRecordingId(ParsekFlight.GhostPosEntry entry)
+        internal static string ResolveGhostPosEntryRecordingId(ParsekFlightPlaybackLane.GhostPosEntry entry)
         {
             if (!string.IsNullOrEmpty(entry.recordingId)) return entry.recordingId;
             if (!string.IsNullOrEmpty(entry.anchorRecordingId)) return entry.anchorRecordingId;
@@ -578,7 +578,7 @@ namespace Parsek
         }
 
         private static void TraceGhostPositionReapply(
-            ParsekFlight.GhostPosEntry entry,
+            ParsekFlightPlaybackLane.GhostPosEntry entry,
             ParsekFlight.GhostPositionReapplyPhase phase,
             Vector3d before,
             Vector3d after)
@@ -701,9 +701,9 @@ namespace Parsek
             int skippedNonReFlyPreCull = 0;
             int groundedHeld = 0;
             double groundedMaxDelta = 0.0;
-            for (int i = 0; i < host.ghostPosEntries.Count; i++)
+            for (int i = 0; i < host.Lane.ghostPosEntries.Count; i++)
             {
-                var e = host.ghostPosEntries[i];
+                var e = host.Lane.ghostPosEntries[i];
                 if (e.ghost == null || !e.ghost.activeSelf) continue;
                 if (!ParsekFlight.ShouldProcessGhostPositionReapply(phase))
                 {
@@ -833,8 +833,8 @@ namespace Parsek
             }
 
             host.Positioner.ClearOrbitPlaybackCaches();
-            host.loggedOrbitSegments.Clear();
-            host.loggedOrbitRotationSegments.Clear();
+            host.Lane.loggedOrbitSegments.Clear();
+            host.Lane.loggedOrbitRotationSegments.Clear();
         }
 
         internal void UpdatePlayback()
@@ -1622,7 +1622,7 @@ namespace Parsek
                 string reason;
                 reasonsThisFrame.TryGetValue(kvp.Key, out reason);
                 ParsekLog.Info("ReFlySettle",
-                    $"Anchor ghost visibility hold engaged: anchorRec={ParsekFlightGhostPositioner.ShortRecordingId(kvp.Key)} " +
+                    $"Anchor ghost visibility hold engaged: anchorRec={ParsekFlightPlaybackLane.ShortRecordingId(kvp.Key)} " +
                     $"ghosts={kvp.Value.ToString(CultureInfo.InvariantCulture)} " +
                     $"reason={reason ?? "(none)"} frame={frame.ToString(CultureInfo.InvariantCulture)}");
             }
@@ -1640,7 +1640,7 @@ namespace Parsek
                 int startFrame = holdStartFrameByAnchor[anchorId];
                 int heldFrames = Math.Max(0, frame - startFrame);
                 ParsekLog.Info("ReFlySettle",
-                    $"Anchor ghost visibility hold released: anchorRec={ParsekFlightGhostPositioner.ShortRecordingId(anchorId)} " +
+                    $"Anchor ghost visibility hold released: anchorRec={ParsekFlightPlaybackLane.ShortRecordingId(anchorId)} " +
                     $"heldFrames={heldFrames.ToString(CultureInfo.InvariantCulture)} " +
                     $"frame={frame.ToString(CultureInfo.InvariantCulture)}");
                 holdStartFrameByAnchor.Remove(anchorId);
@@ -1828,7 +1828,7 @@ namespace Parsek
                 // Computed here (the later BUG-B dormancy block reuses it) so the Step-2
                 // suppression below can scope itself to loop members only.
                 bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
-                    rec, i, chainLooping, committed, host.cachedLoopUnits,
+                    rec, i, chainLooping, committed, host.Lane.cachedLoopUnits,
                     out bool loopSyncedChild);
                 if (loopSyncedChild)
                     loopSyncedChildCount++;
@@ -2332,7 +2332,7 @@ namespace Parsek
             {
                 try
                 {
-                    host.mapViewScene.SetFrameInputs(host.cachedLoopUnits, Planetarium.GetUniversalTime());
+                    host.mapViewScene.SetFrameInputs(host.Lane.cachedLoopUnits, Planetarium.GetUniversalTime());
                     long frameCostDirectorT0 = FrameCostProbe.Begin();
                     MapRender.ShadowRenderDriver.RunFrame(host.mapViewScene);
                     FrameCostProbe.End(FrameCostSection.Director, frameCostDirectorT0);
@@ -2578,11 +2578,11 @@ namespace Parsek
         // no further wiring is needed here - route members simply never appear in the re-aim substitution.
         private void SubstituteReaimTrajectories(double currentUT)
         {
-            if (host.cachedLoopUnits == null || host.cachedLoopUnits.Count == 0)
+            if (host.Lane.cachedLoopUnits == null || host.Lane.cachedLoopUnits.Count == 0)
                 return;
 
             int substituted = 0;
-            foreach (var kv in host.cachedLoopUnits.UnitsByOwner)
+            foreach (var kv in host.Lane.cachedLoopUnits.UnitsByOwner)
             {
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
                 if (!unit.IsReaim || unit.MemberIndices == null)
@@ -2737,9 +2737,9 @@ namespace Parsek
                 "Flight", signature, builtLoopUnits, committed, unioned);
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
-            host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "Flight", builtLoopUnits, host.cachedLoopUnits, routeSelectUT, committed);
-            host.engine.SetLoopUnits(host.cachedLoopUnits);
+            host.Lane.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
+                "Flight", builtLoopUnits, host.Lane.cachedLoopUnits, routeSelectUT, committed);
+            host.engine.SetLoopUnits(host.Lane.cachedLoopUnits);
 
             // If the player is WATCHING a member of a mission loop and the new selection just
             // dropped that member from the unit (interval trimmed out, the loop turned off, or
@@ -2758,7 +2758,7 @@ namespace Parsek
             else
             {
                 int watchedIdx = host.watchMode.WatchedRecordingIndex;
-                bool isUnitMember = host.cachedLoopUnits.IsMember(watchedIdx);
+                bool isUnitMember = host.Lane.cachedLoopUnits.IsMember(watchedIdx);
                 Recording watchedRec = committed != null && watchedIdx < committed.Count
                     ? committed[watchedIdx] : null;
                 bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);
@@ -3040,16 +3040,16 @@ namespace Parsek
 
             // Clear ParsekFlight-local state (positioning, proximity, diagnostics)
             host.Positioner.ClearOrbitPlaybackCaches();
-            host.loggedOrbitSegments.Clear();
-            host.loggedOrbitRotationSegments.Clear();
+            host.Lane.loggedOrbitSegments.Clear();
+            host.Lane.loggedOrbitRotationSegments.Clear();
             host.nearbySpawnCandidates.Clear();
             host.proximityVelocitySamples.Clear();
             host.notifiedSpawnRecordingIds.Clear();
-            host.loggedRelativeStart.Clear();
-            host.loggedRecordedRelativeStart.Clear();
-            host.loggedRelativeBodyFixedPrimaryStart?.Clear();
-            host.loggedAnchorNotFound.Clear();
-            host.unknownFrameTagWarned.Clear();
+            host.Lane.loggedRelativeStart.Clear();
+            host.Lane.loggedRecordedRelativeStart.Clear();
+            host.Lane.loggedRelativeBodyFixedPrimaryStart?.Clear();
+            host.Lane.loggedAnchorNotFound.Clear();
+            host.Lane.unknownFrameTagWarned.Clear();
             ClearGhostSkipReasonLogState();
         }
 
@@ -3650,7 +3650,7 @@ namespace Parsek
 
             s.ghost.transform.position = pos;
             s.ghost.transform.rotation = s.body.bodyTransform.rotation * s.surfaceRelativeRotation;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = s.ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -3778,9 +3778,9 @@ namespace Parsek
             for (int i = 0; i < heldOrbitGhostReleaseScratch.Count; i++)
             {
                 string id = heldOrbitGhostReleaseScratch[i];
-                if (host.orbitCache != null)
-                    host.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
-                host.orbitCacheSources?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                if (host.Lane.orbitCache != null)
+                    host.Lane.orbitCache.Remove(heldOrbitGhosts[id].OrbitCacheKey);
+                host.Lane.orbitCacheSources?.Remove(heldOrbitGhosts[id].OrbitCacheKey);
                 heldOrbitGhosts.Remove(id);
                 ParsekLog.Info("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Held ghost released from its end orbit: id={0} ut={1:F1}", id, currentUT));
@@ -3896,7 +3896,7 @@ namespace Parsek
 
         private bool HasGhostPosEntryThisFrame(GameObject ghost)
         {
-            var entries = host.ghostPosEntries;
+            var entries = host.Lane.ghostPosEntries;
             for (int i = 0; i < entries.Count; i++)
                 if (ReferenceEquals(entries[i].ghost, ghost))
                     return true;
@@ -4038,7 +4038,7 @@ namespace Parsek
             state.ghost.transform.position = pos;
             ParsekFlightGhostPositioner.StampPositionedThisFrame(state);
             state.ghost.transform.rotation = h.Body.bodyTransform.rotation * h.SurfaceRelativeRotation;
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = state.ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
@@ -4151,10 +4151,10 @@ namespace Parsek
         {
             if (watchedHoldGhost == null)
                 return;
-            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.orbitCache != null)
-                host.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
+            if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit && host.Lane.orbitCache != null)
+                host.Lane.orbitCache.Remove(watchedHoldGhost.OrbitCacheKey);
             if (watchedHoldGhost.Placement == WatchedHoldPlacement.EndOrbit)
-                host.orbitCacheSources?.Remove(watchedHoldGhost.OrbitCacheKey);
+                host.Lane.orbitCacheSources?.Remove(watchedHoldGhost.OrbitCacheKey);
             if (watchedHoldGhost.Placement != WatchedHoldPlacement.None)
                 ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
                     "Watched hold ghost released: id={0} ut={1:F1} reason={2}",
@@ -4426,7 +4426,7 @@ namespace Parsek
 
             // Same FloatingOrigin reapply every playback ghost registers, keyed by body
             // lat/lon/alt so a shift between Update and render cannot displace the ghost.
-            host.AddOrReplaceGhostPosEntry(new ParsekFlight.GhostPosEntry
+            host.Lane.AddOrReplaceGhostPosEntry(new ParsekFlightPlaybackLane.GhostPosEntry
             {
                 ghost = s.ghost,
                 mode = ParsekFlight.GhostPosMode.SinglePoint,

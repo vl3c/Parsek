@@ -420,144 +420,11 @@ namespace Parsek
         // positioned in Update() would be left behind, causing one-frame jumps.
         // We store each ghost's last positioning inputs and re-apply in LateUpdate()
         // so the position is correct in the post-shift frame that actually renders.
+        // The entries themselves are per engine (ParsekFlightPlaybackLane.ghostPosEntries).
 
         internal enum GhostPosMode { PointInterp, SinglePoint, Orbit, Surface, Relative, CheckpointPoint }
 
         internal enum GhostPositionReapplyPhase { LateUpdate, CameraPreCull }
-
-        internal struct GhostPosEntry
-        {
-            public GameObject ghost;
-            public GhostPosMode mode;
-            public string recordingId;
-            public int recordingIndex;
-            public bool hasRecordingIndex;
-
-            // PointInterp fields
-            public CelestialBody bodyBefore;
-            public CelestialBody bodyAfter;
-            public double latBefore, lonBefore, altBefore;
-            public double latAfter, lonAfter, altAfter;
-            public float t;
-            public double pointUT;
-            public double pointDeltaTimeSeconds;
-            // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
-            // the two positions it re-reads.
-            public bool coastArc;
-            public Quaternion interpolatedRot;
-            public Vector3 velocityBefore;
-            public Vector3 velocityAfter;
-
-            // SinglePoint fields (also used body/lat/lon/alt from "before")
-            // (uses bodyBefore, latBefore, lonBefore, altBefore, pointUT, interpolatedRot)
-
-
-            // Orbit fields
-            public long orbitCacheKey;
-            public double orbitUT;
-            public Vector3d orbitContinuityOffset;
-            public bool hasOrbitContinuityOffset;
-            public double orbitContinuityAnchorUT;
-            public double orbitContinuityBlendSeconds;
-
-            // Orbital rotation fields (Phase: orbital-rotation)
-            public Quaternion orbitFrameRot;       // Orbital-frame-relative rotation from segment
-            public bool hasOrbitFrameRot;          // True if segment has rotation data
-            public CelestialBody orbitBody;        // Body reference for radial-out computation in LateUpdate
-            public Vector3 orbitAngularVelocity;   // Vessel-local angular velocity (rad/s)
-            public bool isSpinning;                // True if above spin threshold
-            public double orbitSegmentStartUT;     // Segment start UT for computing dt
-            public Quaternion boundaryWorldRot;    // Pre-computed boundary world rotation (for spinning case)
-
-            // Surface fields
-            public Quaternion surfaceRot; // body-relative rotation
-
-            // The placement's recorded ground clearance (origin height above the PQS
-            // terrain when recorded) for a sample recorded on the ground; read by the
-            // terrain floor (ResolveGroundedGhostClearance). false = no such sample.
-            public bool hasRecordedGroundClearance;
-            public double recordedGroundClearance;
-
-            // Relative fields
-            public uint anchorVesselId;           // anchor vessel PID for re-lookup in LateUpdate
-            public double relDx, relDy, relDz;    // interpolated offset (meters)
-            public Quaternion relativeRot;         // interpolated relative rotation
-            public string relativeBodyName;        // body name for altitude computation
-            public RelativeAnchorPoseSnapshot relativeRecordedAnchorPose;
-            public string relativeAnchorRecordingId;
-            public bool relativeLoopLiveAnchor;     // true only for loop playback's explicit live-PID contract
-            // A station-locked loop's docking ship drawn against the live station (looped station
-            // dock step 5): the LateUpdate reapply re-reads the station by pid plus this guid.
-            public bool relativeStationApproach;
-            public string relativeStationApproachGuid;
-            // The loop turn-back the recorded anchor pose was resolved with (todo
-            // LOOP-BODY-FIXED-PHASE-MISMATCH), so the LateUpdate re-resolve turns it the same way.
-            public LoopTurnBack relativeLoopTurnBack;
-
-            // Phase 1-3 lookup key for LateUpdate re-evaluation (design doc
-            // §6.1 / §6.2 / §6.3 / §6.4 / §7.1 / §8 / §18 Phase 1-3 + Phase 4).
-            // The LateUpdate FloatingOrigin re-positioning recomputes the
-            // ghost's world position from lat/lon/alt. Without re-evaluation
-            // here, two regressions return:
-            //   1. Phase 2+3 anchor ε would snap back to the un-corrected
-            //      lerp position (LateUpdate must re-add ε every late frame).
-            //      Phase 3 makes ε time-varying along a both-end lerp interval
-            //      (§6.4), so caching a single Vector3d at registration time
-            //      would freeze the lerp progression for every late-frame
-            //      within the segment.
-            //   2. Phase 1+4 spline positioning would be discarded — the raw
-            //      latBefore/After lerp would overwrite the spline-positioned
-            //      transform every LateUpdate. The same lookup key drives the
-            //      spline re-eval and the anchor re-add, so both are stored
-            //      together. An empty recordingId or negative sectionIndex
-            //      means the registration-time guards (no recording context
-            //      passed in, or both gates closed) skipped both paths.
-            public string anchorRecordingId;
-            public int anchorSectionIndex;
-
-            // True when the placement showed a controllable ghost's ALIGNED attitude (nose along
-            // the orbital velocity); false for the recorded attitude. Set by each placement site,
-            // read only by the final writer's seam ease (GhostAttitudeSeams).
-            public bool attitudeAligned;
-            // The aligned placement's coast run, segment and pre-turn target
-            // (design-ghost-attitude-seams.md 5), read by the same seam ease.
-            public GhostCoastPlacement coast;
-        }
-
-        internal readonly List<GhostPosEntry> ghostPosEntries = new List<GhostPosEntry>();
-        private int ghostPreCullReapplyFrame = -1;
-        private int ghostLateUpdateReapplyFrame = -1;
-
-        internal void AddOrReplaceGhostPosEntry(GhostPosEntry entry)
-        {
-            if (entry.ghost == null)
-                return;
-
-            int removed = 0;
-            for (int i = ghostPosEntries.Count - 1; i >= 0; i--)
-            {
-                if (ghostPosEntries[i].ghost != entry.ghost)
-                    continue;
-
-                ghostPosEntries.RemoveAt(i);
-                removed++;
-            }
-
-            if (removed > 0)
-            {
-                ParsekLog.VerboseRateLimited(
-                    "Playback",
-                    "ghost-pos-entry-replaced|" + (entry.recordingId ?? "<no-rec>"),
-                    "Ghost position reapply entry replaced: recording="
-                    + ParsekFlightGhostPositioner.ShortRecordingId(entry.recordingId)
-                    + " mode=" + entry.mode
-                    + " removed=" + removed.ToString(CultureInfo.InvariantCulture)
-                    + " reason=same-frame-latest-position-wins",
-                    5.0);
-            }
-
-            ghostPosEntries.Add(entry);
-        }
 
         // Auto-record: EVA from pad triggers recording after vessel switch completes
         internal bool pendingAutoRecord = false;
@@ -996,10 +863,6 @@ namespace Parsek
             FalseDestroyReattach = 2
         }
 
-        // Diagnostic logging guards (log once per state transition, not per frame)
-        internal HashSet<long> loggedOrbitSegments = new HashSet<long>();
-        internal HashSet<long> loggedOrbitRotationSegments = new HashSet<long>();
-
         // Anchor vessel tracking moved to engine (T25).
         private HashSet<uint> loadedAnchorVessels => engine.loadedAnchorVessels;
 
@@ -1076,11 +939,16 @@ namespace Parsek
         internal GhostPlaybackEngine Engine => engine;
         internal ParsekPlaybackPolicy policy;
 
+        // The playback state of this scene's own engine (ParsekFlightPlaybackLane): what the
+        // positioner and the playback host share per engine. Created on first use.
+        private ParsekFlightPlaybackLane lane;
+        internal ParsekFlightPlaybackLane Lane => lane ?? (lane = new ParsekFlightPlaybackLane());
+
         // The IGhostPositioner the engine is built with: ghost placement and the positioning caches
-        // only it reads (ParsekFlightGhostPositioner). Created on first use; holds only this host.
+        // only it reads (ParsekFlightGhostPositioner). Created on first use; holds this host and its lane.
         private ParsekFlightGhostPositioner positioner;
         internal ParsekFlightGhostPositioner Positioner =>
-            positioner ?? (positioner = new ParsekFlightGhostPositioner(this));
+            positioner ?? (positioner = new ParsekFlightGhostPositioner(this, Lane));
         private ParsekFlightPlaybackHost playbackHost;
         private readonly FrameGapWatchdog frameGapWatchdog = new FrameGapWatchdog();
         internal ParsekFlightPlaybackHost PlaybackHost =>
@@ -1256,14 +1124,13 @@ namespace Parsek
             int recordingIndex, double currentUT, double memberStartUT, double memberEndUT, out double loopUT)
             => engine.TryResolveUnitMemberPlaybackUT(
                 recordingIndex, currentUT, memberStartUT, memberEndUT, out loopUT);
-        internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
         /// <summary>
         /// Read-only accessor on the current frame's cached loop unit set.
         /// Exposed for <see cref="Parsek.Display.GhostTrajectoryPolylineRenderer"/>'s
         /// DDOL Driver (mirrors <c>ParsekTrackingStation.CurrentCachedLoopUnits</c>).
         /// </summary>
-        internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => cachedLoopUnits;
+        internal GhostPlaybackLogic.LoopUnitSet CurrentCachedLoopUnits => Lane.cachedLoopUnits;
 
         // The map group lookup over this controller's own recording-to-sections cache
         // (docs/dev/design-map-lines-by-section.md 2.2, 2.7): the Recordings table's tree
@@ -1530,8 +1397,8 @@ namespace Parsek
 
             // Defensive clear for any prior-frame entries that did not reach
             // the camera pre-cull hook (for example, scene/camera teardown).
-            if (ghostPosEntries.Count > 0)
-                ghostPosEntries.Clear();
+            if (Lane.ghostPosEntries.Count > 0)
+                Lane.ghostPosEntries.Clear();
 
             ClearStaleConfirmations();
             SwitchContinuation.HandleMissedVesselSwitchRecovery();
@@ -1610,7 +1477,7 @@ namespace Parsek
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate);
 
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate);
-            ghostLateUpdateReapplyFrame = Time.frameCount;
+            Lane.ghostLateUpdateReapplyFrame = Time.frameCount;
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
             PlaybackHost.SampleGhostsNearVessels();
@@ -1632,7 +1499,7 @@ namespace Parsek
 
             int frame = Time.frameCount;
             GhostCameraPreCullAction action = ResolveGhostCameraPreCullAction(
-                frame, ghostLateUpdateReapplyFrame, ghostPreCullReapplyFrame, ghostPosEntries.Count);
+                frame, Lane.ghostLateUpdateReapplyFrame, Lane.ghostPreCullReapplyFrame, Lane.ghostPosEntries.Count);
             if (action == GhostCameraPreCullAction.KeepForLateUpdate)
             {
                 // A camera rendered between Update and LateUpdate (stock crew portraits
@@ -1647,7 +1514,7 @@ namespace Parsek
                         string.Format(
                             CultureInfo.InvariantCulture,
                             "Ghost camera pre-cull before LateUpdate: kept {0} reapply entries for LateUpdate (camera={1})",
-                            ghostPosEntries.Count,
+                            Lane.ghostPosEntries.Count,
                             camera != null ? camera.name : "<null>"),
                         5.0);
                 }
@@ -1656,10 +1523,10 @@ namespace Parsek
             if (action != GhostCameraPreCullAction.RunAndConsume)
                 return;
 
-            ghostPreCullReapplyFrame = frame;
+            Lane.ghostPreCullReapplyFrame = frame;
             PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull);
             PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull);
-            ghostPosEntries.Clear();
+            Lane.ghostPosEntries.Clear();
         }
 
         /// <summary>
@@ -1673,7 +1540,7 @@ namespace Parsek
             Positioner.PositionGhostAtSurface(ghost, surfPos, allowActivation: false, recordingId: recordingId);
         }
 
-        internal int PendingGhostPosEntryCountForInGameTest => ghostPosEntries.Count;
+        internal int PendingGhostPosEntryCountForInGameTest => Lane.ghostPosEntries.Count;
 
         void OnGUI()
         {
@@ -1904,16 +1771,16 @@ namespace Parsek
 
             // Clear ParsekFlight-local state after engine disposal
             Positioner.ClearOrbitPlaybackCaches();
-            loggedOrbitSegments.Clear();
-            loggedOrbitRotationSegments.Clear();
+            Lane.loggedOrbitSegments.Clear();
+            Lane.loggedOrbitRotationSegments.Clear();
             nearbySpawnCandidates.Clear();
             proximityVelocitySamples.Clear();
             notifiedSpawnRecordingIds.Clear();
-            loggedRelativeStart.Clear();
-            loggedRecordedRelativeStart.Clear();
-            loggedRelativeBodyFixedPrimaryStart?.Clear();
-            loggedAnchorNotFound.Clear();
-            unknownFrameTagWarned.Clear();
+            Lane.loggedRelativeStart.Clear();
+            Lane.loggedRecordedRelativeStart.Clear();
+            Lane.loggedRelativeBodyFixedPrimaryStart?.Clear();
+            Lane.loggedAnchorNotFound.Clear();
+            Lane.unknownFrameTagWarned.Clear();
             PlaybackHost.ClearGhostSkipReasonLogState();
             ui?.Cleanup();
         }
@@ -3154,8 +3021,8 @@ namespace Parsek
             Positioner.ClearOrbitPlaybackCaches();
             Positioner.ShiftLoopSeamTracesAfterDelete(index);
             mapMarkers?.ClearMapMarkerCache();
-            loggedOrbitSegments.Clear();
-            loggedOrbitRotationSegments.Clear();
+            Lane.loggedOrbitSegments.Clear();
+            Lane.loggedOrbitRotationSegments.Clear();
             if (removed != null)
                 policy.RemovePendingSpawn(removed.RecordingId);
             ParsekLog.Verbose("Flight",
@@ -3181,8 +3048,8 @@ namespace Parsek
             Positioner.ClearOrbitPlaybackCaches();
             Positioner.ShiftLoopSeamTracesAfterInsert(index);
             mapMarkers?.ClearMapMarkerCache();
-            loggedOrbitSegments.Clear();
-            loggedOrbitRotationSegments.Clear();
+            Lane.loggedOrbitSegments.Clear();
+            Lane.loggedOrbitRotationSegments.Clear();
             ParsekLog.Verbose("Flight",
                 $"Committed recording inserted at #{index} - reindexed engine, held, map and watch state " +
                 $"(ghostStates={engine.ghostStates.Count}, committed={RecordingStore.CommittedRecordings.Count})");
@@ -3752,26 +3619,6 @@ namespace Parsek
         /// <summary>Test-only wall-clock override for the L4 summary gate.</summary>
         internal static Func<DateTime> NowProviderForTesting;
 
-        // Cache to avoid reconstructing Orbit objects every frame
-        internal Dictionary<long, Orbit> orbitCache = new Dictionary<long, Orbit>();
-        // The elements each orbitCache entry was built from (same keys); a key whose segment
-        // changed under it (a re-aimed loop window) rebuilds instead of reusing the old conic.
-        internal readonly Dictionary<long, OrbitCacheElements> orbitCacheSources =
-            new Dictionary<long, OrbitCacheElements>();
-
-        // Tracks which (recording index, anchor PID) combos have been logged for loop-relative playback start.
-        internal readonly HashSet<long> loggedRelativeStart = new HashSet<long>();
-        internal readonly HashSet<string> loggedRecordedRelativeStart =
-            new HashSet<string>(StringComparer.Ordinal);
-        internal readonly HashSet<string> loggedRelativeBodyFixedPrimaryStart =
-            new HashSet<string>(StringComparer.Ordinal);
-        // Tracks which anchor-not-found warnings have been logged
-        internal readonly HashSet<long> loggedAnchorNotFound = new HashSet<long>();
-        // Phase 4 HR-9: per-(recordingId, sectionIndex) dedup so an unrecognised
-        // FrameTag warns once per session instead of every per-frame dispatch.
-        // Cleared in the same Cleanup hooks as the other per-session log state.
-        internal readonly HashSet<string> unknownFrameTagWarned =
-            new HashSet<string>(StringComparer.Ordinal);
         internal const bool NormalPlaybackPointHermiteEnabled = false;
 
         private const double RecordedAnchorFallbackGapWarnThresholdSeconds = 5.0;

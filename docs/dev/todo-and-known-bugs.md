@@ -1067,8 +1067,8 @@ Fix (row emitter only, `MissionProfileBuilder.Rows.cs`; lines, plans and logs un
 ## ~~REAIM-STALE-ORBIT-CACHE-SEAM-JUMP~~: a looped re-aimed interplanetary ghost drew the first window's transfer in every later window, 11 to 26 million km off both planets [FILED and FIXED 2026-12-20 from the owner's Eve 3 - PL loop (direct landing, Kerbin -> Sun -> Eve) checked for PR 3350, same on main before it; branch `claude/eve3-seam-jump-1797739611`; xUnit `OrbitCacheElementsTests`; flown 2026-12-20 on the owner's Eve 3 loop (steam-mirror copy): seams 69,000 to 112,000 km in windows 0 to 3, one cache rebuild per window; M2 V24W V10 V11A V12A V13A V3C green; re-aim, loops, flight playback, medium]
 
 - What happened: in the looped Eve 3 the flight ghost's heliocentric leg was right in window 0 and placed 25.9 / 15.5 / 16.6 million km off Kerbin at departure and 18.7 / 11.4 / 11.9 million km off Eve at arrival in windows 1 / 2 / 3 (`[ReaimSeam] SEAM member=400 seg#1->2` and `seg#2->3`). Those are exactly the chords Kerbin and Eve sweep in k cadences (14,696,708 s: 215, 70 and 285 degrees), so the ghost flew window 0's conic while the planets had moved on. The map line was right in every window (its `map orbit applied ... segSma=` follows each window's synthesis), which is why the map seam census raised nothing.
-- Cause: `ParsekFlightGhostPositioner` caches each playback `Orbit` in `ParsekFlight.orbitCache` under `index * 10000 + segmentIndex` and reused an entry whenever the key was present. The re-aim resolver substitutes a new heliocentric segment every window at the same member index and segment index, so window 1 on read window 0's orbit; nothing cleared the cache between windows.
-- Fix: every positioner orbit build goes through `TryGetOrBuildCachedOrbit`, which reuses an entry only while `ParsekFlight.orbitCacheSources` holds the same elements, body and epoch for the key (`OrbitCacheElements`), and rebuilds otherwise (Verbose `Orbit cache entry rebuilt:` once per change). A source gate in `OrbitCacheElementsTests` keeps it the only `new Orbit(` and cache write in the positioner. The resolve-only readers that share those keys (the far watch's three follow / end / mission-copy resolves and the ghost CommNet position) now resolve the trajectory the engine plays (`ParsekFlightPlaybackHost.PlaybackTrajectoryFor`: a re-aim member's window transfer), so the far watch drone stays on the drawn ghost and the two readers never rebuild each other's conic every tick (review of PR 3352).
+- Cause: `ParsekFlightGhostPositioner` caches each playback `Orbit` in `ParsekFlightPlaybackLane.orbitCache` under `index * 10000 + segmentIndex` and reused an entry whenever the key was present. The re-aim resolver substitutes a new heliocentric segment every window at the same member index and segment index, so window 1 on read window 0's orbit; nothing cleared the cache between windows.
+- Fix: every positioner orbit build goes through `TryGetOrBuildCachedOrbit`, which reuses an entry only while `ParsekFlightPlaybackLane.orbitCacheSources` holds the same elements, body and epoch for the key (`OrbitCacheElements`), and rebuilds otherwise (Verbose `Orbit cache entry rebuilt:` once per change). A source gate in `OrbitCacheElementsTests` keeps it the only `new Orbit(` and cache write in the positioner. The resolve-only readers that share those keys (the far watch's three follow / end / mission-copy resolves and the ghost CommNet position) now resolve the trajectory the engine plays (`ParsekFlightPlaybackHost.PlaybackTrajectoryFor`: a re-aim member's window transfer), so the far watch drone stays on the drawn ghost and the two readers never rebuild each other's conic every tick (review of PR 3352).
 - Not this: the one-frame map line blink at the Kerbin departure of window 0 (the line decision reads `below-atmosphere` from the previous chain piece's orbit on the frame the ghost's ProtoVessel hands over, before its orbit is updated; `GhostOrbitLinePatch.ClassifyLineBranch`), and the Eve terminal `director-terminal-suppress` blink; both are separate and still open (todo MAP-LINE-BLINK-CHAIN-HANDOFF-PREVIOUS-ORBIT).
 
 ---
@@ -4693,6 +4693,30 @@ builder takes the focus tree from `catalog.TryFindFocusTree(rec.RecordingId, rec
 fake-catalog cells in `ProductionAnchorWorldFrameResolverTests` (a tree only the catalog holds
 resolves; a tree only the store holds fails `focus-tree-missing`). Owed on the PC: in-game
 `MapRender` and `GhostMap`, lanes S1.6, S1.7 and H44.
+
+## MP-P2B-PLAYBACK-LANE: the per-engine ghost playback state moves off `ParsekFlight`, so a second engine for rivals can run beside the player's own [FILED 2026-12-22 for the multiplayer prerefactor P2b (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2b-01 to P2b-10). IN PROGRESS on branch `mp/p2b-02-playback-lane`: P2b-02 to P2b-06 done; P2b-07 to P2b-10 open; refactor, no product change]
+
+`ParsekFlightPlaybackLane` (`Source/Parsek/Controllers/`, reached as `ParsekFlight.Lane`) holds what
+one playback engine positions its ghosts with:
+
+- P2b-02: the seven log-once sets (`loggedOrbitSegments`, `loggedOrbitRotationSegments`,
+  `loggedRelativeStart`, `loggedRecordedRelativeStart`, `loggedRelativeBodyFixedPrimaryStart`,
+  `loggedAnchorNotFound`, `unknownFrameTagWarned`).
+- P2b-03: the orbit cache and its twin `orbitCacheSources` (same keys), which move together: a cache
+  entry is only reused while its own source elements match.
+- P2b-04: `GhostPosEntry`, the entry list, `AddOrReplaceGhostPosEntry`, the two re-apply frame stamps,
+  and `ShortRecordingId` from the positioner. The compiled lane then names neither `ParsekFlight`
+  nor the positioner, which keeps it out of the semantic residue (`scripts/arch/test_semantic.py`).
+  `GhostPosMode` and `RelativeAnchorPoseSnapshot` stay nested in `ParsekFlight`.
+- P2b-05: `cachedLoopUnits`, the one set the engine, the positioner and the map readers share
+  (`ParsekFlight.CurrentCachedLoopUnits` forwards it). `builtLoopUnits` stays on the playback host.
+- P2b-06: `ParsekFlightGhostPositioner(host, lane, catalog)` holds its lane as a field, and every
+  `host.Lane.` read in it became `lane.`; the proof adds
+  `--alias-field Parsek.ParsekFlightGhostPositioner::lane=host`.
+
+Proof per step: `scripts/refactor/il_compare.py --fold Parsek.ParsekFlight=Parsek.ParsekFlightPlaybackLane`
+reports no moved-body difference. The clears stay where they were until P2b-10. Lanes are owed after
+P2b-07 with P2b-08 and after P2b-10 (section 6.4 of the plan), none before.
 
 ## MP-P2A-PLAYBACK-CATALOG: playback looks recordings up by id through one port, so a second playback lane can answer from its own data [FILED 2026-11-16 for the multiplayer prerefactor P2a (`docs/dev/plans/multiplayer/r0b-prep-playback.md`, P2a-01 to P2a-07). DONE 2026-12-22, all six tasks built: P2a-05 (branch `mp/p2a-05-anchor-resolver-catalog`), P2a-03 done (branch `mp/p2a-03-positioner-catalog`), P2a-04 done (branch `mp/p2a-04-tail-lift-catalog`), P2a-06 done (branch `mp/p2a-06-anchor-world-frame-catalog`), P2a-07 done (branch `mp/p2a-07-map-state-vectors-catalog`), P2a-02 done (branch `mp/p2a-02-engine-catalog`); refactor, no product change]
 
