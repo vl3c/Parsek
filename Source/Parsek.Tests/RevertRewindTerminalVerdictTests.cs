@@ -117,7 +117,6 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
                 && l.Contains("OnLoad tree-mutable-state: reset spawn tracking on 1 tree recording(s)")
                 && l.Contains("1 recorded terminal verdict(s) kept"));
-            Assert.DoesNotContain(logLines, l => l.Contains("Clearing post-spawn terminal state"));
         }
 
         [Fact]

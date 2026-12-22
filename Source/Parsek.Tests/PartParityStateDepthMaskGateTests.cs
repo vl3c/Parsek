@@ -18,7 +18,7 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(SyntheticRecordingTests.ResolveProjectRoot(),
                 "Source", "Parsek", "TestCommands", "PartParityCaseCapture.cs");
-            string text = PartParityStateRulesTests.StripComments(File.ReadAllText(path));
+            string text = PartParityStateRulesTests.StripComments(SourceTextCache.ReadAllText(path));
             string body = PartParityStateRulesTests.MethodBody(text, "internal static void Prepare(StepContext ctx, WaveCase wc)");
             Assert.True(body != null, "PartParityCaseCapture.Prepare moved; this cell is vacuous");
 

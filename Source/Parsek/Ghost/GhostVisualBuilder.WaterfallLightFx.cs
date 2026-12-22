@@ -169,7 +169,7 @@ namespace Parsek
         private static WaterfallLightFxSet TryBuildWaterfallLightFx(
             Part prefab, ModuleLight lightModule, Transform modelRoot, Transform modelNodeTransform,
             Dictionary<Transform, Transform> cloneMap, LightGhostInfo info,
-            uint persistentId, string partName)
+            uint persistentId, string partName, GhostPartScaleResult partSize)
         {
             if (!WaterfallCompat.PartHasWaterfallModule(prefab)) return null;
             WaterfallLightFxPartPlan plan = GetWaterfallLightFxPlan(prefab, partName);
@@ -214,7 +214,7 @@ namespace Parsek
                     Transform ghostParent = MirrorTransformChain(src, modelRoot, modelNodeTransform, cloneMap);
                     if (ghostParent == null) continue;
                     if (BuildWaterfallEffectInstance(set, effect, index, ghostParent, modelNodeTransform,
-                        modelPrefab, info, persistentId, hdr, materialSeen, ref colorWrites, ref missingShaders))
+                        modelPrefab, info, persistentId, hdr, materialSeen, partSize, ref colorWrites, ref missingShaders))
                     {
                         index++;
                         instances++;
@@ -300,7 +300,7 @@ namespace Parsek
         private static bool BuildWaterfallEffectInstance(
             WaterfallLightFxSet set, WaterfallEffectPlan effect, int index,
             Transform ghostParent, Transform modelNodeTransform, GameObject modelPrefab,
-            LightGhostInfo info, uint persistentId, bool hdr, HashSet<Material> materialSeen,
+            LightGhostInfo info, uint persistentId, bool hdr, HashSet<Material> materialSeen, GhostPartScaleResult partSize,
             ref int colorWrites, ref int missingShaders)
         {
             var effectGo = new GameObject(WaterfallFxObjectName(effect.name, index));
@@ -310,6 +310,8 @@ namespace Parsek
             effectTransform.localEulerAngles = Vector3.zero;
             Vector3 baseScale = WaterfallEffectBaseScale(
                 ScaleBelowPartRoot(ghostParent, modelNodeTransform), effect.useRelativeScaling);
+            // The scale read above includes a resized part's factor.
+            baseScale *= GhostPartScaleFields.WaterfallScale(partSize.Fork, partSize.Factor);
 
             GameObject inst = UnityEngine.Object.Instantiate(modelPrefab);
             inst.name = modelPrefab.name;

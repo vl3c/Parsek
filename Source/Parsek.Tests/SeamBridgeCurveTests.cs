@@ -290,8 +290,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string main = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Display",
-                GhostTrajectoryPolylineRendererSourceFiles.MainFileName));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Display",
+                GhostTrajectoryPolylineRendererSourceFiles.MainFileName)));
 
             string decide = Body(main, "private int DecideSeamBridges(");
             Assert.DoesNotContain("GetWorldSurfacePosition", decide);
@@ -345,8 +345,8 @@ namespace Parsek.Tests
         {
             string root = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string main = File.ReadAllText(Path.Combine(root, "Source", "Parsek", "Display",
-                GhostTrajectoryPolylineRendererSourceFiles.MainFileName));
+            string main = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Display",
+                GhostTrajectoryPolylineRendererSourceFiles.MainFileName)));
 
             string add = Body(main, "private void AddHeadLegBridgeCandidate(");
             Assert.Contains("int owner = ResolveHeadLegMember(driverMember, headLegHoldsScratch);", add);

@@ -376,6 +376,20 @@ namespace Parsek.Display
                 ? lonDeg
                 : BodyFixedLongitudeAtUT(lonDeg, seamSpinSeconds, 0.0, rotationPeriod);
 
+        /// <summary>
+        /// PURE (design-map-lines-by-section.md 3.8): the seconds of the body's spin sample
+        /// <paramref name="index"/> of a leg is turned by. A leg drawn in space
+        /// (<paramref name="inSpaceHeadUT"/> set, <see cref="DecideLegInSpace"/>) puts each sample at
+        /// the body's rotation of its own UT, <c>sampleUT - headUT</c>: 0 at the head, so the line
+        /// passes through the icon. NaN is every other leg, the one
+        /// <paramref name="seamSpinSeconds"/> for the whole leg.
+        /// </summary>
+        internal static double LegPointSpinSeconds(
+            LegPolyline leg, int index, double seamSpinSeconds, double inSpaceHeadUT)
+            => double.IsNaN(inSpaceHeadUT)
+                ? seamSpinSeconds
+                : ResolveAnchoredPointBasisUT(leg.recordedUTs, index, leg.PointCount, leg.startUT) - inSpaceHeadUT;
+
         /// <summary>PURE: the degrees of spin <paramref name="seamSpinSeconds"/> is on a body of
         /// <paramref name="rotationPeriod"/> (0 for a non-rotating body), for the logs.</summary>
         internal static double SeamTurnDegrees(double seamSpinSeconds, double rotationPeriod)

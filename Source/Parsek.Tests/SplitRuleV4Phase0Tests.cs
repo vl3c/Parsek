@@ -22,6 +22,7 @@ namespace Parsek.Tests
     public class SplitRuleV4Phase0Tests : IDisposable
     {
         private readonly ITestOutputHelper output;
+        private readonly EncounterMemo memo;
         private const double Tol = 2.0;
 
         public SplitRuleV4Phase0Tests(ITestOutputHelper output)
@@ -34,10 +35,12 @@ namespace Parsek.Tests
             MissionCompositionBuilder.SuppressLogging = true;
             DockEventGraph.SuppressLogging = true;
             OptimizerRepeatPassSweepTests.Reset();
+            memo = new EncounterMemo();
         }
 
         public void Dispose()
         {
+            memo.Dispose();
             OptimizerRepeatPassSweepTests.Reset();
             RecordingStore.SuppressLogging = false;
             MissionStructureListBuilder.SuppressLogging = false;
@@ -384,7 +387,9 @@ namespace Parsek.Tests
                             if (cfg.Name == DefaultCfg)
                             {
                                 // Determinism: a second judgment of the same line gives the same cut set.
-                                SplitRuleV4.Judgment again = SplitRuleV4.Judge(line, cfg.Options());
+                                // Outside the memo, so it also proves the remembered encounters are the
+                                // ones the judgment computes.
+                                SplitRuleV4.Judgment again = EncounterMemo.Bypass(() => SplitRuleV4.Judge(line, cfg.Options()));
                                 Assert.Equal(CutSet(j), CutSet(again));
                                 deterministicChecks++;
                             }

@@ -38,7 +38,7 @@ namespace Parsek.Tests
                 path = Path.Combine(ProjectRoot, Path.Combine(trimmed));
             }
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            return File.ReadAllText(path);
+            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
         }
 
         // GhostMapPresence is one partial class split across GhostMapPresence.cs and the
@@ -51,19 +51,19 @@ namespace Parsek.Tests
             if (!File.Exists(path))
                 path = Path.Combine(ProjectRoot, "Parsek", "Ghost", "GhostMapPresence.cs");
             Assert.True(File.Exists(path), $"Source file not found at {path}");
-            var sb = new System.Text.StringBuilder(File.ReadAllText(path));
+            var sb = new System.Text.StringBuilder(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)));
             string[] partials = Directory.GetFiles(
                 Path.GetDirectoryName(path), "GhostMapPresence.*.cs");
             Array.Sort(partials, StringComparer.Ordinal);
             foreach (string partial in partials)
-                sb.Append('\n').Append(File.ReadAllText(partial));
+                sb.Append('\n').Append(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(partial)));
             return sb.ToString();
         }
 
         [Fact]
         public void ParsekFlight_DrivesMapPresence_ThroughScene_NotPolicyDirectly()
         {
-            string source = ParsekFlightSourceFiles.ReadAll(Path.Combine(ProjectRoot, "Source", "Parsek"));
+            string source = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(Path.Combine(ProjectRoot, "Source", "Parsek")));
 
             // The per-frame presence tick routes through the scene adapter seam...
             Assert.Contains("mapViewScene.DriveMapPresence(", source);

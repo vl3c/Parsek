@@ -68,6 +68,8 @@ namespace Parsek
         private CelestialBody holdBody;
         private double holdLat, holdLon, holdAlt;
 
+        /// <summary>The terrain of the bodies the watch leaves.</summary>
+        private readonly FarWatchTerrainReset terrainReset = new FarWatchTerrainReset();
         private int framesInState;
         private int shipLoadedFrames;
         private bool handbackRetried;
@@ -840,6 +842,7 @@ namespace Parsek
             TickPauseMenuReplay();
             if (!IsRunning)
             {
+                terrainReset.Clear();
                 RunPostTeardown();
                 TickHandbackWarpCarry();
                 return;
@@ -847,6 +850,7 @@ namespace Parsek
             framesInState++;
             CheckShipLiveness();
             CheckCamera();
+            terrainReset.Tick();
             if (shipLastPlacePending)
                 UpdateShipLastPlace();
             if (pendingMissionCopyRoot >= 0)
@@ -2059,6 +2063,8 @@ namespace Parsek
                 DropCameraCarry("scene-exit");
                 return;
             }
+            // The camera object outlives the scene: give stock's pitch range back first.
+            StopModeEase("scene-exit");
             endReason = FarWatchEndReason.SceneExit;
             Transition(FarWatchTrigger.SceneExit, FarWatchEndReason.SceneExit);
             ClearRewatch();

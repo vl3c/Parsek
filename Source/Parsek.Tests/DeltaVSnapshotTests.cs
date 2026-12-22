@@ -481,7 +481,7 @@ namespace Parsek.Tests
             string path = System.IO.Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Recording", "FlightRecorder.DeltaV.cs");
-            string src = System.IO.File.ReadAllText(path);
+            string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
             int stop = src.IndexOf("private void CaptureDeltaVSnapshotAtStop(", StringComparison.Ordinal);
             Assert.True(stop >= 0, "CaptureDeltaVSnapshotAtStop not found");
             int next = src.IndexOf("ReadDeltaVReadiness(", stop, StringComparison.Ordinal);

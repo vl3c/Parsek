@@ -48,8 +48,10 @@ $injectFilterByPreset = @{
     "passed-segments-map"   = "InjectPassedSegmentsMap"
     "profile-sections-map"  = "InjectProfileSectionsMap"
     "measured-stay-map"     = "InjectMeasuredStayMap"
+    "eva-coast-map"         = "InjectEvaCoastMap"
     "placed-part-hold"      = "InjectPlacedPartHold"
     "placed-part-spawn"     = "InjectPlacedPartSpawn"
+    "outer-planets"         = "InjectOuterPlanets"
 }
 
 # Per-preset default save name, applied only when -SaveName is not given. Keeps a
@@ -90,8 +92,10 @@ $defaultSaveByPreset = @{
     "passed-segments-map"   = "passed-segments-map-fixture"
     "profile-sections-map"  = "profile-sections-map-fixture"
     "measured-stay-map"     = "measured-stay-map-fixture"
+    "eva-coast-map"         = "eva-coast-map-fixture"
     "placed-part-hold"      = "placed-part-hold-fixture"
     "placed-part-spawn"     = "placed-part-spawn-fixture"
+    "outer-planets"         = "outer-planets-fixture"
 }
 
 $ErrorActionPreference = "Stop"

@@ -47,7 +47,9 @@ namespace Parsek.Tests
                 foreach (var action in actions)
                     seenTypes.Add(action.Type);
 
-                AssertSortMatchesLinq(actions);
+                // Filtering a stable sort is the stable sort of the filtered rows, so one sorted
+                // copy serves every prediction below.
+                List<GameAction> sorted = AssertSortMatchesLinq(actions);
 
                 double midTimeline = 500.0;
                 double pastEnd = 20000.0;
@@ -55,55 +57,48 @@ namespace Parsek.Tests
                 double?[] cutoffs = { null, midTimeline, pastEnd, preStart };
                 for (int i = 0; i < cutoffs.Length; i++)
                 {
-                    int expectedSortCalls = ExpectedSortCalls(actions, cutoffs[i]);
+                    int expectedSortCalls = ExpectedSortCalls(sorted, cutoffs[i]);
                     RecalculationEngine.ResetSortActionsCallCountForTesting();
                     RecalculationEngine.Recalculate(modules, actions, cutoffs[i]);
                     Assert.Equal(expectedSortCalls, RecalculationEngine.SortActionsCallCountForTesting);
                 }
             }
 
-            var allTypes = Enum.GetValues(typeof(GameActionType)).Cast<GameActionType>();
             foreach (var type in allTypes)
                 Assert.Contains(type, seenTypes);
         }
 
-        private static void AssertSortMatchesLinq(List<GameAction> actions)
+        private static List<GameAction> AssertSortMatchesLinq(List<GameAction> actions)
         {
-            var expected = actions
-                .OrderBy(a => a.UT)
-                .ThenBy(a => RecalculationEngine.IsEarningType(a.Type) ? 0 : 1)
-                .ThenBy(a => a.Sequence)
-                .ToList();
+            List<GameAction> expected = SortForPrediction(actions);
 
             var actual = RecalculationEngine.SortActions(actions);
             Assert.True(expected.SequenceEqual(actual));
+            return expected;
         }
 
-        private static int ExpectedSortCalls(List<GameAction> actions, double? cutoff)
+        private static int ExpectedSortCalls(List<GameAction> sorted, double? cutoff)
         {
             // Mirrors RecalculationEngine's cutoff filtering and projection horizon.
             // If those production rules change, update this predictor in the same PR.
             if (!cutoff.HasValue)
-                return 1 + (WouldContractsPrePassMutate(SortForPrediction(actions), null) ? 1 : 0);
+                return 1 + (WouldContractsPrePassMutate(sorted, null) ? 1 : 0);
 
-            var projectionActions = CopyNonNullActions(actions);
             int projectionCalls = 1 + (WouldContractsPrePassMutate(
-                SortForPrediction(projectionActions),
-                ComputeProjectionHorizon(actions)) ? 1 : 0);
+                sorted,
+                ComputeProjectionHorizon(sorted)) ? 1 : 0);
 
-            var effective = new List<GameAction>(actions.Count);
+            var effective = new List<GameAction>(sorted.Count);
             double cutoffValue = cutoff.Value;
-            for (int i = 0; i < actions.Count; i++)
+            for (int i = 0; i < sorted.Count; i++)
             {
-                var action = actions[i];
-                if (action == null)
-                    continue;
+                var action = sorted[i];
                 if (RecalculationEngine.IsSeedType(action.Type) || action.UT <= cutoffValue)
                     effective.Add(action);
             }
 
             int liveCalls = 1 + (WouldContractsPrePassMutate(
-                SortForPrediction(effective),
+                effective,
                 cutoffValue) ? 1 : 0);
 
             return projectionCalls + liveCalls;
@@ -152,18 +147,6 @@ namespace Parsek.Tests
                 .ToList();
         }
 
-        private static List<GameAction> CopyNonNullActions(List<GameAction> actions)
-        {
-            var copy = new List<GameAction>(actions.Count);
-            for (int i = 0; i < actions.Count; i++)
-            {
-                if (actions[i] != null)
-                    copy.Add(actions[i]);
-            }
-
-            return copy;
-        }
-
         private static double ComputeProjectionHorizon(List<GameAction> actions)
         {
             double horizon = 0.0;
@@ -192,6 +175,9 @@ namespace Parsek.Tests
             return horizon;
         }
 
+        private static readonly GameActionType[] allTypes =
+            Enum.GetValues(typeof(GameActionType)).Cast<GameActionType>().ToArray();
+
         private static List<GameAction> BuildActions(int iteration, Random rng)
         {
             var actions = new List<GameAction>
@@ -201,7 +187,6 @@ namespace Parsek.Tests
                 new GameAction { UT = 0.0, Type = GameActionType.ReputationInitial, InitialReputation = 10f }
             };
 
-            var allTypes = Enum.GetValues(typeof(GameActionType)).Cast<GameActionType>().ToArray();
             for (int i = 0; i < allTypes.Length; i++)
             {
                 double ut = 10.0 + rng.Next(0, 1000);

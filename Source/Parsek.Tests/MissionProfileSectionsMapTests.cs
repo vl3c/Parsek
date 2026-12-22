@@ -420,6 +420,139 @@ namespace Parsek.Tests
             Assert.All(mun, x => Assert.True(x.HasStayElements, x.ToString()));
         }
 
+        private sealed class MapSource : IRecordingSectionSource
+        {
+            private readonly FixtureTree f;
+            internal MapSource(FixtureTree f) { this.f = f; }
+
+            public RecordingSectionSlice ForRecording(string treeId, string recordingId) => f.Map.ForRecording(recordingId);
+
+            public void CollectTree(string treeId, List<RecordingSectionSlice> into)
+                => into.AddRange(f.Tree.Recordings.Keys.Select(id => f.Map.ForRecording(id)));
+        }
+
+        // The run of the recording that holds the head, its line taken to the group's end, and the
+        // answer it was taken from.
+        private static MapGroupAnswer LineAt(FixtureTree f, string holder, double headUT, out string members)
+        {
+            Recording rec = f.Tree.Recordings[holder];
+            List<Recording> committed = f.Tree.Recordings.Values.ToList();
+            var run = new List<(int index, Recording rec)>();
+            GhostTrajectoryPolylineRenderer.CollectChainRunMembers(committed, rec, committed.IndexOf(rec), run);
+            var candidates = new List<MapGroupCandidate>();
+            GhostTrajectoryPolylineRenderer.CollectMapGroupCandidates(run, headUT, candidates);
+            MapGroupAnswer a = new MapGroupLookup(new MapSource(f), RecordingOptimizer.StockBodyFacts)
+                .Resolve(holder, candidates, new MapGroupFrameFacts(), headUT, 1);
+            Assert.True(a.FromProfile, holder + ": " + a.Src);
+            int at = MapLinePieces.FindHeadPiece(a.Pieces, headUT);
+            Assert.Equal(MapLineRunRole.HoldsHead, GhostTrajectoryPolylineRenderer.ResolveLineRunRole(a.Pieces, at, run, headUT));
+            Assert.Equal(holder, a.Pieces[at].RecordingId);
+            GhostTrajectoryPolylineRenderer.AddLinePiecesAhead(a.Pieces, at, a.Group.EndUT, committed, null, run);
+            members = string.Join(",", run.Select(m => m.rec.RecordingId.Substring(0, 8)));
+            return a;
+        }
+
+        private static string RunAt(FixtureTree f, string idPrefix, double headUT, out MapGroupAnswer answer)
+        {
+            string id = f.Tree.Recordings.Keys.Single(k => k.StartsWith(idPrefix, StringComparison.Ordinal));
+            answer = LineAt(f, id, headUT, out string members);
+            return members;
+        }
+
+        // catches (2.6, todo MAP-LINE-ENDS-AT-EVA): the ship's line ending at a branch point. The
+        // CS Mun Science ship is cut into a new recording by an EVA in Mun orbit (UT 151275.8 to
+        // 151277.8): the piece before it, during it and after it all draw to the Mun orbit's end.
+        [Fact]
+        public void Line_RunsAcrossAnEva_ToTheGroupsEnd_CsCareerMun4()
+        {
+            FixtureTree f = LoadTree("cs-career-mun4", MissionProfileFixtureTests.MunScienceTree);
+            string before = RunAt(f, "335e0399", 151270.0, out MapGroupAnswer a);
+            Assert.EndsWith("335e0399,1c5e05ea,15c0f49c", before);
+            Assert.Equal("Mun", a.Group.Body);
+            Assert.Equal("155583.9", F(a.Group.EndUT));
+            Assert.Equal("1c5e05ea,15c0f49c", RunAt(f, "1c5e05ea", 151276.8, out MapGroupAnswer during));
+            Assert.Equal(a.Group.EndUT, during.Group.EndUT);
+            RunAt(f, "15c0f49c", 151400.0, out MapGroupAnswer after);
+            Assert.Equal(a.Group.EndUT, after.Group.EndUT);
+        }
+
+        // catches (2.6, 3.8, the FRM-5 pre-registration): a reading other than the one the lane's
+        // clauses pin at its three marks, on the injected preset: the ship's run before, during and
+        // after the EVA holds its line's pieces ahead, stops at the Mun's sphere of influence and has
+        // the transfer ahead as an arc, and the short physics stretches (the kerbal's own included)
+        // are drawn on the transfer. Seconds after the first recording's start (the lane adds 81.16).
+        [Fact]
+        public void Line_Frm5Preset_MarkReadings()
+        {
+            RecordingTree tree = SyntheticRecordingTests.LoadedEvaCoastMapForTests(out double t0);
+            var f = new FixtureTree
+            {
+                Tree = tree,
+                Map = RecordingSections.BuildForTree(
+                    new MissionProfileRequest { Tree = tree, BodyFacts = RecordingOptimizer.StockBodyFacts }),
+            };
+            MapLineGroup[] g = GroupsOf(LineOf(f.Map, SyntheticRecordingTests.EvaCoastMapBeforeId));
+            output.WriteLine(Brief(g));
+            Assert.Equal(new[] { "291.2", "2611.2", "3811.2", "16778.3", "21801.6", "27801.6" },
+                g.Select(x => F(x.EndUT)).ToArray());
+            RecordingSectionSlice kerbalSlice = f.Map.ForRecording(SyntheticRecordingTests.EvaCoastMapKerbalId);
+            Assert.Null(kerbalSlice.Line);
+
+            var marks = new[]
+            {
+                (rel: 8008.0, holder: SyntheticRecordingTests.EvaCoastMapBeforeId, members: 3),
+                (rel: 8015.0, holder: SyntheticRecordingTests.EvaCoastMapBeforeId, members: 3),
+                (rel: 8030.0, holder: SyntheticRecordingTests.EvaCoastMapDuringId, members: 2),
+                (rel: 8043.0, holder: SyntheticRecordingTests.EvaCoastMapDuringId, members: 2),
+                (rel: 8052.0, holder: SyntheticRecordingTests.EvaCoastMapAfterId, members: 1),
+                (rel: 8071.0, holder: SyntheticRecordingTests.EvaCoastMapAfterId, members: 1),
+            };
+            foreach (var mark in marks)
+            {
+                double head = t0 + mark.rel;
+                MapGroupAnswer a = LineAt(f, mark.holder, head, out string members);
+                string why = "rel=" + F(mark.rel) + " run=" + members;
+                string[] ahead = new[] { "before", "during", "after" }.Skip(3 - mark.members).ToArray();
+                List<Recording> run = ahead.Select(x => tree.Recordings["frm-eva-" + x]).ToList();
+                Assert.Equal(mark.members, members.Split(',').Length);
+                Assert.Equal(3, a.Pieces.Count);
+                Assert.Equal("16778.3", F(a.Group.EndUT));
+
+                List<OrbitSegment> segs = TrajectoryMath.CoalesceSameOrbitFragments(
+                    run.SelectMany(r => TrajectoryMath.CoalesceSameOrbitFragments(r.OrbitSegments) ?? new List<OrbitSegment>()).ToList());
+                ForwardRenderWindow.ForwardWindow w = ForwardRenderWindow.ComputeForwardWindow(
+                    segs, head, StockMu, run.Max(r => r.EndUT), run.Min(r => r.StartUT));
+                GhostTrajectoryPolylineRenderer.ForwardRunWindow win = GhostTrajectoryPolylineRenderer.DecideForwardRunWindow(
+                    w, a.Group, segs, head, run.Max(r => r.EndUT), StockSurface(), false);
+                Assert.True(win.Draw, why);
+                Assert.Equal(head, win.From);
+                Assert.Equal(a.Group.EndUT, win.Stop);
+
+                int arcs = 0;
+                foreach (Recording r in run)
+                    if (r.OrbitSegments.Count > 0)
+                        arcs += GhostTrajectoryPolylineRenderer.SelectForwardArcSegmentIndices(
+                            TrajectoryMath.CoalesceSameOrbitFragments(r.OrbitSegments), win.From, win.Stop, head,
+                            StockSurface(), false, false, default(OrbitSegment)).Count;
+                output.WriteLine("FRM-5 " + why + " arcs=" + arcs + " stop=" + F(win.Stop));
+                Assert.True(arcs == (mark.rel < 8056.0 ? 1 : 0), why + " arcs=" + arcs);
+
+                // The physics stretches of the coast lie on the transfer; a burn or the ascent does not.
+                foreach (Recording r in run)
+                    foreach (var leg in GhostTrajectoryPolylineRenderer.BuildLegsForRecording(r))
+                        Assert.True(GhostTrajectoryPolylineRenderer.DecideLegInSpace(
+                                win, r.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT)
+                            == (leg.startUT > t0 + 7990.0 && leg.endUT < t0 + 8060.0),
+                            why + " leg " + F(leg.startUT - t0) + ".." + F(leg.endUT - t0));
+                Recording kerbal = tree.Recordings[SyntheticRecordingTests.EvaCoastMapKerbalId];
+                Assert.Equal(SyntheticRecordingTests.EvaCoastMapDuringId, kerbal.ParentRecordingId);
+                GhostTrajectoryPolylineRenderer.LegPolyline own = Assert.Single(
+                    GhostTrajectoryPolylineRenderer.BuildLegsForRecording(kerbal));
+                Assert.True(GhostTrajectoryPolylineRenderer.DecideLegInSpace(
+                    win, kerbal.OrbitSegments, own.bodyName, own.startUT, own.endUT), why);
+            }
+        }
+
         // catches (4.5, shape E): bdock-recorded's Orbit -> Rendezvous edge read as a cut, the
         // phasing and approach maneuvers not cutting at their ends, the dock edges moved.
         [Fact]

@@ -6,7 +6,6 @@ from __future__ import annotations
 import os
 import re
 import sys
-import tomllib
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +15,8 @@ if HERE not in sys.path:
 
 import hlib  # noqa: E402
 import parityregen as pr  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
 
 SCENARIOS_DIR = os.path.join(HARNESS_ROOT, "scenarios")
 TOOLS_DIR = os.path.join(HARNESS_ROOT, "tools")
@@ -23,10 +24,9 @@ TOOLS_DIR = os.path.join(HARNESS_ROOT, "tools")
 
 def committed_specs():
     out = []
-    for name in sorted(os.listdir(SCENARIOS_DIR)):
+    for name in corpus.scenario_names():
         if name.endswith(".toml"):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                out.append((name, tomllib.load(fh)))
+            out.append((name, load_toml(os.path.join(SCENARIOS_DIR, name))))
     return out
 
 

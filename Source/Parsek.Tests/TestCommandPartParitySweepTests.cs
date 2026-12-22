@@ -66,6 +66,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SkinsScaledParses()
+            => Assert.Equal(PartParitySkinSelection.Scaled, Parse("skins", "scaled").Skins);
+
+        [Fact]
         public void EveryArgParsesItsFullForm()
         {
             var a = Parse("op", "reset", "filter", "mk1*", "source", "Squad,ReStock,squad", "skins", "all",

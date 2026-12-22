@@ -291,7 +291,7 @@ namespace Parsek.Tests
         public void Lsd1_LeadDrawsTheForeignSectionsAtTheirInertialPositions_AndTheHandOverSeamIsSmall()
         {
             L.LoadedFixture f = L.Load("bdock-relative-recorded", Lsd1Tree);
-            if (f == null) { output.WriteLine("SKIP: bdock-relative-recorded fixture not found"); return; }
+            Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f);
             LoopStationApproachPlan plan = unit.StationApproach;
             Assert.NotNull(plan);
@@ -432,13 +432,6 @@ namespace Parsek.Tests
             return text.Substring(open);
         }
 
-        private static string StripLineComments(string text)
-            => string.Join("\n", text.Split('\n').Select(l =>
-            {
-                int c = l.IndexOf("//", StringComparison.Ordinal);
-                return c >= 0 ? l.Substring(0, c) : l;
-            }));
-
         // catches: the flight positioner's body-fixed-primary entry (the engine's
         // foreign-anchored, parent-anchored and anchor-retired routes) placing the shadow
         // without the frame shift the engine stamped, the LSD-1 lead's 1064 km drift; and an
@@ -448,15 +441,16 @@ namespace Parsek.Tests
         {
             string path = Path.Combine(RepoRoot(), "Source", "Parsek", "Controllers",
                 "ParsekFlightGhostPositioner.BodyFixedPrimary.cs");
-            string body = StripLineComments(MethodBody(File.ReadAllText(path),
-                "bool IGhostPositioner.TryPositionFromBodyFixedPrimary("));
+            string body = MethodBody(SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path)),
+                "bool IGhostPositioner.TryPositionFromBodyFixedPrimary(");
             int open = body.IndexOf("activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;", StringComparison.Ordinal);
             int place = body.IndexOf("InterpolateAndPosition(", StringComparison.Ordinal);
             int restore = body.IndexOf("activeBodyFixedShiftSeconds = savedBodyFixedShiftSeconds;", StringComparison.Ordinal);
             Assert.True(open >= 0, "the entry does not open the stamped frame shift");
             Assert.True(place > open, "the shadow is placed before the shift is opened");
             Assert.True(restore > place, "the entry does not restore the caller's shift after placing");
-            Assert.True(body.IndexOf("finally", StringComparison.Ordinal) < restore,
+            int restoring = body.IndexOf("finally", StringComparison.Ordinal);
+            Assert.True(restoring >= 0 && restoring < restore,
                 "the shift is not restored in the finally block");
         }
     }

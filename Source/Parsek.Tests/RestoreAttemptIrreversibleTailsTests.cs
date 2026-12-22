@@ -254,7 +254,9 @@ namespace Parsek.Tests
                 if (rel.StartsWith("bin/", StringComparison.Ordinal)
                     || rel.StartsWith("obj/", StringComparison.Ordinal))
                     continue;
-                string prepared = SourceScanText.StripCommentsAndMaskLiterals(File.ReadAllText(path));
+                string raw = SourceTextCache.ReadAllText(path);
+                if (!SourceScanText.HoldsAny(raw, ScopedDiscardMethod)) continue;
+                string prepared = SourceScanText.StripCommentsAndMaskLiterals(raw);
                 foreach (int at in IdentifierOccurrences(prepared, ScopedDiscardMethod))
                 {
                     int open = SkipWhitespace(prepared, at + ScopedDiscardMethod.Length);

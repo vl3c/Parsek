@@ -1409,7 +1409,7 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
   membership (`GhostMapPresence.ComputeFlightMapSuppressedRecordingIds`: superseded and
   rewind-retired recordings, and the active Re-Fly session's suppressed recordings except the
   origin's companion debris the engine still renders), refreshed on a committed-list change and
-  every 0.25 s. It never holds the Tracking Station's hide of a parent whose child started: in
+  every 0.25 s. It never holds the Tracking Station's hide of a parent whose continuation started: in
   flight the parent's ghost replays past its children (a kerbal left on the surface by an EVA).
   The Tracking Station keeps reading its own cache (`SelectPolylineSuppressedIds`).
 - The walk and the Tracking Station's non-proto marker read the answer through one call,
@@ -1538,6 +1538,11 @@ orbit" holds between groups.
   A seam bridge is one smooth curve from the leg's drawn end to a point on the conic, tangent to
   both, its length scaled by the gap, measured where the leg is drawn (todo
   MAP-SEAM-BRIDGE-SMOOTH-CURVES; contract `design-map-lines-by-section.md` 3.6).
+- The line does not end where the recording was cut: the run holding the head takes the line's next
+  recordings across branch points (an EVA out and back in, a staging, an undock) up to the group's
+  stop (`MapLinePieces`, contract 2.6), and a coast flown under physics between two pieces of one
+  orbit is drawn on that orbit, the kerbal outside included (`DecideLegInSpace`, contract 3.8). Not
+  for a group on the ground or in the air, nor for a run with no group (todo MAP-LINE-ENDS-AT-EVA).
 - A stay (an orbit the ghost stays in, bound and clear) is a full ellipse: stock's line when it
   shows at the head (the arc Prefix draws it whole while the live orbit is the stay's conic), else
   the forward pass's own ellipse from the stay's stored elements (`DecideStayEllipse`, with
@@ -1557,7 +1562,8 @@ orbit" holds between groups.
   below-surface rule for a conic, and every must-not-regress item of section 12.
 
 Lanes: `FRM-2-map-draws-no-passed-segments`, `FRM-3-map-lines-by-section`, FW-23, RF-7M and
-V1-map-dwell-mun-orbit pin the groups, the full stay and the head clip.
+V1-map-dwell-mun-orbit pin the groups, the full stay and the head clip; `FRM-5-map-line-across-eva`
+(Tracking Station) and `FRM-6-flight-map-line-across-eva` (flight map) the line across an EVA.
 
 ### The supply route overview line - RETIRED 2026-11-12
 

@@ -30,11 +30,7 @@ namespace Parsek.Tests
         }
 
         private static string StripLineComments(string text)
-            => string.Join("\n", text.Split('\n').Select(l =>
-            {
-                int i = l.IndexOf("//", StringComparison.Ordinal);
-                return i >= 0 ? l.Substring(0, i) : l;
-            }));
+            => SourceScanText.StripCSharpComments(text);
 
         [Fact]
         public void EveryTempCloneIsDestroyedImmediately()
@@ -42,7 +38,7 @@ namespace Parsek.Tests
             int made = 0, freed = 0;
             foreach (string path in Directory.GetFiles(GhostDir(), "*.cs", SearchOption.AllDirectories))
             {
-                string code = StripLineComments(File.ReadAllText(path));
+                string code = StripLineComments(SourceTextCache.ReadAllText(path));
                 string name = Path.GetFileName(path);
                 Assert.False(Regex.IsMatch(code, @"Object\.Destroy\s*\(\s*tempClone\s*\)"),
                     name + " frees a temporary prefab clone with a deferred Object.Destroy");

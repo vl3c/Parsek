@@ -12,6 +12,7 @@ caught against a real file (mirroring test_provlib.py's RealProfileFileTests).
 import ast
 import contextlib
 import copy
+import functools
 import glob
 import gzip
 import inspect
@@ -23,9 +24,9 @@ import shutil
 import sys
 import tempfile
 import textwrap
-import tomllib
 import unittest
 import zlib
+from unittest import mock
 
 import careercmp
 import soakcheck
@@ -55,16 +56,25 @@ PARSEK_SOURCE_DIR = os.path.join(REPO_ROOT, "Source", "Parsek")
 if HARNESS_ROOT not in sys.path:
     sys.path.insert(0, HARNESS_ROOT)
 import run  # noqa: E402
+import _fixture_corpus as corpus  # noqa: E402
+from _fixture_corpus import load_toml  # noqa: E402
+
+
+def setUpModule():
+    corpus.share_toml(run)
+    # Pure (text -> same-length mask), and several cells mask the same C# files.
+    patcher = mock.patch.object(hlib, "_mask_csharp_noise",
+                                functools.lru_cache(maxsize=None)(hlib._mask_csharp_noise))
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
 
 
 def load_registry():
-    with open(REGISTRY_PATH, "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(REGISTRY_PATH)
 
 
 def load_spec(name):
-    with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-        return tomllib.load(fh)
+    return load_toml(os.path.join(SCENARIOS_DIR, name))
 
 
 def strip_cs_line_comment(line):
@@ -75,6 +85,8 @@ def strip_cs_line_comment(line):
     verb initializer is heavily commented and its PROSE quotes UI button names
     ("Watch", "Warp to...", "R"), which a literal scan over the raw text would
     read as members of the set."""
+    if "//" not in line:
+        return line
     i = 0
     in_str = False
     while i < len(line):
@@ -110,33 +122,43 @@ def cs_initializer_literals(text, field_name):
     return out
 
 
-def walk_parsek_sources():
-    """(relpath, text) for every .cs file in the mod assembly that mentions
-    InGameTest.
+@functools.lru_cache(maxsize=None)
+def parsek_sources_naming(word):
+    """((relpath, text), ...) for every .cs file in the mod assembly that contains
+    `word`, read once per process.
 
     The ONLY file I/O the batch-tally sync gate needs; every decision it then
     makes is a pure hlib call. bin/obj are pruned so a generated or stale copy of
     a source file cannot double-count a category.
     """
+    out = []
     for dirpath, dirnames, filenames in os.walk(PARSEK_SOURCE_DIR):
         dirnames[:] = [d for d in dirnames if d not in ("bin", "obj")]
         for fn in sorted(filenames):
             if not fn.endswith(".cs"):
                 continue
             path = os.path.join(dirpath, fn)
-            with open(path, "r", encoding="utf-8") as fh:
-                text = fh.read()
-            if "InGameTest" not in text:
+            text = corpus.read_text(path, "utf-8-sig")
+            if word not in text:
                 continue
-            yield os.path.relpath(path, REPO_ROOT).replace("\\", "/"), text
+            out.append((os.path.relpath(path, REPO_ROOT).replace("\\", "/"), text))
+    return tuple(out)
+
+
+def walk_parsek_sources():
+    return parsek_sources_naming("InGameTest")
+
+
+@functools.lru_cache(maxsize=None)
+def _ingame_test_declarations():
+    return tuple(decl for rel, text in walk_parsek_sources()
+                 for decl in hlib.parse_ingame_test_declarations(text, rel))
 
 
 def load_ingame_test_declarations():
-    """Every [InGameTest] declaration in the mod assembly's source tree."""
-    decls = []
-    for rel, text in walk_parsek_sources():
-        decls.extend(hlib.parse_ingame_test_declarations(text, rel))
-    return decls
+    """Every [InGameTest] declaration in the mod assembly's source tree, as a fresh
+    list of the (frozen) declarations parsed once per process."""
+    return list(_ingame_test_declarations())
 
 
 def load_unclaimed_ingame_attribute_tokens():
@@ -176,9 +198,7 @@ def batch_owning_specs():
     Discovered, never hardcoded, so a scenario added later is gated automatically.
     """
     out = []
-    for name in sorted(os.listdir(SCENARIOS_DIR)):
-        if not name.endswith(".toml"):
-            continue
+    for name in corpus.scenario_names():
         spec = load_spec(name)
         driver = spec.get("driver", {}) or {}
         steps = driver.get("steps", []) or []
@@ -766,12 +786,11 @@ class CommittedSpecValidationTests(unittest.TestCase):
     def test_every_committed_spec_validates_via_real_path(self):
         reg = run.load_registry()
         bug_ids = run._load_bug_ids()
-        names = sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml"))
+        names = corpus.scenario_names()
         self.assertTrue(names, "no committed scenario specs found under %s" % SCENARIOS_DIR)
         for name in names:
             with self.subTest(spec=name):
-                with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                    spec = tomllib.load(fh)
+                spec = load_toml(os.path.join(SCENARIOS_DIR, name))
                 mission_schemas, shell_errors = run.resolve_mission_schemas(spec)
                 validation = hlib.validate_spec(spec, reg, bug_ids, mission_schemas)
                 self.assertEqual([], list(validation.errors),
@@ -789,8 +808,7 @@ class CommittedSpecValidationTests(unittest.TestCase):
         for name in ("B1-pad-hop.toml", "PWR-2-physwarp-ascent-medium.toml",
                      "B4-reentry-splashdown.toml"):
             with self.subTest(spec=name):
-                with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                    spec = tomllib.load(fh)
+                spec = load_toml(os.path.join(SCENARIOS_DIR, name))
                 driver = spec.get("driver", {})
                 steps = driver.get("steps", [])
                 self.assertTrue(steps, "%s: driver.steps must be non-empty" % name)
@@ -1621,9 +1639,7 @@ class SpecValidationRejectTests(unittest.TestCase):
         # Repo-wide, DISCOVERED rather than hardcoded: a rule the committed corpus
         # cannot satisfy on the day it lands is a rule nobody can satisfy.
         checked = 0
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             declared = "renderComposition" in (spec.get("expectations", {}) or {})
             steps = (spec.get("driver", {}) or {}).get("steps", []) or []
@@ -2371,9 +2387,8 @@ class SpecValidationRejectTests(unittest.TestCase):
         # question open forever - a SECOND spec arming strict still reds here, and
         # still has to record its own subject before it can go green.
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             for step in ((spec.get("driver") or {}).get("steps") or []):
                 if ((step or {}).get("args") or {}).get(hlib.RUNTESTS_STRICT_KEY) is not None:
                     armed.append(name)
@@ -2394,8 +2409,7 @@ class SpecValidationRejectTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(path),
                             "RUNTESTS_STRICT_ARMED_SPECS names a spec that does not "
                             "exist: %s" % name)
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             required = (((spec.get("expectations") or {})
                          .get("logContracts") or {}).get("required") or [])
             self.assertTrue(any("strict=True" in tok for tok in required),
@@ -2785,9 +2799,7 @@ class BatchVacuityGateTests(unittest.TestCase):
         """Repo-wide: no committed spec may own a batch it cannot gate. Discovered,
         never hardcoded, so a scenario added later is covered automatically."""
         checked = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             steps = (spec.get("driver", {}) or {}).get("steps", []) or []
             selector = next((((s or {}).get("args", {}) or {}).get("category")
@@ -2929,14 +2941,6 @@ class BatchVacuityGateShapeTests(unittest.TestCase):
         self.assertIsNone(hlib.batch_contract_vacuity_gap(
             ["BATCH_COMPLETE v1 total=42 passed=40 failed=0 skipped=2 "
              "category=GhostPlayback scene=FLIGHT"], "GhostPlayback"))
-
-    def test_every_committed_batch_spec_still_validates_clean(self):
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            with self.subTest(spec=name):
-                v = hlib.validate_spec(load_spec(name), self.reg)
-                self.assertTrue(v.ok, "%s: %s" % (name, list(v.errors)))
 
 
 class MultiCategorySelectorParseTests(unittest.TestCase):
@@ -5199,6 +5203,16 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # skips without RealChute, and modded-realchute installs it; `total=7` from 2026-12-20,
     # todo REALCHUTE-VAB-LOOKS). Not an H-series id;
     # CommittedBatchTallySourceSyncTests gates its `total=`. It leaves on its first green flight.
+    # OPM-1-outer-planets-replays ENTERED on 2026-12-21 (todo PLANET-MOD-SUPPORT-PRIORITY: the
+    # new OuterPlanetsReplay category, `total=2` literal with the split regexed, batched in
+    # FLIGHT and again in TRACKSTATION; 2 / 0 predicted in both on modded-planets, every cell
+    # skips without Outer Planets Mod). Not an H-series id. LEFT on 2026-12-22 (`_0139`), pinned whole.
+    # PP-23-part-parity-sspx-states ENTERED on 2026-12-22 (todo MOD-PART-MODULE-REPLAY: the
+    # ModPartModules category, `total=8` literal with the split regexed; every cell skips
+    # without its mod). Not an H-series id. LEFT on 2026-12-22 (`_0426`), pinned whole.
+    # PP-27-part-parity-dmagic-states ENTERED on 2026-12-22 (todo DMAGIC-SCIENCE-REPLAY: the
+    # DMagicPartModules category, `total=5` literal with the split regexed; every cell skips
+    # without the mod). Not an H-series id. LEFT on 2026-12-22 (`_0423`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
@@ -5229,9 +5243,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         cls.decls = load_ingame_test_declarations()
         cls.specs = {}
         cls.on_disk = set()
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             sid = spec.get("id") or ""
             # THE THIRD CONDITION IS NEW (2026-09-02) AND IT CORRECTS AN ASSUMPTION,
@@ -6656,9 +6668,7 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         cls.decls = load_ingame_test_declarations()
         cls.specs = {}
         cls.on_disk = set()
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             sid = spec.get("id") or ""
             cls.on_disk |= discover_isolated_spec_ids([(sid, spec)])
@@ -7810,13 +7820,16 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     def _categories_that_stage(cls):
         """{category: sorted origins whose METHOD BODY calls ActivateNextStage}."""
         out = {}
-        for rel, text in walk_parsek_sources():
-            mask = hlib._mask_csharp_noise(text)
-            for decl in hlib.parse_ingame_test_declarations(text, rel):
-                out.setdefault(decl.category, [])
-                line = int(decl.origin.rsplit(":", 1)[1].split(" ", 1)[0])
-                if "ActivateNextStage" in cls._declaration_body(mask, line):
-                    out[decl.category].append(decl.origin)
+        # Only a file that names the call can hold a body that makes it, so only
+        # those are masked.
+        masks = {rel: hlib._mask_csharp_noise(text)
+                 for rel, text in walk_parsek_sources() if "ActivateNextStage" in text}
+        for decl in load_ingame_test_declarations():
+            out.setdefault(decl.category, [])
+            rel, rest = decl.origin.rsplit(":", 1)
+            if rel in masks and "ActivateNextStage" in cls._declaration_body(
+                    masks[rel], int(rest.split(" ", 1)[0])):
+                out[decl.category].append(decl.origin)
         return {cat: sorted(origins) for cat, origins in out.items()}
 
     def test_the_requirement_table_agrees_with_what_the_cells_actually_do(self):
@@ -8219,9 +8232,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         cls.decls = load_ingame_test_declarations()
         cls.specs = {}
         cls.on_disk = set()
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             sid = spec.get("id") or ""
             cls.on_disk |= discover_multi_category_spec_ids([(sid, spec)])
@@ -8284,7 +8295,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # claimed twice - a spec in two families is checked against two
         # incompatible derivations and the first red names the wrong cause.
         named = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
+        for name in corpus.scenario_names():
             if name.endswith(".toml"):
                 spec = load_spec(name)
                 named.append((spec.get("id") or "", spec))
@@ -9258,11 +9269,9 @@ class ExpectedFailSaveStructureOptionalSignatureTests(unittest.TestCase):
         with open(todo, "r", encoding="utf-8") as fh:
             text = fh.read()
         filed = set(re.findall(r"^## (?:~~)?([A-Z0-9][A-Z0-9-]+):", text, re.M))
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                ef = (tomllib.load(fh).get("expectedFail") or {})
+        self.assertTrue(filed, "no `## ID:` heading parsed out of the todo file")
+        for name in corpus.scenario_names():
+            ef = (load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectedFail") or {})
             opt = ef.get("optionalBugId")
             if opt:
                 self.assertIn(opt, filed, "%s: optionalBugId %r is not a filed todo id" % (name, opt))
@@ -10164,9 +10173,8 @@ class UnityExceptionScanTests(unittest.TestCase):
         armed_parsek_frames = {}
         armed_throw_site = {}
         declared = set()
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             block = (spec.get("expectations") or {}).get(hlib.UNITY_EXCEPTIONS_BLOCK)
             if block is not None:
                 declared.add(name)
@@ -11374,6 +11382,16 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-11-part-parity-mod-parts.toml": "tier=operator by PURPOSE, NOT debt: PP-2's shape on modded-compat narrowed with `source=UtilityWeight,SHED` to the two pinned part mods the owner asked for (Utility Weight 2.0.0, PicoPort 0.1.6.4; design-part-ghost-parity.md section 10): their parts in every skin beside their Parsek ghosts, the live proof of the B9 subtype TRANSFORM offsets on ghosts (todo GHOST-B9-SUBTYPE-TRANSFORMS), judged by the partParity verifier row; parity verdicts are report-only. AUTHORED 2026-11-26 (branch `mod-parts`), LIVE-PROVEN 2026-11-27 (`2026-11-27_1808` / `_1810`, tag `flown`), `pp11` baseline pinned from those two runs",
         "PP-16-part-parity-realchute-air.toml": "tier=operator by PURPOSE, NOT debt: PP-6's air chute label on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): every RealChute canopy of the install (RealChute's four parts and the five stock chutes its patch converts) opened for real to semi and full over the KSC showcase band from a pad host beside its Parsek ghosts, plus the RealChuteGhostVisual in-game category; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
         "PP-17-part-parity-realchute-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-realchute (todo REALCHUTE-SUPPORT, owner request 2026-12-20): the RealChute parts and the patched stock chutes stowed in every skin beside their Parsek ghosts in LKO over three filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-20, never flown",
+        "PP-18-part-parity-tweakscale.toml": "tier=operator by PURPOSE, NOT debt: PP-17's shape on modded-parts (todo TWEAKSCALE-SUPPORT): tanks, a radial tank, lights, a solar panel, rover wheels and one engine's plume resized with TweakScale to half and double size beside their Parsek ghosts in LKO over nine filtered skins=scaled PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0403)",
+        "PP-20-part-parity-sspx-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0311)",
+        "PP-21-part-parity-nf-structure-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0237)",
+        "PP-22-part-parity-nf-power-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0410)",
+        "PP-23-part-parity-sspx-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0426)",
+        "PP-24-part-parity-nf-structure-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0352)",
+        "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
+        "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
+        "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
+        "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -11550,6 +11568,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "OC-2-mission-copies-cross-soi-apart.toml": "tier=operator by the calibration discipline (authored 2026-12-22, never flown, tag `pending-flight`), NOT debt: the live proof of todos OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP and FLYBY-SEAM-CENSUS-MISSES-JUMPS (census part) on V20M's host `kerbin-return-recorded`: two copies of a looped return from Jool that is not re-aimed cross spheres of influence at their own times, the other copy keeps its body, and the crossing census measures all three changes; its schedule and counts are read headless (SeamCrossingTrackerTests); owed: the first flight, then the ordinary promotion call",
         "CSB-1-chain-stand-in-waits-for-birth.toml": "tier=operator by the calibration discipline, NOT debt: the regression lane for todo CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN on GC-4 / CI-9's host (eva2-lko-crewed plus the chain-born-later preset, a chain whose vessel is born 30 s after the save's clock and ends Orbiting): the flight load defers the chain's map stand-in and the playback builds it at the birth. AUTHORED 2026-12-20 with the fix, never flown; the operator -> nightly promotion is a cadence call after its first flights, not a debt",
         "FRM-4-measured-stay-ellipse.toml": "tier=operator by the calibration discipline, NOT debt: the live proof of todo MAP-STAY-ELLIPSE-FROM-MEASURED-ORBIT (design-map-lines-by-section.md 3.5) on FRM-3's host (gloops-airshow plus the measured-stay-map preset, one Kerbin flight whose parking orbit is flown as physics points only): booted into the Tracking Station, at one mark inside the stay the forward pass draws its full ellipse from the Profile's measured orbit (`tier=measured`); AUTHORED 2026-12-06, first flight 2026-12-06_1838 PARSEK-FAIL (no map vessel, fixed), LIVE-PROVEN 2026-12-06_1937; operator by its cost class (FRM-3's), not a human review call",
+        "FRM-5-map-line-across-eva.toml": "tier=operator by the calibration discipline, NOT debt: the regression lane for todo MAP-LINE-ENDS-AT-EVA (design-map-lines-by-section.md 2.6 / 3.8) on FRM-3's host (gloops-airshow plus the eva-coast-map preset, FRM-3's Mun flight with a kerbal out and back in during the Kerbin transfer): booted into the Tracking Station, at three marks (before, during and after the EVA) the ship's line runs to the Mun's sphere of influence; AUTHORED 2026-12-21, first flight 2026-12-22_0113 PARSEK-FAIL (todo TS-EVA-HIDES-SHIP, fixed), LIVE-PROVEN 2026-12-22_0222; operator by its cost class (FRM-3's), not a human review call",
+        "FRM-6-flight-map-line-across-eva.toml": "tier=operator by the calibration discipline, NOT debt: FRM-5's EVA in a coast read on the flight scene's map, whose suppression set is not the Tracking Station's (todo MAP-LINE-ENDS-AT-EVA); LIVE-PROVEN 2026-12-22_0228; operator by its cost class (FRM-3's), not a human review call",
         "TSS-3-two-deliveries-same-spot-ts.toml": "tier=operator by the calibration discipline (the regression lane for todo SPAWN-TS-STACK-NO-DE-OVERLAP, fixed 2026-11-17: the Tracking Station handoff stacked two landed spawns on one spot), NOT debt; todo END-SPAWN-SCENE-LANES-2026-11-17 (the end-of-recording spawn audit, scope 1c): the injected `spawn-stack` pair on `gloops-airshow` crossed by an uncapped Tracking Station warp, pinned >= 10 m apart and placed with no spawn-death in FLIGHT; AUTHORED 2026-11-17, FLOWN ONCE 2026-11-17 (run 2026-11-17_2333) PARSEK-FAIL(expectation) on two spec errors (a 200,000 s warp tops at 10,000x; the FLIGHT visit's committed-tree restore adds a third recording) with every defect token green, re-pinned; LIVE-PROVEN 2026-11-20 (run 2026-11-20_2157, PASS attempt 1, 173 s, the re-flight); owed: the ordinary promotion call",
         "KSS-1-mun-lander-ksc-end-spawn.toml": "tier=operator by the calibration discipline (B13's Mun landing flight, the rewound playhead and the Space Center past-end spawn are unmeasured on this shape), NOT debt; todo END-SPAWN-SCENE-LANES-2026-11-17 (the end-of-recording spawn audit, scope 2a): B13's Mun landing committed, Rewound-to-Launch, its Landed-on-the-Mun end crossed at the Space Center (the KSC-END-SPAWN-SKIPS-OFF-KERBIN fix), LeafVesselPlacement there; AUTHORED 2026-11-17; LIVE-PROVEN 2026-11-17 (run 2026-11-17_2336, PASS attempt 1, 1279 s, first flight); owed: the ordinary promotion call",
         "KSS-2-orbit-deferred-ksc-then-ts.toml": "tier=operator by the calibration discipline (the trimmed coast end and the Tracking Station opening UT are unmeasured), NOT debt; todo END-SPAWN-SCENE-LANES-2026-11-17 (the end-of-recording spawn audit, scope 2b): Kerbal X's LKO coast on `eva2-lko-crewed` committed, Rewound-to-Launch, its Orbiting end deferred at the Space Center and paid on the next Tracking Station visit, LeafVesselPlacement there; AUTHORED 2026-11-17, FLOWN ONCE 2026-11-17 (run 2026-11-17_2336) PARSEK-FAIL(expectation) on a spec error (the Tracking Station spawn lands inside the load, before the mark the token was anchored on), re-anchored; LIVE-PROVEN 2026-11-20 (run 2026-11-20_2154, PASS attempt 1, 205 s, the re-flight); owed: the ordinary promotion call",
@@ -11588,6 +11608,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-15-rewatch-coast-bridge-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14, todo REWATCH-COAST-THROUGH-BODY): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), the one recording known to carry an unrecorded on-rails hole (7675375c), so a cadenced tier cannot fly it",
         "MRW-16-rewatch-skipped-piece-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-15, todo REWATCH-STUCK-ON-SKIPPED-PIECE): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch warped at the cap over the lander's dock and undock, where the clock crosses recordings shorter than a ghost build, then a Profile jump to the ship's parachutes; careerCompare",
         "MRW-17-rewatch-undock-no-bob-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-16, todo GHOST-COAST-CHORD-BOB): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch over the lander's undock writes the ship ghost's offset from the real lander every frame. FIRST GREEN 2026-12-16_2002",
+        "MRW-18-rewatch-return-terrain-steam-mods.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-21, todo REWATCH-RETURN-TERRAIN-REBUILD, live-proven 2026-12-22, tag `flown`): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, never committed) on steam-mirror (Parallax), an install in no cadence tier. A rewatch that leaves Kerbin and returns starts Kerbin's terrain at the SOI entry, with no Parallax throw and no sphere rebuild at the parachutes; careerCompare",
         "LSD-0-station-meeting-reading.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch claude/project-thread-9scy1x, never flown, tag `pending-flight`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 1 on bdock-recorded: loop tree 2 through MissionConfig and read the report-only StationMeeting line (meeting point, live pass, miss, move limit, class, bias, residuals); owed: the first flight",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
@@ -12547,10 +12568,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
 
     def _specs(self):
         out = {}
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             path = os.path.join(SCENARIOS_DIR, name)
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             with open(path, "r", encoding="utf-8") as fh:
                 text = fh.read()
             out[name] = (spec.get("tier"),
@@ -13899,9 +13919,8 @@ class SaveStructureVerifierWiringTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if saveparse.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
         self.assertEqual(sorted(self.ARMED_ALLOWLIST), armed,
@@ -14481,9 +14500,8 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_render_composition_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if rendercompose.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
         self.assertEqual(sorted(self.RENDERCOMPOSE_ARMED_SPECS), armed,
@@ -14904,9 +14922,8 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         ExportRenderManifest step expects (which the coupling rule then refuses
         pre-launch, but by then the roster here has already gone stale)."""
         declarers = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if rendercompose.declared_composition_blocks(spec.get("expectations") or {}):
                 declarers.append(name)
         self.assertEqual(sorted(self.RENDERCOMPOSE_DECLARER_SPECS), declarers,
@@ -14932,8 +14949,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
             "a spec is in RENDERCOMPOSE_ARMED_SPECS without declaring the block; "
             "arming without a declaration cannot happen - the block IS the declaration")
         for name in sorted(self.RENDERCOMPOSE_DECLARER_SPECS):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             armed = rendercompose.gating_armed(spec.get("expectations") or {})
             self.assertEqual(
                 name in self.RENDERCOMPOSE_ARMED_SPECS, armed,
@@ -15130,8 +15146,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         exact shape a reading run must not have. `verboseLogging` is load-bearing
         beside it (the V1 lesson: tracer truth is emitted at Verbose)."""
         for name in sorted(self.RENDERCOMPOSE_DECLARER_SPECS):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             steps = (spec.get("driver", {}) or {}).get("steps", []) or []
             armed = {((s or {}).get("args") or {}).get("name")
                      for s in steps
@@ -15151,8 +15166,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         than the one the lane spent its steps building (`hlib`'s stated reason for
         the verb existing)."""
         for name in sorted(self.RENDERCOMPOSE_DECLARER_SPECS):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             cmds = [(s or {}).get("cmd")
                     for s in ((spec.get("driver", {}) or {}).get("steps", []) or [])]
             self.assertEqual([hlib.RENDER_MANIFEST_EXPORT_VERB, "FlushAndQuit"],
@@ -15190,8 +15204,7 @@ class SweepStepVocabularyTests(unittest.TestCase):
     @staticmethod
     def _schema_values():
         path = os.path.join(HARNESS_ROOT, "missions", "kx_rewind_watch.schema.toml")
-        with open(path, "rb") as fh:
-            return tomllib.load(fh)["params"]["partSweepSteps"].get("values")
+        return load_toml(path)["params"]["partSweepSteps"].get("values")
 
     def test_the_schema_vocabulary_equals_the_machines_own(self):
         # TWO COPIES, PINNED EQUAL. The schema list is what hlib enforces at admit;
@@ -15210,11 +15223,8 @@ class SweepStepVocabularyTests(unittest.TestCase):
         mlib = self._mlib()
         known = set(mlib.KXRW_SWEEP_STEP_NAMES)
         checked = 0
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             steps = (spec.get("driver", {}) or {}).get("missionParams", {})                        .get("partSweepSteps")
             if steps is None:
                 continue
@@ -15299,6 +15309,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-16-rewatch-skipped-piece-mun",
         # A ghost beside a real vessel after an undock, in a rewatch: the save comes back as it was.
         "MRW-17-rewatch-undock-no-bob-mun",
+        # Kerbin's terrain on a return, in a rewatch on the modded copy: the save comes back as it was.
+        "MRW-18-rewatch-return-terrain-steam-mods",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
         "MAPBR-1-rewatch-seam-bridge-later-piece",
         "RFF-1-c1-one-cycle",
@@ -15311,9 +15323,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
         armed, existing = [], set()
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             sid = name[:-len(".toml")]
             existing.add(sid)
             if careercmp.gating_armed(spec.get("expectations") or {}):
@@ -15515,9 +15526,8 @@ class GhostLifecycleVerifierWiringTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_ghost_lifecycle_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if ghostlife.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
         self.assertEqual(sorted(self.GHOSTLIFE_ARMED_SPECS), armed,
@@ -15774,9 +15784,8 @@ class GhostLifecycleVerifierWiringTests(unittest.TestCase):
         for, and a spec LOSING the block silently stops measuring the derender
         balance its own name promises."""
         declarers = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if ghostlife.declared_ghost_lifecycle_blocks(spec.get("expectations") or {}):
                 declarers.append(name)
         self.assertEqual(sorted(self.GHOSTLIFE_DECLARER_SPECS), declarers,
@@ -15792,8 +15801,7 @@ class GhostLifecycleVerifierWiringTests(unittest.TestCase):
         fly straight into the vacuity floor on every run, so the roster refuses the
         shape outright rather than letting a lane ship a guaranteed red."""
         for name in sorted(self.GHOSTLIFE_DECLARER_SPECS):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             steps = (spec.get("driver") or {}).get("steps") or []
             armed = any(
                 step.get("cmd") == "SetSetting"
@@ -15830,9 +15838,8 @@ class WorldRosterDeclarerTests(unittest.TestCase):
 
     def _declarers(self):
         out = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             world = (spec.get("expectations") or {}).get("world") or {}
             roster = world.get("roster") or {}
             if roster.get("present") or roster.get("absent"):
@@ -16205,14 +16212,8 @@ def _production_anomaly_raises():
     cutover-hardening wrappers, which share the MapRenderTrace signature."""
     consts = _anomaly_const_map()
     out = {}
-    for dirpath, dirnames, filenames in os.walk(PARSEK_SRC_DIR):
-        dirnames[:] = [d for d in dirnames if d != "InGameTests"]
-        for filename in sorted(filenames):
-            if not filename.endswith(".cs"):
-                continue
-            path = os.path.join(dirpath, filename)
-            with open(path, encoding="utf-8-sig") as fh:
-                src = fh.read()
+    for rel, src in parsek_sources_naming("EmitAnomaly"):
+        if "InGameTests" not in rel.split("/"):
             for m in re.finditer(r"(?:(\w+)\.)?EmitAnomaly\s*\(", src):
                 qualifier = m.group(1) or ""
                 if qualifier not in _REASON_ARG_INDEX:
@@ -16238,9 +16239,7 @@ def _production_anomaly_raises():
                     continue
                 if not _REASON_TOKEN_RE.match(reason):
                     continue
-                rel = os.path.relpath(path, os.path.dirname(HARNESS_ROOT))
-                producer = "%s:%d" % (rel.replace(os.sep, "/"),
-                                      src.count("\n", 0, m.start()) + 1)
+                producer = "%s:%d" % (rel, src.count("\n", 0, m.start()) + 1)
                 out.setdefault(reason, []).append(producer)
     return out
 
@@ -16265,11 +16264,13 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
     never a count, is the contract - a count written in prose is the thing that
     goes stale, and understating it understates the fail-open."""
 
-    def setUp(self):
-        self.assertTrue(os.path.isdir(PARSEK_SRC_DIR),
-                        "Source/Parsek must be present: this gate is a source scan, "
-                        "and skipping it would make the enumeration unmeasured again")
-        self.raised = _production_anomaly_raises()
+    @classmethod
+    def setUpClass(cls):
+        if not os.path.isdir(PARSEK_SRC_DIR):
+            raise AssertionError(
+                "Source/Parsek must be present: this gate is a source scan, "
+                "and skipping it would make the enumeration unmeasured again")
+        cls.raised = _production_anomaly_raises()
 
     def test_scanner_sees_the_known_raise_sites(self):
         # Anti-vacuity for the scanner itself: an empty / near-empty walk would make
@@ -17596,8 +17597,7 @@ class MissionSchemaDeclaredTypeTests(unittest.TestCase):
         paths = sorted(glob.glob(os.path.join(MISSIONS_DIR, "*.schema.toml")))
         self.assertTrue(paths, "no mission schemas found under %s" % MISSIONS_DIR)
         for path in paths:
-            with open(path, "rb") as fh:
-                schema = tomllib.load(fh)
+            schema = load_toml(path)
             for pname, decl in (schema.get("params") or {}).items():
                 rows.append((os.path.basename(path), pname, decl or {}))
         self.assertTrue(rows, "no [params.*] declarations found to check")
@@ -17690,8 +17690,7 @@ class MissionSchemaDeclaredTypeTests(unittest.TestCase):
         self.assertTrue(self._declared_rows())  # shared non-empty population
         stray = []
         for path in sorted(glob.glob(os.path.join(MISSIONS_DIR, "*.schema.toml"))):
-            with open(path, "rb") as fh:
-                schema = tomllib.load(fh)
+            schema = load_toml(path)
             stray += [(os.path.basename(path), key) for key in schema if key != "params"]
         self.assertEqual([], stray,
                          "top-level table hlib never reads (it reads `params` only), "
@@ -18870,8 +18869,7 @@ class RenameVesselSourceSyncTests(unittest.TestCase):
                 spec = load_spec(name)
                 schemas = {}
                 for path in glob.glob(os.path.join(MISSIONS_DIR, "*.schema.toml")):
-                    with open(path, "rb") as fh:
-                        schemas[os.path.basename(path)[:-len(".schema.toml")]] = tomllib.load(fh)
+                    schemas[os.path.basename(path)[:-len(".schema.toml")]] = load_toml(path)
                 v = hlib.validate_spec(spec, load_registry(), mission_schemas=schemas)
                 self.assertEqual([], list(v.errors))
                 self.assertEqual([], list(v.warnings))
@@ -20586,9 +20584,8 @@ class SoakVerifierWiringTests(unittest.TestCase):
 
     def test_armed_specs_are_exactly_the_roster_members_that_exist(self):
         armed, existing = [], set()
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             sid = name[:-len(".toml")]
             existing.add(sid)
             if soakcheck.gating_armed(spec.get("expectations") or {}):
@@ -20952,7 +20949,8 @@ class RewatchSourceSyncTests(unittest.TestCase):
                  "exitwatch": "ExitWatch", "gates": "Gates", "maptab": "MapTab",
                  "ghostmenu": "GhostMenu",
                  "nextkey": "NextKey", "prevkey": "PrevKey", "pauseexit": "PauseExit", "leavecancel": "LeaveCancel", "leaveconfirm": "LeaveConfirm",
-                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey", "mod-notice": "ModNotice"}
+                 "part-menu-blocked": "PartMenuBlocked", "vkey": "VKey", "mod-notice": "ModNotice",
+                 "science-notice": "ScienceNotice"}
         for check, member in named.items():
             self.assertEqual(check in hlib.REWATCH_PROBE_TARGET_CHECKS,
                              "RewatchProbeCheck.%s" % member in needs, check)
@@ -22012,6 +22010,89 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
         self.assertIn('"GhostVisual"', text)
 
 
+class PartParityPartModLanesShapeTests(unittest.TestCase):
+    """PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY): four groups of the pinned part mods on
+    modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
+    narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
+
+    GROUPS = {
+        "sspx": "StationPartsExpansionRedux",
+        "nf-structure": "NearFutureConstruction,NearFutureLaunchVehicles,NearFutureSpacecraft",
+        "nf-power": "NearFutureSolar,NearFutureElectrical,NearFuturePropulsion,"
+                    "NearFutureAeronautics,NearFutureExploration,SystemHeat",
+        "dmagic": "DMagicOrbitalScience",
+    }
+    # Group -> (stowed lane number, states lane number).
+    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27)}
+
+    def _lanes(self):
+        for group, source in self.GROUPS.items():
+            stowed, states = self.NUMBERS[group]
+            yield stowed, "PP-%d-part-parity-%s-stowed.toml" % (stowed, group), source, "skins"
+            yield states, "PP-%d-part-parity-%s-states.toml" % (states, group), source, "states"
+
+    def test_each_lane_sweeps_its_mods_in_resumable_steps(self):
+        for number, name, source, axis in self._lanes():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                label = "pp%d" % number
+                self.assertEqual("modded-parts", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual("fixtures/saves/eva2-lko-crewed", spec["fixture"]["saveTemplate"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual({"label": label, "op": "reset"}, sweeps[0]["args"])
+                # PP-20 has 1625 cases and needed more than three steps; PP-23 has 110.
+                self.assertEqual(5 if number in (20, 21, 22, 24, 25) else 3, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    # Identical arguments: a changed one is another selection, not a resume.
+                    self.assertEqual({"label": label, "op": "run", "source": source, axis: "all",
+                                      "controls": "true", "maxSeconds": "480"}, step["args"])
+                    self.assertEqual(hlib.MAX_DEFERRED_STEP_BUDGET_SECONDS, step["budget"])
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                self.assertNotIn(name, PartParityArmedRosterTests.PARTPARITY_ARMED_SPECS)
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+                self.assertIn("flown", spec["tags"])
+                self.assertIn("LIVE-PROVEN", spec["description"])
+
+    def test_the_groups_cover_every_pinned_mod_that_ships_parts(self):
+        # TweakScale scales other mods' parts and ships none; its lane is its own.
+        pins = load_toml(os.path.join(HARNESS_ROOT, "provision", "pins.toml"))
+        added = (self._pinned_folders("modded-parts", pins)
+                 - self._pinned_folders("modded-restock", pins))
+        # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
+        no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
+                    "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
+                    "WildBlueIndustries"}
+        swept = {s for source in self.GROUPS.values() for s in source.split(",")}
+        self.assertEqual(added - no_parts, swept)
+
+    def _pinned_folders(self, profile, pins):
+        path = os.path.join(HARNESS_ROOT, "provision", "profiles", profile + ".toml")
+        mods = load_toml(path)["optionalMods"]
+        return {f for m in mods if m.get("pin") for f in pins[m["pin"]]["gamedataFolders"]}
+
+    def test_each_lane_pins_its_own_label_and_a_states_lane_its_counts_line(self):
+        for number, name, _source, axis in self._lanes():
+            with self.subTest(lane=name):
+                required = load_spec(name)["expectations"]["logContracts"]["required"]
+                pins = [p for p in required if hlib.PARTPARITY_STEP_LINE_LITERAL in p]
+                self.assertEqual(1, len(pins), required)
+                line = ("[Parsek][INFO][PartParity] PartParity step label=pp%d op=run ok=true "
+                        "label=pp%d done=true next=178 cases=178 complete=178 crashed=0 "
+                        "setupFaults=1 controls=ok wall=301.4" % (number, number))
+                self.assertTrue(re.search(pins[0], line))
+                self.assertIsNone(re.search(pins[0], line.replace("label=pp%d" % number, "label=pp2")))
+                self.assertIsNone(re.search(pins[0], line.replace("controls=ok", "controls=bad")))
+                self.assertIsNone(re.search(pins[0], line.replace("crashed=0", "crashed=2")))
+                counts = [p for p in required if "state cases:" in p]
+                self.assertEqual(1 if axis == "states" else 0, len(counts), required)
+
+
 class PartParityStateLaneShapeTests(unittest.TestCase):
     """The two orbit state lanes (design-part-ghost-parity.md D.8 / D.10 row S6): a
     `states=all` orbit run over the whole install (no `contexts=`, so `alone` and `stacked`
@@ -22152,7 +22233,7 @@ class PartParityFxLaneShapeTests(unittest.TestCase):
     def test_no_two_part_parity_lanes_share_a_label(self):
         """A shared label would let one lane's `op=reset` clear another's case files."""
         labels = {}
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             for label in partparity.sweep_labels(spec):
                 labels.setdefault(label, []).append(name)
@@ -22367,9 +22448,8 @@ class PartParityArmedRosterTests(unittest.TestCase):
 
     def test_no_committed_spec_arms_part_parity_gating(self):
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if partparity.gating_armed(spec.get("expectations") or {}):
                 armed.append(name)
         self.assertEqual(sorted(self.PARTPARITY_ARMED_SPECS), armed,
@@ -23908,9 +23988,7 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         mirror_reads_mock = ('"mock"' in mirror_src and "stateId" in mirror_src)
 
         offenders = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             for index, step in enumerate(
                     (spec.get("driver", {}) or {}).get("steps", []) or []):
@@ -25349,6 +25427,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-17, 2026-12-16. The same local fixture; its subject is the ship ghost's offset from
         # the real lander and careerCompare.
         "MRW-17-rewatch-undock-no-bob-mun.toml",
+        # MRW-18, 2026-12-21. The same local fixture on steam-mirror; its subject is the terrain
+        # sphere of a body the watch left, and careerCompare.
+        "MRW-18-rewatch-return-terrain-steam-mods.toml",
         # SGH-2, 2026-12-16. The same local fixture; its subject is the ghost handed over at a
         # piece change, compared in game with a fresh build.
         "SGH-2-seam-ghost-handover-career.toml",
@@ -25363,9 +25444,8 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
 
     def test_no_other_committed_spec_turns_the_analyzer_row_off(self):
         declared = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             if not hlib.analyzer_gating(spec.get("expectations") or {}):
                 declared.append(name)
         self.assertEqual(sorted(self.ANALYZER_REPORT_ONLY_ALLOWLIST), declared,
@@ -25844,9 +25924,7 @@ class PlanUnmetMissionTailTests(unittest.TestCase):
         convert a retryable driver-INVALID into a KILLED that MASKS the mission subkind.
         """
         checked = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             driver = spec.get("driver", {}) or {}
             steps = driver.get("steps", []) or []
@@ -25972,9 +26050,7 @@ class SkipTailSpecSurfaceTests(unittest.TestCase):
     def test_every_committed_spec_takes_the_default(self):
         # No committed scenario opts out today; if one ever does, the opt-out must be
         # a deliberate, reviewed edit rather than something that drifted in.
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             self.assertTrue(hlib.spec_skips_tail_on_unmet_mission(spec), name)
 
@@ -26536,7 +26612,7 @@ class CapturedAwardCorroborationKeyTests(unittest.TestCase):
         # (PASS with the gate live). Full record in the spec's own comment block.
         allowed = {"CL-2-pod-impact-ledger.toml"}
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             ledger = ((load_spec(name).get("expectations", {}) or {}).get("ledger") or {})
             if hlib.capture_cross_check_gates(ledger):
                 armed.append(name)
@@ -26932,7 +27008,7 @@ class FlownScenarioUtWindowCorroborationTests(unittest.TestCase):
         allowed = {"CL-2-pod-impact-ledger.toml"}
         rewind_aware = set()
         declaring = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             ledger = ((load_spec(name).get("expectations", {}) or {}).get("ledger") or {})
             if ledger.get(hlib.LEDGER_TIMELINE_KEY) == oracle.TIMELINE_REWIND_AWARE:
                 rewind_aware.add(name)
@@ -27158,7 +27234,7 @@ class WhatThePreLaunchGateMirrorsTests(unittest.TestCase):
         # must not start refusing a spec that flies today. (The armed CL-2 included -
         # its three utWindow entries are the only committed windows in the tree.)
         offenders = {}
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             ledger = (load_spec(name).get("expectations", {}) or {}).get("ledger")
             if ledger is None:
                 continue
@@ -28115,7 +28191,7 @@ class MisplacedAllowedAnomaliesRejectionTests(unittest.TestCase):
         # where run.py reads it. A spec that regresses fails validate_spec now,
         # but this cell names the offender instead of just reddening a run.
         tripped, undeclared = [], []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             exp = load_spec(name).get("expectations", {}) or {}
             for sub_name, sub in exp.items():
                 if isinstance(sub, dict) and "allowedAnomalies" in sub:
@@ -28145,7 +28221,7 @@ class MisplacedAllowedAnomaliesRejectionTests(unittest.TestCase):
         # committed specs declare) or a table. Every committed declaration must still
         # parse with ZERO errors and produce an UNBUDGETED (None) ceiling, so the new
         # surface cannot have changed a single scenario's tolerance.
-        names = sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml"))
+        names = corpus.scenario_names()
         self.assertTrue(names)
         for name in names:
             with self.subTest(spec=name):
@@ -28167,7 +28243,7 @@ class MisplacedAllowedAnomaliesRejectionTests(unittest.TestCase):
         # mechanism ships INERT. Arming one is an operator decision taken against
         # measured `anomalySweep.hitCounts` from a green run.
         armed = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             declared = (load_spec(name).get("expectations", {}) or {}).get(
                 "allowedAnomalies", [])
             if any(isinstance(e, dict) for e in declared):
@@ -28257,24 +28333,6 @@ class LogContractPatternCompilabilityTests(unittest.TestCase):
         spec["expectations"]["logContracts"]["required"] = []
         self.assertTrue(hlib.validate_spec(spec, load_registry()).ok)
 
-    def test_every_committed_spec_validates_through_the_real_gate(self):
-        # Drives hlib.validate_spec rather than re-implementing re.compile. NOTE
-        # what this does and does not do: it is a SWEEP, not a gate-detector.
-        # Deleting the production gate leaves it GREEN, because all 38 committed
-        # specs are valid either way - the cells above are what red on deletion.
-        # The first cut's comment claimed otherwise; that over-claim is the same
-        # class of error that let the wrong token ship, so it is corrected rather
-        # than left for the next reader to trust.
-        registry = load_registry()
-        broken = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
-            for err in hlib.validate_spec(load_spec(name), registry).errors:
-                if "not a valid regex" in err or "logContracts" in err:
-                    broken.append("%s: %s" % (name, err))
-        self.assertEqual([], broken)
-
     def _dry_run_exit_code(self, mutate=None):
         """Drive the REAL `run.run(... --dry-run)` over a scratch scenarios dir.
 
@@ -28288,9 +28346,10 @@ class LogContractPatternCompilabilityTests(unittest.TestCase):
         and both stayed green.
         """
         with tempfile.TemporaryDirectory() as tmp:
-            for name in os.listdir(SCENARIOS_DIR):
-                if name.endswith(".toml"):
-                    shutil.copy(os.path.join(SCENARIOS_DIR, name), os.path.join(tmp, name))
+            # The selected spec and one it does not select: the dry run reads every
+            # spec in the dir, and the whole committed set adds nothing here.
+            for name in ("PWR-2-physwarp-ascent-medium.toml", "B1-pad-hop.toml"):
+                shutil.copy(os.path.join(SCENARIOS_DIR, name), os.path.join(tmp, name))
             target = os.path.join(tmp, "PWR-2-physwarp-ascent-medium.toml")
             if mutate is not None:
                 with open(target, encoding="utf-8") as fh:
@@ -28767,9 +28826,7 @@ class DebrisPopulationGateTests(unittest.TestCase):
         # the claim to any spec with no token stayed green, which is precisely
         # the "claim is not gate" fail-open the roadmap lists as risk 5.
         offenders = []
-        for name in sorted(os.listdir(SCENARIOS_DIR)):
-            if not name.endswith(".toml"):
-                continue
+        for name in corpus.scenario_names():
             spec = load_spec(name)
             if self.CELL not in (spec.get("dimensionsCovered", {}) or {}).get("D3", []):
                 continue
@@ -29298,8 +29355,7 @@ def _fixture_save_names():
 
 
 def _read_manifest():
-    with open(SHARED_SHIPS_PATH, "rb") as fh:
-        return hlib.parse_shared_ships_manifest(tomllib.load(fh))
+    return hlib.parse_shared_ships_manifest(load_toml(SHARED_SHIPS_PATH))
 
 
 class SharedShipOverlayPlanTests(unittest.TestCase):
@@ -29454,9 +29510,8 @@ class SharedShipsManifestTests(unittest.TestCase):
         manifest = _read_manifest()
         library = set(_library_ship_names())
         unresolved = []
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
-            with open(os.path.join(SCENARIOS_DIR, name), "rb") as fh:
-                spec = tomllib.load(fh)
+        for name in corpus.scenario_names():
+            spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             params = ((spec.get("driver", {}) or {}).get("missionParams", {}) or {})
             crafts = [params.get(key) for key in ("craftName", "watcherCraftName")]
             crafts = [c for c in crafts if c]
@@ -29673,8 +29728,7 @@ class SharedShipsManifestTests(unittest.TestCase):
             self.assertTrue(os.path.isfile(path),
                             "PENDING_FIXTURE_LANES names a spec that does not exist: %s"
                             % name)
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             actual = ((spec.get("fixture", {}) or {}).get("saveTemplate", "")
                       ).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
             if actual != leaf:
@@ -29687,10 +29741,9 @@ class SharedShipsManifestTests(unittest.TestCase):
     def test_every_spec_saveTemplate_names_a_real_fixture(self):
         manifest = _read_manifest()
         saves = set(_fixture_save_names())
-        for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+        for name in corpus.scenario_names():
             path = os.path.join(SCENARIOS_DIR, name)
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             template = (spec.get("fixture", {}) or {}).get("saveTemplate", "")
             if not template:
                 continue
@@ -30189,14 +30242,15 @@ class CommittedFixtureRewindSaveTests(unittest.TestCase):
 
     def test_no_fixture_persistent_save_carries_a_dangling_rewind_hint(self):
         offenders = []
-        for name in sorted(os.listdir(FIXTURE_SAVES_DIR)):
-            path = os.path.join(FIXTURE_SAVES_DIR, name, "persistent.sfs")
-            if not os.path.isfile(path):
-                continue
+        saves = sorted(glob.glob(os.path.join(FIXTURE_SAVES_DIR, "*", "persistent.sfs")))
+        self.assertTrue(saves, "no fixture save found under %s" % FIXTURE_SAVES_DIR)
+        for path in saves:
             with open(path, "r", encoding="utf-8", errors="replace") as fh:
-                for lineno, line in enumerate(fh, 1):
-                    if re.match(r"^\s*rewindSave = parsek_rw_\w+\s*$", line):
-                        offenders.append("%s:%d" % (name, lineno))
+                text = fh.read()
+            for m in re.finditer(r"rewindSave = parsek_rw_\w+[ \t\r]*$", text, re.M):
+                if not text[text.rfind("\n", 0, m.start()) + 1:m.start()].strip():
+                    offenders.append("%s:%d" % (os.path.basename(os.path.dirname(path)),
+                                                text.count("\n", 0, m.start()) + 1))
         self.assertEqual([], offenders,
                          "a rewindSave hint whose payload is not committed is a "
                          "dangling reference: Inv9RewindPoint WARNs, and FAILs when "
@@ -30327,8 +30381,7 @@ class PartShowcaseWindowSyncTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.spec_path = os.path.join(SCENARIOS_DIR, cls.SPEC)
-        with open(cls.spec_path, "rb") as fh:
-            cls.spec = tomllib.load(fh)
+        cls.spec = load_toml(cls.spec_path)
         cls.cs_path = os.path.join(REPO_ROOT, "Source", "Parsek.Tests",
                                    "SyntheticRecordingTests.cs")
         with open(cls.cs_path, encoding="utf-8-sig", errors="replace") as fh:
@@ -30723,8 +30776,7 @@ class HarvestSpecBlockValidationTests(unittest.TestCase):
         declared = []
         for path in sorted(glob.glob(os.path.join(_save_snapshot_scenarios_dir(),
                                                   "*.toml"))):
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             if hlib.SAVE_SNAPSHOT_SPEC_SECTION in spec:
                 declared.append(os.path.basename(path))
         self.assertEqual([], declared,
@@ -31183,8 +31235,7 @@ class HandleSpecValidationTests(unittest.TestCase):
         # spec ever carried a label this validator rejects, the sweep cells would
         # be pinning a set that cannot boot.
         for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             steps = (spec.get("driver", {}) or {}).get("steps", []) or []
             for i, step in enumerate(steps):
                 label = (step or {}).get(hlib.STEP_LABEL_KEY)
@@ -31548,8 +31599,7 @@ class KscActionVocabularySourceSyncTests(unittest.TestCase):
     def test_every_committed_kscaction_step_names_a_known_action(self):
         seen = 0
         for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             for i, step in enumerate((spec.get("driver") or {}).get("steps") or []):
                 if step.get("cmd") != "KscAction":
                     continue
@@ -32003,8 +32053,7 @@ class ScreenResolutionSpecTests(unittest.TestCase):
         and map lanes may depend on pixel sizes."""
         declared, census = set(), set()
         for path in sorted(glob.glob(os.path.join(SCENARIOS_DIR, "*.toml"))):
-            with open(path, "rb") as fh:
-                spec = tomllib.load(fh)
+            spec = load_toml(path)
             sid = spec.get("id")
             runtime = spec.get("runtime") or {}
             self.assertEqual([], hlib.validate_screen_resolution(runtime), sid)

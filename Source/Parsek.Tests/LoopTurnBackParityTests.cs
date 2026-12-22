@@ -330,7 +330,7 @@ namespace Parsek.Tests
         {
             var all = new List<string> { RepoRoot(), "Source", "Parsek" };
             all.AddRange(parts);
-            return File.ReadAllText(Path.Combine(all.ToArray()));
+            return SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(Path.Combine(all.ToArray())));
         }
 
         private static int Count(string text, string literal)
@@ -390,7 +390,7 @@ namespace Parsek.Tests
             Assert.Equal(3, Count(main, "turnBack = ResolveLegLoopTurnBack("));
             Assert.Equal(2, Count(main, "turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack"));
             string head = Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
-            Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments)", head);
+            Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", head);
             Assert.Contains("LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body)", head);
             Assert.Contains("StampRelativeShadowMasks(legs, rec.TrackSections)",
                 Src("Display", "GhostTrajectoryPolylineRenderer.Builder.cs"));
