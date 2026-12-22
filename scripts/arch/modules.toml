@@ -127,6 +127,10 @@ folder = "UI"
 name = "RaceCore"
 folder = "RaceCore"
 
+[[module]]
+name = "RaceWorld"
+folder = "RaceWorld"
+
 # Core, the kernel, stays last: archview.py --place scores the module the last rule
 # names (the old catch-all), which is the kernel list now.
 [[module]]
@@ -169,7 +173,7 @@ order = ["floor", "model", "features", "presentation", "entry"]
 [layers.modules]
 floor = ["LogIO", "Config", "Core", "Trajectory"]
 model = ["Recording", "GameActions", "Crew", "RaceCore"]
-features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display"]
+features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display", "RaceWorld"]
 presentation = ["UI", "Timeline"]
 entry = ["Controllers", "Patches"]
 
@@ -218,14 +222,14 @@ RaceCore = "the race's vocabulary and rules (design 15.2): the race mark and its
 # way. Size THRESHOLDS are not here: they are named constants in archview.py.
 
 [size]
-runtimeCoupled = ["Controllers", "Display", "Ghost", "MapRender", "Patches", "Rendering", "UI"]
+runtimeCoupled = ["Controllers", "Display", "Ghost", "MapRender", "Patches", "RaceWorld", "Rendering", "UI"]
 
 [forbidden]
 edges = [
   "Missions -> Logistics",
   "Ghost -> GameActions",
-  # Design 15.4, the edges whose two ends exist (RaceWorld and RaceExport add theirs
-  # when they register). Only the entry layer and the UI may name the race:
+  # Multiplayer design 15.4, the edges whose two ends exist (RaceExport adds its own when it
+  # registers). Nothing below the entry layer and the UI may name the race:
   "Recording -> RaceCore",
   "GameActions -> RaceCore",
   "Crew -> RaceCore",
@@ -240,7 +244,22 @@ edges = [
   "Display -> RaceCore",
   "Rendering -> RaceCore",
   # The rules module names nothing above the floor:
-  "RaceCore -> Recording | GameActions | Crew | Ghost | Rewind | Missions | Logistics | MapRender | SwitchIntent | Reaim | Rendering | Display | UI | Timeline | Controllers | Patches",
+  "RaceCore -> Recording | GameActions | Crew | Ghost | Rewind | Missions | Logistics | MapRender | SwitchIntent | Reaim | Rendering | Display | UI | Timeline | Controllers | Patches | RaceWorld",
+  "Recording -> RaceWorld",
+  "GameActions -> RaceWorld",
+  "Crew -> RaceWorld",
+  "Rewind -> RaceWorld",
+  "Missions -> RaceWorld",
+  "Logistics -> RaceWorld",
+  "SwitchIntent -> RaceWorld",
+  "Reaim -> RaceWorld",
+  "Timeline -> RaceWorld",
+  "Ghost -> RaceWorld",
+  "MapRender -> RaceWorld",
+  "Display -> RaceWorld",
+  "Rendering -> RaceWorld",
+  # and the half that draws rivals cannot reach the player's own model:
+  "RaceWorld -> GameActions | Crew | Rewind | Missions | Logistics | SwitchIntent | Reaim | Timeline",
 ]
 
 [allowed]

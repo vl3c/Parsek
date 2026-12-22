@@ -139,7 +139,6 @@ keys = [
     "Parsek.IncompleteBallisticSceneExitFinalizer::subSurfaceDestroyedClassificationLogs",
     "Parsek.KerbalLoadRepairDiagnostics::current",
     "Parsek.KerbalsModule::terminalStampObserverInstalled",
-    "Parsek.LaunchSiteExclusionZones::cachedRuntimeCircles",
     "Parsek.LedgerRecoveryFundsPairing::consumedRecoveryEventKeys",
     "Parsek.LedgerRecoveryFundsPairing::pendingRecoveryFunds",
     "Parsek.LedgerTrace::lastValueByKey",

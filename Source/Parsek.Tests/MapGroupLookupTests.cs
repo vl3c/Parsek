@@ -1926,8 +1926,29 @@ namespace Parsek.Tests
             Assert.DoesNotContain(writes, w => w.Field.Name == nameof(WalkProbe.LastGroupEnd) && IsAllowedHelperFieldWrite(w, probeOwners));
         }
 
+        // catches: a walker that reports reading a member of a struct field as a write, or one that
+        // drops a real write through the same address.
+        [Fact]
+        public void IlWalker_ReadsThroughAStructField_AndStillSeesAWriteThroughOne()
+        {
+            Func<string, string[]> ops = name => IlFieldWriteWalk.Walk(
+                    new MethodBase[] { typeof(WalkProbe).GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static) }, out _)
+                .Select(w => w.Op + " " + w.Field.Name).ToArray();
+            Assert.Empty(ops(nameof(WalkProbe.ReadsNested)));
+            Assert.Equal(new[] { "ldflda Outer", "ldflda Mid", "stfld Leaf" }, ops(nameof(WalkProbe.WritesNested)));
+            Assert.Equal(new[] { "ldflda Outer" }, ops(nameof(WalkProbe.PassesAddress)));
+        }
+
         private static class WalkProbe
         {
+            internal struct Low { internal double Leaf; }
+            internal struct High { internal Low Mid; }
+            internal sealed class Nest { internal High Outer; }
+            internal static double ReadsNested(Nest n) => n.Outer.Mid.Leaf;
+            internal static void WritesNested(Nest n) { n.Outer.Mid.Leaf = 1; }
+            internal static void PassesAddress(Nest n) { TakesAddress(ref n.Outer); }
+            private static void TakesAddress(ref High h) { }
+
             internal static double LastGroupEnd;
             internal sealed class Box { internal double Value; }
             internal static double Outer(Box b) => Middle(b) + 1;

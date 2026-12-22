@@ -280,7 +280,8 @@ namespace Parsek
             }
 
             string pendingSpawnRecId = state.recordingId ?? string.Empty;
-            if (TryResolvePendingPlaybackInterpolation(traj, playbackUT, out InterpolationResult initialPlayback))
+            if (TryResolvePendingPlaybackInterpolation(
+                    traj, playbackUT, out InterpolationResult initialPlayback, catalog))
             {
                 state.SetInterpolated(initialPlayback);
                 string seededBodyName = initialPlayback.bodyName ?? "(null)";

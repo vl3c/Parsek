@@ -333,7 +333,7 @@ class HandoverRefusalTests(unittest.TestCase):
 
     def refusal(self, **kw):
         args = dict(stage_from=self.IN, campaign_root=self.ROOT, selected_ids=["B"],
-                    slot_mode=True, env_token="tok", marker=self.MARKER,
+                    runner_child=True, env_token="tok", marker=self.MARKER,
                     has_persistent_sfs=True)
         args.update(kw)
         return C.stage_from_refusal(**args)
@@ -343,7 +343,7 @@ class HandoverRefusalTests(unittest.TestCase):
 
     def test_each_refusal(self):
         for kw, frag in (
-                ({"slot_mode": False}, "only in a campaign runner's --slot child"),
+                ({"runner_child": False}, "only in a campaign runner's --slot child or"),
                 ({"selected_ids": ["B", "C"]}, "exactly one selected lane"),
                 ({"stage_from": "/h/fixtures/saves/x/in"}, "is not inside"),
                 ({"stage_from": "/h/results/campaign-evil/in"}, "is not inside"),
@@ -466,7 +466,7 @@ class RunStageFromTests(unittest.TestCase):
 
     def refusal(self, ids=("B",), token="tok", path=None):
         env = {slotrun.RUNNER_TOKEN_ENV: token} if token else {}
-        return run._stage_from_refusal(path or self.in_dir, list(ids), env)
+        return run._stage_from_refusal(path or self.in_dir, list(ids), run.Runtime(), env)
 
     def test_the_runner_handover_is_accepted(self):
         refusal, real = self.refusal()
@@ -566,7 +566,11 @@ after = ["S-A"]
 '''
 
 
-class RunnerSmokeTests(unittest.TestCase):
+class CampaignBox(unittest.TestCase):
+    """A temp umbrella and harness (scenarios, fixtures, ladders, two stock-tree
+    copies) the real runner flies in, over the child ``CHILD``."""
+
+    CHILD = FAKE_CHILD
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="campaign-smoke-")
@@ -615,7 +619,7 @@ class RunnerSmokeTests(unittest.TestCase):
 
     def ctx(self):
         return pr.Context(harness_root=self.harness, umbrella_root=self.umbrella,
-                          run_py=FAKE_CHILD, poll_seconds=0.05, heartbeat_seconds=0.2,
+                          run_py=self.CHILD, poll_seconds=0.05, heartbeat_seconds=0.2,
                           dispatch_gap_seconds=0.0, bridge=FakeBridge(),
                           unity_prefs=FakePrefs(),
                           memory_fn=lambda: parallel.MemoryReading(32.0, 12.0),
@@ -646,6 +650,9 @@ class RunnerSmokeTests(unittest.TestCase):
     def events(self, name):
         with open(os.path.join(self.run_dir(name), "events.jsonl")) as fh:
             return [json.loads(l) for l in fh if l.strip()]
+
+
+class RunnerSmokeTests(CampaignBox):
 
     def test_the_produced_save_is_handed_down_the_chain(self):
         code = self.main("run", "--ladder", "line", "--name", "c1", "--slots", "1")
