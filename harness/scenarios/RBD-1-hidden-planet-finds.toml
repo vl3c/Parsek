@@ -2,9 +2,10 @@ schema = 1
 id = "RBD-1-hidden-planet-finds"
 # =====================================================================================
 # RBD-1: RESEARCHBODIES (PLANETS HIDDEN UNTIL FOUND) WITH PARSEK'S LEDGER. Todo
-# RESEARCHBODIES-SUPPORT (owner go 2026-12-22). Flown once on the wrong host, not yet green:
-# `2026-12-23_0151` INVALID (driver-career), plain `fresh-career` has no Observatory node, stock then
-# puts the building at its top level and the upgrade step was refused before any cell ran.
+# RESEARCHBODIES-SUPPORT (owner go 2026-12-22). LIVE-PROVEN 2026-12-23:
+# `2026-12-23_0200` PASS attempt 1, 94 s, all five cells, tally pinned whole. Before it, `2026-12-23_0151`
+# INVALID (driver-career) on plain `fresh-career`: no Observatory node, so stock put the building at its
+# top level and the upgrade step was refused before any cell ran.
 #
 # WHAT ONLY THE REAL MOD CAN PROVE. The xUnit layer runs the rules on stand-ins; here the hooks
 # bind to the released mod's methods and every cell calls the mod's own code:
@@ -29,7 +30,7 @@ id = "RBD-1-hidden-planet-finds"
 tier = "operator"
 description = "ResearchBodies (owner go 2026-12-22) at the Space Center: a replayed flight never finds a hidden planet, what the mod pays and charges for a planet is on the ledger once under the planet's name, a found planet comes back at its own date and shows at stock's discovery level, and the two-level Observatory is upgraded once. Flies on modded-discovery only."
 instanceProfile = "modded-discovery"
-tags = ["RBD-1", "research-bodies", "modded-discovery", "ingame-batch", "ledger", "career"]
+tags = ["RBD-1", "research-bodies", "modded-discovery", "ingame-batch", "ledger", "career", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/career-observatory"
@@ -60,7 +61,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ResearchBodies scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=ResearchBodies scene=SPACECENTER",
   "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Replay discovery fence resolved",
   "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Money scope resolved on 4 of 4 method\\(s\\)",
   "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Money scope resolved on 1 of 1 method\\(s\\)",
