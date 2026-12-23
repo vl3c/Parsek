@@ -44,7 +44,7 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Applicant)
 #   [KerbalsModule] Stand-in hold: 'Debwig Kerman' flew recording '<B>' ...              (after rewind 2)
 #
-# ADDED 2026-12-23, NOT FLOWN WITH IT YET (todo DESIGN-REVIEW-2026-12-23, S4-G1): between
+# ADDED AND FLOWN GREEN 2026-12-23 (`2026-12-23_0918`, todo DESIGN-REVIEW-2026-12-23, S4-G1): between
 # rw29-a-rewound and rw29-b-recovered, `Crew row: 'Debwig Kerman' flew recording '<B>' in the seat
 # of 'Jebediah Kerman'` and `Crew reservation closed by recovery: 'Debwig Kerman' ...`. Before that
 # fix the row and the recovery named Jeb.

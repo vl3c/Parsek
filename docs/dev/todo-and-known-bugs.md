@@ -211,6 +211,7 @@ Flights for the bugs fixed on 2026-12-23 (the others are proven by unit tests)
 - S10-G1: PROVEN 2026-12-23, W1 `2026-12-23_0756`: the near watch's input lock holds the wheels' throttle and steering.
 - X2-G2: PROVEN 2026-12-23, RW-5 `2026-12-23_0623` with one more launch and recovery before its rewind; the `Rewind:`, `Re-Fly:` and `DiscardReFly:` `launch counter` lines each keep the higher number.
 - X1-G1: PROVEN 2026-12-23, `IR-15-route-end-held-for-saved-flight` `2026-12-23_0858` (the route's destination is flown, committed and rewound; the run that comes due is held with the date, the next one delivers), after `_0846` was red on a real miss. RS-2, whose depot and silo are now found by their link rows, is green (`2026-12-23_0841`). The same in orbit has no lane.
+- S4-G1: PROVEN 2026-12-23, `RW-29-standin-retired-dismissed-across-rewind` `2026-12-23_0918`: the stand-in's flight is filed under him and its recovery ends his booking, not the original kerbal's. S4-G4 and S4-G5 have unit tests only.
 
 Rules: the game does what was decided; the owner chooses
 
