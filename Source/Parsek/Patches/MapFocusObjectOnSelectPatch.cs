@@ -1493,11 +1493,13 @@ namespace Parsek.Patches
             {
                 if (cycleSwitch)
                     SwitchLikeTheVesselCycle(target);
-                else
+                else if (FlightGlobals.SetActiveVessel(target))
                 {
-                    FlightGlobals.SetActiveVessel(target);
+                    // As stock's OnSelect: the input state is global, so the old ship's throttle
+                    // and trim would go to the new one. A refused switch leaves the map open.
                     if (MapView.MapIsEnabled)
                         MapView.ExitMapView();
+                    FlightInputHandler.SetNeutralControls();
                 }
             }
             catch (Exception ex)

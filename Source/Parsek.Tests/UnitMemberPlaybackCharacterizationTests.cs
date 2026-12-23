@@ -215,7 +215,7 @@ namespace Parsek.Tests
             var dict = (System.Collections.IDictionary)prop.GetValue(null);
             var keys = new List<string>();
             foreach (object k in dict.Keys)
-                keys.Add(k.ToString());
+                keys.Add(ComputeSpanLoopFrameCharacterizationTests.WithReadableAnchor(k.ToString()));
             keys.Sort(StringComparer.Ordinal);
             return keys;
         }
@@ -771,6 +771,27 @@ namespace Parsek.Tests
             Assert.False(engine.ghostStates.ContainsKey(1));
             Assert.False(engine.IsUnitLineEndHeld(1));
             Assert.DoesNotContain(transcript, l => l.Contains("still held hidden"));
+        }
+
+        // Todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: the hold is of the ended copy. The next copy in
+        // the slot is what the watch goes on with, not a copy still to wait for.
+        [UnityEntryFact]
+        public void WatchedLineEnd_TheNextCopyTookTheSlotDuringTheHold_IsNoLongerHeld()
+        {
+            var engine = NewEngine(Set(SpanUnit()));
+            var trajs = LineEndTrajs("Booster");
+            var state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[1] = state;
+            HideWatched(engine, 1, trajs, GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail,
+                1450, 1100, 1050, 1100, 1, protectedCycle: 1, state);
+            Assert.True(engine.IsUnitLineEndHeld(1));
+
+            engine.ghostStates[1] = new GhostPlaybackState { loopCycleIndex = 2 };
+            Assert.False(engine.IsUnitLineEndHeld(1));
+
+            // No copy in the slot at all: still the ended line, so the watch waits.
+            engine.ghostStates.Remove(1);
+            Assert.True(engine.IsUnitLineEndHeld(1));
         }
 
         [UnityEntryFact]

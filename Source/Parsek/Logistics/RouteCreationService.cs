@@ -210,6 +210,7 @@ namespace Parsek.Logistics
                 outcome.Route, currentUT, clearedMissions);
             List<string> partnerCleared = RouteTreeGuard.PartnerMissionNames(outcome.Route, clearedMissions);
             int cleared = clearedTotal - partnerCleared.Count;
+            RouteStaySwitch.SwitchIdle(outcome.Route, currentUT, "create");
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "CreatePausedFromCandidate created tree={0} route={1} name='{2}' " +
@@ -220,7 +221,7 @@ namespace Parsek.Logistics
                 outcome.Route.Name ?? string.Empty,
                 outcome.Route.Status,
                 outcome.Route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture),
-                outcome.Route.TransitDuration.ToString("R", CultureInfo.InvariantCulture),
+                outcome.Route.RunSeconds.ToString("R", CultureInfo.InvariantCulture),
                 outcome.Route.CadenceMultiplier.ToString(CultureInfo.InvariantCulture),
                 cleared.ToString(CultureInfo.InvariantCulture),
                 partnerCleared.Count.ToString(CultureInfo.InvariantCulture)));

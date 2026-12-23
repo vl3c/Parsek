@@ -1238,6 +1238,15 @@ namespace Parsek
             return dropped;
         }
 
+        /// <summary><see cref="DropNonMonotonicTrajectoryPoints"/> on a list just read from a
+        /// recording's file, noted for the load's summary line.</summary>
+        internal static void DropBackwardPointsAfterRead(Recording rec, string reader)
+        {
+            int dropped = DropNonMonotonicTrajectoryPoints(rec.Points);
+            if (dropped > 0 && !RecordingStore.SuppressLogging)
+                BackwardPointRepair.Note(rec.RecordingId, reader, dropped);
+        }
+
         private static bool TrajectoryPointListIsMonotonicNonDecreasing(
             List<TrajectoryPoint> points,
             int startIndex = 1)
@@ -1716,13 +1725,7 @@ namespace Parsek
             // #419-class load-time invariant: drop any non-monotonic flat point so a
             // recording persisted before the foreground recorder's monotonicity guard
             // (a sub-1s stale-UT seam) loads clean. Mirrors the binary-load guard.
-            int droppedNonMonotonic = DropNonMonotonicTrajectoryPoints(rec.Points);
-            if (droppedNonMonotonic > 0 && !RecordingStore.SuppressLogging)
-            {
-                ParsekLog.Warn("RecordingStore",
-                    $"DeserializeTrajectoryFrom: recording={rec.RecordingId} dropped {droppedNonMonotonic} " +
-                    "non-monotonic flat trajectory point(s) on load (#419-class)");
-            }
+            DropBackwardPointsAfterRead(rec, "DeserializeTrajectoryFrom");
 
             DeserializePartEvents(sourceNode, rec);
             DeserializeFlagEvents(sourceNode, rec);

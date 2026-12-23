@@ -527,6 +527,37 @@ namespace Parsek.Tests.MapRender
             Assert.Equal("2", dwells[1].GetValue("maxUtStep"));
         }
 
+        [Fact]
+        public void Dwell_MaxUtStep_LeavesOutAClockJump_WhichIsStampedOnItsOwnKey()
+        {
+            // V24W flight 2: one 6846984.96 s clock jump inside a dwell read as the widest frame
+            // step of the run, so every resolution derived from it was a jump, not a frame.
+            RenderCompositionManifest.DwellSample At(uint pid, double ut, int jumpFrame)
+            {
+                var s = Sample(pid, "StockConic", "InSegment", "Kerbin", 0, ut, ut);
+                s.TimeJumpFrame = jumpFrame;
+                return s;
+            }
+
+            var m = new RenderCompositionManifest();
+            m.ObserveDwellFrame(At(5u, 100.0, int.MinValue));
+            m.ObserveDwellFrame(At(5u, 102.0, int.MinValue));
+            m.ObserveDwellFrame(At(5u, 6847086.0, 900));
+            m.ObserveDwellFrame(At(5u, 6847087.0, 900));
+            // No jump in this one: an equally wide step at warp IS a coarse sample.
+            m.ObserveDwellFrame(At(6u, 100.0, 900));
+            m.ObserveDwellFrame(At(6u, 5100.0, 900));
+            m.CloseAllOpenDwells(6847088.0);
+
+            ConfigNode root = m.BuildFileNode(Header()).GetNode(RenderCompositionManifest.RootNodeName);
+            ConfigNode[] dwells = root.GetNode("OBSERVED").GetNodes("DWELL");
+            Assert.Equal(2, dwells.Length);
+            Assert.Equal("2", dwells[0].GetValue("maxUtStep"));
+            Assert.Equal("6846984", dwells[0].GetValue("jumpUtStep"));
+            Assert.Equal("5000", dwells[1].GetValue("maxUtStep"));
+            Assert.False(dwells[1].HasValue("jumpUtStep"));
+        }
+
         // ---- clock-event debounce ----
 
         [Fact]

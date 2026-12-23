@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,6 +15,8 @@ namespace Parsek
             for (int i = 0; i < partRoboticInfos.Count; i++)
             {
                 RoboticGhostInfo info = partRoboticInfos[i];
+                if (info?.infernalJoint != null)
+                    AttachInfernalJoint(build, partIndex, partNode, info);
                 if (info?.servoAttachConfig == null) continue;
                 if (!build.servoAttachConfigsByPartIndex.ContainsKey(partIndex))
                     build.servoAttachConfigsByPartIndex[partIndex] = info.servoAttachConfig;
@@ -43,29 +44,17 @@ namespace Parsek
         {
             pos = Vector3.zero;
             rot = Quaternion.identity;
-            if (partNode == null || roboticOrdinal < 0) return false;
-            ConfigNode[] modules = partNode.GetNodes("MODULE");
-            if (modules == null) return false;
-
-            int ordinal = 0;
-            for (int i = 0; i < modules.Length; i++)
-            {
-                string name = modules[i]?.GetValue("name");
-                if (!FlightRecorder.IsRoboticModuleName(name)) continue;
-                if (ordinal++ != roboticOrdinal) continue;
-                if (!string.Equals(name, moduleName, StringComparison.Ordinal)) return false;
-
-                if (!TryParseVector3(modules[i].GetValue("servoTransformPosition"), out Vector3 p)
-                    || !TryParseQuaternion(modules[i].GetValue("servoTransformRotation"), out Quaternion q))
-                    return false;
-                if (!IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(p.z)) return false;
-                float norm2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
-                if (!IsFinite(norm2) || norm2 < 0.98f || norm2 > 1.02f) return false;
-                pos = p;
-                rot = q;
-                return true;
-            }
-            return false;
+            ConfigNode module = FindRoboticModuleNode(partNode, roboticOrdinal, moduleName);
+            if (module == null
+                || !TryParseVector3(module.GetValue("servoTransformPosition"), out Vector3 p)
+                || !TryParseQuaternion(module.GetValue("servoTransformRotation"), out Quaternion q))
+                return false;
+            if (!IsFinite(p.x) || !IsFinite(p.y) || !IsFinite(p.z)) return false;
+            float norm2 = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+            if (!IsFinite(norm2) || norm2 < 0.98f || norm2 > 1.02f) return false;
+            pos = p;
+            rot = q;
+            return true;
         }
 
         private static bool IsFinite(float v) => !float.IsNaN(v) && !float.IsInfinity(v);
@@ -81,6 +70,7 @@ namespace Parsek
             ParsekLog.VerboseRateLimited("GhostVisual", $"servo_plan_{build.rootName}",
                 $"Servo follower plan for '{rec?.VesselName ?? build.rootName}': " +
                 $"servos={build.servoAttachConfigsByPartIndex.Count} followers={plan.links.Count} " +
+                $"carriedJoints={plan.carriedJointLinks.Count} " +
                 $"invertedServos={plan.invertedServoPids.Count}" +
                 (plan.invertedServoPids.Count > 0
                     ? $" (parent on the moving side, base swing not modelled: pids={string.Join(",", plan.invertedServoPids)})"

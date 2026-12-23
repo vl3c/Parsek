@@ -331,6 +331,14 @@ class ArtifactLogCopyPlanTests(unittest.TestCase):
         self.assertTrue(hlib.plan_artifact_log_copy(1024).copy_all)
         self.assertTrue(hlib.plan_artifact_log_copy(hlib.ARTIFACT_LOG_CAP_BYTES).copy_all)
 
+    def test_a_long_verbose_run_is_copied_whole(self):
+        """MRW-9's first flight wrote 699k lines (about 166 bytes each); the old 64 MiB
+        cap dropped 295k of them from the archive (RESULTS-ARCHIVE-KSP-LOG-TRUNCATED)."""
+        self.assertTrue(hlib.plan_artifact_log_copy(699_000 * 166).copy_all)
+        # Several such logs still fit the retained results tree.
+        self.assertGreaterEqual(hlib.ARTIFACT_SHOTS_MAX_TOTAL_BYTES,
+                                8 * hlib.ARTIFACT_LOG_CAP_BYTES)
+
     def test_oversize_keeps_head_plus_tail_within_cap(self):
         plan = hlib.plan_artifact_log_copy(hlib.ARTIFACT_LOG_CAP_BYTES + 1)
         self.assertFalse(plan.copy_all)
@@ -479,7 +487,7 @@ class SelectRunScreenshotsTests(unittest.TestCase):
     def test_caps_resolve_module_constants_at_call_time(self):
         """Review NIT 6: def-time defaults would freeze the constants, making a
         rebound cap inert -- and the truncation path untestable without a real
-        64 MiB file."""
+        file of the cap's size."""
         orig = hlib.ARTIFACT_LOG_CAP_BYTES
         try:
             hlib.ARTIFACT_LOG_CAP_BYTES = 100

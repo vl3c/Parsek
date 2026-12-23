@@ -121,6 +121,10 @@ namespace Parsek
                 // end goes with it, like the recovery above; the default would PRESERVE it
                 // and keep ending a leftover of a flight that no longer exists.
                 case GameActionType.VesselEnded:
+                // VesselDestroyed: tagged to the flight that destroyed the ship. A re-fly that
+                // supersedes that flight and misses the ship has not destroyed it; the default
+                // would PRESERVE the row and keep the ship out of the world.
+                case GameActionType.VesselDestroyed:
                 // ResourceScanUnlocked: a scan a superseded flight made. The Re-Fly's
                 // quicksave predates it, so the scan exists again only if the new attempt
                 // makes it; the default would PRESERVE the row and the patcher would

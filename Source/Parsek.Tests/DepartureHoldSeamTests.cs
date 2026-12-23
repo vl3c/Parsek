@@ -11,7 +11,7 @@ using Xunit.Abstractions;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Where a turned loop ship waits out its early launch, and when it leaves the launch planet's sphere:
+    /// Where a loop ship waits out its early launch, and when it leaves the launch planet's sphere:
     /// the real unit clock over the committed flights, each frame fed to the crossing census the lanes read
     /// (<see cref="SeamCrossingTracker"/>) with stock orbits for positions. The ship must stay with the
     /// planet while it waits and cross at the departure instant with no gap; with the departure turn off the
@@ -222,7 +222,8 @@ namespace Parsek.Tests
 
         // The lanes' own warp steps, flown over the real unit clock two frames to a stop: what the crossing and
         // bend lines read at those steps, against every pattern the spec requires and forbids. A lane may
-        // read its first departure and its first bend and nothing else of cycle 0 before the arrival.
+        // read its first departure and its first bend and nothing else of cycle 0 before the arrival. V8's ship
+        // never turns: its departure line is the one jump, at the end of its wait beside Kerbin.
         [Theory]
         [InlineData("V10-dres-loop-arrival.toml", "dres-orbit-recorded", true)]
         [InlineData("V11A-moho-loop-arrival.toml", "moho-orbit-recorded", true)]
@@ -237,11 +238,11 @@ namespace Parsek.Tests
                 .Where(p => p.StartsWith("seam-crossing ", StringComparison.Ordinal) || p.StartsWith("seam-join ", StringComparison.Ordinal)
                     || p.StartsWith("from=", StringComparison.Ordinal)).ToArray();
             string[] required = Mine("required"), forbidden = Mine("forbidden");
-            Assert.Equal(turned ? 3 : 1, required.Length);
+            Assert.Equal(turned ? 3 : 2, required.Length);
             Assert.Equal(turned ? 2 : 1, forbidden.Length);
             using (var stock = new StockReaimBodies(230.0))
             {
-                foreach (bool turn in turned ? new[] { true, false } : new[] { true })
+                foreach (bool turn in new[] { true, false })
                 {
                     Loop loop = Load(stock, fixture, 0.0, turn);
                     var tracker = new SeamCrossingTracker(new StockGeometry(stock));
@@ -526,20 +527,72 @@ namespace Parsek.Tests
         }
 
         // catches: a wait so close to the end of the planet's leg that the map blanks the ship between two
-        // refreshes of its live window, and a wait read for a window that has none.
+        // refreshes of its live window, and a wait put on another axis than the clock's.
         [Fact]
-        public void TheWaitIsTheUnitsOwn_ForATurnedWindowOnly()
+        public void TheWaitStandsOutsideOneMapRefresh_OnTheCompressedClock()
         {
             Assert.True(OrbitDepartureTurn.LaunchHoldLeadSeconds > ParsekPlaybackPolicy.MapOrbitReseedMaxGameSecondsPerTick);
-            var turned = new GhostPlaybackLogic.ArrivalTurnSource("m", null, new ReaimMemberKey("m", true, 1UL), null,
-                launchTurnDegreesForWindow: n => n == 1 ? 90.0 : 0.0, turnedLaunchHoldUT: 5930.0);
-            double At(double exit, GhostPlaybackLogic.ArrivalTurnSource source, long window)
-                => GhostPlaybackLogic.LaunchHoldPhasePos(exit, null, 1000.0, source, window);
-            Assert.Equal(5000.0, At(6000.0, null, 1));
-            Assert.Equal(5000.0, At(6000.0, turned, 0));
-            Assert.Equal(4930.0, At(6000.0, turned, 1));
-            Assert.Equal(40.0, At(1040.0, turned, 1)); // never past the exit
-            Assert.True(double.IsNaN(At(double.NaN, turned, 1)));
+            Assert.Equal(4930.0, GhostPlaybackLogic.LaunchHoldPhasePos(5930.0, null, 1000.0));
+            Assert.Equal(4430.0, GhostPlaybackLogic.LaunchHoldPhasePos(5930.0,
+                new[] { new GhostPlaybackLogic.LoopCut { StartUT = 2000.0, LengthSeconds = 500.0 } }, 1000.0));
+            Assert.True(double.IsNaN(GhostPlaybackLogic.LaunchHoldPhasePos(double.NaN, null, 1000.0)));
+        }
+
+        // Every other committed unit that launches early: its departure may not turn (V8 and V32T's Eve flight goes
+        // by the Mun, V25M and LH-1's Duna flight has a parking orbit round the Sun), so a jump is left at the
+        // departure. The wait before it is with the planet all the same.
+        // catches: a ship that leaves its planet when the wait starts, to stand where the planet's centre will
+        // be at the departure and be driven over by it, and a second jump.
+        [Theory]
+        [InlineData("eve-orbit-recorded", 0.0, "launch-moon")]
+        [InlineData("eve-gilly-recorded", 0.0, "launch-moon")]
+        [InlineData("duna-park-recorded", 5336112610.6518345, "solar-park")]
+        public void AShipThatMayNotTurn_WaitsWithThePlanet_AndJumpsOnceAtTheDeparture(string fixture, double anchor, string reason)
+        {
+            using (var stock = new StockReaimBodies(230.0))
+            {
+                const double lead = OrbitDepartureTurn.LaunchHoldLeadSeconds;
+                var before = new List<double>(); // the largest distance from the planet during each wait
+                foreach (bool on in new[] { false, true })
+                {
+                    Loop loop = Load(stock, fixture, anchor, on);
+                    Assert.Equal(reason, loop.Plan.DepartureTurnDecline);
+                    Assert.True(loop.Unit.LaunchHoldEngaged);
+                    Assert.Null(loop.Unit.ArrivalTurnSource);
+                    Assert.Equal(loop.Plan.RecordedSoiExitUT - (on ? lead : 0.0), loop.Unit.RecordedSoiExitUT, 6);
+                    for (int w = 0; w < 8; w++)
+                    {
+                        double advance = loop.Advance(w);
+                        Assert.InRange(advance, 100.0, 21600.0);
+                        double exit = loop.Unit.PhaseAnchorUT + w * loop.Unit.CadenceSeconds - loop.Unit.SpanStartUT
+                            + GhostPlaybackLogic.CompressSpanUT(loop.Plan.RecordedSoiExitUT, loop.Unit.LoiterCuts);
+                        double starts = exit - advance - (on ? lead : 0.0);
+                        double[] waits = { starts + 1.0, exit - 0.5 * advance, exit - lead - 1.0, exit - 1.0 };
+                        double far = waits.Max(at => Math.Abs(loop.PlanetDistance(at) - 1.0));
+                        SeamCrossingTracker.Crossing c = Assert.Single(loop.Fly(starts - 100.0, exit + 100.0, 20.0, out string census));
+                        output.WriteLine(fixture + " on=" + on + " w" + w + " wait=" + advance.ToString("F0", IC) + " planet distance "
+                            + string.Join(" ", waits.Select(at => loop.PlanetDistance(at).ToString("F4", IC))) + " | "
+                            + SeamCrossingTracker.FormatCrossing(c) + " | " + census);
+                        Assert.Equal(SeamCrossingTracker.VerdictJump, c.Verdict);
+                        if (!on)
+                        {
+                            before.Add(far);
+                            Assert.All(waits, at => Assert.Equal("Sun", loop.Drawn(at, out _, out _).bodyName));
+                            continue;
+                        }
+                        Assert.All(waits, at => Assert.Equal("Kerbin", loop.Drawn(at, out _, out _).bodyName));
+                        Assert.InRange(far, 0.0, 0.001);
+                        Assert.True(before[w] > 0.01, "w" + w + " the control stands with the planet too: " + before[w].ToString("F4", IC));
+                        Assert.Empty(loop.Fly(starts - 100.0, exit - 0.5, 20.0, out _));
+                        Assert.Equal("Sun", loop.Drawn(exit + 0.5, out double loopUT, out long window).bodyName);
+                        Assert.Equal(w, window);
+                        Assert.Equal(loop.Plan.RecordedSoiExitUT + 0.5, loopUT, 2);
+                    }
+                }
+                // The jump the flight cannot be rid of is never the wait's doing: standing off by three spheres
+                // of influence is what the old wait added.
+                Assert.True(before.Max() > 0.3);
+            }
         }
     }
 }

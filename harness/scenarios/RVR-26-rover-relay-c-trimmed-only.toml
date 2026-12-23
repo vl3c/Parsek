@@ -37,6 +37,13 @@ tier = "nightly"
 # THE EXPECTED AMOUNTS are RVR-24's (its header derives them): B pays LiquidFuel 154.4 and
 # three stored parts, A gets the same, B + A stay at 400, nothing comes from the space center.
 #
+# NAMES (2026-12-22): the live-proven run showed the player "vessel #90564594 -> A" in the
+# list and "Kerbin (surface)" for A in the Create Route window. Both read "B" and "A" now. A's
+# dock window stores the pid A flew under before the dock (2123618197), which no live vessel
+# has since the undock, so A's name comes from its recording: the `Endpoint named by a
+# recording` pin, added after that run and not flown yet. The texts themselves are held by
+# `PlayerText_NamesTheDepotAndTheStopByTheirVessels` on this fixture's bytes.
+#
 # NOT PINNED: `path=loaded` vs `unloaded`, the interval, and how many parts the search tried.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
@@ -122,6 +129,7 @@ required  = [
   # The Create Route window: four rows, only the leg from B ticked.
   "Trim sections: tree=88c012a6 rows=4 cargoWindows=2 midTreeOrigin=False startable=[0-9]+ ticked=1 docked=1 start=Stop:dock-155\\.8200000000059-target-90564594 whole=UntrackedCargoGain",
   "Route Trim window opened: mode=create tree=88c012a6eed94bf09ff73397a4a31410 name='C' rows=4 ticks=0010 offered=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\]",
+  "Endpoint named by a recording: pid=2123618197 root=0 name='A' source=recording-pid",
   "uiaction target window=routetrim target=mission id=88c012a6eed94bf09ff73397a4a31410 .* mode=create steps=4 ",
   "uiaction trim window=routetrim action=read mode=create target=88c012a6eed94bf09ff73397a4a31410 rows=4 ticks=0010 .* confirm=true open=true ",
   "capturescreenshot ok label=rvr26-logistics-offered",

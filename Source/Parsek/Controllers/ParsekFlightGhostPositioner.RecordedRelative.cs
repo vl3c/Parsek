@@ -402,12 +402,7 @@ namespace Parsek
             }
 
             ParsekLog.VerboseRateLimited("Flight", "recorded-relative-offset-applied",
-                BuildRecordedRelativeOffsetAppliedLog(
-                    recordingFormatVersion,
-                    dx,
-                    dy,
-                    dz,
-                    target.AnchorRecordingId),
+                $"{BuildRecordedRelativeOffsetAppliedLog(recordingFormatVersion, dx, dy, dz, target.AnchorRecordingId)}",
                 2.0);
 
             string bodyName = before.bodyName ?? "Kerbin";

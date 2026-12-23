@@ -1128,13 +1128,18 @@ class V17SeedTests(unittest.TestCase):
         # measures time; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS). V17M's
         # dwells follow a TimeJump; V17T's follows the TS reload of the save taken at
         # its one jump UT, so both are measured from the preceding jump.
+        # A wait that only lets the far watch take over before `FarWatch op=stop` is not
+        # a dwell (V17M, 2026-12-23: a TimeJump is refused while a far watch runs).
         def dwells(spec):
             out, last_jump = [], None
-            for step in spec["driver"]["steps"]:
+            steps = spec["driver"]["steps"]
+            for i, step in enumerate(steps):
                 args = step.get("args") or {}
                 if step.get("cmd") == "TimeJump":
                     last_jump = float(args["ut"])
                 elif step.get("cmd") == "WarpToUT" and args.get("maxRate") == "1":
+                    if steps[i + 1].get("cmd") == "FarWatch":
+                        continue
                     out.append(float(args["ut"]) - last_jump)
             return out
         m_dwells = dwells(self.m)

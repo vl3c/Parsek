@@ -54,6 +54,12 @@ namespace Parsek
         /// 1 % is less than the accuracy gate's 2 km floor.</summary>
         internal const double MarginFloorMeters = 2000.0;
 
+        /// <summary>The most RCS firing (seconds at full power, each firing counted at its peak
+        /// power) that may lie between an end of a coast and the pair its orbit is read from:
+        /// attitude taps, whose push stays inside the 1 % margin. More, or any engine firing, and
+        /// the pair is on the far side of a burn.</summary>
+        internal const double MaxTapSecondsBesidePair = 2.0;
+
         // Refusal reasons (stable strings: the caller logs them, tests pin them).
         internal const string RefuseBodyUnknown = "body-unknown";
         internal const string RefuseRotationUnknown = "rotation-period-unknown";
@@ -67,6 +73,7 @@ namespace Parsek
         internal const string RefuseNoConvergence = "no-convergence";
         internal const string RefuseHalfArcNoConvergence = "half-arc-no-convergence";
         internal const string RefuseHalfArcsDisagree = "half-arcs-disagree";
+        internal const string RefuseAcrossFiring = "across-a-firing";
 
         /// <summary>One recorded position: body-fixed latitude / longitude (degrees) and
         /// altitude above the body's radius (metres) at a UT.</summary>
@@ -110,11 +117,17 @@ namespace Parsek
         {
             public double StartUT;
             public double EndUT;
+            /// <summary>An engine fired in it (false: RCS only).</summary>
+            public bool Engine;
+            /// <summary>The highest power (0 to 1) an event of it carries.</summary>
+            public double PeakPower;
 
-            public FiringSpan(double startUT, double endUT)
+            public FiringSpan(double startUT, double endUT, bool engine = false, double peakPower = 1.0)
             {
                 StartUT = startUT;
                 EndUT = endUT;
+                Engine = engine;
+                PeakPower = peakPower;
             }
         }
 
@@ -147,7 +160,7 @@ namespace Parsek
 
         /// <summary>What one coast gives: the orbit near its start and near its end. With one
         /// pair (usable span up to <see cref="SecondPairSpanSeconds"/>) both slots hold the same
-        /// measurement. A slot that is not <c>Has*</c> carries its refusal reason.</summary>
+        /// measurement, unless a firing cuts the coast (<see cref="CutByFiring"/>). A slot that is not <c>Has*</c> carries its refusal reason.</summary>
         internal struct CoastMeasurement
         {
             public bool HasFirst;
@@ -161,6 +174,9 @@ namespace Parsek
             /// <summary>Points inside the coast dropped only because they lie in a firing span
             /// (clear of every event, so without the spans they would be measured).</summary>
             public int BurnPoints;
+            /// <summary>A firing lies inside the coast: each slot was measured on its own side of
+            /// it, so a slot that was refused is an unknown orbit, never the other slot's.</summary>
+            public bool CutByFiring;
         }
 
         /// <summary>A three-way reading of a measured value against a threshold with the
@@ -179,7 +195,9 @@ namespace Parsek
         /// (<see cref="BuildFiringSpans"/>, may be null): no point inside one is used, however far
         /// it lies from the span's events, so a long steady burn, RCS or engine, is never
         /// measured as part of a coast. The pair rules of 4.8.1 pick one or two pairs; each is
-        /// solved and checked. Returns true when at least one slot was measured.
+        /// solved and checked. A firing inside the coast cuts it: the first slot is read from the
+        /// first firing-free stretch and the last slot from the last one
+        /// (<see cref="TryMeasureSide"/>). Returns true when at least one slot was measured.
         /// </summary>
         internal static bool TryMeasureCoast(
             IList<Sample> points, double coastStartUT, double coastEndUT, IList<double> eventUTs,
@@ -202,6 +220,121 @@ namespace Parsek
                 return false;
             }
 
+            List<FiringSpan> cuts = SpansInside(MergedSpans(firingSpans), coastStartUT, coastEndUT);
+            if (cuts.Count == 0)
+                return MeasureStretch(usable, body, ref result);
+            result.CutByFiring = true;
+            var whole = new CoastMeasurement();
+            MeasureStretch(usable, body, ref whole);
+            result.HasFirst = TryMeasureSide(usable, coastStartUT, coastEndUT, cuts, true, whole, body,
+                out result.First, out result.FirstRefusal);
+            result.HasLast = TryMeasureSide(usable, coastStartUT, coastEndUT, cuts, false, whole, body,
+                out result.Last, out result.LastRefusal);
+            result.TwoPairs = result.HasFirst && result.HasLast && result.First.StartUT != result.Last.StartUT;
+            return result.HasFirst || result.HasLast;
+        }
+
+        // The spans that overlap the coast's open interval, in order.
+        private static List<FiringSpan> SpansInside(FiringSpan[] merged, double startUT, double endUT)
+        {
+            var inside = new List<FiringSpan>();
+            if (merged == null) return inside;
+            for (int i = 0; i < merged.Length; i++)
+                if (merged[i].StartUT < endUT && merged[i].EndUT > startUT) inside.Add(merged[i]);
+            return inside;
+        }
+
+        /// <summary>
+        /// The orbit on one side of a coast that holds firings (<paramref name="cuts"/>, merged and
+        /// sorted), read in this order:
+        /// - from the firing-free stretch at that end (a firing under way at the end itself belongs
+        ///   to the maneuver beside it);
+        /// - when that stretch is too short, from a pair of the coast as a whole
+        ///   (<paramref name="whole"/>) with nothing but RCS taps between it and the end
+        ///   (<see cref="FiringSecondsBetween"/>). A firing inside that pair is judged by the pair's
+        ///   own half-arc check, so a pair that holds one and has no midpoint is refused.
+        /// Otherwise the side is unknown.
+        /// </summary>
+        private static bool TryMeasureSide(
+            List<Sample> usable, double coastStartUT, double coastEndUT, List<FiringSpan> cuts,
+            bool atStart, CoastMeasurement whole, BodyConstants body, out Elements elements, out string refusal)
+        {
+            double lo = coastStartUT, hi = coastEndUT;
+            if (atStart)
+            {
+                int k = 0;
+                while (k < cuts.Count && cuts[k].StartUT <= lo) lo = cuts[k++].EndUT;
+                if (k < cuts.Count) hi = cuts[k].StartUT;
+            }
+            else
+            {
+                int k = cuts.Count - 1;
+                while (k >= 0 && cuts[k].EndUT >= hi) hi = cuts[k--].StartUT;
+                if (k >= 0) lo = cuts[k].EndUT;
+            }
+            List<Sample> points = Between(usable, lo + EdgeClearanceSeconds, hi - EdgeClearanceSeconds);
+            var own = new CoastMeasurement();
+            if (points.Count >= 2 && MeasureStretch(points, body, ref own))
+            {
+                elements = (atStart ? own.HasFirst : !own.HasLast) ? own.First : own.Last;
+                refusal = null;
+                return true;
+            }
+
+            refusal = whole.HasFirst || whole.HasLast ? RefuseAcrossFiring
+                : atStart ? whole.FirstRefusal : whole.LastRefusal;
+            double end = atStart ? lo : hi;
+            for (int slot = 0; slot < 2; slot++)
+            {
+                bool first = atStart == (slot == 0);
+                if (!(first ? whole.HasFirst : whole.HasLast)) continue;
+                elements = first ? whole.First : whole.Last;
+                if (double.IsNaN(elements.HalfArcRelInvSma)
+                    && FiringSecondsBetween(cuts, elements.StartUT, elements.EndUT) > 0.0) continue;
+                double beside = atStart
+                    ? FiringSecondsBetween(cuts, end, elements.StartUT)
+                    : FiringSecondsBetween(cuts, elements.EndUT, end);
+                if (beside > MaxTapSecondsBesidePair) continue;
+                refusal = null;
+                return true;
+            }
+            elements = default(Elements);
+            return false;
+        }
+
+        // The firing inside [fromUT, toUT], in seconds at full power; +infinity when an engine
+        // fired there.
+        private static double FiringSecondsBetween(List<FiringSpan> cuts, double fromUT, double toUT)
+        {
+            double fired = 0.0;
+            for (int i = 0; i < cuts.Count; i++)
+            {
+                double overlap = Math.Min(cuts[i].EndUT, toUT) - Math.Max(cuts[i].StartUT, fromUT);
+                if (overlap < 0.0) continue;
+                if (cuts[i].Engine) return double.PositiveInfinity;
+                fired += overlap * cuts[i].PeakPower;
+            }
+            return fired;
+        }
+
+        // The sorted usable points with a UT in [fromUT, toUT].
+        private static List<Sample> Between(List<Sample> usable, double fromUT, double toUT)
+        {
+            int lo = 0, hi = usable.Count;
+            while (lo < hi)
+            {
+                int mid = lo + ((hi - lo) >> 1);
+                if (usable[mid].UT < fromUT) lo = mid + 1;
+                else hi = mid;
+            }
+            int end = lo;
+            while (end < usable.Count && usable[end].UT <= toUT) end++;
+            return usable.GetRange(lo, end - lo);
+        }
+
+        // One firing-free stretch by the pair rules: a slot alone serves both where one pair does.
+        private static bool MeasureStretch(List<Sample> usable, BodyConstants body, ref CoastMeasurement result)
+        {
             if (!TrySelectPairs(usable, out int lastFrom, out int lastTo,
                     out bool twoPairs, out int firstFrom, out int firstTo, out string pairRefusal))
             {
@@ -638,15 +771,17 @@ namespace Parsek
                 switch (edge)
                 {
                     case FiringEdge.Open:
-                        open[key] = isOpen ? new FiringSpan(span.StartUT, e.ut) : new FiringSpan(e.ut, e.ut);
+                        open[key] = isOpen
+                            ? new FiringSpan(span.StartUT, e.ut, !rcs, Math.Max(span.PeakPower, e.value))
+                            : new FiringSpan(e.ut, e.ut, !rcs, e.value);
                         break;
                     case FiringEdge.Keep:
-                        if (isOpen) open[key] = new FiringSpan(span.StartUT, e.ut);
+                        if (isOpen) open[key] = new FiringSpan(span.StartUT, e.ut, !rcs, Math.Max(span.PeakPower, e.value));
                         break;
                     case FiringEdge.Close:
                         if (isOpen)
                         {
-                            spans.Add(new FiringSpan(span.StartUT, Math.Max(span.StartUT, e.ut)));
+                            spans.Add(new FiringSpan(span.StartUT, Math.Max(span.StartUT, e.ut), !rcs, span.PeakPower));
                             open.Remove(key);
                         }
                         break;
@@ -728,6 +863,8 @@ namespace Parsek
                 if (sorted[i].StartUT <= cur.EndUT)
                 {
                     if (sorted[i].EndUT > cur.EndUT) cur.EndUT = sorted[i].EndUT;
+                    cur.Engine |= sorted[i].Engine;
+                    cur.PeakPower = Math.Max(cur.PeakPower, sorted[i].PeakPower);
                     continue;
                 }
                 merged.Add(cur);

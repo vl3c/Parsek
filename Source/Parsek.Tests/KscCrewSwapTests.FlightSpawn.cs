@@ -192,5 +192,67 @@ namespace Parsek.Tests
             Assert.True(body > 0 && copy > body && seats > copy && guard > seats,
                 $"body={body} copy={copy} seats={seats} guard={guard}");
         }
+
+        // A live ship a stand-in flies is removed for a chain tip that then does not spawn (todo
+        // PUT-BACK-SHIP-SEATS-THE-OWNER). catches: Jeb put back in Mitcal's seat.
+        [Fact]
+        public void PutBack_AfterAFailedChainTipSpawn_TheStandInKeepsHisSeat()
+        {
+            List<string> aboard = null;
+            ChainTipStaleVessel.RestoreOverrideForTesting = (snapshot, pid, scene) =>
+            {
+                aboard = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
+                return pid;
+            };
+            try
+            {
+                var replacement = new StaleVesselReplacement { RemovedName = "Station", Scene = "SPACECENTER" };
+                replacement.Removed.Add(new RemovedStaleVessel
+                {
+                    Pid = 777,
+                    Snapshot = AsRecorded(Ship(new[] { Bill, Mitcal }), Jeb, Mitcal)
+                });
+
+                Assert.True(ChainTipStaleVessel.CompleteReplacement(new Recording { RecordingId = "tip" }, replacement));
+
+                Assert.Equal(new[] { Bill, Mitcal }, aboard);
+            }
+            finally { ChainTipStaleVessel.ResetForTesting(); }
+        }
+
+        private sealed class UnremovableShip : IClaimedVesselRemovalTarget
+        {
+            public uint PersistentId => 777;
+            public string VesselName => "Station";
+            public List<string> DetachCrew() => throw new InvalidOperationException("no removal");
+            public void Destroy() { }
+            public bool ReleaseCrew(string name) => false;
+            public int ReattachCrew() => 0;
+        }
+
+        // The mirror in a flight: the claimed ship's removal throws and it is put back.
+        [Fact]
+        public void PutBack_AfterAFailedDespawn_TheStandInKeepsHisSeat()
+        {
+            VesselGhoster.ResolveClaimedVesselForTesting = pid => new VesselGhoster.ClaimedVesselForGhosting
+            {
+                Name = "Station",
+                Snapshot = AsRecorded(Ship(new[] { Bill, Mitcal }), Jeb, Mitcal),
+                Target = new UnremovableShip()
+            };
+            VesselSpawner.SetMaterializedSourceVesselExistsOverrideForTesting(pid => false);
+            try
+            {
+                Assert.False(new VesselGhoster().GhostVessel(777));
+
+                Assert.Contains(logLines, l => l.Contains("[Ghoster]")
+                    && l.Contains("the crew who flew it: Bill Kerman, Mitcal Kerman (standIns=1)"));
+            }
+            finally
+            {
+                VesselGhoster.ResolveClaimedVesselForTesting = null;
+                VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
+            }
+        }
     }
 }

@@ -140,11 +140,11 @@ namespace Parsek.Tests
             Assert.Equal(0, rec.SpawnDeathCount);
             Assert.DoesNotContain(logLines, l => l.Contains("Spawn-death detected"));
             Assert.Contains(logLines, l => l.Contains("[Policy]")
-                && l.Contains("Spawned vessel terminated by the player: #0 \"Verify Rover\" pid=4242"));
+                && l.Contains("Spawned vessel terminated or destroyed (ledger row): #0 \"Verify Rover\" pid=4242"));
 
             var (needsSpawn, reason) = GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, false);
             Assert.False(needsSpawn);
-            Assert.Contains("terminated by the player after commit", reason);
+            Assert.Contains("terminated or destroyed after commit", reason);
         }
 
         // A termination is not a recovery: nothing that reads recovery evidence sees it.

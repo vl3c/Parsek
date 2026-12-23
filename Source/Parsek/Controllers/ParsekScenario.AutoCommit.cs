@@ -311,9 +311,12 @@ namespace Parsek
         /// Limbo resume-stash (so its deliberately-captured snapshots survive), and
         /// the lightweight ghost-only commit only for autoMerge-off / re-fly /
         /// MAINMENU. Shared by the warm scene-change fallback and the cold-load
-        /// pending-outside-flight paths.
+        /// pending-outside-flight paths. <paramref name="cutShortSaveUT"/> is the loaded save's time
+        /// on a cold load: a flight it holds in progress takes its missing endings from the save's
+        /// ships before the commit (<see cref="TakeEndingsFromLoadedSave"/>).
         /// </summary>
-        private static void AutoCommitPendingTreeOutsideFlight(string context, bool uninstallGap = false)
+        private static void AutoCommitPendingTreeOutsideFlight(
+            string context, bool uninstallGap = false, double cutShortSaveUT = double.NaN)
         {
             if (!PendingTreeSlot.HasPendingTree)
             {
@@ -376,6 +379,8 @@ namespace Parsek
 
                 if (route != AutoCommitFidelity.GhostOnly)
                 {
+                    if (route == AutoCommitFidelity.LimboPreservingFullFidelity && !double.IsNaN(cutShortSaveUT))
+                        TakeEndingsFromLoadedSave(pt, cutShortSaveUT, context);
                     var decisions = MergeDialog.BuildDefaultVesselDecisions(pt);
                     int spawnCount = 0;
                     foreach (var v in decisions.Values)

@@ -83,6 +83,8 @@ namespace Parsek
         /// <param name="logTag">Log subsystem tag.</param>
         /// <param name="label">What the two states straddle, as the log lines name it; null logs
         /// nothing (the caller logs its own line per event).</param>
+        /// <param name="vessel">The live vessel, for the values its surfaces' events carry
+        /// (<see cref="StampSurfaceDeflections"/>).</param>
         /// <returns>The reconciling PartEvents (may be empty, never null).</returns>
         internal static List<PartEvent> EmitDiffEvents(
             PartTrackingSets before,
@@ -90,7 +92,8 @@ namespace Parsek
             Dictionary<uint, string> partNamesByPid,
             double ut,
             string logTag,
-            string label = "Rails-span")
+            string label = "Rails-span",
+            Vessel vessel = null)
         {
             var events = new List<PartEvent>();
             if (before == null || after == null) return events;
@@ -242,6 +245,7 @@ namespace Parsek
             DiffAnimateHeat(before, after, Emit);
             DiffEngines(before, after, Emit);
             DiffRcs(before, after, Emit);
+            StampSurfaceDeflections(events, vessel, logTag);
 
             if (events.Count > 0 && label != null)
             {

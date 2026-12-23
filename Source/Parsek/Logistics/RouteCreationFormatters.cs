@@ -6,9 +6,9 @@ namespace Parsek.Logistics
     /// <summary>
     /// Pure string formatters used by the route-creation dialog. Every method
     /// is locale-stable (<see cref="CultureInfo.InvariantCulture"/>), so the
-    /// dialog renders consistently on comma-locale systems. The one store read is
-    /// the depot's current name in <see cref="ResolveOriginIdentity"/>, so a cache of
-    /// origin text keys on <see cref="DisplayNames.Version"/>.
+    /// dialog renders consistently on comma-locale systems. The one live and store read is
+    /// the depot's name in <see cref="ResolveOriginIdentity"/> (<see cref="EndpointVesselName"/>),
+    /// so a cache of origin text keys on <see cref="DisplayNames.Version"/>.
     /// </summary>
     internal static class RouteCreationFormatters
     {
@@ -52,9 +52,9 @@ namespace Parsek.Logistics
             /// the capture-time identity from the docking-node pair. Zero for a mid-tree
             /// docked origin, which identifies its depot by pid instead.</summary>
             public uint DepotRootPartUId;
-            /// <summary>Start-docked origin depot's name for display: the player's current name
-            /// for the depot (<see cref="VesselNameStore.DecisionNameForVessel"/>), else the
-            /// pre-dock vessel name the proof stored, which is never rewritten.</summary>
+            /// <summary>The depot's name for display (<see cref="EndpointVesselName"/>):
+            /// the live vessel's, else the player's current name for it, else the pre-dock name
+            /// a start-docked proof stored, else its recording's; null when none is known.</summary>
             public string DepotVesselName;
         }
 
@@ -110,6 +110,12 @@ namespace Parsek.Logistics
                     analysis.OriginConnectionWindow.EndpointAtDock?.VesselPersistentId
                     ?? analysis.OriginConnectionWindow.TransferTargetVesselPid;
                 id.BodyName = analysis.OriginConnectionWindow.EndpointAtDock?.BodyName;
+                // The window stores no vessel name, only the identity to look one up by.
+                RouteEndpoint depot = analysis.OriginConnectionWindow.EndpointAtDock ?? default(RouteEndpoint);
+                depot.VesselPersistentId = id.DepotVesselPid;
+                if (depot.RootPartUId == 0u)
+                    depot.RootPartUId = analysis.OriginConnectionWindow.EndpointRootPartUId;
+                id.DepotVesselName = EndpointVesselName(depot);
                 return id;
             }
 
@@ -147,10 +153,12 @@ namespace Parsek.Logistics
                 id.Kind = RouteOriginKind.Depot;
                 id.DepotVesselPid = originRec.RouteOriginProof.StartDockedOriginVesselPid;
                 id.DepotRootPartUId = originRec.RouteOriginProof.StartDockedOriginRootPartUId;
-                id.DepotVesselName = VesselNameStore.DecisionNameForVessel(
-                        originRec.RouteOriginProof.StartDockedOriginVesselGuid,
-                        originRec.RouteOriginProof.StartDockedOriginRootPartUId)
-                    ?? originRec.RouteOriginProof.StartDockedOriginVesselName;
+                id.DepotVesselName = EndpointVesselName(new RouteEndpoint
+                {
+                    VesselPersistentId = originRec.RouteOriginProof.StartDockedOriginVesselPid,
+                    RootPartUId = originRec.RouteOriginProof.StartDockedOriginRootPartUId,
+                    LaunchGuid = originRec.RouteOriginProof.StartDockedOriginVesselGuid,
+                }, originRec.RouteOriginProof.StartDockedOriginVesselName);
                 return id;
             }
 
@@ -158,10 +166,9 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Pure. Names a depot origin for display. Prefers the depot's NAME (its current name,
-        /// else the pre-dock name the docking-node pair recorded), falls back to the root part
-        /// id (the capture-time identity), then to the pid (a mid-tree docked origin carries one
-        /// and no root id).
+        /// Pure. Names a depot origin for display: the depot's name
+        /// (<see cref="RouteOriginIdentity.DepotVesselName"/>); only when no name is known, the
+        /// root part id, then the pid (a mid-tree docked origin may carry no root id).
         /// Never returns an empty string, so a dialog line cannot read "depot ()".
         /// </summary>
         internal static string FormatDepotIdentity(RouteOriginIdentity origin)
@@ -221,13 +228,42 @@ namespace Parsek.Logistics
         /// <summary>
         /// A place name without coordinates: <c>"Kerbin (surface)"</c> /
         /// <c>"Mun (orbit)"</c>, or <c>"-"</c> when the endpoint or its body is unknown.
-        /// What the Logistics window and the create dialog name an endpoint by when no
-        /// live vessel answers for it.
+        /// What a player reads for an endpoint whose vessel has no known name; name an
+        /// endpoint through <see cref="EndpointNameOrPlace"/>.
         /// </summary>
         internal static string FormatEndpointPlace(RouteEndpoint? ep)
         {
             if (!ep.HasValue || string.IsNullOrEmpty(ep.Value.BodyName)) return "-";
             return ep.Value.BodyName + (ep.Value.IsSurface ? " (surface)" : " (orbit)");
+        }
+
+        /// <summary>
+        /// The endpoint's vessel name, or null when none is known: the live vessel's
+        /// (<see cref="RouteEndpointNames"/>), else <see cref="RecordedEndpointName"/>. Runs on a
+        /// press or on the window's once-a-second refresh, never per frame.
+        /// </summary>
+        internal static string EndpointVesselName(RouteEndpoint endpoint, string storedName = null)
+        {
+            return RouteEndpointNames.LiveName(endpoint) ?? RecordedEndpointName(endpoint, storedName);
+        }
+
+        /// <summary>
+        /// The name Parsek holds for the endpoint without a live vessel, or null: the player's
+        /// name decision, then <paramref name="storedName"/> (a name the caller holds for this
+        /// very vessel, such as the docking-node name a start-docked proof kept), then a
+        /// recording's, whose pid match is the weaker one.
+        /// </summary>
+        internal static string RecordedEndpointName(RouteEndpoint endpoint, string storedName = null)
+        {
+            string decided = VesselNameStore.DecisionNameForVessel(endpoint.LaunchGuid, endpoint.RootPartUId);
+            if (!string.IsNullOrEmpty(decided)) return decided;
+            return string.IsNullOrEmpty(storedName) ? RouteEndpointNames.FromRecordings(endpoint) : storedName;
+        }
+
+        /// <summary>The endpoint's vessel name, else its place without coordinates.</summary>
+        internal static string EndpointNameOrPlace(RouteEndpoint endpoint)
+        {
+            return EndpointVesselName(endpoint) ?? FormatEndpointPlace(endpoint);
         }
 
         /// <summary>

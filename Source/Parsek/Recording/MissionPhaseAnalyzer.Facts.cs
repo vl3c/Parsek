@@ -76,8 +76,10 @@ namespace Parsek
             public OrbitSegment FirstElements;
             public OrbitSegment LastElements;
             // Measured tier (4.8.1), only when no stored elements: near the coast's start and
-            // near its end (one measurement serves both when there is one).
-            public bool HasMeasured;
+            // near its end (one measurement serves both when there is one, unless a firing cuts
+            // the coast: then a side that could not be measured is unknown).
+            public bool HasMeasuredFirst;
+            public bool HasMeasuredLast;
             public MeasuredOrbit.Elements MeasuredFirst;
             public MeasuredOrbit.Elements MeasuredLast;
             public double HeldAltitude = double.NaN;
@@ -144,6 +146,65 @@ namespace Parsek
             cursor = AppendRecordedConicTail(ctx, cursor, ref lastBody);
             AppendPredictedTail(ctx, cursor, lastBody);
         }
+
+        /// <summary>A vessel off the ground for at most this long between two stretches on it
+        /// has not flown.</summary>
+        internal const double GroundHopMaxSeconds = 3.0;
+        /// <summary>... and for at most this long when the stretch holds no sample at all, so
+        /// that nothing shows it left the ground.</summary>
+        internal const double UnsampledHopMaxSeconds = 10.0;
+
+        // Stock calls a vessel flying as soon as no part of it touches the ground, so a wheel
+        // over a bump and the jolt of an undock leave a second of air in a drive. That stretch
+        // is read as the ground it lies on, for this reading only: the section keeps its label.
+        // The ground has to follow it, and to come before it unless the line starts in it; a
+        // vessel lost in the air, and one coming down from space, are not on the ground. A
+        // kerbal's jump is left to the EVA rules.
+        private static void ReadGroundHops(Ctx ctx)
+        {
+            if (ctx.Line.IsEva) return;
+            List<Sec> secs = ctx.Secs;
+            for (int i = 0; i < secs.Count; i++)
+            {
+                if (!IsLowFlight(secs[i])) continue;
+                int first = i;
+                while (i + 1 < secs.Count && IsLowFlight(secs[i + 1])) i++;
+                if (!IsGroundHop(secs, first, i)) continue;
+                for (int k = first; k <= i; k++)
+                {
+                    secs[k].Regime = ProfileRegime.Surface;
+                    secs[k].Body = secs[i + 1].Body ?? secs[k].Body;
+                }
+                ctx.Plan.GroundHops++;
+            }
+        }
+
+        private static bool IsLowFlight(Sec s)
+            => (s.Regime == ProfileRegime.Air || s.Regime == ProfileRegime.Low) && !s.OnRails && !s.Predicted;
+
+        private static bool IsGroundHop(List<Sec> secs, int first, int last)
+        {
+            if (last + 1 >= secs.Count) return false;
+            Sec start = secs[first], ground = secs[last + 1], before = first > 0 ? secs[first - 1] : null;
+            if (ground.Regime != ProfileRegime.Surface || !SameBody(start.Body, ground.Body)) return false;
+            if (before != null && (before.Regime != ProfileRegime.Surface || !SameBody(before.Body, ground.Body))) return false;
+            double seconds = secs[last].End - start.Start;
+            bool sampled = false;
+            for (int k = first; k <= last; k++) sampled |= HasSamples(secs[k].S);
+            if (!sampled) return seconds <= UnsampledHopMaxSeconds;
+            // A recording that starts in the air takes its first label at once, and the landing
+            // only when the recorder's debounce has passed: the stretch is that much longer than
+            // the time in the air. Between two labels of one recording both ends are late alike.
+            // The second half of an optimizer cut has no branch point, and no fresh start.
+            bool freshStart = before == null
+                || (before.Rec != start.Rec && !string.IsNullOrEmpty(start.Rec.ParentBranchPointId));
+            if (freshStart)
+                seconds -= EnvironmentHysteresis.GetDebounceFor(secs[last].S.environment, ground.S.environment);
+            return seconds <= GroundHopMaxSeconds + 1e-6;
+        }
+
+        private static bool HasSamples(TrackSection s)
+            => (s.frames != null && s.frames.Count > 0) || (s.bodyFixedFrames != null && s.bodyFixedFrames.Count > 0);
 
         // A recorded conic past the last section with no section of its own: a predicted coast
         // a takeover made recorded history (PredictedEndingTakeover's kept coast to the takeover
@@ -702,7 +763,7 @@ namespace Parsek
                 if (c.Type != ItemType.Coast) continue;
                 FindElements(ctx, c, i == ctx.Items.Count - 1, lastBurnEnd);
                 if (!c.HasElements) MeasureCoast(ctx, c);
-                if (!c.HasElements && !c.HasMeasured) c.HeldAltitude = HeldAltitude(ctx, c);
+                if (!c.HasElements && !(c.HasMeasuredFirst && c.HasMeasuredLast)) c.HeldAltitude = HeldAltitude(ctx, c);
                 c.PredictedFall = i == ctx.Items.Count - 1 && PredictedConicHitsGround(ctx, c);
             }
             MarkDirectEncounters(ctx);
@@ -808,6 +869,7 @@ namespace Parsek
             MeasuredOrbit.TryMeasureCoast(points, c.Start, c.End, ThrustEventsNear(ctx, c.Start, c.End),
                 body, out MeasuredOrbit.CoastMeasurement m, FiringSpans(ctx));
             ctx.Plan.MeasureBurnPoints += m.BurnPoints;
+            if (m.CutByFiring) ctx.Plan.MeasureCutCoasts++;
             if (!m.HasFirst && !m.HasLast)
             {
                 string reason = m.LastRefusal ?? m.FirstRefusal ?? "unknown";
@@ -815,8 +877,11 @@ namespace Parsek
                 return;
             }
             ctx.Plan.Measured++;
-            c.HasMeasured = true;
-            // A coast is thrust-free: one slot measured serves both, as one checkpoint does.
+            // A thrust-free coast has one orbit, so one slot measured serves both, as one
+            // checkpoint does. A coast cut by a firing can have two: a side that was not measured
+            // stays unknown.
+            c.HasMeasuredFirst = m.HasFirst || !m.CutByFiring;
+            c.HasMeasuredLast = m.HasLast || !m.CutByFiring;
             c.MeasuredFirst = m.HasFirst ? m.First : m.Last;
             c.MeasuredLast = m.HasLast ? m.Last : m.First;
         }
@@ -962,7 +1027,8 @@ namespace Parsek
         // does (no correction).
         private static bool IsCorrection(Item before, Item after)
         {
-            if (!(before.HasElements || before.HasMeasured) || !(after.HasElements || after.HasMeasured)) return false;
+            if (!(before.HasElements || before.HasMeasuredLast) || !(after.HasElements || after.HasMeasuredFirst))
+                return false;
             bool m0 = !before.HasElements, m1 = !after.HasElements;
             double a0 = m0 ? before.MeasuredLast.SemiMajorAxis : before.LastElements.semiMajorAxis;
             double a1 = m1 ? after.MeasuredFirst.SemiMajorAxis : after.FirstElements.semiMajorAxis;
@@ -989,7 +1055,7 @@ namespace Parsek
             ProfileOrbit o;
             if (c.HasElements)
                 o = FromSegment(atEnd ? c.LastElements : c.FirstElements, f, ProfileEvidenceTier.Stored);
-            else if (c.HasMeasured)
+            else if (atEnd ? c.HasMeasuredLast : c.HasMeasuredFirst)
                 o = FromMeasured(atEnd ? c.MeasuredLast : c.MeasuredFirst, f, c.Body);
             else if (!double.IsNaN(c.HeldAltitude))
                 o = Held(c.HeldAltitude, c.Body);

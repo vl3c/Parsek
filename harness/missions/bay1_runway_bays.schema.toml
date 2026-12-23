@@ -1,6 +1,7 @@
 # Declared param schema for mission bay1_runway_bays (the BAY-1 lane: roll a stock
 # spaceplane out onto the Runway, stage it where it stands so Parsek's first-staging
-# auto-record trigger starts the recording, cycle every cargo bay open and shut, done).
+# auto-record trigger starts the recording, taxi it out of the 50 m launch-site circle and
+# stop, cycle every cargo bay open and shut, done).
 #
 # Consumed exactly like every sibling schema: run.py parses it into the
 # { mission -> schema } registry and hlib's pure _validate_mission_params reads the
@@ -38,13 +39,100 @@ type = "int"
 min = 1
 max = 50
 
-# Frames between the stage click (the auto-record trigger) and the first bay
-# command, so the recorder's first samples are the closed pose.
+# Frames between the stage click (the auto-record trigger) and the brake release, so
+# the recorder's first samples are the plane standing still with its bays shut.
 [params.recordSettleFrames]
 required = false
 type = "int"
 min = 1
 max = 600
+
+# Metres from the brake release point at which the taxi cuts the throttle and brakes. The
+# launch-site circle is 50 m around the start spot the rollout uses, so the floor is above it.
+[params.rollDistanceMeters]
+required = false
+type = "float"
+min = 75.0
+max = 1500.0
+
+# The taxi's target speed. AIR-1's plane wandered off the heading from ~17 m/s when nothing
+# steered it, and lifts at about 45.
+[params.cruiseSpeedMps]
+required = false
+type = "float"
+min = 3.0
+max = 25.0
+
+# Throttle cap on the taxi. AIR-1 at full throttle gained about 3 to 4 m/s each second.
+[params.throttleMax]
+required = false
+type = "float"
+min = 0.05
+max = 1.0
+
+# Throttle per m/s under the target speed.
+[params.throttleGainPerMps]
+required = false
+type = "float"
+min = 0.01
+max = 1.0
+
+# Nose-wheel steering per deg of heading error (AIR-1's groundSteerGain).
+[params.groundSteerGain]
+required = false
+type = "float"
+min = 0.0
+max = 1.0
+
+# Game seconds after the brake release by which the plane must have moved 5 m.
+[params.rollStartTimeoutSeconds]
+required = false
+type = "float"
+min = 2.0
+max = 120.0
+
+# Game seconds the taxi may take to cover rollDistanceMeters. The scenario's replay wait is
+# sized to this bound, so raise both together.
+[params.rollTimeoutSeconds]
+required = false
+type = "float"
+min = 5.0
+max = 300.0
+
+# Heading error (deg) to the heading read before the stage at which the taxi gives up.
+[params.groundHeadingAbortDeg]
+required = false
+type = "float"
+min = 0.5
+max = 45.0
+
+# Metres off the line down the runway from the release point at which the taxi gives up.
+[params.lateralAbortMeters]
+required = false
+type = "float"
+min = 1.0
+max = 30.0
+
+# Surface speed (m/s) under which the plane counts as stopped.
+[params.restSpeedMps]
+required = false
+type = "float"
+min = 0.05
+max = 2.0
+
+# Consecutive frames under restSpeedMps before the bays open.
+[params.restDebounceFrames]
+required = false
+type = "int"
+min = 1
+max = 50
+
+# Game seconds after the throttle cut the plane may take to stop.
+[params.stopTimeoutSeconds]
+required = false
+type = "float"
+min = 2.0
+max = 120.0
 
 # Frames each door state is held. The recorder emits CargoBayOpened / CargoBayClosed
 # only when the animation reaches its end, so this must outlast the slowest bay.

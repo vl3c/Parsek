@@ -68,8 +68,10 @@ namespace Parsek
         /// Pure: the identity legs of a world vessel through the one "same vessel" resolver
         /// (<see cref="VesselIdentity"/>): the identity whose launch guids (link rows included)
         /// hold the vessel's guid, and only when one of its legs also carries the vessel's pid
-        /// as the pid it flew or the pid it spawned. A pid alone, or an unknown guid, resolves
-        /// nothing (owner rule: identity is a positive pid and launch guid only).
+        /// as the pid it flew or the pid it spawned, or the vessel's guid continues a leg's
+        /// through a link row (a ship Parsek put back: a rewind clears the spawn pid, the row
+        /// stays). A pid alone, or an unknown guid, resolves nothing (owner rule: identity is a
+        /// positive pid and launch guid only).
         /// </summary>
         internal static Func<uint, string, List<Recording>> BuildIdentityLegLookup(
             VesselIdentity.Resolution resolution, IReadOnlyList<Recording> recordings)
@@ -97,7 +99,8 @@ namespace Parsek
                     if (!byId.TryGetValue(identity.LegIds[i], out leg) || leg == null)
                         continue;
                     legs.Add(leg);
-                    if (leg.VesselPersistentId == pid || leg.SpawnedVesselPersistentId == pid)
+                    if (leg.VesselPersistentId == pid || leg.SpawnedVesselPersistentId == pid
+                        || VesselLaunchIdentity.GuidContinuesThroughLinkRows(guid, leg.RecordedVesselGuid))
                         pidSeen = true;
                 }
                 return pidSeen ? legs : null;
@@ -371,7 +374,8 @@ namespace Parsek
         /// world: a recovery row (<see cref="RecoveredRecordingEvidence.IsRecoveryRow"/>) or a
         /// Tracking Station termination row
         /// (<see cref="RecoveredRecordingEvidence.IsVesselTerminatedRow"/>,
-        /// <paramref name="termination"/> true), on a leg whose ending left the vessel in the
+        /// <paramref name="termination"/> true, also for the row of another flight that destroyed
+        /// it, <see cref="RecoveredRecordingEvidence.IsVesselDestroyedRow"/>), on a leg whose ending left the vessel in the
         /// world or was its recovery, the vessel holds' own gate
         /// (<see cref="ReFlyInvokeHold"/>): a destroyed leg's row is no departure of a vessel.
         /// A row with no usable UT never counts.
@@ -387,7 +391,8 @@ namespace Parsek
                 return false;
             if (RecoveredRecordingEvidence.IsRecoveryRow(action, leg.RecordingId, double.NegativeInfinity))
                 return true;
-            if (RecoveredRecordingEvidence.IsVesselTerminatedRow(action, leg.RecordingId, double.NegativeInfinity))
+            if (RecoveredRecordingEvidence.IsVesselTerminatedRow(action, leg.RecordingId, double.NegativeInfinity)
+                || RecoveredRecordingEvidence.IsVesselDestroyedRow(action, leg.RecordingId))
             {
                 termination = true;
                 return true;

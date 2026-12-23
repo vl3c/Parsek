@@ -469,6 +469,10 @@ namespace Parsek
         private static void ComputeDeltaVIn(Ctx ctx, ProfilePhase phase)
         {
             double phaseSpent = double.NaN;
+            // A burn with no recorded Spent leaves the sum of the others too low, so the phase's
+            // Spent is unknown with it (8.1). A burn no engine fired in (RCS alone) is no such
+            // hole: the game's figures count engine delta-v only.
+            bool unknown = false;
             foreach (ProfileEvent e in phase.Events)
             {
                 if (e.Kind == ProfileEventKind.StageSeparation) ReadStagingDrop(ctx, e);
@@ -476,19 +480,34 @@ namespace Parsek
                 ReadBurnDeltaV(ctx, e);
                 if (!double.IsNaN(e.SpentRecorded))
                     phaseSpent = (double.IsNaN(phaseSpent) ? 0 : phaseSpent) + e.SpentRecorded;
+                else if (e.EngineTimed)
+                    unknown = true;
             }
             foreach (ProfilePhase sub in phase.SubPhases)
             {
                 ComputeDeltaVIn(ctx, sub);
                 if (!double.IsNaN(sub.SpentRecorded))
                     phaseSpent = (double.IsNaN(phaseSpent) ? 0 : phaseSpent) + sub.SpentRecorded;
+                unknown |= sub.SpentUnknown;
             }
             if (ctx.Snapshots.Count == 0) return;
             if (IsPoweredFloorPhase(phase.Kind))
+            {
                 phaseSpent = SpentAcross(ctx, phase.StartUT, phase.EndUT, phase);
-            phase.SpentRecorded = phaseSpent;
+                unknown = double.IsNaN(phaseSpent) && EngineFiredIn(ctx, phase.StartUT, phase.EndUT);
+            }
+            phase.SpentUnknown = unknown;
+            phase.SpentRecorded = unknown ? double.NaN : phaseSpent;
             if (DeltaVSnapshotList.TryGetLeftAt(ctx.Snapshots, phase.EndUT + SnapshotToleranceSeconds, out DeltaVSnapshot left))
                 phase.LeftAtEnd = left.TotalVacuum;
+        }
+
+        // An engine burned inside the span for longer than a tap.
+        private static bool EngineFiredIn(Ctx ctx, double start, double end)
+        {
+            foreach (EngineFiring f in ctx.Firings)
+                if (Math.Min(f.End, end) - Math.Max(f.Start, start) >= RcsTapSeconds) return true;
+            return false;
         }
 
         // Ascents and atmospheric flights burn with no burn rows: their Spent is the fall in
@@ -622,9 +641,13 @@ namespace Parsek
             if (ctx.Snapshots.Count == 0) return;
             double sum = double.NaN;
             foreach (ProfilePhase p in plan.Phases)
+            {
+                plan.SpentUnknown |= p.SpentUnknown;
                 if (!double.IsNaN(p.SpentRecorded))
                     sum = (double.IsNaN(sum) ? 0 : sum) + p.SpentRecorded;
-            plan.SpentRecorded = sum;
+            }
+            // One phase burned an unknown amount: the sum of the others is not the vessel's.
+            plan.SpentRecorded = plan.SpentUnknown ? double.NaN : sum;
             if (DeltaVSnapshotList.TryGetLeftAt(ctx.Snapshots, plan.EndUT + SnapshotToleranceSeconds, out DeltaVSnapshot end))
                 plan.LeftAtEnd = end.TotalVacuum;
             if (DeltaVSnapshotList.TryGetLeftAt(ctx.Snapshots, plan.StartUT + SnapshotToleranceSeconds, out DeltaVSnapshot start))

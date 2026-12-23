@@ -42,7 +42,7 @@ namespace Parsek.InGameTests
         private static readonly double[][] Footprint =
         {
             new[] { HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude },
-            new[] { HomeSpaceCenter.StockRunwayThresholdLatitude, HomeSpaceCenter.StockRunwayThresholdLongitude },
+            new[] { HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude },
             new[] { SiteRow.StockCentreLatitude, SiteRow.StockCentreLongitude },
             new[] { SiteRow.StockRunwayWestLatitude, SiteRow.StockRunwayWestLongitude },
             new[] { -0.0494, -74.6085 },
@@ -482,11 +482,11 @@ namespace Parsek.InGameTests
             PQS terrain = Terrain();
             LogFarGround(terrain);
             double stockPad = Height(terrain, Direction(Rows[0].PadLatitude, Rows[0].PadLongitude, 0.0));
-            double stockRunway = Height(terrain, Direction(Rows[0].RunwayThresholdLatitude, Rows[0].RunwayThresholdLongitude, 0.0));
+            double stockRunway = Height(terrain, Direction(Rows[0].RunwayStartLatitude, Rows[0].RunwayStartLongitude, 0.0));
             foreach (SiteRow site in Rows)
             {
                 double pad = Height(terrain, Direction(site.PadLatitude, site.PadLongitude, 0.0));
-                double runway = Height(terrain, Direction(site.RunwayThresholdLatitude, site.RunwayThresholdLongitude, 0.0));
+                double runway = Height(terrain, Direction(site.RunwayStartLatitude, site.RunwayStartLongitude, 0.0));
                 ParsekLog.Info(Tag, "NoPatchesWhenStock: slot=" + site.Slot + " pad=" + F(pad) + " runway=" + F(runway));
                 if (site.Slot != 0)
                     InGameAssert.IsTrue(Math.Abs(pad - stockPad - site.HeightAboveStockMeters) > 0.5

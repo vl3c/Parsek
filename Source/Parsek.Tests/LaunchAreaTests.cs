@@ -76,7 +76,7 @@ namespace Parsek.Tests
             var centres = new List<double[]>
             {
                 new[] { HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude },
-                new[] { HomeSpaceCenter.StockRunwayThresholdLatitude, HomeSpaceCenter.StockRunwayThresholdLongitude },
+                new[] { HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude },
             };
             foreach (LaunchSiteCircle c in alt)
                 centres.Add(new[] { c.Latitude, c.Longitude });
@@ -139,18 +139,18 @@ namespace Parsek.Tests
         // The recorded end positions the harness lanes are built on (pad-runway-pair save).
         [Theory]
         [InlineData(-0.097207801750065659, -74.557674910757655, true)]   // EX-1: parked on the pad
-        [InlineData(-0.048684738931822846, -74.724506116829559, false)]  // LF-1 / LF-2: 59.7 m from the threshold
+        [InlineData(-0.048684738931822846, -74.724506116829559, false)]  // the runway start spot
         public void StockCircles_AtTheLanesEndPositions(double lat, double lon, bool expected)
         {
             bool pad = LaunchAreaGeometry.Contains(
                 LaunchArea.Circle(HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude, 50.0),
                 lat, lon, KerbinRadius);
             bool runway = LaunchAreaGeometry.Contains(
-                LaunchArea.Circle(HomeSpaceCenter.StockRunwayThresholdLatitude,
-                    HomeSpaceCenter.StockRunwayThresholdLongitude, 50.0),
+                LaunchArea.Circle(HomeSpaceCenter.StockRunwayStartLatitude,
+                    HomeSpaceCenter.StockRunwayStartLongitude, 50.0),
                 lat, lon, KerbinRadius);
             Assert.Equal(expected, pad);
-            Assert.False(runway);
+            Assert.Equal(!expected, runway);
         }
 
         // ---------------- the strip ----------------
@@ -322,7 +322,7 @@ namespace Parsek.Tests
                 return LaunchSiteZoneHit.None;
             if (FrozenDistance(latitude, longitude, -0.0972, -74.5575, bodyRadius) < radius)
                 return new LaunchSiteZoneHit { Kind = KscExclusionZone.Pad, SiteName = "KSC", IsKsc = true };
-            if (FrozenDistance(latitude, longitude, -0.0502, -74.7300, bodyRadius) < radius)
+            if (FrozenDistance(latitude, longitude, -0.048685, -74.724506, bodyRadius) < radius)
                 return new LaunchSiteZoneHit { Kind = KscExclusionZone.Runway, SiteName = "KSC", IsKsc = true };
             if (alt == null)
                 return LaunchSiteZoneHit.None;
