@@ -29,8 +29,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 191 |
 | seam-only lanes | 761 |
-| LIVE-PROVEN date in status row | 827 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 833 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 1 |
 
@@ -141,7 +141,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | PBR | 1 | - | - | 1 | - | - | 1 |
 | PHC | 2 | - | - | 2 | - | 2 | 2 |
 | PLH | 2 | - | - | 2 | - | - | 2 |
-| PP | 36 | - | - | 36 | - | - | 29 |
+| PP | 36 | - | - | 36 | - | - | 35 |
 | PPB | 4 | - | 1 | 3 | - | - | 4 |
 | PSP | 1 | - | - | 1 | - | - | 1 |
 | PSW | 1 | 1 | - | - | - | - | 1 |
@@ -474,7 +474,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 652 | 157 | 574 | PP 36, FW 29, QL 29, RF 29, RW 29, B 28, V 28, EVA 23 +137 |
+| Kerbin | 652 | 157 | 580 | PP 36, FW 29, QL 29, RF 29, RW 29, B 28, V 28, EVA 23 +137 |
 | Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 20 | 7 | 16 | V 8, B 7, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2161,12 +2161,12 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-28-part-parity-kpbs-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-22 |
 | PP-29-part-parity-kpbs-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PlanetaryBaseParts | LIVE-PROVEN 2026-12-22 |
 | PP-3-part-parity-states-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
-| PP-30-part-parity-planes-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-31-part-parity-planes-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-32-part-parity-rockets-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-33-part-parity-rockets-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-34-part-parity-bluedog-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
-| PP-35-part-parity-bluedog-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | AUTHORED 2026-12-22, NEVER FLOWN |
+| PP-30-part-parity-planes-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-23 |
+| PP-31-part-parity-planes-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | LIVE-PROVEN 2026-12-23 |
+| PP-32-part-parity-rockets-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-23 |
+| PP-33-part-parity-rockets-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | LIVE-PROVEN 2026-12-23 |
+| PP-34-part-parity-bluedog-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-23 |
+| PP-35-part-parity-bluedog-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PartPacks | LIVE-PROVEN 2026-12-23 |
 | PP-4-part-parity-states-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-46-part-parity-scansat-stowed | operator | eva2-lko-crewed | seam | Kerbin | reload, warp | ScanSatParts | LIVE-PROVEN 2026-12-23 |
 | PP-47-part-parity-kas-ir-states | operator | eva2-lko-crewed | seam | Kerbin | warp | InfernalRobotics, KasLinks | LIVE-PROVEN 2026-12-23 |

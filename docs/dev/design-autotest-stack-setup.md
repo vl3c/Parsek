@@ -506,7 +506,7 @@ and not one, so that no install carries 6 GB of packs and a fix re-flies one gro
   1.0 GB, 2.6 GB unpacked; its boot is the slowest of all the profiles, so the boot-stall watchdog
   gives it 600 s to the main menu. Lanes PP-34 and PP-35.
 
-Never provisioned yet. The D17 registry dimension stays `modded-compat`'s.
+All three provisioned and flown 2026-12-23. The D17 registry dimension stays `modded-compat`'s.
 
 `modded-discovery.toml` (2026-12-23, todo RESEARCHBODIES-SUPPORT) is `stock-minimal` plus two pinned
 optional mods, ResearchBodies 1.13.0 (its `REPOSoftTech` folder, with the map library and agencies it

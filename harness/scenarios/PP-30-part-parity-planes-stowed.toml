@@ -33,13 +33,13 @@ tier = "operator"
 # stowed and one states lane per install. (2) The one game-time wait is an explicit-UT
 # WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
 # `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
-# (7) Recording count pinned at 0. (8) Tier: operator, estimated 12 to 16 minutes; re-derive
-# from the first flight's wall. (9) flight_efficiency.py check owed.
+# (7) Recording count pinned at 0. (8) Tier: operator, measured
+# 1107 s. (9) flight_efficiency.py check owed.
 #
-# NEVER FLOWN (authored 2026-12-22).
-description = "AUTHORED 2026-12-22 (todo PART-PACK-SUPPORT), never flown: part ghost parity of Mk2 Expansion, Mk3 Expansion, Mark IV, OPT (Continued, Legacy, Reconfig), Airplane Plus, Firespitter and Interstellar Fuel Switch on modded-planes: every part stowed beside its Parsek ghost in LKO, every skin except for OPT (base skin), over two source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-23 (run `2026-12-23_0636`, PASS attempt 1, 1107 s).
+description = "LIVE-PROVEN 2026-12-23 (todo PART-PACK-SUPPORT): part ghost parity of Mk2 Expansion, Mk3 Expansion, Mark IV, OPT (Continued, Legacy, Reconfig), Airplane Plus, Firespitter and Interstellar Fuel Switch on modded-planes: every part stowed beside its Parsek ghost in LKO, every skin except for OPT (base skin), over two source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-planes"
-tags = ["part-parity", "ghost-visual", "modded-planes", "PP-30"]
+tags = ["part-parity", "ghost-visual", "modded-planes", "flown", "PP-30"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
