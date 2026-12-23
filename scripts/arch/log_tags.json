@@ -2914,7 +2914,7 @@
    "helperSites": 2,
    "levels": {
     "ERROR": 9,
-    "INFO": 34,
+    "INFO": 36,
     "VERBOSE": 4,
     "WARN": 10,
     "mixed": 2
@@ -2923,9 +2923,9 @@
     "Controllers": 29,
     "Patches": 2,
     "RaceCore": 5,
-    "RaceWorld": 23
+    "RaceWorld": 25
    },
-   "sites": 59
+   "sites": 61
   },
   "RaceBoard": {
    "levels": {
@@ -2949,12 +2949,12 @@
   },
   "RaceExchangeInGame": {
    "levels": {
-    "INFO": 4
+    "INFO": 5
    },
    "modules": {
-    "InGameTests": 4
+    "InGameTests": 5
    },
-   "sites": 4
+   "sites": 5
   },
   "RaceExport": {
    "levels": {
@@ -3032,15 +3032,15 @@
   "RaceSync": {
    "levels": {
     "ERROR": 1,
-    "INFO": 20,
+    "INFO": 21,
     "VERBOSE": 3,
     "WARN": 9
    },
    "modules": {
     "RaceCore": 13,
-    "RaceWorld": 20
+    "RaceWorld": 21
    },
-   "sites": 33
+   "sites": 34
   },
   "ReFlySession": {
    "levels": {
@@ -4561,7 +4561,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13265,
+  "sites": 13269,
   "tags": 389
  }
 }
