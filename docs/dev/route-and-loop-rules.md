@@ -278,6 +278,47 @@ How it works out for a loop, as put to him before the ruling of 20:41:
 Kerbin, Eve and Duna come back to almost the same places every 6.4 years, with long gaps when they drift apart: the longest is
 about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees and 50 years at 20 (circular orbits).
 
+### Rare alignments: a proposal (12-23, not decided)
+
+Asked by him, 12-23 21:54 and 21:55: "how do we loop a fly-by of 2-3 Jool moons which were aligned?", "lets find some rules to
+make the best of a bad situation".
+
+1. Everything near one planet is one piece: the pass by the planet and by its moons. It keeps its shape and is only turned. The
+   arcs between two moons may bend a little, as in section 7.
+2. The arcs round the Sun between the pieces are aimed anew for every launch, and may take more or less time than recorded.
+3. What still does not fit is hidden at the edge of a planet's space, as at Moho: a corner, and above about 90 degrees the icon
+   jumps. The speed there may differ too. No fuel is counted, and no path goes through a planet.
+4. A loop flies every launch that fits cleanly (corner of at most 10 degrees). When none comes within 10 years, it flies the best one
+   of those 10 years. So every loop flies, and no part is left out.
+5. A pass that hardly bent the path (less than about 5 degrees) does not hold up a launch.
+6. There and back in one recording: the stay is cut only as far as the way home still works. With two planets only, such a
+   flight fits at every window.
+7. A flight past the Mun on the way out leaves up to 3.2 days earlier or later, when the Mun is in place, with no wait and no jump
+   (it would replace section 12).
+8. An end that is nowhere (out of the solar system, into the Sun) needs nothing in place: any launch will do. An asteroid that
+   still flies is timed like a station round the Sun; one that is gone counts for nothing.
+9. A ship that splits up: every ship gets its own pieces, and the shared part leaves at the launch that is best for all of them.
+
+What that gives, over 500 years of launches (round and flat orbits; scripts tour.py and moons.py of the handoff, not the page).
+The corner is the largest one on the way, in the best launch of each 10 years:
+
+| Tour from Kerbin | Fits closely | Corner, median | Corner, worst |
+|---|---|---|---|
+| Eve, Jool | every 5 years | 0 | 2 |
+| Eve, Duna | every 6 years | 1 | 2 |
+| Eve, Duna, home | every 13 years | 1 | 10 |
+| Eve, Kerbin, Jool | every 12 years | 0 | 22 |
+| Duna, Jool | every 17 years | 5 | 33 |
+| Eve, Duna, Jool | every 99 years | 6 | 31 |
+| Eve, Duna, then Laythe, Vall and Tylo | not once in 500 years | 40 | 167 |
+
+"Fits closely": the speeds at the edges differ by at most 1,000 m/s in all. In the best launch of 10 years they differ by about 4,000 m/s
+for Eve, Duna, Jool (median).
+
+Jool's moons: Laythe, Vall and Tylo go round 4, 2 and 1 times in the same 9.8 days, so all three are back in place every
+9.8 days (this drifts by some 60 degrees in 100 years). That pass can be flown exactly at every window. What changes is the side the ship comes from, by 35
+degrees per window (1.1 years); it is within 15 degrees every 13 years on average, 23 at most.
+
 ## 15. `long-wait`: a long wait in the recording
 
 | | As flown (loops) | Ideal (routes) |
