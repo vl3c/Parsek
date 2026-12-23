@@ -275,7 +275,7 @@ namespace Parsek.Tests
             Assert.Equal(1, form.Look);
             Shown(RaceJoinPlanTests.Shared().WithPlayer(RaceJoinPlanTests.Player('b', "<b>Ana", 1, 1)), form);
             Assert.Equal(0, form.Look);
-            Assert.Equal("bAna", form.WhoHasLook(1));
+            Assert.Equal("<b>Ana", form.WhoHasLook(1));
         }
 
         [Fact]

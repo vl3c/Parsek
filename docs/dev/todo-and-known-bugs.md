@@ -2584,7 +2584,8 @@ Decided in it:
   page logs under `Race`.
 - **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
   version without it greys `Load` and points at Resume Saved.
-- **Names other players typed are never read as text styles.**
+- **Names are shown as they were typed, never read as text styles,** on every page and in Settings:
+  `RaceText.TypedName`, for labels with rich text off. `RaceText.CleanName` stays for the others.
 
 Fixed after the review and the first flight of RACE-21 (`2026-12-22_2300`, PARSEK-FAIL "locks after
 Cancel", build c09702588), not flown again yet:
@@ -2602,6 +2603,20 @@ Cancel", build c09702588), not flown again yet:
 - The red itself was the test's: it counted stock's own lock `MenuNavigation`, which every window with
   keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
   compares the names of the locks without that one and `applicationFocus`, and prints them.
+
+Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-12-23_0648`:
+
+- "Check again" touched both edges of its button: stock never widens a button that has a width. Each
+  button now grows to its text and stock's margin of 8, a player's name is cut inside its own, and
+  RACE-21 measures every button on every page.
+- Join's second page counted the players twice: the answer of the first page came along. A page's
+  answer is now dropped when the page changes, so an old one is not there on a later visit either.
+- Create and Join showed no answer beside "Check" at UI scale 1.5 because the test never pressed Check
+  there; the one at scale 2 was the old answer of the visit before. The test now presses it.
+- Join showed "Mun or bBust/b" for a name typed "Mun or <b>Bust</b>".
+- Singleplayer / Multiplayer stood 72 further right than stock's game types, which have the flag column
+  beside them. RACE-21 compares the two.
+- `r114-start-new-singleplayer` showed the choice another cell had picked, which the window remembers.
 
 Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
 copied save whose sharing is paused.

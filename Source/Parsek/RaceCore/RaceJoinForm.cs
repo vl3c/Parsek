@@ -6,7 +6,7 @@ namespace Parsek
     /// <summary>
     /// The Join pages (multiplayer plan R1-17): what the player typed and picked, and what the shared
     /// folder showed when it was last read. The join reads the folder again and decides by that.
-    /// Every text of another player is cleaned (<see cref="RaceText"/>).
+    /// Every text of another player is cleaned, and shown as typed (<see cref="RaceText.TypedName"/>).
     /// </summary>
     internal sealed class RaceJoinForm
     {
@@ -39,7 +39,7 @@ namespace Parsek
                 Look = Math.Max(0, RaceSlots.FirstFreeLook(settled));
         }
 
-        internal string GameName => view.Race.TitleOf(RaceText.CleanName(view.Race.Name));
+        internal string GameName => view.Race.TitleOf(RaceText.TypedName(view.Race.Name));
 
         internal bool IsFull => view.Folders.IsFull;
 
@@ -61,7 +61,7 @@ namespace Parsek
         internal string WhoHasLook(int look)
         {
             PlayerManifest player = settled.Find(p => p.Look == look);
-            return player == null ? null : RaceText.CleanName(player.DisplayName);
+            return player == null ? null : RaceText.TypedName(player.DisplayName);
         }
 
         /// <summary>The type of game and when it ends, the rules, the parts that count, and what changing them does.</summary>
@@ -128,7 +128,7 @@ namespace Parsek
         /// <summary>What starting over as the player costs, for the question before it (design 7.2).</summary>
         internal static string StartOverWarning(PlayerManifest player)
         {
-            string name = RaceText.CleanName(player.DisplayName);
+            string name = RaceText.TypedName(player.DisplayName);
             return "You get a new save with the space center, color and suit of " + name + ".\n\n"
                 + (player.HasShared
                     ? "Everything " + name + " has flown so far leaves the game, for every player. To go on with the old save instead, use Continue a game."

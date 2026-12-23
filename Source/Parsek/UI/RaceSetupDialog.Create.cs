@@ -33,7 +33,7 @@ namespace Parsek
         /// <summary>Stock's difficulty panel did not open once: its four presets stand on the page instead.</summary>
         private bool presetsOnly;
         /// <summary>What a check or a create said last; an empty line keeps its place on the page.</summary>
-        private string createAnswer = " ";
+        internal string createAnswer = " ";
 
         private void StartCreateForm()
         {

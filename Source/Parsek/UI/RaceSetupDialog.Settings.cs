@@ -19,7 +19,8 @@ namespace Parsek
         private readonly Func<string, IRaceSharedFolder> openFolder;
         private readonly Func<RaceSetupArt> readArtInGame;
 
-        private string newFolder, newName, changeAnswer = " ";
+        private string newFolder, newName;
+        internal string changeAnswer = " ";
         private int newLook;
         private RaceStatus others;
 
@@ -98,7 +99,7 @@ namespace Parsek
         private string WhoHas(int look)
         {
             PlayerManifest player = RaceSlots.WhoHasLook(others.Seats, look, session.Link.PlayerId);
-            return player == null ? null : RaceText.CleanName(player.DisplayName);
+            return player == null ? null : RaceText.TypedName(player.DisplayName);
         }
 
         private RaceFolderUse CheckNewFolder()

@@ -87,12 +87,18 @@ namespace Parsek
         // Stock's new game window (decompiled MainMenu.NewGame and CreateNewGameDialog).
         internal const float Width = 500f;
         private const float ControlWidth = 200f, ControlHeight = 30f, ButtonWidth = 80f;
+        // Right of stock's name field and game types stands its flag column: a gap of 4, a pad of 4 and a
+        // button 64 wide (decompiled FlagBrowserGUIButton). A space here gets the same gap before it.
+        private const float FlagColumn = 4f + 64f;
+        // What stock leaves beside the text of a button without a width (decompiled DialogGUIButton.Resize).
+        internal const float ButtonMargin = 8f;
         private const int WhiteText = 6;
         // Stock's Resume Saved list (decompiled LoadGameDialog.CreateLoadList).
         private const int RowButton = 11, RowTitle = 0, RowDetail = 1, RowDate = 2;
 
         private readonly IRaceSetupHost host;
         private readonly List<DialogGUILabel> typedText = new List<DialogGUILabel>();
+        private readonly List<DialogGUIButton> nameButtons = new List<DialogGUIButton>();
         private readonly List<DialogGUIImage> playerColors = new List<DialogGUIImage>();
         private RaceSetupArt art;
         private MenuNavigation keys;
@@ -134,6 +140,8 @@ namespace Parsek
             PopupDialog old = Popup;
             Popup = null;
             Page = to;
+            // An answer is about the page it was asked on, as that page stood.
+            createAnswer = joinAnswer = changeAnswer = " ";
             if (to == RaceSetupPage.Closed)
             {
                 try
@@ -212,6 +220,7 @@ namespace Parsek
             keys = null;
             firstKey = null;
             typedText.Clear();
+            nameButtons.Clear();
             playerColors.Clear();
             fields.Clear();
             InputLockManager.SetControlLock(session == null ? ControlTypes.MAIN_MENU : ControlTypes.All, LockId);
@@ -355,7 +364,12 @@ namespace Parsek
                 new DialogGUIButton(yes, () => onYes(), true), new DialogGUIButton(CancelText, () => onNo(), true),
             };
             PopupDialog question = SpawnWhole(width > 0f ? new MultiOptionDialog(name, text, title, null, width, buttons)
-                : new MultiOptionDialog(name, text, title, null, buttons), null, null);
+                : new MultiOptionDialog(name, text, title, null, buttons), null, window =>
+                {
+                    // Names in it stand as they were typed.
+                    foreach (TextMeshProUGUI label in window.GetComponentsInChildren<TextMeshProUGUI>(true))
+                        label.richText = false;
+                });
             question.OnDismiss = () => onNo();
             MenuNavigation.SpawnMenuNavigation(question.gameObject, Navigation.Mode.Vertical, true);
             return question;
@@ -392,6 +406,7 @@ namespace Parsek
             // A dark edge, so that each color, white or green, stands out from a light tile as from a dark one.
             foreach (DialogGUIImage color in playerColors)
                 color.uiItem.AddComponent<Outline>().effectColor = Color.black;
+            FitButtons(window);
             PrepareFields();
             // Unity's ToggleGroup.Start turns its first toggle on when none is, greyed or not.
             foreach (ToggleGroup group in window.GetComponentsInChildren<ToggleGroup>(true))
@@ -402,6 +417,28 @@ namespace Parsek
             // The first arrow key would land on the first button, also when it is greyed.
             if (firstKey != null)
                 keys.SetLastItemSelected(keys.selectableItems.IndexOf(firstKey.uiItem.GetComponent<Selectable>()));
+        }
+
+        /// <summary>
+        /// Stock never widens a button that was given a width, whatever its text needs. Here it grows to
+        /// the text and stock's margin; one with a player's name keeps its width and cuts the name.
+        /// </summary>
+        private void FitButtons(PopupDialog window)
+        {
+            foreach (Button button in window.GetComponentsInChildren<Button>(true))
+            {
+                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                LayoutElement room = button.GetComponent<LayoutElement>();
+                if (label == null || room == null)
+                    continue;
+                if (nameButtons.Exists(b => b.uiItem == button.gameObject))
+                {
+                    label.richText = false;
+                    label.margin = new Vector4(ButtonMargin / 2f, 0f, ButtonMargin / 2f, 0f);
+                }
+                else
+                    room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + ButtonMargin);
+            }
         }
 
         /// <summary>
@@ -441,7 +478,8 @@ namespace Parsek
                     new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
                         new DialogGUIToggleGroup(
                             new DialogGUIToggle(!multiplayerPicked, "Singleplayer", on => { if (on) multiplayerPicked = false; }, ControlWidth, ControlHeight),
-                            new DialogGUIToggle(multiplayerPicked, "Multiplayer", on => { if (on) multiplayerPicked = true; }, ControlWidth, ControlHeight)))),
+                            new DialogGUIToggle(multiplayerPicked, "Multiplayer", on => { if (on) multiplayerPicked = true; }, ControlWidth, ControlHeight))),
+                    new DialogGUISpace(FlagColumn)),
                 PictureBox(() => !multiplayerPicked, art.Career,
                     "Your own space program.\n\nNext you pick the type of game: sandbox, science or career."),
                 PictureBox(() => multiplayerPicked, art.Multiplayer,
