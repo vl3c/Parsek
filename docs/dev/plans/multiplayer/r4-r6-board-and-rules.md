@@ -669,8 +669,10 @@ date scores or not. Parsek's other windows keep the plain skin.
     (decompiled `DialogGUIToggle.Create`), not from `UISkin.toggle`, which holds only the hover and
     pressed swaps. `StockSkin` puts one picture per state together from those two.
   - `RaceRuntime.Board` was there already (R4-04); no `CurrentBoard`.
-  - The `Sync now` button and the status text are NOT in it: they need R3E-16 and R3E-17 and follow
-    as a change of their own.
+  - `Sync now` and the status text came later, on branch `mp/r6-04-notes`: `RaceSyncReport` is what `RaceSyncDriver`
+    tells of its last run, `RaceSettingsText.Sync` the line. `RequestSyncNow` begins a poll when nothing is at work;
+    there is no `TickKind.SyncNow`. R3E-20's two pauses get their rows in `RaceSettingsText.Waits`, and end by a hook on
+    `RequestSyncNow`.
   - A race without a board says why in one line: its ladder or file cannot be read, or no scene has
     worked one out yet.
   - The board is `SyncMemory.Board`, kept by the host for as long as the game stays in the save
@@ -972,6 +974,13 @@ Lands in R6-03's pull request.
 - **Size:** S. **Depends on:** R6-03, R3E-19 (the witness first-seen times). **PC:** no.
   **Risk:** low.
 
+  **As built (2026-12-23, branch `mp/r6-04-notes`, todo id `MP-RACE-NOTES`):**
+  - Per date, not per player: `RaceFinal.NoteShares` marks a date `ArrivedLate` when the first of the player's shares from
+    before the end that hold it (from `Claim.Since` on) came more than the hour late. `WitnessLog.FirstSeen(from, to)` is that time.
+    Without one there is no mark.
+  - It marks both boards, the final and the present one. The mark is `<`, `arrived-late` on the command seam.
+  - It depends on when a PC looked, so it is the one mark in which two boards from the same files may differ.
+
 ### R6-05 Disclosure facts
 
 Carries R6-06 (2026-12-22).
@@ -1025,6 +1034,13 @@ Lands in R6-05's pull request.
 - **Registers:** `RaceNotes` is called by `RaceBoardPresentation.Build` and the facade
   members by the board build; both calls land in this pull request (A1).
 - **Size:** S. **Depends on:** R4-10, R1-08, R3E-18, R3W-21. **PC:** no. **Risk:** low.
+
+  **As built (2026-12-23, branch `mp/r6-04-notes`, todo id `MP-RACE-NOTES`):**
+  - `RaceCore/RacePlayerNotes.cs`, made of the player's record, with two that the task did not name: the sentence for changed
+    files and the one for a disagreement (R3E-19, design 7.15).
+  - `RaceRuntime.MissingPartsOf` gathers in `SyncMemory` over the scenes of a visit: a scene without rivals still knows them. The window asks
+    each second, since flights open one after the other.
+  - No bodies: a game with other planets is refused when it joins (R1-20), and a cell already has `cannot-watch`.
 
 ### R6-07 The window at the end and its header
 

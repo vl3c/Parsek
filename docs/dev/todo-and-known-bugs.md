@@ -1916,6 +1916,7 @@ and without one he sets it afterwards.
 Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
 `GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. First flight of
 RACE-19-setup-screens: `2026-12-23_0802`, PASS, 113 s. Its picture steps came later (MP-SETTINGS-HEIGHT).
+The line on the sharing and `Sync now` came with R4-09's second half: `RaceSettingsText.Sync`, `RaceSyncDriver.RequestSyncNow`.
 
 ## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; pages flown green in lane RACE-21, 2026-12-23]
 
@@ -2214,7 +2215,6 @@ each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
 Owed:
 - a look at it in the game (the copied skin, the switch, long names at the smallest width): the
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
-- `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
 - the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
 - the rivals' dates (see MP-RACE-BOARD).
 
@@ -2288,9 +2288,29 @@ winners above it, and `Now` shows the present one. "The race is over: Ana wins" 
 player, also weeks late; a share from before the end that arrives later is told only when it changes who holds
 what. A first that changes hands after the end sends no message.
 
-Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends on two PCs (T-57), the notes of R6-06.
+Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends on two PCs (T-57).
 
 Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
+
+## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [BUILT 2026-12-23, branch `mp/r6-04-notes`; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
+
+What: at a player's name, after a `!`: files in the folder were changed and how it was noticed, who saw another version of
+whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). On a date
+after the end: `<` for one that was shared before it and seen here more than an hour after it (`RaceFinal.NoteShares`).
+
+Decided in it:
+
+- **Nothing here moves a point.** A late share counts, and so does the last good share of a changed folder.
+- **The sentence names the folder, never a culprit** (7.15).
+- **Two games of one race can show another `<`**: it says what this PC saw, so `SameFilesSameBoardPropertyTests` leaves it out.
+- **The missing parts are those of the flights opened here in this visit of the save** (`SyncMemory.MissingParts`): the shares
+  carry no part list.
+- In the 248 characters of the hover the changed files come first. The names of settings, mods and parts shorten to a count before
+  a disagreement or a newer Parsek is left out.
+
+Owed: a look at it in the game (GUI-4's board after the end has a late date and, since this branch, the blocked retake it was meant to show).
+
+Gates: `RacePlayerNotesTests`, `RaceFinalTests`, `TooltipEchoBudgetTests`, `TestCommandBoardReadbackTests`.
 
 ## MP-NO-RETAKES: the house rule "no retakes" and the board at the end of a race [BUILT 2026-12-23, branch `mp/r6-02-no-retakes`; multiplayer R6-02, R6-03, design 7.10, 7.11]
 
@@ -2303,7 +2323,7 @@ The player's rules it builds:
   is the last one, not the clock. Everybody with the most points wins; nobody does without a first.
 - What is first shared after that still shows on the board, with a `>`.
 
-Who had seen what is in the shares since MP-WITNESS. Owed: "arrived late" (R6-04). The window and the
+Who had seen what is in the shares since MP-WITNESS. "Arrived late" is MP-RACE-NOTES. The window and the
 messages: MP-RACE-END.
 
 Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`, `TestCommandBoardReadbackTests`,
@@ -2824,7 +2844,7 @@ Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the
 flight discarded in its quicksave, twelve ends of a loaded mission by the player and by Parsek, and where his discards are
 counted), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
 
-## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; no player-visible change outside a race save, and no window shows a mark yet]
+## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; shown by MP-RACE-NOTES; no player-visible change outside a race save]
 
 What: the import notes in `Parsek/Race/rivals/<short>/witness.cfg` the SHA-256 of every standing it took
 (`RaceCore/WitnessLog.cs`, `RivalImport.Witness.cs`) and holds the shared folder against it. A changed file, two versions
@@ -2856,7 +2876,7 @@ In a race with an end date, a game that took an edited standing as its first sig
 `chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
 
 Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
-`rivals/`); the Space Race window's sentence for a mark and for a disagreement (7.15), which no task of the plan names yet; T-37 (the changed-file scenario on the simulator); T-21 (windows to
+`rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
 arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),

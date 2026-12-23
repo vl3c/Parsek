@@ -3716,7 +3716,7 @@ LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
     "id", "holders", "names", "ut", "points", "marks",
 )
 LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
-    "bad-date", "unverified", "not-checked-here", "seen-first", "history-incomplete", "after-the-end",
+    "bad-date", "unverified", "not-checked-here", "seen-first", "history-incomplete", "after-the-end", "arrived-late",
     "cannot-watch-here", "tool", "test-tools",
 )
 
@@ -3987,7 +3987,7 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
     # What the Multiplayer section shows (T-43). READ ONLY: `value=` is what the lane
     # expects to stand there, and another text is ERROR `state-not-applied`. `scrollY` moves
     # the sections of a window too tall for the screen, and reads back 0 where it fits.
-    "settings": ("raceFolder", "raceStatus", "racePlayer", "scrollY"),
+    "settings": ("raceFolder", "raceStatus", "racePlayer", "raceSync", "scrollY"),
 }
 
 # Which half of `op=state`'s two-shaped grammar each key takes. A BOOL key takes
@@ -3997,7 +3997,7 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
 # a state nobody asked for. Reasons: `state-value-arg-not-for-key` /
 # `state-bool-arg-not-for-key`.
 UIACTION_STATE_VALUE_KEYS: Tuple[str, ...] = ("preset", "scrollY", "scrollX", "raceFolder",
-                                              "raceStatus", "racePlayer")
+                                              "raceStatus", "racePlayer", "raceSync")
 # `key=raceFolder value=`. The path itself is never on the wire or in a log.
 UIACTION_RACE_FOLDER_VALUES: Tuple[str, ...] = ("set", "none")
 
@@ -4267,7 +4267,7 @@ UISETUP_KEYS: Tuple[str, ...] = (UISETUP_ACT_KEY, UISETUP_FROM_KEY, UISETUP_LABE
                                  UISETUP_TEXT_KEY, UISETUP_THEN_KEY)
 UISETUP_ACT_VALUES: Tuple[str, ...] = ("open", "read", "type", "pick", "press", "escape")
 UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFolder",
-                                        "settingsPlayer")
+                                        "settingsPlayer", "settingsSync")
 UISETUP_THEN_GAME = "Game"
 UISETUP_THEN_VALUES: Tuple[str, ...] = (
     "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateRules", "JoinFolder",

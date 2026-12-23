@@ -267,6 +267,7 @@ namespace Parsek.Tests
                          ClaimStatus.Unverified | ClaimStatus.ToolMarked | ClaimStatus.CannotWatchHere,
                          ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere,
                          ClaimStatus.SeenFirst | ClaimStatus.AfterTheEnd | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.SeenFirst | ClaimStatus.ArrivedLate | ClaimStatus.CannotWatchHere, ClaimStatus.ArrivedLate,
                          ClaimStatus.SeenFirst | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere })
             {
                 foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })

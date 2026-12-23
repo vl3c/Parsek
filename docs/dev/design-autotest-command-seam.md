@@ -2135,7 +2135,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   (`no-flight`, `flight-not-listed`, `not-covered`), `tool:<kind>` (a `ToolKind` name; R6-01) and
   `seen-first:<rival's player id>@<the rival's ut>` (no retakes; R6-02), which
   take the score from that date, and `test-tools` (the test tools in a test game), `history-incomplete`
-  (no retakes cannot be checked), `after-the-end` (R6-03), `not-checked-here`
+  (no retakes cannot be checked), `after-the-end` (R6-03), `arrived-late` (R6-04), `not-checked-here`
   and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
   the first run and for an unknown ladder the answer is `ladder=none` with no players and no rows.
   Any scene, no defer. The summary line gains ` ladder=.. testGame=.. players=.. held=..`, and the
@@ -3774,8 +3774,8 @@ remedy - an `op=tab` step first - is readable from the answer. Reported as a REF
 not as an applied-then-disagreeing ERROR because the game is not failing to follow: the
 lane asked for a state that tab does not have.
 
-`window=settings` HAS THREE READ-ONLY KEYS (2026-12-23, multiplayer T-43): what the Multiplayer
-section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
+`window=settings` HAS FOUR READ-ONLY KEYS (2026-12-23, multiplayer T-43 and R4-09): what the Multiplayer
+section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it, `raceSync` the line beside `Sync now` (empty without a folder),
 `racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
 section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
@@ -4210,7 +4210,7 @@ position: the whole text, or a part of it that fits only one control.
 
 | `setupAct=` | reads | does |
 |---|---|---|
-| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
+| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer\|settingsSync` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
 | `read` | | nothing |
 | `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
 | `pick` | `setupLabel=` | turns a switch, a suit or a save on |

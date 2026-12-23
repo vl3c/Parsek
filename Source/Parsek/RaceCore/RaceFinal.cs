@@ -11,6 +11,9 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceFinal
     {
+        /// <summary>How long after the end a standing from before it may still take to get here without a word about it.</summary>
+        internal static readonly TimeSpan ArrivedLateGrace = TimeSpan.FromHours(1);
+
         /// <summary>Without the players who have no standing from before the end.</summary>
         internal readonly RaceBoard Board;
         /// <summary>Places in <see cref="RaceBoard.Players"/>: everybody with the most points, more than one when level; empty when nobody has any.</summary>
@@ -44,24 +47,30 @@ namespace Parsek
                     counting.Add(player.AtTheEnd());
             }
             RaceBoard board = RaceBoard.Compute(race, counting, knownBodies);
-            return board != null ? new RaceFinal(board) : null;
+            if (board == null)
+                return null;
+            NoteShares(board, race.EndRealTime);
+            return new RaceFinal(board);
         }
 
         /// <summary>
-        /// Marks the dates of the present board that were first shared after the player's counting standing. By the
-        /// share numbers: a clock that was wrong on one evening must not put the mark on a date that counts.
+        /// After the race's end, marks the dates of a board that were first shared after the player's counting
+        /// standing, and of the others those that this PC saw late. The first goes by the share numbers: a clock that was
+        /// wrong on one evening must not put the mark on a date that counts.
         /// </summary>
-        internal static void NoteAfterTheEnd(RaceBoard present)
+        internal static void NoteShares(RaceBoard board, DateTime? end)
         {
-            foreach (BoardRow row in present.Rows)
+            foreach (BoardRow row in board.Rows)
             {
-                for (int player = 0; player < row.Cells.Length; player++)
+                for (int i = 0; i < row.Cells.Length; i++)
                 {
-                    int counting = present.Players[player].BeforeEnd?.Seq ?? 0;
-                    foreach (BoardEntry entry in row.Cells[player].Entries)
+                    RacePlayerRecord player = board.Players[i];
+                    foreach (BoardEntry entry in row.Cells[i].Entries)
                     {
-                        if (entry.Reached.Since > counting)
+                        if (entry.Reached.Since > (player.BeforeEnd?.Seq ?? 0))
                             entry.Marks |= ClaimStatus.AfterTheEnd;
+                        else if (player.SeenFrom?.Invoke(entry.Reached.Since) > end + ArrivedLateGrace)
+                            entry.Marks |= ClaimStatus.ArrivedLate;
                     }
                 }
             }

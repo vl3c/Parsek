@@ -26,6 +26,11 @@ namespace Parsek
         HistoryIncomplete = 64,
         /// <summary>The race is over, and it was first shared after the player's standing that counts there.</summary>
         AfterTheEnd = 128,
+        /// <summary>
+        /// The race is over, and the date was shared before the end but came to this PC only after it
+        /// (<see cref="RaceFinal.ArrivedLateGrace"/>). It counts, and another PC may have seen it in time.
+        /// </summary>
+        ArrivedLate = 256,
     }
 
     /// <summary>One date of one player.</summary>

@@ -1,9 +1,9 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 183 tasks are merged into `multiplayer` and 11 spikes are
-flown; 57 are left, in 54 pull requests. Of the 57, 3 are in review in one pull request, 7 more on
+In progress: work resumed on 2026-12-21. 186 tasks are merged into `multiplayer` and 11 spikes are
+flown; 54 are left, in 53 pull requests. Of the 54, 7 are in review on
 the branch `mp/lead-land-2026-12-23`, and 7 are merged in
-part (section A marks each). Counts, waves and chains are of 2026-12-23, `multiplayer` 08c02df09f,
+part (section A marks each). Counts, waves and chains are of 2026-12-23, `multiplayer` 92262464e8,
 worked out by script from the rows of section A and the merged pull requests.
 
 This index joins the eleven task plans in this folder into one dependency graph. It lists every
@@ -24,19 +24,18 @@ plan's `Depends on` lines, not from hand counting.
 | `r2-sites.md` | r2 | 16 | 1 | 15 | 15 | 0 | 0 |
 | `r3-export-and-exchange.md` | r3e | 30 | 1 | 29 | 23 | 6 | 6 |
 | `r3-rival-world.md` | r3w | 33 | 1 | 32 | 31 | 1 | 1 |
-| `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 15 | 9 | 7 |
+| `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 18 | 6 | 6 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 26 | 27 | 27 |
-| Total | | 269 | 17 | 252 | 194 | 57 | 54 |
+| Total | | 269 | 17 | 252 | 197 | 54 | 53 |
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
-request of its own, so it is in neither of the last three columns. 3 of the 57 tasks left land
-inside another task's pull request; the groups still open, and only these (README rule 2), are:
+request of its own, so it is in neither of the last three columns. 1 of the 54 tasks left lands
+inside another task's pull request; the group still open, and the only one (README rule 2), is:
 
 - P3b-03 carries P3b-01
-- R4-09's Sync now carries R6-04 and R6-06 (#3574)
 
-Eight of the 54 are deferred, conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26
+Eight of the 53 are deferred, conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26
 and R5-06 wait for the owner to schedule the Watch camera on rivals (map 10.2, answered 2026-11-14:
 later), as does the camera half of R4-11, all that is left of it; R3E-23, T-34 and T-58 land only on
 an owner answer or as an option. That leaves 54 firm pull requests: 6 spikes (S8a, S8b, S10a, S10b, S12, S13) and 48 others.
@@ -338,7 +337,7 @@ went.
 | R4-06 | Rows this install cannot fully read | S | R4-05 | - | - | - | no | R4-05 | merged #3536 |
 | R4-07 | Holder-change events, message text and posting | S | R4-04, R1-08, R3E-04 | - | - | r4 Q2 (answered: a) | no | - | merged #3525 |
 | R4-08 | Shared table-window chrome (A6) | S | go | - | - | - | lanes (optional census) | - | merged #2710 |
-| R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | 0 (window merged #3536; Sync now in review, #3574) |
+| R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | merged #3536, #3574 |
 | R4-10 | The row model and the drawn board | M | R4-09, R4-05, R4-06, R5-07, R1-10, R2-01 | - | - | - | in-game (R4-13) | - | merged #3536 |
 | R4-11 | Click to watch | S | R4-10 | - | camera half: P3b-04, R3W-26 (deferred) | camera half deferred | in-game (camera half) | - | 0 (hover half merged #3536; camera half deferred) |
 | R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | merged #3536 |
@@ -347,9 +346,9 @@ went.
 | R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 2 (part merged #3541; debug completions left, with R3E-09) |
 | R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | merged #3568 |
 | R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | merged #3568 |
-| R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R4-09 | 0 (in review, #3574) |
+| R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R4-09 | merged #3574 |
 | R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 3 (part merged #3541; the test tooling left) |
-| R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R4-09 | 0 (in review, #3574) |
+| R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R4-09 | merged #3574 |
 | R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | merged #3568 |
 | R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | merged #3568 |
 | R6-09 | The no-retakes preview for the Join dialog | - | dropped: R1-17's Join page shows the sentence | - | - | - | - | - | - |
@@ -441,8 +440,8 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-Total: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 183 merged, 11 spikes
-flown, 57 left in 54 pull requests; the P2a-01 specification is the one that is none of these.
+Total: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 186 merged, 11 spikes
+flown, 54 left in 53 pull requests; the P2a-01 specification is the one that is none of these.
 
 ## B. Waves
 
@@ -460,13 +459,13 @@ different plans can run in parallel unless section C names a shared file. Notes 
 
 ### B.1 Waves by plan
 
-**Wave 0** (21 tasks, 19 pull requests)
+**Wave 0** (18 tasks, 18 pull requests)
 
 - r0-spikes: S10a, S12
 - r0b-prep-map-watch-codec: P3b-02
 - r1-mode-and-setup: R1-19, R1-26, R1-27
 - r3-export-and-exchange: R3E-15, R3E-20
-- r4-r6-board-and-rules: R4-09, R4-11, R6-04, R6-06, R6-11
+- r4-r6-board-and-rules: R4-11, R6-11
 - test-and-harness: T-19, T-21, T-35, T-36, T-39, T-46, T-47, T-48
 
 **Wave 1** (18 tasks, 17 pull requests)
@@ -513,14 +512,14 @@ below). A chain counts pull requests, both ends included. Milestones are signed 
 | MS-1b A race save, created and joined | 19 | 18 | 1 | 0 to 0 | 1 | - |
 | MS-1c Headless skeleton: two machines, one board | 22 | 22 | 0 | - | - | - |
 | MS-1d Live skeleton: two games, one folder, one flight, one board | 35 | 26 | 9 | 0 to 2 | 3 | 4 |
-| MS-1e Two people, two PCs, one evening | 14 | 11 | 3 | 0 to 0 | 1 | 3 |
+| MS-1e Two people, two PCs, one evening | 14 | 12 | 2 | 0 to 0 | 1 | 2 |
 | MS-2 The four sites | 18 | 14 | 4 | 0 to 1 | 2 | 4 |
 | MS-3 Edit evidence and self-heal | 7 | 2 | 5 | 0 to 2 | 3 | 3 |
 | MS-4 The rival world beyond flight | 30 | 27 | 3 | 0 to 1 | 2 | 3 |
 | MS-5 Messages and the finished window | 6 | 4 | 2 | 0 to 1 | 2 | 2 |
-| MS-6 Scoring rules | 13 | 5 | 8 | 0 to 3 | 4 | 3 |
+| MS-6 Scoring rules | 13 | 6 | 7 | 0 to 3 | 4 | 2 |
 | MS-7 Looks | 7 | 7 | 0 | - | - | - |
-| MS-8 End date and no retakes | 10 | 5 | 5 | 0 to 4 | 5 | 5 |
+| MS-8 End date and no retakes | 10 | 6 | 4 | 0 to 4 | 5 | 4 |
 | MS-9 Sync tuning (S8, last) | 4 | 0 | 4 | 2 to 4 | 5 | 1 |
 | MS-10 Two scripted careers to the Mun (capstone) | 3 | 0 | 3 | 1 to 4 | 5 | 2 |
 
@@ -532,7 +531,7 @@ The chains (one of the longest where several tie; a name stands for its whole pu
 - MS-1b: T-48.
 - MS-1c: all merged.
 - MS-1d: T-19 -> T-50 -> T-53.
-- MS-1e: R4-09.
+- MS-1e: R1-19.
 - MS-2: T-48 -> T-42.
 - MS-3: T-19 -> T-50 -> T-55.
 - MS-4: T-19 -> T-27.
@@ -622,10 +621,10 @@ tasks in order. "The join" is the branch `mp/lead-land-2026-12-23`.
 | Track | Built, to merge first | Free now | Then | PC (a leased copy) |
 |---|---|---|---|---|
 | Sharing | - | R3E-20 | R3E-24 | no |
-| Facts and rules | R6-04, R6-06 (#3574) | the test tooling of R3E-15 and R6-05; R6-11 | R3E-09 after R3E-15, then the debug completions of R6-01; R3E-25; R6-12 | R3E-09 one batch |
+| Facts and rules | - | the test tooling of R3E-15 and R6-05; R6-11 | R3E-09 after R3E-15, then the debug completions of R6-01; R3E-25; R6-12 | R3E-09 one batch |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join) | T-35, T-36, T-46, T-47 | T-50 (the chain), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
 | Space centers | R1-27 (the join) | - | - | SITES-2, RACE-16, RACE-17 |
-| Board | Sync now of R4-09 (#3574) | - | T-51 after T-21 | - |
+| Board | - | - | T-51 after T-21 | - |
 | Setup | R1-26 (the join) | the table of R1-19 (made, not pushed) | - | RACE-19, RACE-21 |
 | Spikes | - | S10a (the owner's saves), S12 | S10b, S13 | D.1 |
 
@@ -678,7 +677,7 @@ single-player half on RACE-20 (T-44).
 | Wave | Tasks |
 |---|---|
 | owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); RACE-20 with `RaceFacts` (R3E-08, R3E-13); H15 with R5-09's |
-| 0 | R1-19, R1-26, R1-27, R4-09 (on R4-13's hosts), R4-11 (camera half), T-47 (the flown folder) |
+| 0 | R1-19, R1-26, R1-27, R4-11 (camera half), T-47 (the flown folder) |
 | 1 | R3E-09 |
 | 2 | R3E-24 |
 | 3 | R3W-26 |
@@ -751,7 +750,7 @@ the spike hours are D.1's):
 - Each row's dependencies equal the ones its plan's `Depends on` line and spike field name
   (compared by script on 2026-12-23; the differences are soft ones and the two readings above).
 - The graph has no cycle: 251 nodes (the live tasks less the P2a-01 specification) in 223
-  pull requests; 183 tasks are merged and 11 spikes flown.
+  pull requests; 186 tasks are merged and 11 spikes flown.
 - Every live task is in exactly one milestone of section F or in its unanchored list
   (244 in milestones, 8 unanchored, 252 in all).
 
@@ -1089,7 +1088,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | 1 |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | 2 |
 
-### F.5 MS-1e Two people, two PCs, one evening (14 tasks, 11 merged; left: waves 0 to 0)
+### F.5 MS-1e Two people, two PCs, one evening (14 tasks, 12 merged; left: waves 0 to 0)
 
 DO / SEE: two friends on two PCs try the race one evening, with no test tool. From Start New each
 picks Multiplayer; one creates a game, the other joins it through the shared folder; both fly, see
@@ -1122,7 +1121,7 @@ owner's play test (test-and-harness section 1), which gates nothing.
 | T-43 | Lane RACE-19-setup-screens: setup screens through the seam | merged #3517 |
 | R1-19 | The race content table and its generator | 0 (part merged #3508; the table is made, not pushed yet) |
 | R1-26 | The Continue page | 0 (page merged #3468; the rest in review, branch `mp/lead-land-2026-12-23`) |
-| R4-09 | The Space Race window: skeleton and registr... | 0 (window merged #3536; Sync now in review, #3574) |
+| R4-09 | The Space Race window: skeleton and registr... | merged #3536, #3574 |
 
 ### F.6 MS-2 The four sites (18 tasks, 14 merged; left: waves 0 to 1)
 
@@ -1249,7 +1248,7 @@ Exit proof: lane RACE-7-holder-change-folder-update (T-32); R4-13's `SpaceRace` 
 | R4-11 | Click to watch | 0 (hover half merged #3536; camera half deferred) |
 | T-32 | Lane RACE-7-holder-change-folder-update | 1 |
 
-### F.10 MS-6 Scoring rules (13 tasks, 5 merged; left: waves 0 to 3)
+### F.10 MS-6 Scoring rules (13 tasks, 6 merged; left: waves 0 to 3)
 
 DO / SEE: the board marks what it should: tool use and debug completions (except the test-tools
 mark in a test game), save marks, parts outside the counted sets, a content table or
@@ -1277,7 +1276,7 @@ and T16 (R6-12).
 | R3E-25 | Uncounted parts, save marks and `contentDi... | 2 |
 | R6-01 | Tool marks | 2 (part merged #3541; debug completions left, with R3E-09) |
 | R6-05 | Disclosure facts | 3 (part merged #3541; the test tooling left) |
-| R6-06 | Missing-parts, newer-version and cannot-be-... | 0 (in review, #3574) |
+| R6-06 | Missing-parts, newer-version and cannot-be-... | merged #3574 |
 | R6-12 | The parts mark, the save marks and "not sco... | 3 |
 
 ### F.11 MS-7 Looks (7 tasks, all merged)
@@ -1302,7 +1301,7 @@ RACE-20 (its log contract).
 | R5-12 | The replacement suit sets (stock's own suits) | merged #3492 |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | merged #3533 |
 
-### F.12 MS-8 End date and no retakes (10 tasks, 5 merged; left: waves 0 to 4)
+### F.12 MS-8 End date and no retakes (10 tasks, 6 merged; left: waves 0 to 4)
 
 DO / SEE: the board applies no retakes, closes at the end date with a final board and joint
 winners, handles a late standing inside and past the grace, and keeps old files by the keep
@@ -1319,7 +1318,7 @@ RCB-3f (T-56, stage S4).
 | R3E-21 | Keep and prune | merged #3568 |
 | R6-02 | No retakes | merged #3568 |
 | R6-03 | The end date and the final board | merged #3568 |
-| R6-04 | Arrived late | 0 (in review, #3574) |
+| R6-04 | Arrived late | merged #3574 |
 | T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | 3 |
 | R6-07 | The window at the end and its header | merged #3568 |
 | R6-08 | End-of-race messages | merged #3568 |

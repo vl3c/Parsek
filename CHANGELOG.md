@@ -10,8 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
-- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name
-  of up to 8 characters, your color and your suit. (MP-SETTINGS-SECTION)
+- **In a multiplayer game, Settings has a Multiplayer section** for the folder, how sharing stands,
+  a Sync now button, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their

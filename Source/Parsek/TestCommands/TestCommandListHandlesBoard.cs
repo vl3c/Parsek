@@ -32,6 +32,7 @@ namespace Parsek.TestCommands
         internal const string SeenFirstMark = "seen-first";
         internal const string HistoryIncompleteMark = "history-incomplete";
         internal const string AfterTheEndMark = "after-the-end";
+        internal const string ArrivedLateMark = "arrived-late";
         internal const string CannotWatchMark = "cannot-watch-here";
         /// <summary>Followed by a colon and the tool's kind.</summary>
         internal const string ToolMark = "tool";
@@ -120,6 +121,8 @@ namespace Parsek.TestCommands
                         marks.Add(date + HistoryIncompleteMark);
                     if ((entry.Marks & ClaimStatus.AfterTheEnd) != 0)
                         marks.Add(date + AfterTheEndMark);
+                    if ((entry.Marks & ClaimStatus.ArrivedLate) != 0)
+                        marks.Add(date + ArrivedLateMark);
                     if ((entry.Marks & ClaimStatus.NotCheckedHere) != 0)
                         marks.Add(date + NotCheckedMark);
                     if ((entry.Marks & ClaimStatus.CannotWatchHere) != 0)
