@@ -515,7 +515,7 @@ function axis(x0, x1, y, end, max, fs) {
 const rows = (c) =>
   c.kind == "same"
     ? [
-        ["Today", "RO"],
+        ["Before", "RO"],
         ["Exact window", "RE"],
         ["Fuel Used", "RN"],
       ]
@@ -806,7 +806,7 @@ function seg(id, opts, val, cb) {
 function segs() {
   seg(
     "mode",
-    [...(cur.kind == "same" ? [["old", "Today"]] : []), ["ex", "Exact window"], ["new", "Fuel Used"]],
+    [...(cur.kind == "same" ? [["old", "Before"]] : []), ["ex", "Exact window"], ["new", "Fuel Used"]],
     mode,
     (v) => {
       mode = v;

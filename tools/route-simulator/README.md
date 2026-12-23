@@ -6,12 +6,13 @@ system, flies it again and again, and shows every flight phase, every wait and t
 - **Open it:** double click `index.html`. It needs no server and no network.
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
 
-It is a planning tool: all numbers are calculated, none are flown.
+It is a planning tool: all numbers are calculated, none are flown. Timing rules of routes and loops are decided here
+first, then written in the design docs, then built. A PR that changes them in the game updates this page.
 
 | Choice in the page | What it is |
 |---|---|
 | Planned rules | The rules of `docs/dev/plans/plan-route-catch-up-hop.md`, built or not |
-| Today's game | The rules of the released route scheduler, checked against flight logs by `check/flown-lanes.js` |
+| Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
 ## Changing it
 

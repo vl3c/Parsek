@@ -18,7 +18,7 @@ tier = "operator"
 # recordings whose cargo windows are A (25 loaded), B1 (25 delivered, the tug's side) and
 # B2 (10 loaded back, recorded from the station's side: its target is the tug).
 #
-# THE DRIVE: seal, `RouteCommand create`, `send-once`, TimeJump to UT 7000, read back.
+# THE DRIVE: seal, `RouteCommand create`, `send-once`, TimeJump of two Station B laps, read back.
 #
 # WHAT IT GATES:
 #   1. B2 is read from the ship's side (`sides swapped ... stationPid=2710513000`) and folds
@@ -33,7 +33,7 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: the producing lane's recorded flight is the host; no flight here.
-#   2 explicit-UT waits only (TimeJump 7000).
+#   2 explicit-UT waits only (TimeJump of 3916.98).
 #   3 no dwells.
 #   4 the one long wait is an instant TimeJump.
 #   5 no coast lead.
@@ -69,7 +69,10 @@ steps = [
   { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RDK6 Ore Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "rdk6-send" },                          expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "send-once", route = "RDK6 Ore Run" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump",            args = { ut = "7000" },                                  expect = "OK", budget = 300 },
+  # Two whole Station B laps: a jump leaves the focused Station B where it is, so any other
+  # length would put it out of step with Station A and the run would circle.
+  { cmd = "MissionMark",         args = { label = "rdk6-jump" }, label = "ja",            expect = "OK" },
+  { cmd = "TimeJump",            args = { ut = "${ja.ut+3916.98}" },                      expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "rdk6-sent" },                          expect = "OK" },
   # One run of 15 moved: A 35, B 30.
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:35", tolerance = "0.01" }, label = "rsa", expect = "OK" },

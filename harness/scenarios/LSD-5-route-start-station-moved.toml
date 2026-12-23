@@ -43,7 +43,7 @@ tier = "operator"
 #      window's dock at B): origin `midtree:pid=2710512000`, one stop (B), cost and delivery
 #      75 Ore, `RecordedOriginUndockUT` = the A undock, so `HasOrbitalOriginStation` holds
 #      and every build reads A against its post-undock orbit (`StationOriginLock`).
-#   4. `send-once` + TimeJump to UT 6000: one run, A debited and B credited 75 Ore (the
+#   4. `send-once` + warp to UT 6000: one run, A debited and B credited 75 Ore (the
 #      origin reading seeds matched), the route Paused after it (delivered-then-paused; a
 #      route that is not ghost-driving forgets its hold memory, `ForgetRouteHold`).
 #   5. In the same flight (the tug or Station B active, Station A loaded or not: the seam
@@ -63,7 +63,7 @@ tier = "operator"
 #        held: unchanged (a failed hold would read A 0, B 225). The lane pins A + B = 225 after
 #        the run and each of A, B unchanged across the held jump; the run's own amounts sit in
 #        the log contract (`Delivery write: ... requested=75 written=75`).
-#   The move: Station A's orbit at the 6000 jump read sma=699688.9 ecc=0.01076 (flights
+#   The move: Station A's orbit at UT 6000 read sma=699688.9 ecc=0.01076 (flights
 #        `_1815` / `_1933`). op=shift keeps the eccentricity, the angles and the mean anomaly
 #        at the move's UT and adds 20000 m to the semi-major axis: sma 719688.9, periapsis
 #        about 111.9 km, apoapsis about 127.4 km (both inside Kerbin's SOI, periapsis far over
@@ -78,7 +78,7 @@ tier = "operator"
 #        first dock crossing after it falls one span (A undock -> B dock: the switch, 20 s of
 #        back-off and coast and the MechJeb approach of about 80 m; the 2026-12-18 flights
 #        read it about 222 s after the activation) later, past the move at activation + 10 s
-#        and the jump at + 25 s. The send-once's TimeJump (about 2000 -> 6000) and the held
+#        and the jump at + 25 s. The send-once's warp (about 2000 -> 6000) and the held
 #        one (6025 -> 10000) each cover at least one crossing. The resume wait is 8 s, so a
 #        crossing inside it is unlikely and no pattern needs one.
 #   The mission's game-time bound: UT 365 + start 5 + 2 x (target 60 + dock 600 + settle 5)
@@ -104,10 +104,10 @@ tier = "operator"
 #   1 reuse: no committed flight docks with two stations, and LSD-0 to LSD-2 loop a recorded
 #     tree whose origin is the space center; the host is built so both docks start at rest
 #     40 to 80 m apart.
-#   2 explicit-UT waits only (WarpToUT 365 / 2000 / 6010 / 6025 / 10008, TimeJump 6000 / 10000).
+#   2 explicit-UT waits only (WarpToUT 365 / 2000 / 6000 / 6010 / 6025 / 10008, TimeJump 10000).
 #   3 minimal dwells: start 5 s, settle 5 s, back-off and coast 10 s each, 10 s, 15 s and 8 s
 #     around the move and the restore (the route tick runs at 1 Hz game time).
-#   4 the long waits are a rails warp and two instant TimeJumps; the move is instant (no
+#   4 the long waits are two rails warps and an instant TimeJump; the move is instant (no
 #     reload, no burn).
 #   5 no coast lead needed (both docks start parked).
 #   6 fail fast: every mission phase has a named give-up; retry once.
@@ -166,7 +166,9 @@ steps = [
   # 3: the route; 4: one sent run.
   { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD5 Ore Run" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand",        args = { action = "send-once", route = "LSD5 Ore Run" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump",            args = { ut = "6000" },                                  expect = "OK", budget = 300 },
+  # A warp, not a jump: a jump leaves the focused vessel where it is and could put the stations
+  # out of step, and the run would circle for hours. One circling lap still ends before 6000.
+  { cmd = "WarpToUT",            args = { ut = "6000", maxRate = "50" },                  expect = "OK", budget = 400 },
   { cmd = "MissionMark",         args = { label = "lsd5-sent" },                          expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "rs", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore" }, label = "ra", expect = "OK" },
@@ -323,7 +325,7 @@ forbidden = [
 
 [runtime]
 # One LoadGame (300 s), the mission (up to 2,400 s wall: two MechJeb docks at 1x), a rails
-# warp (up to about 1,600 game s at 50x), a commit, a seal, a route create, two TimeJumps,
+# warp (up to about 1,600 game s at 50x), a commit, a seal, a route create, a warp to 6000, a TimeJump,
 # about 35 s at 1x and one save.
 budgetSeconds = 4300
 
