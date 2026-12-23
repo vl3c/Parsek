@@ -1202,9 +1202,10 @@ so it is flown last, and only in such a window (2026-12-22).
     contracts too; their lines must read `records=True contracts=True`.
   - **RACE-24-rival-cells-orbit:** `bdock-recorded`, the player's ship in orbit: `RaceRivalLane`, then
     the Tracking Station and `RaceRivalLaneTrackingStation` (T-36's rival half). Two batches in one
-    boot, so it takes `batchVacuityOptOut` as RACE-20 does.
+    boot, so it takes `batchVacuityOptOut` as RACE-20 does. A boot's tally keeps every cell it has run, so
+    the second line reads 21, not 1.
   - Each cell writes one line after its last check and the lanes require those lines, so between them no
-    cell can be skipped unseen. The splits stay interim until the first flights.
+    cell can be skipped unseen. RACE-23 flew green on 2026-12-23; RACE-24 still owes a green flight.
 - **As built, the race-save half (2026-12-23, branch `mp/t-26-rival-lanes`):** RACE-10-flight-batch, as planned: it creates
   and joins its own race and runs `SpaceRaceFlight`, `RaceFacts` and `RaceSitesFlight` on the player's own pad, then goes on
   to the Tracking Station (T-36). A step per category, since a lane with batches in two scenes may name only one category a
