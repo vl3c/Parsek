@@ -28,6 +28,15 @@ The start, rails-span and promotion events carry the signed deploy angle of an o
 
 ---
 
+## ~~TP1-ICON-TELEPORT-FROM-A-HIDDEN-ICON~~: the map check measured a looped ship's icon from a place where nobody saw it and called the reveal a jump [FILED and FIXED 2026-12-23 (1.0.6), from lane TP-1 PARSEK-FAIL `2026-12-22_2323` and `2026-12-23_0758`; xUnit `IconRevealDriveTests`; test tooling, low; re-flight owed]
+
+- What the red runs show: the looped Kerbal X waits between two passes, so its Mun icon is hidden (`mode=Hidden`, `drawIcons=NONE`). Hidden, its orbit runs on at the live clock and sits 94.7 Mm from the Mun. The time jump to the next pass shows it in its right place at once, driven by the reveal in the same frame, and the check read hidden place to shown place: `icon-teleport dPos=95954551m`.
+- Not a regression a player can see: the last green run (`2026-12-09_1116`) has the same hidden place, the same reveal and the same shown orbit. It was quiet only because a floating-origin move fell on the same frame, which the check skips; since the active ship stays packed after a forward jump (PR 3332) none does. That link is from reading the two logs and the code, no flight pins the commit.
+- Cause: the check skips the step out of a hidden stretch, but it knew "hidden" only as Parsek's suppression flag, and a loop member outside its window has that flag cleared one frame after it is hidden. `drawIcons=NONE` draws no icon either (stock `OrbitRendererBase.CanDrawAnyIcons`).
+- Fix: a step is judged only between two samples whose icon was drawn (`MapRenderTrace.IsIconHidden`: the flag or `drawIcons=NONE`), for the orbit check and the placed one. The first drawn frame is still compared with the Director's seed when the drive did not place it, now also after a `NONE` stretch, so an icon revealed in a wrong place is caught there. The position checks keep the flag alone.
+
+---
+
 ## FLIGHTS-OWED-BY-FINISHED-FIXES: finished fixes the game has not shown yet [FILED 2026-12-23 from the todo close-out; test flights only, low]
 
 Each fix below is on main with unit tests, and no flight log of the 2,159 runs archived 2026-12-10 to 2026-12-23 shows it at work. None is known to be broken. The full entries are in `done/todo-and-known-bugs-v13.md` under the same ids. When a lane, or a player's log, shows the line, delete the row; a flight that contradicts one files a new entry.
