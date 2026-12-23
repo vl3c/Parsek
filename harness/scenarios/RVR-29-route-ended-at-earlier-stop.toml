@@ -7,7 +7,7 @@ tier = "operator"
 # ROUTES-FINISH-1-0-6 B3, plan docs/dev/plans/plan-routes-1-0-6.md T5.3). The start trims are
 # RVR-24 / RVR-25 / MINE-16; no lane before this one passes an `end`.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
+# AUTHORED 2026-12-23, green 2026-12-23_0934.
 #
 # THE HOST is LSD-15's `depot-route-ground-stop-derived`, PARTLY EDITED, NOT FLOWN (that lane's
 # header): the pad-to-station flight of `depot-route-recorded` with 200 s docked at a rover beside
@@ -55,10 +55,10 @@ tier = "operator"
 #   7 tight windows: recordings exact, amounts exact, run instants to 0.1 s.
 #   8 tier operator until the first green flight. 9 flight_efficiency.py owed after it.
 # =====================================================================================
-description = "RVR-29 a supply route ended at an earlier stop (todo ROUTES-FINISH-1-0-6 B3, plan T5.3), never flown: on the derived fixture depot-route-ground-stop-derived the two-stop pad-to-station route is trimmed at its end only (RouteCommand action=trim start=default end=1), so it is a 60 s run to the depot beside the pad: 100 LiquidFuel there at 44279.10 and again one Kerbin turn later at 65828.52 (200 to 400), nothing at the orbiting Depot (600 LiquidFuel, 700 Oxidizer)."
+description = "RVR-29 a supply route ended at an earlier stop (todo ROUTES-FINISH-1-0-6 B3, plan T5.3): on the derived fixture depot-route-ground-stop-derived the two-stop pad-to-station route is trimmed at its end only (RouteCommand action=trim start=default end=1), so it is a 60 s run to the depot beside the pad: 100 LiquidFuel there at 44279.10 and again one Kerbin turn later at 65828.52 (200 to 400), nothing at the orbiting Depot (600 LiquidFuel, 700 Oxidizer)."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route", "route-trim", "route-delivery", "dispatch-cadence", "RVR-29",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/depot-route-ground-stop-derived"

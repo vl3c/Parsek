@@ -8,7 +8,7 @@ tier = "operator"
 # ROUTES-FINISH-1-0-6 B10, plan docs/dev/plans/plan-routes-1-0-6.md T5.10, the F9 and cold-load
 # half; a Rewind and a Re-Fly through a running orbital route stay owed).
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
+# AUTHORED 2026-12-23, green 2026-12-23_0941.
 #
 # WHAT IS NEW HERE. IR-1 is the F9 across a delivery on a GROUND route, saved before any run, over
 # a time jump. LSD-7, LSD-10 and LSD-11 load an orbital route while it WAITS for a launch. No lane
@@ -66,10 +66,10 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 4 min).
 #   9 flight_efficiency.py owed after it.
 # =====================================================================================
-description = "LSD-17 a running orbital supply route across an F9 and a cold load (todo ROUTES-FINISH-1-0-6 B10, plan T5.10), never flown: on bdock-redock-transfer-recorded the route from Station A to Station B is quicksaved 65 s into its first run (4450), delivers at 4547.63, is loaded back with F9 and delivers at 4547.63 again from the quicksave's tanks, then is saved and loaded through the main menu 78 s into its second run (6420) and delivers at 6504.46: two runs and two deliveries on the books, A 60, B 135, the next launch announced at 8298.90 as before the loads."
+description = "LSD-17 a running orbital supply route across an F9 and a cold load (todo ROUTES-FINISH-1-0-6 B10, plan T5.10): on bdock-redock-transfer-recorded the route from Station A to Station B is quicksaved 65 s into its first run (4450), delivers at 4547.63, is loaded back with F9 and delivers at 4547.63 again from the quicksave's tanks, then is saved and loaded through the main menu 78 s into its second run (6420) and delivers at 6504.46: two runs and two deliveries on the books, A 60, B 135, the next launch announced at 8298.90 as before the loads."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "quickload", "cold-load", "main-menu", "timeline-ops",
-        "LSD-17", "pending-flight"]
+        "LSD-17", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
