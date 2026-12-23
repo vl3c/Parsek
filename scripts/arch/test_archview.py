@@ -4336,7 +4336,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Main at c863b1cf5: GhostAttachedMeshes joins: 503.
         # Main at a7be1c905: RecordedDataAppend and ModProgressKeeper join: 505.
         # Main at 5b73dc048: SeamCrossingTracker joins: 506.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [506, 9, 4, 3, 2, 2])
+        # The multiplayer branch: the Space Race window joins ParsekUI's knot: 507.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [507, 9, 4, 3, 2, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4635,10 +4636,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (505 -> 466, 466 -> 437, 437 -> 415, 415 -> 394).
         # Main at 5b73dc048: the edge census's tracker, one more in each (506 -> 467, 467 -> 438,
         # 438 -> 416, 416 -> 395).
+        # The multiplayer branch: the Space Race window goes with the window set (507 -> 467).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 506)
+        self.assertEqual(first["sizeBefore"], 507)
         self.assertEqual(first["sizeAfter"], 467)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
