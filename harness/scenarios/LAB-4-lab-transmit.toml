@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-4-lab-transmit"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-4 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-4 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-4 transmit, twice, and a scene change mid-transmission"). Operator tier and tagged
 # `pending-flight` until a green flight of THIS shape pins the measured values.
 #

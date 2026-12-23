@@ -1595,7 +1595,7 @@ Needs an owner decision: none. No reader needed the old tip to give its fields u
 
 The split scan skips loop-range rows and `CanAutoMerge` refuses rows with user loop settings,
 unchanged. Version 4 cuts at commit, before a loop can be set, so a loopable phase row (the reason
-rows exist per phase, `docs/dev/research/optimizer-meaningful-split-rule.md`) comes out at least as
+rows exist per phase, `docs/dev/done/research/optimizer-meaningful-split-rule.md`) comes out at least as
 fine as under version 3.
 
 ### 5.6 Re-aimed transfers

@@ -656,7 +656,7 @@ python -c "import sys; sys.path[:0]=['lib','.']; import run,hlib; s=run.load_all
 ```
 
 The open decisions and their evidence come from a read-only decision memo written after the
-wave: `docs/dev/research/wave-0910-open-decisions-2026-09-11.md`, cited below as "memo sN".
+wave: `docs/dev/done/research/wave-0910-open-decisions-2026-09-11.md`, cited below as "memo sN".
 How to use this register:
 - (B) lists the operator's calls.
 - (C) is the ranked work; each item names the (B) calls it waits on.

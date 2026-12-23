@@ -36,7 +36,7 @@ spec that declares ``[expectations.flightCensus]`` must drive ``SetSetting
 ghostRenderTracing=true``. A declared block over a log with no census line is a MISMATCH.
 REPORT-ONLY unless the block declares ``gating = true``; the armed set is pinned by
 ``FLIGHTCENSUS_ARMED_SPECS`` in ``test_flightcensus.py``. Side-effect-free: ``run.py`` hands the log
-text in. Plan: ``docs/dev/plans/flight-ghost-census.md``.
+text in. Plan: ``docs/dev/done/plans/flight-ghost-census.md``.
 """
 
 from __future__ import annotations

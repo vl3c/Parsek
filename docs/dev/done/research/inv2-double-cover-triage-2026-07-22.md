@@ -131,7 +131,7 @@ Draft entry for docs/dev/todo-and-known-bugs.md:
 > RestoreTrackSectionAfterFalseAlarm (FlightRecorder.cs ~7931-7947), and/or apply
 > MergeTree's section-overlap reconcile when persisting pending trees. Not a #1304
 > regression (that was checkpoint-bridge overlaps; this is the physical
-> stop/resume seam). Triage: docs/dev/research/inv2-double-cover-triage-2026-07-22.md.
+> stop/resume seam). Triage: docs/dev/done/research/inv2-double-cover-triage-2026-07-22.md.
 
 ## Evidence index
 

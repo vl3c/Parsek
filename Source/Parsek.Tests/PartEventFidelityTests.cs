@@ -17,7 +17,7 @@ namespace Parsek.Tests
     ///   S4. An EVA kerbal's jetpack: deploy / stow, sustained thrust, and ragdoll.
     ///
     /// The corresponding WON'T verdicts (the science timeline) are documented in
-    /// docs/dev/research/part-action-recording-audit-2026-08-09.md §2, not here — there is no
+    /// docs/dev/done/research/part-action-recording-audit-2026-08-09.md §2, not here — there is no
     /// code to guard for a signal deliberately not recorded.
     /// </summary>
     public class PartEventFidelityTests

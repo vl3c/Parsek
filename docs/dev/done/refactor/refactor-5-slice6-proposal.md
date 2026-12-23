@@ -1,5 +1,7 @@
 # Refactor-5 Slice 6 Proposal — Runtime / IMGUI / Harmony Extractions (Deferred)
 
+> Archived 2026-12-23: never started; its line references are from June. Refactor candidates still worth a look are in `docs/dev/plans/refactor-remaining-opportunities.md`.
+
 **Date:** 2026-06-14. **Status:** Proposal (not implemented). **DEFERRED** until a
 work block explicitly budgets in-game validation.
 **Roadmap:** `docs/dev/refactor-5/refactor-5-slices.md` (shared rules + validation gate).
