@@ -111,7 +111,6 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
         } else if (l.kind == "cross" && Y.g && !locked(Y.b) && z.dock - Y.dn - z.E > 2) err("level", name, z.dock - Y.dn - z.E);
         if (l.kind == "cross") {
           const c = l.c,
-            s1 = near(z.L - l.s0, X.o.T),
             s2 = near(z.dock - l.e0, Y.o.T);
           if (!c.turn && (z.at || z.aim)) {
             // up: the ship is on the far side of the planet from where the moon will be, and the station is where it docks. down:
@@ -130,13 +129,17 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
             }
           } else if (!X.o.no || !Y.o.no) {
             // half of a trip by a low orbit round the planet
-            if (Math.abs(near(z.L - l.s0, X.o.T)) > 2 && !(X.g && locked(X.b))) err("via", name, 1);
+            const q1 = near(z.L - l.s0 - (z.aim ? (X.o.T * (z.G - l.G0)) / O[X.b].T : 0), X.o.T);
+            if (Math.abs(q1) > 2 && !(X.g && locked(X.b))) err("via", name, q1);
           } else if (!turns(l) && !tilts(l)) {
-            if (!(X.g && locked(X.b)) && Math.abs(near(z.L - l.s0, X.o.T)) > 2) err("start", name, s1);
-            // a way in that is turned to the landing place: the corner says by how much
-            const s3 = near(s2 - ((z.bend || 0) / 360) * Y.o.T, Y.o.T);
+            // a trip that leaves or arrives without an orbit: the place stands to the side the ship leaves or comes from as in the
+            // flight, and that side turns with the planet. With an orbit: it is back at its recorded angle.
+            const turned_ = (t, b, r) => (z.aim || z.bend ? (r.T * t) / O[b].T : 0),
+              q1 = near(z.L - l.s0 - (!on(l, "dep") ? turned_(z.G - l.G0, X.b, X.o) : 0), X.o.T),
+              q2 = near(z.dock - l.e0 - (!on(l, "arr") ? turned_(z.E - l.E0, Y.b, Y.o) : 0) - ((z.bend || 0) / 360) * Y.o.T, Y.o.T);
+            if (!(X.g && locked(X.b)) && Math.abs(near(z.L - l.s0, X.o.T)) > 2 && Math.abs(q1) > 2) err("start", name, q1);
             if (z.bend && !Y.g) err("bend", name, z.bend);
-            if (!lev && !(Y.g && locked(Y.b)) && Math.abs(s3) > 2) err("end", name, s3);
+            if (!lev && !(Y.g && locked(Y.b)) && Math.abs(s2) > 2 && Math.abs(q2) > 2) err("end", name, q2);
             if (!c.turn && Math.abs(near(z.G - c.W0, c.P)) > 2) err("moon", name, 1);
           } else {
             const sp = (TAU * (z.L - l.s0)) / O[c.k1 || c.k2].T;

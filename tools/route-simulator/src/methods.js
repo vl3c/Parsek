@@ -28,7 +28,7 @@ const HOW = {
   },
   "planet-to-tilted-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station is in place.",
+    plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station or the base is in place.",
     st: "Not built.",
   },
   "moon-to-moon": {

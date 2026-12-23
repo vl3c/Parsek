@@ -95,6 +95,7 @@ const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
+    if (l.kind != "cross") return `${nm(l.Y)} is in place`;
     return c.turn
       ? `${c.k1 ? The(c.k1) : cap(nm(l.X))} and ${c.k2 ? the(c.k2) : nm(l.Y)} are in the right position to each other`
       : mo == "plan" && (turns(l) || tilts(l))
@@ -103,7 +104,7 @@ const inPlace = (l) => {
   },
   list = (a) => a.slice(0, -1).join(", ") + " and " + a[a.length - 1],
   cap = (s) => s[0].toUpperCase() + s.slice(1),
-  low = (s) => (/^The /.test(s) ? "the " + s.slice(4) : s);
+  low = (s) => (/^(The|Stop|A) /.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 function why2(p) {
   const r = p.r,
     l = r.l,
@@ -424,6 +425,9 @@ function bars(Q, y, h, X, end, old) {
 }
 let ENDS = {};
 const cad = (Q) => (Q.length > 1 ? (Q[Q.length - 1].end - Q[0].end) / (Q.length - 1) : null);
+// how many ships the time between deliveries is averaged over: where good and bad launches come in long rows, more of them
+const many = (R) => (R.legs.every((l) => l.kind != "cross") ? 200 : R.legs.some((l) => l.c && l.c.P > 20 * KY) ? 18 : 6),
+  gaps = (Q) => Q.slice(1).map((r, i) => r.end - Q[i].end);
 let x0 = 0,
   x1 = 1;
 function lines() {
@@ -437,7 +441,7 @@ function lines() {
     y = sm ? 20 : 4;
   MO.forEach(([m, n]) => {
     const Q = RU[m] || [],
-      c = cad(Q);
+      c = cad(RU[m + "N"] || Q);
     if (sm) y += 0;
     s += `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="36" fill="var(--sea)" opacity=".45"/>`;
     const b = bars(Q, y, 36, X, END, m == "old");
@@ -464,6 +468,7 @@ function one() {
   if (!Q.length) {
     E("rone").innerHTML = "";
     E("rtab").innerHTML = "";
+    E("ronet").textContent = "";
     return;
   }
   const i = run(),
@@ -526,10 +531,14 @@ function nums() {
     far = (r) =>
       r.ph.reduce((a, p) => a + (p.k == "circ2" && p.r.hold ? p.b - p.a : 0), 0),
     x = av((r) => r.o.reduce((a, z) => a + z.x, 0)),
-    c = cad(Q),
+    N = RU[mo + "N"] || Q,
+    c = cad(N),
+    g = gaps(N),
+    lo = Math.min(...g),
+    hi = Math.max(...g),
     tot = av((r) => r.end - r.L);
   f.innerHTML = [
-    [c ? dur(c) : "only once", "between deliveries, on average"],
+    [c ? dur(c) : "only once", `between deliveries, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}`],
     [dur(tot), "for one ship, from start to end"],
     [dur(av((r) => sum(r, "trip", "in", "up", "down"))), "of that is flying"],
     [dur(av((r) => sum(r, "circ", "circ2") - far(r))), "is circling"],
@@ -540,7 +549,7 @@ function nums() {
     .join("");
   let W = null;
   for (const r of Q) for (const p of r.ph) if (p.k != "trip" && p.k != "in" && p.k != "load" && (!W || p.b - p.a > W.b - W.a)) W = p;
-  const idle = c ? c - tot : 0,
+  const idle = c && !R.over ? c - tot : 0,
     first = R.legs[0];
   let s =
     W && W.b - W.a > 3600
@@ -594,6 +603,11 @@ function solve() {
       }
       return q;
     };
+    const N = many(R);
+    RU.planN = N > 6 ? runsNew(R, N) : n;
+    RU.oldN = N > 6 && o.length ? runsOld(R, N) : o;
+    R.over = false;
+    runsNew(R, 6);
     RU.plan = fill(n, runsNew);
     RU.old = o.length ? fill(o, runsOld) : o;
     END = ENDS[mo];
@@ -602,7 +616,11 @@ function solve() {
   if (!R) RU = {};
   show();
   clearTimeout(detail.h);
-  detail.h = setTimeout(detail, 150);
+  detail.h = setTimeout(() => {
+    detail();
+    compare();
+    if (toLink.on) toLink();
+  }, 150);
 }
 function show() {
   if (!R) {
@@ -655,7 +673,7 @@ function orbits() {
           (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
           ".",
       );
-    if (z.tour) {
+    if (R.legs.some((l) => l.tour)) {
       const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
       say.push(
         `Flies every launch that fits closely, or the best one when none comes within 20 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
@@ -831,14 +849,16 @@ E("rvw").onclick = (e) => {
     .forEach((z) => z.setAttribute("aria-pressed", z === b));
   draw();
 };
-seg("rmo", MO, "plan", (v) => {
+const modes = () => seg("rmo", MO, mo, (v) => {
   mo = v;
   END = ENDS[v];
   stopR();
   T = K().length ? K()[0].L : T0;
   ri = -1;
   show();
+  toLink();
 });
+modes();
 // ---- the list of stops
 function edit() {
   E("rst").innerHTML =
@@ -879,21 +899,22 @@ const spot0 = (s) => {
   s.lat = k ? KSC.lat : 0;
   s.lon = k ? KSC.lon : 0;
 };
+// slingshots and mother ships belong to the examples: another list of stops is an ordinary route
+const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", 100))));
 E("rst").onchange = (e) => {
   const q = e.target,
     s = ST[q.dataset.i],
     p = q.dataset.p;
   if (!s || q.type == "range") return;
   if (p == "b") {
-    delete s.own;
-    delete s.past;
+    plain();
     s.dep = s.arr = s.via = null;
-    ST.forEach((z) => delete z.tour);
     s.b = q.value;
     s.h = O[s.b].lo;
     if (!hasGround(s.b)) s.g = 0;
     if (s.g) spot0(s);
   } else if (p == "g") {
+    if (s.past || s.own) plain();
     s.g = +q.value;
     s.h = s.h || O[s.b].lo;
     if (s.g) spot0(s);
@@ -914,8 +935,12 @@ E("rst").oninput = (e) => {
   if (!s || q.type != "range") return;
   if (p == "h") {
     s.h = s2h(s.b, +q.value);
-    const z = ST.find((z) => z != s && !z.g && z.b == s.b && Math.abs(z.h - s.h) < 0.03 * (z.h + s.h));
+    // near another stop it is the same station, but not next to it in the list
+    const at = ST.indexOf(s),
+      next = (z) => z && !z.g && z.b == s.b && z.h == s.h,
+      z = ST.find((z, j) => Math.abs(j - at) > 1 && !z.g && z.b == s.b && Math.abs(z.h - s.h) < 0.03 * (z.h + s.h));
     if (z) s.h = z.h;
+    for (let v = +q.value, d = v < 500 ? 5 : -5; next(ST[at - 1]) || next(ST[at + 1]); ) s.h = s2h(s.b, (v += d));
     E("rh" + i).textContent = km(s.h);
   } else if (p == "wl") {
     s.wl = +q.value;
@@ -940,10 +965,12 @@ E("rst").onclick = (e) => {
   if (!b) return;
   if (b.id == "radd") {
     const l = ST[ST.length - 1];
-    ST.push({ ...l, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10, dep: null, arr: null, via: null });
+    if (l.b == DOT) ST.push(OR("Kerbin", 100));
+    else ST.push({ ...l, past: null, tour: null, own: null, g: l.g ? 0 : l.g, h: l.g ? O[l.b].lo : O[l.b].mid, stay: 10, dep: null, arr: null, via: null });
     return redo();
   }
   const i = +b.dataset.i;
+  plain();
   if (b.dataset.p == "del") ST.splice(i, 1);
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
@@ -978,6 +1005,151 @@ addEventListener("resize", () => {
     show();
   }
 });
+// ---- every choice of the loiter orbits of this route, side by side
+const LOITER = 6; // switches at most: 64 rows
+function choices() {
+  const o = [];
+  if (R)
+    R.legs.forEach((l, i) => {
+      if (ends(l).dep[1]) o.push([i, "dep"]);
+      if (i == R.legs.length - 1 && canVia(l)) o.push([(i + 1) % ST.length, "via"]);
+      if (ends(l).arr[1]) o.push([(i + 1) % ST.length, "arr"]);
+    });
+  return o;
+}
+const isOn = ([i, k]) => +(k == "via" ? !!legAt(i, k).via : on(legAt(i, k), k));
+let cjob = 0;
+function compare() {
+  const me = ++cjob,
+    all = choices(),
+    F = all.slice(0, LOITER),
+    open = E("rcmp").open;
+  E("rcmp").hidden = !F.length;
+  if (!F.length || !open) return;
+  const now = F.map(isOn).join(""),
+    rows = [];
+  const draw = () => {
+    if (me != cjob) return;
+    const S = [...rows].sort((a, b) => a.c - b.c || a.tot - b.tot || a.x - b.x);
+    E("rcmpt").innerHTML =
+      `<thead><tr>${F.map(([i, k]) => `<th class="l">Stop ${i + 1}, ${k == "dep" ? "before leaving" : k == "arr" ? "on arrival" : "on the way, round " + the(legAt(i, k).c.k2)}</th>`).join("")}<th>Between deliveries</th><th>One flight</th><th>Extra fuel</th><th></th></tr></thead><tbody>` +
+      S.map(
+        (r) =>
+          `<tr${r.key == now ? ' class="on"' : ""}>${[...r.key].map((v) => `<td class="l">${+v ? "Loiter orbit" : "None"}</td>`).join("")}<td>${r.c < Infinity ? dur(r.c) : "only once"}</td><td>${dur(r.tot)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td><td>${r.key == now ? "shown" : `<button type="button" data-key="${r.key}">Show</button>`}</td></tr>`,
+      ).join("") +
+      "</tbody>";
+    E("rcmpn").textContent =
+      (rows.length < 2 ** F.length ? "Working out the rest... " : "") +
+      "Shortest time between deliveries first, ideal timing. Where a flight without a loiter orbit costs too much fuel, the ship circles after all." +
+      (all.length > LOITER ? ` This route has ${all.length} switches; only the first ${LOITER} are compared.` : "");
+  };
+  let n = 0;
+  const step = () => {
+    if (me != cjob) return;
+    for (const t = Date.now(); n < 2 ** F.length && Date.now() - t < 60; n++) {
+      const key = F.map((_, j) => ((n >> j) & 1 ? 0 : 1)).join(""),
+        S = ST.map((s) => ({ ...s }));
+      F.forEach(([i, k], j) => (S[i][k] = key[j] == "1"));
+      const r = build(S, BK);
+      setEnds(r, S);
+      const q = runsNew(r, many(r));
+      if (!q.length) continue;
+      const av = (f) => q.slice(0, 6).reduce((a, r) => a + f(r), 0) / Math.min(6, q.length);
+      rows.push({ key, c: cad(q) || Infinity, tot: av((r) => r.end - r.L), x: av((r) => r.o.reduce((a, z) => a + z.x, 0)) });
+    }
+    draw();
+    if (n < 2 ** F.length) setTimeout(step, 0);
+  };
+  step();
+}
+E("rcmp").ontoggle = compare;
+E("rcmpt").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  choices()
+    .slice(0, LOITER)
+    .forEach(([i, k], j) => (ST[i][k] = b.dataset.key[j] == "1"));
+  ri = -1;
+  solve();
+};
+// ---- the whole setup in the address of the page, so that it can be kept as a bookmark or sent
+const num = (v) => +(+v).toFixed(4);
+function toLink() {
+  const bit = (v) => (v == null ? "" : +v);
+  const s = ST.map((s) =>
+    [s.b, s.g ? "g" : "o", ...(s.g ? [num(s.lat), num(s.lon)] : [num(s.h), ""]), bit(s.dep), bit(s.arr), bit(s.via), s.wl || "", s.past || "", s.tour || "", s.own ? 1 : ""].join(",").replace(/,+$/, ""),
+  ).join(";");
+  const shape = !E("stagesec").hidden && A.b == Z.b && (A.hi != A.h || Z.hi != Z.h || Z.tilt) ? "&shape=" + [A.hi, Z.hi, Z.tilt, Z.turn].map(num).join(",") : "";
+  try {
+    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (mo == "old" ? "&today" : "") + shape);
+  } catch (e) {} // a page inside another one may not change its address
+}
+function fromLink() {
+  let m, h;
+  try {
+    h = decodeURIComponent(location.hash);
+  } catch (e) {
+    return false;
+  }
+  if (!(m = /^#stops=([^&]+)/.exec(h))) return false;
+  const lim = (v, a, b) => Math.min(b, Math.max(a, +v || 0)),
+    bit = (v) => (v == "1" ? true : v == "0" ? false : null);
+  const S = m[1].split(";").slice(0, 8).map((t) => {
+    const [b, g, p, q, dep, arr, via, wl, past, tour, own] = t.split(",");
+    if (!NAMES.includes(b) && b != DOT) return null;
+    const s = g == "g" && hasGround(b) ? GD(b, lim(p, -85, 85), lim(q, -180, 180)) : OR(b, b == DOT ? +p || 0 : lim(p, hmin(b), hmax(b)));
+    if (b == DOT && g == "g") s.g = 1;
+    Object.assign(s, { dep: bit(dep), arr: bit(arr), via: bit(via), wl: lim(wl, 0, 10) });
+    if (NAMES.includes(past)) s.past = past;
+    if (Object.hasOwn(TOURS, tour || "")) s.tour = tour;
+    if (own == "1") s.own = 1;
+    return s;
+  });
+  if (S.length < 2 || S.includes(null)) return false;
+  const old = ST;
+  ST = S;
+  BK = false;
+  vw = "auto";
+  mo = /&today(&|$)/.test(h) ? "old" : "plan";
+  if (!ST.some((s) => s.past || s.tour || s.own || s.b == DOT)) fixS();
+  solve();
+  if (!R) {
+    ST = old;
+    solve();
+    return false;
+  }
+  modes();
+  edit();
+  E("rex")
+    .querySelectorAll("button")
+    .forEach((b) => b.setAttribute("aria-pressed", false));
+  const d = /&shape=([-\d.,]+)/.exec(h);
+  if (d) {
+    clearTimeout(detail.h);
+    detail();
+    const [a, z, i, u] = d[1].split(",").map(Number);
+    if (pair() && A.b == Z.b && [a, z, i, u].every(Number.isFinite)) {
+      if (!A.g) A.hi = lim(a, A.h, hmax(A.b));
+      Object.assign(Z, { hi: lim(z, Z.h, hmax(Z.b)), tilt: lim(i, 0, 180), turn: lim(u, 0, 355) });
+      use(now2());
+    }
+  }
+  toLink();
+  return true;
+}
+addEventListener("hashchange", fromLink);
+E("rlink").onclick = async () => {
+  toLink();
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(location.href);
+  } catch (e) {
+    ok = false;
+  }
+  E("rlinkn").textContent = ok ? "Copied. Opening the link shows this setup again." : "The address of this page is the link: copy it from the address bar.";
+  clearTimeout(toLink.h);
+  toLink.h = setTimeout(() => (E("rlinkn").textContent = ""), 6000);
+};
 // ---- the part "Two stops in detail": it follows the route when the route is one pair that it can show
 const pair = () => {
   if (!R || BK || ST.length != 2 || only()) return null;
@@ -1009,12 +1181,13 @@ toRoute = () => {
   solve();
   edit();
 };
-load(1);
-{
+if (!fromLink()) {
+  load(1);
   const p = K()[1].ph.find((z) => z.k == "trip");
   T = p.a + 0.45 * (p.b - p.a);
   tickR();
 }
+setTimeout(() => (toLink.on = true), 400); // the plain address stays until something is changed
 window.RT = {
   ship,
   frameOf,

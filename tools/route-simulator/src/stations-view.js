@@ -165,8 +165,8 @@ function whyPad(c) {
       ? "The station stands still over the ground"
       : `The station passes over the launch site every <b>${dur(c.pass)}</b>`;
   if (!c.turned)
-    return `${p}, but ${c.use ? "that is not sooner than the exact window" : "never close enough to where the turned flight meets it"}. So the ship waits for the exact window, as today.`;
-  return `${p}. ${c.use > 0.995 ? "The ship can take every pass" : `The ship can take about ${nf(100 * c.use)} of 100 passes: on the others the station is too far beside the path`}. It may be moved over by at most ${nf(c.far / 1e3, 1)} km on the last quarter lap (2% of the speed of B). Takeoff and climb always stay on their ground. Planned: today's game waits for the exact window.`;
+    return `${p}, but ${c.use ? "that is not sooner than the exact window" : "never close enough to where the turned flight meets it"}. So the ship waits for the exact window.`;
+  return `${p}. ${c.use > 0.995 ? "The ship can take every pass" : `The ship can take about ${nf(100 * c.use)} of 100 passes: on the others the station is too far beside the path`}. It may be moved over by at most ${nf(c.far / 1e3, 1)} km on the last quarter lap (2% of the speed of B). Takeoff and climb always stay on their ground. Today's game does this too.`;
 }
 function drawCross() {
   const c = cur,

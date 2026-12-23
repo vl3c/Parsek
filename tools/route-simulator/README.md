@@ -14,6 +14,9 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Ideal | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
+Every setup has its own address: the list of stops, the loiter orbits and the shapes of "Two stops in detail" are kept after the `#`
+("Copy a link to this setup"). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
+
 ## Changing it
 
 Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.html` with the change

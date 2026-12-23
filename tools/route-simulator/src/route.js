@@ -142,7 +142,7 @@ function build(stops, back, wl = waits(stops), at = null) {
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
 // ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
 // round one body with an end on the ground. Two stations round one body circle instead (the 2% rule).
-const EVEN = { Mun: 1, Laythe: 1, Vall: 1, Tylo: 1 };
+const EVEN = { Mun: 1, Ike: 1, Laythe: 1, Vall: 1, Tylo: 1 };
 const turns = (l) =>
   l.kind == "same" ? !!(l.X.g || l.Y.g) : l.kind == "cross" && !l.c.turn && !!(EVEN[l.c.k1 || l.c.k2] || TILT[l.c.k1]);
 // Moons on a tilted orbit. The ship moves into the moon's plane on the way, or out of it on the way back. The page draws
@@ -300,21 +300,25 @@ function round(l, due) {
 // A trip between two planets, or two moons, without an orbit at one end or both: the new path of each window leaves, or
 // arrives, when the place at that end is where it has to be. null when that costs more than `lim` m/s.
 function aimed(l, due, D, A, lim) {
-  const c = l.c,
-    x = l.x,
+  const { c, x, X, Y } = l,
     d1 = !D && x.TA,
     d2 = !A && x.TB,
+    // the ship leaves and arrives on another side of the planet in every window: that side turns with the planet round `anc`, so
+    // a place on the ground, or a station, is right when it stands to that side as in the recorded flight
+    day = (T, b) => 1 / (1 / T - 1 / O[b].T),
+    S1 = d1 && day(x.TA, X.b),
+    S2 = d2 && day(x.TB, Y.b),
     list = (t, T, n) => Array.from({ length: 2 * n + 1 }, (_, i) => t + (i - n) * T);
   for (let j = Math.max(0, Math.floor((due - c.W0) / c.P)), z = 0; z < 400; z++, j++) {
     const W = c.W0 + j * c.P,
       F = W + c.tau,
       Gs = d1
-        ? list(W + near(x.s0 + x.up - W, x.TA), x.TA, 1)
+        ? list(W + near(l.G0 + (S1 * (x.s0 + x.up - l.G0)) / x.TA - W, S1), Math.abs(S1), 1)
         : c.M1
           ? list(W + near(c.p1 - W, c.M1), c.M1, 3)
           : null,
       Es = (
-        d2 ? list(F + near(x.e0 - x.dn - F, x.TB), x.TB, 2) : c.M2 ? list(F + near(c.p2 - F, c.M2), c.M2, 12) : []
+        d2 ? list(F + near(l.E0 + (S2 * (x.e0 - x.dn - l.E0)) / x.TB - F, S2), Math.abs(S2), 2) : c.M2 ? list(F + near(c.p2 - F, c.M2), c.M2, 12) : []
       ).filter((e) => Math.abs(e - F) < 0.35 * c.tau);
     let b = null;
     const add = (g, e, q) => {
@@ -351,7 +355,7 @@ function byPlanet(l, due) {
       r = p.R + p.lo * 1e3,
       V = { b: c.k2, h: p.lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b: c.k2, h: p.lo, r, T: per(p.mu, r), th: 0, no: 0 } };
     l.v = [
-      { i, ang, X, Y: V, kind: "cross", c: cross(X.b, X.o.h, V.b, V.h), x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0 },
+      { i, ang, X, Y: V, kind: "cross", c: cross(X.b, X.o.h, V.b, V.h), x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0, G0: l.G0 },
       { i, ang, X: V, Y, kind: "cross", c: cross(V.b, V.h, Y.b, Y.o.h) },
     ];
   }
@@ -369,7 +373,7 @@ function byPlanet(l, due) {
     E = G + c.tau,
     b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
   const o = { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a };
-  if (Y.g && !A && !locked(Y.b)) o.bend = corner(l, o.dock);
+  if (Y.g && !A && !locked(Y.b)) o.bend = corner(l, o);
   return [{ ...r, l: u, due }, { ...level({ ...v, e0: l.e0, E0: l.E0 }, o), l: v }];
 }
 // To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
@@ -442,6 +446,7 @@ function byTour(l, due) {
     Object.assign(z, { dock: z.E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
     z.tilt = w.c;
     z.speed = w.p;
+    o[n - 1] = { ...level({ ...l.v[n - 1], e0: l.x.e0, E0: W.rec[W.rec.length - 1] }, z), l: l.v[n - 1] };
     return o;
   }
   return null;
@@ -529,7 +534,9 @@ function rare(l, due) {
   const w = crossGen(c, due, 0, x);
   if (w && w.G - due <= max) return null;
   let b = null;
-  for (let g = due + 10 * KD; g <= due + max; g += max / 60)
+  // every half year or so counted from the window, so that ships that wait together leave together
+  const step = c.P / 80;
+  for (let g = c.W0 + Math.ceil((due + 10 * KD - c.W0) / step) * step; g <= due + max; g += step)
     for (let f = 0.35; f <= 2; f += 0.03) {
       const q = trip(c, g, g + f * c.tau);
       if (!b || q < b.q) b = { q, g, e: g + f * c.tau };
@@ -584,7 +591,7 @@ function fly(l, due) {
     if (!r && !q0 && !a && l.Y.g) {
       const u = { ...l, x: { ...l.x, TB: 0 } };
       r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
-      if (r) r = { ...r, bend: corner(l, r.dock) };
+      if (r) r = { ...r, bend: corner(l, r) };
     }
     if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
   }
@@ -592,8 +599,9 @@ function fly(l, due) {
   if (r && l.Y.own && l.kind == "cross") r = { ...r, dock: r.E, nb: 0 };
   return r && { ...level(l, r), l, due };
 }
-// how far the recorded way in is turned for a landing at `dock` (degrees)
-const corner = (l, dock) => (360 * near(dock - l.e0, l.Y.o.T)) / l.Y.o.T;
+// how far the recorded way in is turned for a landing (degrees), measured from the side the ship comes from, which turns with
+// the planet
+const corner = (l, r) => 360 * near((r.dock - l.e0) / l.Y.o.T - (r.E - l.E0) / O[l.Y.b].T, 1);
 const tag = (r, need) => r && (need ? { ...r, need } : r);
 function runNew(R, due, minG = -1) {
   const go = (d) => {
@@ -659,21 +667,24 @@ function runsNew(R0, N = 12) {
     R = R0.best || R0;
   let d = R0.end0,
     g = -1;
-  for (let i = 0; i < 10 * N && o.length < N; i++) {
+  for (let i = 0; i < 40 * N && o.length < N; i++) {
     const r = runNew(R, d, g);
     if (!r) break;
     // a ship that leaves later and still comes home with the one before, because both wait for the same later window, replaces it
-    if (o.length && r.end < o[o.length - 1].end + 60) o.pop();
+    while (o.length && r.end < o[o.length - 1].end + 60) o.pop();
     o.push(r);
     d = r.end;
     g = -1;
     if (R.wi >= 0 && r.end - r.L > R.legs[R.wi].c.P) {
-      d = r.L + 1;
+      // a ship that waits long for a later window: the ones that leave a little after it wait for the same window, so go on near
+      // the last of them
+      const w = r.ph.reduce((a, p) => (p.k == "wait" && p.i > R.wi ? Math.max(a, p.b - p.a) : a), 0);
+      d = r.L + 1 + (w > 3 * R.legs[R.wi].c.P ? 0.8 * w : 0);
       // past the 1 s that crossGen allows, or the same launch window comes back
       g = r.o[R.wi].G + 60;
-      R0.over = true;
     }
   }
+  R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
   return o;
 }
 // a long trip that today's game does not aim: its target is somewhere else when the ship gets there
