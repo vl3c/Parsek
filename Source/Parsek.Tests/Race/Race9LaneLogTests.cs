@@ -172,7 +172,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(23, required.Length);
+            Assert.Equal(24, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
