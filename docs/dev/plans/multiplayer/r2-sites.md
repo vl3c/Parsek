@@ -1055,6 +1055,23 @@ Logging (tag `RaceSites`, design section 10):
   without it.
 - **PC:** yes (pictures).
 - **Risk:** low.
+- **As built** (todo id `MP-RACE-SITES`): `SiteRow.GrassRed` / `GrassGreen` / `GrassBlue`, a factor per
+  channel, and `RaceWorld/RaceSitesWorld.Grass.cs`. The plates are the 13 materials
+  `ksc_exterior_terrain_grass_*` with the shader `KSP/Scenery/Diffuse Ground KSC`, which holds the grass
+  colour (`_GrassColor`) apart from the paving's, and no building uses it. So no material is copied: the
+  colour is laid over the material per renderer and material slot (`MaterialPropertyBlock`), and the way back
+  clears it. A building's new model, after a load or an upgrade, gets it at `OnUpgradeableObjLevelChange`.
+  - The factors are ground over plate on the daylight pictures of the 2026-12-23 flights, divided by the same
+    ratio at the stock KSC (1.02 / 1.03 / 0.91), so the faint difference stock has stays.
+  - Tests: `SiteTableTests.GrassTint_DarkensEverySiteButStocks`; in-game `RaceSites.GrassPlates` and
+    `RaceSitesStock.GrassPlatesWhenStock`.
+  - Flown 2026-12-23 (ground over plate, red / green / blue): stock KSC 1.019 / 1.025 / 0.911, site 1
+    1.018 / 1.024 / 0.918, site 2 1.028 / 1.033 / 0.922, site 3 at its new place 1.017 / 1.030 / 0.913. No
+    factor needs a correction. In single player afterwards the plates have stock's colour again.
+  - Known difference from stock: the glow under the mouse (`SpaceCenterBuilding.HighLightBuilding` sets a
+    block on the whole renderer) does not reach a coloured plate, since a block on a material slot replaces
+    the renderer's. The buildings glow as before. A block on the whole renderer is no way out: the first
+    hover would wipe the colour.
 
 ### 4.2 Order
 
