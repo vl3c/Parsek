@@ -199,5 +199,22 @@ namespace Parsek.Tests
             Assert.Equal(PartParityShapeRules.All.Length, PartParityShapeRules.All.Select(c => c.Label).Distinct().Count());
             Assert.All(PartParityShapeRules.All, c => Assert.True(c.Fields.Length > 0 && c.SizeMeters > 0));
         }
+
+        /// <summary>The clip length is stored under the hidden copy's own name, so a lookup by the plain part
+        /// name misses it on a reshaped part and a 10 s petal plays in the 3 s default.</summary>
+        [Fact]
+        public void NoClipLengthIsLookedUpByThePlainPartName()
+        {
+            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost"));
+            int lookups = 0;
+            foreach (string path in System.IO.Directory.GetFiles(dir, "GhostVisualBuilder*.cs"))
+            {
+                string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
+                Assert.DoesNotContain("ResolveDeployableClipSeconds(partName", src);
+                lookups += src.Split(new[] { "ResolveDeployableClipSeconds(" }, System.StringSplitOptions.None).Length - 1;
+            }
+            Assert.True(lookups > 5, "the scan found no clip length lookup to check");
+        }
     }
 }

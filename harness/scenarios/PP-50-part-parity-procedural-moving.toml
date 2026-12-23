@@ -7,7 +7,8 @@ tier = "operator"
 #
 # THREE LABELS. `pp50fx`: the booster's plume, which leaves the bell the player chose, scaled
 # and tilted. `pp50st`: every orbit state (a fairing shell opened on its hinge, a heat shield's
-# skirt jettisoned). `pp50mo`: the wings that turn as control surfaces.
+# skirt jettisoned). `pp50mo`: how fast a wing turns as a control surface and a fairing petal
+# opens (its clip is 10 s and it stops half way; the log line below pins that length).
 #
 # GATES. PP-49's.
 #
@@ -45,9 +46,9 @@ steps = [
   # Every orbit state.
   { cmd = "PartParitySweep", args = { label = "pp50st", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp50st", op = "run", source = "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings", states = "all", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  # Control surfaces.
+  # Control surfaces and opening petals, over time.
   { cmd = "PartParitySweep", args = { label = "pp50mo", op = "reset" }, expect = "OK", budget = 120 },
-  { cmd = "PartParitySweep", args = { label = "pp50mo", op = "run", source = "B9_Aerospace_ProceduralWings", motion = "control-surface", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp50mo", op = "run", source = "ProceduralFairings,B9_Aerospace_ProceduralWings", motion = "control-surface,animate-generic", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -73,6 +74,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp50st elapsed=[0-9.]+s label=pp50st done=true ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp50mo op=run ok=true label=pp50mo done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp50mo elapsed=[0-9.]+s label=pp50mo done=true ",
+  "\\[GhostVisual\\].*AnimateGeneric 'KzProcFairingSide[12]' pid=[0-9]+: event marks the end of the motion; extend=5\\.00s retract=5\\.00s \\(clip=10\\.00s speed=1\\.00/1\\.00 travel=0\\.50\\)",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=ProceduralPart copy=#[0-9]+ ms=",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=FairingSide copy=#[0-9]+ ms=",
   "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=Wing copy=#[0-9]+ ms=",

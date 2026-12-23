@@ -22536,7 +22536,8 @@ class PartParityProceduralLanesShapeTests(unittest.TestCase):
         "PP-50-part-parity-procedural-moving.toml": {
             "pp50fx": ({"filter": "proceduralTankSRB", "fx": "plume", "skins": "shaped"}, 1),
             "pp50st": ({"source": MODS, "states": "all", "skins": "shaped"}, 1),
-            "pp50mo": ({"source": "B9_Aerospace_ProceduralWings", "motion": "control-surface",
+            "pp50mo": ({"source": "ProceduralFairings,B9_Aerospace_ProceduralWings",
+                        "motion": "control-surface,animate-generic",
                         "skins": "shaped"}, 1)},
     }
 

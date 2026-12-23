@@ -75,7 +75,8 @@ namespace Parsek.TestCommands
                 "sharedEdgeTypeLeading=2", "sharedEdgeTypeTrailing=3"),
             WingCase("mirrored-coloured", 4.0, MirrorKey + "=True", "sharedBaseLength=3", "sharedBaseWidthRoot=1.2", "sharedBaseWidthTip=0.8",
                 "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
-                "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6"),
+                "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6", "sharedColorSTSaturation=1", "sharedColorSTBrightness=0.9",
+                "sharedColorSBOpacity=1", "sharedColorSBHue=0.05", "sharedColorSBSaturation=1", "sharedColorSBBrightness=0.9"),
         };
 
         private static PartParityShapeCase Case(string label, ProceduralPartKind kind, string needs, double size, params string[] fields)

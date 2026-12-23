@@ -103,7 +103,7 @@ namespace Parsek
             // The part's own length key holds whichever clip was sampled last.
             float firstSeconds = ResolveDeployableClipSeconds(ClipLengthKey(partKey, firstClip));
             DeployableGhostInfo second = ResolveSampledStatesToDeployableInfo(
-                SampleModPartClipStates(prefab, secondClip, row.StowedTime, row.deployedTime),
+                prefab, SampleModPartClipStates(prefab, secondClip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             float secondSeconds = ResolveDeployableClipSeconds(ClipLengthKey(partKey, secondClip));
             if (second == null)
@@ -172,7 +172,7 @@ namespace Parsek
                 float? stop = module.row != null || module.cargoBay
                     ? null : AnimateGenericStop(prefab, partNode, module.animationName);
                 DeployableGhostInfo clip = module.cargoBay ? bayClip : module.oneWay ? null : ResolveSampledStatesToDeployableInfo(
-                    module.row != null
+                    prefab, module.row != null
                         ? SampleModPartClipStates(prefab, module.animationName, module.row.StowedTime, module.row.deployedTime)
                         : SampleStandaloneAnimateGenericStates(prefab, module.animationName, stop),
                     modelNode, persistentId, partName, label, logUnresolved: true);

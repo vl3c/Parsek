@@ -73,7 +73,7 @@ namespace Parsek
             if (ModPartModulePoll.IsOneWay(row, module)) return null;
             string clip = ResolveModPartClipName(row, module);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
-                SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
+                prefab, SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
             // An own clip may be all colour (a base module's light), which BuildModPartClips adds.
@@ -122,7 +122,7 @@ namespace Parsek
                 int engine = row.secondMode ? ResolveSecondEngineIndex(prefab) : -1;
                 DeployableGhostInfo info = clip == null || (row.secondMode && engine < 0)
                     ? null
-                    : ResolveSampledStatesToDeployableInfo(SampleModPartClipStates(prefab, clip, 0f, 1f),
+                    : ResolveSampledStatesToDeployableInfo(prefab, SampleModPartClipStates(prefab, clip, 0f, 1f),
                         modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
                 if (info == null)
                 {

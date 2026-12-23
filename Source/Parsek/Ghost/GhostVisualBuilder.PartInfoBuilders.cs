@@ -513,7 +513,7 @@ namespace Parsek
                 var sampledStates = HasModPartVisualModule(prefab) && ModPartModulePoll.PosesInStockPlace(prefab)
                     ? null : SampleDeployableStates(prefab, deployable);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
-                    sampledStates, modelNodeTransform, persistentId, partName, "Deployable", logUnresolved: true);
+                    prefab, sampledStates, modelNodeTransform, persistentId, partName, "Deployable", logUnresolved: true);
                 // PollDeployables emits at EXTENDED / RETRACTED, the end of stock's clip, which
                 // ModuleDeployablePart plays at speed 1 in flight (decompiled Extend / Retract).
                 if (deployableInfo != null)
@@ -533,7 +533,7 @@ namespace Parsek
                         {
                             partPersistentId = persistentId,
                             transforms = new List<DeployableTransformState>(),
-                            clipLengthSeconds = ResolveDeployableClipSeconds(partName)
+                            clipLengthSeconds = ResolveDeployableClipSeconds(ProceduralPartCopy.CacheName(prefab))
                         };
                     }
                     deployableInfo.breakSubtreeRoot = breakRoot;
@@ -553,7 +553,7 @@ namespace Parsek
                     float depPos = wheel.deployedPosition;
                     var sampledStates = SampleGearStates(prefab, animStateName, animTrfName, depPos);
                     deployableInfo = ResolveSampledStatesToDeployableInfo(
-                        sampledStates, modelNodeTransform, persistentId, partName, "Gear", logUnresolved: false);
+                        prefab, sampledStates, modelNodeTransform, persistentId, partName, "Gear", logUnresolved: false);
                     // PollGear emits at "Deployed" / "Retracted", the end of stock's clip, which
                     // ModuleWheelDeployment plays at its own extend / retract duration factors
                     // (decompiled: animationState.speed = extendDurationFactor; the stock legs
@@ -575,7 +575,7 @@ namespace Parsek
             {
                 var sampledStates = SampleRetractableLadderStates(prefab, ladderAnimName, ladderAnimRootName);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
-                    sampledStates, modelNodeTransform, persistentId, partName, "Ladder", logUnresolved: true);
+                    prefab, sampledStates, modelNodeTransform, persistentId, partName, "Ladder", logUnresolved: true);
                 // PollLadders emits at Extended / Retracted, the end of stock's clip (speed 1).
                 if (deployableInfo != null)
                     StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "Ladder", 1f, 1f, 1f);
@@ -586,7 +586,7 @@ namespace Parsek
             {
                 var sampledStates = SampleLadderStates(prefab, animationGroupDeployAnimName, null);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
-                    sampledStates, modelNodeTransform, persistentId, partName, "AnimationGroup", logUnresolved: true);
+                    prefab, sampledStates, modelNodeTransform, persistentId, partName, "AnimationGroup", logUnresolved: true);
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
@@ -617,7 +617,7 @@ namespace Parsek
                 float? stop = AnimateGenericStop(prefab, partNode, standaloneAnimateGenericAnimName);
                 var sampledStates = SampleStandaloneAnimateGenericStates(prefab, standaloneAnimateGenericAnimName, stop);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
-                    sampledStates, modelNodeTransform, persistentId, partName, "AnimateGeneric", logUnresolved: true);
+                    prefab, sampledStates, modelNodeTransform, persistentId, partName, "AnimateGeneric", logUnresolved: true);
                 // PollAnimateGeneric emits at animTime 0.99 / 0.01, the end of stock's clip, which
                 // the Toggle event plays at speed 1 in flight (decompiled UpdateAnimSwitch).
                 if (deployableInfo != null)
@@ -671,7 +671,7 @@ namespace Parsek
                 }
 
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
-                    sampledStates, modelNodeTransform, persistentId, partName, "RobotArmScanner", logUnresolved: true);
+                    prefab, sampledStates, modelNodeTransform, persistentId, partName, "RobotArmScanner", logUnresolved: true);
             }
 
             // Detect cargo bays (ModuleCargoBay + linked ModuleAnimateGeneric) — reuses DeployableGhostInfo
@@ -696,7 +696,7 @@ namespace Parsek
                         var sampledStates = SampleCargoBayStates(
                             prefab, animModule.animationName, cargoBay.closedPosition, deployLimitStop);
                         deployableInfo = ResolveSampledStatesToDeployableInfo(
-                            sampledStates, modelNodeTransform, persistentId, partName, "CargoBay", logUnresolved: true);
+                            prefab, sampledStates, modelNodeTransform, persistentId, partName, "CargoBay", logUnresolved: true);
                         // PollCargoBays emits once the doors settle at an end or the deploy-limit
                         // stop, the end of stock's clip (Toggle, speed 1); a limited bay travels
                         // only the share of the clip up to its stop.
@@ -834,6 +834,7 @@ namespace Parsek
         /// Returns null if sampledStates is null or no transforms could be resolved.
         /// </summary>
         private static DeployableGhostInfo ResolveSampledStatesToDeployableInfo(
+            Part prefab,
             List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
                 Vector3 dPos, Quaternion dRot, Vector3 dScale)> sampledStates,
             Transform modelNodeTransform,
@@ -885,7 +886,7 @@ namespace Parsek
                     transforms = resolvedTransforms,
                     // S2: the prefab clip's own length, so a 1.2 s gear cycle and a 12 s solar
                     // array each animate at their real pace instead of a shared guess.
-                    clipLengthSeconds = ResolveDeployableClipSeconds(partName)
+                    clipLengthSeconds = ResolveDeployableClipSeconds(ProceduralPartCopy.CacheName(prefab))
                 };
             }
 
