@@ -118,7 +118,8 @@ namespace Parsek
             // ghost spins only for a recording that carries at least one part event, because a
             // zero-event recording early-returns above before reaching here. Both are acceptable:
             // KSC is a static parked-craft display, and preview is a scrubbing aid, not the replay.
-            UpdateActiveRobotics(state, currentUT, rec.TrackSections);
+            UpdateActiveRobotics(
+                state, currentUT, Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(rec, currentUT).TrackSections);
             // S2, and retained here for exactly the reason UpdateActiveRobotics is: the flight
             // engine ALSO calls this from ApplyFrameVisuals, but the KSC-scene and flight-PREVIEW
             // ghost paths reach ApplyPartEvents and nothing else. Without this call a panel whose

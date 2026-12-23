@@ -13,7 +13,7 @@ namespace Parsek.Tests
     /// The departure turn's measurement and pins over the committed interplanetary fixtures (plan
     /// docs/dev/plans/plan-reaim-departure-restitch.md section 2): windows 0 to 20 of each real loop
     /// unit, headless stock planets, the product's Lambert solver. The table goes to the test
-    /// output. Production does not call <see cref="OrbitDepartureTurn"/> yet.
+    /// output. <see cref="DepartureTurnResolverTests"/> holds the resolver to the same table.
     /// </summary>
     [Collection("Sequential")]
     public class OrbitDepartureTurnFixtureTests : IDisposable

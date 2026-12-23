@@ -1552,7 +1552,8 @@ namespace Parsek.Display
                 public LoopTurnBack turnBack;
                 // The segment list the conic anchor and the head publish bracket the leg with: a
                 // landing-turned re-aim window's turned list for a leg on its target body (todo
-                // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), null (the recording's own
+                // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), a departure-turned one's for
+                // a leg on its launch planet, null (the recording's own
                 // segments) for every other leg.
                 public List<OrbitSegment> anchorSegments;
             }
@@ -1789,6 +1790,9 @@ namespace Parsek.Display
             // Per-member loop turn-back at the run's head, parallel to chainRunMemberSegsScratch:
             // the R4b map conic turn of a looped ground-ending predicted tail reads its offset.
             private readonly List<LoopTurnBack> chainRunMemberTurnBackScratch = new List<LoopTurnBack>();
+            // The cycle of the copy the forward pass is drawing for: the slot's own, or the
+            // early-launching next copy's, whose window's orbits differ from the primary's.
+            private long runCopyCycle = GhostPlaybackLogic.PrimaryCopyCycle;
             // Per-member EFFECTIVE (pre-coalesce) segments, parallel to chainRunMemberSegsScratch: the
             // re-aimed list by reference for a re-aimed window, the recorded list otherwise.
             private readonly List<List<OrbitSegment>> chainRunMemberEffectiveScratch =
@@ -2328,6 +2332,10 @@ namespace Parsek.Display
                     List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
                         out string landingTurnBody);
+                    // The same for the launch planet's legs of a window whose departure turned.
+                    List<OrbitSegment> launchTurnAnchorSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
+                        recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
+                        out string launchTurnBody);
 
                     for (int li = 0; li < set.legs.Length; li++)
                     {
@@ -2418,7 +2426,7 @@ namespace Parsek.Display
                             turnBack = ResolveLegLoopTurnBack(
                                 recordingIndex, currentUT, headUT, committed, loopUnits),
                             anchorSegments = SelectLegAnchorSegments(
-                                landingTurnAnchorSegs, landingTurnBody, leg.bodyName),
+                                landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
                             // the draw for the stitched descent member's seam-entry leg (owned draw,
                             // tracing on). Pure gate; false for every other population.
@@ -2454,6 +2462,11 @@ namespace Parsek.Display
                         : 0u;
                     if (hasSecondaryHead)
                     {
+                        // Its launch burns meet the orbits of its OWN window, turned or not, never the
+                        // primary's: null for a window whose departure did not turn.
+                        List<OrbitSegment> secLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
+                            recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
+                            out string secLaunchTurnBody, secondaryHeadCycle);
                         for (int li = 0; li < set.legs.Length; li++)
                         {
                             if (li == primaryDrawnLegIndex)
@@ -2490,6 +2503,8 @@ namespace Parsek.Display
                                     currentUT, secondaryHeadUT, committed, loopUnits),
                                 turnBack = ResolveLegLoopTurnBack(
                                     recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits),
+                                anchorSegments = SelectLegAnchorSegments(
+                                    secLaunchTurnSegs, secLaunchTurnBody, secLeg.bodyName),
                             });
                             ParsekLog.VerboseRateLimited(DriverTag,
                                 $"polyline-boundary-secondary.{rec.RecordingId}",
@@ -2674,7 +2689,7 @@ namespace Parsek.Display
                             scene, recordingIndex, rec, set, secondaryHeadUT, currentUT, loopUnits,
                             secondaryGhostPid, drawFrame, surface, committed, suppressed,
                             ref frameForwardLegs, ref frameForwardArcs, ref frameForwardSkippedGapHold,
-                            boundaryOverlapSecondary: true);
+                            copyCycle: secondaryHeadCycle, boundaryOverlapSecondary: true);
                     }
                 }
 
@@ -3794,9 +3809,11 @@ namespace Parsek.Display
                 uint ghostPid, int drawFrame, BodySurfaceProvider surface,
                 IReadOnlyList<Recording> committed, HashSet<string> suppressedIds,
                 ref int frameForwardLegs, ref int frameForwardArcs, ref int frameForwardSkippedGapHold,
-                bool boundaryOverlapSecondary = false, bool leglessEntry = false)
+                bool boundaryOverlapSecondary = false, bool leglessEntry = false,
+                long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
             {
                 if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) return;
+                runCopyCycle = copyCycle;
 
                 // CHAIN DEDUPE (playtest-4 chain-boundary fix): the run below is computed over the WHOLE
                 // chain, so it must run ONCE per chain per frame. The first non-hidden member the walk
@@ -4059,6 +4076,8 @@ namespace Parsek.Display
                         string memberReaimBody = null;
                         List<OrbitSegment> memberLandingTurnSegs = null;
                         string memberLandingTurnBody = null;
+                        List<OrbitSegment> memberLaunchTurnSegs = null;
+                        string memberLaunchTurnBody = null;
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
@@ -4069,7 +4088,10 @@ namespace Parsek.Display
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                                 member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
-                                loopUnits, out memberLandingTurnBody);
+                                loopUnits, out memberLandingTurnBody, runCopyCycle);
+                            memberLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
+                                member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
+                                loopUnits, out memberLaunchTurnBody, runCopyCycle);
                         }
                         for (int li = 0; li < memberSet.legs.Length; li++)
                         {
@@ -4138,7 +4160,8 @@ namespace Parsek.Display
                                 turnBack = ResolveLegLoopTurnBack(
                                     member.index, currentUT, headUT, committed, loopUnits),
                                 anchorSegments = SelectLegAnchorSegments(
-                                    memberLandingTurnSegs, memberLandingTurnBody, leg.bodyName),
+                                    memberLandingTurnSegs, memberLandingTurnBody,
+                                    memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this
@@ -4331,7 +4354,7 @@ namespace Parsek.Display
                         chainDataStartUT = member.rec.StartUT;
                     List<OrbitSegment> memberEffective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                         member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
-                        loopUnits, out long memberReaimWindow);
+                        loopUnits, out long memberReaimWindow, runCopyCycle);
                     List<OrbitSegment> memberCoalesced =
                         TrajectoryMath.CoalesceSameOrbitFragments(memberEffective);
                     chainRunMemberSegsScratch.Add(memberCoalesced);
@@ -5049,7 +5072,7 @@ namespace Parsek.Display
                 if (ownerSet.legs == null || IsDescentTriggerMember(ownerIndex, loopUnits)) return;
                 bool reaimLegFilter = TryResolveReaimedLegFilter(
                     ownerIndex, ownerRec, currentUT, loopUnits,
-                    out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
+                    out List<OrbitSegment> reaimLegEffective, out string reaimLegBody, runCopyCycle);
                 for (int li = 0; li < ownerSet.legs.Length; li++)
                 {
                     var hl = ownerSet.legs[li];

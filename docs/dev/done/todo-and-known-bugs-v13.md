@@ -11430,3 +11430,40 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
+
+## ~~MEASURED-COAST-HOLDS-A-FIRING: a coast with a firing inside it is measured as one coast in the Mission Profile~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in RDK-1 `2026-12-23_0032`: `measured=1/1 measureBurnPoints=2 measureCutCoasts=1` (PR 3480).
+
+- Built: the coast is cut at its firings and each side is measured on its own (`MeasuredOrbitTests`).
+- Owed: `RDK-1` again (exists, operator, stock-minimal). Its pins (`measured=1/1`, `measureBurnPoints=2`) should hold.
+- Proof: the same `Mission Profile` line ends with `measureCutCoasts=1` (expected from the code, not read from a flight).
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~WATCH-PIVOT-JUMPS-AT-STAGING: the watched ghost jumps a few metres on screen at a decouple~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in PVS-1 `2026-12-23_0305` (`move=7.15m`) (PR 3480).
+
+- Built: the watch camera glides to the new middle of the ship over 0.5 s (`WatchPivotEaseTests`).
+- Owed: `PVS-1` (exists, operator, stock-minimal), which watches the Kerbal X With Probe drop its core stage at 1x; the middle of the ship moves 7.24 m there, and the spec now requires the line. `LH-1` cannot show it: its ship drops two opposite boosters, so the middle stays put.
+- Proof: `Watch camera centre ease started: ghost=#N "Kerbal X With Probe" move=7.24m`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT: a flight parked at the stock Runway start spot comes back instead of retiring~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in LF-1, LF-2, RLH-6, RLH-9, BAY-1 `2026-12-23_0251` and AIR-2 `2026-12-23_0256` (PR 3480).
+
+- Owner ruling 2026-12-22 (the same as the launch pad): a plane or rover that never left its runway start spot is put away at the end of its flight (`KscPadRetirementTests`).
+- Four green nightly lanes needed a ship on that spot to come back, and are changed: `LF-1`, `LF-2` and `RLH-9` now record `miner-rover-landed`'s rover, 820 m away; `RLH-6` now requires the retirement.
+- Flown green 2026-12-23: `LF-1`, `LF-2`, `RLH-6`, `RLH-9`. Owed (stock-minimal): `BAY-1` (its plane now taxies out of the circle before the bays move; `2026-12-23_0025` was red because it never left) and `AIR-2` (ends in the sea, a guard; `2026-12-23_0041` red on an outdated pattern, corrected).
+- Proof: `Spawn RETIRED for #N (Jumping Flea): flight ended within KSC exclusion zone (runway)` in `RLH-6`; no `Spawn RETIRED` in the other three.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---

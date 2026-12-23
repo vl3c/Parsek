@@ -894,6 +894,7 @@ namespace Parsek
                 PlaybackScopeTracker.UnionFromScenarios(game.scenarios, messageLabel);
 
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, messageLabel);
+                RewindMissingScenarios.AddTo(game, messageLabel);
 
                 // The Space Center start reloads persistent.sfs, not CurrentGame: put the rewind
                 // game there so the rewind lands in the rewind save's own world.
