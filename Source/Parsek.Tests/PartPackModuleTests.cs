@@ -157,6 +157,29 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData(false, "dummy", true)]
+        [InlineData(true, "dummy_animation", true)]
+        [InlineData(false, "", true)]
+        [InlineData(false, "solar", false)]
+        [InlineData(true, "solar", false)]
+        public void ATrackingMount_LeavesTheModsModuleRecorded_AndAPanelWithAClipDoesNot(
+            bool background, string stockClip, bool recorded)
+        {
+            var camera = Module<PackStub>(Science);
+            var mount = Module<ModuleDeployableSolarPanel>("ModuleDeployableSolarPanel");
+            mount.animationName = stockClip;
+            mount.deployState = ModuleDeployablePart.DeployState.EXTENDED;
+            Vessel v = MakeVessel("bluedog.Mariner3.TV.Camera", camera, mount);
+            Side side = background ? BackgroundSide(v, "CheckDeployableState", "CheckModPartModuleState")
+                : ActiveSide(v, "CheckDeployableState", "CheckModPartModuleState");
+            side.Poll(1010.0);
+            camera.IsDeployed = true;
+            side.Poll(1020.0);
+            // The mount's own state is recorded only where it moves something.
+            Assert.Equal(new[] { (PartEventType.DeployableExtended, recorded ? 1020.0 : 1010.0, 0) }, Indexed(side));
+        }
+
+        [Theory]
         [InlineData(false)]
         [InlineData(true)]
         public void TwoExperimentsOfOnePart_EachRecordTheirOwnClip(bool background)

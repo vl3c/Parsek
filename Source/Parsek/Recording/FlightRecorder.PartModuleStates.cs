@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using UnityEngine;
 
@@ -1477,8 +1476,7 @@ namespace Parsek
         /// Whether a stock module moves the part's deploy pose, so a covered mod deploy module gives way
         /// to it. Not every <see cref="HasDedicatedAnimateHandler"/> does: a cargo bay moves only
         /// through a ModuleAnimateGeneric (a shroud section's bay names its decoupler), and a
-        /// ModuleDeployablePart whose clip the model lacks only tracks (decompiled
-        /// ModuleDeployablePart.FindAnimations: useAnimation goes false).
+        /// ModuleDeployablePart with no clip or a placeholder one only tracks.
         /// </summary>
         internal static bool StockPosesDeploy(Part p)
         {
@@ -1487,15 +1485,16 @@ namespace Parsek
                 && p.FindModuleImplementing<ModuleAnimateGeneric>() != null) return true;
             var deployable = p.FindModuleImplementing<ModuleDeployablePart>();
             return deployable != null && !PartStateSeeder.DeployableHasNoPoseAnimation(deployable.animationName)
-                && ModelHoldsClip(p, deployable.animationName);
+                && !IsPlaceholderClip(deployable.animationName);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static bool ModelHoldsClip(Part p, string clip)
-        {
-            Animation[] animations = p.FindModelAnimators(clip);
-            return animations != null && animations.Length > 0;
-        }
+        /// <summary>
+        /// Pure: a clip that is there only because ModuleDeployablePart wants one to track with. The
+        /// Bluedog scan platforms name theirs "dummy" and "dummy_animation", and in their models those
+        /// turn one empty object. By name, so the live part and the prefab give one answer.
+        /// </summary>
+        internal static bool IsPlaceholderClip(string clip)
+            => clip != null && clip.StartsWith("dummy", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Whether no ModuleAnimateGeneric of the part is recorded as a deploy of its own. False on

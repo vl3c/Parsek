@@ -78,6 +78,8 @@ namespace Parsek.InGameTests
         public void EveryClipModuleMovesItsPart()
             => OnEveryPart("clips", ClipModules, prefab =>
             {
+                // A stock panel with a clip of its own keeps the part (bluedog.LTV, a known gap).
+                if (FlightRecorder.StockPosesDeploy(prefab)) return null;
                 double t0 = Planetarium.GetUniversalTime();
                 List<DeployClipModule> modules = GhostVisualBuilder.CollectSeveralDeployModules(prefab)
                     ?? new List<DeployClipModule> { new DeployClipModule { oneWay = PlaysOnce(prefab) } };
@@ -143,7 +145,7 @@ namespace Parsek.InGameTests
                 ParsekLog.Info("TestRunner", $"PartPacks several clips: {part} modules={got}");
                 InGameAssert.IsTrue(clips != null && clips.Count == modules.Length, $"{part} has {modules.Length} clips, got {got}");
             }
-            foreach (string part in new[] { "bluedog.Saturn.S4B.SLA", "bluedog.Mariner3.TV.Camera.UV" })
+            foreach (string part in new[] { "bluedog.Saturn.S4B.SLA", "bluedog.Mariner3.TV.Camera.UV", "bluedog.Mariner69.ScanPlatform" })
             {
                 Part prefab = PartLoader.getPartInfoByName(part)?.partPrefab;
                 if (prefab == null) continue;

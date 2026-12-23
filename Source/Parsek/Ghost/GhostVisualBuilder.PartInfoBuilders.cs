@@ -524,7 +524,9 @@ namespace Parsek
             ModuleDeployablePart deployable = prefab.FindModuleImplementing<ModuleDeployablePart>();
             if (deployable != null)
             {
-                var sampledStates = SampleDeployableStates(prefab, deployable);
+                // Where a mod's module poses the part, the deployable's own clip moves nothing drawn.
+                var sampledStates = HasModPartVisualModule(prefab) && ModPartModulePoll.PosesInStockPlace(prefab)
+                    ? null : SampleDeployableStates(prefab, deployable);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "Deployable", logUnresolved: true);
                 // PollDeployables emits at EXTENDED / RETRACTED, the end of stock's clip, which
@@ -603,7 +605,7 @@ namespace Parsek
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
-            // A tracking mount whose clip the model lacks leaves an info with the break subtree only.
+            // A tracking mount leaves an info with the break subtree only.
             if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
             {
                 DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
