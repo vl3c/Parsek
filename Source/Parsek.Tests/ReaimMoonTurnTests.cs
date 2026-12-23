@@ -175,12 +175,15 @@ namespace Parsek.Tests
         }
 
         // catches: a reader that still launches on the whole Mun orbit, or finds a window by the other's times.
-        [Fact]
-        public void EveryClockReader_AgreesOnTheTurnedLaunches()
+        [Theory]
+        [InlineData(MunFixture)]
+        [InlineData(MinmusFixture)]
+        [InlineData(MinmusParkFixture)]
+        public void EveryClockReader_AgreesOnTheTurnedLaunches(string fixture)
         {
             using (new StockReaimBodies())
             {
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(MunFixture);
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 double off = GhostPlaybackLogic.CompressSpanUT(u.Plan.RecordedDepartureUT, unit.LoiterCuts) - unit.SpanStartUT;
                 Assert.Equal(0.0, unit.MoonLaunch.LaunchOffsetSeconds(0));
@@ -264,15 +267,18 @@ namespace Parsek.Tests
             }
         }
 
-        // Minmus's orbit is tilted 6 degrees: a turn about Kerbin's pole leaves it up to 9,000 km behind.
+        // A moon on an oval orbit goes round at an uneven pace: no turn follows it.
         // catches: any change to a unit that may not turn, and a silent one.
         [Theory]
-        [InlineData("minmus-duna-recorded")]
-        [InlineData("minmus-kpark-duna-recorded")]
-        public void FromMinmus_NothingTurns_BitForBit_AndTheLogSaysWhy(string fixture)
+        [InlineData(MinmusFixture)]
+        [InlineData(MinmusParkFixture)]
+        public void FromAMoonNoTurnFollows_NothingTurns_BitForBit_AndTheLogSaysWhy(string fixture)
         {
-            using (new StockReaimBodies())
+            using (var stock = new StockReaimBodies())
             {
+                Orbit round = stock["Minmus"].orbit;
+                stock["Minmus"].orbitDriver.orbit = new Orbit(round.inclination, 0.05, round.semiMajorAxis, round.LAN,
+                    round.argumentOfPeriapsis, round.meanAnomalyAtEpoch, round.epoch, round.referenceBody);
                 OrbitDepartureTurn.SwitchOffForTesting = true;
                 OrbitArrivalTurnFixtureTests.LoadedUnit off = Load(fixture);
                 List<string> today = Enumerable.Range(0, (int)Windows + 1).Select(w => Bits(off, w)).ToList();
@@ -281,11 +287,79 @@ namespace Parsek.Tests
                 Listen();
                 OrbitArrivalTurnFixtureTests.LoadedUnit on = Load(fixture);
                 Assert.False(on.Plan.MoonTurnEligible);
+                Assert.Null(on.Plan.MoonTurnAxis);
                 Assert.Null(on.Unit.MoonLaunch.Turns);
-                Assert.Single(lines, l => l.Contains("moon turn not eligible reason=moon-orbit-tilted at=miss=")
+                Assert.Single(lines, l => l.Contains("moon turn not eligible reason=moon-orbit-not-round at=miss=")
                     && l.EndsWith("km: leaves Minmus on whole orbits of it", StringComparison.Ordinal));
                 Assert.Equal(today, Enumerable.Range(0, (int)Windows + 1).Select(w => Bits(on, w)));
             }
+        }
+
+        // The Mun goes round Kerbin's pole and is asked nothing more; Minmus's own normal is found from its
+        // elements and carries it, wherever the world frame stands.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(137.0)]
+        public void OnlyATiltedMoon_IsGivenItsOwnAxis(double zupAngleDeg)
+        {
+            using (var stock = new StockReaimBodies(zupAngleDeg))
+            {
+                Assert.Null(ReaimPlaybackResolver.MoonTurnMissesTheMoon("Mun", "Kerbin", 5.0e6, stock["Mun"].orbit.period, out LaunchTurnAxis none, out _));
+                Assert.Null(none);
+                Assert.Null(ReaimPlaybackResolver.MoonTurnMissesTheMoon("Minmus", "Kerbin", 5.0e6, stock["Minmus"].orbit.period, out LaunchTurnAxis axis, out _));
+                Assert.Equal(Math.Cos(6.0 * Math.PI / 180.0), axis.Normal.z, 9);
+                Assert.Equal((90.0, 230.0), (axis.PlanetInitialRotationDeg, axis.MoonInitialRotationDeg));
+                Assert.Equal(ReaimPlaybackResolver.MoonTurnNoBodies,
+                    ReaimPlaybackResolver.MoonTurnMissesTheMoon("Gilly", "Eve", 5.0e6, 1.0e5, out _, out _));
+            }
+        }
+
+        // catches: a pad lifted off its ground by a turn no ground makes.
+        [Fact]
+        public void ATiltedTurn_NeedsAFlightThatTouchesNeitherBody()
+        {
+            string Asked(params string[] touched) => MoonLaunchPlanner.DecideTiltedTurnDecline(
+                new HashSet<string>(touched), "Minmus", "Kerbin", out string body) + " " + body;
+            Assert.Equal(" ", Asked());
+            Assert.Equal(" ", Asked("Duna"));
+            Assert.Equal("touches-ground-a-tilted-turn-would-move Minmus", Asked("Minmus", "Kerbin"));
+            Assert.Equal("touches-ground-a-tilted-turn-would-move Kerbin", Asked("Kerbin", "Duna"));
+        }
+
+        // The launch from Minmus's ground (its own switch, off) waits round Minmus and is counted in whole
+        // orbits of it: with the switch on too, nothing turns.
+        [Fact]
+        public void FromTheGroundOfMinmus_NothingTurns()
+        {
+            using (new StockReaimBodies())
+            {
+                MoonLaunchPlanner.GroundWaitOnForTesting = true;
+                try
+                {
+                    MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(new MoonLaunchFixture.Options { Moon = "Minmus", StartFrom = MoonLaunchFixture.Start.Surface });
+                    Listen();
+                    Assert.True(BuildCommitted(c, "minmusground", out GhostPlaybackLogic.LoopUnit unit));
+                    Assert.NotNull(unit.MoonLaunch.Pad);
+                    Assert.Null(unit.MoonLaunch.Turns);
+                    Assert.False(unit.ReaimPlan.Value.MoonTurnEligible);
+                    Assert.Contains(lines, l => l.Contains("moon turn not eligible reason=waits-at-the-moon"));
+                }
+                finally { MoonLaunchPlanner.GroundWaitOnForTesting = false; }
+            }
+        }
+
+        private static bool BuildCommitted(MoonLaunchFixture.Chain c, string id, out GhostPlaybackLogic.LoopUnit unit)
+        {
+            Recording rec = MoonLaunchFixture.BuildRecording(c, id);
+            var tree = new RecordingTree { Id = "t-" + id, TreeName = id, RootRecordingId = rec.RecordingId, ActiveRecordingId = rec.RecordingId };
+            tree.AddOrReplaceRecording(rec);
+            rec.TreeId = tree.Id;
+            Assert.True(TreeCommitService.CommitTree(tree));
+            var mission = new Mission("m-" + id, tree.Id, id)
+            { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
+            return MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                mission, RecordingStore.CommittedTrees.ToList(), RecordingStore.CommittedRecordings.ToList(), 30.0, new MoonLaunchBodies(),
+                TransitedBodyRotationMode.Loose, false, out unit);
         }
 
         // A window that cannot turn leaves on its whole Mun orbit, exactly as before, and says so once.
@@ -352,17 +426,8 @@ namespace Parsek.Tests
             using (var stock = new StockReaimBodies())
             {
                 MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(new MoonLaunchFixture.Options { Moon = "Mun", StartFrom = MoonLaunchFixture.Start.Surface });
-                Recording rec = MoonLaunchFixture.BuildRecording(c, "munground");
-                var tree = new RecordingTree { Id = "t-munground", TreeName = "Mun Ground", RootRecordingId = rec.RecordingId, ActiveRecordingId = rec.RecordingId };
-                tree.AddOrReplaceRecording(rec);
-                rec.TreeId = tree.Id;
-                Assert.True(TreeCommitService.CommitTree(tree));
                 Listen();
-                var mission = new Mission("m-munground", tree.Id, "Mun Ground")
-                { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
-                Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
-                    mission, RecordingStore.CommittedTrees.ToList(), RecordingStore.CommittedRecordings.ToList(), 30.0, new MoonLaunchBodies(),
-                    TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
+                Assert.True(BuildCommitted(c, "munground", out GhostPlaybackLogic.LoopUnit unit));
                 Assert.True(unit.ReaimPlan.Value.MoonTurnEligible, string.Join("\n", lines.Where(l => l.Contains("turn"))));
                 List<IPlaybackTrajectory> all = RecordingStore.CommittedRecordings.Cast<IPlaybackTrajectory>().ToList();
                 double day = new MoonLaunchBodies().RotationPeriod("Mun"), kerbinDay = new MoonLaunchBodies().RotationPeriod("Kerbin");

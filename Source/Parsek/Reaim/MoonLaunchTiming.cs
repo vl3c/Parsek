@@ -353,6 +353,16 @@ namespace Parsek.Reaim
             return null;
         }
 
+        /// <summary>Null when a turn about a tilted orbit may be drawn: no ground tilts with it, so the
+        /// flight must never touch the ground or air of <paramref name="moon"/> or <paramref name="planet"/>
+        /// (<paramref name="touched"/> names the bodies it does). Else the reason, with the body. Pure.</summary>
+        internal static string DecideTiltedTurnDecline(
+            ICollection<string> touched, string moon, string planet, out string body)
+        {
+            body = touched == null ? null : touched.Contains(moon) ? moon : touched.Contains(planet) ? planet : null;
+            return body != null ? DeclineTiltedGround : null;
+        }
+
         /// <summary>The one line a build logs about a flight that starts at a moon: timed to it, or not
         /// and why. Harness lanes match it, so the wording is a contract. Pure.</summary>
         internal static string FormatDecision(

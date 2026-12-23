@@ -206,30 +206,42 @@ namespace Parsek.Tests
         }
 
         // A launch turned to its window's Sun leg (todo REAIM-MOON-LAUNCH): the zone distance and the far
-        // watch read the ship where it is drawn, not a quarter turn behind it.
+        // watch read the ship where it is drawn, not a quarter turn behind it. From
+        // Minmus the turn is about its tilted orbit, a dropped stage's and a docked ship's samples included.
         [Theory]
-        [InlineData("absolute")]
-        [InlineData("checkpoint-frames")]
-        [InlineData("flat")]
-        [InlineData("parent-anchored")]
-        [InlineData("beside-an-anchor")]
-        public void EveryBodyFixedRead_TakesTheWindowsLaunchTurn(string kind)
+        [InlineData("absolute", false)]
+        [InlineData("absolute", true)]
+        [InlineData("checkpoint-frames", false)]
+        [InlineData("checkpoint-frames", true)]
+        [InlineData("flat", false)]
+        [InlineData("flat", true)]
+        [InlineData("parent-anchored", false)]
+        [InlineData("parent-anchored", true)]
+        [InlineData("beside-an-anchor", false)]
+        [InlineData("beside-an-anchor", true)]
+        public void EveryBodyFixedRead_TakesTheWindowsLaunchTurn(string kind, bool fromMinmus)
         {
             CelestialBody kerbin = InstallKerbin();
+            var axis = new LaunchTurnAxis(TrajectoryMath.AxisTurn.OrbitNormal(6.0, 78.0), 90.0, 230.0);
             var state = new GhostPlaybackState
             {
                 launchCut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0)
                 {
-                    Turn = new LaunchSideTurn(90.0, 390.0, "Kerbin", ReaimLaunchPieceTests.Day, "Mun", 138984.0),
+                    Turn = fromMinmus
+                        ? new LaunchSideTurn(90.0, 390.0, "Kerbin", ReaimLaunchPieceTests.Day, "Minmus", 40400.0, axis)
+                        : new LaunchSideTurn(90.0, 390.0, "Kerbin", ReaimLaunchPieceTests.Day, "Mun", 138984.0),
                 },
                 loopTurnBackBodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "piece", "ship" }, null),
                 loopTurnBackLiveUT = 5340.0,
             };
-            double drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0).BodyFixedShiftFor("Kerbin").Seconds;
-            Assert.Equal(5000.0 - ReaimLaunchPieceTests.Day / 4.0, drawn, 6);
+            BodyFixedTurn drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0).BodyFixedShiftFor("Kerbin");
+            Assert.Equal(fromMinmus ? 5000.0 : 5000.0 - ReaimLaunchPieceTests.Day / 4.0, drawn.Seconds, 6);
+            Assert.Equal(fromMinmus, drawn.Tilts);
+            TrajectoryPoint p = Samples()[1];
             Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
                 0, Drawn(kind), state, 340.0, out Vector3d world));
-            Assert.InRange((world - Place(kerbin, Samples()[1], drawn)).magnitude, 0.0, 0.01);
+            Assert.InRange((world - drawn.WorldPosition(kerbin, p.latitude, p.longitude, p.altitude)).magnitude, 0.0, 0.01);
+            Assert.True(!fromMinmus || (world - Place(kerbin, p, 5000.0)).magnitude > 10000.0);
         }
 
         // A pose built from recorded samples moves with the ship placed beside it, once, whichever

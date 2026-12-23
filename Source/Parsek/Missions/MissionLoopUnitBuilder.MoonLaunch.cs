@@ -163,9 +163,8 @@ namespace Parsek
             if (decline == null)
                 decline = ReaimPlaybackResolver.MoonTurnMissesTheMoon(
                     timing.LaunchMoon, plan.LaunchBody, timing.MoonExitUT, timing.MoonPeriodSeconds, out axis, out detail);
-            if (decline == null && axis != null
-                && (surfaceCoupled.Contains(detail = timing.LaunchMoon) || surfaceCoupled.Contains(detail = plan.LaunchBody)))
-                decline = MoonLaunchPlanner.DeclineTiltedGround;
+            if (decline == null && axis != null)
+                decline = MoonLaunchPlanner.DecideTiltedTurnDecline(surfaceCoupled, timing.LaunchMoon, plan.LaunchBody, out detail);
             LaterPieceSet pieces = null;
             if (decline == null)
             {
