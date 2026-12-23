@@ -9,7 +9,7 @@ tier = "operator"
 # it leaves B.
 #
 # RE-PINNED 2026-12-23 to the owner ruling "S pays at each stop": Station A pays 15 at B's dock and
-# 5 at the return dock, which gets them back, where it paid all 20 at B's dock. RE-FLIGHT OWED.
+# 5 at the return dock, which gets them back, where it paid all 20 at B's dock. FLOWN GREEN `2026-12-23_1419`.
 #
 # AUTHORED 2026-12-23, green on its first flight 2026-12-23_1004 (292 s). Every number below comes from the headless cell
 # `RouteRoundTripStayLaneTests.LaneLsd14_RoundTrip_LeavesTheDockedLapsOut_AndKeepsItsWaitOverALoad`

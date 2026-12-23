@@ -3497,7 +3497,7 @@ mismatches=0`, staged by `liveState patched pid=4280917262 name=A
 resources=[LiquidFuel 200->0] inventory=keep fill=evaChute x3 slots=3
 [c0s1,c0s2,c1s2] from this vessel's own container (slot 0)`. That flight held the
 cycle on `stored-part:evaChute` under the old all-or-nothing rule; since 2026-12-23
-the fuel is delivered and the stored parts stay behind (`partial=1`, re-flight owed).
+the fuel is delivered and the stored parts stay behind (`partial=1`, `2026-12-23_1437`).
 A no-op fill would still red it: RVR-15 measured the unfilled state delivering parts.
 
 A sibling key, `[fixture.career] funds`, staged a career funds pool for the supply-route

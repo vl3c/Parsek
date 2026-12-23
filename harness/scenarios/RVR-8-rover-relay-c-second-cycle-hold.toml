@@ -10,7 +10,7 @@ tier = "nightly"
 # is looked at first, and a source is asked only for what still fits. On the unstaged fixture
 # the first run fills rover A's tank and slots, so the second would now be held
 # `DestinationFull` and never reach the source. Rover A's tank is therefore staged EMPTY, which
-# leaves room for 200 more fuel after the first run. RE-FLIGHT OWED: live-proven under the old
+# leaves room for 200 more fuel after the first run. FLOWN GREEN `2026-12-23_1434`; live-proven under the old
 # rule on `2026-09-03_1830`, and on the endpoint-store fix on `2026-09-27_1310`.
 #
 # THE AMOUNTS, all from the fixture's own windows and tanks:
@@ -35,7 +35,7 @@ tier = "nightly"
 #
 # A run of this route is 116.02 s; each jump sends one run far past its end.
 # =====================================================================================
-description = "The second run finds the source spent, reached by PLAYING. Run 1 takes 154.4 LiquidFuel and three parts from rover B and delivers 200 and four parts to rover A; run 2 is held OriginLacksCargo because B has 45.6 left, short by 108.79 on the gate, the stored hold and the BLOCKED line, and nothing moves. The lane then activates the paused route and pins the resume at three producers. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a source is asked only for what still fits at the destination): rover A's tank is now staged empty, because on the unstaged fixture run 1 fills A and run 2 would be held DestinationFull instead. RE-FLIGHT OWED; live-proven under the old rule on 2026-09-03_1830."
+description = "The second run finds the source spent, reached by PLAYING. Run 1 takes 154.4 LiquidFuel and three parts from rover B and delivers 200 and four parts to rover A; run 2 is held OriginLacksCargo because B has 45.6 left, short by 108.79 on the gate, the stored hold and the BLOCKED line, and nothing moves. The lane then activates the paused route and pins the resume at three producers. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a source is asked only for what still fits at the destination): rover A's tank is now staged empty, because on the unstaged fixture run 1 fills A and run 2 would be held DestinationFull instead. FLOWN GREEN `2026-12-23_1434`; live-proven under the old rule on 2026-09-03_1830."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-hold", "origin-lacks-cargo",
         "route-activate", "live-state", "recorded-fixture", "RVR-8", "matrix"]

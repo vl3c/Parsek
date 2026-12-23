@@ -10,7 +10,7 @@ tier = "nightly"
 # when at least one stop has room for some of its cargo, and it is held `DestinationFull`
 # only when nothing fits at any stop. The lane used to leave A's three free slots free; the
 # parts would now fit and the run would fly, so the slots are filled too (`fill`, RVR-20's
-# staging). RE-FLIGHT OWED: live-proven under the old rule on `2026-09-03_1834`.
+# staging). FLOWN GREEN `2026-12-23_1350`; live-proven under the old rule on `2026-09-03_1834`.
 #
 # WHAT IT PROVES
 #   * Nothing fits, so the run is held: `destination FULL stop=1 short=LiquidFuel` at the
@@ -27,7 +27,7 @@ tier = "nightly"
 #
 # A run of this route is 116.02 s; the jumps send one run far past its end.
 # =====================================================================================
-description = "The destination is full and the source is not. Rover A is staged at 400/400 LiquidFuel with all six inventory slots taken, rover B keeps its cargo, and the sent run must be held DestinationFull naming LiquidFuel at three producers (the check, the stored hold, the BLOCKED line), with nothing asked of B and nothing debited, removed, written or stored. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a run flies when at least one stop has room for some of its cargo, and is held only when nothing fits at any stop): the lane now fills A's three free slots as well, because the parts alone would send the run. RE-FLIGHT OWED; live-proven under the old rule on 2026-09-03_1834."
+description = "The destination is full and the source is not. Rover A is staged at 400/400 LiquidFuel with all six inventory slots taken, rover B keeps its cargo, and the sent run must be held DestinationFull naming LiquidFuel at three producers (the check, the stored hold, the BLOCKED line), with nothing asked of B and nothing debited, removed, written or stored. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling: a run flies when at least one stop has room for some of its cargo, and is held only when nothing fits at any stop): the lane now fills A's three free slots as well, because the parts alone would send the run. FLOWN GREEN `2026-12-23_1350`; live-proven under the old rule on 2026-09-03_1834."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-hold", "destination-full",
         "live-state", "recorded-fixture", "RVR-13", "matrix"]

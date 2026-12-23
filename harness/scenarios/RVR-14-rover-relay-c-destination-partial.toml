@@ -7,7 +7,7 @@ tier = "nightly"
 #
 # RE-AUTHORED 2026-12-23 for the owner ruling of that day (a run flies when at least one stop
 # has room for some of its cargo; each stop gets its recorded cargo up to its room at arrival;
-# a pickup source gives only what this and later stops still have room for). RE-FLIGHT OWED.
+# a pickup source gives only what this and later stops still have room for). FLOWN GREEN `2026-12-23_1351`.
 # Under the old rule the same staging held the whole run: live-proven that way on
 # `2026-09-03_1835`.
 #
@@ -36,7 +36,7 @@ tier = "nightly"
 #
 # A run of this route is 116.02 s; the jump sends one run far past its end.
 # =====================================================================================
-description = "THE FILL-UNTIL-FULL RULE, PROVEN BY ITS AMOUNTS (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each stop gets its recorded cargo up to its room at arrival, and a pickup source gives only what this and later stops still have room for). Rover A is staged at 300/400 LiquidFuel with its three free slots, so the run delivers 100 of the recorded 200 fuel and all four parts; rover B gives 54.4 fuel (100 less the 45.6 that comes from the Space Center) and its three parts, not the recorded 154.4. The run counts as a completed partial delivery. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run (live-proven on 2026-09-03_1835). RE-FLIGHT OWED."
+description = "THE FILL-UNTIL-FULL RULE, PROVEN BY ITS AMOUNTS (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each stop gets its recorded cargo up to its room at arrival, and a pickup source gives only what this and later stops still have room for). Rover A is staged at 300/400 LiquidFuel with its three free slots, so the run delivers 100 of the recorded 200 fuel and all four parts; rover B gives 54.4 fuel (100 less the 45.6 that comes from the Space Center) and its three parts, not the recorded 154.4. The run counts as a completed partial delivery. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run (live-proven on 2026-09-03_1835). FLOWN GREEN `2026-12-23_1351`."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-pickup",
         "partial-delivery", "live-state", "recorded-fixture", "RVR-14", "matrix"]
@@ -135,7 +135,7 @@ branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 [expectations.routes]
 # RE-PINNED 2026-12-23: the run is flown, not held, so `completedCycles` is 1 and
 # `skippedCycles` 0 (they were 0 and 1 under the old rule, armed off `2026-09-10_1725`). The
-# two new numbers are derived, so the block is OWED A READING FLIGHT.
+# two new numbers were derived first and then read on `2026-12-23_1351`.
 gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { min = 0, max = 0 }

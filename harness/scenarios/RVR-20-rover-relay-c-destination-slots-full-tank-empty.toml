@@ -9,7 +9,7 @@ tier = "nightly"
 # RE-AUTHORED 2026-12-23 for the owner ruling of that day (a run flies when at least one stop
 # has room for some of its cargo; each stop gets its recorded cargo up to its room at arrival,
 # every resource and every stored part on its own; a pickup source gives only what this and
-# later stops still have room for). RE-FLIGHT OWED. Under the old rule the same staging held
+# later stops still have room for). FLOWN GREEN `2026-12-23_1437`. Under the old rule the same staging held
 # the whole run with a `stored-part:evaChute` token: live-proven that way on
 # `2026-09-06_2027`.
 #
@@ -36,7 +36,7 @@ tier = "nightly"
 #
 # A run of this route is 116.02 s; the jump sends one run far past its end.
 # =====================================================================================
-description = "THE FILL-UNTIL-FULL RULE, PARTS SIDE (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each resource and each stored part on its own, and a pickup source gives only what this and later stops still have room for). Rover A is staged with an empty tank and all six inventory slots taken, so the run delivers the recorded 200 fuel (0 to 200) and no part; rover B gives its recorded 154.4 fuel and keeps its three parts. The run counts as a completed partial delivery with four part units not placed. The mirror of RVR-14. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run on stored-part:evaChute (live-proven on 2026-09-06_2027). RE-FLIGHT OWED."
+description = "THE FILL-UNTIL-FULL RULE, PARTS SIDE (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each resource and each stored part on its own, and a pickup source gives only what this and later stops still have room for). Rover A is staged with an empty tank and all six inventory slots taken, so the run delivers the recorded 200 fuel (0 to 200) and no part; rover B gives its recorded 154.4 fuel and keeps its three parts. The run counts as a completed partial delivery with four part units not placed. The mirror of RVR-14. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run on stored-part:evaChute (live-proven on 2026-09-06_2027). FLOWN GREEN `2026-12-23_1437`."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-pickup",
         "partial-delivery", "live-state", "recorded-fixture", "RVR-20", "matrix"]
@@ -159,8 +159,8 @@ branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 # RE-PINNED 2026-12-23: the run is flown, not held, so `completedCycles` is 1 and
 # `skippedCycles` 0 (they were 0 and 1 under the old rule, armed 2026-09-07 off
 # `2026-09-06_2027` and `2026-09-07_0937`, with the negative control `2026-09-07_1007` red on
-# exactly the inverted `completedCycles` window). The two new numbers are derived, so the
-# block is OWED A READING FLIGHT.
+# exactly the inverted `completedCycles` window). The two new numbers were derived
+# first and then read on `2026-12-23_1437`.
 gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { min = 0, max = 0 }

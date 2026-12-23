@@ -14,7 +14,7 @@ tier = "nightly"
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo and is held `DestinationFull` only when
 # nothing fits at any stop). The second run used to be held for its fuel; it now delivers the
-# 4.8 that fits and its three parts. RE-FLIGHT OWED: live-proven under the old rule on
+# 4.8 that fits and its three parts. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on
 # `2026-09-03_2153`, last flown on `2026-09-10_2130`.
 #
 # THREE CLAIMS:
@@ -47,7 +47,7 @@ tier = "nightly"
 # nowhere to go; cleared, both runs store all three parts and every store names the vessel the
 # cargo reached.
 # =====================================================================================
-description = "The endpoint the route names is gone, another craft stands on the spot, and the route transfers itself onto it (operator ruling 2026-09-04): the pid step misses, the transport is excluded, the proximity step picks A, the stop is rebound (transfer line, root-part step on the second run, destinationVesselPids in the produced save), and both runs deliver into A: the first its full 97.6 LiquidFuel and three parts (297.6 -> 395.2), the second the 4.8 LiquidFuel that still fits and three more parts (395.2 -> 400). RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); the second run used to be held DestinationFull. RE-FLIGHT OWED; live-proven under the old rule on 2026-09-03_2153, last flown on 2026-09-10_2130."
+description = "The endpoint the route names is gone, another craft stands on the spot, and the route transfers itself onto it (operator ruling 2026-09-04): the pid step misses, the transport is excluded, the proximity step picks A, the stop is rebound (transfer line, root-part step on the second run, destinationVesselPids in the produced save), and both runs deliver into A: the first its full 97.6 LiquidFuel and three parts (297.6 -> 395.2), the second the 4.8 LiquidFuel that still fits and three more parts (395.2 -> 400). RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); the second run used to be held DestinationFull. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2153, last flown on 2026-09-10_2130."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "partial-delivery",
         "endpoint-resolve",
@@ -214,7 +214,7 @@ branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
 [expectations.routes]
 # ARMED 2026-09-10 off the reading run `2026-09-10_1728`; the set-key path was inverted live on
 # `2026-09-11_0249` (one mismatch, as intended). RE-PINNED 2026-12-23: two completed runs and no
-# held one, where the old rule read one of each. OWED A READING FLIGHT.
+# held one, where the old rule read one of each. READ ON THAT FLIGHT.
 #
 # `destinationVesselPids` IS THE RULING'S FACET: set equality over the persisted stops'
 # `vesselPersistentId` values as text, the only spec surface that sees the rebind in the bytes.

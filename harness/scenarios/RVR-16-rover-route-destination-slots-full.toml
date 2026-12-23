@@ -11,7 +11,7 @@ tier = "nightly"
 # at least one stop has room for some of its cargo, every resource and every stored part on its
 # own, and is held `DestinationFull` only when nothing fits at any stop. The tank is therefore
 # staged FULL (it was 100 / 400): with room for fuel the second run would fly on the fuel alone.
-# RE-FLIGHT OWED: live-proven under the old rule on `2026-09-03_2025`, last flown on
+# FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on `2026-09-03_2025`, last flown on
 # `2026-09-27_1327`.
 #
 # WHAT THE LANE NO LONGER SHOWS, AND WHY IT CANNOT. Under the old rule the second run was held
@@ -27,7 +27,7 @@ tier = "nightly"
 #     slots of six. A partial delivery, which counts as a completed run.
 #   * Run 2 (`cycle-1`): no fuel room, no slot. Held.
 # =====================================================================================
-description = "The slots fill up. The destination's tank is staged full at 400/400 with three of six inventory slots free, so run 1 delivers its three stored parts and no fuel (a partial delivery, LiquidFuel 0 of 97.6, no Delivery write line at all), and run 2 is held DestinationFull because nothing fits any more, naming LiquidFuel, and spends the armed pause as a held run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): the tank was staged at 100, and with room for fuel run 2 would now fly on the fuel alone. The stored-part: hold token this lane used to show is now reachable only on a route that records no resource, which no committed fixture is. RE-FLIGHT OWED; live-proven under the old rule on 2026-09-03_2025."
+description = "The slots fill up. The destination's tank is staged full at 400/400 with three of six inventory slots free, so run 1 delivers its three stored parts and no fuel (a partial delivery, LiquidFuel 0 of 97.6, no Delivery write line at all), and run 2 is held DestinationFull because nothing fits any more, naming LiquidFuel, and spends the armed pause as a held run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop): the tank was staged at 100, and with room for fuel run 2 would now fly on the fuel alone. The stored-part: hold token this lane used to show is now reachable only on a route that records no resource, which no committed fixture is. FLOWN GREEN `2026-12-23_1435`; live-proven under the old rule on 2026-09-03_2025."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-hold",
         "partial-delivery", "destination-full", "live-state", "recorded-fixture", "RVR-16", "matrix"]
@@ -163,7 +163,7 @@ branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
 [expectations.routes]
 # ARMED 2026-09-10 off the reading run `2026-09-10_1726`. RE-PINNED 2026-12-23: the numbers are
 # the same ones (one completed run, one held run), but the run they count is a parts-only
-# delivery now, so they are owed a reading flight like every other pin here.
+# delivery now, read on `2026-12-23_1435`.
 gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { min = 0, max = 0 }
