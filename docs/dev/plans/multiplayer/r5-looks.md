@@ -542,6 +542,14 @@ Lands only with R3W-26 (watching a live rival ghost).
 
 ### R5-09 The rival lane wears the looks and colors
 
+- **As built (2026-12-23):** the color, the name and the map were done with R3W-15 and R3W-18. What was left is one
+  class: `RivalStyleSource` is also the engine's `IGhostBuildOptionsSource`, with one `RaceLookDresser` per rival.
+  The Tracking Station draws no ghost, and rivals are not drawn at the space center, so neither has a dresser.
+- **Its cell:** `RaceRivalLane.RivalEvaGhostInRivalLook`, in the rival lane's own category instead of a new one. Four
+  rivals, one per look, share one flight of the loaded save; the cell puts two kerbals recorded in the expansions'
+  suits in that flight's ghost file. So it proves the whole way from the shared file to the ghost, and needs no fixture
+  with a kerbal on EVA. How a look is worn without its expansion is R5-08's cell.
+- The task as planned:
 - **Change:** in R3's flight composition (`ParsekFlightRivalLane`, R3W-09) and the Tracking Station
   composition (R3W-20): build one `RaceLookDresser` per look in use and hand the rival engine an
   `IGhostBuildOptionsSource` that maps a flight to its player's look (from the rival store, which

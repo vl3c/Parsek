@@ -428,27 +428,29 @@ namespace Parsek.Tests
         /// <summary>
         /// Read from a part's config, or not for the ghost's look. A new name goes here only when no saved craft
         /// has it; else it goes into <see cref="PublicGhostProjection"/>'s list, or a rival's craft shows the
-        /// part's first look where the owner chose another.
+        /// part's first look where the owner chose another. The one exception is <c>crew</c>, a kerbal's name: a
+        /// rival kerbal's chute pack shows as if the kerbal may use it.
         /// </summary>
         private static readonly string[] NotOfASavedCraft = (
-            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE COLOR CONE CONSTRAINLOOKFX DATA "
-            + "DangerousFuel ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards FootTransformName "
-            + "IDENTIFIER PARAMETERS ResourceName SUBTYPE SafeFuel ScalarModuleID TEXTURE WALL WALL_BASE allowInvert "
-            + "alphaCurve alphaOnly animRate animationExponent animationName axis baseTransform blueColor blueCurve "
-            + "blurredRotorName blurredRotorRPM brakeDeployInvert count crew ctrlSurfaceRange deployAltitude "
-            + "deploymentAlt diameter displaceVelocity duplicatedBlades emission enabled energy excludedRenderer "
-            + "fuelModuleID greenColor greenCurve includedRenderer isLocal maskTransform materialsNames maximumRatio "
-            + "moduleActive moversName numSlices positionOffset propellerName redColor redCurve resourceName "
-            + "responseSpeed rootOffset rotationOffset rotatorsName rotorDiscFadeInStart rotorDiscName rotorDiscSpeed "
-            + "rotorRPM rotorRotationAxis rotorTransformName runningEffectName scale scaleOffset segmentLength "
-            + "shaderProperty sit snapshot speed standardBladesName stretchAxis stretchTextures targetName targetObject "
-            + "templateName textureURL toggleInFlight transform transformName transformNames types useMaterialsList "
-            + "useRate useRotorDiscSwap wasteModuleID").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR CONE "
+            + "CONSTRAINLOOKFX DATA DangerousFuel ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards "
+            + "FootTransformName IDENTIFIER PARAMETERS ResourceName SUBTYPE SafeFuel ScalarModuleID TEXTURE WALL "
+            + "WALL_BASE allowInvert alphaCurve alphaOnly animRate animationExponent animationName axis baseTransform "
+            + "blueColor blueCurve blurredRotorName blurredRotorRPM brakeDeployInvert count crew ctrlSurfaceRange "
+            + "deployAltitude deploymentAlt diameter displaceVelocity duplicatedBlades emission enabled energy "
+            + "excludedRenderer fixedMesh fuelModuleID greenColor greenCurve includedRenderer isLocal maskTransform "
+            + "materialsNames maximumRatio moduleActive moversName movingMesh numSlices positionOffset propellerName "
+            + "redColor redCurve resourceName responseSpeed rootOffset rotationOffset rotatorsName rotorDiscFadeInStart "
+            + "rotorDiscName rotorDiscSpeed rotorRPM rotorRotationAxis rotorTransformName runningEffectName scale "
+            + "scaleOffset segmentLength shaderProperty sit snapshot speed standardBladesName stretchAxis "
+            + "stretchTextures targetName targetObject templateName textureURL toggleInFlight transform transformName "
+            + "transformNames types useMaterialsList useRate useRotorDiscSwap wasteModuleID").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
 
         /// <summary>
         /// The fixtures hold no part pack, so <see cref="EveryModuleKeyOfTheFixtures_IsKeptOrCutOnPurpose"/>
         /// cannot see a key that only a pack saves. This one reads the sources: every name asked of a node that
-        /// can be a saved craft's is shared or listed above.
+        /// can be a saved craft's is shared or listed above. It does not see a name kept in an array or a table row
+        /// (<see cref="TheFieldsOfAModModule_ComeFromItsTable"/> has the mod modules' table).
         /// </summary>
         [Fact]
         public void EveryNameTheGhostReadsFromACraft_IsSharedOrListed()
@@ -467,8 +469,9 @@ namespace Parsek.Tests
             {
                 // saved?.GetValue("key")
                 new Regex(variable + "\\??\\s*\\.\\s*(?:GetValues?|HasValue|GetNodes?|HasNode)\\(\\s*" + name),
-                // ReadFloat(saved, "key") and ReadIndex("key", config, saved), but not FindModuleNode(partNode, "ModuleX")
-                new Regex("\\b(?!Add|Set|\\w*Log|\\w*Module)[A-Z]\\w*\\(\\s*" + variable + "\\s*,\\s*" + name + "\\s*[,)]"),
+                // ReadFloat(saved, "key"), Number(config, saved, "key"), ReadPersistedBool(saved, config, "key") and
+                // ReadIndex("key", config, saved), but not FindModuleNode(partNode, "ModuleX")
+                new Regex("\\b(?!Add|Set|\\w*Log|\\w*Module)[A-Z]\\w*\\(\\s*(?:\\w+\\s*,\\s*)?" + variable + "(?:\\s*,\\s*\\w+)*\\s*,\\s*" + name + "\\s*[,)]"),
                 new Regex("\\b(?!Add|Set|\\w*Log|\\w*Module)[A-Z]\\w*\\(\\s*" + name + "(?:\\s*,\\s*\\w+)*\\s*,\\s*" + variable + "\\s*[,)]"),
             };
             var asked = new SortedSet<string>(StringComparer.Ordinal);

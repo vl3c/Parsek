@@ -2029,7 +2029,11 @@ Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `gh
 `RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
 its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) passed too; `RivalMapVesselIsGuarded` and
 `GhostMap.StyledGhostMapVesselKeepsColor` (R3W-18) passed the same day, and so did its R3W-19 checks and
-`RaceRivalLaneTrackingStation` (R3W-20). `RivalLaneFrameCost` (R3W-32, branch `mp/r3w-32-lane-cost`) is not flown. A rival whose orbit dips below the ground has an icon and no
+`RaceRivalLaneTrackingStation` (R3W-20). `RivalLaneFrameCost` (R3W-32) passed too: 1.746 ms for the median
+frame with 24 rival ghosts and 218 open flights, on a PC at 92 to 98 % of its processor and with the lane still
+opening flights; the cell now waits until none is left to open, and that number is not taken yet.
+A rival's kerbals wear the suit of the rival's look, whatever suit they flew in (R5-09, branch
+`mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is not flown. A rival whose orbit dips below the ground has an icon and no
 line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).

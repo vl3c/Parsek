@@ -18,8 +18,8 @@ namespace Parsek.InGameTests
         private const double CostMsPerGhost = 0.5;
         private const double CostMsBase = 1.0;
 
-        /// <summary>A scene opens 300 flights at most, each over about ten frames, and puts eight on the map a second.</summary>
-        private const double SettleSeconds = 150.0;
+        /// <summary>A scene opens 300 flights at most, each over about ten frames: 3000 frames, at 12 a second on a busy PC.</summary>
+        private const double SettleSeconds = 250.0;
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
             Description = "What the rivals cost a frame: three rivals who each share this save's missions, at the moment most of their flights are under way; once the lane has nothing left to open, build or put on the map, the median frame of the rival lane stays under 1 ms and half a millisecond for each ghost")]

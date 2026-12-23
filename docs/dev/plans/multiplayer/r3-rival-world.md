@@ -1515,6 +1515,9 @@ Dropped: replaced by T-27 (OV-05).
     scale folder stays useful for a committed race and is not waited for.
   - Limit of the median frame, written on 2026-12-23 before any run: 1 ms for the bookkeeping and 0.5 ms a standing
     ghost (S11's dearest step was 0.44 ms, for a 73-part ship near the player).
+  - First run (2026-12-23, H15's save, the PC at 92 to 98 % of its processor): 1.746 ms with 24 rival ghosts and 218
+    open flights. The lane was still opening flights: one second without a change was no sign of rest on a busy PC. The
+    cell now also waits until `RivalOpenQueue.Idle`. The limit is not lowered from that run.
 
 ### R3W-33 A foreign lane's ghost gives its own map pose
 
