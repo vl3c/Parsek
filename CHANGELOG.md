@@ -317,6 +317,8 @@ Not released yet.
 
 ### Rewind
 
+- **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,
+  without loading the save again from the main menu. (MOD-ADDED-LATER-MISSING-AFTER-REWIND)
 - **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
   (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
