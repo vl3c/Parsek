@@ -320,7 +320,8 @@ These have no line of their own, and follow from the rules above (not rulings):
 - Undocking and docking again at the same station is one stop (12-20 14:57).
 - A dock or a far moon that a direct path cannot be aimed at: the next window where it can be.
 
-**Gaps, open for his word, each with a proposal:**
+**Four gaps, each with a proposal.** Owner, 12-23 21:33: "sounds good, but i need to see them in the ideal animations". They are
+examples 35 to 38 on the page (from PR 3594 on); final once he has seen them. Not built in the game.
 
 1. From a moon of one planet to a moon of another (Mun to Ike). Proposal: sections 10 and 11 together: leave when the first
    moon is back in place, on a path aimed so that the second one is in place on arrival.
