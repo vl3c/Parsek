@@ -439,7 +439,7 @@ went.
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | S | go | - | - | - | no | - | merged #2643 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | S | T-07, R2-01 | - | - | - | no | - | 1 |
 | T-47 | Rival fixture content for hosted cells | M | T-16 | - | T-59, R3W-09 (the flown folder, a second pull request) | - | in-game (the flown folder) | - | 5 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 2 (staging half in review) |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 2 (staging half merged #3483) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 7 |
 | T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 7 |
@@ -1110,7 +1110,7 @@ lanes (wave 8).
 | R1-23 | The test game key in the race manifest | 1 |
 | T-13 | Lane RACE-1-setup-create-join | 2 |
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | 2 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 2 (staging half in review) |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 2 (staging half merged #3483) |
 
 ### F.3 MS-1c Headless skeleton: two machines, one board (22 tasks, 2 merged; left: waves 1 to 7)
 
