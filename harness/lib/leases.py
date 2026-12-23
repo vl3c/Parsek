@@ -191,6 +191,14 @@ def is_live(lease: Optional[Mapping], now: float) -> bool:
     return now < end
 
 
+def renew_due(lease: Optional[Mapping], now: float) -> bool:
+    """Less than half the time to live is left. A runner that watches a flying lane
+    renews only then: run.py renews at every attempt boundary by itself, so this is
+    for a single attempt that outlasts the lease."""
+    end = expires_at(lease)
+    return end is None or end - now < float(lease["ttlSeconds"]) / 2.0
+
+
 def live_leases(leases: Mapping[str, Optional[Mapping]], now: float) -> Dict[str, Mapping]:
     """slot -> lease for every live lease, keyed by the FILE's slot (a payload
     whose slot disagrees with its file name is treated as stale)."""
