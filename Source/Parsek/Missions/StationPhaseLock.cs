@@ -721,7 +721,12 @@ namespace Parsek
                 && (!a.HasVelocity
                     || (a.InertialVelocity.x == b.InertialVelocity.x
                         && a.InertialVelocity.y == b.InertialVelocity.y
-                        && a.InertialVelocity.z == b.InertialVelocity.z));
+                        && a.InertialVelocity.z == b.InertialVelocity.z))
+                && a.HasSettledVelocity == b.HasSettledVelocity
+                && (!a.HasSettledVelocity
+                    || (a.SettledVelocity.x == b.SettledVelocity.x
+                        && a.SettledVelocity.y == b.SettledVelocity.y
+                        && a.SettledVelocity.z == b.SettledVelocity.z));
         }
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)

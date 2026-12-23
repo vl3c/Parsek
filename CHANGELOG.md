@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **One broken recording no longer stops the other ghosts and their ships from appearing,** and
+  a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
@@ -110,6 +112,10 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
+  with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
+  open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
@@ -470,6 +476,8 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
+- **A supply route no longer waits forever because it misread the station's speed** right after a
+  recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
   with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so

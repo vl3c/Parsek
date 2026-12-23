@@ -6,11 +6,11 @@ tier = "operator"
 # (todo ROUTES-FINISH-1-0-6 item T6.6, owner ruling 2026-12-20 "Same station stop"; proven by
 # xUnit only: `RouteAnalysisEngineTests.RD_RoleFlippedRedock_IsThatStationsStop`).
 #
-# NOT GREEN: its one flight, 2026-12-23_1026 (45 s), is PARSEK-FAIL, todo
-# ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED. The two docks at B became one stop with a net
-# delivery of 15, but the Send was held (`stop-0-endpoint-station-off-orbit:Moved:speed`, 2.52 m/s off,
-# 2.00 allowed): the player flew Station B in the recording after the dock it is judged by. Do not
-# loosen the lane; fly it again when the todo is settled. The Ore, the save UT, the docks and the recording count were read from the fixture
+# GREEN 2026-12-23_1116 (81 s) on the fix of todo ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED.
+# Its first flight, 2026-12-23_1026, was PARSEK-FAIL: the Send was held
+# (`stop-0-endpoint-station-off-orbit:Moved:speed`) because Station B's speed was misread as 2.52 m/s
+# off (2.00 allowed); read right it is 1.91. The player pushed B in the recording, so the margin is
+# thin by design. The Ore, the save UT, the docks and the recording count were read from the fixture
 # (lane RDK-4, run 2026-12-22_2138); the rest is derived.
 #
 # THE FIXTURE (RDK-4's produced save): Station A (pid 2710512000) 50 Ore, Station B (pid
@@ -42,10 +42,10 @@ tier = "operator"
 #   8 tier operator (expected wall about 1 to 2 min, RDK-1 measured 65 s).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT GREEN (2026-12-23_1026 PARSEK-FAIL, todo ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED). RDK-6 (todo ROUTES-FINISH-1-0-6 T6.6): on bdock-station-flown-recorded (a tug took 25 Ore from Station A and gave Station B the 25; then the player flew Station B back onto the tug and 10 went back) the route has one stop at B with a net delivery of 15 Ore, and one Send moves 15 Ore from A to B."
+description = "RDK-6 (todo ROUTES-FINISH-1-0-6 T6.6): on bdock-station-flown-recorded (a tug took 25 Ore from Station A and gave Station B the 25; then the player flew Station B back onto the tug and 10 went back) the route has one stop at B with a net delivery of 15 Ore, and one Send moves 15 Ore from A to B."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "repeated-dock", "station-flown-dock", "origin-station", "dock", "RDK-6",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-station-flown-recorded"

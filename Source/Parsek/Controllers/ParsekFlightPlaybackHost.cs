@@ -2219,6 +2219,7 @@ namespace Parsek
                 autoLoopIntervalSeconds = ParsekSettings.Current?.autoLoopIntervalSeconds
                     ?? LoopTiming.DefaultLoopIntervalSeconds,
                 activeReFlyMarker = activeReFlyMarker,
+                committedStateVersion = RecordingStore.StateVersion,
             };
 
             // Build trajectory list (Recording implements IPlaybackTrajectory)

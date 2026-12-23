@@ -292,44 +292,41 @@ namespace Parsek
 
             int frameSpawnCount = 0;
             HashSet<int> drivenThisFrame = null;
+            int sweepFailed = 0, sweepPaused = 0;
             if (committed != null)
             {
                 for (int i = 0; i < committed.Count; i++)
                 {
                     var rec = committed[i];
-                    bool shouldDrive = ShouldDriveOverlapPerInstance(rec, i, committed, loopUnits);
-
-                    // GATE-DECISION TRACE (the blind spot that cost us a playtest): one rate-limited
-                    // line PER committed recording explaining the verdict, BEFORE the continue. A
-                    // re-fly Mission member shows isMember=true unitOverlaps=true even when
-                    // rec.LoopPlayback=false, so a "one icon instead of N" report is diagnosable from
-                    // the log alone.
-                    LogOverlapGateDecision(i, rec, committed, loopUnits, shouldDrive);
-
-                    if (!shouldDrive)
+                    // One recording that throws stays alone (todo PAT-3). While it is paused its
+                    // copies stay as they are: it counts as driven, so the reaper below spares them.
+                    bool driven;
+                    if (IsTrackingStationRecordingPaused(rec))
                     {
-                        // BOUNDARY-OVERLAP secondary (docs/dev/plan-launch-boundary-overlap.md 5.1): a launch-hold
-                        // re-aim unit member is NON-overlap (ShouldDriveOverlapPerInstance is false), so its PRIMARY
-                        // map vessel lives in vesselsByRecordingIndex via the per-index create path. During the
-                        // borrow window of a zero-slack loop the early-launching NEXT instance N+1 needs its own map
-                        // ProtoVessel (icon + escape conic). Create it INSIDE this sweep so the reaper below spares
-                        // it (register the index in drivenThisFrame) and tears it down automatically the frame the
-                        // borrow window ends. This reuses the create/seed/reap plumbing verbatim - the secondary's
-                        // in-SOI escape conic resolves to a Segment source (verified for aa48920e), so it is
-                        // loop-shift driven exactly like an overlap instance. Inert (NoSecondary) for every
-                        // non-launch-hold member and every already-aligned loop.
-                        if (TryEnsureBoundaryOverlapSecondaryInstance(
-                                i, rec, currentUT, committed, loopUnits, ref frameSpawnCount))
-                        {
-                            if (drivenThisFrame == null) drivenThisFrame = new HashSet<int>();
-                            drivenThisFrame.Add(i);
-                        }
-                        continue;
+                        sweepPaused++;
+                        driven = true;
                     }
-                    EnsureOverlapInstances(i, rec, currentUT, committed, loopUnits, ref frameSpawnCount,
-                        warpRate, sweepGameSeconds);
-                    if (drivenThisFrame == null) drivenThisFrame = new HashSet<int>();
-                    drivenThisFrame.Add(i);
+                    else
+                    {
+                        try
+                        {
+                            driven = DriveOverlapRecordingInSweep(i, rec, currentUT, committed, loopUnits,
+                                ref frameSpawnCount, warpRate, sweepGameSeconds);
+                            if (driven)
+                                NoteTrackingStationRecordingWorked(i, rec);
+                        }
+                        catch (Exception ex)
+                        {
+                            sweepFailed++;
+                            driven = true;
+                            ContainTrackingStationRecordingFailure("map-overlap-sweep", i, rec, ex);
+                        }
+                    }
+                    if (driven)
+                    {
+                        if (drivenThisFrame == null) drivenThisFrame = new HashSet<int>();
+                        drivenThisFrame.Add(i);
+                    }
                 }
             }
 
@@ -343,11 +340,60 @@ namespace Parsek
                 {
                     if (drivenThisFrame != null && drivenThisFrame.Contains(idx))
                         continue;
-                    DestroyAllOverlapInstancesForRecording(idx, "overlap-no-longer-per-instance");
+                    try
+                    {
+                        DestroyAllOverlapInstancesForRecording(idx, "overlap-no-longer-per-instance");
+                    }
+                    catch (Exception ex)
+                    {
+                        sweepFailed++;
+                        ContainTrackingStationRecordingFailure(
+                            "map-overlap-reap", idx, CommittedRecordingAt(committed, idx), ex);
+                    }
                 }
             }
 
+            LogTrackingStationPassFailures("map-overlap-sweep", sweepFailed, sweepPaused);
             LogOverlapCollapseSummary(warpRate, sweepGameSeconds);
+        }
+
+        /// <summary>
+        /// One committed recording's turn of <see cref="RunOverlapPerInstanceSweep"/>: its overlap
+        /// copies, or its boundary-overlap secondary. Returns true when it has live copies the
+        /// sweep's reaper must spare.
+        /// </summary>
+        private static bool DriveOverlapRecordingInSweep(
+            int i, Recording rec, double currentUT, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, ref int frameSpawnCount,
+            float warpRate, double sweepGameSeconds)
+        {
+            bool shouldDrive = ShouldDriveOverlapPerInstance(rec, i, committed, loopUnits);
+
+            // GATE-DECISION TRACE (the blind spot that cost us a playtest): one rate-limited
+            // line PER committed recording explaining the verdict, BEFORE the continue. A
+            // re-fly Mission member shows isMember=true unitOverlaps=true even when
+            // rec.LoopPlayback=false, so a "one icon instead of N" report is diagnosable from
+            // the log alone.
+            LogOverlapGateDecision(i, rec, committed, loopUnits, shouldDrive);
+
+            if (!shouldDrive)
+            {
+                // BOUNDARY-OVERLAP secondary (docs/dev/plan-launch-boundary-overlap.md 5.1): a launch-hold
+                // re-aim unit member is NON-overlap (ShouldDriveOverlapPerInstance is false), so its PRIMARY
+                // map vessel lives in vesselsByRecordingIndex via the per-index create path. During the
+                // borrow window of a zero-slack loop the early-launching NEXT instance N+1 needs its own map
+                // ProtoVessel (icon + escape conic). Create it INSIDE this sweep so the reaper below spares
+                // it (register the index in drivenThisFrame) and tears it down automatically the frame the
+                // borrow window ends. This reuses the create/seed/reap plumbing verbatim - the secondary's
+                // in-SOI escape conic resolves to a Segment source (verified for aa48920e), so it is
+                // loop-shift driven exactly like an overlap instance. Inert (NoSecondary) for every
+                // non-launch-hold member and every already-aligned loop.
+                return TryEnsureBoundaryOverlapSecondaryInstance(
+                        i, rec, currentUT, committed, loopUnits, ref frameSpawnCount);
+            }
+            EnsureOverlapInstances(i, rec, currentUT, committed, loopUnits, ref frameSpawnCount,
+                warpRate, sweepGameSeconds);
+            return true;
         }
 
         /// <summary>

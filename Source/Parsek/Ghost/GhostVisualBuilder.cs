@@ -280,7 +280,8 @@ namespace Parsek
                             SnapshotPartBaseline baseline = TryParseSnapshotPartBaseline(
                                 partNode, cargoClosedPosition, cargoDeployModuleIndex,
                                 cargoAllowDeployLimit, cargoRevClampPercent,
-                                ModPartModulePoll.PosesInStockPlace(ap.partPrefab));
+                                ModPartModulePoll.PosesInStockPlace(ap.partPrefab),
+                                PartStateSeeder.AnimateGenericStops(ap.partPrefab));
                             if (baseline != null)
                                 build.snapshotBaselines[persistentId] = baseline;
                         }
@@ -1113,6 +1114,10 @@ namespace Parsek
             roboticInfos = null;
             colorChangerInfos = null;
             compoundPartInfo = null;
+            // A procedural part: everything below reads a hidden copy in the player's shape instead.
+            Part stockPrefab = prefab;
+            prefab = ProceduralPartCopy.ResolveForGhost(prefab, partNode, partName, persistentId);
+            bool proceduralShape = !ReferenceEquals(prefab, stockPrefab);
             Transform modelRoot = FindModelRoot(prefab);
 
             // Dump full hierarchy for engine parts to diagnose missing nozzle/shroud meshes.
@@ -1229,6 +1234,12 @@ namespace Parsek
                     appliedSkin = new GhostAppliedSkin();
                 appliedSkin.partScale = partSize.Factor;
             }
+            if (proceduralShape)
+            {
+                if (appliedSkin == null)
+                    appliedSkin = new GhostAppliedSkin();
+                appliedSkin.proceduralShape = true;
+            }
             // (The per-part "[DIAG] part ... localRot/localPos/localScale" line that used to sit here is folded
             //  into the single part_summary_ line above - same facts, one line per part instead of two.)
             cloneMap[modelRoot] = modelNode.transform;
@@ -1327,7 +1338,8 @@ namespace Parsek
                     variantRuleSkipped++;
                     continue;
                 }
-                if (IsRendererOnDamagedTransform(mr.transform, damagedFilterNames))
+                if (IsRendererOnDamagedTransform(mr.transform, damagedFilterNames)
+                    || (proceduralShape && ProceduralPartCopy.IsSwitchedOff(mr.transform, modelRoot)))
                 {
                     damagedSkipped++;
                     continue;
