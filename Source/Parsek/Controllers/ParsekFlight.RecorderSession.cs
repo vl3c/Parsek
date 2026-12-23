@@ -44,51 +44,14 @@ namespace Parsek
             // Close any open orbit segment (e.g. background phase) before copying data
             rec.FinalizeOpenOrbitSegment();
 
-            // Append trajectory data
-            FlightRecorder.AppendPointsInTimeOrder(
-                treeRec.Points, rec.Recording, recId, "FlushRecorderToTreeRecording");
-            treeRec.OrbitSegments.AddRange(rec.OrbitSegments);
-            treeRec.PartEvents.AddRange(rec.PartEvents);
-            treeRec.FlagEvents.AddRange(rec.FlagEvents);
-            treeRec.SegmentEvents.AddRange(rec.SegmentEvents);
-            treeRec.TrackSections.AddRange(rec.TrackSections);
-
-            // Sort part/flag/segment events chronologically. PartEvents MUST use a STABLE sort so
-            // same-UT events retain their insertion order — critical for terminal-vs-ignited
-            // ordering across tree promotion boundaries (#287). FlagEvents and SegmentEvents use
-            // the same stable pattern for consistency across every flush/merge site.
-            var sortedPartEventsFlush = FlightRecorder.StableSortPartEventsByUT(treeRec.PartEvents);
-            treeRec.PartEvents.Clear();
-            treeRec.PartEvents.AddRange(sortedPartEventsFlush);
-            var sortedFlagEventsFlush = FlightRecorder.StableSortByUT(treeRec.FlagEvents, e => e.ut);
-            treeRec.FlagEvents.Clear();
-            treeRec.FlagEvents.AddRange(sortedFlagEventsFlush);
-            var sortedSegEventsFlush = FlightRecorder.StableSortByUT(treeRec.SegmentEvents, e => e.ut);
-            treeRec.SegmentEvents.Clear();
-            treeRec.SegmentEvents.AddRange(sortedSegEventsFlush);
+            RecordedDataAppend.Append(treeRec, rec);
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderToTreeRecording");
 
             PropagateRecorderDestructionToTreeRecording(
                 rec.VesselDestroyedDuringRecording, treeRec, "FlushRecorderToTreeRecording");
 
-            // Mark dirty so the next OnSave persists the flushed data to disk.
-            // Without this, the in-memory points are lost on scene reload.
-            treeRec.MarkFilesDirty();
-
-            // Populate VesselPersistentId (required for RebuildBackgroundMap after save/load)
-            if (treeRec.VesselPersistentId == 0 && rec.RecordingVesselId != 0)
-                treeRec.VesselPersistentId = rec.RecordingVesselId;
-
-            // Copy Phase 10 location fields if not already set on the tree recording
-            if (string.IsNullOrEmpty(treeRec.StartBodyName))
-                treeRec.StartBodyName = rec.StartBodyName;
-            if (string.IsNullOrEmpty(treeRec.StartBiome))
-                treeRec.StartBiome = rec.StartBiome;
-            if (string.IsNullOrEmpty(treeRec.StartSituation))
-                treeRec.StartSituation = rec.StartSituation;
-            if (string.IsNullOrEmpty(treeRec.LaunchSiteName))
-                treeRec.LaunchSiteName = rec.LaunchSiteName;
+            RecordedDataAppend.FillStart(treeRec, rec);
 
             // Forward start-of-recording controller identity onto the tree recording
             // if it does not already carry it. Critical for the BG go-on-rails
