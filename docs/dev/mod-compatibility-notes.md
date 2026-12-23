@@ -81,7 +81,7 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   event Parsek could record.
 
 ## Part mods to support next, and KIS
-The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
+The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
 
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
@@ -222,7 +222,7 @@ Parts whose motion or glow runs on the mod's own PartModule (todo MOD-PART-MODUL
 | `ModuleMultiJettison` | `isJettisoned` or not `fairingEnabled`: ShroudJettisoned | every `AeroshellPanel` hidden |
 | `ModuleAdvancedColorChanger` | `animState`: LightOn / LightOff | the cabin material white or black |
 | `ModuleSystemHeatColorAnimator` on a part with `ModuleSystemHeatRadiator` | its scalar, in three levels: ThermalAnimationHot / Medium / Cold | the radiator's emissive materials, white with the mod's rising alpha |
-| `ModuleDeployableEngine` | nothing | clip `ShroudOpen` opens on the recorded ignition, closes on the shutdown |
+| `ModuleDeployableEngine` | nothing | the clip `EngineAnimationName` names, `ShroudOpen` when it names none, opens on the recorded ignition, closes on the shutdown |
 | `ModuleMultiStateEngine` | nothing | clip `OpenJet` / `ReverseThrust` moves when the other engine mode starts |
 | `WBIPropSpinner` | nothing | rotor and disc turn while the engine runs; the disc replaces the blades from 30% recorded power |
 | `ModuleSystemHeatResourceAnimator`, `RadioactiveStorageContainer` (nuclear fuel containers) | nothing | fuel and waste lamps coloured by the amounts in the snapshot; a transfer during the recording is not followed |
@@ -324,6 +324,34 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## Spaceplane and rocket part packs (Bluedog, Tantares, SpaceY, Tundra, Mk2 / Mk3 Expansion, Mark IV, OPT, Airplane Plus) with Firespitter and Interstellar Fuel Switch
+Todo PART-PACK-SUPPORT, read 2026-12-23 from the packs' configs and the decompiled DLLs. Most parts use stock modules and B9PartSwitch and replay as those do; Mk2 and Mk3 Expansion have nothing else that shows. Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
+
+| Module (from) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `ModuleSimpleAdjustableFairing` (SimpleAdjustableFairings, in Bluedog and Tantares) | `deployed`: ShroudJettisoned | the fairing the module builds when the part starts: slices of base, walls and cone from the config, the shown B9 subtype's `DATA` and the saved `numSegments`; gone once opened |
+| `DMModuleScienceAnimateGeneric` (Bluedog science) | as DMagic's own class: deploy events, ModuleClipPlayed for one-way and sample clips | the same clips |
+| `ModuleBdbDecouplerAnimation`, `ModuleBdbMercuryLandingBag` | `animPosition` above 0: DeployableExtended | the `animationName` clip from that moment |
+| `ModuleBdbAnimatedEngine` | `deployed` | the same |
+| `ModuleBdbJettison`, `ModuleBdbScuppers` | `isJettisoned`: ShroudJettisoned | the objects `jettisonName` names are hidden |
+| `ModuleBdbSymmetricalPart` | nothing | the side saved in `isSideA` |
+| `ModuleAdvancedLookAtConstraint` (Bluedog engine actuators) | nothing | each strut turns to its target, with the target's up |
+| `ModuleDeployableEngine` (Bluedog nozzle extensions) | nothing | see the table above |
+| `ModuleTundraDecoupler`, `ModuleTundraAnchoredDecoupler` | `deployState` | the `animationName` clip |
+| `FSwheel`, `FSanimateGeneric` (Firespitter, Airplane Plus) | `deploymentState`; `reverseAnimation`, where the clip was last sent | the clip; a wheel's runs from time 1 (up) to 0 (down) |
+| `FSengine`, `FSengineBladed` | `EngineIgnited` and not `flameout`: ModuleSpinStarted / ModuleSpinStopped | its propellers |
+| `FSplanePropellerSpinner` | nothing beside a stock engine | the propeller runs up and down and shows its disc above `rotorDiscFadeInStart` |
+| `FSmeshSwitch`, `FStextureSwitch`, `FStextureSwitch2`, `InterstellarMeshSwitch`, `InterstellarTextureSwitch`, `InterstellarTextureSwitch2` | nothing | the objects and textures of the saved choice (`GhostMeshSwitches`) |
+| `AnimatedContainerContent`, `InflatableStorageTank` (Interstellar Fuel Switch) | nothing | the clip stands at the share the tank held in the snapshot |
+
+Propellers (`PropellerMotion`). The module moves one number each frame, the share of full speed: beside a stock engine by `share += (target - share) * engineAccelerationSpeed / spinUpTime * dt`, beside Firespitter's own engine in straight lines of `powerProduction / maxRPM` up and `engineBrake / maxRPM` down. The ghost uses the closed form of both over the playback time. Above the disc share the module stops turning the blades, hides them and turns the disc at `rotorDiscSpeed`. With no disc on the model, or a named blade missing, the module never shows the disc. Two modules on one propeller add up.
+
+Mesh switches. Firespitter leaves out a group none of whose objects is on the model, so the saved number counts only the others; Interstellar counts by `objectDisplayNames`, sorted by `indexNames` when `orderByIndexNames` is set. Both modules leave the part prefab as modelled, so without this a replay drew every variant at once.
+
+Known gaps. A repaint, a mesh change or a tank that fills during a recording is not followed: the snapshot's look stays. A windmilling propeller, one driven by thrust (`thrustRPM`) and the drag of a bladed rotor on its run-down are not modelled. A part with an adjustable fairing and scuppers (`VanguardFairing_SAF`) records the fairing only. Bluedog's data-removal clip, `ModuleBdbAccelAnimation` (2 parts), `ModuleTundraSoot` (5) and Firespitter's rotor tilt, air brakes, turning parts and `FSpropellerTweak` are not followed.
+
+**Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (6, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`: STATUS-PENDING.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
@@ -424,8 +452,11 @@ metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches t
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
 the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
-uses one on a part) and `MODULE` rules; the parity sweep flags a subtype carrying either
-`skin-not-modelled:b9`. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
+uses one on a part) and most `MODULE` rules; the parity sweep flags a subtype carrying either
+`skin-not-modelled:b9`. A `MODULE` rule is matched to a module by every value of its `IDENTIFIER`
+(`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`) and
+`ModuleDeployableEngine` (`moduleActive`); a rule on an engine, a gimbal, a converter and the like that
+names no effect and no transform changes nothing visible and is not flagged. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
 only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
 RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
 `ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:

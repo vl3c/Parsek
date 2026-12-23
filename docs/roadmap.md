@@ -691,8 +691,8 @@ Phase 15: Multiplayer - the Space Race (design v3; version 1.1.0; after single p
     │
    ···
 Phase 16: Mod Compatibility (ongoing alongside every phase, not a step of the chain)
-       Visual and parts mods, StageRecovery, RealChute, Better Time Warp done;
-       launch-site, off-world construction and career mods not tried yet
+       Visual mods, many parts mods, launch-site mods, calendar mods, StageRecovery and
+       Better Time Warp done; off-world construction and career mods not tried yet
    ···
 Standalone Gloops Mod (if demand exists)
        Separate repo, content packs, standalone UI, custom meshes
@@ -711,31 +711,35 @@ differs. Per-mod contracts and status: [`docs/dev/mod-compatibility-notes.md`](d
 Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
-  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes, RealChute, TweakScale
+  Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science,
+  Kerbal Planetary Base Systems.
+- **Launch sites** - Kerbal Konstructs launch sites and KSC Switcher.
+- **Planets and calendars** - Outer Planets Mod, Kronometer.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
   CommNet off, ghost CommNet stands down.
 - **Career** - rewards a mod pays are kept once across a rewind.
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
-- **Test installs** - `modded-compat`, `modded-restock`, and `steam-mirror`, a copy of the
-  owner's own modded game.
+- **Test installs** - one install per group of mods (the profiles in `harness/provision/profiles/`),
+  and `steam-mirror`, a copy of the owner's own modded game.
 
-Next part mods: the owner's ranked list of popular part mods to support (2026-12-16, paused;
-TweakScale, the KAS check and RealChute canopies first, procedural parts last, KIS not supported
-because Parsek stays close to stock systems) is
+Part mods: the owner's ranked list of popular part mods to support (2026-12-16; ranks 1, 3, 5, 7
+and DMagic of rank 4 done by 2026-12-22, the rest in work except Textures Unlimited and the
+procedural parts; KIS not supported because Parsek stays close to stock systems) is
 [`docs/dev/plans/part-mod-support-priority.md`](dev/plans/part-mod-support-priority.md).
 
 Launch sites, bases and colonies: the owner's ranked list of launch-site, build-anywhere and
-colony mods to support (2026-12-16, nothing built; Kerbal Konstructs sites first, then KSC
-Switcher, then Extraplanetary Launchpads and Simple Construction, colonies after; a site on another
+colony mods to support (2026-12-16; Kerbal Konstructs sites and KSC Switcher done 2026-12-22; next
+Extraplanetary Launchpads and Simple Construction, colonies after; a site on another
 world is a free supply route source like the KSC, a ship built at a base is its own flight with the
 base held as a claimed member, VesselMover not supported) is
 [`docs/dev/plans/launch-site-mod-support-priority.md`](dev/plans/launch-site-mod-support-priority.md).
 
-Planet packs, other star systems and interstellar engines: a ranked list kept for later analysis
-(2026-12-16, nothing built; add-on packs such as Outer Planets Mod and calendar mods first,
-interstellar engines that change an orbit on rails last) is
+Planet packs, other star systems and interstellar engines: a ranked list (2026-12-16; Outer Planets
+Mod and calendar mods done 2026-12-22, the other packs not started, interstellar engines that change
+an orbit on rails last) is
 [`docs/dev/plans/planet-mod-support-priority.md`](dev/plans/planet-mod-support-priority.md).
 
 Not tried yet:

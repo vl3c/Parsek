@@ -843,6 +843,14 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
+## PART-PACK-SUPPORT: spaceplane and rocket part packs, Firespitter and Interstellar Fuel Switch on replays [FILED and BUILT 2026-12-23 on the owner's word ("smaller + medium"), ranks 6 and 11 of PART-MOD-SUPPORT-PRIORITY without Textures Unlimited; branch `claude/project-thread-wltebm` (1.0.6); xUnit `PartPackModuleTests`, in-game `PartPacks`, lanes PP-30 to PP-35 STATUS-PENDING; mods, ghosts, medium]
+
+Measured first, from the packs' configs and decompiled code: Mk2 Expansion, Mk3 Expansion and most parts of the others use stock modules and B9PartSwitch and need nothing. Real gaps, each fixed: adjustable fairings (Bluedog, Tantares) showed their loose pieces instead of the fairing and never left; Bluedog's science, petal adapters, landing bag, jettisoned shrouds and nozzle extensions stood still; Tundra's animated decouplers too; Firespitter's wheels, animations and propellers (also in Airplane Plus) too; parts with a Firespitter or Interstellar mesh switch showed every variant at once and the texture switches the default paint; Bluedog's mirrored parts showed both sides. B9 texture subtypes were already built and flown with PR 3394; what was left of them is the `MODULE` rules. What each module does on a ghost: `docs/dev/mod-compatibility-notes.md`, "Spaceplane and rocket part packs".
+
+Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleTundraSoot`, `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
+
+---
+
 ## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
