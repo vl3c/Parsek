@@ -46,6 +46,7 @@ namespace Parsek
 
         /// <summary>Set once, by <see cref="Open"/>.</summary>
         internal RaceLooks Looks { get; private set; }
+
         private readonly IRaceFolder folder;
 
         /// <summary>The way to the shared folder; null when there is none to go to. Touches no file.</summary>
