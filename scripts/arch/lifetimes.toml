@@ -1108,6 +1108,7 @@ waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part n
 waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and subtype, parsed once from prefab config, cleared with ClearAnimateHeatCache"
 waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
 waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
+laterNamesakesCache = "process: per part model the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 

@@ -235,7 +235,7 @@ namespace Parsek
             // motion to replay, so seeding a DeployableExtended for it stores an event that every
             // later replay of the craft must carry and can never render. The BROKEN branch below
             // is deliberately NOT gated.
-            if (DeployableHasNoPoseAnimation(deployable.animationName)
+            if ((DeployableHasNoPoseAnimation(deployable.animationName) || ModPartModulePoll.OwnsDeploy(p))
                 && deployable.deployState != ModuleDeployablePart.DeployState.BROKEN)
                 return false;
 
@@ -491,14 +491,14 @@ namespace Parsek
             PartTrackingSets sets, string logTag)
         {
             // Delegate to FlightRecorder's canonical exclusion check (avoids duplication)
-            if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)
-                || ModPartModulePoll.OwnsDeploy(p)) return;
+            if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) return;
 
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 var animGeneric = p.Modules[m] as ModuleAnimateGeneric;
                 if (animGeneric == null || m == bayModuleIndex) continue;
-                if (string.IsNullOrEmpty(animGeneric.animationName)) continue;
+                if (string.IsNullOrEmpty(animGeneric.animationName)
+                    || ModPartModulePoll.OwnsClip(p, animGeneric.animationName)) continue;
 
                 bool agDeployed, agRetracted;
                 if (FlightRecorder.TryClassifyAnimateGenericState(animGeneric, out agDeployed, out agRetracted) && agDeployed)
@@ -638,6 +638,25 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Gives each DeployableExtended event of a control surface or airbrake the signed deflection
+        /// a polled one carries (<see cref="PartStatePoller.WithSurfaceDeployDeflection"/>). The
+        /// tracking sets hold no angle, and an event without one leaves the ghost to guess the side.
+        /// </summary>
+        internal static void StampSurfaceDeflections(List<PartEvent> events, Vessel vessel, string logTag)
+        {
+            if (events == null || ReferenceEquals(vessel, null) || vessel.parts == null) return;
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (events[i].eventType != PartEventType.DeployableExtended) continue;
+                uint pid = events[i].partPersistentId;
+                Part part = vessel.parts.Find(p => !ReferenceEquals(p, null) && p.persistentId == pid);
+                int index = events[i].moduleIndex;
+                if (ReferenceEquals(part, null) || part.Modules == null || index < 0 || index >= part.Modules.Count) continue;
+                events[i] = PartStatePoller.WithSurfaceDeployDeflection(events[i], part.Modules[index], vessel, logTag);
+            }
+        }
+
+        /// <summary>
         /// Emits seed PartEvents for all non-default initial part states found in
         /// the tracking sets. These events are inserted at recording start so that
         /// ghost playback can reconstruct the correct visual state even when playback
@@ -650,12 +669,15 @@ namespace Parsek
         /// <param name="partNamesByPid">Map from part persistentId to part name for event logging.</param>
         /// <param name="startUT">The UT to stamp on all seed events.</param>
         /// <param name="logTag">Log subsystem tag ("Recorder" or "BgRecorder").</param>
+        /// <param name="vessel">The vessel the sets were seeded from, for the values its surfaces'
+        /// events carry (<see cref="StampSurfaceDeflections"/>).</param>
         /// <returns>List of seed PartEvents (may be empty, never null).</returns>
         internal static List<PartEvent> EmitSeedEvents(
             PartTrackingSets sets,
             Dictionary<uint, string> partNamesByPid,
             double startUT,
-            string logTag)
+            string logTag,
+            Vessel vessel = null)
         {
             var events = new List<PartEvent>();
             if (sets == null) return events;
@@ -843,6 +865,7 @@ namespace Parsek
             EmitHeatSeedEvents(sets, events, startUT, logTag, NameFor);
             EmitEngineSeedEvents(sets, events, startUT, logTag, NameFor);
             EmitRcsSeedEvents(sets, events, startUT, logTag, NameFor);
+            StampSurfaceDeflections(events, vessel, logTag);
 
             ParsekLog.Info(logTag, $"Seed events emitted: {events.Count} events at UT={startUT.ToString("F2", CultureInfo.InvariantCulture)}");
             return events;

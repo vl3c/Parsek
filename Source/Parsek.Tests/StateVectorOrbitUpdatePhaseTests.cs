@@ -564,6 +564,30 @@ namespace Parsek.Tests
                 && l.Contains("reason=velocity-zero") && l.Contains("retryLater=true"));
         }
 
+        // catches: MAP1-6, a create that waits for its anchor (or for a usable velocity) writing its
+        // intent, skip and seed lines on every flight frame.
+        [UnityEntryFact]
+        public void CreateThatWaits_AsksEveryFrame_ButLogsOnce()
+        {
+            CelestialBody kerbin = Kerbin();
+            GhostMapPresence.FindBodyByNameForTesting = name => kerbin;
+            Recording anchorless = StateVectorOrbitUpdateCharacterizationTests.Rec("w0",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Relative, 100, 900, "missing-anchor"));
+            Recording still = StateVectorOrbitUpdateCharacterizationTests.Rec("w1",
+                StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Absolute, 100, 900));
+            for (int frame = 0; frame < 3; frame++)
+            {
+                Assert.Null(GhostMapPresence.CreateGhostVesselFromStateVectors(
+                    3, anchorless, StateVectorOrbitUpdateCharacterizationTests.Pt(500), 500.0, out _));
+                Assert.Null(GhostMapPresence.CreateGhostVesselFromStateVectors(
+                    4, still, StateVectorOrbitUpdateCharacterizationTests.Pt(500, speed: 0f), 500.0, out _));
+            }
+            foreach (string start in new[] { "create-state-vector-intent: rec=w0", "create-state-vector-skip: rec=w0",
+                "create-state-vector-intent: rec=w1", "create-state-vector-refused: rec=w1" })
+                Assert.Single(logLines, l => l.Contains(start));
+            Assert.Single(logLines, l => l.Contains("State-vector seed velocity") && l.Contains("w1"));
+        }
+
         // ---------------------------------------------------------------- renderer + applied body
 
         [UnityEntryFact]

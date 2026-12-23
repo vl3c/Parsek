@@ -101,6 +101,28 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Resolve_ModulesThatShareAnId_TakeTheirSnapshotNodesInOrder()
+        {
+            // Bluedog's docking node adapter names both of its end cap switches meshSwitchForwardEndcap.
+            var part = new ConfigNode("PART");
+            for (int end = 1; end <= 2; end++)
+            {
+                ConfigNode m = B9Module(part, "endcap");
+                Subtype(m, "0.625m").AddValue("transform", "port" + end + "_0625");
+                Subtype(m, "0.9375").AddValue("transform", "port" + end + "_09375");
+            }
+            List<B9ModuleSelection> sel = GhostB9Subtypes.Resolve(part,
+                SnapshotPart(("endcap", "0.9375"), ("other", "x"), ("endcap", "0.625m")));
+            Assert.Equal(new[] { "0.9375", "0.625m" }, sel.Select(s => s.Subtype));
+            Assert.Equal(new[] { "port1_0625", "port2_09375" }, GhostB9Subtypes.HiddenTransformNames(sel,
+                new[] { "port1_0625", "port1_09375", "port2_0625", "port2_09375" }).OrderBy(n => n));
+            // One saved node only: the second switch shows its default.
+            sel = GhostB9Subtypes.Resolve(part, SnapshotPart(("endcap", "0.9375")));
+            Assert.Equal(new[] { "0.9375", "0.625m" }, sel.Select(s => s.Subtype));
+            Assert.Equal(GhostB9Subtypes.PathDefault, sel[1].ResolutionPath);
+        }
+
+        [Fact]
         public void Resolve_NoSnapshotValue_TakesTheFirstHighestPriority()
         {
             List<B9ModuleSelection> sel = GhostB9Subtypes.Resolve(UtilityWeightConfig(), SnapshotPart());
@@ -551,6 +573,7 @@ namespace Parsek.Tests
             Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
             plume.SetValue("moduleID", "VectorFX");
             rule.AddValue("moduleActive", "false");
+            shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "hydrolox")));
             GhostB9Subtypes.FindModuleData(shown, plume, out active);
             Assert.False(active);
 

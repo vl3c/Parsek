@@ -269,6 +269,8 @@ namespace Parsek
                         rowKerbalsByRecording[a.RecordingId] = set;
                     }
                     set.Add(a.KerbalName);
+                    string seatOwner = SeatOwnerOfRow(a);
+                    if (seatOwner != null) set.Add(seatOwner);
                 }
             }
 
@@ -503,7 +505,9 @@ namespace Parsek
         /// Fills <see cref="splitHandoffs"/> from the walk's KerbalAssignment rows whose
         /// recording is a child of a branch point, looped or not (the child row is what carries
         /// the kerbal on, under the same reverse-mapped name the parent's row uses). Rows that
-        /// hold nobody (<see cref="RoleHoldsKerbal(string)"/>) are skipped. Returns the rows recorded.
+        /// hold nobody (<see cref="RoleHoldsKerbal(string)"/>) are skipped. A dead stand-in's row is
+        /// recorded for the owner of his seat too (<see cref="SeatOwnerOfRow"/>). Returns the rows
+        /// recorded.
         /// </summary>
         private int CollectSplitHandoffs(List<GameAction> actions)
         {
@@ -522,20 +526,38 @@ namespace Parsek
                     || string.IsNullOrEmpty(meta.TreeId))
                     continue;
 
-                string key = SplitHandoffKey(meta.TreeId, meta.ParentBranchPointId, a.KerbalName);
-                SplitHandoff existing;
-                if (splitHandoffs.TryGetValue(key, out existing) && existing.ChildStartUT <= meta.StartUT)
-                    continue;
-                splitHandoffs[key] = new SplitHandoff
-                {
-                    ChildRecordingId = a.RecordingId,
-                    ChildStartUT = meta.StartUT,
-                    AtMerge = mergeBranchPointKeys.Contains(
-                        MergeBranchPointKey(meta.TreeId, meta.ParentBranchPointId))
-                };
-                collected++;
+                bool recorded = AddSplitHandoff(meta, a.RecordingId, a.KerbalName);
+                string seatOwner = SeatOwnerOfRow(a);
+                if (seatOwner != null) recorded |= AddSplitHandoff(meta, a.RecordingId, seatOwner);
+                if (recorded) collected++;
             }
             return collected;
+        }
+
+        private bool AddSplitHandoff(RecordingMeta child, string childRecordingId, string kerbalName)
+        {
+            string key = SplitHandoffKey(child.TreeId, child.ParentBranchPointId, kerbalName);
+            SplitHandoff existing;
+            if (splitHandoffs.TryGetValue(key, out existing) && existing.ChildStartUT <= child.StartUT)
+                return false;
+            splitHandoffs[key] = new SplitHandoff
+            {
+                ChildRecordingId = childRecordingId,
+                ChildStartUT = child.StartUT,
+                AtMerge = mergeBranchPointKeys.Contains(
+                    MergeBranchPointKey(child.TreeId, child.ParentBranchPointId))
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// The owner of the seat a dead stand-in's crew row is about, or null. Every other row names
+        /// the owner itself; a death names who sat there (design 9.5), and the earlier rows of the
+        /// same seat, which name the owner, must still find the recording that carried it on.
+        /// </summary>
+        private string SeatOwnerOfRow(GameAction row)
+        {
+            return row.KerbalEndStateField == KerbalEndState.Dead ? FindChainOwner(row.KerbalName) : null;
         }
     }
 }

@@ -183,13 +183,8 @@ namespace Parsek
                             }
 
                             ParsekLog.VerboseRateLimited(
-                                "Engine", "debris-self-overlap-" + i.ToString(CultureInfo.InvariantCulture),
-                                "Mission self-overlap debris #" + i.ToString(CultureInfo.InvariantCulture)
-                                    + " parent #" + parentIdx.ToString(CultureInfo.InvariantCulture)
-                                    + " owner=" + parentUnit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                                    + " overlapCadence=" + launchCadence.ToString("F2", CultureInfo.InvariantCulture)
-                                    + " debrisDur=" + debrisDuration.ToString("F2", CultureInfo.InvariantCulture)
-                                    + (debrisHasFall ? " fall=yes" : ""),
+                                "Engine", $"debris-self-overlap-{i}", CultureInfo.InvariantCulture,
+                                $"Mission self-overlap debris #{i} parent #{parentIdx} owner={parentUnit.OwnerIndex} overlapCadence={launchCadence:F2} debrisDur={debrisDuration:F2}{(debrisHasFall ? " fall=yes" : "")}",
                                 5.0);
 
                             UpdateOverlapPlayback(
@@ -830,9 +825,9 @@ namespace Parsek
             else
             {
                 bool activatedDeferredState = ActivateGhostVisualsIfNeeded(state);
-                if (!skipLoopPartEvents)
+                if (!skipLoopPartEvents || IsPartsChangeFrame(traj, state, loopUT))
                     ApplyFrameVisuals(index, traj, state, loopUT, ctx.warpRate,
-                        false, effectiveSuppressVisualFx);
+                        skipLoopPartEvents, effectiveSuppressVisualFx);
                 if (ShouldRestoreDeferredRuntimeFxState(
                         activatedDeferredState,
                         effectiveSuppressVisualFx))

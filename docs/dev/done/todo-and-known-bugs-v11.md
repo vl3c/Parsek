@@ -19774,7 +19774,9 @@ the two things its row model could not answer off existing data.
    old `MissionText` read). The filing itself is CLOSED (owner ruling: fix or close): the
    reverse-map is the reservation model (#254: a stand-in's flight holds the owner's slot,
    and keying end states by the stand-in would reserve the stand-in and start a cascade of
-   replacements), and the per-owner grouping is the operator ruling of 2026-09-15. With both
+   replacements; SUPERSEDED 2026-12-23, STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT: the stand-in is
+   held too, game actions design 9.3), and the per-owner grouping is the operator ruling of
+   2026-09-15. With both
    cells labelled, the remaining effect is that the stand-in's own Flights group does not list
    the flight, which is that ruling.
 

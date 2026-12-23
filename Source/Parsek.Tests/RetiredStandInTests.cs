@@ -63,7 +63,7 @@ namespace Parsek.Tests
 
         private void Slot(string owner, params string[] chain) => LoadSlot(module, owner, chain);
 
-        private static void LoadSlot(KerbalsModule into, string owner, params string[] chain)
+        internal static void LoadSlot(KerbalsModule into, string owner, params string[] chain)
         {
             var parent = new ConfigNode("TEST");
             ConfigNode slot = parent.AddNode("KERBAL_SLOTS").AddNode("SLOT");
@@ -76,7 +76,7 @@ namespace Parsek.Tests
 
         /// <summary>A committed flight of <paramref name="seatName"/>'s seat, flown by
         /// <paramref name="flownBy"/> when that is somebody else.</summary>
-        private static Recording Flight(string id, double startUT, double endUT, string seatName,
+        internal static Recording Flight(string id, double startUT, double endUT, string seatName,
             string flownBy = null, KerbalEndState end = KerbalEndState.Recovered, bool recordInEndSnapshotOnly = false)
         {
             ConfigNode Snapshot(bool withRecord)
@@ -101,7 +101,7 @@ namespace Parsek.Tests
             return rec;
         }
 
-        private static GameAction Row(GameActionType type, double ut, string name)
+        internal static GameAction Row(GameActionType type, double ut, string name)
         {
             return new GameAction
             {
@@ -309,15 +309,25 @@ namespace Parsek.Tests
             JebHeldTo480_DebwigFlewTo425();
             Ledger.AddAction(Fired);
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 409;
-            var roster = new FakeRoster(Jeb, Debwig);
+            var roster = new FakeRoster(Jeb, Debwig) { NextGenerated = Zed };
 
+            // His own flight is ahead: he is booked for it (design 9.3) and Zed fills in.
             Walk(409, Fired);
+            module.ApplyToRoster(roster);
+            Assert.True(module.IsReservedNow(Debwig));
+            Assert.Equal(Zed, module.GetActiveOccupant(Jeb));
+            Assert.Equal(StockUiDecorationKind.KerbalDismissal,
+                AstronautRow(Debwig, StockUiDecorationQuery.AstronautAvailableTab, 409).Kind);
+
+            // It is over: he fills in again.
+            CommittedFutureIndexCache.NowUtProviderForTesting = () => 430;
+            Walk(430, Fired);
             module.ApplyToRoster(roster);
 
             Assert.Equal(Debwig, module.GetActiveOccupant(Jeb));
             Assert.False(module.ShouldFilterFromCrewDialog(Debwig));
             Assert.Equal(StockUiDecorationKind.KerbalStandIn,
-                AstronautRow(Debwig, StockUiDecorationQuery.AstronautAvailableTab, 409).Kind);
+                AstronautRow(Debwig, StockUiDecorationQuery.AstronautAvailableTab, 430).Kind);
             Assert.StartsWith("Standing in for", KerbalDismissalPatch.DescribeDismissalRefusal(module, Debwig));
 
             // The owner is back, the date is still ahead: retired, and refused a second firing.
@@ -339,7 +349,7 @@ namespace Parsek.Tests
             Flight("C", 490, 520, Jeb, flownBy: Debwig);
 
             Walk(510, Fired);
-            Assert.Equal(Debwig, module.GetActiveOccupant(Jeb));
+            Assert.True(module.IsReservedNow(Debwig));
             Assert.True(module.IsManaged(Debwig));
 
             Walk(520, Fired);
@@ -480,6 +490,8 @@ namespace Parsek.Tests
             Walk(530, Fired);
             Assert.False(module.HasLeftChain(Debwig));
             Assert.True(module.MustDismissalWait(Debwig, _ => false));
+            // Still booked for that flight, like the kerbal he covers (design 9.3).
+            Assert.True(module.IsReservedNow(Debwig));
 
             // The ship is there: he waits for it to come home, as before.
             rec.VesselSpawned = true;
@@ -487,6 +499,7 @@ namespace Parsek.Tests
             Walk(531, Fired);
             Assert.True(module.MustDismissalWait(Debwig, _ => true));
             Assert.False(module.MustDismissalWait(Debwig, _ => false));
+            Assert.False(module.IsReservedNow(Debwig));
         }
 
         [Theory]
@@ -520,9 +533,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ARetiredStandIn_CannotBeDismissed_WhileHisShipIsStillToAppear()
+        public void AStandInLeftAboard_CannotBeDismissed_UntilHisShipIsRecovered()
         {
-            // The owner is lost, so the seat is closed and the stand-in who flew is retired.
+            // The owner is lost, so the seat is closed; the stand-in is still aboard the ship his
+            // flight left, held for it like any kerbal (design 9.3), and retired once it is home.
             Slot(Jeb, Debwig);
             Flight("A", 410, 480, Jeb, end: KerbalEndState.Dead);
             Recording rec = Flight("C", 490, 520, Jeb, flownBy: Debwig, end: KerbalEndState.Aboard);
@@ -530,10 +544,15 @@ namespace Parsek.Tests
             PlaybackScopeTracker.NotePlayhead("C", 480, 490);
 
             Walk(530);
-            Assert.Contains(Debwig, module.RetiredKerbals);
+            Assert.True(module.IsReservedNow(Debwig));
             Assert.True(module.ShouldBlockDismissal(Debwig));
 
             rec.VesselSpawned = true;
+            Walk(540, new GameAction
+            {
+                UT = 535, Type = GameActionType.KerbalRecovered, KerbalName = Jeb, RecordingId = "C"
+            });
+            Assert.Contains(Debwig, module.RetiredKerbals);
             Assert.False(module.ShouldBlockDismissal(Debwig));
         }
 
@@ -542,7 +561,7 @@ namespace Parsek.Tests
         private static T Blank<T>() => (T)FormatterServices.GetUninitializedObject(typeof(T));
 
         /// <summary>A loaded game whose stock roster holds these kerbals: crew, at the complex.</summary>
-        private static KerbalRoster StockRoster(params string[] names)
+        internal static KerbalRoster StockRoster(params string[] names)
         {
             const BindingFlags field = BindingFlags.Instance | BindingFlags.NonPublic;
             var roster = Blank<KerbalRoster>();
@@ -733,7 +752,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>The stock roster's crew, by name.</summary>
-        private sealed class FakeRoster : KerbalsModule.IKerbalRosterFacade
+        internal sealed class FakeRoster : KerbalsModule.IKerbalRosterFacade
         {
             private readonly HashSet<string> crew;
             internal readonly List<string> RecreateRequests = new List<string>();

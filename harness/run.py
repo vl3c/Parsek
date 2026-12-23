@@ -219,7 +219,8 @@ RP_SIDECAR_BY_PRESET = {
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
     "spawn-room": None,
-    # TSS-3's two landed deliveries on one spot: two committed single-recording trees, no RP.
+    # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
+    # single-recording trees, no RP.
     "spawn-stack": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,
@@ -6737,7 +6738,9 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         if shared is not None and joined is None:
             shared.launched(proc, run_id, instance_dir)
         limits_fn = getattr(runtime, "boot_watchdog_limits", None)
-        boot_limits = limits_fn() if callable(limits_fn) else hlib.BootWatchdogLimits()
+        boot_limits = hlib.boot_limits_for_profile(
+            limits_fn() if callable(limits_fn) else hlib.BootWatchdogLimits(),
+            spec.get("instanceProfile"))
         on_ready = None
         if _CTX.window_mode != slotrun.WINDOW_NORMAL:
             def on_ready(p=proc, path=ksp_log_path):

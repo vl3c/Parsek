@@ -284,7 +284,9 @@ namespace Parsek.Patches
         {
             // A returned owner (his hold ended with his recovery) is no longer reserved,
             // retired or a stand-in, but a flight on timeline still names him.
-            if (kind == KerbalReservationKind.NotManaged && namedByCommittedFlight)
+            // The active stand-in is not one: the seat he covers answers, also when he flew.
+            if (kind == KerbalReservationKind.NotManaged && namedByCommittedFlight
+                && string.IsNullOrEmpty(facts.StandInOwner))
                 return ReservationExplanation.FlownDismissal(facts.FlightName, facts.FlightEndUT, formatDate);
             switch (kind)
             {

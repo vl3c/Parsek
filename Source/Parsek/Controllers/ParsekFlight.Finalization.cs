@@ -1300,7 +1300,7 @@ namespace Parsek
         /// <summary>
         /// Backfills MaxDistanceFromLaunch when it is not yet computed.
         /// </summary>
-        private static void BackfillFinalizeMaxDistance(Recording rec)
+        internal static void BackfillFinalizeMaxDistance(Recording rec)
         {
             // Bug #290d: backfill MaxDistanceFromLaunch if not yet computed.
             // Tree recordings reach finalization via ForceStop which skips BuildCaptureRecording

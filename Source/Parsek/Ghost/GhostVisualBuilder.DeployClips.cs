@@ -15,43 +15,51 @@ namespace Parsek
         public bool cargoBay;
         /// <summary>The module's table row; null for a standalone ModuleAnimateGeneric.</summary>
         public ModPartModuleRow row;
+        /// <summary>Plays once and never deploys (<see cref="ModPartModuleRow.oneWayField"/>): no
+        /// deploy pose, and its events move no sibling.</summary>
+        public bool oneWay;
     }
 
     internal static partial class GhostVisualBuilder
     {
         /// <summary>
         /// The part's deploy modules when the recorder writes events for two or more of them, in
-        /// module order; null otherwise. The same choice the recorder makes: none on a part with a
-        /// dedicated handler, the bay's animation and the others on one whose only handler is a bay, the mod table's modules where it has one, else every
-        /// ModuleAnimateGeneric (subclasses included) that names a clip.
+        /// module order; null otherwise. The same choice the recorder makes: none on a part a
+        /// dedicated handler poses, the bay's animation and the others on one whose only handler is
+        /// a bay, the mod table's modules where it has one, and every ModuleAnimateGeneric
+        /// (subclasses included) that names a clip none of those plays.
         /// </summary>
         internal static List<DeployClipModule> CollectSeveralDeployModules(Part prefab)
         {
             if (prefab == null || prefab.Modules == null || prefab.Modules.Count < 2) return null;
-            if (FlightRecorder.SkipsStandaloneAnimateGeneric(prefab, out int bayModuleIndex)) return null;
+            bool noGenerics = FlightRecorder.SkipsStandaloneAnimateGeneric(prefab, out int bayModuleIndex);
             List<DeployClipModule> result = null;
             DeployClipModule first = default;
             bool any = false;
             List<string> names = HasModPartVisualModule(prefab) ? ModPartModulePoll.ModuleNames(prefab) : null;
-            bool fromTable = names != null && bayModuleIndex < 0 && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy);
+            bool fromTable = names != null && bayModuleIndex < 0
+                && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy)
+                && !FlightRecorder.StockPosesDeploy(prefab);
+            if (noGenerics && !fromTable) return null;
+            List<string> deployClips = fromTable ? ModPartModulePoll.DeployClips(prefab, names) : null;
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 DeployClipModule module;
-                if (fromTable)
+                if (fromTable && ModPartModuleTable.TryGetOwningRow(
+                        names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row, deployClips))
                 {
-                    if (!ModPartModuleTable.TryGetOwningRow(
-                            names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row)) continue;
                     module = new DeployClipModule
                     {
-                        moduleIndex = m, row = row,
-                        animationName = ResolveModPartClipName(row, prefab.Modules[m]),
+                        moduleIndex = m, row = row, oneWay = ModPartModulePoll.IsOneWay(row, prefab.Modules[m]),
+                        animationName = deployClips[m],
                         layer = ResolveModPartClipLayer(row, prefab.Modules[m]),
                     };
                 }
                 else
                 {
                     var animate = prefab.Modules[m] as ModuleAnimateGeneric;
-                    if (animate == null || string.IsNullOrEmpty(animate.animationName)) continue;
+                    if (noGenerics || animate == null || string.IsNullOrEmpty(animate.animationName)
+                        || (fromTable && ModPartModulePoll.OwnsClip(prefab, animate.animationName))) continue;
                     module = new DeployClipModule
                     {
                         moduleIndex = m, animationName = animate.animationName, layer = animate.layer,
@@ -68,6 +76,16 @@ namespace Parsek
                 result.Add(module);
             }
             return result;
+        }
+
+        /// <summary>Pure: whether a clip leaves this object at one pose from end to end.</summary>
+        internal static bool OnlyHolds(DeployableTransformState state)
+        {
+            return state.stowedPos == state.deployedPos && state.stowedRot == state.deployedRot
+                && state.stowedScale == state.deployedScale
+                && (state.curvePos == null || System.Array.TrueForAll(state.curvePos, p => p == state.stowedPos))
+                && (state.curveRot == null || System.Array.TrueForAll(state.curveRot, q => q == state.stowedRot))
+                && (state.curveScale == null || System.Array.TrueForAll(state.curveScale, s => s == state.stowedScale));
         }
 
         /// <summary>
@@ -112,12 +130,15 @@ namespace Parsek
             for (int i = 0; i < second.transforms.Count; i++)
             {
                 DeployableTransformState state = second.transforms[i];
-                if (info.transforms.FindIndex(0, own, o => o.t == state.t) >= 0)
+                state.span = secondSpan;
+                int first = info.transforms.FindIndex(0, own, o => o.t == state.t);
+                if (first >= 0)
                 {
-                    shared++;
+                    // An object the first clip only holds in place belongs to the clip that moves it.
+                    if (OnlyHolds(info.transforms[first]) && !OnlyHolds(state)) info.transforms[first] = state;
+                    else shared++;
                     continue;
                 }
-                state.span = secondSpan;
                 info.transforms.Add(state);
             }
             info.firstClipSpan = firstSpan;
@@ -148,7 +169,7 @@ namespace Parsek
             {
                 DeployClipModule module = modules[i];
                 string label = module.row != null ? module.row.moduleName : "AnimateGeneric";
-                DeployableGhostInfo clip = module.cargoBay ? bayClip : ResolveSampledStatesToDeployableInfo(
+                DeployableGhostInfo clip = module.cargoBay ? bayClip : module.oneWay ? null : ResolveSampledStatesToDeployableInfo(
                     module.row != null
                         ? SampleModPartClipStates(prefab, module.animationName, module.row.StowedTime, module.row.deployedTime)
                         : SampleStandaloneAnimateGenericStates(prefab, module.animationName),
@@ -174,6 +195,59 @@ namespace Parsek
                 $"    Deploy clips '{partName}' pid={persistentId}: modules={modules.Count} moving={built} " +
                 $"sharedTransforms={clips[0].sharedPoses?.Count ?? 0} [{DescribeDeployClips(clips, modules)}]", 60.0);
             return clips[0];
+        }
+
+        /// <summary>
+        /// One info per control surface / airbrake module of a part with two or more, joined by
+        /// <see cref="DeployableGhostInfo.clips"/> (a flap and its slat, a pair of brake plates);
+        /// returns the first. Null on a part with one, or when none finds its transform.
+        /// </summary>
+        private static DeployableGhostInfo BuildSeveralSurfaceDeployables(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
+        {
+            List<KeyValuePair<int, SurfaceDeployConfig>> surfaces = CollectSurfaceModules(
+                ModPartModulePoll.ModuleNames(prefab), prefab.partInfo?.partConfig);
+            if (surfaces.Count < 2) return null;
+            var clips = new List<DeployableGhostInfo>();
+            int built = 0;
+            for (int i = 0; i < surfaces.Count; i++)
+            {
+                DeployableGhostInfo clip = BuildSurfaceDeployableInfo(modelRoot, modelNode, cloneMap,
+                    surfaces[i].Value, persistentId, partName, surfaces[i].Value.airbrake ? "AeroSurface" : "ControlSurface");
+                if (clip != null) built++;
+                else clip = new DeployableGhostInfo
+                {
+                    partPersistentId = persistentId,
+                    transforms = new List<DeployableTransformState>(),
+                };
+                clip.clips = clips;
+                clip.moduleIndex = surfaces[i].Key;
+                clips.Add(clip);
+            }
+            if (built == 0) return null;
+            GhostPlaybackLogic.BindSharedDeployTransforms(clips);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-several-{partName}",
+                $"    Surfaces '{partName}' pid={persistentId}: modules={surfaces.Count} moving={built}", 60.0);
+            return clips[0];
+        }
+
+        /// <summary>Pure: a part's control surface and airbrake modules by module index, each with
+        /// the config node of the same module (the n-th of its name).</summary>
+        internal static List<KeyValuePair<int, SurfaceDeployConfig>> CollectSurfaceModules(
+            IList<string> moduleNames, ConfigNode partConfig)
+        {
+            var surfaces = new List<KeyValuePair<int, SurfaceDeployConfig>>();
+            int airbrakes = 0, controls = 0;
+            for (int m = 0; moduleNames != null && m < moduleNames.Count; m++)
+            {
+                bool airbrake = moduleNames[m] == "ModuleAeroSurface";
+                if (!airbrake && moduleNames[m] != "ModuleControlSurface") continue;
+                ConfigNode module = FindModuleNode(partConfig, moduleNames[m], airbrake ? airbrakes++ : controls++);
+                if (module != null)
+                    surfaces.Add(new KeyValuePair<int, SurfaceDeployConfig>(m, ReadSurfaceDeployConfig(module)));
+            }
+            return surfaces;
         }
 
         /// <summary>A start-marked row's event starts its clip, at the module's own speed.</summary>

@@ -203,6 +203,31 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AHeldStandIn_SharesTheSeat_AndIsSubtractedOnce()
+        {
+            var slots = new[] { Slot("Jeb", "Hanley", "Kirrim", "Zed") };
+            var counted = Set("Jeb", "Hanley", "Kirrim", "Zed");
+            var reserved = Set("Jeb", "Hanley", "Kirrim");
+            var pairs = Pairs(slots, reserved, counted, out int n);
+            int held = StandInSeatCount.CountHeld(slots, reserved, counted, pairs);
+            Assert.Equal(2, held);
+            Assert.Equal(1, StandInSeatCount.ApplySeatSharing(4, n, 0, held));
+
+            // Nobody covers yet: the owner is the seat's one kerbal.
+            Assert.Equal(1, StandInSeatCount.CountHeld(new[] { Slot("Jeb", "Hanley") }, Set("Jeb", "Hanley"),
+                counted, null));
+            // Not counted by stock, free, or no stand-in any more: not subtracted.
+            Assert.Equal(0, StandInSeatCount.CountHeld(slots, reserved, Set("Jeb", "Zed"), pairs));
+            Assert.Equal(0, StandInSeatCount.CountHeld(slots, Set("Jeb"), counted, null));
+
+            // Half of a pair in an older save's second slot: that pair took him already.
+            slots = new[] { Slot("Jeb", "Debwig", "Zed"), Slot("Debwig", "Yul") };
+            counted = Set("Jeb", "Debwig", "Zed", "Yul");
+            pairs = Pairs(slots, Set("Jeb", "Debwig"), counted, out n);
+            Assert.Equal(0, StandInSeatCount.CountHeld(slots, Set("Jeb", "Debwig"), counted, pairs));
+        }
+
+        [Fact]
         public void ActiveStandInOfOneSlot_AndFreeOwnerOfAnother_NoDoubleSubtraction()
         {
             // Debwig stands in for Jeb and owns a slot of his own from an earlier hold that
@@ -307,6 +332,8 @@ namespace Parsek.Tests
                 StandInSeatCount.FormatCountLine(6, 1, 5));
             Assert.Equal("Active crew count: raw=5 seatSharingPairs=0 result=4 retired=1",
                 StandInSeatCount.FormatCountLine(5, 0, 4, 1));
+            Assert.Equal("Active crew count: raw=5 seatSharingPairs=1 result=3 heldStandIns=1",
+                StandInSeatCount.FormatCountLine(5, 1, 3, 0, 1));
         }
 
         // ---------------- the tooltip sentence ----------------

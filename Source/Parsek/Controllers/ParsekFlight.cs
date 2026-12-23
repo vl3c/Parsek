@@ -675,7 +675,8 @@ namespace Parsek
         internal FlightRecorder pendingSplitRecorder;
         internal DeferredSplitCheckTrigger pendingDeferredSplitCheckTrigger;
         // True from HandleJointBreakDeferredCheck's coroutine start until its finally: that
-        // coroutine owns the decouple captures, so no flush feeds them a second time.
+        // coroutine owns the decouple captures, so no flush feeds them a second time. A scene exit
+        // finishes it first (CompleteDeferredSplitBeforeSceneExit): it would never run otherwise.
         internal bool deferredJointBreakCheckInFlight;
         internal double pendingSplitTriggerUT = double.NaN;
         // Vessel PIDs that existed before a joint break (for filtering pre-existing vessels)
@@ -1835,6 +1836,7 @@ namespace Parsek
             // transient reset clears a parked split recorder and the tree is finalized.
             if (activeTree != null && !restoringActiveTree)
             {
+                SplitBrancher.CompleteDeferredSplitBeforeSceneExit("OnSceneChangeRequested:" + scene);
                 SplitBrancher.FlushPendingSplits("OnSceneChangeRequested:" + scene);
 
                 // A rewind point authored in the last frame (by the flush above, or by the flush
