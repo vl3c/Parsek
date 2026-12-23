@@ -1867,7 +1867,9 @@ not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
 **The look.** The window and everything in it are drawn with `UI/StockSkin.cs`: a skin that wears the
 pictures, fonts and text colors of stock's own dialogs (`HighLogic.UISkin`), with the on/off switch
 put together from the box and the check mark of stock's toggle prefab, and the window's picture made
-solid, as on every Parsek window. It is made at the window's
+solid, as on every Parsek window. Headers and rows stand on a darker panel (60 percent black), like
+the lists of stock's dialogs: on the window's own grey the green and blue players cannot be read
+(second look in the game, 2026-12-23). The look is made at the window's
 first draw in a scene and freed with the scene. If a piece is missing the whole window wears
 `HighLogic.Skin`, stock's older skin.
 
