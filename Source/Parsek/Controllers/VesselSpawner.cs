@@ -277,6 +277,9 @@ namespace Parsek
             CrewInventoryRestoreResult crewInventoryRestore = default(CrewInventoryRestoreResult);
             try
             {
+                if (RefuseSpawnWithMissingParts(vesselNode, nameSource, "SpawnAtPosition"))
+                    return 0;
+
                 ConfigNode spawnNode = vesselNode.CreateCopy();
                 ConverterJumpPolicy.ApplyToSpawnSnapshot(spawnNode, "SpawnAtPosition");
 

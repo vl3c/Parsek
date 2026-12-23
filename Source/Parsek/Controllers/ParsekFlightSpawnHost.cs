@@ -911,6 +911,9 @@ namespace Parsek
                     continue;
                 }
 
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(leaf, -1, "FLIGHT tree leaf"))
+                    continue;
+
                 // Before spawning, recover any timeline-spawned copy of the SAME vessel
                 // (by launch identity, never by name) to prevent overlap collisions (e.g. an
                 // older committed recording of this vessel already spawned it on the pad).
@@ -1307,6 +1310,11 @@ namespace Parsek
             // again. Re-hydrate here so the snapshot is present at the moment of
             // spawn. No-op when already loaded.
             RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec);
+
+            // Before the chain tip and the stale-vessel replacement below: neither may touch the
+            // live world for a ship this install cannot build.
+            if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, index, "FLIGHT"))
+                return;
 
             // Existing source-vessel adoption is enforced by VesselSpawner. The #226
             // replay/revert path remains an explicit duplicate-spawn exception for the

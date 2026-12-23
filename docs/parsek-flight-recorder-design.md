@@ -1830,6 +1830,7 @@ When a recording reaches its end UT, Parsek checks whether to spawn a real vesse
 - If the vessel doesn't exist in the game world, spawn it from the recording's snapshot.
 - If it already exists (from the quicksave), skip — the ghost just despawns.
 - If the flight ended parked in the KSC exclusion zone, retire it: no vessel (see below).
+- If its snapshot has parts this install lacks, leave it away until they are installed (see below).
 - On revert, spawn state is reconciled after vessel stripping (see Section 13.11).
 
 Looping recordings spawn their vessel at the end of the **first** playthrough. Subsequent loop cycles are visual-only ghosts.
@@ -1844,6 +1845,8 @@ Looping recordings spawn their vessel at the end of the **first** playthrough. S
 - *The site's name* is recorded only when the ship stands on that site's body. Stock leaves the last launch site's name set, so a name that belongs to another body is refused with one Info line (`Launch site '...' ignored`).
 
 **A ship that never left its launch site shows no ghost** (owner ruling 2026-10-25, "Never show it"; `LaunchSiteOnlyGhost`). When every recording of a ship stays inside one launch-site circle, close to the ground, and ends parked there (a rocket on the pad that a kerbal stepped out of and that never flew), its replay draws nothing. Only the picture is left out: crew, ledger and retirement run as usual, and the kerbal's own EVA is shown. A hop that lands back on the pad keeps its ghost, and a later flight that takes the ship off the pad shows them all again.
+
+**A ship with missing parts stays away** (S14-G1, 2026-12-23). *A saved ship whose parts are not installed stays away until they are; its crew are left alone. One message per game start names the ship and the parts.* Stock answers such a ship in `ProtoVessel.Load` with its modal "Vessel Loading Error" window and puts everyone aboard on the respawn timer (Missing, and dead later where missing crews do not come back), so an end spawn never hands it one. Every end-of-recording entry point (flight, tree leaves, Space Center, Tracking Station) asks `VesselSpawner.TryHoldEndSpawnForMissingParts` first, before the source-vessel adoption and before a chain tip replaces its pre-claim vessel: a held tip leaves the earlier vessel as it is and does not settle on it. A held ship counts no spawn attempt and is not abandoned, so it comes back at the next scene once the parts are there; Real Spawn Control does not list it. Log line: `End spawn held for missing parts (...)`. `RespawnVessel` and `SpawnAtPosition` refuse such a snapshot too, before the crew rescue, for the callers that are not end spawns. The part test is the Re-Fly gate's (`RewindInvoker.PartLoaderPrecondition`, `parsek-rewind-to-separation-design.md` 7.29).
 
 **Debris left behind** (owner ruling 2026-12-01, todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED). The player-level rule: *debris a flight left in the world stays in the world when the timeline is replayed. A spent stage the flight left in orbit, on the ground or in the water comes back as a real debris vessel at the end of its recording after a rewind and fast-forward, exactly as the live game kept it. Clearing it up is the player's job, and a piece the player or stock has cleared is never put back.* Mechanics:
 

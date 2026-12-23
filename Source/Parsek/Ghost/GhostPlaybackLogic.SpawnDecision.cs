@@ -1023,6 +1023,9 @@ namespace Parsek
                 ResolveRewindSuppressionLiveLaunchPresence(rec));
             if (!needsSpawn)
                 return false;
+            // Held for missing parts (VesselSpawner.TryHoldEndSpawnForMissingParts): same reason.
+            if (RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(rec.VesselSnapshot, out _))
+                return false;
             var (suppressed, _) = ShouldSuppressSpawnForChain(chains, rec);
             return !suppressed;
         }

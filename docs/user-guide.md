@@ -502,6 +502,7 @@ described are gone from Settings and cannot be turned off.
 - **Collision check** - Before a vessel spawns, Parsek checks the space it takes up, lying the way it was recorded, against every vessel already there. If they would overlap, the spawn is blocked and retried, or placed at an earlier clear point along the recorded path. This can happen when multiple recordings end near the same location.
 - **Launch pads and runways** - A flight that ends parked on a launch pad or at the start of a runway does not spawn a vessel at all: the flight is retired and its crew is freed, so the site stays free. This holds for every launch site the game offers, including sites added by Kerbal Konstructs on any world, and for a space center moved with KSC Switcher.
 - **Duplicate prevention** - Each spawned vessel is tracked by its persistent ID. If the vessel already exists (e.g. after a scene change), it won't be spawned again.
+- **Missing parts** - A ship with parts that are not installed (a part mod you removed) stays away until they are installed again; its crew are left as they are. A message names the ship and the parts, once each time you start the game.
 - **Dead crew removal** - If a crew member died during the recording but the vessel survived, they are not aboard when the vessel appears.
 - **Messages** - A vessel appearing at the end of its flight says so on screen ("Vessel '...' has appeared!"). Debris appears quietly: no message, no "Nearby craft" notice, and the merge messages count vessels without their debris.
 

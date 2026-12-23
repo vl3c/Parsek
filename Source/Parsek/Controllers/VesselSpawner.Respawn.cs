@@ -76,6 +76,9 @@ namespace Parsek
                     LogMaterializationSnapshotRejected("RespawnVessel", partRejectionReason);
                     return 0;
                 }
+                // Before the crew rescue below: stock marks the crew of such a ship missing.
+                if (RefuseSpawnWithMissingParts(vesselNode, nameSource, "RespawnVessel"))
+                    return 0;
 
                 ParsekLog.Verbose("Spawner",
                     $"RespawnVessel: excludeCrew={(excludeCrew != null ? excludeCrew.Count.ToString() : "null")}");
