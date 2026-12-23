@@ -171,7 +171,8 @@ namespace Parsek.Tests
                 string reason = Load(shared, Shared(flight.Id, job.Bytes, ghost));
                 Assert.True(reason == null, flight + ": " + reason + " " + logLines.LastOrDefault());
                 Match cost = Regex.Match(logLines.Last(l => l.Contains("Payload loaded:")), "parts=(\\d+) .*work=(\\d+)");
-                long most = PublicTrajectoryProjection.LoadWork(Decoded(flight.Path), true, parentAnchored);
+                RecordingTrajectoryPayload source = Decoded(flight.Path);
+                long most = PublicTrajectoryProjection.LoadWork(source, !source.SectionAuthoritative, parentAnchored);
                 long spent = long.Parse(cost.Groups[2].Value) - RivalFlightLoader.PartFoundUnits
                     * ((IPlaybackTrajectory)shared).GhostVisualSnapshot.GetNodes("PART").Select(p => p.GetValue("name")).Distinct().Count();
                 Assert.True(spent <= most, flight + ": the loader spent " + spent + " of " + most);
@@ -380,6 +381,115 @@ namespace Parsek.Tests
                         held++;
                 }
             Assert.True(kept > 1 && held > 1, kept + " kept, " + held + " held");
+        }
+
+        private static TrackSection Section(double from, double to, double step, ReferenceFrame frame, Func<double, TrajectoryPoint> at)
+        {
+            TrackSection s = Flight().TrackSections[0];
+            s.startUT = from;
+            s.endUT = to;
+            s.referenceFrame = frame;
+            s.frames = new List<TrajectoryPoint>();
+            for (int i = 0; from + i * step <= to + step * 0.5; i++)
+                s.frames.Add(at(Math.Min(to, from + i * step)));
+            if (frame == ReferenceFrame.Relative)
+            {
+                s.anchorRecordingId = "b";
+                s.bodyFixedFrames = s.frames.ToList();
+            }
+            return s;
+        }
+
+        private static TrajectoryPoint At(double ut)
+        {
+            TrajectoryPoint p = Flight().Points[0];
+            p.ut = ut;
+            return p;
+        }
+
+        /// <summary>Within 250 m of another craft the recorder samples up to twenty times a second.</summary>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void AnHourAndAHalfBesideAStation_IsShared(bool relative, bool flatStored)
+        {
+            Recording rec = Flight();
+            rec.TrackSections.Clear();
+            rec.OrbitSegments.Clear();
+            rec.Points.Clear();
+            TrajectoryPoint p = At(0);
+            Func<double, TrajectoryPoint> at = ut => { p.ut = ut; return p; };
+            for (int i = 0; i < 18; i++)
+            {
+                rec.TrackSections.Add(Section(10 + i * 300, 310 + i * 300, 0.05, relative ? ReferenceFrame.Relative : ReferenceFrame.Absolute, at));
+                rec.Points.AddRange(rec.TrackSections[i].frames.Skip(i == 0 ? 0 : 1));
+                // Metres beside the station, where the flat list has the place on the body.
+                for (int k = 0; flatStored && k < rec.TrackSections[i].frames.Count; k++)
+                {
+                    TrajectoryPoint beside = rec.TrackSections[i].frames[k];
+                    beside.latitude = 40;
+                    rec.TrackSections[i].frames[k] = beside;
+                }
+            }
+            Assert.Equal(!flatStored, TrajectorySidecarV2.PlanWrite(rec).SectionAuthoritative);
+            Assert.True(rec.Points.Count > 100000);
+            Assert.Equal("taken taken", string.Join(" ", Verdicts(rec, relative)));
+        }
+
+        /// <summary>
+        /// Whatever shape a flight has, the writer never counts less than the loader spends. Sections here
+        /// also overlap, run backwards, leave holes and lack one of their lists, as damaged ones can.
+        /// </summary>
+        [Fact]
+        public void TheWritersEstimate_IsNeverBelowWhatTheLoaderSpends()
+        {
+            var random = new System.Random(20261223);
+            int loaded = 0;
+            double nearest = double.MaxValue;
+            for (int n = 0; n < 400; n++)
+            {
+                Recording rec = Flight();
+                rec.TrackSections.Clear();
+                rec.OrbitSegments.Clear();
+                rec.Points.Clear();
+                double ut = 10;
+                for (int k = random.Next(1, 12); k > 0; k--)
+                {
+                    double length = random.Next(0, 5) * 2.5;
+                    TrackSection s = Section(ut, ut + length, random.Next(1, 4) * 0.5,
+                        random.Next(3) == 0 ? ReferenceFrame.Absolute : ReferenceFrame.Relative, At);
+                    int lack = random.Next(8);
+                    if (lack == 0)
+                        s.frames = new List<TrajectoryPoint>();
+                    else if (lack == 1 && s.referenceFrame == ReferenceFrame.Relative)
+                        s.bodyFixedFrames = new List<TrajectoryPoint>();
+                    rec.TrackSections.Add(s);
+                    rec.Points.AddRange(Section(ut, ut + length, 0.5, ReferenceFrame.Absolute, At).frames);
+                    if (random.Next(3) == 0)
+                        rec.OrbitSegments.Add(new OrbitSegment
+                            { startUT = ut, endUT = ut + 5, semiMajorAxis = 700000, eccentricity = 0.01, bodyName = "Kerbin" });
+                    ut += length + (random.Next(3) == 0 ? random.Next(-6, 12) : 0);
+                }
+                // Points that no section holds.
+                for (int k = random.Next(0, 20); k > 0; k--)
+                    rec.Points.Add(At(10 + random.NextDouble() * 60));
+                rec.Points.Sort((a, b) => a.ut.CompareTo(b.ut));
+                bool anchored = random.Next(2) == 0;
+                logLines.Clear();
+                if (Verdicts(rec, anchored)[1] != "taken")
+                    continue;
+                loaded++;
+                long spent = long.Parse(Regex.Match(logLines.Last(l => l.Contains("Payload loaded:")), " work=(\\d+)").Groups[1].Value)
+                    - RivalFlightLoader.PartFoundUnits;
+                string own = Path.Combine(temp, "Parsek", "Recordings", "a.prec");
+                RecordingTrajectoryPayload decoded = Decoded(own);
+                long most = PublicTrajectoryProjection.LoadWork(decoded, !decoded.SectionAuthoritative, anchored);
+                Assert.True(spent <= most, "flight " + n + ": the loader spent " + spent + " of " + most);
+                nearest = Math.Min(nearest, most / (double)spent);
+            }
+            Console.WriteLine("random flights: " + loaded + " loaded, estimate at least " + nearest.ToString("F2") + " times the work");
+            Assert.True(loaded > 200, loaded + " loaded");
         }
 
         /// <summary>A kerbal outside is drawn in every install, whatever suit the owner had (design 7.4).</summary>

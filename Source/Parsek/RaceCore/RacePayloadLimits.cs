@@ -35,6 +35,13 @@ namespace Parsek
         internal const int MaxPartNames = 150;
         internal const long MaxTrajectoryWork = MaxLoadWork - MaxPartNames * PartLookupWork;
 
+        /// <summary>
+        /// Steps of a halving search over the samples of a section that one unit pays for: each copies one
+        /// sample. A flight of an hour and a half beside a station looks for a hundred thousand points
+        /// among six thousand.
+        /// </summary>
+        internal const int SearchStepsPerUnit = 4;
+
         /// <summary>True for a number no file may hold; NaN is one.</summary>
         internal static bool IsBad(double value)
         {
