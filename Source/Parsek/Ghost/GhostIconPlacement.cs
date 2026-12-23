@@ -359,25 +359,15 @@ namespace Parsek
         /// PURE: the stock line rule (step 7) for one ghost on one frame. Not asked when the line
         /// branch does not draw the conic; otherwise the line may show when the low point is
         /// above the surface, or when the arc clip is computed this frame (the line then draws
-        /// only the recorded window); else it is held off.
-        /// </summary>
-        internal static GhostStockLineRule ResolveLineRule(
-            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame)
-        {
-            return ResolveLineRule(conicBranch, lowPointAboveSurface, clipThisFrame, carrierOrbit: false);
-        }
-
-        /// <summary>
-        /// PURE: <see cref="ResolveLineRule(bool, bool, bool)"/> for a ghost whose map vessel may
-        /// carry a carrier orbit (map icons step 8). A conic branch over a carrier orbit is
-        /// <see cref="GhostStockLineRule.Carrier"/>, whatever the shape of the carrier: it is never
-        /// the path, so its line never shows. <paramref name="lineFadedOut"/>: the zoom fade has the
+        /// only the recorded window); else it is held off. A conic branch over a carrier orbit (map
+        /// icons step 8) is <see cref="GhostStockLineRule.Carrier"/>, whatever the shape of the
+        /// carrier: it is never the path, so its line never shows. <paramref name="lineFadedOut"/>: the zoom fade has the
         /// line at opacity 0, where stock's <c>DrawOrbit</c> returns before it recomputes the spline,
         /// so a clip that would run on a drawn line does not run
         /// (<see cref="GhostStockLineRule.HeldFadedOut"/>).
         /// </summary>
         internal static GhostStockLineRule ResolveLineRule(
-            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame, bool carrierOrbit,
+            bool conicBranch, bool lowPointAboveSurface, bool clipThisFrame, bool carrierOrbit = false,
             bool lineFadedOut = false)
         {
             if (!conicBranch)
