@@ -2767,9 +2767,9 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | SPAWN SEED GUARD 2026-12-08, FLOWN GREEN... |
-| V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | ITERATION 5 (2026-08-14, branch line-blin... |
+| V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | FLOWN GREEN 2026-12-23: 2026-12-23_0036 PASS |
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
-| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | CENSUS PAIR ARMED 2026-08-14 (branch line... |
+| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
 | V12-eeloo-player-loop | operator | eeloo-orbit-recorded | seam | Eeloo | - | - | FLOWN TWICE GREEN 2026-08-13 AND ARMED TH... |
 | V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | warp, time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
 | V13-jool-player-loop | operator | jool-orbit-recorded | seam | Jool | - | - | THE JOOL PROGRAM'S LOOP-UNIT READING, ARM... |
