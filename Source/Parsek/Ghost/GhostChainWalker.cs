@@ -890,6 +890,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Where the ship that <paramref name="rec"/> records ends: the recording of its flight
+        /// whose end state a spawn reads, by the walk a chain tip is found with (docks, undocks,
+        /// optimizer splits and committed Re-Flies followed). Null for a null recording.
+        /// </summary>
+        internal static Recording ResolveVesselEnd(Recording rec, RecordingTree tree)
+            => rec == null
+                ? null
+                : WalkToLeaf(rec, tree, rec.VesselPersistentId, null, CurrentSupersedes());
+
+        /// <summary>
         /// Walks from a recording through ChildBranchPointId to find the leaf recording
         /// (one with no ChildBranchPointId) that continues the CLAIMED vessel
         /// (<paramref name="claimedPid"/>, claimed at <paramref name="claimBranchPointId"/>,

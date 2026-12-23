@@ -160,38 +160,43 @@ namespace Parsek.Tests.Logistics
                 "pickup gate: sources must group by the resolution's PartScopeKey");
         }
 
-        // catches: the resolver's proximity step losing the chain hold (or running it after
-        // the proximity search / the rebind), which re-opens the permanent re-point of a
-        // chain-ghosted base's route to a parked neighbour.
+        // catches: either "not found" exit of the resolver (the proximity step, and the end of the
+        // walk an orbital end reaches) losing the saved-flight hold or the look for the returned
+        // ship, or the hold running after the proximity search / the rebind, which re-opens the
+        // permanent re-point of a held base's route to a parked neighbour.
         [Fact]
-        public void ResolverProximityStepAsksTheChainHoldFirst()
+        public void ResolverAsksTheSavedFlightHoldBeforeEveryNotFound()
         {
             string prepared = SourceScanText.StripCommentsAndMaskLiterals(
                 ReadParsekSource("Logistics/RouteEndpointResolver.cs"));
             string body = MethodBody(prepared, "internal static bool TryResolveEndpoint(");
 
-            string holdCondition = SourceScanText.IfConditions(body)
-                .FirstOrDefault(c => Regex.IsMatch(c, @"RouteEndpointChainHold\s*\.\s*IsEndpointHeldLive\s*\("));
-            Assert.True(holdCondition != null,
-                "resolver: the chain hold must be read as a branch condition in TryResolveEndpoint");
-            Assert.False(Regex.IsMatch(holdCondition, @"\bfalse\s*&&|&&\s*false\b|^\s*!"),
-                "resolver: the chain hold condition is short-circuited or negated: " + holdCondition);
+            const string holdCall = @"\bIsHeldForSavedFlight\s*\(\s*endpoint\s*,\s*out\s+reason\s*\)";
+            string[] holdConditions = SourceScanText.IfConditions(body)
+                .Where(c => Regex.IsMatch(c, holdCall)).ToArray();
+            Assert.Equal(2, holdConditions.Length);
+            Assert.All(holdConditions, c => Assert.False(Regex.IsMatch(c, @"\bfalse\s*&&|&&\s*false\b|!\s*IsHeld"),
+                "resolver: the hold condition is short-circuited or negated: " + c));
 
-            int hold = Regex.Match(body, @"RouteEndpointChainHold\s*\.\s*IsEndpointHeldLive\s*\(").Index;
+            MatchCollection holds = Regex.Matches(body, "if\\s*\\([^;{}]*" + holdCall + @"\s*\)\s*return\s+false\s*;");
+            Assert.True(holds.Count == 2, "resolver: a held end must return false at once at both exits");
+            MatchCollection returned = Regex.Matches(body, @"\bFindReturnedShip\s*\(\s*endpoint\s*\)");
+            Assert.Equal(2, returned.Count);
             int pidStep = IndexOrFail(body, @"step\s*==\s*EndpointResolutionStep\s*\.\s*Pid");
             int search = IndexOrFail(body, @"\bTrySurfaceFallbackPure\s*\(");
             int rebind = IndexOrFail(body, @"RouteEndpointTransfer\s*\.\s*ApplyTransfers\s*\(");
-            Assert.True(pidStep < hold && hold < search && search < rebind,
-                "resolver: the hold must sit in the proximity step, before the search and the rebind "
-                + "(pidStep=" + pidStep + " hold=" + hold + " search=" + search + " rebind=" + rebind + ")");
+            int lastMiss = body.LastIndexOf("return false", StringComparison.Ordinal);
+            Assert.True(pidStep < returned[0].Index && returned[0].Index < holds[0].Index
+                && holds[0].Index < search && search < rebind,
+                "resolver: the proximity step looks for the returned ship, then asks the hold, before the search and the rebind");
+            Assert.True(rebind < returned[1].Index && returned[1].Index < holds[1].Index
+                && holds[1].Index + holds[1].Length < lastMiss,
+                "resolver: an end with no surface step asks both questions before its miss");
 
-            // The held branch returns false with the hold reason.
-            int ifAt = body.LastIndexOf("if", hold, StringComparison.Ordinal);
-            int open = body.IndexOf('{', hold);
-            string held = SourceScanText.BraceMatchedBlock(body, open);
-            Assert.True(ifAt >= 0 && open < search, "resolver: the held branch block was not found");
-            Assert.Matches(@"reason\s*=\s*RouteEndpointChainHold\s*\.\s*HoldReason\s*;", held);
-            Assert.Matches(@"return\s+false\s*;", held);
+            // The one place both exits ask through: the route's hold question and its reason.
+            string ask = MethodBody(prepared, "private static bool IsHeldForSavedFlight(");
+            Assert.Matches(@"!\s*RouteEndpointChainHold\s*\.\s*IsEndpointHeldLive\s*\([^;]*\)\s*return\s+false\s*;", ask);
+            Assert.Matches(@"reason\s*=\s*RouteEndpointChainHold\s*\.\s*FormatReason\s*\(", ask);
         }
 
         // ------------------------------------------------------------------

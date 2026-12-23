@@ -408,6 +408,12 @@ default = "save"
 reason = "InstallAfterLoad replaces it from the loaded save on every load kind"
 
 [[type]]
+name = "Parsek.SavedFlightHold"
+reason = "which saved flights use a missing ship, read from the committed timeline"
+[type.fields]
+memo = "process: the claims read for one state of the committed timeline, dropped when the effective recording list is another instance, or RecordingStore.StateVersion, the tree count, the hold count or VesselLaunchIdentity.LinkRowsVersion moved, and after 120 frames, so another save never reads it"
+
+[[type]]
 name = "Parsek.RewindVesselHold"
 default = "save"
 reason = "Replace installs the save's held vessels on every load kind"
