@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-5-lab-time-jumps"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-5 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-5 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-5 time jumps"). FIRST FLIGHT `2026-10-17_2300` PASS (214 s, automation DLL 04a27bae);
 # spec changed after it (the catch-up premise below, one added equality), not re-flown.
 #

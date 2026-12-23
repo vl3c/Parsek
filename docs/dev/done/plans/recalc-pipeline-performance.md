@@ -1,5 +1,7 @@
 # Recalculation Pipeline Performance Plan
 
+> Archived 2026-12-23: obsolete. Never adopted as a whole, its code citations are from April and it has no open todo. Items 2 to 6 were not built.
+
 > ## Salvage status (2026-07-11)
 >
 > This plan was authored 2026-04-29 and never merged; it is salvaged here from the abandoned `docs/recalc-perf-plan` branch (which is being deleted) so the roadmap and the ready reference implementation are not lost. **The inline `file:line` citations throughout the body below are from the 2026-04-29 fork point and are STALE** (main has advanced ~3600 commits since); treat them as directional, not exact. The prose analysis and cost model in Section 1 remain structurally accurate.

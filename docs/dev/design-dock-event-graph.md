@@ -5,8 +5,8 @@
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies the "issue 2" fixes: recommendations #1 to #6 of the 2026-08-12 dock/loop-coherence analysis as committed scope, #7 (double-clock playtest + advisory) as a verification task, and #8 (D-provenance feasibility) as a spike with a go/no-go gate.*
 
 **Status:** BUILT 2026-08-12 to 2026-08-13 (section 17, steps 1 to 7). Not built: the ghost-label badge (question 5, 7.3), the drawn digest foldout (question 7, 7.1) and the undock-child classifier (section 18). Where the text below describes those three, it is the design, not the game.
-**Out of scope:** recommendation #9 (recorded part-set lineage at splits) is explicitly NOT in this scope; alternative (b) per-participant merge legs is rejected (analysis section 3.3); logistics route derivation across cross-tree pairs stays out (owned by `docs/dev/design-mission-crosstree-dock.md` section 7); the issue-1 presentation rework (staircase flattening, header summary) is owned by `docs/dev/research/mission-presentation-ux-analysis-2026-08-12.md` (the shared seam is section 8 of this doc).
-**Related docs:** `docs/dev/research/crosstree-dock-loop-coherence-analysis-2026-08-12.md` (the authoritative analysis; its section numbers are cited as "analysis sN"), `docs/dev/research/dock-loop-model-extract-2026-08-12.md` (verified data-model extraction, "extract sN"), `docs/dev/dock-undock-recording-structure.md` (binding recorder contract), `docs/dev/design-mission-crosstree-dock.md` (M-MIS-8, extended here), `docs/dev/design-mission-abstractions.md` (mission layers, extended here).
+**Out of scope:** recommendation #9 (recorded part-set lineage at splits) is explicitly NOT in this scope; alternative (b) per-participant merge legs is rejected (analysis section 3.3); logistics route derivation across cross-tree pairs stays out (owned by `docs/dev/design-mission-crosstree-dock.md` section 7); the issue-1 presentation rework (staircase flattening, header summary) is owned by `docs/dev/done/research/mission-presentation-ux-analysis-2026-08-12.md` (the shared seam is section 8 of this doc).
+**Related docs:** `docs/dev/done/research/crosstree-dock-loop-coherence-analysis-2026-08-12.md` (the authoritative analysis; its section numbers are cited as "analysis sN"), `docs/dev/done/research/dock-loop-model-extract-2026-08-12.md` (verified data-model extraction, "extract sN"), `docs/dev/dock-undock-recording-structure.md` (binding recorder contract), `docs/dev/design-mission-crosstree-dock.md` (M-MIS-8, extended here), `docs/dev/design-mission-abstractions.md` (mission layers, extended here).
 
 ---
 
@@ -644,9 +644,9 @@ missions), which no current feature needs.
 
 ## 19. References
 
-- `docs/dev/research/crosstree-dock-loop-coherence-analysis-2026-08-12.md` - the authoritative analysis; s6 recommendation numbering used throughout.
-- `docs/dev/research/dock-loop-model-extract-2026-08-12.md` - verified extraction; the AB/CD walk and the pinned-test inventory.
-- `docs/dev/research/mission-presentation-ux-analysis-2026-08-12.md` - issue-1; T1.4/T2.3 seam partner.
+- `docs/dev/done/research/crosstree-dock-loop-coherence-analysis-2026-08-12.md` - the authoritative analysis; s6 recommendation numbering used throughout.
+- `docs/dev/done/research/dock-loop-model-extract-2026-08-12.md` - verified extraction; the AB/CD walk and the pinned-test inventory.
+- `docs/dev/done/research/mission-presentation-ux-analysis-2026-08-12.md` - issue-1; T1.4/T2.3 seam partner.
 - `docs/dev/dock-undock-recording-structure.md` - binding recorder contract (s9 invariants).
 - `docs/dev/design-mission-crosstree-dock.md`, `docs/dev/design-mission-abstractions.md` - binding design docs extended here.
 - Source ground truth verified this session: `ParsekFlight.cs:5113-5151`, `:5898-5906`, `:10770-10794`, `:12108-12166`; `MissionCrossTreeDock.cs:49-122`, `:518-620`; `RecordingTree.cs:433-442`, `:588-735`; `GhostPlaybackLogic.SpanClock.cs:1749-1833`; `MissionLoopUnitBuilder.cs:185-234`, `:350-364`; `GhostChainWalker.cs:194-300`, `:487-574`; `scripts/grep-audit-ers-els.ps1:65-92`; `harness/scenarios/M1-mission-loop-unit.toml:145`, `BDOCK-1-station-interceptor.toml:50-51`.

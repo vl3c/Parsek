@@ -5,7 +5,7 @@ id = "V37M-jool-pol-continuation-player-loop"
 # B42-jool-pol-continuation run `2026-11-14_1926` (PASS, 8d4e8b01c); this lane flew green
 # on its first flight `2026-11-14_2320` and its count window is re-pinned to {6, 7} off
 # the fixture's 6 sidecars (the flight read 6). Order and commands:
-# docs/dev/plans/moon-lane-drafts/README.md.
+# docs/dev/done/plans/moon-lane-drafts/README.md.
 #
 # THE PLAYER-LOOP HALF, V33M's shape exactly (live-proven 2026-11-07 on Laythe):
 # MissionConfig loop=true + StartLoopPlayback on the Kerbin -> Jool -> Pol tree,

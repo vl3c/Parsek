@@ -1,5 +1,7 @@
 # Plan: put back the switch link 1.0.5 dropped (old saves)
 
+> Archived 2026-12-23: the repair is on main; step 3 was closed as not to be built on 2026-12-22 (section 8).
+
 Status: PLAN rev 2, 2026-12-18. Rev 1 (read on main adf18b5) went to the owner; his decision card of
 2026-12-18 17:23Z ("Build the safe repair for games saved by 1.0.5?", answer "Build the safe repair")
 is recorded in section 11 and binds rev 2. Rev 2 rewrites sections 4, 5, 6 and 7 for the safe form

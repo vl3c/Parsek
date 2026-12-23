@@ -1,5 +1,7 @@
 # Career-ledger automated coverage - plan (rev 4)
 
+> Archived 2026-12-23: the "in progress" status below is out of date. Phases A and B and Route A are done, strict arming included (section 4e); D.2 and the optional phase E were not scheduled.
+
 Rev 4 (2026-08-19) adds **section 4d, Route A**: the post-fix career forge, now
 that the mission library can CREDIT science and recover a vessel. It supersedes
 half of section 2 finding 2 and half of Phase C's "known ceiling" (both corrected

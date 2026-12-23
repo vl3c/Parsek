@@ -437,7 +437,7 @@ namespace Parsek
         /// dwell crosses K at ~150 km apogee on Kerbin; LKO orbital periods are ~30 min so
         /// grazing exits never bracket-match across orbits). See
         /// docs/dev/plans/optimizer-persistence-split.md §3.1 for the rationale and
-        /// docs/dev/research/optimizer-meaningful-split-rule.md for the historical
+        /// docs/dev/done/research/optimizer-meaningful-split-rule.md for the historical
         /// PartEvent-window dead end (the reverted PR #625) that this threshold replaces.
         /// </summary>
         internal const double BriefSectionMaxSeconds = 120.0;

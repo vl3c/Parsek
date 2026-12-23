@@ -6,7 +6,7 @@ using Xunit;
 namespace Parsek.Tests
 {
     // Unit tests for the Missions-tab presentation derivations (Stage 1 / Tier 1 of
-    // docs/dev/research/mission-presentation-ux-analysis-2026-08-12.md): the header summary line
+    // docs/dev/done/research/mission-presentation-ux-analysis-2026-08-12.md): the header summary line
     // (T1.1 / T1.2), the delta-phrased interval labels (T1.3), the same-tree dock partner's name
     // (T1.4), the state tooltips (T1.5), and the loop-conflict screen message (T1.6). The IMGUI
     // layout itself is playtest-verified; these guard the exact strings the player reads and the

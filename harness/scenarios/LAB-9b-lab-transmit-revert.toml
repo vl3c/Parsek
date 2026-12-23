@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-9b-lab-transmit-revert"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-9b (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-9b (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-9b transmit then Revert to Launch"). NEVER FLOWN: its first flight is a READING run, so
 # it is `operator` and tagged `pending-flight` until that run pins the measured values.
 #
