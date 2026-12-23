@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **One broken recording no longer stops the other ghosts and their ships from appearing,** and
+  a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**

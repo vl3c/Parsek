@@ -447,7 +447,8 @@ namespace Parsek.Tests
             // The ordinary (non-loop) ghost carries no loop cycle, as flight's does, so the handover sees
             // it; stamped 0 it was read as cycle 0's copy and the first run's fall was never kept.
             string flat = src.Replace("\r\n", "\n");
-            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, currentUT,\n                        GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", flat);
+            string oneLine = System.Text.RegularExpressions.Regex.Replace(flat, @"\s+", " ");
+            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", oneLine);
             Assert.DoesNotContain("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, 0,", flat);
             string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
             AssertInOrder(member,

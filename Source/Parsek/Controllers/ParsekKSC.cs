@@ -547,229 +547,32 @@ namespace Parsek
             var timelineInactiveIds = EffectiveState.ComputeTimelineInactiveRecordingIds(
                 committed, supersedes, retirements);
             var structuralPass = new KscStructuralPassCounts();
+            int failedThisFrame = 0, pausedThisFrame = 0;
             for (int i = 0; i < committed.Count; i++)
             {
                 var rec = committed[i];
-
-                // BUG-B: maintain the replay-scope latch every frame and decide whether
-                // this committed recording is purely historical (the player progressed
-                // past it in normal forward time and never rewound to replay it). Gates
-                // the non-looping render/spawn branches below and every recording's
-                // terminal SPAWN, including a looping one's first run
-                // (TryLoopFirstRunSpawnKsc); looping + mission-unit RENDERS (explicit live
-                // opt-in) run through their own branches and ignore it. The active re-fly session's
-                // own tree is exempt (IsInReFlySessionTree). Orbital recordings whose extrapolated tail extends past the
-                // live UT would otherwise draw a duplicate ghost of the player's
-                // still-live vessel at the Space Center.
-                double kscActivationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, kscActivationStartUT);
-                bool historicalNeverReplayed =
-                    !GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec)
-                    && PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                        rec.RecordingId, currentUT, kscActivationStartUT);
-
-                TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
-                if (!string.IsNullOrEmpty(rec.RecordingId)
-                    && timelineInactiveIds.TryGetValue(rec.RecordingId, out inactiveReason))
+                // One recording that throws stays alone (todo PAT-6): it is logged and paused, and
+                // the later recordings still get their frame and their end-of-flight spawn.
+                if (kscFailurePause.Count > 0 && IsKscRecordingPaused(rec))
                 {
-                    if (kscGhosts.ContainsKey(i))
-                    {
-                        ParsekLog.Verbose("KSCGhost",
-                            $"Ghost #{i} \"{rec.VesselName}\" inactive timeline reason={inactiveReason} - destroying");
-                        DestroyKscGhost(kscGhosts[i], i);
-                        kscGhosts.Remove(i);
-                        loggedGhostSpawn.Remove(i);
-                    }
-                    DestroyAllKscOverlapGhosts(i);
+                    pausedThisFrame++;
                     continue;
                 }
-
-                // Ahead of every draw decision: a recording's flags replay whether or not the
-                // Space Center draws it (off Kerbin, hidden, warped through, a loop member).
-                // With a ghost still up, its own timeline-complete exit walks them this frame.
-                if (!kscGhosts.ContainsKey(i))
-                    flagCatchUp.Tick(rec, currentUT,
-                        replays: !historicalNeverReplayed
-                            && (SessionSuppressionState.ActiveMarker == null
-                                || !SessionSuppressionState.IsSuppressedRecordingIndex(i)));
-
-                // Structural split: a recording the Space Center cannot draw (off Kerbin)
-                // still runs its end spawn; one with no usable trajectory runs neither.
-                KscStructuralDispatch structuralDispatch = DecideKscStructuralDispatch(
-                    rec,
-                    currentLoopUnits.IsMember(i) || rec.LoopPlayback,
-                    currentUT,
-                    historicalNeverReplayed,
-                    out KscStructuralRoute structuralRoute,
-                    out string structuralReason);
-                structuralPass.Count(structuralRoute);
-                if (structuralDispatch != KscStructuralDispatch.Render)
+                try
                 {
-                    if (kscGhosts.ContainsKey(i))
-                    {
-                        ParsekLog.Verbose("KSCGhost",
-                            $"Ghost #{i} \"{rec.VesselName}\" not drawable at the Space Center " +
-                            $"({structuralReason}) - destroying");
-                        DestroyKscGhost(kscGhosts[i], i);
-                        kscGhosts.Remove(i);
-                        loggedGhostSpawn.Remove(i);
-                    }
-                    DestroyAllKscOverlapGhosts(i);
-                    RunKscSpawnOnlyDispatch(
-                        structuralDispatch, i, rec, currentUT, historicalNeverReplayed, structuralReason);
+                    UpdateKscRecordingPlayback(i, rec, committed, currentUT, timelineInactiveIds,
+                        ref structuralPass, warpRate, suppressGhosts, suppressVisualFx);
+                }
+                catch (Exception ex)
+                {
+                    failedThisFrame++;
+                    ContainKscRecordingFailure(i, rec, ex);
                     continue;
                 }
-
-                // Visibility-only reject (PlaybackEnabled=false): ghost must not render,
-                // but the recording's career effect still applies — so once past-end,
-                // drive the same persistent-vessel spawn path the visible branch would.
-                // Bug #433.
-                if (!rec.GhostVisible)
-                {
-                    if (kscGhosts.ContainsKey(i))
-                    {
-                        ParsekLog.Verbose("KSCGhost",
-                            $"Ghost #{i} \"{rec.VesselName}\" playback disabled — destroying visual");
-                        DestroyKscGhost(kscGhosts[i], i);
-                        kscGhosts.Remove(i);
-                        loggedGhostSpawn.Remove(i);
-                    }
-                    DestroyAllKscOverlapGhosts(i);
-                    // BUG-B: a historical (never-replayed) recording must not spawn its
-                    // terminal vessel even when playback-disabled — the career-effect
-                    // spawn is only due once the recording has actually been replayed.
-                    if (currentUT > rec.EndUT && !historicalNeverReplayed)
-                    {
-                        LogPlaybackDisabledPastEndSpawnAttemptOnce(
-                            rec,
-                            i,
-                            "playback-disabled-past-end",
-                            loggedPlaybackDisabledPastEndSpawnAttempts);
-                        // A hidden looping recording's spawn is still its first run's.
-                        TrySpawnAtRecordingEnd(i, rec, loopFirstRun: rec.LoopPlayback);
-                    }
-                    continue;
-                }
-
-                // === Loop first run is real (flight parity) ===
-                // Both loop branches below replay on a loop clock and never reach the
-                // timeline-complete spawn, so a looping recording's first run (its own UT
-                // window) fires its one real terminal spawn here.
-                if (currentLoopUnits.IsMember(i) || rec.LoopPlayback)
-                    TryLoopFirstRunSpawnKsc(i, rec, currentUT, historicalNeverReplayed);
-
-                // === Mission loop-unit follower interception (Phase E parity) ===
-                // HOISTED above the per-recording LoopPlayback gate (mirrors Phase D in flight):
-                // Mission members do NOT carry their own LoopPlayback flag, so the interception must
-                // run regardless of rec.LoopPlayback. If this index is a member of a Mission loop
-                // unit, it is driven by the unit's SHARED span clock (the SAME LoopUnitSet the flight
-                // engine consumes), NOT its own per-recording loop clock. Route it through
-                // UpdateUnitMemberKsc and skip the standalone overlap / single / non-looping dispatch
-                // below. Dormant until a Mission loops (currentLoopUnits Empty), so non-members fall
-                // straight through with no behavior change.
-                if (currentLoopUnits.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit))
-                {
-                    UpdateUnitMemberKsc(
-                        i, rec, currentUT, unit, committed, warpRate, suppressGhosts, suppressVisualFx);
-                    continue;
-                }
-
-                // Branch: looping recordings — #381 dispatch on period < duration (overlap).
-                if (rec.LoopPlayback)
-                {
-                    double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
-                    if (duration <= LoopTiming.MinLoopDurationSeconds) continue;
-
-                    double intervalSeconds = GetLoopIntervalSeconds(rec, i, autoLoopLaunchSchedules);
-                    if (GhostPlaybackLogic.IsOverlapLoop(intervalSeconds, duration))
-                    {
-                        // Period < duration: successive launches overlap, multi-ghost path.
-                        if (TryGetLoopSchedule(
-                                rec,
-                                i,
-                                autoLoopLaunchSchedules,
-                                out double playbackStartUT,
-                                out double scheduleStartUT,
-                                out _,
-                                out _))
-                        {
-                            UpdateOverlapKsc(
-                                i,
-                                rec,
-                                currentUT,
-                                intervalSeconds,
-                                duration,
-                                playbackStartUT,
-                                scheduleStartUT,
-                                warpRate,
-                                suppressGhosts,
-                                suppressVisualFx);
-                        }
-                        continue;
-                    }
-
-                    // Period >= duration: single-ghost path — clean up any leftover overlaps
-                    DestroyAllKscOverlapGhosts(i);
-
-                    double targetUT;
-                    long cycleIndex;
-                    bool inPauseWindow;
-                    bool inRange = TryComputeLoopUT(rec, currentUT,
-                        out targetUT, out cycleIndex, out inPauseWindow, i, autoLoopLaunchSchedules);
-
-                    UpdateSingleGhostKsc(i, rec, currentUT, targetUT, cycleIndex,
-                        inRange, inPauseWindow, warpRate, suppressGhosts, suppressVisualFx);
-                }
-                else
-                {
-                    // Non-looping: raw UT range check
-                    DestroyAllKscOverlapGhosts(i);
-                    // BUG-B: suppress render + terminal spawn for a purely-historical
-                    // recording. Without this, an orbital recording whose extrapolated
-                    // window still straddles the live UT renders a duplicate ghost of
-                    // the player's still-live vessel (and exits-range into a spurious
-                    // terminal spawn) during a normal forward playthrough.
-                    if (historicalNeverReplayed)
-                    {
-                        if (kscGhosts.ContainsKey(i))
-                        {
-                            ParsekLog.Verbose("KSCGhost",
-                                $"Ghost #{i} \"{rec.VesselName}\" historical (never replayed) — destroying");
-                            DestroyKscGhost(kscGhosts[i], i);
-                            kscGhosts.Remove(i);
-                            loggedGhostSpawn.Remove(i);
-                        }
-                        continue;
-                    }
-                    // Owner ruling Q1b, FLIGHT parity: past its last real sample the predicted
-                    // tail is not drawn while the vessel it predicts is still in the world.
-                    if (GhostPlaybackLogic.ShouldHidePredictedTailGhostForScene(
-                            rec, currentUT, loopingLike: false, RealVesselExistsForRecordingDelegate))
-                    {
-                        if (kscGhosts.ContainsKey(i))
-                        {
-                            ParsekLog.Verbose("KSCGhost",
-                                $"Ghost #{i} \"{rec.VesselName}\" on its predicted tail beside the live vessel - destroying");
-                            DestroyKscGhost(kscGhosts[i], i);
-                            kscGhosts.Remove(i);
-                            loggedGhostSpawn.Remove(i);
-                        }
-                        ParsekLog.VerboseRateLimited(
-                            "PredictedTakeover",
-                            "ksc-predicted-tail-live-vessel-" + (rec.RecordingId ?? "idx-" + i),
-                            $"Predicted tail ghost hidden (KSC): rec={rec.RecordingId ?? "(null)"} " +
-                            $"vessel='{rec.VesselName}' pid={rec.VesselPersistentId} - the vessel it predicts is live",
-                            5.0);
-                        continue;
-                    }
-                    bool inRange = currentUT >= rec.StartUT && currentUT <= rec.EndUT;
-                    // A ghost on the real clock carries no loop cycle, as in flight: when its mission's
-                    // loop goes live, the handover tells it from cycle 0 (HandOverFirstRunKsc).
-                    UpdateSingleGhostKsc(i, rec, currentUT, currentUT,
-                        GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,
-                        warpRate, suppressGhosts, suppressVisualFx);
-                }
+                if (kscFailurePause.Count > 0)
+                    NoteKscRecordingWorked(i, rec);
             }
+            LogKscPassFailures(failedThisFrame, pausedThisFrame, currentUT);
 
             // One line per change of the pass's structural split, never per frame; the
             // comparison is on three ints, so a steady pass allocates nothing.
@@ -777,6 +580,236 @@ namespace Parsek
             {
                 lastLoggedStructuralPass = structuralPass;
                 ParsekLog.Verbose("KSCSpawn", FormatKscStructuralPassSummary(structuralPass));
+            }
+        }
+
+        /// <summary>
+        /// One committed recording's turn of <see cref="Update"/>'s playback loop: the replay-scope
+        /// latch, the timeline-inactive and structural exits, the hidden-playback spawn, the loop
+        /// first-run spawn and the loop-unit / loop / non-loop dispatch. Every early exit of the
+        /// old loop body is a return here. The loop guards the call (todo PAT-6).
+        /// </summary>
+        private void UpdateKscRecordingPlayback(int i, Recording rec, IReadOnlyList<Recording> committed,
+            double currentUT, Dictionary<string, TimelineInactiveReason> timelineInactiveIds,
+            ref KscStructuralPassCounts structuralPass, float warpRate, bool suppressGhosts, bool suppressVisualFx)
+        {
+            // BUG-B: maintain the replay-scope latch every frame and decide whether
+            // this committed recording is purely historical (the player progressed
+            // past it in normal forward time and never rewound to replay it). Gates
+            // the non-looping render/spawn branches below and every recording's
+            // terminal SPAWN, including a looping one's first run
+            // (TryLoopFirstRunSpawnKsc); looping + mission-unit RENDERS (explicit live
+            // opt-in) run through their own branches and ignore it. The active re-fly session's
+            // own tree is exempt (IsInReFlySessionTree). Orbital recordings whose extrapolated tail extends past the
+            // live UT would otherwise draw a duplicate ghost of the player's
+            // still-live vessel at the Space Center.
+            double kscActivationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
+            PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, kscActivationStartUT);
+            bool historicalNeverReplayed =
+                !GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec)
+                && PlaybackScopeTracker.IsHistoricalNeverReplayed(
+                    rec.RecordingId, currentUT, kscActivationStartUT);
+
+            TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
+            if (!string.IsNullOrEmpty(rec.RecordingId)
+                && timelineInactiveIds.TryGetValue(rec.RecordingId, out inactiveReason))
+            {
+                if (kscGhosts.ContainsKey(i))
+                {
+                    ParsekLog.Verbose("KSCGhost",
+                        $"Ghost #{i} \"{rec.VesselName}\" inactive timeline reason={inactiveReason} - destroying");
+                    DestroyKscGhost(kscGhosts[i], i);
+                    kscGhosts.Remove(i);
+                    loggedGhostSpawn.Remove(i);
+                }
+                DestroyAllKscOverlapGhosts(i);
+                return;
+            }
+
+            // Ahead of every draw decision: a recording's flags replay whether or not the
+            // Space Center draws it (off Kerbin, hidden, warped through, a loop member).
+            // With a ghost still up, its own timeline-complete exit walks them this frame.
+            if (!kscGhosts.ContainsKey(i))
+                flagCatchUp.Tick(rec, currentUT,
+                    replays: !historicalNeverReplayed
+                        && (SessionSuppressionState.ActiveMarker == null
+                            || !SessionSuppressionState.IsSuppressedRecordingIndex(i)));
+
+            // Structural split: a recording the Space Center cannot draw (off Kerbin)
+            // still runs its end spawn; one with no usable trajectory runs neither.
+            KscStructuralDispatch structuralDispatch = DecideKscStructuralDispatch(
+                rec,
+                currentLoopUnits.IsMember(i) || rec.LoopPlayback,
+                currentUT,
+                historicalNeverReplayed,
+                out KscStructuralRoute structuralRoute,
+                out string structuralReason);
+            structuralPass.Count(structuralRoute);
+            if (structuralDispatch != KscStructuralDispatch.Render)
+            {
+                if (kscGhosts.ContainsKey(i))
+                {
+                    ParsekLog.Verbose("KSCGhost",
+                        $"Ghost #{i} \"{rec.VesselName}\" not drawable at the Space Center " +
+                        $"({structuralReason}) - destroying");
+                    DestroyKscGhost(kscGhosts[i], i);
+                    kscGhosts.Remove(i);
+                    loggedGhostSpawn.Remove(i);
+                }
+                DestroyAllKscOverlapGhosts(i);
+                RunKscSpawnOnlyDispatch(
+                    structuralDispatch, i, rec, currentUT, historicalNeverReplayed, structuralReason);
+                return;
+            }
+
+            // Visibility-only reject (PlaybackEnabled=false): ghost must not render,
+            // but the recording's career effect still applies — so once past-end,
+            // drive the same persistent-vessel spawn path the visible branch would.
+            // Bug #433.
+            if (!rec.GhostVisible)
+            {
+                if (kscGhosts.ContainsKey(i))
+                {
+                    ParsekLog.Verbose("KSCGhost",
+                        $"Ghost #{i} \"{rec.VesselName}\" playback disabled — destroying visual");
+                    DestroyKscGhost(kscGhosts[i], i);
+                    kscGhosts.Remove(i);
+                    loggedGhostSpawn.Remove(i);
+                }
+                DestroyAllKscOverlapGhosts(i);
+                // BUG-B: a historical (never-replayed) recording must not spawn its
+                // terminal vessel even when playback-disabled — the career-effect
+                // spawn is only due once the recording has actually been replayed.
+                if (currentUT > rec.EndUT && !historicalNeverReplayed)
+                {
+                    LogPlaybackDisabledPastEndSpawnAttemptOnce(
+                        rec,
+                        i,
+                        "playback-disabled-past-end",
+                        loggedPlaybackDisabledPastEndSpawnAttempts);
+                    // A hidden looping recording's spawn is still its first run's.
+                    TrySpawnAtRecordingEnd(i, rec, loopFirstRun: rec.LoopPlayback);
+                }
+                return;
+            }
+
+            // === Loop first run is real (flight parity) ===
+            // Both loop branches below replay on a loop clock and never reach the
+            // timeline-complete spawn, so a looping recording's first run (its own UT
+            // window) fires its one real terminal spawn here.
+            if (currentLoopUnits.IsMember(i) || rec.LoopPlayback)
+                TryLoopFirstRunSpawnKsc(i, rec, currentUT, historicalNeverReplayed);
+
+            // === Mission loop-unit follower interception (Phase E parity) ===
+            // HOISTED above the per-recording LoopPlayback gate (mirrors Phase D in flight):
+            // Mission members do NOT carry their own LoopPlayback flag, so the interception must
+            // run regardless of rec.LoopPlayback. If this index is a member of a Mission loop
+            // unit, it is driven by the unit's SHARED span clock (the SAME LoopUnitSet the flight
+            // engine consumes), NOT its own per-recording loop clock. Route it through
+            // UpdateUnitMemberKsc and skip the standalone overlap / single / non-looping dispatch
+            // below. Dormant until a Mission loops (currentLoopUnits Empty), so non-members fall
+            // straight through with no behavior change.
+            if (currentLoopUnits.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit))
+            {
+                UpdateUnitMemberKsc(
+                    i, rec, currentUT, unit, committed, warpRate, suppressGhosts, suppressVisualFx);
+                return;
+            }
+
+            // Branch: looping recordings — #381 dispatch on period < duration (overlap).
+            if (rec.LoopPlayback)
+            {
+                double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
+                if (duration <= LoopTiming.MinLoopDurationSeconds) return;
+
+                double intervalSeconds = GetLoopIntervalSeconds(rec, i, autoLoopLaunchSchedules);
+                if (GhostPlaybackLogic.IsOverlapLoop(intervalSeconds, duration))
+                {
+                    // Period < duration: successive launches overlap, multi-ghost path.
+                    if (TryGetLoopSchedule(
+                            rec,
+                            i,
+                            autoLoopLaunchSchedules,
+                            out double playbackStartUT,
+                            out double scheduleStartUT,
+                            out _,
+                            out _))
+                    {
+                        UpdateOverlapKsc(
+                            i,
+                            rec,
+                            currentUT,
+                            intervalSeconds,
+                            duration,
+                            playbackStartUT,
+                            scheduleStartUT,
+                            warpRate,
+                            suppressGhosts,
+                            suppressVisualFx);
+                    }
+                    return;
+                }
+
+                // Period >= duration: single-ghost path — clean up any leftover overlaps
+                DestroyAllKscOverlapGhosts(i);
+
+                double targetUT;
+                long cycleIndex;
+                bool inPauseWindow;
+                bool inRange = TryComputeLoopUT(rec, currentUT,
+                    out targetUT, out cycleIndex, out inPauseWindow, i, autoLoopLaunchSchedules);
+
+                UpdateSingleGhostKsc(i, rec, currentUT, targetUT, cycleIndex,
+                    inRange, inPauseWindow, warpRate, suppressGhosts, suppressVisualFx);
+            }
+            else
+            {
+                // Non-looping: raw UT range check
+                DestroyAllKscOverlapGhosts(i);
+                // BUG-B: suppress render + terminal spawn for a purely-historical
+                // recording. Without this, an orbital recording whose extrapolated
+                // window still straddles the live UT renders a duplicate ghost of
+                // the player's still-live vessel (and exits-range into a spurious
+                // terminal spawn) during a normal forward playthrough.
+                if (historicalNeverReplayed)
+                {
+                    if (kscGhosts.ContainsKey(i))
+                    {
+                        ParsekLog.Verbose("KSCGhost",
+                            $"Ghost #{i} \"{rec.VesselName}\" historical (never replayed) — destroying");
+                        DestroyKscGhost(kscGhosts[i], i);
+                        kscGhosts.Remove(i);
+                        loggedGhostSpawn.Remove(i);
+                    }
+                    return;
+                }
+                // Owner ruling Q1b, FLIGHT parity: past its last real sample the predicted
+                // tail is not drawn while the vessel it predicts is still in the world.
+                if (GhostPlaybackLogic.ShouldHidePredictedTailGhostForScene(
+                        rec, currentUT, loopingLike: false, RealVesselExistsForRecordingDelegate))
+                {
+                    if (kscGhosts.ContainsKey(i))
+                    {
+                        ParsekLog.Verbose("KSCGhost",
+                            $"Ghost #{i} \"{rec.VesselName}\" on its predicted tail beside the live vessel - destroying");
+                        DestroyKscGhost(kscGhosts[i], i);
+                        kscGhosts.Remove(i);
+                        loggedGhostSpawn.Remove(i);
+                    }
+                    ParsekLog.VerboseRateLimited(
+                        "PredictedTakeover",
+                        "ksc-predicted-tail-live-vessel-" + (rec.RecordingId ?? "idx-" + i),
+                        $"Predicted tail ghost hidden (KSC): rec={rec.RecordingId ?? "(null)"} " +
+                        $"vessel='{rec.VesselName}' pid={rec.VesselPersistentId} - the vessel it predicts is live",
+                        5.0);
+                    return;
+                }
+                bool inRange = currentUT >= rec.StartUT && currentUT <= rec.EndUT;
+                // A ghost on the real clock carries no loop cycle, as in flight: when its mission's
+                // loop goes live, the handover tells it from cycle 0 (HandOverFirstRunKsc).
+                UpdateSingleGhostKsc(i, rec, currentUT, currentUT,
+                    GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,
+                    warpRate, suppressGhosts, suppressVisualFx);
             }
         }
 
@@ -2500,18 +2533,40 @@ namespace Parsek
                 return null;
             }
 
+            // A build that made no ghost (every part missing, e.g. a removed part mod) is not tried
+            // again every frame: remembered by recording id until the committed list changes or
+            // the scene reloads (todo PAT-4). The end-of-flight spawn does not need the ghost.
+            if (ShouldSkipKscGhostBuild(kscGhostBuildFailures, rec.RecordingId, RecordingStore.StateVersion))
+                return null;
+
             var buildResult = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(
                 rec, $"Parsek_KSC_{index}");
 
             if (buildResult == null)
             {
-                ParsekLog.Verbose("KSCGhost",
-                    $"Ghost #{index} \"{rec.VesselName}\": BuildTimelineGhostFromSnapshot returned null");
+                RememberFailedKscGhostBuild(kscGhostBuildFailures, index, rec, RecordingStore.StateVersion);
                 return null;
             }
 
             GameObject ghost = buildResult.root;
+            try
+            {
+                return CompleteKscGhostState(rec, index, snapshot, buildResult, ghost);
+            }
+            catch (Exception)
+            {
+                // The built root belongs to no state yet: destroy it here, or every retry leaves one
+                // more orphaned ghost in the scene (todo PAT-6).
+                DestroyOrphanedKscGhostRoot(ghost, index, rec);
+                throw;
+            }
+        }
 
+        /// <summary>The part of <see cref="SpawnKscGhost"/> after the build: the playback state over
+        /// the built root.</summary>
+        private GhostPlaybackState CompleteKscGhostState(Recording rec, int index, ConfigNode snapshot,
+            GhostBuildResult buildResult, GameObject ghost)
+        {
             var state = new GhostPlaybackState
             {
                 vesselName = rec.VesselName ?? "Unknown",

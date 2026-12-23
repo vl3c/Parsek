@@ -496,15 +496,39 @@ namespace Parsek
 
             frameFlags = flags;
             loopTurnBackCache.BeginFrame();
-            for (int i = 0; i < trajectories.Count; i++)
+            frameEntriesFailed = 0;
+            frameEntriesFailurePaused = 0;
+            try
             {
-                trajectoriesIterated++;
-                UpdatePlaybackEntry(
-                    i, trajectories[i], flags[i], trajectories, ctx,
-                    suppressGhosts, suppressVisualFx, ref ghostsProcessed);
+                for (int i = 0; i < trajectories.Count; i++)
+                {
+                    trajectoriesIterated++;
+                    // One recording that throws stays alone (todo GPE2-5): it is paused, and
+                    // the later ones still get their frame.
+                    if (entryFailurePause.Count > 0
+                        && IsPlaybackEntryPausedAfterFailure(trajectories[i], flags[i], ctx))
+                        continue;
+                    try
+                    {
+                        UpdatePlaybackEntry(
+                            i, trajectories[i], flags[i], trajectories, ctx,
+                            suppressGhosts, suppressVisualFx, ref ghostsProcessed);
+                    }
+                    catch (Exception ex)
+                    {
+                        ContainFailedPlaybackEntry(i, trajectories[i], flags[i], ctx, ex);
+                        continue;
+                    }
+                    if (entryFailurePause.Count > 0)
+                        NotePlaybackEntryWorked(i, trajectories[i], flags[i]);
+                }
             }
-            EndLoopTurnBackScope();
-            frameFlags = null;
+            finally
+            {
+                EndLoopTurnBackScope();
+                frameFlags = null;
+            }
+            LogContainedPlaybackEntries(ctx);
 
             CompletePlaybackFrame(
                 trajectories, flags, ctx, engineIterTraceEnabled, ghostsProcessed, trajectoriesIterated);
@@ -1171,16 +1195,29 @@ namespace Parsek
             // Spawn-pending fires BEFORE created (pending precedes finalize semantically, even for
             // a same-frame immediate build). Shares the created stopwatch so the #414 budget
             // breakdown keeps accounting for the map-presence enqueue without a new phase field.
+            // Each delivery is guarded on its own: a subscriber that throws for one event must
+            // not lose the events after it. A completion is never sent again (its slot is
+            // already marked completed, and the policy may have spawned the vessel before it
+            // threw), so the failure is logged and delivery goes on (todo GPE2-5).
             for (int i = 0; i < deferredSpawnPendingEvents.Count; i++)
-                OnGhostSpawnPending?.Invoke(deferredSpawnPendingEvents[i]);
+            {
+                try { OnGhostSpawnPending?.Invoke(deferredSpawnPendingEvents[i]); }
+                catch (Exception ex) { LogDeferredEventHandlerFailure("spawn-pending", deferredSpawnPendingEvents[i], ex); }
+            }
             for (int i = 0; i < deferredCreatedEvents.Count; i++)
-                OnGhostCreated?.Invoke(deferredCreatedEvents[i]);
+            {
+                try { OnGhostCreated?.Invoke(deferredCreatedEvents[i]); }
+                catch (Exception ex) { LogDeferredEventHandlerFailure("created", deferredCreatedEvents[i], ex); }
+            }
             deferredCreatedStopwatch.Stop();
 
             completedEventsFired = deferredCompletedEvents.Count;
             deferredCompletedStopwatch.Start();
             for (int i = 0; i < deferredCompletedEvents.Count; i++)
-                OnPlaybackCompleted?.Invoke(deferredCompletedEvents[i]);
+            {
+                try { OnPlaybackCompleted?.Invoke(deferredCompletedEvents[i]); }
+                catch (Exception ex) { LogDeferredEventHandlerFailure("completed", deferredCompletedEvents[i], ex); }
+            }
             deferredCompletedStopwatch.Stop();
         }
 
