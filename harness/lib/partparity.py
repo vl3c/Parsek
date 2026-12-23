@@ -377,7 +377,7 @@ PRESS_GATE_STATUSES: Tuple[str, ...] = (SETUP_ACTION_FAILED, SETUP_STATE_TIMEOUT
 STATE_EXCLUSION_REASONS: Tuple[str, ...] = (
     "ground-deploy", "no-pose", "fairing-bay", "bay-deploy-not-animated", "cs-deploy-sign",
     "jettison-blocked-by-node", "jettison-node-missing", "p7-robotics", "p8-heat", "p8-fx",
-    "not-polled", "no-animation", "fairing-no-context", "auto-deploy",
+    "not-polled", "no-animation", "fairing-no-context", "auto-deploy", "no-control",
 )
 # stateProof.actionResult and the two ghost routes' outcomes (design D.2, D.5).
 ACTION_RESULTS: Tuple[str, ...] = ("invoked", "missing", "threw", "refused")
@@ -1000,6 +1000,7 @@ MOTION_EXCLUSION_REASONS: Tuple[str, ...] = (
     "motion-physics", "light-fade", "synthesized-from-trajectory", "loop-phase", "ground-scan",
     "rotor-spin-not-primed", "not-polled",
     "ground-deploy", "no-pose", "fairing-bay", "bay-deploy-not-animated", "no-animation", "auto-deploy",
+    "no-control",
 )
 MOTION_COUNTS_LITERAL = "motion cases:"
 

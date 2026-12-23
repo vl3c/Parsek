@@ -40,6 +40,9 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
 | PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no |
 | PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no |
+| PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
+| PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
+| PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 

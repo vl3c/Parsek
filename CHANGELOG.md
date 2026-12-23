@@ -42,6 +42,12 @@ Not released yet.
   the mission to follow ends by itself after 45 s. (LOOP-WATCH-HOLD-HAS-NO-LIMIT)
 - **A looped ship that flies extra laps to meet its launch window now stays on its map line,**
   at the Space Center too, and beside the ship it docks with. (LOOP-MAP-POLYLINE-PHASING-KNOB)
+- **A looped stage that passes Ike on its way down to Duna no longer jumps** as it enters and leaves
+  Ike's space. (ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP)
+- **A looped stage falling to its crash is shown or hidden by where it really is,** not by a spot
+  elsewhere round the planet. (LOOP-FALL-DISTANCE-READ-UNTURNED)
+- **A looped ship that docks with your station now also meets it on the map** and in the Tracking
+  Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
@@ -86,6 +92,8 @@ Not released yet.
   below leaves, instead of missing from the start. (B9-SHROUD-RECORDED-AS-THROWN)
 - **DMagic Orbital Science parts unfold, turn and glow on replays;** drills, lasers and sample bays
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
+- **Infernal Robotics Next hinges, rotators and pistons move on replays,** and so does everything
+  attached to them. (INFERNAL-ROBOTICS-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
@@ -389,6 +397,8 @@ Not released yet.
 
 ### Supply routes
 
+- **A supply route driving between ground stops waits about 10s per dock there,** not as long as
+  you did; existing routes too, from their next run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -397,8 +407,10 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
-- **A supply route between orbiting stations launches when both line up within 2 days,** as flown or
-  with extra laps of a coast it flew, else at once for its first stop. (ROUTES-FINISH-1-0-6)
+- **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
+  with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **Changing how often a route between orbiting stations runs no longer delivers at once:** the
+  ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
 - **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**
@@ -417,6 +429,8 @@ Not released yet.
   a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
 - **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
   route's first stop. (ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST)
+- **Supply route windows name every depot and stop by its vessel** when Parsek knows it, not by a
+  number or by the planet it stands on. (ROUTES-FINISH-1-0-6)
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
 - **A route whose ship refines cargo on the way now takes the ore it used from its depot.** Only
   flights recorded from 1.0.6 on are charged, and a fuel cell powering a drill never is.

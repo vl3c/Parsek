@@ -364,6 +364,14 @@ eventsViewVersion = "save: the StateVersion eventsView was built at; cleared wit
 catchUpUT = "save: the warp catch-up under way, stamped on its runs' rows; LoadFrom ends it"
 
 [[type]]
+name = "Parsek.Logistics.RouteEndpointNames"
+reason = "recorded vessel names by launch guid, root part and pid"
+[type.fields]
+index = "process: rebuilt when the effective recording list is another instance or DisplayNames.Version moved, so another save never reads it"
+indexSource = "process: the list instance the index was built from, its cache key"
+indexNamesVersion = "process: the DisplayNames.Version the index was built under, its cache key"
+
+[[type]]
 name = "Parsek.Logistics.RouteOrchestrator"
 reason = "the route tick's caches"
 [type.fields]

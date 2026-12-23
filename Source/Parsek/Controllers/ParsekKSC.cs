@@ -2680,7 +2680,8 @@ namespace Parsek
             LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
-                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
+                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
+                    CoastLeadClock.Plain)
                 : default(LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,

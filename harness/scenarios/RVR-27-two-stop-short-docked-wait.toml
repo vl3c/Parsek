@@ -1,0 +1,115 @@
+schema = 1
+id = "RVR-27-two-stop-short-docked-wait"
+tier = "nightly"
+# =====================================================================================
+# RVR-27: A TWO-STOP GROUND ROUTE LEAVES OUT THE DOCKED WAIT AT ITS FIRST STOP BEYOND 10 s
+# (todo ROUTE-DOCKED-TIME-IN-RUN, plan docs/dev/plans/plan-route-instant-docks.md rulings O1
+# and O5). LIVE-PROVEN 2026-12-22, `2026-12-22_2210`, on the predicted numbers below.
+#
+# THE HOST is RVR-7's `rover-relay-c-recorded` (header there): the relay flight docks at B
+# 44.38 s after its launch, stands docked 56.72 s, and docks at A 162.74 s after its launch.
+# The route keeps 5 s after the dock at B and 5 s before the undock, so 46.72 s are left out
+# (recorded UT 160.82 to 207.54) and a run is 116.02 s.
+#
+# THE DRIVE. RVR-7's create and send-once, then three short jumps timed from the press P
+# instead of one to UT 1100: P + 49 (docked at B, the pickup flown), P + 110 (6 s before the
+# dock at A: nothing delivered yet) and P + 120 (4 s after it: delivered, and the route stops).
+# On the recorded timing the delivery comes at P + 162.74, so `rvr27-delivered` would read
+# delivered=0. The cargo is RVR-7's own: B 200 -> 45.6, A 200 -> 400.
+#
+# xUnit twins: `RouteStaySwitchTests.SendOnce_FliesOneShortRun`, `RouteDockedStaysTests.
+# RoverRelayFixture_HoldsOneLandedGroundStayAtRoverB`.
+#
+# FAST-LANE CHECKLIST: 1 reuse, no: RVR-7's single jump cannot tell the two timings apart and
+# its pins stay as they are. 2 explicit-UT jumps only. 3 no dwell. 6 retry once. 7 recordings
+# 10..10 (RVR-7, measured). 8 nightly. 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "RVR-27: on rover-relay-c-recorded create the two-stop relay route and send it once. The route leaves out the docked wait at B beyond 10 s, so the run is 116.02 s instead of 162.74 s: the pickup at B at 44.38 s after the launch, the delivery at A at 116.02 s, cargo unchanged."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-pickup", "route-delivery",
+        "instant-docks", "recorded-fixture", "RVR-27"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "relay-c" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr27-sent" }, label = "act",      expect = "OK" },
+  # Docked at B: the pickup is flown.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+49}" },                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr27-docked" },                  expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  # 6 s before the dock at A.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+110}" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr27-before" },                  expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  # 4 s after it.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+120}" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr27-delivered" },               expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=.* name='relay-c' status=Paused",
+  # The plan: 5 s kept after the dock at B and before the undock, 46.72 s left out.
+  "Docked stay cuts: id=[^ ]+ run=162\\.74 cuts=1 cut=46\\.72 shortRun=116\\.02 \\[160\\.82\\.\\.207\\.54\\] kept=0",
+  # The new route takes the short run at once.
+  "Route run length: route [0-9a-f]{8} recorded=162\\.7[0-9]* -> cut=116\\.0[0-9]* interval [0-9.E+-]+->116\\.0[0-9]* cadence=1 site=create at ut=",
+  "(?s)MISSIONMARK label=rvr27-docked (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='relay-c' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
+  "(?s)MISSIONMARK label=rvr27-before (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='relay-c' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
+  "(?s)MISSIONMARK label=rvr27-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='relay-c' status=Paused completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=1 ",
+  "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=200 tankAfter=45\\.[56][0-9]* ",
+  "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "BLOCKED kind=",
+  "refuses the docked stay cuts",
+  "Route run length: route [0-9a-f]{8} switch failed",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count    = { min = 1, max = 1 }
+dormant  = { min = 0, max = 0 }
+stops    = { min = 2, max = 2 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

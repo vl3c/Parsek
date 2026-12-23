@@ -373,7 +373,7 @@ namespace Parsek
             if (unit.MoonLaunch != null)
                 return unit.MoonLaunch.NextLaunchUT(anchor, nowUT);
 
-            double span = unit.SpanEndUT - unit.SpanStartUT;
+            double span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
             // The engine overlaps the whole mission with itself when the overlap cadence is shorter
             // than the span (relaunch on the overlap cadence); otherwise there is a single span
             // instance that relaunches once per span-clock cadence. Mirror that exact choice.

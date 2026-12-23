@@ -61,6 +61,7 @@ namespace Parsek.Logistics
             int skippedByStatus = 0;
             int skippedNull = 0;
             int skippedByStation = 0;
+            int skippedByError = 0;
             for (int i = 0; i < routes.Count; i++)
             {
                 Route r = routes[i];
@@ -75,7 +76,20 @@ namespace Parsek.Logistics
                     continue;
                 }
 
-                Mission mission = RouteBackingMission.BuildMission(r, currentUT);
+                Mission mission;
+                try
+                {
+                    mission = RouteBackingMission.BuildMission(r, currentUT);
+                }
+                catch (Exception ex)
+                {
+                    // One unreadable route must not take every other route's ghost with it.
+                    skippedByError++;
+                    ParsekLog.WarnRateLimited(Tag, "select-failed-" + r.Id,
+                        $"SelectGhostDrivingBackingMissions: route {r.Id ?? "<none>"} skipped, its mission " +
+                        $"was not built: {ex.GetType().Name}: {ex.Message}", 60.0);
+                    continue;
+                }
                 if (mission == null)
                 {
                     skippedNull++;
@@ -106,12 +120,13 @@ namespace Parsek.Logistics
             // all-zeros when no routes exist, the common case). A time-based rate limit
             // still re-emits the same line every interval; change-detection collapses a
             // steady state to a single line and re-emits only when a count actually moves.
-            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}",
-                ghostDriving, skippedByStatus, skippedNull, routes.Count, skippedByStation);
+            string stateKey = string.Format(ic, "{0}|{1}|{2}|{3}|{4}|{5}",
+                ghostDriving, skippedByStatus, skippedNull, routes.Count, skippedByStation, skippedByError);
             ParsekLog.VerboseOnChange(Tag, "select-ghost-driving", stateKey,
                 $"SelectGhostDrivingBackingMissions: ghostDriving={ghostDriving.ToString(ic)} " +
                 $"skippedByStatus={skippedByStatus.ToString(ic)} skippedNull={skippedNull.ToString(ic)} " +
                 $"skippedByStation={skippedByStation.ToString(ic)} " +
+                (skippedByError > 0 ? $"skippedByError={skippedByError.ToString(ic)} " : "") +
                 $"totalRoutes={routes.Count.ToString(ic)}");
             return result;
         }

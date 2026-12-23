@@ -145,7 +145,7 @@ namespace Parsek.Tests
 
         // catches: a fresh route recording a base before anything launched (a stall or a
         // double run after a load), or not recording the first launch once it flew. Before the
-        // first launch nothing is stored (the chain is the same from the floor); once cycle 0
+        // first launch only that launch is stored, as announced; once cycle 0
         // launched it is the base and cycle 1 the announced launch, and the token becomes "0"
         // (one rebuild).
         [Fact]
@@ -157,7 +157,8 @@ namespace Parsek.Tests
 
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 4300.0));
             Assert.False(route.HasLadderBase);
-            Assert.False(route.HasLadderNext);
+            Assert.Equal(0L, route.LadderNextCycle);
+            Assert.Equal(4385.25, route.LadderNextUT, 2);
 
             CaptureLogs();
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 4400.0));
@@ -437,6 +438,9 @@ namespace Parsek.Tests
             Assert.Equal("-", MissionLoopUnitBuilder.LadderBaseSignatureToken(null));
             Assert.Equal("-", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
             m.RouteLadderBase = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = 10.0, Rung = 1 };
+            // Built without a clock: another token, so the unit is built again once there is one.
+            Assert.Equal("0~", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
+            m.RouteLadderBuildUT = 20.0;
             Assert.Equal("0", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
             m.RouteLadderBase.Cycle = 4095;
             Assert.Equal("0", MissionLoopUnitBuilder.LadderBaseSignatureToken(m));
@@ -603,6 +607,7 @@ namespace Parsek.Tests
                 && l.Contains(" meeting=527.99 handOverEnd=580.97 dock=633.95 section=2 ")
                 && l.Contains(" dockBp=fea94d8cf31448db849c46a6805a4ff3 ")
                 && l.Contains(" reanchoredFrom=recording 4d13592ffc0c48978029999056e44069 via docked stack 191b0849fc54442691d5d79e13b1d535 reanchoredFrames=724"));
+            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" coast=[none] "));
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" T_S=1956.82s ")
                 && l.Contains(" floor=3960.00 ") && l.Contains(" firstCycle=0 firstLaunch=4385.25 firstRung=1 "));
             // Activated later, up to the first launch, the chain is the same.
@@ -723,17 +728,22 @@ namespace Parsek.Tests
             Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
             Assert.True(unit.StationApproach.IsReanchored);
             Assert.False(RouteStationOrbitGate.TryGetHold(route, backing.Id, out _, out _, out _));
+            // The finder of a direct hop's coast refuses this flight, so it keeps the
+            // timing it had before direct hops could fly extra laps.
+            AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" coast=[none] "));
+            AssertLine(l => l.Contains("direct coast refused: "));
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9")
                 && l.Contains(" firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
             AssertLine(l => l.Contains("Route station ladder: ") && l.Contains(" cycle=0 due=3960.00 rung=4 ")
                 && l.Contains(" launchUT=4222.91 from=scan"));
 
             // The lane saves and loads (focused on Station B) before the first launch: a tick
-            // before it records no base and so no announced launch, and the cold load (the
-            // session pins gone) builds the same chain again from the floor, by the scan.
+            // before it records no base but the announced launch, and the cold load (the session
+            // pins gone) keeps it.
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, 3970.0));
             Assert.False(route.HasLadderBase);
-            Assert.False(route.HasLadderNext);
+            Assert.True(route.HasLadderNext);
+            Assert.Equal(0L, route.LadderNextCycle);
             StationLaunchCommitment.ResetForTesting();
             StationLockMemo.ResetForTesting();
             lines.Clear();
@@ -742,7 +752,7 @@ namespace Parsek.Tests
             LadderLaunch l0 = Launch(loaded.RelaunchSchedule, 0);
             Assert.Equal((byte)4, l0.Rung);
             Assert.Equal(4222.91, l0.LaunchUT, 2);
-            Assert.Equal(LadderLaunchSource.Scan, l0.Source);
+            Assert.Equal(LadderLaunchSource.Commitment, l0.Source);
             AssertLine(l => l.Contains("station ladder schedule: ") && l.Contains(" biasD=162.9")
                 && l.Contains(" floor=3960.00 ") && l.Contains(" base=[none] firstCycle=0 firstLaunch=4222.91 firstRung=4 "));
             DumpLinesForLane("lsd7");

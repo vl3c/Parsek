@@ -28,6 +28,10 @@ tier = "nightly"
 # FAST-LANE CHECKLIST: as RVR-24 (same host shape, one instant TimeJump, retry none,
 # windows pinned to the derived values); not folded into RVR-24 because the mode is the
 # fixture's, and not into H74 because a trim before H74's cycle removes H74's own subject.
+#
+# CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): the untrimmed route now runs 116.02 s, and
+# the trim to depot B leaves no docked stay inside the run, so `transit=61.64` and every other
+# pin here stays. New lines to expect: `Route run length: ... site=create` before the trim.
 # =====================================================================================
 description = "RVR-25 (todo ROUTE-LOOP-TRIM, plan Step E), RVR-24 on the CAREER copy: on rover-relay-c-recorded-career create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center, and funds 500000 / science 100 / reputation 0 stay as staged (no pool write, ledger oracle against the staged pools). NEVER FLOWN."
 instanceProfile = "stock-minimal"

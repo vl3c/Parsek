@@ -1319,6 +1319,9 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
 - `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`.
+- `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
+  the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
+  the mod's SystemHeat patch is active.
 - `p7-robotics`: servos, rotors, pistons (`BaseServo`, 22 parts) and `ModuleRobotArmScanner` (3; a
   `ModuleDeployablePart` that extends only while scanning a surface feature): continuous positions,
   the P7 strips (9.2).
