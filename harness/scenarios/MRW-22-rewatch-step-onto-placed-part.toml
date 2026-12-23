@@ -46,12 +46,12 @@ id = "MRW-22-rewatch-step-onto-placed-part"
 # recordings 11 as EVA-6 measures for the same tree. (8) tier operator until a p50 exists. (9)
 # flight_efficiency.py after the first green flight.
 #
-# STATUS: AUTHORED 2026-12-23, NOT FLOWN.
+# STATUS: AUTHORED AND LIVE-PROVEN 2026-12-23 (`_0719`).
 # =====================================================================================
 tier = "operator"
 description = "A rewatch step onto a placed ground part past its last sample (todo REWATCH-STEP-LANDED-GHOST-CAMERA): on kerbin-splashdown-recorded Jeb places a seismometer in a recorded EVA and steps 77 m away; the flight is left under a rails warp, so the part's recording runs on with no sample; in the Mission Rewatch ] steps from Jeb to the part and the camera drone is put above it, not left where Jeb was; op=stop puts the save back, careerCompare clean."
 instanceProfile = "stock-minimal"
-tags = ["MRW-22", "rewatch", "far-watch", "watch-mode", "eva", "ground-science", "breaking-ground", "kerbin", "save-compare", "pending-flight"]
+tags = ["MRW-22", "rewatch", "far-watch", "watch-mode", "eva", "ground-science", "breaking-ground", "kerbin", "save-compare"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"

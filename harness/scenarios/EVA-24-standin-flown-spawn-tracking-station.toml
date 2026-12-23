@@ -47,7 +47,7 @@ id = "EVA-24-standin-flown-spawn-tracking-station"
 #   Tracking-station handoff spawned #9 "Jebediah Kerman" pid=N
 # (either primitive may do the spawn: RespawnVessel or SpawnAtPosition.)
 #
-# ACT 4, added 2026-12-23, not re-flown (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07, the
+# ACT 4, added 2026-12-23, flown green `_0651` (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07, the
 # crewed recovery): Jeb, whom Parsek brought back at A's end, is recovered through the stock
 # Tracking Station Recover button. His flight holds him with no end date (Aboard), and nothing
 # flown so far recovers a crewed vessel Parsek SPAWNED: the hold must close, on A's recording.

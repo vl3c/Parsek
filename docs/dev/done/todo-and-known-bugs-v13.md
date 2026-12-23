@@ -11682,3 +11682,97 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
+
+## ~~END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in FW-21 `2026-12-23_0703` (PR 3532).
+
+- The last seconds of such a landing are now drawn on the grounds it landed on (`FlightRecorderTerrainTests.TailLift_*`).
+- Owed: `FW-21` (operator, stock-tree), which now watches the Jumping Flea's landing on the Space Center grounds to its end.
+- Proof: `TailLift ground read: rec=71288de785d2472ea60da273f42ce1c6 vessel='Jumping Flea' built=True`.
+
+Full history: further up in this file.
+
+---
+
+## ~~FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END: after the game ends in the middle of a flight, a rewind to before that flight does not bring its ship back~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in QL-23 `2026-12-23_0649` and QL-20b `2026-12-23_0646` (PR 3532).
+
+- The commit at the next start now takes the ending and the end snapshot from the ship in the save (`ParsekScenarioOnLoadStepOrderTests.FlightCutShort_*`).
+- Owed: `QL-23` (new, nightly, stock-minimal), and `QL-20b` again for a flight set aside for an unreadable file.
+- Proof: `[FlightCutShort] Ending taken from the ship in the save (cold-load outside-flight): ... terminal=Orbiting ... snapshot=True`, then after the rewind `Orbital vessel spawn for #N (Kerbal X) pid=P`. QL-20b: `Ships of the held flight kept with it: ... withoutEnding=1 kept=1`, then `Ending taken from the ship in the save (held flight)`.
+
+Full history: further up in this file.
+
+---
+
+## ~~BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING: when two background ships of your flight dock with each other, the one that is absorbed gets no Docked ending~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in DKN-4 `2026-12-23_0633` (PR 3532).
+
+- Both ships' recordings now end Docked at the dock, and one recording of the joined ship goes on in the background (`BackgroundMemberDockTests`).
+- Also covered: a ship outside the flight on one side (the flight claims it), a claw grab, a save or a scene exit in the same frame. Left out: two debris pieces, and a transfer route from such a dock (nobody flew it).
+- Owed: `DKN-4` (operator, stock-minimal), re-pinned, no longer EXPECTED-FAIL. `DKN-2` and `DKN-3` are unchanged guards.
+- Proof: `Background tree merge created: type=Dock kind=BothMembers ... pid=2710523000 ... target=2710524000`, then `CommitTreeFlight terminal: rec=... terminalState=Docked` for both parents.
+
+Full history: further up in this file.
+
+---
+
+## ~~SPAWN-AT-SPACE-CENTER-FIXED-GAP: two long planes that come back at the Space Center or in the Tracking Station can still stand inside each other~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in TSS-3 `2026-12-23_0717` (PR 3532).
+
+- Ships that come back with nothing loaded are now kept apart by the ground each covers, plus 5 m (`LandedFootprintDeOverlapTests`).
+- Owed: `TSS-3` (operator, stock-minimal), which now also brings back two Mallards recorded 20 m apart. It shows the Tracking Station; the Space Center uses the same rule.
+- Proof: `De-overlap for #N "Stack Plane A or B": nudged X m (site=end-of-recording, ... ships' size)`.
+
+Full history: further up in this file.
+
+---
+
+## ~~REWATCH-STEP-LANDED-GHOST-CAMERA: a rewatch step with [ or ] onto a ground part placed long ago showed it upside down~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in MRW-22 `2026-12-23_0719` (PR 3532).
+
+- The fix is on main (`FarWatchGapDecisions.ChoosePastEndHoldSpot`, xUnit and a wiring gate). Lane written 2026-12-23: `MRW-22-rewatch-step-onto-placed-part` (operator, stock-minimal). MRW-21 cannot show it: its parts are trimmed and become real.
+- Proof: `[CameraDrone] past-end hold placed the drone at the ghost (not followed to its end) rec=#N` after `[Rewatch] Step from=#a to=#N via=]`. Red: look for a trimmed part first (leaving out of rails warp may have unpacked it for a frame).
+
+Full history: further up in this file.
+
+---
+
+## ~~RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA: a kerbal on EVA can lose his seat or be deleted after a scene exit~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in EVA-19 `2026-12-23_0645` (PR 3532).
+
+- Seat taken by his stand-in: fixed 2026-12-22 (`ReservedEvaLiveContinuationTests`). A kerbal removed on an escape path could die before his recording brought him back: fixed 2026-12-23 (`CrewRescueAfterEvaTests`), no flight of its own.
+- Flown green in `EVA-19` `2026-12-22_2357`: `Orphan placement: 'Valentina Kerman' is outside on EVA - his seat stays free`.
+
+Full history: further up in this file.
+
+---
+
+## ~~WATCH-ACROSS-DOCK-LANE-2026-11-23: no lane holds watch mode across a replayed undock~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in WDK-1 `2026-12-23_0720` (PR 3532).
+
+- WDK-1 is live-proven for the dock. Since 2026-12-23 it runs on `bdock-relative-recorded` (dock 8851.5, undock 8854.7) and requires the undock too.
+- Proof: `undock db62fb9f... for rec '...': following the watched vessel identity=7b0f6fc6... -> child 'Kerbal X' (#18, id=7f40e4ac...)`.
+
+Full history: further up in this file.
+
+---
+
+## ~~LEAVING-RIGHT-AT-A-DECOUPLE: leaving the flight in the frame of a decouple loses the separated part's recording and its Re-Fly point~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in ASR-8d `2026-12-23_0631` (PR 3532).
+
+- Every exit now finishes a split that still waits its one frame (`SplitBrancherUnitTests.SceneExit*`).
+- Owed: `ASR-8d` (new, daily, stock-minimal): `ASR-8c` without the inert step that waits out the frame. ASR-8b and ASR-8c stay the guards of the other order.
+- Proof: `Scene exit inside a split's one-frame deferral`, then `RewindPoint begin` and the child's recording.
+
+Full history: further up in this file.
+
+---

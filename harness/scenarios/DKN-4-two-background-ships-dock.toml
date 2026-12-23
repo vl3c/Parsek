@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # DKN-4: TWO SHIPS OF ONE FLIGHT DOCK WITH EACH OTHER WHILE THE PLAYER FLIES A THIRD (todo
 # BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING). Flown 2026-12-23_0051 without the fix: the one
-# missing line was the Docked ending. The build with the fix has not flown it yet.
+# missing line was the Docked ending. PASS with the fix 2026-12-23 (`_0633`).
 #
 # WHAT IT GUARDS: at a dock stock removes the absorbed ship with `DestroyImmediate`, which no
 # Parsek handler hears. `BackgroundRecorder.NoteMemberDock` notes the couple before the merge
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "DKN-4: the player records a watcher, takes a station and a drifting tug into the same flight by switching to each, returns to the watcher, and the two background ships dock with nobody flying them; both recordings must end Docked and one recording of the joined ship must go on."
 instanceProfile = "stock-minimal"
-tags = ["dock", "background-dock", "bg-member", "DKN-4", "pending-flight"]
+tags = ["dock", "background-dock", "bg-member", "DKN-4"]
 
 [fixture]
 saveTemplate = "fixtures/saves/dkn-drift-dock-lko"

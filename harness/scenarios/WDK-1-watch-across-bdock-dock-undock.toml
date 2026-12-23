@@ -11,7 +11,7 @@ id = "WDK-1-watch-across-bdock-dock-undock"
 # watch across a replayed dock and undock, so the live path (session start, the dock
 # transfer, the undock decision) had never run.
 #
-# RE-HOSTED 2026-12-23, NOT RE-FLOWN, from `bdock-recorded` to `bdock-relative-recorded`: the
+# RE-HOSTED 2026-12-23, FLOWN GREEN `_0720`, from `bdock-recorded` to `bdock-relative-recorded`: the
 # old host predates the identity on an undocked half, so its undock could only answer `no child
 # continues the watched vessel identity` and the FOLLOW half was never shown. Same mission, same
 # rewind, same steps; only the ids, the rows and the times moved.
@@ -59,7 +59,7 @@ id = "WDK-1-watch-across-bdock-dock-undock"
 #   Takes the flight camera (watch mode) but no mouse: keep it off a shared desktop focus.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED AND FLOWN 2026-11-23, RESHAPED AND LIVE-PROVEN 2026-11-24 (`2026-11-24_1828`, todo WATCH-ACROSS-DOCK-LANE-2026-11-23). RE-HOSTED 2026-12-23 on bdock-relative-recorded, not re-flown: rewind to the Interceptor separation (rp1, slot 1), a rails warp to shortly before the recorded dock, watch mode entered on the docking ship's ghost by index, then a 1x warp across the replayed dock (UT 8851.55) and undock (8854.71). Gates the live watch identity path of WATCH-DOCK-UNDOCK-FOLLOWS-THE-STATION: the session identity, the camera transfer to the merged vessel, and at the undock the camera carried on with the ship that docked."
+description = "AUTHORED AND FLOWN 2026-11-23, RESHAPED AND LIVE-PROVEN 2026-11-24 (`2026-11-24_1828`, todo WATCH-ACROSS-DOCK-LANE-2026-11-23). RE-HOSTED 2026-12-23 on bdock-relative-recorded, flown green (`2026-12-23_0720`): rewind to the Interceptor separation (rp1, slot 1), a rails warp to shortly before the recorded dock, watch mode entered on the docking ship's ghost by index, then a 1x warp across the replayed dock (UT 8851.55) and undock (8854.71). Gates the live watch identity path of WATCH-DOCK-UNDOCK-FOLLOWS-THE-STATION: the session identity, the camera transfer to the merged vessel, and at the undock the camera carried on with the ship that docked."
 instanceProfile = "stock-minimal"
 tags = ["WDK1", "watch", "docking", "rewind", "refly", "flight-view", "flown"]
 

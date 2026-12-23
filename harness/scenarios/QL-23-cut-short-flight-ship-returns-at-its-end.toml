@@ -2,7 +2,7 @@ schema = 1
 id = "QL-23-cut-short-flight-ship-returns-at-its-end"
 tier = "nightly"
 # =====================================================================================
-# QL-23 (todo FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END). AUTHORED 2026-12-23, NEVER FLOWN.
+# QL-23 (todo FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END). AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-23 (`_0649`).
 # KSP is killed in the middle of a recorded flight, the player goes on at the Space Center, and
 # later rewinds to before that flight.
 #
@@ -28,7 +28,7 @@ tier = "nightly"
 description = "QL-23 (FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END): record Kerbal X in LKO, save and crash. The next start, at the Space Center, commits the flight with the ending of its ship in the save. Rewind to before the flight, warp past its end and load into flight: the ship appears there once, on its recorded orbit."
 instanceProfile = "stock-minimal"
 tags = ["QL-23", "quickload", "cold-load", "two-boot", "spawn", "end-spawn", "rewind-to-launch",
-        "kerbin", "sandbox", "pending-flight"]
+        "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

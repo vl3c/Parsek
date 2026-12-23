@@ -73,7 +73,7 @@ tier = "operator"
 # ok=2` (distM 0.1 and 14.9, height checked=2 ok=2), batch `total=1 passed=1 failed=0
 # skipped=0`, now pinned whole; the id left INTERIM_PIN_IDS.
 #
-# TWO LONG PLANES ADDED 2026-12-23, NOT RE-FLOWN (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP): the
+# TWO LONG PLANES ADDED 2026-12-23, FLOWN GREEN `_0717` (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP): the
 # preset also holds "Stack Plane A" and "Stack Plane B", uncrewed copies of the stock Mallard
 # (30 m) landed in line 3 km north of the probes, B's cockpit 20 m behind A's. 20 m is past the
 # fixed 15 m gap, so only the ships' own size moves the later one: its De-overlap line must end
@@ -92,7 +92,7 @@ tier = "operator"
 # (4 injected, 1 opened by the visit). (8) tier operator until flown. (9)
 # flight_efficiency.py owed after the first green flight.
 # =============================================================================
-description = "Regression lane for todo SPAWN-TS-STACK-NO-DE-OVERLAP (fixed 2026-11-17); LIVE-PROVEN 2026-11-20 (run 2026-11-20_2157, the re-flight; todo END-SPAWN-SCENE-LANES-2026-11-17, scope 1c; the 2026-11-17 first flight matched every defect token and failed only on two spec pins, the warp's top rate and the recording count, re-pinned): gloops-airshow plus the spawn-stack preset (two committed Landed probes ending 20 s apart on the same KSC grass point, 30,000 s after the save). Boots into the Tracking Station, warps uncapped (10,000x for this span) across both ends, and pins that the two spawns are placed at least 10 m apart (the spawn-context nearest-vessel distance), then LeafVesselPlacement in FLIGHT on the spot with both probes loaded and no spawn-death. Changed 2026-12-23 (not re-flown): two 30 m planes that ended 20 m apart in line are in the preset too, and the later one must be moved by the ships' own size (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP)."
+description = "Regression lane for todo SPAWN-TS-STACK-NO-DE-OVERLAP (fixed 2026-11-17); LIVE-PROVEN 2026-11-20 (run 2026-11-20_2157, the re-flight; todo END-SPAWN-SCENE-LANES-2026-11-17, scope 1c; the 2026-11-17 first flight matched every defect token and failed only on two spec pins, the warp's top rate and the recording count, re-pinned): gloops-airshow plus the spawn-stack preset (two committed Landed probes ending 20 s apart on the same KSC grass point, 30,000 s after the save). Boots into the Tracking Station, warps uncapped (10,000x for this span) across both ends, and pins that the two spawns are placed at least 10 m apart (the spawn-context nearest-vessel distance), then LeafVesselPlacement in FLIGHT on the spot with both probes loaded and no spawn-death. Changed 2026-12-23 (flown green 2026-12-23_0717): two 30 m planes that ended 20 m apart in line are in the preset too, and the later one must be moved by the ships' own size (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP)."
 instanceProfile = "stock-minimal"
 tags = ["TSS-3", "spawn", "end-spawn", "tracking-station", "ts-handoff", "warp", "max-warp",
         "spawn-overlap", "landed-de-overlap", "de-overlap-by-size", "leaf-placement",
@@ -146,7 +146,7 @@ count = { min = 5, max = 5 }
 # Report-only until 2026-12-22: two committed trees, both Landed, both spawned once.
 [expectations.recordings.structure]
 # ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0517`; every bound inverted reds.
-# Re-counted 2026-12-23 for the two planes (2 -> 4), not re-flown.
+# Re-counted 2026-12-23 for the two planes (2 -> 4), flown green.
 gating         = true
 trees          = { min = 4, max = 4 }
 committedTrees = { min = 4, max = 4 }

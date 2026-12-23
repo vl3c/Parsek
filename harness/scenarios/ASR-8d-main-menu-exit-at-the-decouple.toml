@@ -2,7 +2,7 @@ schema = 1
 id = "ASR-8d-main-menu-exit-at-the-decouple"
 # =====================================================================================
 # ASR-8d: QUIT TO MAIN MENU IN THE VERY FRAME OF A DECOUPLE KEEPS THE SEPARATED PART'S RECORDING
-# AND ITS RE-FLY POINT (todo LEAVING-RIGHT-AT-A-DECOUPLE). AUTHORED 2026-12-23, NEVER FLOWN.
+# AND ITS RE-FLY POINT (todo LEAVING-RIGHT-AT-A-DECOUPLE). AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-23 (`_0631`).
 #
 # THE BUG. Parsek looks at a joint break one frame later (the deferred split check). An exit in
 # between lost the split: no recording for the booster and no rewind point. Found by ASR-8c's first
@@ -25,7 +25,7 @@ description = "ASR-8c with the quit in the frame of the decouple: the split chec
 instanceProfile = "stock-minimal"
 tags = ["ASR", "ASR-8d", "rewind-point", "re-fly", "predicted-tail", "armed-chute", "staging",
         "controlled-child", "scene-exit", "main-menu", "cold-load", "crewed", "kerbin",
-        "sandbox", "pending-flight"]
+        "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-armed-chute-drop"
