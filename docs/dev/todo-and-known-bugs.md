@@ -4982,7 +4982,8 @@ Decided in it:
 
 Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
 picks the final ones. Owed on the PC: one look at the log of a race save and of a single-player save, and
-the in-game categories `RaceSites`, `RaceSitesFlight` and `RaceSitesStock` (never flown; lanes RACE-9, RACE-10 and SITES-2).
+the in-game categories `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` (never
+flown; lanes RACE-9, RACE-10, RACE-11 and SITES-2).
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 

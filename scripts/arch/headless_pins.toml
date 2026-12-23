@@ -9,7 +9,7 @@
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
 # 315 leaks in 6 modules.
-# Pinned from Parsek.dll 2026-12-22
+# Pinned from Parsek.dll 2026-12-23
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
