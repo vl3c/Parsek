@@ -38,6 +38,20 @@ namespace Parsek.Tests
             return unit;
         }
 
+        // The ship never stands on the ground, so no sample may carry a ground clearance: the game draws one that does on
+        // the terrain, 10 km under the burn (LCO-1's first flight), and nothing here has terrain to show it.
+        [Fact]
+        public void LowCapturePreset_NoSampleHasAGroundClearance()
+        {
+            var rec = new Recording();
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(
+                LowCaptureOrbitFixture.BuildRecording(LowCaptureOrbitFixture.BuildChain()).BuildTrajectoryNode(), rec);
+            List<TrajectoryPoint> samples = rec.Points
+                .Concat(rec.TrackSections.Where(s => s.frames != null).SelectMany(s => s.frames)).ToList();
+            Assert.Contains(samples, p => p.bodyName == "Dres" && p.altitude < 20000.0);
+            Assert.All(samples, p => Assert.True(double.IsNaN(p.recordedGroundClearance), $"sample at {p.ut.ToString("R", IC)}"));
+        }
+
         // Beside Dres before and after the wait at its edge, then beside the ship through the low capture burn and
         // through the burn that raises its low point 6.5 turns later; and the edge again on the next launch.
         [Fact]

@@ -648,7 +648,9 @@ namespace Parsek.Tests.Generators
             if (c.Opt.LandInTheEnd)
             {
                 Flown(b, airless ? SegmentEnvironment.Approach : SegmentEnvironment.Atmospheric, c, lastEnd, c.EndUT - 30.0, 5.0);
-                TrajectoryPoint down = OverTheGround(c, c.EndUT - 30.0), still = down;
+                TrajectoryPoint down = OverTheGround(c, c.EndUT - 30.0);
+                down.recordedGroundClearance = 0.0;
+                TrajectoryPoint still = down;
                 still.ut = c.EndUT;
                 b.AddTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, TrackSectionSource.Active,
                     down.ut, still.ut, new List<TrajectoryPoint> { down, still }, sampleRateHz: 10f);
@@ -677,6 +679,7 @@ namespace Parsek.Tests.Generators
                 ut = ut, latitude = Math.Asin(r.z / radius) * 180.0 / Math.PI,
                 longitude = lon - 360.0 * Math.Round(lon / 360.0), altitude = radius - t.Radius,
                 bodyName = c.Opt.Target, rotation = UnityEngine.Quaternion.identity,
+                recordedGroundClearance = double.NaN,
             };
         }
 
@@ -691,11 +694,13 @@ namespace Parsek.Tests.Generators
 
         private static void Fixed(RecordingBuilder b, SegmentEnvironment env, string body, double start, double end, double alt)
         {
+            // Only a sample on the ground has a clearance: the game draws one that has it at the ground plus that much.
+            double clearance = env == SegmentEnvironment.SurfaceStationary ? 0.0 : double.NaN;
             b.AddTrackSection(env, ReferenceFrame.Absolute, TrackSectionSource.Active, start, end,
                 new List<TrajectoryPoint>
                 {
-                    new TrajectoryPoint { ut = start, altitude = alt, bodyName = body, rotation = UnityEngine.Quaternion.identity },
-                    new TrajectoryPoint { ut = end, altitude = alt, bodyName = body, rotation = UnityEngine.Quaternion.identity },
+                    new TrajectoryPoint { ut = start, altitude = alt, bodyName = body, rotation = UnityEngine.Quaternion.identity, recordedGroundClearance = clearance },
+                    new TrajectoryPoint { ut = end, altitude = alt, bodyName = body, rotation = UnityEngine.Quaternion.identity, recordedGroundClearance = clearance },
                 }, sampleRateHz: 10f);
         }
     }

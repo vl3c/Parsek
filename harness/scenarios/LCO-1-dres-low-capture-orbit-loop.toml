@@ -1,5 +1,6 @@
 # LCO-1-dres-low-capture-orbit-loop - a looped flight that brakes 10 km over Dres (no air) and stays in orbit
-# (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9). NOT YET FLOWN.
+# (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9). First flight 2026-12-23 red on the
+# preset (samples in the air carried a ground clearance), to be flown again.
 #
 # THE HOST. Preset `low-capture-orbit` (Source/Parsek.Tests/Generators/LowCaptureOrbitFixture.cs) injects one
 # committed recording into `pad-runway-pair` (save UT 25.26): low Kerbin orbit, the trip round the Sun, a 40 s capture
@@ -8,8 +9,8 @@
 # computed for, so the lane jumps past its end first.
 #
 # WHAT IT PROVES:
-#   - the build aims it as an arrival that joins at the edge (`landing turn ELIGIBLE` with ` airPassUT=` at the end of the
-#     capture burn), and keeps the parking orbit whole;
+#   - the build aims it as an arrival that joins at the edge (`landing turn ELIGIBLE` with ` airPassUT=` at the start
+#     of the capture burn), and keeps the parking orbit whole;
 #   - no jump at Dres's edge on two launches running (one sphere radius before the fix);
 #   - beside the ship through both burns: the recorded samples stay on the orbits on either side of them.
 # WHAT IT DOES NOT PROVE: a real flight's samples, the Kerbin departure (launch-orbit-only: it jumps, as before).

@@ -1919,7 +1919,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| LCO-1-dres-low-capture-orbit-loop | operator | pad-runway-pair +inj low-captur... | seam | Kerbin, Dres | warp, time-jump | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| LCO-1-dres-low-capture-orbit-loop | operator | pad-runway-pair +inj low-captur... | seam | Kerbin, Dres | warp, time-jump | - | stock-minimal, pad-runway-pair + preset l... |
 
 ### LDL (1)
 
