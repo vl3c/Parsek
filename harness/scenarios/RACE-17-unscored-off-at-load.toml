@@ -3,7 +3,7 @@
 # docs/dev/plans/multiplayer/test-and-harness.md; the check is R1-20's, design case 32).
 # AUTHORED 2026-12-23, never flown.
 #
-# IT NEEDS THE REAL PARTS TABLE. The race names `race-content-1`: a build without that table
+# IT NEEDS THE REAL PARTS TABLE, which is in the build. The race names `race-content-1`: a build without that table
 # refuses the load as well, but with `content-table-unknown`, and the lane is red.
 #
 # WHAT IT PROVES. The creator turned "allow play without scoring" off. On stock-minimal, whose

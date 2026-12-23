@@ -3,7 +3,8 @@ id = "RACE-22-content-dump"
 tier = "operator"
 # =====================================================================================
 # THE RACE CONTENT DUMP (multiplayer R1-19). A TOOL RUN AS A LANE, NOT A TEST OF PLAY.
-# AUTHORED 2026-12-22, NEVER FLOWN.
+# LIVE-PROVEN 2026-12-23 on stock, with ReStock and with ReStock+ (39 to 42 s); the three dumps are
+# the source of race-content-1.
 #
 # WHAT IT DOES. At the main menu the one cell of the category RaceDev writes
 # race-content-dump.cfg into the KSP folder of the flown copy: the tech tree, every part's
@@ -24,9 +25,9 @@ tier = "operator"
 # main menu; (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0};
 # (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
 # =====================================================================================
-description = "The race content dump (multiplayer R1-19, AUTHORED, NEVER FLOWN): at the main menu the tech tree and every part's gameplay values are written to race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown on stock, with ReStock and with ReStock+."
+description = "The race content dump (multiplayer R1-19, LIVE-PROVEN 2026-12-23): at the main menu the tech tree and every part's gameplay values are written to race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown on stock, with ReStock and with ReStock+."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-22", "main-menu", "dev-tool", "pending-flight"]
+tags = ["race", "RACE-22", "main-menu", "dev-tool"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/career-pad-craft"

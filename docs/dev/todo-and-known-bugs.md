@@ -1956,7 +1956,20 @@ UI scale 1.5 and 2 stays stock's own fault.
 
 Gates: `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSetupTextTests`, `RaceSetupFlowTests`; in game `RaceSetupMenu`.
 
-## MP-RACE-CONTENT-TABLE: what counts as a stock part in a race [BUILT 2026-12-22 but for the table itself, branch `mp/r1-19-content-table`; multiplayer R1-19, design 6.1, 7.2, 7.15; no player-visible change; OWED: the three dumps on the PC]
+## ~~SEAM-NEWGAME-BEFORE-START-SAVE: the test tools changed saves before stock had saved the new game~~ FIXED 2026-12-23 [branch `mp/r1-19-content-table`; test tools only, no player-visible change]
+
+RACE-1 read `PARSEK-FAIL(expectations)` twice on 2026-12-23 (`2026-12-23_1138`, `2026-12-23_1140`; logs on the
+PC under `logs/flights/RACE-1-2026-12-23_1138` and `_1140`), with four mismatches of one cause: the single-player
+save loaded after B's new race save came up with B's race mark. Stock's `SpaceCenterMain.Start` (decompiled, KSP
+1.12.5) waits 10 frames in the first Space Center of a save with no flight state and then saves "persistent" into
+`HighLogic.SaveFolder`. The `RaceSetup` verb answered after 3 frames, the next `LoadGame` changed the folder inside
+that wait, and stock wrote B's game over the single-player save. The flight of 06:26 that day was 27 ms on the
+right side of it. A player has to open the pause menu and pick another save within the same 10 frames.
+
+Fix: `TestCommandNewGame.MinReadyPolls` is stock's 10 frames plus 2, for `NewGame` and `RaceSetup` alike
+(`TestCommandNewGameTests.Poll_Starting_AnswersOnlyAfterStocksOwnStartSave`).
+
+## MP-RACE-CONTENT-TABLE: what counts as a stock part in a race [DONE 2026-12-23, branch `mp/r1-19-content-table`; multiplayer R1-19, design 6.1, 7.2, 7.15; the table is `race-content-1`; no player-visible change]
 
 What: a race can name a table of the stock tech tree and of every countable part with its gameplay
 values. `RaceCore/GameplayFingerprint.cs` reads the values, `RaceContentTable` / `RaceContentTables`
@@ -1968,15 +1981,19 @@ Decided in it:
 - **Every known version of a part counts** (owner, 2026-12-22, Q-27): stock's, ReStock's, ReStock+'s,
   each taken whole. A module missing from a part is a change, and so is one more of a kind it
   has; a module of a new kind is only named.
-- **A build without a table names none.** Create leaves `contentTableId` out, and such a race is
-  compared with nothing for good. Nothing can name an id before its file is frozen.
+- **A race made before the first table names none** and is compared with nothing, for good. Every race
+  made since names `race-content-1`, which is frozen.
+- **A variant listed twice with the same values counts once** (ReStock+ does it in five structural
+  tubes); two of one name with different values are refused by the script.
+- **Drag shapes stay in the value list.** ReStock's models give 52 stock parts others, so most of its 79
+  second versions are only that, and both versions count.
 - **Dumps hold numbers and hashes, no config text:** they are committed and the repository is public.
 - **Only KSP's own modules are in a table,** or the tools of the dumped install would be asked of
   every player.
 
-Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
-the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). These
-joined the list of values since the first build: an engine's
+Made from three RACE-22 dumps of build 422c41a58b (stock, with ReStock, with ReStock+), as the plan's
+"Making the table" says (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19): 63 nodes, 10
+resources, 598 parts with 690 versions, 145 KB. These joined the list of values since the first build: an engine's
 propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
 antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
 part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
@@ -1992,7 +2009,7 @@ The comparison at Create, Join and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 
-## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; live since the content table `race-content-1` (2026-12-23); in-game proof owed]
 
 What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and
 the counted ones with other values; `RaceWorld/UncountedPartsWarning.cs` posts one screen message with
@@ -2004,12 +2021,12 @@ Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTEN
 do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
 rule, which goes by the ghost snapshot.
 
-Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23), once a table is
-committed; a dock with another such part, which no lane has.
+Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23); a dock with
+another such part, which no lane has.
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
 
-## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; live since the content table `race-content-1` (2026-12-23); the refusal and the question owe their in-game proof]
 
 What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
 multipliers, resources and counted parts that `RaceWorld/ContentProbe.cs` reads, once per process, with
@@ -2038,8 +2055,9 @@ Decided in it:
   loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
   Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
 
-RACE-9 has flown green with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`, `2026-12-23_1006`). Owed: once a table is committed, the second `Game.Start` after
-Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
+Flown: RACE-9 with `ContentProbeMatchesRnD` and `PhysicsChangeIsNamed` (`2026-12-23_1139`), the check at
+`result=pass differences=0` against `race-content-1` there and in RACE-1, on stock and with ReStock and ReStock+.
+Owed, on an install that differs: the second `Game.Start` after Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.

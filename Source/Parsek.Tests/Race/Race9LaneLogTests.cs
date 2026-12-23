@@ -93,7 +93,7 @@ namespace Parsek.Tests.Race
             Line(file, tag, "SettingsPagesOpenAndClose: folder=", RaceStatus.FolderOk);
             Line("RaceDifficultyInGameTests.cs", tag, "ProgressionSettingsHeld: controls grey, nine values held mode=", link.GameMode.ToString());
             Line(file, tag, "ContentProbeMatchesRnD: nodes=", "62", " parts=", "500", " physics=",
-                RaceWorldValues.PhysicsNames.Count.ToString(), " planets=", "17", " table=", "none");
+                RaceWorldValues.PhysicsNames.Count.ToString(), " planets=", "17", " table=", RaceContentTables.CurrentId);
             Line(file, tag, "PhysicsChangeIsNamed: ", "KSP's physics settings (DragMultiplier 4, stock 8).");
         }
 

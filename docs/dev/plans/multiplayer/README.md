@@ -105,7 +105,7 @@ merged tasks):
 - **MS-1c:** nothing; T-31 came with #3568.
 - **MS-1d:** T-19 (its `sync` in review), T-21 and RACE-6 (T-39, in review; not flown); T-50; the
   lanes T-35, T-24, T-26, T-53 and the rest of T-28.
-- **MS-1e:** the table of R1-19 (made, not pushed), the notes on the Continue page (R1-26, in review);
+- **MS-1e:** the table of R1-19 (with the lead's next pull request), the notes on the Continue page (R1-26, in review);
   then the owner's evening.
 - **MS-2:** R1-27 and the lanes T-42 (in review), T-46 and the lane T-36. Owed flight: SITES-2.
 - **MS-3:** R3E-19 (#3565) and R3E-29 (#3568) are merged; R3E-20, then R3E-24 and the lanes.
@@ -368,7 +368,7 @@ wrong.
 | Import verdict | `RivalStandingVerdict`, declared by R3E-04, filled by R3E-18 |
 | Milestone table | `RaceCore/MilestoneTable.cs`, owned by R3E-11; R4-03 is only the ladder filter |
 | Debug completions | wire rows `DISCLOSURE` / `DEBUG_COMPLETION`, codec member `Standing.DebugCompletions`, player mark `DebugCompleted` |
-| Race content table | `RaceCore/RaceContentTables.cs`, id `race-content-1` (manifest and link key `contentTableId`), the embedded file `RaceCore/ContentTables/<id>.cfg`, made by `scripts/race/build_content_table.py` from three dumps (stock, ReStock, ReStock+) of lane RACE-22; until it is committed games name no table; a part has one version per install that differs, and any counts (Q-27); refusals `content-table-unknown` and `content-differs` (R1-19, R1-20); creator setting `allowUnscoredPlay` (on by default) and the list `PART_SETS` (`making-history`, `breaking-ground`, `restock-plus`; the ones the creator has installed ticked at first, owner, 2026-12-22) |
+| Race content table | `RaceCore/RaceContentTables.cs`, id `race-content-1` (manifest and link key `contentTableId`), the embedded file `RaceCore/ContentTables/<id>.cfg`, made by `scripts/race/build_content_table.py` from three dumps (stock, ReStock, ReStock+) of lane RACE-22, committed 2026-12-23, so every new game names it; a part has one version per install that differs, and any counts (Q-27); refusals `content-table-unknown` and `content-differs` (R1-19, R1-20); creator setting `allowUnscoredPlay` (on by default) and the list `PART_SETS` (`making-history`, `breaking-ground`, `restock-plus`; the ones the creator has installed ticked at first, owner, 2026-12-22) |
 | Uncounted parts and save marks | wire children `REC` / `UNCOUNTED { name ut why }` (`why` = `outside` or `changed`), rows `DISCLOSURE` / `SAVE_MARK { kind detail ut }` and key `contentDiffers` (R3E-09, R3E-25); claim statuses `UncountedParts` and `SaveMarked` (R6-12); tool kind `ContentDiffers = 7` |
 | Launch areas | `SiteRow.LaunchAreas`, read through `LaunchAreaGeometry.Contains` |
 | Line and label style | `PlaybackTrajectoryStyle` (R5-03); label prefix `"<display name>: "` |

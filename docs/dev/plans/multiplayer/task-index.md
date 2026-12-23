@@ -221,7 +221,7 @@ went.
 | R1-16 | Lift the load-and-start route beside P10's... | S | P10-01 | - | - | - | tier run | - | merged #2674 |
 | R1-17 | The Join page and "start over in my seat" | M | R1-14, R1-19 | - | - | - | in-game | - | merged #3495 |
 | R1-18 | The Multiplayer section in Settings | M | R1-08, R1-09, R1-10, R1-14, R1-25 | - | - | - | in-game | - | merged #3517 |
-| R1-19 | The race content table and its generator | M | R1-10 | - | - | - | in-game | - | 0 (part merged #3508; the table is made, not pushed yet) |
+| R1-19 | The race content table and its generator | M | R1-10 | - | - | - | in-game | - | 0 (part merged #3508; the table is on branch `mp/lead-next-2026-12-23`) |
 | R1-20 | The tree and part-value check at create,... | M | R1-19, R1-11, R2-02 | - | - | - | in-game | - | merged #3534 |
 | R1-21 | The progression settings are held | S | R2-08, R1-10 | - | - | - | in-game | - | merged #3534 |
 | R1-22 | The launch warning | S | R1-19, R1-20 | - | - | - | in-game | - | merged #3534 |
@@ -625,7 +625,7 @@ tasks in order. "The join" is the branch `mp/lead-land-2026-12-23`.
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join) | T-35, T-36 (their other halves), T-46 | T-50 (the chain), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
 | Space centers | R1-27 (the join) | - | - | SITES-2, RACE-16, RACE-17 |
 | Board | - | - | T-51 after T-21 | - |
-| Setup | R1-26 (the join) | the table of R1-19 (made, not pushed) | - | RACE-19, RACE-21 |
+| Setup | R1-26 (the join) | the table of R1-19 (in the lead's next pull request) | - | RACE-19, RACE-21 |
 | Spikes | - | S10a (the owner's saves), S12 | S10b, S13 | D.1 |
 
 Nothing but S8's own followers waits for a spike any more.
@@ -695,7 +695,7 @@ both copies on one folder.
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | P2b-07 with P2b-08 (the eleven of playback 6.4), P2b-10 (the 18-lane set and three), T-13 (RACE-1 again after its fixed pattern), RACE-21 and RACE-19 with the checks added since, R4-12 (census), R2-13 (SITES-2, waits for the content table) |
+| owed by merged tasks | P2b-07 with P2b-08 (the eleven of playback 6.4), P2b-10 (the 18-lane set and three), T-13 (RACE-1 again after its fixed pattern), RACE-21 and RACE-19 with the checks added since, R4-12 (census), R2-13 (SITES-2) |
 | 0 | P3b-02, T-35 (flight), T-36 (flight), T-39 (flight) |
 | 1 | P3b-03, T-24 (flight), T-26 (flight), T-27 (flight), T-28 (flight), T-32 (flight), T-33 (flight), T-34 (flight, whole machine), T-41 (flight), T-42 (flight) |
 | 2 | P3b-04, T-25 (flight), T-53 (flight), T-55 (flight), T-58 (flight) |
@@ -1119,7 +1119,7 @@ owner's play test (test-and-harness section 1), which gates nothing.
 | R4-10 | The row model and the drawn board | merged #3536 |
 | R5-07 | The look table's visual half (RaceCore) | merged #3441 |
 | T-43 | Lane RACE-19-setup-screens: setup screens through the seam | merged #3517 |
-| R1-19 | The race content table and its generator | 0 (part merged #3508; the table is made, not pushed yet) |
+| R1-19 | The race content table and its generator | 0 (part merged #3508; the table is on branch `mp/lead-next-2026-12-23`) |
 | R1-26 | The Continue page | 0 (page merged #3468; the rest in review, branch `mp/lead-land-2026-12-23`) |
 | R4-09 | The Space Race window: skeleton and registr... | merged #3536, #3574 |
 

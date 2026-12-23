@@ -97,6 +97,16 @@ class BuildTests(unittest.TestCase):
         self.assertIn("(an underscore): adapter_v2", why)
         self.assertIn("stock: node twice: general", why)
 
+    def test_a_variant_listed_twice_is_read_once(self):
+        lines = [line for line in read(SYNTHETIC, "restock-plus.dump.cfg").split("\n") if line.startswith("variant = Truss|")]
+        self.assertEqual(2, len(lines))
+        self.assertEqual(lines[0], lines[1])
+        self.assertEqual(1, bct.build(SYNTHETIC_ID, dumps_of(SYNTHETIC)).count(lines[0] + "\n"))
+
+    def test_two_variants_of_one_name_with_different_values_are_refused(self):
+        self.assertIn("stock: part adapter has two variants of one name with different values",
+                      self.refused({"stock": [("\nvariant = Solid|", "\nvariant = Solid|0000\nvariant = Solid|")]}))
+
     def test_a_part_that_changes_its_set_is_refused(self):
         self.assertIn("restock: part rtg is of making-history here and of base before",
                       self.refused({"restock": [("Squad/Parts/Electrical/i", "SquadExpansion/MakingHistory/i")]}))

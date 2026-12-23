@@ -6655,7 +6655,9 @@ current game, a `MainMenu` object) for 5 consecutive settled polls, then deletes
 menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (the analytics call
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
-(Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
+(Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 12 consecutive polls: stock's
+`SpaceCenterMain.Start` saves a game with no flight state 10 frames into its first Space Center, into
+whatever save folder is current then, so an earlier OK lets the next command's save be overwritten. A
 return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the
