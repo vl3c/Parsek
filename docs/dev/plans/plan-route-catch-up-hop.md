@@ -117,7 +117,7 @@ BUILT (step G4). The rule in player words is design 8.3 rule 7. `RouteCirclingFu
   (`CirclingDeparture.Ship`; a row the optimizer cut has no manifest, the row before it does). `v_e` = vacuum Isp of the
   installed part * 9.80665, over the engines that fired between the undock and the approach (RCS only when no engine did),
   weighted by thrust. Extra propellant = `m0 * (1 - exp(-cost / v_e))`, split by the engines' mass flow and mixture. A
-  propellant without mass (electric charge) is not charged.
+  propellant without mass (electric charge) and an amount under 0.01 units are not charged.
 - Paid once a run, beside its Sent row, which is written when the run's first dock fires (`PayCirclingFuel`). A run that is
   held pays nothing. The payment comes before the run's cargo is reserved, so the reservation needs no change.
 - It is a row of its own, `RouteFuelDebited`, never part of `Route.CostManifest` and never of a cargo row: `RouteRunCargo`

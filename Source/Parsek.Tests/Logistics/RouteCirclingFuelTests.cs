@@ -69,6 +69,8 @@ namespace Parsek.Tests.Logistics
         public void NothingToBurn_OrNoUsableEngine_ChargesNothing()
         {
             Assert.Null(RouteCirclingFuel.Amounts(10.0, 0.0, new[] { Terrier() }));
+            // 0.003 m/s for 10 t is under 0.01 units.
+            Assert.Null(RouteCirclingFuel.Amounts(10.0, 0.003, new[] { Terrier() }));
             Assert.Null(RouteCirclingFuel.Amounts(0.0, 45.0, new[] { Terrier() }));
             Assert.Null(RouteCirclingFuel.Amounts(10.0, 45.0, new RouteCirclingFuel.EngineFacts[0]));
             Assert.Null(RouteCirclingFuel.Amounts(10.0, 45.0, new[] { Engine(0.0, 60.0, ("LiquidFuel", 1.0, 0.005)) }));

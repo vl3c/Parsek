@@ -17,8 +17,9 @@ namespace Parsek.Logistics
         /// use it.</summary>
         internal const double StandardGravity = 9.80665;
 
-        // Less than this is nothing: no row, no charge.
-        private const double SmallestAmount = 1e-6;
+        // Units; less than this is nothing, so a lap that costs only a rounding never holds a run
+        // whose start station is dry. The same limit a stop's room has (design 6.5 rule 1).
+        internal const double SmallestAmount = 0.01;
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
