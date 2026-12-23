@@ -260,6 +260,11 @@ namespace Parsek
             if (rival.Witness.Seen[standing.PrevSeq].OtherProof == standing.PrevHash)
             {
                 TakeOther(rival, standing.PrevSeq, standing.PrevHash);
+                // An older one that is kept for its dates is fetched anew. The one in effect stays until there is another.
+                rival.Older.Remove(standing.PrevSeq);
+                rival.KeptOf = null;
+                if (standing.PrevSeq < rival.AppliedSeq && rival.Cached.Remove(standing.PrevSeq))
+                    Discard(RacePaths.RivalStandings(rival.CacheDir) + "/" + RaceFileNames.Standing(standing.PrevSeq));
                 return true;
             }
             RefuseOwnBytes(rival, standing.Seq, proof, WitnessLog.WordChain);
@@ -388,9 +393,11 @@ namespace Parsek
             return 0;
         }
 
-        private static bool MayCheck(RivalState rival, int seq)
+        private bool MayCheck(RivalState rival, int seq)
         {
-            return rival.Seqs.Contains(seq) && !rival.Checked.Contains(seq) && !rival.Tried.Contains(seq);
+            return rival.Seqs.Contains(seq) && !rival.Checked.Contains(seq) && !rival.Tried.Contains(seq)
+                // One that AskFirstOnes asked for is judged by the answer to that.
+                && !open.ContainsKey(SharedPathOf(rival, seq));
         }
 
         /// <summary>The file has the bytes it was seen with, or those that the standing after it proves.</summary>

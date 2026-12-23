@@ -220,12 +220,8 @@ namespace Parsek
             var dates = new HashSet<string>(StringComparer.Ordinal);
             foreach (ConfigNode row in Rows(node.GetNode(NodeMilestones), NodeMilestone))
             {
-                var milestone = new StandingMilestone { RecordingId = "" };
-                if (!RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
-                    || !TryReadNumber(row, KeyUT, out milestone.UT, out reason)
-                    || !RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)
-                    || (Optional(row, KeyRecordingId) != null
-                        && !TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason)))
+                StandingMilestone milestone;
+                if (!TryReadMilestone(row, out milestone, out reason))
                     return false;
                 if (milestone.Since < 1 || milestone.Since > s.Seq)
                     return Bad(KeySince, out reason);
@@ -234,6 +230,15 @@ namespace Parsek
                 s.Milestones.Add(milestone);
             }
             return true;
+        }
+
+        internal static bool TryReadMilestone(ConfigNode row, out StandingMilestone milestone, out string reason)
+        {
+            milestone = new StandingMilestone { RecordingId = "" };
+            return RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
+                && TryReadNumber(row, KeyUT, out milestone.UT, out reason)
+                && RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)
+                && (Optional(row, KeyRecordingId) == null || TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason));
         }
 
         private static bool TryReadNames(ConfigNode node, string rowName, Dictionary<string, string> names, out string reason)

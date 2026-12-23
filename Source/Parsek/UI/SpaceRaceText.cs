@@ -20,6 +20,10 @@ namespace Parsek
         internal const string PointsHeader = "Points";
         internal const string PointsHover = "What the first is worth. Players who reach it in the same second share it.";
         internal const string NeverShared = "Nothing shared yet.";
+        internal const string FinalBoard = "Final board";
+        internal const string FinalBoardHover = "What everybody had shared when the race ended. It decides the race.";
+        internal const string BoardNow = "Now";
+        internal const string BoardNowHover = "What everybody has by now. What came after the end has a > and decides nothing.";
 
         /// <summary>What the window's two-line hover strip holds at its first width.</summary>
         internal const int HoverMost = 248;
@@ -71,6 +75,9 @@ namespace Parsek
         {
             return ((marks & (ClaimStatus.Unverified | ClaimStatus.BadDate)) != 0 ? "?" : "")
                 + ((marks & ClaimStatus.ToolMarked) != 0 ? "!" : "")
+                + ((marks & ClaimStatus.SeenFirst) != 0 ? "s" : "")
+                + ((marks & ClaimStatus.HistoryIncomplete) != 0 ? "#" : "")
+                + ((marks & ClaimStatus.AfterTheEnd) != 0 ? ">" : "")
                 + ((marks & ClaimStatus.NotCheckedHere) != 0 ? "~" : "")
                 + ((marks & ClaimStatus.CannotWatchHere) != 0 ? "*" : "");
         }
@@ -129,13 +136,18 @@ namespace Parsek
             string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value.MarkKind) : null;
             if ((marks & ClaimStatus.ToolMarked) != 0)
                 text.Append(" 0 points: flown with ").Append(tool).Append('.');
+            if ((marks & ClaimStatus.SeenFirst) != 0)
+                text.Append(" 0 points, no retakes: ").Append(ShortName(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
+                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Claim.UT, view.Calendar))).Append(" was known by then.");
             if ((marks & ClaimStatus.NotCheckedHere) != 0)
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
                 text.Append(" Cannot be watched here: your game does not have this body.");
             string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
             string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
-            foreach (string extra in new[] { allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
+            string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end." : null;
+            string unknown = (marks & ClaimStatus.HistoryIncomplete) != 0 ? "Not checked for a retake: an old share is missing." : null;
+            foreach (string extra in new[] { late, unknown, allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
             {
                 if (!string.IsNullOrEmpty(extra) && text.Length + 1 + extra.Length <= HoverMost)
                     text.Append(' ').Append(extra);
@@ -201,6 +213,30 @@ namespace Parsek
                 : Count(calendar.Day / calendar.Minute, "minute");
         }
 
+        // ------------------------------------------------------------------ the end
+
+        /// <summary><c>12d 4h left</c>, in real time. Empty for a race without an end.</summary>
+        internal static string TimeLeft(SpaceRaceView view, DateTime utcNow)
+        {
+            if (view.End == null)
+                return "";
+            if (KeepRule.IsAfterEnd(utcNow, view.End))
+                return view.Winners != null ? "Final" : "Ended";
+            TimeSpan left = view.End.Value - utcNow;
+            return left.TotalDays >= 1 ? string.Format(Ic, "{0}d {1}h left", (int)left.TotalDays, left.Hours)
+                : left.TotalHours >= 1 ? string.Format(Ic, "{0}h {1}m left", left.Hours, left.Minutes)
+                : left.TotalMinutes >= 1 ? string.Format(Ic, "{0}m left", left.Minutes) : "less than 1m left";
+        }
+
+        /// <summary><c>Ana wins with 14.00 points.</c></summary>
+        internal static string Winner(SpaceRaceView view)
+        {
+            List<string> names = view.Winners.ConvertAll(ShortName);
+            return names.Count == 0 ? "Nobody holds a first."
+                : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToDisplay() + " points."
+                : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToDisplay() + " points each.";
+        }
+
         // ------------------------------------------------------------------ the header
 
         internal static string OpenFirsts(int count)
@@ -221,7 +257,7 @@ namespace Parsek
         internal static string Site(RacePlayerBlock player)
         {
             return player.SiteSlot < 0 ? ""
-                : string.Format(Ic, "{0}, {1:0} m", player.SiteSlot == 0 ? "KSC" : "site " + player.SiteSlot.ToString(Ic),
+                : string.Format(Ic, "{0}, {1:0} m", player.SiteSlot == 0 ? "KSC" : "space center " + (player.SiteSlot + 1).ToString(Ic),
                     player.SiteHeightMeters);
         }
 

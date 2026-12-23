@@ -529,6 +529,23 @@ namespace Parsek.Tests
             Assert.DoesNotContain(LoadStateCategory.RaceLink, LoadReconcilePolicy.StagingNodeCategories.Values);
         }
 
+        /// <summary>The save's number, which the exchange raises to its own: no load kind lowers what was shared.</summary>
+        [Fact]
+        public void RaceSharedMarkCells_TakeTheLoadedSavesCopyOnEveryKind()
+        {
+            foreach (LoadKind kind in AllKinds())
+            {
+                var d = LoadReconcilePolicy.Decide(kind, LoadStateCategory.RaceSharedMark);
+                Assert.Equal(LoadReconcileAction.Save, d.Action);
+                Assert.False(d.IsKnownGap, kind + " x RaceSharedMark");
+                Assert.Equal(LoadReconcilePolicy.RaceSharedMarkFromSave, d.Reason);
+            }
+            Assert.Contains(nameof(RaceSharedMark) + "." + nameof(RaceSharedMark.Load), LoadReconcilePolicy.RaceSharedMarkFromSave);
+            Assert.Contains(nameof(RaceSyncDriver) + "." + nameof(RaceSyncDriver.OnSessionStart), LoadReconcilePolicy.RaceSharedMarkFromSave);
+            Assert.True(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.RaceSharedMark));
+            Assert.DoesNotContain(LoadStateCategory.RaceSharedMark, LoadReconcilePolicy.StagingNodeCategories.Values);
+        }
+
         [Fact]
         public void QuickloadFlightColumn_IsDocumentedAsUnreachedByStockF9()
         {

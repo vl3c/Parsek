@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -13,11 +14,30 @@ namespace Parsek
         internal int SiteSlot;
         /// <summary>The standing the board reads; null for a player who has shared none that can be used.</summary>
         internal Standing Applied;
+        /// <summary>The last standing stamped before the race's end, which can be <see cref="Applied"/>; null with none, or without an end.</summary>
+        internal Standing BeforeEnd;
+        /// <summary>One of the player's older standings by its number; null when it is not here. The field is null without any.</summary>
+        internal Func<int, Standing> Kept;
         /// <summary>
         /// False when a newer Parsek wrote <see cref="Applied"/>. Its milestones were read, and count as
         /// they are stated; what else it says of a flight may mean something this build does not know.
         /// </summary>
-        internal bool CheckedHere;
+        internal bool CheckedHere => Applied != null && Applied.FormatClass != RaceFormatClass.Newer;
+
+        /// <summary>The player's standing of a number; null when it is not here.</summary>
+        internal Standing StandingOf(int seq)
+        {
+            return Applied != null && Applied.Seq == seq ? Applied
+                : BeforeEnd != null && BeforeEnd.Seq == seq ? BeforeEnd : Kept?.Invoke(seq);
+        }
+
+        /// <summary>The player as the final board sees them: what came after the end is not there.</summary>
+        internal RacePlayerRecord AtTheEnd()
+        {
+            var then = (RacePlayerRecord)MemberwiseClone();
+            then.Applied = BeforeEnd;
+            return then;
+        }
     }
 
     internal static class RacePlayerRecords
@@ -28,12 +48,14 @@ namespace Parsek
         /// <param name="rivals">Of the players with a seat, this PC's own not among them.</param>
         /// <param name="ownLook">This player's name, look and site as they are now.</param>
         /// <param name="own">This player's newest standing; null before the first share.</param>
+        /// <param name="ownBeforeEnd"><see cref="RacePlayerRecord.BeforeEnd"/>.</param>
+        /// <param name="ownKept"><see cref="RacePlayerRecord.Kept"/>.</param>
         internal static List<RacePlayerRecord> Build(IEnumerable<RivalStandingVerdict> rivals, string ownPlayerId,
-            StandingLook ownLook, Standing own)
+            StandingLook ownLook, Standing own, Standing ownBeforeEnd = null, Func<int, Standing> ownKept = null)
         {
-            var players = new List<RacePlayerRecord> { Of(ownPlayerId, ownLook, own) };
+            var players = new List<RacePlayerRecord> { Of(ownPlayerId, ownLook, own, ownBeforeEnd, ownKept) };
             foreach (RivalStandingVerdict rival in rivals)
-                players.Add(Of(rival.PlayerId, rival.Shared?.Look ?? AtJoin(rival.Manifest), rival.Shared));
+                players.Add(Of(rival.PlayerId, rival.Shared?.Look ?? AtJoin(rival.Manifest), rival.Shared, rival.BeforeEnd, rival.Kept));
             players.Sort((a, b) => string.CompareOrdinal(a.PlayerId, b.PlayerId));
             return players;
         }
@@ -45,7 +67,7 @@ namespace Parsek
                 : new StandingLook { Look = -1, SiteSlot = -1 };
         }
 
-        private static RacePlayerRecord Of(string playerId, StandingLook look, Standing applied)
+        private static RacePlayerRecord Of(string playerId, StandingLook look, Standing applied, Standing beforeEnd, Func<int, Standing> kept)
         {
             return new RacePlayerRecord
             {
@@ -54,7 +76,8 @@ namespace Parsek
                 Look = look.Look,
                 SiteSlot = look.SiteSlot,
                 Applied = applied,
-                CheckedHere = applied != null && applied.FormatClass != RaceFormatClass.Newer,
+                BeforeEnd = beforeEnd,
+                Kept = kept,
             };
         }
     }

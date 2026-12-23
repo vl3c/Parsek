@@ -118,7 +118,7 @@ $allowedTypes = @(
     # --- the Space Race window (multiplayer R4-12): its builder family, the window, and the pure
     # board and text code the states run ---
     'GuiMockSpaceRace', 'GuiMockSpaceRaceStates', 'RaceInputs', 'SpaceRaceWindowUI', 'SpaceRaceText',
-    'RaceBoardPresentation', 'RaceBoard', 'RacePlayerRecords', 'RaceCalendar', 'GameCalendar',
+    'RaceBoardPresentation', 'RaceBoard', 'RaceFinal', 'RacePlayerRecords', 'RacePlayerRecord', 'RaceCalendar', 'GameCalendar',
     'RaceFormat', 'RaceFormatClass', 'Array',
 
     # --- the observability + capture surfaces (read-only, or write ONE artifact) ---

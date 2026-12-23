@@ -46,6 +46,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -185,14 +186,14 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AnEmptyMirror_GoesByWhatWasSharedLast()
+        public void AnEmptyMirror_OfOneWhoSharedBefore_WaitsForTheFolder()
         {
             Session();
             foreach (string path in folder.Files.Keys.Where(p => p.StartsWith("own/standings/")).ToArray())
                 folder.Files.Remove(path);
             Session();
             Assert.Empty(Mirror().Standings);
-            Assert.Contains(logLines, l => l.Contains("nothing new: digest="));
+            Assert.Contains(logLines, l => l.Contains("not shared: reason=own-history"));
         }
 
         [Fact]
