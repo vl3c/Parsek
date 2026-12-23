@@ -77,6 +77,8 @@ allowedAnomalies = []
 count = { min = 1, max = 3 }
 
 [expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "The same one-cell category runs three times on purpose, before the rewind, at the rewind point and past the scan's date. Each run is pinned by its own stage line between two MISSIONMARK lines, with the cell count that only a passing run can print, and the first and the last run by their own BATCH_COMPLETE."
 required = [
   "\\[ModProgress\\] SCANsat [0-9.]+ found: its maps are kept on the timeline",
   "\\[ModProgress\\] SCANsat: progress subject='Mun' owner=NoFlight ut=12[0-9][0-9]\\.[0-9] chars=[0-9]+ label='' \\(poll\\)[\\s\\S]*?MISSIONMARK label=scn1-committed ut=",
