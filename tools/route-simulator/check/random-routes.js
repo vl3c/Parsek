@@ -86,7 +86,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           worst = Math.max(worst, Math.abs(da) * Y.o.r);
           if (Math.abs(da) > 2e-3) err("place", name, da);
           if (Math.abs(z.n * (z.Tp || 0) - (z.G - z.L - X.up)) > 2) err("laps", name, z.n * z.Tp - (z.G - z.L - X.up));
-          if (z.x > l.c.max + 0.01) err("fuel", name, z.x);
+          if (l.c.anc != "Sun" && z.x > l.c.max + 0.01) err("fuel", name, z.x);
         }
         if (l.kind == "cross") {
           const c = l.c,
@@ -108,7 +108,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           }
           if (z.n && Math.abs(z.n * z.Tp - (z.G - z.L - X.up)) > 2) err("laps1", name, 1);
           if (z.nb && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
-          if (z.x > c.max + 0.01) err("fuel", name, z.x);
+          if (c.anc != "Sun" && z.x > c.max + 0.01) err("fuel", name, z.x);
         }
         pd = z.dock + (Y.stay || 0);
       });

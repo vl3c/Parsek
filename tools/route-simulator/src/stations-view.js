@@ -340,7 +340,7 @@ function why() {
       w +
       ` The trip takes ${dur(c.tau)}.` +
       (c.m1 || c.m2
-        ? ` The ship also has to ${[c.m1 && "leave when " + the(c.m1) + " is in its place", c.m2 && "arrive when " + the(c.m2) + " is in its place"].filter(Boolean).join(" and ")}. For that it may leave a little early or late, for up to ${nf(c.max)} m/s extra (2% of the ${nf(c.dv)} m/s of the trip).`
+        ? ` The ship also has to ${[c.m1 && "leave when " + the(c.m1) + " is in its place", c.m2 && "arrive when " + the(c.m2) + " is in its place"].filter(Boolean).join(" and ")}. For that it may leave a little early or late, on the cheapest new path of that window. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
         : " No extra fuel is needed.");
   }
   $("why").innerHTML = s;

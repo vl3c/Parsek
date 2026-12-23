@@ -48,12 +48,12 @@ const HOW = {
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
-    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not decided.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
-    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not decided.",
   },
   "ground-to-ground": {
