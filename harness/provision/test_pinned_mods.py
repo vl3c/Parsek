@@ -225,6 +225,16 @@ class PinnedModArtifactTests(unittest.TestCase):
                                      ["DMagicOrbitalScience"]),
             "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
+            "kas": ("1.12", "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6",
+                    ["KAS"]),
+            "stationscience": ("2.6.2.1", "082ff48c7a1b5975396715df10522a967f84948b205165df734ebd2d4fb9c05b",
+                               ["StationScience"]),
+            "infernalroboticsnext": ("3.1.22", "7e5819e06909c86e7cc117fb89582727ee9b8dfe169882e12835fa1929c59052",
+                                     ["MagicSmokeIndustries"]),
+            "irconnectionsystem": ("1.0.13", "79f6ac19112c285860a6759586a69c222991cfda509d114581dc4ce107b72c8b",
+                                   ["IRConnectionSystem"]),
+            "dockingfunctions": ("1.0.11", "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085",
+                                 ["DockingFunctions"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
