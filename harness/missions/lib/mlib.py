@@ -22130,6 +22130,8 @@ class SPairParams:
     # arrival by about 1,350 m, so a smaller tolerance asks for burns that cannot land
     # inside it. SP-RT-FRONT covers this distance: at return_front_speed it is about 470 s
     # of return_front_timeout, and the station's ports are loaded (within about 2.2 km).
+    # Stock keeps a port as the target only within 200 m, so the runner reads the port it
+    # asked for and the port becomes the target again at the front point.
     return_tolerance: float = 1400.0
     return_max_miss: float = 1500.0
     return_arrive_lead: float = 20.0
@@ -23166,7 +23168,9 @@ def _spair_front_decide(state: SPairState,
             return (_spair_dock_enter(state, snapshot, rt_front_streak=streak,
                                       rt_docks=state.rt_docks + 1,
                                       rt_stall_mark=(float("nan"), float("nan"))),
-                    [stop, Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0)])
+                    # Stock dropped the port target if the flight began beyond 200 m.
+                    [stop, Action(ACTION_SET_SAS), Action(ACTION_SET_RCS, value=1.0)]
+                    + _spair_front_target(p))
         state = replace(state, rt_front_streak=streak)
     if _spair_elapsed(state, snapshot) > p.return_front_timeout:
         return _spair_flake(state, (

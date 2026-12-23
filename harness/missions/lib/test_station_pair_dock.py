@@ -1679,15 +1679,15 @@ class SPairThirdStationTests(unittest.TestCase):
                         changed += [(x.kind, x.text, y.text) for x, y in zip(a, c) if x != y]
                 self.assertEqual(set(changed), {(mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL,
                                                  "Station A", "Station C")})
-                # SP-RT-ALIGN, SP-TARGET3 and SP-RT-FRONT.
-                self.assertEqual(len(changed), 3)
+                # SP-RT-ALIGN, SP-TARGET3, SP-RT-FRONT and the port again for the dock.
+                self.assertEqual(len(changed), 4)
 
     def test_the_first_leg_and_the_holds_stay_with_the_first_station(self):
         st, log = _fly_stay(params=TRIO)
         targets = [a.text for _ph, acts in log for a in acts
                    if a.kind == mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL]
         self.assertEqual(targets, ["Station A", "Station B", "Station B", "Station C",
-                                   "Station C", "Station C"])
+                                   "Station C", "Station C", "Station C"])
         steady = dataclasses.replace(TRIO, stabilize=True)
         st = dataclasses.replace(mlib.spair_initial_state(steady), phase=mlib.SPAIR_SEAM,
                                  seam_tag=mlib.SPAIR_TAG_UNDOCK, phase_entry_ut=100.0)
@@ -1768,6 +1768,29 @@ class SPairTargetPortReadTests(unittest.TestCase):
             sc.target_docking_port = target
             got = control._read_target_port(sc, tug)
             self.assertTrue(all(mlib.math.isnan(c) for t in got for c in t))
+
+    def test_a_port_target_stock_dropped_beyond_200_m_is_still_read(self):
+        # STY-1's first flight: 456 m out the target was the station again a frame after the
+        # port was set, and the tug drifted past it blind.
+        tug, port = mock.MagicMock(), mock.MagicMock()
+        tug.velocity.return_value = (0.0, 0.0, 0.0)
+        port.state.name = "ready"
+        port.part.vessel.velocity.return_value = (0.0, -3.4, 0.0)
+        port.position.return_value = (0.0, 456.0, 0.0)
+        port.direction.return_value = (0.0, -1.0, 0.0)
+        station = mock.MagicMock()
+        station.parts.docking_ports = [port]
+
+        class Space:
+            target_vessel = station
+            target_docking_port = property(lambda self: None, lambda self, _port: None)
+            transform_direction = staticmethod(lambda d, _a, _b: d)
+
+        control = self._control()
+        self.assertTrue(all(mlib.math.isnan(c) for t in control._read_target_port(Space(), tug) for c in t))
+        control._set_target_docking_port_live(Space())
+        self.assertEqual(control._read_target_port(Space(), tug), (
+            (0.0, 456.0, 0.0), (0.0, -3.4, 0.0), (0.0, -1.0, 0.0)))
 
 
 class _FakeOrbit:
