@@ -1351,10 +1351,13 @@ every older one, and a Parsek update never changes what counts in a game that ex
 does not know a game's table refuses the join, like an unknown ladder (`content-table-unknown`).
 
 **Gameplay values.** The fingerprint covers a fixed list of the values that change how a
-part flies: mass, cost, crew capacity, resource capacities, engine thrust and Isp curves,
-engine propellants and their ratios (in each engine mode), gimbal range, reaction wheel torque,
-antenna power, generator and converter rates, heat limits, crash tolerance, the fields drag is
-computed from, and the list of its modules by type. Cosmetic fields (model, textures, effects,
+part flies: mass, cost, crew capacity, resource capacities, heat limits, crash tolerance, the fields
+drag is computed from; of its modules engine thrust, flow and Isp curves, propellants with their
+ratios and how they are drawn (in each engine mode), gimbal range and speed, reaction wheel torque, the
+lift and drag of wings, control surfaces and parachutes, heat shield values, decoupler force, antenna
+power and how antennas combine, generator, converter, drill and solar panel rates; the same values in a
+module's upgrades, because an unlocked upgrade sets them in play; and the list of its modules by
+type. What stays unread is listed with its reason in plan R1-19. Cosmetic fields (model, textures, effects,
 sounds, a variant that only changes looks) and modules that only draw are never part of it, so a
 visual mod such as Waterfall does not change it. Attach points are not on the list either.
 
@@ -1368,8 +1371,10 @@ differences in attachment are accepted.
 
 A part is a known version when all its listed values are that version's; a mix of two versions is
 changed values. A module the version has and the part lacks is a change too, since the part no longer
-does what it does for everyone else. A module more is not a change (an autopilot module, a plume
-module): it is named, and the mod list shows the mod (7.12, 7.15). A variant that changes gameplay values
+does what it does for everyone else. So is one more module of a kind the part already has: a second
+gimbal turns the engine further (the one ReStock gives an engine is in ReStock's version). A module of
+a kind the part does not have at all is not a change (an autopilot module, a plume module): it is
+named, and the mod list shows the mod (7.12, 7.15). A variant that changes gameplay values
 (a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged by the variant it flew. A
 rescaled part reads as changed values.
 
@@ -2785,9 +2790,10 @@ with no flight behind it, a quietly replaced history. What it does not catch, sa
 edited so that everything agrees with itself, and help from tools outside the game. The part
 and progression rules have their own known limits, each a candidate for later hardening:
 
-- a module another mod adds to a counted part (an autopilot module, a plume module, but also a
-  reaction wheel or an engine) is not in the part's gameplay values; the mod list shows the mod
-  (7.2, 7.12);
+- a module of a kind the part does not have at all, added by another mod (an autopilot module, a plume
+  module, but also a reaction wheel on a fuel tank), is not in the part's gameplay values; the mod list
+  shows the mod (7.2, 7.12). One more of a kind the part has is a change;
+- what no part says about itself is not compared, such as the density of a fuel;
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
@@ -2986,8 +2992,8 @@ is the one place where what a machine remembers decides what it scores (principl
     content table. If the race allows play without scoring, the engine counts as changed:
     flights carrying it score 0, their hover says "changed values", and the launch warning
     names it. If the race does not allow it, my save does not load until I remove the mod
-    (7.2, 7.12). A mod that only adds a module to the engine (an autopilot) is not caught by
-    this; the mod list shows it (7.15).
+    (7.2, 7.12). A mod that only adds a module of a new kind to the engine (an autopilot) is not
+    caught by this; the mod list shows it (7.15).
 37. **I use the debug menu in the Space Center to add science.** Every milestone my game
     reaches from that date on does not score, on every flight; the board shows them marked
     (7.12).
@@ -3468,7 +3474,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | The replacement suit sets are applied only to race kerbals and rival ghosts, not listed in the stock suit picker, if spike S3 shows the applied texture in EVA, IVA and the portrait (question Q-19; with the race picker blocked, what is open is only a listing in single-player saves) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
-| The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine curves, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; a module another mod adds is not in it | 7.2 |
+| The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine, wing, parachute and heat shield values, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, the same values in upgrades, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; one more module of a kind the part has is a change, a module of a new kind is only named | 7.2 |
 | Sandbox has no tree check, but the counted part sets and their values still apply | 7.2 |
 | An unknown content table id refuses the join like an unknown ladder | 7.2 |
 | With play without scoring on, a flight recorded while the tree differs carries a mark like a tool's from its start, and a node bought meanwhile writes a dated save mark | 7.2, 7.12 |

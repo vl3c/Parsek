@@ -102,21 +102,39 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AModuleMoreIsNamedAndNoChange()
+        public void AModuleOfAnotherKindIsNamedAndNoChange()
         {
             RacePartMatch match = MatchChanged("stock", "probeCore", p =>
             {
                 p.AddNode(SyntheticRaceContent.Cfg("name = MechJebCore")).name = "MODULE";
-                p.AddNode(SyntheticRaceContent.Cfg("name = ModuleReactionWheel; PitchTorque = 999")).name = "MODULE";
+                p.AddNode(SyntheticRaceContent.Cfg("name = ModuleGenerator; OUTPUT_RESOURCE { name = ElectricCharge; rate = 9 }")).name = "MODULE";
             });
             Assert.Empty(match.Changes);
-            Assert.Equal(new[] { "ModKrpcHook", "MechJebCore", "ModuleReactionWheel" }, match.ExtraModules);
+            Assert.Equal(new[] { "ModKrpcHook", "MechJebCore", "ModuleGenerator" }, match.ExtraModules);
+        }
 
-            // The same rule for the gimbal ReStock adds: with another range it is stock's part and one module more.
-            match = MatchChanged("restock", "Clydesdale", p => p.GetNodes("MODULE")[2].SetValue("gimbalRange", "15"));
+        [Fact]
+        public void OneMoreOfAKindThePartHasIsAChange()
+        {
+            RacePartMatch match = MatchChanged("stock", "probeCore",
+                p => p.AddNode(SyntheticRaceContent.Cfg("name = ModuleReactionWheel; PitchTorque = 999")).name = "MODULE");
+            Assert.Equal(new[] { "added:ModuleReactionWheel" }, match.Changes);
+            // Equal to the one it has, or of a kind with no listed value: one more all the same.
+            Assert.Equal(new[] { "added:ModuleGenerator" }, MatchChanged("stock", "rtg",
+                p => p.AddNode(p.GetNode("MODULE").CreateCopy()).name = "MODULE").Changes);
+            Assert.Equal(new[] { "added:ModuleCommand" }, MatchChanged("stock", "probeCore",
+                p => p.AddNode(SyntheticRaceContent.Cfg("name = ModuleCommand")).name = "MODULE").Changes);
+        }
+
+        // ReStock's second gimbal is in ReStock's version. With another range the part is nobody's.
+        [Fact]
+        public void TheGimbalReStockAddsCountsAsReStockHasIt()
+        {
+            RacePartMatch match = MatchChanged("restock", "Clydesdale", p => { });
             Assert.Empty(match.Changes);
-            Assert.Equal(new[] { "stock" }, match.Sources);
-            Assert.Equal(new[] { "ModuleGimbal", "ModRestockGlow" }, match.ExtraModules);
+            Assert.Equal(new[] { "restock", "restock-plus" }, match.Sources);
+            Assert.Single(MatchChanged("restock", "Clydesdale", p => p.GetNodes("MODULE")[2].SetValue("gimbalRange", "15")).Changes,
+                c => c.EndsWith(":ModuleGimbal"));
         }
 
         [Fact]
@@ -136,6 +154,13 @@ namespace Parsek.Tests
                 p => p.GetNode("MODULE").GetNodes("PROPELLANT")[1].SetValue("name", "MonoPropellant")).Changes);
             Assert.Equal(new[] { "changed:ModuleGimbal" }, MatchChanged("restock", "Clydesdale",
                 p => p.GetNodes("MODULE")[1].SetValue("gimbalRange", "15")).Changes);
+            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("stock", "liquidEngineT91",
+                p => p.GetNode("MODULE").GetNode("UPGRADES").GetNode("UPGRADE").SetValue("maxThrust", "900")).Changes);
+            Assert.Equal(new[] { "changed:ModuleParachute", "changed:ModuleAblator" }, MatchChanged("stock", "chutePod", p =>
+            {
+                p.GetNodes("MODULE")[0].SetValue("fullyDeployedDrag", "5000");
+                p.GetNodes("MODULE")[1].SetValue("lossConst", "0");
+            }).Changes.OrderByDescending(c => c, StringComparer.Ordinal));
         }
 
         // Values of one version with modules of another are nobody's part.

@@ -1861,7 +1861,8 @@ install and `scripts/race/build_content_table.py` makes the table from three dum
 Decided in it:
 
 - **Every known version of a part counts** (owner, 2026-12-22, Q-27): stock's, ReStock's, ReStock+'s,
-  each taken whole. A module missing from a part is a change, a module more is only named.
+  each taken whole. A module missing from a part is a change, and so is one more of a kind it
+  has; a module of a new kind is only named.
 - **A build without a table names none.** Create leaves `contentTableId` out, and such a race is
   compared with nothing for good. Nothing can name an id before its file is frozen.
 - **Dumps hold numbers and hashes, no config text:** they are committed and the repository is public.
@@ -1870,8 +1871,11 @@ Decided in it:
 
 Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
 the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
-then on the list of values is frozen with the table; an engine's propellants and a gimbal's range joined
-it before that (2026-12-22). The comparison at Create, Join and load is R1-20.
+then on the list of values is frozen with the table. Before that these joined it: an engine's
+propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
+antenna values and the upgrade blocks (2026-12-23). What stays unread, with the reasons, is in the plan.
+One gap there touches no part: the densities of `RESOURCE_DEFINITION`. The comparison at Create, Join
+and load is R1-20.
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 

@@ -10,11 +10,11 @@ namespace Parsek
     {
         /// <summary>The installs whose version it is, or, with <see cref="Changes"/>, whose version is closest.</summary>
         internal string[] Sources;
-        /// <summary><c>values</c>, <c>node</c>, <c>entry-cost</c>, <c>missing:&lt;module&gt;</c> or <c>changed:&lt;module&gt;</c>; empty: a known version.</summary>
+        /// <summary><c>values</c>, <c>node</c>, <c>entry-cost</c>, <c>missing:&lt;module&gt;</c>, <c>changed:&lt;module&gt;</c> or <c>added:&lt;module&gt;</c>; empty: a known version.</summary>
         internal readonly List<string> Changes = new List<string>();
         /// <summary>Variants with values the version does not have. A part flown in another variant is not changed.</summary>
         internal readonly List<string> ChangedVariants = new List<string>();
-        /// <summary>Modules beyond the version's: named, never a change (design 7.2, 7.15).</summary>
+        /// <summary>Modules of a kind the version does not have at all: named, never a change (design 7.2, 7.15).</summary>
         internal readonly List<string> ExtraModules = new List<string>();
     }
 
@@ -42,8 +42,9 @@ namespace Parsek
         /// whatever else is installed (owner, 2026-12-22), and a version is taken whole: values of one
         /// with modules of another are changed values.
         /// <para>A module the version has and the part lacks is a change: the part no longer does what
-        /// it does for everyone else. A module more is not, whatever it does. So a part ReStock gives a
-        /// module reads as ReStock's version where it is and as stock's where it is not.</para>
+        /// it does for everyone else. So is one more module of a kind the version has: a second gimbal
+        /// turns the same engine further. A module of a kind it has not is only named. A module ReStock
+        /// gives a part is in ReStock's version, so there it is no change.</para>
         /// </summary>
         /// <param name="node">Null: not compared (Sandbox has no tree).</param>
         /// <param name="entryCost">Null: not compared.</param>
@@ -73,7 +74,13 @@ namespace Parsek
                 if (same >= 0)
                     left.RemoveAt(same);
             }
-            match.ExtraModules.AddRange(left.Select(NameOf));
+            foreach (string name in left.Select(NameOf))
+            {
+                if (version.Modules.Any(m => NameOf(m) == name))
+                    match.Changes.Add("added:" + name);
+                else
+                    match.ExtraModules.Add(name);
+            }
 
             foreach (GameplayValues.ValueGroup variant in seen.Variants)
             {

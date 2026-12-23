@@ -15,13 +15,13 @@ namespace Parsek.Tests
             + " minimum_drag = 0.15; angularDrag = 2; rescaleFactor = 1; title = A; node_stack_top = 0, 1, 0, 0, 1, 0;"
             + " MODEL { model = a/b } EFFECTS { x { y = 1 } } RESOURCE { name = LiquidFuel; amount = 90; maxAmount = 90 }"
             + " DRAG_CUBE { cube = Default, 1.2,0.9,0.7 }"
-            + " MODULE { name = ModuleEnginesFX; minThrust = 0; maxThrust = 215; useVelCurve = True; EngineType = LiquidFuel; atmosphereCurve { key = 0 320; key = 1 270 } velCurve { key = 0 1 } PROPELLANT { name = LiquidFuel; ratio = 0.9; DrawGauge = True } PROPELLANT { name = Oxidizer; ratio = 1.1 } }"
-            + " MODULE { name = ModuleEnginesFX; engineID = Second; maxThrust = 80; PROPELLANT { name = IntakeAir; ratio = 6 } }"
-            + " MODULE { name = ModuleGimbal; gimbalRange = 4; gimbalResponseSpeed = 10 }"
+            + " MODULE { name = ModuleEnginesFX; minThrust = 0; maxThrust = 215; useVelCurve = True; EngineType = LiquidFuel; atmChangeFlow = True; flowMultCap = 1.2; flowMultCapSharpness = 2; multFlow = 1; multIsp = 1.01; heatProduction = 100; allowRestart = True; atmosphereCurve { key = 0 320; key = 1 270 } velCurve { key = 0 1 } PROPELLANT { name = LiquidFuel; ratio = 0.9; DrawGauge = True } PROPELLANT { name = Oxidizer; ratio = 1.1 } }"
+            + " MODULE { name = ModuleEnginesFX; engineID = Second; maxThrust = 80; PROPELLANT { name = IntakeAir; ratio = 6; ignoreForIsp = True; ignoreForThrustCurve = True; resourceFlowMode = STACK_PRIORITY_SEARCH } }"
+            + " MODULE { name = ModuleGimbal; gimbalRange = 4; useGimbalResponseSpeed = True; gimbalResponseSpeed = 10; xMult = 1 }"
             + " MODULE { name = ModuleGimbal; gimbalRange = 3; gimbalRangeXP = 3.1; gimbalRangeXN = 3.2; gimbalRangeYP = 3.3; gimbalRangeYN = 3.4 }"
-            + " MODULE { name = ModuleRCSFX; thrusterPower = 1; atmosphereCurve { key = 0 240 } PROPELLANT { name = MonoPropellant; ratio = 1 } }"
+            + " MODULE { name = ModuleRCSFX; thrusterPower = 1; requiresFuel = True; atmosphereCurve { key = 0 240 } PROPELLANT { name = MonoPropellant; ratio = 1 } }"
             + " MODULE { name = ModuleReactionWheel; PitchTorque = 5; YawTorque = 6; RollTorque = 7; RESOURCE { name = ElectricCharge; rate = 0.4 } }"
-            + " MODULE { name = ModuleDataTransmitter; antennaType = DIRECT; antennaPower = 500000 }"
+            + " MODULE { name = ModuleDataTransmitter; antennaType = DIRECT; antennaPower = 500000; antennaCombinable = True; antennaCombinableExponent = 0.7; packetSize = 2; rangeCurve { key = 0 0 0 0 } scienceCurve { key = 1 0.4 0 0 } }"
             + " MODULE { name = ModuleGenerator; OUTPUT_RESOURCE { name = ElectricCharge; rate = 0.75 } }"
             + " MODULE { name = ModuleDeployableSolarPanel; chargeRate = 1.64 }"
             + " MODULE { name = ModuleResourceConverter; INPUT_RESOURCE { ResourceName = Ore; Ratio = 0.5 } OUTPUT_RESOURCE { ResourceName = Oxidizer; Ratio = 0.55 } }"
@@ -29,7 +29,21 @@ namespace Parsek.Tests
             + " MODULE { name = ModuleScienceConverter; researchTime = 7 }"
             + " MODULE { name = ModulePartVariants; VARIANT { name = Grey } VARIANT { name = Bare; mass = -0.5; cost = -100 } }"
             + " MODULE { name = ModuleB9PartSwitch; moduleID = tank; SUBTYPE { name = LF; addedMass = 0.1; tankType = LF } }"
+            + " MODULE { name = ModuleLiftingSurface; deflectionLiftCoeff = 1.41; liftingSurfaceCurve = Custom; useInternalDragModel = False; omnidirectional = False; perpendicularOnly = False; disableBodyLift = True; nodeEnabled = False; displaceVelocity = False; transformName = w; liftCurve { key = 0 0.1 } liftMachCurve { key = 0 0.2 } dragCurve { key = 0 0.3 } dragMachCurve { key = 0 0.4 } }"
+            + " MODULE { name = ModuleControlSurface; deflectionLiftCoeff = 0.65; ctrlSurfaceRange = 21; ctrlSurfaceArea = 0.8; actuatorSpeed = 26; useExponentialSpeed = False }"
+            + " MODULE { name = ModuleAeroSurface; deflectionLiftCoeff = 0.38; ctrlSurfaceRange = 71; uncasedTemp = 2501; casedTemp = 1201 }"
+            + " MODULE { name = ModuleParachute; stowedDrag = 0.22; semiDeployedDrag = 1.1; fullyDeployedDrag = 510; clampMinAirPressure = 0.03; minAirPressureToOpen = 0.04; deployAltitude = 1000; semiDeploymentSpeed = 0.51; deploymentSpeed = 0.12; deploymentCurve = 2.6; autoCutSpeed = 0.55; shieldedCanDeploy = False; chuteMaxTemp = 650; chuteThermalMassPerArea = 0.07; chuteEmissivity = 0.21; machHeatMultBase = 1.1; machHeatMultScalar = 1.7; machHeatMultPow = 1.6; machHeatDensityFadeoutMult = 1.3; spreadAngle = 7; canopyName = c }"
+            + " MODULE { name = ModuleEvaChute; fullyDeployedDrag = 35 }"
+            + " MODULE { name = ModuleDecouple; ejectionForce = 251; explosiveNodeID = top } MODULE { name = ModuleAnchoredDecoupler; ejectionForce = 261 }"
+            + " MODULE { name = ModuleAblator; ablativeResource = Ablator; lossExp = -7500; lossConst = 0.11; pyrolysisLossFactor = 6000; ablationTempThresh = 501; reentryConductivity = 0.012; useNode = True; nodeName = bottom; outputResource = Smoke; outputMult = 0.9; charMax = 0.85 }"
             + " MODULE { name = FXModuleAnimateThrottle; animationName = glow } MODULE { name = ModuleCommand; minimumCrew = 0 }";
+
+        private const string Upgradable =
+            "MODULE { name = ModuleEngines; maxThrust = 60; upgradesApply = True; UPGRADES {"
+            + " UPGRADE { name__ = moreThrust; techRequired__ = heavy; IsAdditiveUpgrade__ = False; description__ = A; maxThrust = 70; throttleLocked = True; atmosphereCurve { key = 0 330 } PROPELLANT { name = LiquidFuel; ratio = 0.9 } }"
+            + " BETTER { name__ = evenMore; ExclusiveWith__ = moreThrust; IsExclusiveUpgrade__ = True; maxThrust = 80 } } }"
+            + " MODULE { name = PartStatsUpgradeModule; PartStats { massAdd = 0.1 } UPGRADES { UPGRADE { name__ = lighter; PartStats { mass = -0.2; maxTemp = 2100; costAdd = 50; title = A } } } }"
+            + " MODULE { name = ModuleCommand; UPGRADES { UPGRADE { name__ = smart; minimumCrew = 0 } } }";
 
         private static string Print(string config, float cost = 100)
         {
@@ -70,6 +84,74 @@ namespace Parsek.Tests
         [InlineData("gimbalRangeXN = 3.2", "gimbalRangeXN = 9")]
         [InlineData("gimbalRangeYP = 3.3", "gimbalRangeYP = 9")]
         [InlineData("gimbalRangeYN = 3.4", "gimbalRangeYN = 9")]
+        [InlineData("atmChangeFlow = True", "atmChangeFlow = False")]
+        [InlineData("flowMultCap = 1.2", "flowMultCap = 9")]
+        [InlineData("flowMultCapSharpness = 2", "flowMultCapSharpness = 9")]
+        [InlineData("multFlow = 1;", "multFlow = 9;")]
+        [InlineData("multIsp = 1.01", "multIsp = 9")]
+        [InlineData("heatProduction = 100", "heatProduction = 0")]
+        [InlineData("requiresFuel = True", "requiresFuel = False")]
+        [InlineData("ignoreForIsp = True", "ignoreForIsp = False")]
+        [InlineData("ignoreForThrustCurve = True", "ignoreForThrustCurve = False")]
+        [InlineData("STACK_PRIORITY_SEARCH", "ALL_VESSEL")]
+        [InlineData("useGimbalResponseSpeed = True", "useGimbalResponseSpeed = False")]
+        [InlineData("; gimbalResponseSpeed = 10", "; gimbalResponseSpeed = 1")]
+        [InlineData("deflectionLiftCoeff = 1.41", "deflectionLiftCoeff = 9")]
+        [InlineData("liftingSurfaceCurve = Custom", "liftingSurfaceCurve = Default")]
+        [InlineData("useInternalDragModel = False", "useInternalDragModel = True")]
+        [InlineData("omnidirectional = False", "omnidirectional = True")]
+        [InlineData("perpendicularOnly = False", "perpendicularOnly = True")]
+        [InlineData("disableBodyLift = True", "disableBodyLift = False")]
+        [InlineData("nodeEnabled = False", "nodeEnabled = True")]
+        [InlineData("displaceVelocity = False", "displaceVelocity = True")]
+        [InlineData("liftCurve { key = 0 0.1", "liftCurve { key = 0 9")]
+        [InlineData("liftMachCurve { key = 0 0.2", "liftMachCurve { key = 0 9")]
+        [InlineData("dragCurve { key = 0 0.3", "dragCurve { key = 0 9")]
+        [InlineData("dragMachCurve { key = 0 0.4", "dragMachCurve { key = 0 9")]
+        [InlineData("deflectionLiftCoeff = 0.65", "deflectionLiftCoeff = 9")]
+        [InlineData("ctrlSurfaceRange = 21", "ctrlSurfaceRange = 9")]
+        [InlineData("ctrlSurfaceArea = 0.8", "ctrlSurfaceArea = 9")]
+        [InlineData("actuatorSpeed = 26", "actuatorSpeed = 9")]
+        [InlineData("useExponentialSpeed = False", "useExponentialSpeed = True")]
+        [InlineData("deflectionLiftCoeff = 0.38", "deflectionLiftCoeff = 9")]
+        [InlineData("ctrlSurfaceRange = 71", "ctrlSurfaceRange = 9")]
+        [InlineData("uncasedTemp = 2501", "uncasedTemp = 9")]
+        [InlineData("casedTemp = 1201", "casedTemp = 9")]
+        [InlineData("stowedDrag = 0.22", "stowedDrag = 9")]
+        [InlineData("semiDeployedDrag = 1.1", "semiDeployedDrag = 9")]
+        [InlineData("fullyDeployedDrag = 510", "fullyDeployedDrag = 9")]
+        [InlineData("clampMinAirPressure = 0.03", "clampMinAirPressure = 9")]
+        [InlineData("minAirPressureToOpen = 0.04", "minAirPressureToOpen = 9")]
+        [InlineData("deployAltitude = 1000", "deployAltitude = 9")]
+        [InlineData("semiDeploymentSpeed = 0.51", "semiDeploymentSpeed = 9")]
+        [InlineData("deploymentSpeed = 0.12", "deploymentSpeed = 9")]
+        [InlineData("deploymentCurve = 2.6", "deploymentCurve = 9")]
+        [InlineData("autoCutSpeed = 0.55", "autoCutSpeed = 9")]
+        [InlineData("shieldedCanDeploy = False", "shieldedCanDeploy = True")]
+        [InlineData("chuteMaxTemp = 650", "chuteMaxTemp = 9")]
+        [InlineData("chuteThermalMassPerArea = 0.07", "chuteThermalMassPerArea = 9")]
+        [InlineData("chuteEmissivity = 0.21", "chuteEmissivity = 9")]
+        [InlineData("machHeatMultBase = 1.1", "machHeatMultBase = 9")]
+        [InlineData("machHeatMultScalar = 1.7", "machHeatMultScalar = 9")]
+        [InlineData("machHeatMultPow = 1.6", "machHeatMultPow = 9")]
+        [InlineData("machHeatDensityFadeoutMult = 1.3", "machHeatDensityFadeoutMult = 9")]
+        [InlineData("fullyDeployedDrag = 35", "fullyDeployedDrag = 9")]
+        [InlineData("ejectionForce = 251", "ejectionForce = 9")]
+        [InlineData("ejectionForce = 261", "ejectionForce = 9")]
+        [InlineData("ablativeResource = Ablator", "ablativeResource = other")]
+        [InlineData("lossExp = -7500", "lossExp = 9")]
+        [InlineData("lossConst = 0.11", "lossConst = 9")]
+        [InlineData("pyrolysisLossFactor = 6000", "pyrolysisLossFactor = 9")]
+        [InlineData("ablationTempThresh = 501", "ablationTempThresh = 9")]
+        [InlineData("reentryConductivity = 0.012", "reentryConductivity = 9")]
+        [InlineData("useNode = True", "useNode = False")]
+        [InlineData("nodeName = bottom", "nodeName = other")]
+        [InlineData("outputResource = Smoke", "outputResource = other")]
+        [InlineData("outputMult = 0.9", "outputMult = 9")]
+        [InlineData("antennaCombinable = True", "antennaCombinable = False")]
+        [InlineData("antennaCombinableExponent = 0.7", "antennaCombinableExponent = 1")]
+        [InlineData("rangeCurve { key = 0 0 0 0", "rangeCurve { key = 0 1 0 0")]
+        [InlineData("scienceCurve { key = 1 0.4", "scienceCurve { key = 1 4")]
         [InlineData("PitchTorque = 5", "PitchTorque = 50")]
         [InlineData("YawTorque = 6", "YawTorque = 60")]
         [InlineData("RollTorque = 7", "RollTorque = 70")]
@@ -107,7 +189,14 @@ namespace Parsek.Tests
         [InlineData("minimumCrew = 0", "minimumCrew = 3")]
         [InlineData("rate = 0.4", "rate = 0.1")]
         [InlineData("DrawGauge = True", "DrawGauge = False")]
-        [InlineData("gimbalResponseSpeed = 10", "gimbalResponseSpeed = 1")]
+        [InlineData("xMult = 1", "xMult = -1")]
+        [InlineData("allowRestart = True", "allowRestart = False")]
+        [InlineData("packetSize = 2", "packetSize = 20")]
+        [InlineData("transformName = w", "transformName = v")]
+        [InlineData("spreadAngle = 7", "spreadAngle = 9")]
+        [InlineData("canopyName = c", "canopyName = d")]
+        [InlineData("explosiveNodeID = top", "explosiveNodeID = bottom")]
+        [InlineData("charMax = 0.85", "charMax = 0.1")]
         [InlineData("PROPELLANT { name = LiquidFuel; ratio = 0.9; DrawGauge = True } PROPELLANT { name = Oxidizer; ratio = 1.1 }",
             "PROPELLANT { name = Oxidizer; ratio = 1.1 } PROPELLANT { name = LiquidFuel; ratio = 0.9 }")]
         // One value has one spelling.
@@ -125,6 +214,60 @@ namespace Parsek.Tests
         {
             Assert.Contains(from, Part);
             Assert.Equal(Print(Part), Print(Part.Replace(from, to)));
+        }
+
+        // An unlocked upgrade sets the module's values in play, so an edited one is an edited part.
+        [Theory]
+        [InlineData("maxThrust = 70", "maxThrust = 700")]
+        [InlineData("maxThrust = 80", "maxThrust = 800")]
+        [InlineData("key = 0 330", "key = 0 900")]
+        [InlineData("ratio = 0.9", "ratio = 0.1")]
+        [InlineData("name__ = moreThrust", "name__ = free")]
+        [InlineData("techRequired__ = heavy", "techRequired__ = start")]
+        [InlineData("IsAdditiveUpgrade__ = False", "IsAdditiveUpgrade__ = True")]
+        [InlineData("ExclusiveWith__ = moreThrust", "ExclusiveWith__ = other")]
+        [InlineData("IsExclusiveUpgrade__ = True", "IsExclusiveUpgrade__ = False")]
+        [InlineData("upgradesApply = True", "upgradesApply = False")]
+        [InlineData("massAdd = 0.1", "massAdd = -0.1")]
+        [InlineData("mass = -0.2", "mass = -2")]
+        [InlineData("maxTemp = 2100", "maxTemp = 9000")]
+        [InlineData("costAdd = 50", "costAdd = -500")]
+        public void AnUpgradesListedValuesCount(string from, string to)
+        {
+            Assert.Contains(from, Upgradable);
+            Assert.NotEqual(Print(Upgradable), Print(Upgradable.Replace(from, to)));
+        }
+
+        [Theory]
+        [InlineData("description__ = A", "description__ = B")]
+        [InlineData("throttleLocked = True", "throttleLocked = False")]
+        [InlineData("title = A", "title = B")]
+        [InlineData("BETTER {", "UPGRADE {")]
+        [InlineData("minimumCrew = 0", "minimumCrew = 1")]
+        public void AnUpgradesOtherValuesDoNot(string from, string to)
+        {
+            Assert.Contains(from, Upgradable);
+            Assert.Equal(Print(Upgradable), Print(Upgradable.Replace(from, to)));
+        }
+
+        [Fact]
+        public void AnUpgradeIsReadInItsPlace()
+        {
+            GameplayValues v = GameplayFingerprint.Read(SyntheticRaceContent.Cfg(Upgradable), 100);
+            Assert.Equal(new[]
+            {
+                "maxThrust=60", "upgradesApply=True",
+                "UPGRADE.moreThrust", "UPGRADE.moreThrust.IsAdditiveUpgrade__=False", "UPGRADE.moreThrust.techRequired__=heavy",
+                "UPGRADE.moreThrust.maxThrust=70", "UPGRADE.moreThrust.atmosphereCurve=0 330", "UPGRADE.moreThrust.PROPELLANT.LiquidFuel=0.9",
+                "UPGRADE.evenMore", "UPGRADE.evenMore.ExclusiveWith__=moreThrust", "UPGRADE.evenMore.IsExclusiveUpgrade__=True",
+                "UPGRADE.evenMore.maxThrust=80",
+            }, v.Modules[0].Lines);
+            Assert.Equal(new[]
+            {
+                "PartStats.massAdd=0.1", "UPGRADE.lighter", "UPGRADE.lighter.PartStats.mass=-0.2", "UPGRADE.lighter.PartStats.maxTemp=2100",
+                "UPGRADE.lighter.PartStats.costAdd=50",
+            }, v.Modules[1].Lines);
+            Assert.Equal("ModuleCommand", v.Modules[2].Entry);
         }
 
         [Fact]

@@ -7,7 +7,7 @@ using Parsek.InGameTests;
 namespace Parsek.Tests.Generators
 {
     /// <summary>
-    /// A made-up game of thirteen parts in the three installs a race content table is built from,
+    /// A made-up game of fifteen parts in the three installs a race content table is built from,
     /// run through the dump tool's own code. Its parts change from install to install the way spike
     /// S6 measured the real ones to; the numbers are invented and no text is stock's. The dumps
     /// and the table the script makes of them are committed under
@@ -54,17 +54,18 @@ namespace Parsek.Tests.Generators
                     + (plus ? "8" : "22") + " } RESOURCE { name = LiquidFuel; maxAmount = " + (plus ? "6" : "18") + " }"),
                 // ReStock+ halves its gimbal range.
                 New("liquidEngineT91", "SquadExpansion/MakingHistory/Parts/Engine/b", "general", 5000, 1100,
-                    Engine("ModuleEnginesFX", "210") + " MODULE { name = ModuleGimbal; gimbalRange = " + (plus ? "2" : "4") + " }"),
+                    Engine("ModuleEnginesFX", "210", "; flowMultCap = 1.15; UPGRADES { UPGRADE { name__ = moreThrust; techRequired__ = heavy; maxThrust = 230; description__ = Made up } }")
+                    + " MODULE { name = ModuleGimbal; gimbalRange = " + (plus ? "2" : "4") + " }"),
                 New("InflatableAirlock", "Squad/Parts/Utility/c", "general", 4000, 700,
-                    "mass = 0.2; MODULE { name = ModuleInflatableDoor } " + (restock ? "MODULE { name = ModuleDecouple }" : "")),
+                    "mass = 0.2; MODULE { name = ModuleInflatableDoor } " + (restock ? "MODULE { name = ModuleDecouple; ejectionForce = 40 }" : "")),
                 New("Clydesdale", "SquadExpansion/MakingHistory/Parts/Engine/d", "heavy", 15000, 18500,
                     Engine("ModuleEnginesFX", "3300") + " MODULE { name = ModuleGimbal; gimbalRange = 1.5 } "
                     + (restock ? "MODULE { name = ModuleGimbal; gimbalRange = 0.5 } MODULE { name = ModRestockGlow }" : "MODULE { name = FXModuleAnimateThrottle }")),
                 New("LaunchEscapeSystem", "Squad/Parts/Engine/e", "general", 2000, 1000,
-                    Engine("ModuleEngines", "750") + (plus ? " MODULE { name = ModuleDecouple }" : "")),
+                    Engine("ModuleEngines", "750") + (plus ? " MODULE { name = ModuleDecouple; ejectionForce = 55 }" : "")),
                 New("probeCore", "Squad/Parts/Command/f", "start", 0, 300,
                     "mass = 0.05; skinMaxTemp = 1200; MODULE { name = ModuleCommand } MODULE { name = ModuleReactionWheel; PitchTorque = 0.3; YawTorque = 0.3; RollTorque = 0.3 }"
-                    + " MODULE { name = ModuleDataTransmitter; antennaType = INTERNAL; antennaPower = 5000 } MODULE { name = ModKrpcHook }"),
+                    + " MODULE { name = ModuleDataTransmitter; antennaType = INTERNAL; antennaPower = 5000; antennaCombinable = True; antennaCombinableExponent = 0.8 } MODULE { name = ModKrpcHook }"),
                 // Two paint jobs, and one that is heavier; ReStock+ adds a third shape.
                 New("adapter", "Squad/Parts/Structural/g", "general", 100, 50,
                     "mass = 0.1; MODULE { name = ModulePartVariants; VARIANT { name = White; mass = 0.0; cost = 0 } VARIANT { name = Orange } VARIANT { name = Solid; mass = 0.05; cost = 25 } "
@@ -73,6 +74,12 @@ namespace Parsek.Tests.Generators
                     "mass = 0.4; MODULE { name = ModuleRoboticServoRotor }"),
                 New("rtg", "Squad/Parts/Electrical/i", "heavy", 12000, 23300,
                     "mass = 0.08; MODULE { name = ModuleGenerator; isAlwaysActive = True; OUTPUT_RESOURCE { name = ElectricCharge; rate = 0.8 } }"),
+                New("chutePod", "Squad/Parts/Command/n", "general", 600, 450,
+                    "mass = 0.7; CrewCapacity = 1; RESOURCE { name = Ablator; maxAmount = 90 }"
+                    + " MODULE { name = ModuleParachute; fullyDeployedDrag = 480; deployAltitude = 900; canopyName = made up }"
+                    + " MODULE { name = ModuleAblator; ablativeResource = Ablator; lossExp = -7000; lossConst = 0.2 }"),
+                New("flapWing", "Squad/Parts/Aero/o", "general", 300, 220,
+                    "mass = 0.06; MODULE { name = ModuleLiftingSurface; deflectionLiftCoeff = 0.9 } MODULE { name = ModuleControlSurface; deflectionLiftCoeff = 0.3; ctrlSurfaceRange = 18 }"),
                 New("kerbalEVA", "Squad/Parts/Prebuilt/j", "", 0, 0, "mass = 0.045; MODULE { name = KerbalEVA }"),
                 New("kerbalEVAVintage", "SquadExpansion/MakingHistory/Parts/Prebuilt/k", "", 0, 0, "mass = 0.045; MODULE { name = KerbalEVA }"),
                 New("mumech.box", "MechJeb2/Parts/l", "general", 1, 1, "mass = 0.001; MODULE { name = ModMechJeb }"),
@@ -106,10 +113,10 @@ namespace Parsek.Tests.Generators
             return string.Join("\n", dump.Lines) + "\n";
         }
 
-        internal static string Engine(string module, string thrust)
+        internal static string Engine(string module, string thrust, string more = "")
         {
             return "mass = 1.5; maxTemp = 2000; maximum_drag = 0.2; MODULE { name = " + module + "; minThrust = 0; maxThrust = " + thrust
-                + "; fxOffset = 0, 0, 0.1; atmosphereCurve { key = 0 310; key = 1 270.50; key = 6 0.001 }"
+                + "; fxOffset = 0, 0, 0.1" + more + "; atmosphereCurve { key = 0 310; key = 1 270.50; key = 6 0.001 }"
                 + " PROPELLANT { name = LiquidFuel; ratio = 0.8 } PROPELLANT { name = Oxidizer; ratio = 1.2 } }";
         }
 

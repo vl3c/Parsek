@@ -1449,18 +1449,49 @@ three dumps need the owner's PC ("Making the table" below).
   - Of the part: cost, mass, crew capacity, each `RESOURCE`'s `maxAmount`, `maxTemp` and
     `skinMaxTemp`, `crashTolerance`, and the drag fields. The cost is `AvailablePart.cost`: stock
     takes the key out of the config it keeps (decompiled `PartLoader.ParsePart`).
-  - Of a module: thrust, Isp curves and propellants with their ratios (engines and RCS; each engine
-    mode is a module of its own), gimbal range (all five range keys, of every gimbal module), wheel
-    torques, antenna type and power, generator, converter, drill, solar panel and science lab rates.
+  - Of a module (field names from the decompiled stock modules of KSP 1.12.5):
+    - engines, each mode a module of its own: thrust, every Isp, velocity, thrust and throttle curve,
+      `atmChangeFlow`, `flowMultCap` and `flowMultCapSharpness`, `multFlow` and `multIsp` (they
+      multiply the flow and the exhaust speed past the thrust and the Isp curve), `heatProduction`;
+    - RCS: `thrusterPower`, its curves, `requiresFuel` (without it there is thrust from nothing);
+    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `resourceFlowMode`;
+    - gimbals: the five range keys, `useGimbalResponseSpeed` and `gimbalResponseSpeed`;
+    - wings, control surfaces and airbrakes: `deflectionLiftCoeff`, the lift and drag curves and which
+      are used, the lift flags, `ctrlSurfaceRange`, `ctrlSurfaceArea`, `actuatorSpeed`, the airbrake's
+      two heat limits;
+    - parachutes (the EVA one too): the three drag values, opening pressure and height, deployment
+      speeds, `autoCutSpeed`, `shieldedCanDeploy`, heat limit and heating;
+    - heat shields: which resource burns off, the loss, heat and conductivity values, what it leaves;
+    - decouplers: `ejectionForce`;
+    - antennas: type, power, `antennaCombinable`, `antennaCombinableExponent`, range and science curves;
+    - reaction wheel torques, and the rates of generators, alternators, converters, drills, solar
+      panels and the science lab.
     Any other module is its name alone. Modules that only draw, only work in the editor or only serve
     contracts are not read at all (`NotCounted`): a visual mod such as Waterfall removes them.
+  - Of a module's `UPGRADES` block: per upgrade its name, how it joins the ones before it, the node
+    that unlocks it when no `PARTUPGRADE` does, and every value above it sets. It counts because an
+    unlocked upgrade is laid over the module's config and loaded again (`PartModule.LoadUpgrades`,
+    `ApplyUpgrades`, `ApplyUpgradeNode`), so an edited block changes any listed value in play.
+    `PartStatsUpgradeModule` is read for the same reason: it sets mass, cost and the part's limits.
   - Of a variant: only one that changes a value is listed, by name (`ModulePartVariants` mass and
     cost; the subtypes of `ModuleB9PartSwitch`).
   - A key written twice (a patch without its `@`) counts as stock reads it: the last line of a part's
     or module's own key and the last node of a curve, the first line inside a resource or a variant.
-  - NOT read: attach points (the owner's answer), and everything else the lists of
-    `GameplayFingerprint.cs` leave out, such as a gimbal's response speed. A value can still join
-    before the first table is made, never after.
+  - **NOT read, and why.** A value can still join before the first table is made, never after.
+    - Attach points: the owner's answer.
+    - What a player sets on the part himself and his craft file holds: thrust limit, gimbal limit,
+      ejection force percent, control authority.
+    - How an engine starts, spools up, shuts down and restarts, its throttle lock and what its exhaust
+      damages; a robot part's, a wheel's, an intake's, a radiator's, a dock's and a fairing's own
+      numbers; `minimumCrew` of a command module; the electricity a wheel, a light or a probe core
+      uses. They change how a part is handled more than how far it flies. The name alone counts.
+    - Directions and shapes: which way a gimbal or a surface turns, the split of the thrust between
+      nozzles (stock makes the shares add up to one), the side a decoupler pushes to.
+    - Parachute safety colors, spread angle and EVA steering, ablator charring, antenna packet sizes:
+      looks, hints and sending speed.
+    - Fields stock declares and never uses: `ctrlRangeFactor`, `actuatorSpeedNormScale`.
+    - The `RESOURCE_DEFINITION` nodes (density, how a resource flows by default) are of no part, so
+      neither the values nor the table hold them: a mod that makes a fuel lighter is not found.
 - **One part, several versions.** A part of the table has one version for each of the three installs
   (stock, with ReStock, with ReStock and ReStock+) that differs, tagged with the installs it was found
   in. `RaceContentPart.Match(values, node, entryCost)` finds the closest one. The rule:
@@ -1469,9 +1500,12 @@ three dumps need the owner's PC ("Making the table" below).
   - **A module the version has and the part lacks is a change** (`missing:<module>`): the part no
     longer does for its player what it does for everyone else. Other values in it are one too
     (`changed:<module>`).
-  - **A module more is named and is no change,** whatever it does (design 7.15, known limit). That
-    holds for a module ReStock adds too: its second gimbal of the Clydesdale with another range reads as
-    stock's Clydesdale and one gimbal more.
+  - **One more module of a kind the version has is a change** (`added:<module>`), equal to the first
+    or not: a second gimbal turns the engine further. ReStock's second gimbal of the Clydesdale is no
+    change, because its dump makes it part of ReStock's version; with another range the part is
+    nobody's.
+  - **A module of a kind the version does not have at all is named and is no change,** whatever it does
+    (design 7.15, known limit).
   - A variant is judged alone: with values the version does not know it makes the part "changed" only
     for a flight that flew that variant. A missing variant is less choice and no change.
   - So `InflatableAirlock` with ReStock's decoupler and the Clydesdale with its second gimbal are
