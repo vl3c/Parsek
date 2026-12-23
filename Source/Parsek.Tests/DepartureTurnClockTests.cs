@@ -933,6 +933,7 @@ namespace Parsek.Tests
             const long last = 100;
             var rows = new List<string>();
             var later = new List<string>();
+            var aimed = new List<string>();
             int others = 0;
             using (new StockReaimBodies())
                 foreach (string fx in FixtureCorpus.FixturesWithTrees())
@@ -945,6 +946,13 @@ namespace Parsek.Tests
                         if (a.ArrivalTurnSource == null || !a.ArrivalTurnSource.UnturnedLaunchIsAligned)
                         {
                             others++;
+                            // Aimed from its burn round the Sun, for a new loop only (ReaimKeptFirstLegTests has its clock).
+                            if (!a.IsReaim && u.IsReaim)
+                            {
+                                Assert.NotNull(u.ReaimPlan.Value.KeptLeg);
+                                aimed.Add(now[i].Name);
+                                continue;
+                            }
                             // Here the first launch of the older loop stands before the flight's own end; the new one
                             // takes a later window (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
                             if (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(a) < a.SpanEndUT && a.IsReaim)
@@ -996,6 +1004,7 @@ namespace Parsek.Tests
                 }
             Assert.True(others > 100, "others " + others);
             Assert.Equal(new[] { "duna-park-recorded ced78481" }, later);
+            Assert.Equal(new[] { "kerbin-return-recorded 6c0002fe" }, aimed);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
