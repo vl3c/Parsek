@@ -138,10 +138,10 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// The fixed terrain sample points, in report order. First the stock KSC pad and
-        /// the two ends of its runway: the pad and the runway's west threshold are the
-        /// stock coordinates <c>SpawnCollisionDetector</c> already uses
-        /// (<c>KscPadLatitude/Longitude</c>, <c>KscRunwayLatitude/Longitude</c>), and the
-        /// east end is the threshold moved 0.23 degrees east along the same latitude
+        /// the two ends of its runway: the pad is the stock
+        /// coordinate <c>SpawnCollisionDetector</c> already uses (<c>KscPadLatitude/Longitude</c>);
+        /// the west end lies about 60 m west of where stock sets a plane down, at the height
+        /// lane RACE-0 pins, and the east end is that point moved 0.23 degrees east along the same latitude
         /// (about 2.4 km, the strip's length on Kerbin; the race site table, R2-01,
         /// carries the measured runway end). Then the pads of the other three race sites
         /// (R2-12), off <see cref="SiteTable"/>: natural ground in single player, the site's

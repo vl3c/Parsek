@@ -55,8 +55,8 @@ namespace Parsek
 
         /// <summary>
         /// The committed recordings the recovered vessel continues, one per tree: among the
-        /// matches (<see cref="IsRecoveredVesselRecording"/>) that ended at or before the
-        /// recovery, the one with the latest end in each tree (a recording with no tree is
+        /// matches (<paramref name="isShipOf"/>, by default
+        /// <see cref="IsRecoveredVesselRecording"/>) that ended at or before the recovery, the one with the latest end in each tree (a recording with no tree is
         /// its own group).
         /// Deterministic order: by end UT, then recording id.
         /// </summary>
@@ -64,8 +64,10 @@ namespace Parsek
             IReadOnlyList<Recording> effectiveRecordings,
             uint livePid,
             string liveGuid,
-            double recoveryUT)
+            double recoveryUT,
+            Func<Recording, uint, string, bool> isShipOf = null)
         {
+            if (isShipOf == null) isShipOf = IsRecoveredVesselRecording;
             var result = new List<Recording>();
             if (effectiveRecordings == null || livePid == 0) return result;
             if (double.IsNaN(recoveryUT) || double.IsInfinity(recoveryUT)) return result;
@@ -75,7 +77,7 @@ namespace Parsek
             {
                 var rec = effectiveRecordings[i];
                 if (rec == null || string.IsNullOrEmpty(rec.RecordingId)) continue;
-                if (!IsRecoveredVesselRecording(rec, livePid, liveGuid)) continue;
+                if (!isShipOf(rec, livePid, liveGuid)) continue;
                 if (OwnerEndUT(rec) > recoveryUT + KerbalsModule.RecoveryClosureEndToleranceSeconds)
                     continue;
 

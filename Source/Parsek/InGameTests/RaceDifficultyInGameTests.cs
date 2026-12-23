@@ -34,7 +34,8 @@ namespace Parsek.InGameTests
             Game game = HighLogic.CurrentGame;
             GameParameters before = game.Parameters;
             GameParameters.Preset preset = before.preset;
-            float heat = before.Difficulty.ReentryHeatScale;
+            // One stored float: KSP's Mono works a sum out in more digits than the field keeps.
+            float heat = before.Difficulty.ReentryHeatScale, moved = heat + 0.1f;
             AssertHeld(race, before, "after the load");
 
             MethodInfo close = AccessTools.Method(typeof(DifficultyOptionsMenu), "Dismiss", new[] { typeof(bool) });
@@ -63,11 +64,11 @@ namespace Parsek.InGameTests
                     object owner = Owner(game.Parameters, key), now = RaceInstallFacts.ReadMember(owner, key);
                     Write(owner, key, now is bool ? !(bool)now : (object)((float)now + 0.5f));
                 }
-                game.Parameters.Difficulty.ReentryHeatScale = heat + 0.1f;
+                game.Parameters.Difficulty.ReentryHeatScale = moved;
                 closed = true;
                 Close(close, menu, true);
                 AssertHeld(race, game.Parameters, "after the window closed with all nine changed");
-                InGameAssert.IsTrue(game.Parameters.Difficulty.ReentryHeatScale == heat + 0.1f,
+                InGameAssert.IsTrue(game.Parameters.Difficulty.ReentryHeatScale == moved,
                     "a setting that is not held stays the player's own");
                 ParsekLog.Info(Tag, "ProgressionSettingsHeld: controls grey, nine values held mode=" + game.Mode);
             }

@@ -4,12 +4,11 @@ using System.Collections.Generic;
 namespace Parsek.Reaim
 {
     /// <summary>
-    /// Where a turned window waits out its early launch (plan
-    /// docs/dev/plans/plan-reaim-departure-restitch.md section 8). Until the wait starts the launch
-    /// planet stands psiD further round than in an unturned copy, so recorded latitudes and longitudes
-    /// are on the turned orbits; once it is over the planet has turned on by the whole advance and they
-    /// are not. The wait therefore has to come after the last sample any recording of the unit is drawn
-    /// from at the launch planet, and while the ship is on an orbit.
+    /// Where a re-aimed unit waits out its early launches, turned or not (plan
+    /// docs/dev/plans/plan-reaim-departure-restitch.md section 7). Until the wait starts recorded
+    /// latitudes and longitudes are on the orbits the window draws; once it is over the planet has turned
+    /// on by the whole advance and they are not. The wait therefore has to come after the last sample any
+    /// recording of the unit is drawn from at the launch planet, and while the ship is on an orbit.
     /// </summary>
     internal static partial class OrbitDepartureTurn
     {
@@ -34,10 +33,11 @@ namespace Parsek.Reaim
         internal const double LaunchHoldMarginSeconds = 1.0;
 
         /// <summary>
-        /// The recorded UT every turned window of the unit waits at: <see cref="LaunchHoldLeadSeconds"/>
+        /// The recorded UT every window of the unit waits at: <see cref="LaunchHoldLeadSeconds"/>
         /// before the exit, or later where data the planet carries plays inside that minute
         /// (<see cref="LaunchHoldMarginSeconds"/> after it ends). NaN when nothing is left between that
-        /// data and the exit. <paramref name="latest"/> names the recording whose data ends last. Pure.
+        /// data and the exit, or no recorded orbit reaches it: a unit that may not turn then waits on the
+        /// exit itself. <paramref name="latest"/> names the recording whose data ends last. Pure.
         /// </summary>
         internal static double LaunchHoldUT(in EligibilityInputs i, out string latest)
         {
@@ -54,7 +54,7 @@ namespace Parsek.Reaim
                     // orbit covers them (ReaimedTrajectory.DrawnSourceAt).
                     if (list[k] == null || ReferenceEquals(list[k], i.TransferMember))
                         continue;
-                    double last = LastPlanetCarriedUT(list[k], i.LaunchBody, i.ReferenceBodyOf);
+                    double last = LastPlanetCarriedUT(list[k], i.LaunchBody, exit, i.ReferenceBodyOf);
                     if (!(last > from))
                         continue;
                     from = last;
@@ -100,28 +100,32 @@ namespace Parsek.Reaim
             return start;
         }
 
-        // The end of what r is drawn from at the launch planet that the planet carries: a section other
-        // than an orbit checkpoint, a predicted fall to the ground (the playback turns it with the planet,
-        // owner ruling R4b), or, without sections, its points. Negative infinity for none.
-        private static double LastPlanetCarriedUT(Recording r, string launch, Func<string, string> refOf)
+        // The last instant before the exit at which r changes to or from something the launch planet
+        // carries: a section other than an orbit checkpoint, a predicted fall to the ground (the playback
+        // turns it with the planet, owner ruling R4b), or, without sections, its points. Negative infinity
+        // for none. A stretch that runs on past the exit counts from its start: its end is off the orbit
+        // after it wherever the wait stands, and DecideEligibility declines a turn over it before asking.
+        private static double LastPlanetCarriedUT(Recording r, string launch, double exit, Func<string, string> refOf)
         {
             double last = double.NegativeInfinity;
+            double Before(double startUT, double endUT)
+                => endUT <= exit + ExitSlackSeconds ? endUT : startUT < exit ? startUT : double.NegativeInfinity;
             string tail = OrbitArrivalTurn.GroundTailBody(r.TerminalStateValue, r.OrbitSegments);
             if (tail != null && OrbitArrivalTurn.InDestinationSystem(tail, launch, refOf))
                 for (int s = 0; s < r.OrbitSegments.Count; s++)
                     if (OrbitArrivalTurn.IsGroundTailSegment(r.OrbitSegments[s], tail))
-                        last = Math.Max(last, r.OrbitSegments[s].endUT);
+                        last = Math.Max(last, Before(r.OrbitSegments[s].startUT, r.OrbitSegments[s].endUT));
             if (r.TrackSections == null || r.TrackSections.Count == 0)
             {
                 for (int p = 0; r.Points != null && p < r.Points.Count; p++)
                     if (OrbitArrivalTurn.InDestinationSystem(r.Points[p].bodyName, launch, refOf))
-                        last = Math.Max(last, r.Points[p].ut);
+                        last = Math.Max(last, Before(r.Points[p].ut, r.Points[p].ut));
                 return last;
             }
             for (int t = 0; t < r.TrackSections.Count; t++)
                 if (r.TrackSections[t].referenceFrame != ReferenceFrame.OrbitalCheckpoint
                     && SectionIsAt(r.TrackSections[t], launch, refOf))
-                    last = Math.Max(last, r.TrackSections[t].endUT);
+                    last = Math.Max(last, Before(r.TrackSections[t].startUT, r.TrackSections[t].endUT));
             return last;
         }
     }

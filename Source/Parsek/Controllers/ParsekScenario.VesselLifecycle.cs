@@ -28,6 +28,8 @@ namespace Parsek
             GameEvents.OnVesselRecoveryRequested.Add(OnVesselRecoveryRequested);
             GameEvents.onVesselTerminated.Remove(OnVesselTerminated);
             GameEvents.onVesselTerminated.Add(OnVesselTerminated);
+            GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroyOutsideFlight);
+            GameEvents.onVesselWillDestroy.Add(OnVesselWillDestroyOutsideFlight);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitching);
             GameEvents.onVesselSwitching.Add(OnVesselSwitching);
             // Career settings audit 3.4: note an allow-negative-currency change when the stock
@@ -622,6 +624,20 @@ namespace Parsek
                 $"afterPredictedEnd={afterPredictedEnd.ToString(CultureInfo.InvariantCulture)} " +
                 $"leftAsCommitted={notConverted.Count.ToString(CultureInfo.InvariantCulture)}");
             return applied;
+        }
+
+        /// <summary>
+        /// Stock is about to delete a ship at the Space Center or in the Tracking Station: under
+        /// time warp the ground half of <c>Vessel.CheckKill</c> runs there too and calls
+        /// <c>Die</c>. In flight ParsekFlight's own handler writes the note. A recovery or a
+        /// termination there does not come through here: stock destroys the game object without
+        /// <c>Die</c>.
+        /// </summary>
+        private void OnVesselWillDestroyOutsideFlight(Vessel v)
+        {
+            if (HighLogic.LoadedScene == GameScenes.FLIGHT)
+                return;
+            NoteUnrecordedVesselDestroyed(v, "destroyed-outside-flight");
         }
 
         private void OnVesselTerminated(ProtoVessel pv)

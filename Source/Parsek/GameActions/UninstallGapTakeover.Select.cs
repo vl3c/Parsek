@@ -728,6 +728,75 @@ namespace Parsek
             return rows;
         }
 
+        /// <summary>
+        /// Pure: <paramref name="lastRowsAtResume"/> (per building, the ledger's last destruction
+        /// or repair row at or before ResumeUT, <c>FacilityStatePatcher.LastBuildingRows</c>) less
+        /// the buildings whose last one is dated after the last Parsek save. A
+        /// committed row inside the gap is left out: the timeline's version counts there (owner
+        /// ruling 8) and the building patch applies it.
+        /// </summary>
+        internal static Dictionary<string, GameAction> LedgerBuildingRowsAtResume(
+            GapTakeoverRecord gap, IReadOnlyDictionary<string, GameAction> lastRowsAtResume)
+        {
+            var result = new Dictionary<string, GameAction>(StringComparer.Ordinal);
+            if (gap == null || lastRowsAtResume == null)
+                return result;
+            foreach (var kvp in lastRowsAtResume)
+                if (!IsLaterCommittedRow(gap, kvp.Value))
+                    result[kvp.Key] = kvp.Value;
+            return result;
+        }
+
+        /// <summary>
+        /// Pure: one row per building whose stock state (<paramref name="stockDestroyed"/>)
+        /// contradicts its last ledger row (<paramref name="ledgerRows"/>,
+        /// <see cref="LedgerBuildingRowsAtResume"/>): a <see cref="GameActionType.FacilityRepair"/>
+        /// at cost 0 for one repaired in the gap (its price is in the funds pool's gap change),
+        /// a <see cref="GameActionType.FacilityDestruction"/> for one destroyed in it. Without
+        /// the row the building patch would knock the first down again and repair the second
+        /// for free. A building with no ledger row is never patched and needs none. Adds to
+        /// <paramref name="stats"/>.
+        /// </summary>
+        internal static List<GameAction> SelectBuildings(
+            GapTakeoverRecord gap,
+            IReadOnlyDictionary<string, bool> stockDestroyed,
+            IReadOnlyDictionary<string, GameAction> ledgerRows,
+            IReadOnlyList<GameAction> effectiveActions,
+            ref SelectStats stats)
+        {
+            var rows = new List<GameAction>();
+            if (gap == null || stockDestroyed == null || ledgerRows == null)
+                return rows;
+            var ids = new List<string>(ledgerRows.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            for (int i = 0; i < ids.Count; i++)
+            {
+                string id = ids[i];
+                bool destroyed;
+                if (!stockDestroyed.TryGetValue(id, out destroyed))
+                {
+                    // Stock no longer has the building (another facility level's model): the
+                    // patch finds none either.
+                    stats.Skipped++;
+                    continue;
+                }
+                stats.Observed++;
+                if (destroyed == (ledgerRows[id].Type == GameActionType.FacilityDestruction))
+                    continue;
+                GameActionType type = destroyed
+                    ? GameActionType.FacilityDestruction : GameActionType.FacilityRepair;
+                rows.Add(Stamp(new GameAction { Type = type, FacilityId = id, FacilityCost = 0f }, gap));
+                stats.Filed++;
+                if (HasRowAfterResume(gap, effectiveActions,
+                        a => a.Type == type && string.Equals(a.FacilityId, id, StringComparison.Ordinal)))
+                {
+                    stats.Duplicates++;
+                    stats.AddKeptNow(id);
+                }
+            }
+            return rows;
+        }
+
         private static bool HasGapRow(GapTakeoverRecord gap, IReadOnlyList<GameAction> ledgerActions,
             Func<GameAction, bool> match)
         {

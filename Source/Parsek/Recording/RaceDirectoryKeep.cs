@@ -65,8 +65,9 @@ namespace Parsek
         /// <summary>Moves the race folder <see cref="ResolveRaceDirectory"/> finds to a
         /// sibling of <c>parsekDirectory</c> and returns that path, or null when there is no
         /// race folder. Throws when the move fails, so a caller that has not yet deleted
-        /// anything stops with the live folder untouched.</summary>
-        internal static string MoveAside(string parsekDirectory)
+        /// anything stops with the live folder untouched. <paramref name="move"/> replaces the
+        /// plain folder move (the test runner's tries a refused one again).</summary>
+        internal static string MoveAside(string parsekDirectory, Action<string, string> move = null)
         {
             string raceDirectory = ResolveRaceDirectory(parsekDirectory);
             if (raceDirectory == null)
@@ -77,7 +78,7 @@ namespace Parsek
             string parent = Path.GetDirectoryName(trimmed) ?? string.Empty;
             string aside = Path.Combine(parent,
                 Path.GetFileName(trimmed) + AsideInfix + Guid.NewGuid().ToString("N").Substring(0, 8));
-            Directory.Move(raceDirectory, aside);
+            (move ?? Directory.Move)(raceDirectory, aside);
             ParsekLog.Verbose(Tag, $"moved Parsek/Race/ aside to '{aside}'");
             return aside;
         }
@@ -86,7 +87,8 @@ namespace Parsek
         /// <c>&lt;parsekDirectory&gt;/Race/</c>. Null is a no-op success. Never overwrites: when
         /// a race folder is already there, or the move fails, the kept files stay at the aside
         /// path, a warning names it, and the result is false.</summary>
-        internal static bool MoveBack(string parsekDirectory, string asideDirectory)
+        internal static bool MoveBack(string parsekDirectory, string asideDirectory,
+            Action<string, string> move = null)
         {
             if (string.IsNullOrEmpty(asideDirectory))
                 return true;
@@ -106,7 +108,7 @@ namespace Parsek
                         $"Parsek/Race/ already exists after the restore; the live race folder stays at '{asideDirectory}'");
                     return false;
                 }
-                Directory.Move(asideDirectory, raceDirectory);
+                (move ?? Directory.Move)(asideDirectory, raceDirectory);
                 ParsekLog.Info(Tag, $"kept Parsek/Race/ ({files} files)");
                 return true;
             }

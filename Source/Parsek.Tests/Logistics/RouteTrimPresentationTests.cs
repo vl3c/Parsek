@@ -349,6 +349,53 @@ namespace Parsek.Tests.Logistics
                 RouteTrimPresentation.DockedClause(three, Span(100, 11500), Names));
         }
 
+        // catches (O9): a stop with several docks counted whole when only one of its waits is kept,
+        // a wait outside the run named, or the plural wrong.
+        [Fact]
+        public void KeptStayLine_CountsOnlyTheKeptWaitsInsideTheRun()
+        {
+            List<RouteTrimSection> rows = FourRows();
+            rows.Insert(3, new RouteTrimSection
+            {
+                Kind = RouteTrimSectionKind.DockedStop, StartUT = 11500, DurationSeconds = 3300, ToEndpoint = Ep(2),
+            });
+            double dockA = rows[1].StartUT;
+            RouteTrimPreview preview = Span(100, 15800);
+            Assert.Null(RouteTrimPresentation.KeptStayLine(rows, preview, Names));
+
+            preview.KeptStays = new List<RouteDockedStay>();
+            preview.LeftOut = new List<RouteStayCut>();
+            Assert.Null(RouteTrimPresentation.KeptStayLine(rows, preview, Names));
+            Assert.Equal(string.Empty, RouteTrimPresentation.DockedClause(rows, preview, Names));
+
+            // Two docks at A in one row: the first wait is left out, the second kept.
+            preview.LeftOut.Add(new RouteStayCut { StartUT = dockA + 5, EndUT = dockA + 295 });
+            preview.KeptStays.Add(new RouteDockedStay
+            {
+                DockUT = dockA + 400, UndockUT = dockA + 600, StaySeconds = 200,
+            });
+            Assert.Equal("The route keeps the recorded wait at Depot A (3m 20s).",
+                RouteTrimPresentation.KeptStayLine(rows, preview, Names));
+            Assert.Equal(", 3m 20s of it docked at Depot A", RouteTrimPresentation.DockedClause(rows, preview, Names));
+
+            preview.KeptStays.Add(new RouteDockedStay { DockUT = 11500, UndockUT = 14800, StaySeconds = 3300 });
+            // The wait the route makes at a stop, not a second short of it.
+            var leftOut = new RouteTrimPreview
+            {
+                Eligible = true, KeptStays = new List<RouteDockedStay>(),
+                LeftOut = new List<RouteStayCut> { new RouteStayCut { StartUT = dockA + 5, EndUT = dockA + 595.0000001 } },
+            };
+            Assert.EndsWith(" The route waits 10s here.", RouteTrimPresentation.BuildRows(
+                rows, new[] { true, false, true, false, false }, Names, null, null, leftOut)[1].Hover);
+            Assert.Equal("The route keeps the recorded waits at stops (58m 20s).",
+                RouteTrimPresentation.KeptStayLine(rows, preview, Names));
+            preview.SpanEndUT = 11500;
+            Assert.Equal("The route keeps the recorded wait at Depot A (3m 20s).",
+                RouteTrimPresentation.KeptStayLine(rows, preview, Names));
+            preview.Eligible = false;
+            Assert.Null(RouteTrimPresentation.KeptStayLine(rows, preview, Names));
+        }
+
         // catches (review of R15): the provenance clamp drops the last stop and the run
         // ends at an earlier dock than the last ticked leg; the clause claimed the dock
         // past that end, more docked time than the run (and its TransitSeconds) holds.

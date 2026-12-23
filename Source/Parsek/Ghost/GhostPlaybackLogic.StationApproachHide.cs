@@ -59,6 +59,85 @@ namespace Parsek
                 && plan.IsHiddenAfterDock(memberIndex)
                 && live.IsStationLive(plan, currentUT);
 
+        /// <summary>The step (seconds) the map's approach skew moves in. The ghost map vessel's orbit
+        /// is re-seeded at each change of the sample's distance from the live clock, so a lead whose
+        /// skew ramps every frame moves it in steps this long (about 550 m along a low orbit).</summary>
+        internal const double StationApproachMapStepSeconds = 0.25;
+
+        /// <summary>
+        /// The recorded UT the map and the Tracking Station draw a station approach's carrier at
+        /// (<see cref="ResolveTrackingStationSampleUT"/>), so its icon, marker, orbit phase and line
+        /// head meet the live station as the flight ghost does. In the lead it is the flight frame's
+        /// own skewed UT. In the hand-over and final stretches the flight ghost is held on the live
+        /// station, which the recorded path passes the launch's applied leftover ahead of the loop
+        /// clock, so the whole skew is kept (what is left is the station's own miss distance) and
+        /// <paramref name="docked"/> turns true once it reaches the dock; with the station gone the
+        /// flight frame's UT is used there too. <paramref name="loopUT"/> for every other member,
+        /// outside the approach and on an overlapping unit. The skew moves in
+        /// <see cref="StationApproachMapStepSeconds"/> steps. <paramref name="live"/> is asked only
+        /// in the hand-over and final stretches. In a direct hop's extra laps the skewed instant
+        /// is one of the held clock's: the returned UT is then exactly the held one, and how far
+        /// round the ship is goes to <paramref name="coastLeadSeconds"/>, so UT plus lead moves with
+        /// the live clock and only the skew's steps move the sample against it. The lead is 0
+        /// outside a hold and for every member but the carrier.
+        /// Pure over <paramref name="live"/>.
+        /// </summary>
+        internal static double ResolveStationApproachMapUT(
+            LoopUnit unit, int memberIndex, double currentUT, double loopUT,
+            IStationApproachLiveQuery live, out bool docked, out double coastLeadSeconds)
+        {
+            docked = false;
+            coastLeadSeconds = 0.0;
+            LoopStationApproachPlan plan = unit.StationApproach;
+            if (plan == null || memberIndex != plan.CarrierIndex || UnitMemberOverlaps(unit))
+                return loopUT;
+            LoopStationApproachFrame frame =
+                GhostPlaybackEngine.ResolveStationApproachFrame(unit, memberIndex, currentUT, loopUT);
+            if (!frame.IsActive)
+            {
+                coastLeadSeconds = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
+                return loopUT;
+            }
+            if (frame.Stretch == StationApproachStretch.Docked)
+                return frame.PositionUT;
+            bool held = frame.IsLiveStretch && live != null && live.IsStationLive(plan, currentUT);
+            double skew = held ? frame.AppliedLeftoverSeconds : frame.PositionUT - loopUT - frame.WrapSeconds;
+            double steppedSkew = Math.Round(skew / StationApproachMapStepSeconds) * StationApproachMapStepSeconds;
+            double mapUT;
+            if (TryResolveHeldApproachTimeline(unit, currentUT, loopUT, out LoopApproachTimeline timeline))
+            {
+                mapUT = timeline.ToRecordedUT(timeline.NowUT + steppedSkew);
+                coastLeadSeconds = timeline.CoastLeadAt(timeline.NowUT + steppedSkew);
+            }
+            else
+            {
+                mapUT = loopUT + frame.WrapSeconds + steppedSkew;
+            }
+            if (double.IsNaN(plan.DockUT) || mapUT < plan.DockUT)
+                return mapUT;
+            docked = held;
+            return plan.DockUT;
+        }
+
+        /// <summary>
+        /// The approach's timeline of a launch that holds its clock (a direct hop's extra laps), read
+        /// the way <see cref="GhostPlaybackEngine.ResolveStationApproachFrame(in LoopUnit, int, double, double)"/>
+        /// reads it. False for every other launch, and when the timeline does not play
+        /// <paramref name="loopUT"/> now. Pure.
+        /// </summary>
+        private static bool TryResolveHeldApproachTimeline(
+            in LoopUnit unit, double currentUT, double loopUT, out LoopApproachTimeline timeline)
+        {
+            timeline = LoopApproachTimeline.Recorded;
+            if (!TryGetActiveCoastHold(unit, currentUT, out _, out _)
+                || !unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out long cycleIndex))
+                return false;
+            timeline = ResolveLaunchApproachTimeline(
+                unit.RelaunchSchedule, cycleIndex, currentUT, launchUT, unit.SpanStartUT, unit.SpanEndUT, loopUT,
+                ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT));
+            return timeline.Active;
+        }
+
         // The composed rate-limit keys of the scene hide line, one per member index, built once so
         // a hidden member's per-frame resolve allocates nothing.
         private static readonly Dictionary<int, string> sceneStationHideLogKeys = new Dictionary<int, string>();
@@ -70,10 +149,13 @@ namespace Parsek
             internal double LoopUT;
             internal uint StationPid;
             internal bool Carrier;
+            internal bool TimingOnly;
 
             internal static readonly Func<SceneStationHideLine, string> Format = s =>
                 "scene station hide: member=#" + s.Index.ToString(CultureInfo.InvariantCulture)
-                    + (s.Carrier ? " (timing-only carrier docked early)" : " (after the dock)")
+                    + (s.Carrier
+                        ? (s.TimingOnly ? " (timing-only carrier docked early)" : " (carrier on the station)")
+                        : " (after the dock)")
                     + " cycle=" + s.Cycle.ToString(CultureInfo.InvariantCulture)
                     + " loopUT=" + s.LoopUT.ToString("F2", CultureInfo.InvariantCulture)
                     + " station pid=" + s.StationPid.ToString(CultureInfo.InvariantCulture)
@@ -101,6 +183,7 @@ namespace Parsek
                     LoopUT = loopUT,
                     StationPid = plan.StationPid,
                     Carrier = memberIndex == plan.CarrierIndex,
+                    TimingOnly = plan.Mode == StationApproachMode.TimingOnly,
                 },
                 SceneStationHideLine.Format, 5.0);
         }

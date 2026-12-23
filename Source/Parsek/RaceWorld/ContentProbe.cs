@@ -46,7 +46,8 @@ namespace Parsek
 
         /// <summary>
         /// How this install differs from the race's content table; nothing for a race that names none.
-        /// An install that cannot be read differs too.
+        /// An install that cannot be read differs too, and is read again at the next question
+        /// (<see cref="RaceContentDiff.OnlyUnread"/>).
         /// </summary>
         /// <param name="bypassEntryCost">The game's own entry purchase bypass.</param>
         internal static RaceContentDiff DiffFor(string tableId, string gameMode, string[] partSets, bool bypassEntryCost)
@@ -90,7 +91,7 @@ namespace Parsek
             {
                 // Every config a mod changed is read here.
                 ParsekLog.Error(Tag, "Reading this install's tree and parts: " + ex);
-                held = RaceContentCheck.Unreadable(ex.GetType().Name);
+                return RaceContentCheck.Unreadable(ex.GetType().Name);
             }
             heldFor = asked;
             return held;

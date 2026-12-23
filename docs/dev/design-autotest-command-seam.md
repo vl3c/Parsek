@@ -2398,6 +2398,15 @@ also carries a live re-fly session marker (`DispatchState.ActiveReFlyMarker`, th
 refuses `recording-active`, unchanged and with the same token: the argument buys nothing
 on its own. `load-in-flight` is untouched on every path.
 
+**The second value, `quickload` (2026-12-22, todo item 426.1).** The player's F9 during an
+ordinary recording: nothing stops the recorder first in play, and every quickload lane had to,
+so that load was never flown. `allowLiveRecorder=quickload` admits the load past
+`recording-active` only when the same step says `playerLoad=true` (without it the step is
+`REJECTED allow-live-recorder-needs-player-load` in any state, and `run.py` refuses the spec
+before a boot) and only when NO re-fly session marker is live: a re-fly's F9 stays `refly`'s,
+so a lane always names the state it means to abandon. The pure decision is
+`TestCommandLoadGame.AdmitsLiveRecorder`. First lane: `QL-22-quickload-with-recorder-running`.
+
 **Why the guard needed an opening at all.** A quickload taken while a re-fly session is
 live is a state ORDINARY PLAY reaches - CLAUDE.md's `ReFlyProvisionalBinding` entry lists
 it explicitly ("reachable from ordinary play (rewind, F5/F9, conclude without flying)"),
@@ -2483,7 +2492,7 @@ next `OnLoad` classifies `Cold` with `coldReason=save-file`
 **Why an argument.** Most mid-run `LoadGame` steps stage a fixture, pick a scene or focus a
 vessel, and their log contracts encode the in-session load; only the lanes that mean "the
 player pressed F9 / Load" opt in (the `QL-*` lanes and the other F9 lanes). It relaxes no
-guard: a live recorder still refuses `recording-active` unless `allowLiveRecorder=refly`
+guard: a live recorder still refuses `recording-active` unless `allowLiveRecorder=`
 admits it, and `load-in-flight` is untouched.
 
 **Parse** (`TestCommandLoadGame.TryParsePlayerLoad`) is fail-closed and case-sensitive like
@@ -3725,7 +3734,7 @@ table, and a fourth such state is one row rather than a fourth op.
 
 THE GRAMMAR IS TWO-SHAPED AND EACH HALF REFUSES THE OTHER. A BOOL key takes
 `state=true|false` and answers `state-value-arg-not-for-key` to a `value=`; a VALUE key
-(`preset`, `scrollY`, `scrollX`, and the three of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
+(`preset`, `scrollY`, `scrollX`, and the three race keys of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
 `state=`. Refused rather than resolved by precedence, the `expand-state-with-bulk-key`
 rule: a step carrying the wrong half has misunderstood the key, and silently applying the
 other half would report OK over a state nobody asked for. Neither half has a default
@@ -3757,7 +3766,8 @@ lane asked for a state that tab does not have.
 section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
 `racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
-section's buttons are pressed by `op=setup`.
+section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
+sections scroll only while the window is taller than the screen, and elsewhere it reads back 0.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the
@@ -7181,7 +7191,7 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `DiscardTree` | FLIGHT; if no active tree -> OK `nothing=true` | stop recorder if live, then `ParsekFlight.AutoDiscardActiveTreeWithMessage(reason, screenMessage, ledgerRecalcReason)` (the wrong-context-caller entry point) with test-command-specific strings | `discarded` bool |
 | `RecordingState` | any scene (read-only); with the optional `awaitRecorderLive=refly`, Defer `refly-recorder-not-live` until a recorder AND a re-fly session marker are live (S4.4; a bad value Rejects `await-recorder-live-arg-invalid`) | snapshot recorder/tree state (reuses `RecorderStateLog.FormatRecState` inputs) | `recording`, `tree` (the `RecordingTree.Id` of the active tree, empty when none - adjudication B), `points`, `scene` |
 | `RunTests` | any scene the runner supports; else Defer | `InGameTestRunner.RunAll()` (no `category`) or `RunCategory(category)`; with `isolated=true` (R5) the `*IncludingFlightRestore` variant instead, which also admits `RestoreBatchFlightBaselineAfterExecution` tests and restores a flight baseline after each. An `isolated` value other than the exact lowercase `true`/`false` is REJECTED `isolated-arg-invalid` (fail-closed: a silent fallback would run the ordinary filter and print an all-skipped tally that reads like a Parsek defect). Response deferred until `IsRunning` goes true->false and `ExportResultsFile` ran | `passed`, `failed`, `skipped`, `results=parsek-test-results.txt` |
-| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed`; a race save turned back at the main menu (`ParsekRaceBoot.AllowsStart`, multiplayer R2-02; not on the flight route) is `ERROR msg=load-refused` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault`, `unscoredConfirm` |
+| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live, or `allowLiveRecorder=quickload playerLoad=true` is passed and none is - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed`; a race save turned back at the main menu (`ParsekRaceBoot.AllowsStart`, multiplayer R2-02; not on the flight route) is `ERROR msg=load-refused` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault`, `unscoredConfirm` |
 | `MissionMark` | any scene | emit a stable `[Parsek][Info][TestCommands] MISSIONMARK label=<label> ut=<ut>` log line (H3-style correlation) | `label` echoed |
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
 | `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
@@ -7216,8 +7226,9 @@ Notes:
   survives the scene load). Mid-flight, `LoadGame` is Rejected while a recorder is live
   (`recording-active`); the orchestrator must `CommitTree` / `DiscardTree` first, so the
   verb never silently discards an in-flight recording. THE ONE EXCEPTION is RF-3/A1's
-  `allowLiveRecorder=refly`, which admits the load while a re-fly session marker is live
-  so the seam can drive an F9 mid re-fly; without the marker the reject is unchanged.
+  `allowLiveRecorder=`: `refly` admits the load while a re-fly session marker is live, and
+  `quickload` admits a `playerLoad=true` load while none is, so the seam can drive the
+  player's F9 with the recorder running; in any other state the reject is unchanged.
 - `FlushAndQuit` does NOT auto-commit an in-flight recording. Committing is done only by
   explicit `CommitTree` or a real scene-exit; a bare quit from flight has never persisted
   a live uncommitted recorder, and the command preserves that. To keep an in-flight

@@ -179,6 +179,8 @@ namespace Parsek.Tests
         // A rate says which tanks it draws from under one of two names.
         [InlineData("rate = 0.75", "rate = 0.75; resourceFlowMode = ALL_VESSEL")]
         [InlineData("Ratio = 0.55", "Ratio = 0.55; FlowMode = ALL_VESSEL")]
+        // Whether a converter goes on when the tanks are full; nobody asks it of what goes in.
+        [InlineData("Ratio = 0.55", "Ratio = 0.55; DumpExcess = True")]
         // The part as it comes is a variant as well.
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseMass = -1;")]
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseName = Plain; baseCost = -50;")]
@@ -187,8 +189,6 @@ namespace Parsek.Tests
         [InlineData("heatProduction = 100", "heatProduction = 100; heatProduction = 900")]
         [InlineData("maxThrust = 215", "maxThrust = 900; maxThrust = 215")]
         [InlineData("minThrust = 0", "minThrust = 9; minThrust = 0")]
-        [InlineData("chargeRate = 1.64", "chargeRate = 1.64; type = FLAT; type = CYLINDRICAL")]
-        [InlineData("chargeRate = 1.64", "chargeRate = 1.64; sunTracking = False; sunTracking = True")]
         // The model takes the size of the first line, the part's own field that of the last.
         [InlineData("rescaleFactor = 1", "rescaleFactor = 1; rescaleFactor = 2")]
         [InlineData("rescaleFactor = 1", "rescaleFactor = 2; rescaleFactor = 1")]
@@ -242,12 +242,29 @@ namespace Parsek.Tests
         [InlineData("cost = -100", "cost = -100; cost = -900")]
         // A rate's key under the name another module has for it, and a node without a resource, are read by nobody.
         [InlineData("rate = 0.75", "rate = 0.75; amount = 9; Ratio = 9; FlowMode = ALL_VESSEL")]
+        [InlineData("Ratio = 0.5 ", "Ratio = 0.5; DumpExcess = True ")]
+        [InlineData("rate = 0.75", "rate = 0.75; DumpExcess = True")]
         [InlineData("Ratio = 0.55", "Ratio = 0.55; rate = 9; name = Water; resourceFlowMode = ALL_VESSEL")]
         [InlineData("name = ModuleGenerator;", "name = ModuleGenerator; OUTPUT_RESOURCE { ResourceName = Ore; rate = 9 }")]
         public void NothingElseDoes(string from, string to)
         {
             Assert.Contains(from, Part);
             Assert.Equal(Print(Part), Print(Part.Replace(from, to)));
+        }
+
+        /// <summary>Of a panel's two second keys, which are no fields, the first line holds; of its fields the last.</summary>
+        [Theory]
+        [InlineData("type", "FLAT", "CYLINDRICAL", true)]
+        [InlineData("sunTracking", "False", "True", true)]
+        [InlineData("panelType", "FLAT", "CYLINDRICAL", false)]
+        [InlineData("isTracking", "False", "True", false)]
+        public void OfAPanelsTwoLinesOneHolds(string key, string first, string last, bool firstHolds)
+        {
+            string of = "MODULE { name = ModuleDeployableSolarPanel; chargeRate = 1.64; " + key + " = ";
+            string both = Print(of + first + "; " + key + " = " + last + " }");
+            string onlyFirst = Print(of + first + " }"), onlyLast = Print(of + last + " }");
+            Assert.NotEqual(onlyFirst, onlyLast);
+            Assert.Equal(firstHolds ? onlyFirst : onlyLast, both);
         }
 
         // An unlocked upgrade sets the module's values in play, so an edited one is an edited part.

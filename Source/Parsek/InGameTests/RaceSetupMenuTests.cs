@@ -160,6 +160,7 @@ namespace Parsek.InGameTests
                 // ---- stock's difficulty panel in the page's place, left by Escape
                 Type(3, empty);
                 yield return Frames(2);
+                InGameAssert.IsFalse(Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]), "the refusal goes when the path is typed anew");
                 // The one button whose text follows a value.
                 Parts(dialog.Popup).OfType<DialogGUIButton>().First(b => b.GetString != null)
                     .uiItem.GetComponent<Button>().onClick.Invoke();

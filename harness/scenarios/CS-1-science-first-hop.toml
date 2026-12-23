@@ -131,8 +131,14 @@ required = [
   "launchfromeditor complete scene=FLIGHT vessel=CS Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "Recording started",
   "CommitTreeSceneExit: finalizing tree at UT=[0-9.]+[\\s\\S]{0,8000}?Recording stopped\\. ",
+  # One recalculation for the whole recovery (todo LEDGER-RECOVERY-RECALC-PER-SUBJECT; read from
+  # `2026-12-23_0219`: absorbed=7, five of them science).
+  "Coalesced live-event recalc: site=recovery:in-flight-recover trigger=\\S+ absorbed=[0-9]+ reasons=\\[[^\\]]*ksc-science x[1-9][^\\]]*\\][^\\r\\n]* - one walk for the batch",
 ]
-forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Live-event recalc not coalesced: [^\\r\\n]*refusal=funds-seed-owed",
+]
 
 
 [runtime]

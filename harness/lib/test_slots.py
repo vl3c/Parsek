@@ -40,15 +40,21 @@ class PortTests(unittest.TestCase):
         # blocks are pinned value for value (modded-restock: design-part-ghost-parity.md
         # E.6, the next free 20-port block after modded-compat; c1-career the block
         # after that; steam-mirror the next; modded-realchute the one after;
-        # then modded-parts, modded-planets, modded-sites and, after a gap kept for the
-        # part pack profiles, modded-discovery).
+        # then modded-parts, modded-planets, modded-sites, modded-planes, modded-rockets,
+        # modded-bluedog and, after a gap, modded-discovery).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
                           "c1-career": 50080, "steam-mirror": 50100,
                           "modded-realchute": 50120, "modded-parts": 50140,
                           "modded-planets": 50160, "modded-sites": 50180,
-                          "modded-discovery": 50300})
+                          "modded-planes": 50200, "modded-rockets": 50220,
+                          "modded-bluedog": 50240, "modded-discovery": 50300})
+        for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
+                              ("modded-bluedog", 50240)):
+            self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))
+            self.assertEqual(slots.krpc_ports(profile, 2), (base + 2, base + 3))
+            self.assertEqual(slots.parse_slot_name(profile + "-2"), (profile, 2))
         self.assertEqual(slots.krpc_ports("modded-parts", 1), (50140, 50141))
         self.assertEqual(slots.krpc_ports("modded-parts", 2), (50142, 50143))
         self.assertEqual(slots.parse_slot_name("modded-parts-2"), ("modded-parts", 2))

@@ -148,23 +148,36 @@ namespace Parsek
         {
             if (vessel == null || snapshot == null)
                 return;
+            Capture(() => VesselUnloadState.ReadCrew(vessel), vessel.persistentId, snapshot);
+        }
+
+        /// <summary><see cref="CaptureFromLiveVessel"/> for a vessel of the loaded save, whose crew
+        /// sit in its part snapshots (inside OnLoad no live vessel exists).</summary>
+        internal static void CaptureFromSavedVessel(ProtoVessel ship, ConfigNode snapshot)
+        {
+            if (ship == null || snapshot == null)
+                return;
+            Capture(() => ship.GetVesselCrew(), ship.persistentId, snapshot);
+        }
+
+        private static void Capture(Func<List<ProtoCrewMember>> readCrew, uint pid, ConfigNode snapshot)
+        {
             try
             {
-                CaptureCore(vessel, snapshot);
+                CaptureCore(readCrew(), snapshot);
             }
             catch (Exception ex)
             {
                 snapshot.RemoveNodes(NodeName);
                 ParsekLog.Warn(Tag,
-                    $"Capture failed for pid={vessel.persistentId}: {ex.GetType().Name}: {ex.Message}; " +
+                    $"Capture failed for pid={pid}: {ex.GetType().Name}: {ex.Message}; " +
                     "snapshot keeps no open flight log");
             }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void CaptureCore(Vessel vessel, ConfigNode snapshot)
+        private static void CaptureCore(List<ProtoCrewMember> crew, ConfigNode snapshot)
         {
-            List<ProtoCrewMember> crew = VesselUnloadState.ReadCrew(vessel);
             for (int i = 0; crew != null && i < crew.Count; i++)
             {
                 if (crew[i] != null)

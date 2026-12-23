@@ -89,6 +89,58 @@ namespace Parsek.Tests
             return q.Count == 0 ? "-" : F(q.Min(), "F0") + ".." + F(q.Max(), "F0");
         }
 
+        /// <summary>
+        /// What the true windows are worth on three committed flights, through the product's own resolver
+        /// (turned, folded): the speed leaving Kerbin plus the speed arriving, every fifth window to 200, for
+        /// a loop switched on by an older build and one switched on now. The older loop's trip to Moho grows
+        /// to several times the recorded one, to Eve to twice; the Duna flight left off the best window, so
+        /// the drift first helps it. On the true windows all three stay where they start.
+        /// catches: a true-window clock whose transfers are not the ones of its own windows.
+        /// </summary>
+        [Theory]
+        [InlineData("moho-orbit-recorded", "Moho", 0.0, 30000.0, 40000.0, 7000.0)]
+        [InlineData("eve3-landing-stock", "Eve", 149661400.0, 4000.0, 5000.0, 2200.0)]
+        [InlineData("duna-direct-landing-recorded", "Duna", 0.0, 3000.0, 3700.0, 3750.0)]
+        public void OnTheTrueWindows_ATripStaysAsItStarted(
+            string fixture, string to, double loopAnchorUT, double driftsPast, double driftsTo, double staysUnder)
+        {
+            Planet launch = StockPlanet("Kerbin"), target = StockPlanet(to);
+            using (new StockReaimBodies())
+                foreach (bool trueWindows in new[] { false, true })
+                {
+                    ReaimPlaybackResolver.Shared.ResetForTesting();
+                    GhostPlaybackLogic.LoopUnit u = DepartureTurnLaneSyncTests.Unit(fixture, loopAnchorUT, out Recording t, null, trueWindows);
+                    ReaimMissionPlan plan = u.ReaimPlan.Value;
+                    ReaimWindowPlanner.ReaimWindowSchedule s = u.ReaimSchedule.Value;
+                    double worst = 0.0;
+                    var said = new StringBuilder(fixture + (trueWindows ? " true" : " whole days"));
+                    for (long w = 0; w <= 200; w += 5)
+                    {
+                        Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                            u.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments), t.OrbitSegments, plan, s, w, out List<OrbitSegment> segs, out _));
+                        List<OrbitSegment> sun = segs.Where(x => x.bodyName == "Sun").ToList();
+                        double shift = s.DepartureUTForWindow(w) - plan.RecordedDepartureUT, total = 0.0;
+                        foreach (bool leaving in new[] { true, false })
+                        {
+                            OrbitSegment leg = leaving ? sun[0] : sun[sun.Count - 1];
+                            double at = leaving ? leg.startUT : leg.endUT;
+                            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(leg, SunMu, out var orbit));
+                            orbit.GetStateAtUT(at, out Vector3d r, out Vector3d v);
+                            (leaving ? launch : target).State(at + shift, out Vector3d rp, out Vector3d vp);
+                            Assert.True((r.xzy - rp).magnitude < 1.01 * (leaving ? launch : target).Soi, said + " window " + w.ToString(IC));
+                            total += (v.xzy - vp).magnitude;
+                        }
+                        worst = Math.Max(worst, total);
+                        said.Append(' ').Append(F(total, "F0"));
+                    }
+                    output.WriteLine(said.ToString());
+                    if (trueWindows)
+                        Assert.InRange(worst, 0.0, staysUnder);
+                    else
+                        Assert.InRange(worst, driftsPast, driftsTo);
+                }
+        }
+
         /// <summary>Printed for the pairs a player loops most, plus the worst one (a launch from Moho,
         /// whose day is 56 Kerbin days). The todo entry sums up all 18 stock pairs.
         /// Asserted: no window in 100 loses its transfer on any grid, and keeping the remainder

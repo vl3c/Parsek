@@ -117,6 +117,10 @@ namespace Parsek
 
         internal bool Any => Differences.Count > 0;
 
+        /// <summary>No difference was found, but not everything could be read to look for one.</summary>
+        internal bool OnlyUnread => Any && Differences.TrueForAll(d => d.What == RaceContentDifferenceKind.Unreadable
+            || d.What == RaceContentDifferenceKind.WorldUnreadable);
+
         internal static string VariantKey(string part, string variant) => part + ":" + variant;
     }
 
@@ -299,9 +303,13 @@ namespace Parsek
         /// <param name="confirmUnscored">
         /// Asked with the text of the warning when the race may be played without scoring; false stops.
         /// </param>
-        internal static string Ask(string tableId, RaceContentDiff diff, bool allowUnscoredPlay, Func<string, bool> confirmUnscored)
+        /// <param name="hasSave">
+        /// The player has a save of the race already: what only could not be read never keeps him out of it.
+        /// </param>
+        internal static string Ask(string tableId, RaceContentDiff diff, bool allowUnscoredPlay, Func<string, bool> confirmUnscored,
+            bool hasSave = false)
         {
-            RaceContentVerdict verdict = Decide(diff, allowUnscoredPlay);
+            RaceContentVerdict verdict = Decide(diff, allowUnscoredPlay || (hasSave && diff.OnlyUnread));
             ParsekLog.Info(Tag, "Content check: result=" + verdict.ToString().ToLowerInvariant()
                 + " table=" + (tableId ?? "none") + " differences=" + RaceSetupText.Number(diff.Differences.Count)
                 + " first=" + (diff.Any ? string.Join(",", diff.Differences.Take(RaceSetupText.DifferencesShown)) : "none")

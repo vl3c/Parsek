@@ -294,6 +294,57 @@ namespace Parsek.Tests
                 p: 138984.0, nextRelaunchUT: 1000.0, nowUT: 1000.0));
         }
 
+        // ===================== BuildSummaryNextLaunchText (what the mission's row shows) =====================
+
+        private static string RowNextLaunch(bool shouldPhaseLock, double p, double next, double now,
+            bool looping = true, bool solved = true, bool unitBuilt = true, bool scheduled = false)
+        {
+            string cell = BuildTMinusCellText(looping, solved, shouldPhaseLock, unitBuilt, p, next, now,
+                isReaim: false, isScheduled: scheduled);
+            return BuildSummaryNextLaunchText(cell, unitBuilt, next, now);
+        }
+
+        [Fact]
+        public void RowNextLaunch_AFreeOrUnalignedLoopShowsItsCountdown()
+        {
+            // Fails if a loop with nothing to line up with (or one that cannot line up) shows no
+            // next launch although the engine relaunches it at a known time.
+            double now = 1000.0;
+            double next = now + (2 * 3600 + 14 * 60 + 9);
+            Assert.Equal("T- 2h 14m", RowNextLaunch(true, LoopTiming.MinCycleDuration, next, now));
+            Assert.Equal("T- 2h 14m", RowNextLaunch(false, double.NaN, next, now));
+        }
+
+        [Fact]
+        public void RowNextLaunch_ALockedLoopIsUnchanged()
+        {
+            double now = 1000.0;
+            double next = now + (2 * 3600 + 14 * 60 + 9);
+            Assert.Equal("T- 2h 14m", RowNextLaunch(true, 138984.0, next, now));
+            Assert.Equal("T- 0s", RowNextLaunch(true, 138984.0, 900.0, now));
+        }
+
+        [Fact]
+        public void RowNextLaunch_NothingToCountDownTo_StaysBlank()
+        {
+            // Not looping, not solved, no loop built, and a loop still waiting for its station.
+            Assert.Null(RowNextLaunch(true, 138984.0, 5000.0, 1000.0, looping: false));
+            Assert.Null(RowNextLaunch(true, 138984.0, 5000.0, 1000.0, solved: false));
+            Assert.Null(RowNextLaunch(true, 138984.0, 5000.0, 1000.0, unitBuilt: false));
+            Assert.Null(RowNextLaunch(true, 138984.0, double.NaN, 1000.0, scheduled: true));
+            Assert.Null(RowNextLaunch(false, double.NaN, double.PositiveInfinity, 1000.0));
+        }
+
+        [Fact]
+        public void RowNextLaunch_OnlyAnUnalignedOrWarnedCountdownIsMarked()
+        {
+            Assert.True(MissionPresentation.IsCountdownWarned("T- 2h 14m", "not aligned", null));
+            Assert.True(MissionPresentation.IsCountdownWarned("T- 2h 14m", "T- 2h 14m", "the station moved"));
+            Assert.False(MissionPresentation.IsCountdownWarned("T- 2h 14m", "continuous", null));
+            Assert.False(MissionPresentation.IsCountdownWarned("T- 2h 14m", "T- 2h 14m", null));
+            Assert.False(MissionPresentation.IsCountdownWarned(null, "not aligned", "the station moved"));
+        }
+
         // ===================== ComputeNextRelaunchUT (the no-drift relaunch schedule) =====================
 
         [Fact]

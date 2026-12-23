@@ -65,12 +65,13 @@ namespace Parsek.Tests
             Assert.True(string.IsNullOrEmpty(GameStateStore.Events.Single().detail));
         }
 
-        private static void VesselLoss(double ut, double before, double after)
+        private static void VesselLoss(double ut, double before, double after, string kerbal = null)
         {
             var e = new GameStateEvent
             {
                 ut = ut, eventType = GameStateEventType.ReputationChanged,
-                key = KerbalDeathRepPenalty.VesselLossEventKey, detail = "",
+                key = KerbalDeathRepPenalty.VesselLossEventKey,
+                detail = KerbalDeathRepPenalty.DetailForKilledKerbal(kerbal) ?? "",
                 recordingId = "rec_two_cabins", valueBefore = before, valueAfter = after,
             };
             GameStateStore.AddEvent(ref e);
@@ -120,6 +121,42 @@ namespace Parsek.Tests
                 && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath);
             Assert.Equal(53.0, row.UT);
             Assert.Equal(20.0, (double)row.NominalPenalty, 3);
+        }
+
+        // Bob dies by himself (one report), Bill later with a ship stock removes (two reports of one
+        // kerbal). Counted by reports, the later loss alone stood for both and Bob's had no row.
+        [Theory]
+        [InlineData("Bill Kerman", "Bob Kerman", 2)]
+        [InlineData(null, null, 1)] // an older build's events name nobody: counted by reports
+        public void OneDeathThenAKerbalReportedTwice_TheReportsAreCountedByTheirNames(
+            string twice, string once, int rows)
+        {
+            RecordingTree tree = CommittedFlightThatKilled("Bill Kerman", "Bob Kerman");
+            VesselLoss(30.0, 100.0, 90.0, once);
+            VesselLoss(53.0, 90.0, 80.0, twice);
+            VesselLoss(53.0, 80.0, 70.0, twice);
+
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            var penalties = Ledger.Actions.Where(a => a.Type == GameActionType.ReputationPenalty
+                && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath).ToList();
+            Assert.Equal(rows, penalties.Count);
+            Assert.Equal(20.0, (double)penalties.Single(a => a.UT == 53.0).NominalPenalty, 3);
+        }
+
+        // The mirror: once every dead kerbal is accounted for, an earlier loss stays out.
+        [Fact]
+        public void OneDeadKerbalReportedTwice_AnEarlierLossIsStillNotHis()
+        {
+            RecordingTree tree = CommittedFlightThatKilled("Bill Kerman");
+            VesselLoss(30.0, 100.0, 90.0, "Val Kerman");
+            VesselLoss(53.0, 90.0, 80.0, "Bill Kerman");
+            VesselLoss(53.0, 80.0, 70.0, "Bill Kerman");
+
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+
+            Assert.Equal(53.0, Assert.Single(Ledger.Actions, a => a.Type == GameActionType.ReputationPenalty
+                && a.RepPenaltySource == ReputationPenaltySource.KerbalDeath).UT);
         }
 
         [Fact]

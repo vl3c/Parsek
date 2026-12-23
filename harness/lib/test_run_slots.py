@@ -636,6 +636,42 @@ class LeaseRunTests(_SlotBox):
                                  (rows[spec["id"]][-1]["verdict"], rows[spec["id"]][-1]["subkind"]))
         return self.log_text()
 
+    def _scripted_ksp_runtime(self, script):
+        """The real scoped probe over a scripted process list: one entry per probe,
+        the last one repeated."""
+        class Rt(_PrebuiltRuntime):
+            ksp_running = run.Runtime.ksp_running
+            probes = 0
+
+            def list_ksp_processes(self):
+                row = script[min(self.probes, len(script) - 1)]
+                self.probes += 1
+                return row
+        return Rt("pass")
+
+    def test_a_ksp_whose_path_reads_again_or_that_exits_does_not_cost_the_lane(self):
+        sibling = os.path.join(self.box, "automation", "stock-minimal", "KSP_x64.exe")
+        for lane, second in (("LEASE-A", []), ("LEASE-B", [(77, sibling)])):
+            with self.subTest(second=second):
+                rt = self._scripted_ksp_runtime([[(77, None)], [(77, None)], second])
+                code, _report = self.fly_leased(self.specs(lane), rt)
+                self.assertEqual(0, code, self.log_text())
+                self.assertEqual("PASS", self.results()[lane][0]["verdict"])
+        self.assertIn("KSP pid=77 has an unreadable exe path", self.log_text())
+
+    def test_a_ksp_whose_path_stays_unreadable_still_refuses(self):
+        rt = self._scripted_ksp_runtime([[(77, None)]])
+        with mock.patch.object(run, "UNREADABLE_KSP_REPROBE_SECONDS", 0.2):
+            log = self._refused(rt, self.specs("LEASE-A"), "instance-busy")
+        self.assertIn("its exe path is unreadable", log)
+
+    def test_a_ksp_of_this_copy_refuses_at_once(self):
+        mine = os.path.join(self.instance, "KSP_x64.exe")
+        rt = self._scripted_ksp_runtime([[(76, None), (77, mine)]])
+        log = self._refused(rt, self.specs("LEASE-A"), "instance-busy")
+        self.assertNotIn("probing again", log)
+        self.assertIn("(pid=77) runs from this instance", log)
+
     def test_a_dll_that_is_not_the_pin_refuses_admission(self):
         with open(os.path.join(self.instance, run.PARSEK_DLL_REL), "wb") as fh:
             fh.write(b"someone-elses-build")

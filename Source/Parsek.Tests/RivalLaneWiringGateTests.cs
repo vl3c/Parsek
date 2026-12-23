@@ -15,12 +15,18 @@ namespace Parsek.Tests
     /// </summary>
     public class RivalLaneWiringGateTests
     {
-        /// <summary>A new file that draws rivals goes here.</summary>
+        private const string LaneFile = "Source/Parsek/Controllers/ParsekFlightRivalLane.cs";
+        private const string PolicyFile = "Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs";
+
+        /// <summary>A new file that draws rivals goes here, in this order.</summary>
         private static readonly string[] Files =
         {
-            "Source/Parsek/Controllers/ParsekFlightRivalLane.cs",
+            LaneFile,
+            "Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs",
+            "Source/Parsek/RaceWorld/RivalGhostRoom.cs",
             "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
-            "Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs",
+            "Source/Parsek/RaceWorld/RivalMapPresence.cs",
+            PolicyFile,
             "Source/Parsek/RaceWorld/RivalStyleSource.cs",
         };
 
@@ -68,9 +74,28 @@ namespace Parsek.Tests
         [Fact]
         public void TheRivalLane_SaysNullWhereTheOwnLaneAnswers()
         {
-            Assert.Contains("activeReFlyMarker = null", Read(Files[0]));
-            Assert.Contains("engine.ResolveChainNextIndex = null;", Read(Files[2]));
-            Assert.Contains("engine.IsGhostHeld = null;", Read(Files[2]));
+            Assert.Contains("activeReFlyMarker = null", Read(LaneFile));
+            Assert.Contains("engine.ResolveChainNextIndex = null;", Read(PolicyFile));
+            Assert.Contains("engine.IsGhostHeld = null;", Read(PolicyFile));
+        }
+
+        [Fact]
+        public void TheRivalLane_AsksTheRoomBeforeAGhostIsBuilt()
+        {
+            string lane = Read(LaneFile);
+            Assert.Contains("engine.MayBuildGhost = slot => room.Take(", lane);
+            int begin = lane.IndexOf("room.Begin(own + rivals);", StringComparison.Ordinal);
+            Assert.True(begin >= 0 && begin < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
+        }
+
+        /// <summary>The own removal frees the pose provider, so the rivals leave first.</summary>
+        [Fact]
+        public void TheTrackingStation_DrivesTheRivals_AndEndsThemWithItsScene()
+        {
+            string station = Read("Source/Parsek/Controllers/ParsekTrackingStation.cs");
+            Assert.Contains("ParsekTrackingStationRivalLane.Drive(ref rivalLane);", station);
+            int end = station.IndexOf("rivalLane?.Dispose(sceneEnds: true);", StringComparison.Ordinal);
+            Assert.True(end >= 0 && end < station.IndexOf("RemoveAllGhostVessels(\"tracking-station-cleanup\"", StringComparison.Ordinal));
         }
 
         /// <summary>A file of the lane that the list does not know is found by its name.</summary>
@@ -80,7 +105,7 @@ namespace Parsek.Tests
             string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
             string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Select(f => f.Substring(source.Length).Replace('\\', '/'))
-                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalStyle[\w.]*|RivalGhost[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
                 .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(Files, lane);
         }
@@ -88,17 +113,17 @@ namespace Parsek.Tests
         [Fact]
         public void EveryBannedName_IsRedWhenItIsPlanted_AndQuietInACommentOrAText()
         {
-            string clean = Read(Files[2]);
+            string clean = Read(PolicyFile);
             int end = clean.LastIndexOf('}');
             string Plant(string line) => clean.Substring(0, end) + line + "\n}";
             foreach (string name in Banned)
             {
-                Assert.Equal(new[] { name }, Violations(Files[2], Plant("class P { object x = " + name + ".Current; }")));
-                Assert.Empty(Violations(Files[2], Plant("// " + name + "\nclass P { string s = \"" + name + "\"; }")));
+                Assert.Equal(new[] { name }, Violations(PolicyFile, Plant("class P { object x = " + name + ".Current; }")));
+                Assert.Empty(Violations(PolicyFile, Plant("// " + name + "\nclass P { string s = \"" + name + "\"; }")));
             }
-            Assert.Equal(new[] { "ResolveChainNextIndex not null" }, Violations(Files[2], Plant("class P { void F() { engine.ResolveChainNextIndex = i => i; } }")));
-            Assert.Equal(new[] { "IsGhostHeld not null" }, Violations(Files[2], Plant("class P { void F() { engine.IsGhostHeld += i => true; } }")));
-            Assert.Equal(new[] { "activeReFlyMarker not null" }, Violations(Files[2], Plant("class P { object c = new F { activeReFlyMarker = marker }; }")));
+            Assert.Equal(new[] { "ResolveChainNextIndex not null" }, Violations(PolicyFile, Plant("class P { void F() { engine.ResolveChainNextIndex = i => i; } }")));
+            Assert.Equal(new[] { "IsGhostHeld not null" }, Violations(PolicyFile, Plant("class P { void F() { engine.IsGhostHeld += i => true; } }")));
+            Assert.Equal(new[] { "activeReFlyMarker not null" }, Violations(PolicyFile, Plant("class P { object c = new F { activeReFlyMarker = marker }; }")));
         }
     }
 }

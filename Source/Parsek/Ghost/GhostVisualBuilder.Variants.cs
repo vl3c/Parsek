@@ -597,7 +597,9 @@ namespace Parsek
         /// Checks whether a transform is enabled by the selected variant's GAMEOBJECTS rules.
         /// Walks up from the transform to modelRoot, checking each ancestor against the rules.
         /// Returns true if no rule matches (default include). Used by mesh renderer filtering
-        /// and FX transform filtering (#242c).
+        /// and FX transform filtering (#242c). Stock <c>PartVariant.FindChild</c> (KSP 1.12.5, decompiled)
+        /// switches only the FIRST transform of a rule's name, so a later one of the same name (the end cap
+        /// Tantares adds as a second MODEL, its mesh called mesh1 too) follows no rule.
         /// </summary>
         internal static bool IsRendererEnabledByVariantRule(
             Transform targetTransform,
@@ -614,10 +616,12 @@ namespace Parsek
 
             // Build ancestor name list from transform up to modelRoot
             var ancestorNames = new List<string>();
+            HashSet<Transform> later = LaterNamesakes(modelRoot);
             Transform current = targetTransform;
             while (current != null)
             {
-                ancestorNames.Add(current.name);
+                string name = current.name;
+                ancestorNames.Add(later.Contains(current) && gameObjectStates.ContainsKey(name) ? null : name);
                 if (current == modelRoot)
                     break;
                 current = current.parent;
@@ -626,6 +630,33 @@ namespace Parsek
             return IsAncestorChainEnabledByVariantRule(
                 ancestorNames, gameObjectStates,
                 out matchedRuleName, out matchedRuleEnabled);
+        }
+
+        // The transforms of each part model whose name an earlier one already has, by the model's instance
+        // id (a prefab's hierarchy never changes). Cleared with ClearAnimateHeatCache.
+        private static readonly Dictionary<int, HashSet<Transform>> laterNamesakesCache =
+            new Dictionary<int, HashSet<Transform>>();
+
+        private static HashSet<Transform> LaterNamesakes(Transform modelRoot)
+        {
+            if (modelRoot == null) return new HashSet<Transform>();
+            int id = modelRoot.GetInstanceID();
+            if (laterNamesakesCache.TryGetValue(id, out HashSet<Transform> later)) return later;
+            later = new HashSet<Transform>();
+            Transform[] all = modelRoot.GetComponentsInChildren<Transform>(true);
+            foreach (int i in IndexesOfLaterNamesakes(System.Array.ConvertAll(all, t => t.name))) later.Add(all[i]);
+            laterNamesakesCache[id] = later;
+            return later;
+        }
+
+        /// <summary>Pure: the positions whose name stands earlier in the list too (exact, as stock compares).</summary>
+        internal static List<int> IndexesOfLaterNamesakes(IList<string> names)
+        {
+            var seen = new HashSet<string>(System.StringComparer.Ordinal);
+            var later = new List<int>();
+            for (int i = 0; i < names.Count; i++)
+                if (!seen.Add(names[i])) later.Add(i);
+            return later;
         }
 
         /// <summary>

@@ -51,7 +51,8 @@ namespace Parsek.Tests
         {
             Assert.Equal(RaceSettingsText.NotChecked, RaceSettingsText.Status(true, null));
             Assert.Equal(RaceSettingsText.Reached, RaceSettingsText.Status(true, RaceStatus.FolderOk));
-            Assert.NotEqual(RaceSettingsText.NotChecked, RaceSettingsText.Status(false, null));
+            // Without a folder the line also says why Change beside the player's name is grey.
+            Assert.Contains("cannot change your name or color", RaceSettingsText.Status(false, null));
             Assert.Null(RaceSettingsText.WhyBlocked(RaceFreeze.ReasonNone));
             Assert.Equal(RewatchHooks.NotWhileRewatchingText, RaceSettingsText.ForReason("race-frozen rewatch"));
             Assert.Equal(RaceSettingsText.PutBackFirst, RaceSettingsText.ForReason("race-frozen return-point"));

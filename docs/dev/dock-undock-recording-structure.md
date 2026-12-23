@@ -34,6 +34,8 @@ This timing window is why we capture the pre-couple partner snapshot at the top 
 
 **A couple between two other ships.** Stock docks any two loaded ships whose ports meet, flown or not. When both sides are known and neither is the recorded vessel, `OnPartCouple` logs `neither ship is the recorded vessel` and arms nothing (`ParsekFlight.IsCoupleBetweenOtherVessels`). A second couple while a merge is already pending is exempt: it can absorb the ship the first one merged into, and the pending merge follows it.
 
+**A dock nobody flies.** When at least one of those two ships is a background member of the live tree, the background recorder branches the dock itself, with or without a recorder running (`BackgroundRecorder.MemberDocks.cs`, todo BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING). No handler hears the absorbed ship go: `Part.Couple` removes it with `DestroyImmediate`, which fires `onVesselDestroy` and not `onVesselWillDestroy`. `OnPartCouple` therefore calls `NoteMemberDock` while both ships are alive (`DecideMemberDock` is the rule), and the next Update, or any earlier flush of the background recorder (save, scene exit, commit, recorder start, ship switch), runs `CompletePendingMemberDocks`. The tree shape is section 3's: each member ends `Docked` at the couple, the Dock branch point lists the surviving ship first and has the absorbed one as target, and the merged child goes on in `BackgroundMap`. With a ship outside the tree on one side there is one parent and the target stamp is the claim on that ship, whichever side it was on. There is no route window and `TransferKind` stays empty, because nobody flew the transfer. Two debris pieces are left alone.
+
 **The claw moves the focus first.** A docking port couples and then switches the active vessel (`ModuleDockingNode.DockToVessel`). `ModuleGrappleNode.Grapple` does the opposite when the active vessel is the absorbed side, and for a grabbed kerbal the switch comes even before `Grapple`. `ClawGrabScope` (opened by `Patches/ClawGrabScopePatches.cs`) marks that call, so `OnVesselSwitchComplete` keeps the recorder live for the `onPartCouple` that follows in it.
 
 ### 2.2 Undock event
@@ -433,6 +435,7 @@ When modifying any code in this area, do not violate:
 |---|---|
 | `Source/Parsek/Controllers/ParsekFlight.cs` (+ `ParsekFlight.*.cs` partials) | the subscribed `OnPartCouple` / `OnPartUndock` / `OnVesselsUndocking` forwarders, `DeferredUndockBranch` (coroutine), `pendingDockPartnerSnapshot` field |
 | `Source/Parsek/Controllers/ParsekFlightSplitBrancher.cs` | the `OnPartCouple`, `OnPartUndock`, `OnVesselsUndocking` bodies, `CreateMergeBranch`, `CreateSplitBranch`, `HandleTreeDockMerge`, `TryBindStartDockedOriginOnUndock`, `pendingUndockRootPartSeed` field |
+| `Source/Parsek/Recording/BackgroundRecorder.MemberDocks.cs` | `NoteMemberDock`, `CompletePendingMemberDocks`, `BranchMemberDock`: a dock of background members nobody flies |
 | `Source/Parsek/Logistics/RouteProofCapture.cs` | `BuildDockRouteConnectionWindow`, `TryCompleteLatestRouteConnectionWindow`, `CompleteRouteConnectionWindowAtUndock`, `TryVerifyRoutePartSetsSeparated` |
 | `Source/Parsek/Logistics/RouteProofMetadata.cs` | `RouteConnectionWindow` data type, `IsComplete` predicate |
 | `Source/Parsek/Core/BranchPoint.cs` | `BranchPoint` + `BranchPointType` enum (Dock, Undock, Board, Breakup, EVA, ...) |

@@ -29,6 +29,7 @@ namespace Parsek.Tests
             typeof(MilestoneStore),
             typeof(GameStateRecorder),
             typeof(LedgerOrchestrator),
+            typeof(LiveBookedRows),
             typeof(KspStatePatcher),
             typeof(ParsekScenario),
             typeof(InertRecordingTrees),
@@ -508,6 +509,8 @@ namespace Parsek.Tests
             [typeof(StockActionIntentLoadTie)] = () => StockActionIntentLoadTie.NoteScenarioLoaded(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
+            // VesselNameStore.Load reads the re-spawned vessels' ids from the same node.
+            [typeof(SpawnIdentityMap)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).
             [typeof(MissionStore)] = () => MissionStore.Load(EmptyScenarioNode()),
             // The helper's ClearAllEscrow, then the cold branch's RouteStore.LoadRoutesFrom(node).
@@ -516,6 +519,9 @@ namespace Parsek.Tests
             [typeof(Parsek.Logistics.RouteEventLog)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
             // RouteStore.LoadRoutesFrom calls RouteOrchestrator.ResetCatchUpSessionState("load").
             [typeof(Parsek.Logistics.RouteOrchestrator)] = () => Parsek.Logistics.RouteStore.LoadRoutesFrom(EmptyScenarioNode()),
+            // LoadRecordingTrees (every load that reads recordings) ends with the read repair's
+            // summary, which empties its tally.
+            [typeof(BackwardPointRepair)] = () => BackwardPointRepair.LogLoadSummary(),
             // LoadCrewAndGroupState: the group hierarchy and the hidden groups.
             [typeof(GroupHierarchyStore)] = () =>
             {

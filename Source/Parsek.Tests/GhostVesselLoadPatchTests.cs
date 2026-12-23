@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Parsek.Patches;
 using Xunit;
 
@@ -165,33 +166,36 @@ namespace Parsek.Tests
             return n;
         }
 
-        /// <summary>
-        /// A ghost a foreign lane owns is refused at the map icon click before the own
-        /// recording lookup: the decider says so and writes exactly one Verbose GhostMap line
-        /// naming the site, the pid, the lane and the recording.
-        /// </summary>
         [Fact]
-        public void IconClick_ForeignLaneGhost_IsRefusedWithOneLine()
-        {
-            GhostMapVessels.RegisterForeignForTesting(4242u, "lane-B", "rec-B7");
-
-            Assert.True(GhostIconClickPatch.ShouldRefuseForeignLaneGhost(4242u));
-
-            Assert.Equal(1, CountForeignLaneLines());
-            Assert.Contains(logLines, l => l.Contains("[VERBOSE][GhostMap]")
-                && l.Contains("foreign-lane ghost icon-click pid=4242 lane=lane-B recording=rec-B7"));
-        }
-
-        /// <summary>An own-timeline ghost and a pid that is no ghost keep today's path, silently.</summary>
-        [Fact]
-        public void IconClick_OwnTimelineGhostAndNonGhost_AreNotRefused()
+        public void ARefusedAction_SaysWhoseGhostItIs_OnlyForARival()
         {
             GhostMapVessels.Register(4243u, GhostMapVesselOwner.OwnTimeline);
             GhostMapVessels.RegisterForeignForTesting(4242u, "lane-B", "rec-B7");
 
-            Assert.False(GhostIconClickPatch.ShouldRefuseForeignLaneGhost(4243u));
-            Assert.False(GhostIconClickPatch.ShouldRefuseForeignLaneGhost(9999u));
-            Assert.Equal(0, CountForeignLaneLines());
+            Assert.Equal("<b>Ana - Kerbal X</b> is a rival's ghost and cannot be flown.",
+                ForeignLaneGhostRefusal.RefusedText(4242u, "Ghost: Ana - Kerbal X", "flown", "own"));
+            Assert.Equal("own", ForeignLaneGhostRefusal.RefusedText(4243u, "Ghost: Kerbal X", "flown", "own"));
+            Assert.Null(ForeignLaneGhostRefusal.RefusedText(9999u, "Kerbal X", "renamed", null));
+        }
+
+        /// <summary>The own timeline's text about a ghost is a promise that a rival's ghost does not keep.</summary>
+        [Fact]
+        public void EveryScreenTextOfARefusedGhost_AsksWhoseItIsFirst()
+        {
+            string patches = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek", "Patches");
+            int found = 0;
+            foreach (string file in Directory.GetFiles(patches, "*.cs"))
+            {
+                string source = File.ReadAllText(file);
+                for (int at = source.IndexOf("</b> is a ghost vessel", StringComparison.Ordinal); at >= 0;
+                    at = source.IndexOf("</b> is a ghost vessel", at + 1, StringComparison.Ordinal))
+                {
+                    found++;
+                    int from = Math.Max(0, at - 1100);
+                    Assert.Matches(@"RefusedText\(|ShouldRefuseForeignLaneGhost\(", source.Substring(from, at - from));
+                }
+            }
+            Assert.Equal(4, found);
         }
 
         /// <summary>
@@ -234,7 +238,6 @@ namespace Parsek.Tests
 
             GhostMapVessels.Unregister(6000u);
             Assert.False(GhostVesselSwitchPatch.ShouldRefuseForeignLaneGhost(6000u));
-            Assert.False(GhostIconClickPatch.ShouldRefuseForeignLaneGhost(6000u));
         }
 
         /// <summary>The query itself: the owner of a foreign pid, nothing for an own or unknown pid.</summary>

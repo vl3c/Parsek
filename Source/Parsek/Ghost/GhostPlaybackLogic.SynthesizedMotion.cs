@@ -1042,17 +1042,56 @@ namespace Parsek
             return lastAimed.x != current.x || lastAimed.y != current.y;
         }
 
+        /// <summary>Passes a pair of arms that aim at each other gets; the slowest known (AirplanePlus kruegerflap) settles in about 10.</summary>
+        internal const int LookAtSettlePasses = 16;
+        /// <summary>|dot| of a mover's rotation before and after a pass above which it stands still (about 0.1 degrees).</summary>
+        private const float LookAtSettledDot = 0.9999995f;
+
         /// <summary>
-        /// Applies a part's transform constraints in list (config) order. Stock
+        /// Calls <paramref name="flag"/> for every constraint whose target hangs under a mover of a
+        /// LATER constraint (<paramref name="targetUnderMover"/>: target's index, mover's index).
+        /// </summary>
+        internal static void FlagAimsAtLaterMovers(int count, System.Func<int, int, bool> targetUnderMover,
+            System.Action<int> flag)
+        {
+            for (int i = 0; i < count; i++)
+                for (int later = i + 1; later < count; later++)
+                    if (targetUnderMover(i, later))
+                    {
+                        flag(i);
+                        break;
+                    }
+        }
+
+        /// <summary>
+        /// Applies a part's transform constraints. The live part runs its list every LateUpdate, so
+        /// two arms that aim at each other's tips settle over a few frames; the ghost applies the
+        /// list once per pose write, so such a list is repeated until nothing turns any more.
+        /// </summary>
+        internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
+        {
+            if (constraints == null) return;
+            bool settles = false;
+            for (int i = 0; i < constraints.Count && !settles; i++)
+                settles = constraints[i] != null && constraints[i].aimsAtLaterMover;
+            for (int pass = 0; pass < (settles ? LookAtSettlePasses : 1); pass++)
+                if (!ApplyLookAtConstraintsOnce(constraints)) return;
+        }
+
+        /// <summary>
+        /// One pass in list (config) order; true when a look-at still turned its mover. Stock
         /// <c>FXModuleLookAtConstraint.Track</c> (KSP 1.12.5, decompiled): every mover
         /// <c>LookAt(target, part.transform.up)</c>. ReStock (Restock.dll, decompiled):
         /// <c>LookAtConstraint.Update</c> sets <c>rotation = LookRotation(target.position -
         /// mover.position, mover.up)</c>; <c>CopyRotationConstraint</c> / <c>CopyPositionConstraint</c>
         /// copy the target's rotation / position, local when <c>isLocal</c>, else world.
+        /// <c>ModuleAdvancedLookAtConstraint</c> (DeployableEngines.dll, decompiled) is ReStock's
+        /// look-at with the target's own up.
         /// </summary>
-        internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ApplyLookAtConstraintsOnce(List<LookAtConstraintGhostInfo> constraints)
         {
-            if (constraints == null) return;
+            bool turned = false;
             for (int i = 0; i < constraints.Count; i++)
             {
                 LookAtConstraintGhostInfo c = constraints[i];
@@ -1065,19 +1104,26 @@ namespace Parsek
                         Vector3 up = c.upReference.up;
                         for (int m = 0; m < c.movers.Count; m++)
                         {
-                            if (c.movers[m] != null)
-                                c.movers[m].LookAt(c.target, up);
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            Quaternion before = mover.rotation;
+                            mover.LookAt(c.target, up);
+                            turned |= Mathf.Abs(Quaternion.Dot(before, mover.rotation)) < LookAtSettledDot;
                         }
                         break;
                     }
                     case GhostTransformConstraintKind.LookAtSelfUp:
+                    case GhostTransformConstraintKind.LookAtTargetUp:
                         for (int m = 0; m < c.movers.Count; m++)
                         {
                             Transform mover = c.movers[m];
                             if (mover == null) continue;
                             Vector3 forward = c.target.position - mover.position;
                             if (!IsUsableLookDirection(forward)) continue;
-                            mover.rotation = Quaternion.LookRotation(forward, mover.up);
+                            Quaternion before = mover.rotation;
+                            mover.rotation = Quaternion.LookRotation(forward,
+                                c.kind == GhostTransformConstraintKind.LookAtTargetUp ? c.target.up : mover.up);
+                            turned |= Mathf.Abs(Quaternion.Dot(before, mover.rotation)) < LookAtSettledDot;
                         }
                         break;
                     case GhostTransformConstraintKind.CopyRotation:
@@ -1100,6 +1146,7 @@ namespace Parsek
                         break;
                 }
             }
+            return turned;
         }
 
         /// <summary>
@@ -1128,10 +1175,10 @@ namespace Parsek
                 ControlSurfaceGhostInfo c = synth.controlSurfaces[i];
                 if (c?.surfaceTransforms == null || c.surfaceTransforms.Count == 0) continue;
 
-                // PRECEDENCE (risk 4): a DEPLOYED deployable pose on the same part owns this
+                // PRECEDENCE (risk 4): a DEPLOYED deployable pose of the same surface owns this
                 // transform. An extended airbrake is a brake pose, and S2 is mid-clip or holding
                 // it; deflecting on top would fight the transition.
-                if (IsDeployablePoseHeldForPart(state, c.partPersistentId))
+                if (IsDeployablePoseHeldForSurface(state, c.partPersistentId, c.moduleIndex))
                     continue;
 
                 float bodyRate = 0f;
@@ -1160,10 +1207,6 @@ namespace Parsek
             GhostPlaybackState state, SynthesizedMotionGhostInfos synth, double deltaSeconds)
         {
             if (synth.sunTrackers == null || synth.sunTrackers.Count == 0) return;
-
-            CelestialBody sun = Planetarium.fetch?.Sun;
-            if (sun == null) return;
-            Vector3d sunPosition = sun.position;
 
             for (int i = 0; i < synth.sunTrackers.Count; i++)
             {
@@ -1212,6 +1255,8 @@ namespace Parsek
                 }
 
                 Transform pivot = s.pivotTransform;
+                CelestialBody target = ResolveTrackingBody(state, s.target);
+                if (target == null) continue;
 
                 // BOTH the axis and the reference are read in the PIVOT'S OWN NEUTRAL FRAME, and
                 // that is the whole of the 2026-08-11 H36 fix. ApplySunTrackingAngle POST-multiplies
@@ -1238,7 +1283,7 @@ namespace Parsek
                 Quaternion neutralWorld = parentRotation * s.neutralRotation;
                 Vector3 axisWorld = neutralWorld * ResolveSunTrackingAxisLocal(s.axisLocal);
                 Vector3 referenceForward = neutralWorld * ResolveSunTrackingReferenceLocal(s.axisLocal);
-                Vector3 toSun = (Vector3)(sunPosition - (Vector3d)pivot.position);
+                Vector3 toSun = (Vector3)(target.position - (Vector3d)pivot.position);
 
                 if (!TryComputeAimAngleDegrees(
                         toSun, axisWorld, referenceForward,
@@ -1264,10 +1309,35 @@ namespace Parsek
                 }
 
                 s.currentAngleDegrees = SlewTowardDegrees(
-                    s.currentAngleDegrees, aim, SunTrackingSlewDegPerSec, deltaSeconds);
+                    s.currentAngleDegrees, WithAlignmentOffset(aim, s.alignmentOffsetDegrees),
+                    SunTrackingSlewDegPerSec, deltaSeconds);
                 s.hasAimed = true;
                 ApplySunTrackingAngle(s);
             }
+        }
+
+        /// <summary>
+        /// The body a tracker turns to, as stock's <c>ModuleDeployablePart.OnStart</c> picks it from
+        /// <c>trackingMode</c>; CURRENT follows the ship to its next planet.
+        /// </summary>
+        private static CelestialBody ResolveTrackingBody(
+            GhostPlaybackState state, ModuleDeployablePart.TrackingMode mode)
+        {
+            switch (mode)
+            {
+                case ModuleDeployablePart.TrackingMode.HOME: return Planetarium.fetch?.Home;
+                case ModuleDeployablePart.TrackingMode.CURRENT: return ResolveCachedGhostBody(state);
+                default: return Planetarium.fetch?.Sun;
+            }
+        }
+
+        /// <summary>Pure: an aim angle turned by the module's offset, kept within half a turn.</summary>
+        internal static float WithAlignmentOffset(float aimDegrees, float offsetDegrees)
+        {
+            float angle = aimDegrees + offsetDegrees;
+            while (angle > 180f) angle -= 360f;
+            while (angle < -180f) angle += 360f;
+            return angle;
         }
 
         private static void ApplySunTrackingAngle(SunTrackingGhostInfo s)
@@ -1344,15 +1414,15 @@ namespace Parsek
             Transform pivot = s.pivotTransform;
             if (pivot == null) return gate + " pivot=null";
 
-            CelestialBody sun = Planetarium.fetch?.Sun;
-            if (sun == null) return gate + " sun=absent";
+            CelestialBody target = ResolveTrackingBody(state, s.target);
+            if (target == null) return gate + $" target={s.target} absent";
 
             Quaternion parentRotation =
                 pivot.parent != null ? pivot.parent.rotation : Quaternion.identity;
             Quaternion neutralWorld = parentRotation * s.neutralRotation;
             Vector3 axisWorld = neutralWorld * ResolveSunTrackingAxisLocal(s.axisLocal);
             Vector3 referenceForward = neutralWorld * ResolveSunTrackingReferenceLocal(s.axisLocal);
-            Vector3 toSun = (Vector3)(sun.position - (Vector3d)pivot.position);
+            Vector3 toSun = (Vector3)(target.position - (Vector3d)pivot.position);
 
             bool resolved = TryComputeAimAngleDegrees(
                 toSun, axisWorld, referenceForward,
@@ -1390,14 +1460,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the part carries a deployable family that is deployed or mid-transition, i.e.
-        /// S2 owns its transforms this frame.
+        /// True when the surface's deployable clip is deployed or mid-transition, i.e. S2 owns its
+        /// transforms this frame. A part with several clips answers for the surface's own; a surface
+        /// with no clip there, and a part with one clip, answer for the part's.
         /// </summary>
-        private static bool IsDeployablePoseHeldForPart(GhostPlaybackState state, uint partPersistentId)
+        internal static bool IsDeployablePoseHeldForSurface(
+            GhostPlaybackState state, uint partPersistentId, int moduleIndex)
         {
             if (state?.deployableInfos == null) return false;
             if (!state.deployableInfos.TryGetValue(partPersistentId, out DeployableGhostInfo d) || d == null)
                 return false;
+            d = SelectDeployableClip(d, moduleIndex) ?? d;
             return d.transitionActive || d.currentDeployed;
         }
 

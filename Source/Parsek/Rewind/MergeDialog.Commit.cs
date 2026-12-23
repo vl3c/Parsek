@@ -503,8 +503,7 @@ namespace Parsek
                 ParsekLog.Warn("MergeDialog",
                     "Merge & Seal: resolved provisional is null after merge - " +
                     "cannot seal");
-                ParsekLog.ScreenMessage(
-                    MergeAndSealFailedMessage, 4f);
+                SettledSceneNotices.Post(MergeAndSealFailedMessage, 4f);
                 return;
             }
 
@@ -514,15 +513,14 @@ namespace Parsek
             {
                 ParsekLog.Info("MergeDialog",
                     $"Merge & Seal: sealed re-fly slot after merge rec={recId}");
-                ParsekLog.ScreenMessage("Re-Fly slot sealed", 3f);
+                SettledSceneNotices.Post("Re-Fly slot sealed", 3f);
             }
             else
             {
                 ParsekLog.Warn("MergeDialog",
                     $"Merge & Seal: seal failed after merge rec={recId} " +
                     $"reason={sealReason ?? "<none>"}");
-                ParsekLog.ScreenMessage(
-                    MergeAndSealFailedMessage, 4f);
+                SettledSceneNotices.Post(MergeAndSealFailedMessage, 4f);
             }
         }
 

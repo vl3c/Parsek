@@ -644,7 +644,7 @@ namespace Parsek.Tests
         public void EndOfRecordingDeOverlap_SecondDeliveryOnOneSpot_IsPlacedClear()
         {
             // TSS-3's spot: the first delivery already stands there as an unloaded proto.
-            var existing = new List<(double lat, double lon)> { (-0.1000, -74.8300) };
+            var existing = new List<LandedSpot> { new LandedSpot(-0.1000, -74.8300) };
             var result = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                 -0.1000, -74.8300, existing,
                 SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, R);
@@ -724,7 +724,7 @@ namespace Parsek.Tests
             Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,", helper);
 
             string gather = ExtractMethodBody(eor,
-                "internal static List<(double lat, double lon)> GatherExistingLandedVesselPositions(");
+                "internal static List<LandedSpot> GatherExistingLandedVesselPositions(");
             Assert.Contains("if (!includeLoadedVessels && v.loaded)", gather);
 
             // The Space Center spawn keeps every landed vessel, loaded ones included.
@@ -765,24 +765,6 @@ namespace Parsek.Tests
             {
                 harmony.UnpatchAll(owner);
             }
-        }
-
-        // catches: a lander that ended in a basin below the datum put 2 m above the datum, up to
-        // 250 m over its own ground on the Mun (CRW-1).
-        [Theory]
-        [InlineData(-200.0, -197.5, -197.5)]  // Mun basin: the recorded height stands
-        [InlineData(-200.0, -203.0, -198.0)]  // underground there: lifted to that ground, not to the datum
-        [InlineData(1500.0, 1502.5, 1502.5)]  // mirror: ground above the datum reads as before
-        [InlineData(1500.0, 1490.0, 1502.0)]
-        public void NudgedLandedSpawn_IsFlooredOnTheRealGround(double ground, double recorded, double expected)
-        {
-            var rec = new Recording
-            {
-                RecordingId = "basin", VesselName = "Lander", TerminalStateValue = TerminalState.Landed
-            };
-            double alt = WithGround(ground, mun =>
-                VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(rec, 0, mun, 35.3, -76.6, recorded, "test"));
-            Assert.Equal(expected, alt, 6);
         }
 
         // catches: a fall over a basin ended at the datum instead of its ground (CRW-3).

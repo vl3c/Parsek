@@ -830,6 +830,7 @@ namespace Parsek
                 case GameActionType.VesselRecovered:      return TimelineEntryType.LegacyEvent;
                 case GameActionType.VesselTerminated:     return TimelineEntryType.LegacyEvent;
                 case GameActionType.VesselEnded:          return TimelineEntryType.LegacyEvent;
+                case GameActionType.VesselDestroyed:      return TimelineEntryType.LegacyEvent;
                 case GameActionType.MilestoneKindAchieved: return TimelineEntryType.LegacyEvent;
                 case GameActionType.MilestoneRecordReached: return TimelineEntryType.LegacyEvent;
 

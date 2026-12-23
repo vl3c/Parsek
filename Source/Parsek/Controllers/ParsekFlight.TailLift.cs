@@ -68,6 +68,8 @@ namespace Parsek
                 return phase7;
 
             TerrainCorrector.TailLiftPlan plan = ParsekFlightGhostPositioner.ResolveTailLiftPlan(recordingId, body, catalog);
+            if (plan.SurfaceUnread && pointUT > plan.RampStartUT)
+                plan = ParsekFlightGhostPositioner.ReadSurfaceForTailLift(recordingId, body, in plan, catalog);
             return phase7 + TerrainCorrector.EvaluateTailLift(pointUT, in plan);
         }
 

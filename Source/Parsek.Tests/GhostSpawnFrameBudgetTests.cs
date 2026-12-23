@@ -155,6 +155,33 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void MayBuildGhost_IsAskedOnlyWhenTheFrameHasASpawnLeft()
+        {
+            var asked = new List<int>();
+            var engine = new GhostPlaybackEngine(positioner: null) { MayBuildGhost = slot => { asked.Add(slot); return slot != 1; } };
+            Assert.True(engine.TryReserveSpawnSlotForTesting(0, "test"));
+            Assert.False(engine.TryReserveSpawnSlotForTesting(1, "test"));
+            for (int i = 0; i < GhostPlayback.MaxSpawnsPerFrame; i++)
+                engine.IncrementFrameSpawnCountForTesting();
+            Assert.False(engine.TryReserveSpawnSlotForTesting(2, "test"));
+            Assert.Equal(new[] { 0, 1 }, asked);
+        }
+
+        [Fact]
+        public void CountBuiltGhosts_LeavesOutTheStatesWithoutABuild()
+        {
+            var engine = new GhostPlaybackEngine(positioner: null);
+            engine.ghostStates[0] = new GhostPlaybackState();
+            engine.ghostStates[1] = new GhostPlaybackState { pendingVisualBuild = new PendingGhostVisualBuild() };
+            engine.overlapGhosts[0] = new List<GhostPlaybackState>
+            {
+                new GhostPlaybackState { pendingVisualBuild = new PendingGhostVisualBuild() }, new GhostPlaybackState(),
+            };
+            Assert.Equal(2, engine.CountBuiltGhosts(andBuilding: true));
+            Assert.Equal(0, engine.CountBuiltGhosts(andBuilding: false));
+        }
+
+        [Fact]
         public void TwoEngines_OnOneSharedBudget_RefuseTheThirdSpawnAcrossBoth()
         {
             var shared = new GhostSpawnFrameBudget();

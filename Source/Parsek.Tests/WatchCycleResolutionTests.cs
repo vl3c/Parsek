@@ -384,5 +384,29 @@ namespace Parsek.Tests
             // input through to the unattended vessel.
             Assert.True((WatchModeController.WatchModeLockMask & ControlTypes.PITCH) == ControlTypes.PITCH);
         }
+
+        // catches: W (next ghost) driving the parked rover, or Z / X the main throttle, while the
+        // camera is on the ghost. Stock binds W to the wheel throttle as well as to the pitch
+        // (GameSettings.cs:1229, :1293), S / A / D to the other wheel keys (:1290-1292), and reads
+        // Z and X under THROTTLE_CUT_MAX, not THROTTLE (FlightInputHandler.cs:462, :499).
+        [Theory]
+        [InlineData(ControlTypes.WHEEL_THROTTLE)]
+        [InlineData(ControlTypes.WHEEL_STEER)]
+        [InlineData(ControlTypes.THROTTLE_CUT_MAX)]
+        public void EveryWatchLock_HoldsTheWheelsAndTheThrottleKeys(ControlTypes control)
+        {
+            Assert.Equal(control, WatchModeController.WatchModeLockMask & control);
+            Assert.Equal(control, FarWatchController.InputLockMaskFor(false) & control);
+            Assert.Equal(control, FarWatchController.InputLockMaskFor(true) & control);
+        }
+
+        // catches: the wider mask taking the controls that steady the ship while watching.
+        [Fact]
+        public void WatchModeLockMask_LeavesSasAndTheOtherAttitudeAxes()
+        {
+            Assert.Equal((ControlTypes)0, WatchModeController.WatchModeLockMask
+                & (ControlTypes.SAS | ControlTypes.ROLL | ControlTypes.YAW | ControlTypes.RCS
+                    | ControlTypes.GROUP_BRAKES | ControlTypes.CAMERACONTROLS));
+        }
     }
 }

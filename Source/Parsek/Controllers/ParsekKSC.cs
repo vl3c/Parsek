@@ -94,6 +94,9 @@ namespace Parsek
             return objects;
         }
 
+        /// <summary>The live primary KSC ghosts by committed-list index (in-game tests only).</summary>
+        internal IReadOnlyDictionary<int, GhostPlaybackState> PrimaryGhostStatesForTesting => kscGhosts;
+
         /// <summary>
         /// Tears down every KSC ghost, primary and overlap, the way an inactive timeline
         /// does, so the next playback frame builds each one again from the current part
@@ -151,6 +154,9 @@ namespace Parsek
         // before its first loop instance is left out, so its first run plays as an ordinary
         // recording), and the per-recording loop just reads that.
         private GhostPlaybackLogic.LoopUnitSet currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+
+        /// <summary>Whether a mission loop drives that recording's ghost (in-game tests only).</summary>
+        internal bool IsLoopUnitMemberForTesting(int index) => currentLoopUnits.IsMember(index);
         // Bumped whenever currentLoopUnits is replaced, so a loop part mask reaches built ghosts.
         private int loopPartMaskGeneration;
 
@@ -177,7 +183,8 @@ namespace Parsek
         private Dictionary<uint, GhostChain> passGhostChains;
         private bool passGhostChainsBuilt;
         private bool pauseMenuOpen;
-        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor("ksc");
+        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor(
+            "ksc", passesWithoutRecalculation: LedgerOrchestrator.ClockPassesRecalculatedRowsOnly);
         internal static Action<GhostPlaybackState> PauseGhostAudioAction = GhostPlaybackLogic.PauseAllAudio;
         internal static Action<GhostPlaybackState> UnpauseGhostAudioAction = GhostPlaybackLogic.UnpauseAllAudio;
         internal static Func<int> PauseExplosionOneShotAudioAction = GhostPlaybackLogic.PauseExplosionOneShotAudio;
@@ -1075,7 +1082,7 @@ namespace Parsek
                             $"cycle={cycleIndex} loop={rec.LoopPlayback} " +
                             $"terminal={rec.TerminalStateValue}");
                 }
-                else if (!state.ghost.activeSelf)
+                else if (!state.ghost.activeSelf && !IsPastKscCullDistance(state.ghost))
                 {
                     state.ghost.SetActive(true);
                     if (loggedReshow.Add(recIdx))
@@ -2680,7 +2687,8 @@ namespace Parsek
             LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
-                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
+                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
+                    CoastLeadClock.Plain)
                 : default(LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,
@@ -2729,7 +2737,9 @@ namespace Parsek
             ghost.transform.rotation = pose.WorldRot;
             if (state != null)
                 state.deferVisibilityUntilPlaybackSync = false;
-            if (!ghost.activeSelf) ghost.SetActive(true);
+            // A culled ghost is moved while it is off: switched on here it would be off again after
+            // the caller's IsGhostInCullRange, a whole hierarchy on and off on every frame.
+            if (!ghost.activeSelf && !IsPastKscCullDistance(ghost)) ghost.SetActive(true);
             return true;
         }
 
@@ -2832,6 +2842,15 @@ namespace Parsek
             return (ghost.transform.position - cam.transform.position).magnitude;
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static bool IsPastKscCullDistance(GameObject ghost)
+        {
+            Camera cam = PlanetariumCamera.Camera;
+            // Null camera during scene transitions — process all ghosts rather than skip
+            return cam != null
+                && (ghost.transform.position - cam.transform.position).sqrMagnitude > GhostCullDistanceSq;
+        }
+
         /// <summary>
         /// Check if a ghost is within rendering distance of the KSC camera.
         /// Ghosts beyond 25km are deactivated to skip expensive part event processing.
@@ -2839,11 +2858,7 @@ namespace Parsek
         static bool IsGhostInCullRange(GameObject ghost)
         {
             if (ghost == null) return false;
-            Camera cam = PlanetariumCamera.Camera;
-            // Null camera during scene transitions — process all ghosts rather than skip
-            if (cam == null) return true;
-            float sqrDist = (ghost.transform.position - cam.transform.position).sqrMagnitude;
-            if (sqrDist > GhostCullDistanceSq)
+            if (IsPastKscCullDistance(ghost))
             {
                 if (ghost.activeSelf) ghost.SetActive(false);
                 return false;
@@ -3147,6 +3162,8 @@ namespace Parsek
             StaleVesselReplacement staleReplacement = null;
             try
             {
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
+                    return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
                     rec, "SPACECENTER", recIdx);
                 if (KscEndSpawnBodyOverrideForTesting != null)
@@ -3311,22 +3328,26 @@ namespace Parsek
                     // EVA kerbal or placed part is also not pushed off its spot by a vessel
                     // of an earlier committed tree (the capsule it came from) that already
                     // stood there when it was recorded and has not moved since.
+                    LandedFootprint footprint = VesselSpawner.ResolveSpawnFootprint(
+                        rec, spawnSnapshot, lastPt, spawnLat, spawnLon);
                     var existingLanded = VesselSpawner.GatherExistingLandedVesselPositions(
                         body, 0u, rec, spawnLat, spawnLon,
-                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters);
+                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, spawnFootprint: footprint);
                     var deOverlap = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                         spawnLat,
                         spawnLon,
                         existingLanded,
                         SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
-                        body.Radius);
+                        body.Radius,
+                        footprint);
                     if (deOverlap.Nudged)
                     {
-                        // The new spot's terrain or sea floor may sit above the recorded
-                        // altitude: re-run the floor there (Landed: PQS terrain; Splashed: the
-                        // recorded depth, never into the sea floor).
+                        // The ground at the new spot is higher or lower: a Landed ship moves
+                        // with it, a Splashed one keeps its depth, never into the sea floor.
                         double nudgedAlt = VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(
-                            rec, recIdx, body, deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                            rec, recIdx, body, spawnLat, spawnLon,
+                            deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                            VesselSpawner.ResolveSpawnWorldRotation(rec, spawnSnapshot, lastPt, body),
                             "ksc-de-overlap");
                         ParsekLog.Info("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": " +
@@ -3334,6 +3355,7 @@ namespace Parsek
                             $"(existing landed={existingLanded.Count}, " +
                             $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m, " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m" +
+                            (deOverlap.NudgedForSize ? ", ships' size" : "") +
                             (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
                             $"lat {spawnLat.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Latitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"lon {spawnLon.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Longitude.ToString("F6", CultureInfo.InvariantCulture)} " +

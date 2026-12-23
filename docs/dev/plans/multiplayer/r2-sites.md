@@ -281,7 +281,7 @@ Files (all new unless stated):
 
 | File | Module | Holds |
 |------|--------|-------|
-| `RaceCore/SiteTable.cs` | RaceCore | the table: `SiteRow` (slot, centre lat / lon, ground height, pad point, runway threshold and end, strip half-width, launch areas as P1-02 `LaunchArea` values) and `SiteTable.Get(siteTableId)`; derived values `HomePointsFor(slot)` (added by R2-05) and `LongitudeShift(slot)` (added by R2-04), each with its first production caller; `SiteRow.LaunchAreas` is a readonly field, read through `LaunchAreaGeometry.Contains`; no separate launch-area file (R3W-12 reads the rows, OV-41) |
+| `RaceCore/SiteTable.cs` | RaceCore | the table: `SiteRow` (slot, centre lat / lon, ground height, pad point, runway start spot and end, strip half-width, launch areas as P1-02 `LaunchArea` values) and `SiteTable.Get(siteTableId)`; derived values `HomePointsFor(slot)` (added by R2-05) and `LongitudeShift(slot)` (added by R2-04), each with its first production caller; `SiteRow.LaunchAreas` is a readonly field, read through `LaunchAreaGeometry.Contains`; no separate launch-area file (R3W-12 reads the rows, OV-41) |
 | `RaceCore/SitePlacementMath.cs` | RaceCore | pure placement math over doubles: the radial for a lat / lon and the decal offset for a height (R2-03), the city offset and the `reorientFinalAngle` correction for a longitude shift (R2-04) |
 | `RaceCore/RaceSitesPlan.cs` | RaceCore | `SitesState` (Stock, or table id + home slot) and the pure reconcile decision `Decide(applied, wanted)` |
 | `RaceCore/RaceSitesSequence.cs` | RaceCore | the ordered apply and restore steps over a port `IRaceSitesWorld`, with rollback on a failed step |
@@ -351,10 +351,10 @@ Logging (tag `RaceSites`, design section 10):
 #### R2-01 Site table and the reconcile decision, wired log-only
 
 - **Change:** `RaceCore/SiteTable.cs` with table `kerbin-equator-1`: site 0 from the stock
-  numbers (pad -0.0972 / -74.5575, runway threshold -0.0502 / -74.7300 as in
+  numbers (pad -0.0972 / -74.5575, runway start spot -0.048685 / -74.724506 as in
   SpawnCollisionDetector.cs:216-225, footprint centre -0.074 / -74.64, ground 66 m); sites 1
   to 3 PROVISIONAL, the ones S4b flew on (106.7 E / 135 m, 18.8 E / 520 m, 162.3 W / 676 m, all at
-  -0.074), until S1b. Pad, runway threshold and end of site k are site 0's points shifted by the centre
+  -0.074), until S1b. Pad, runway start spot and end of site k are site 0's points shifted by the centre
   longitude difference (same latitude, same orientation); launch areas per row as P1-02
   `LaunchArea` values (pad `LaunchArea.Circle` 100 m, runway `LaunchArea.Strip` plus 50 m;
   design 7.3, 13.C.7), the only race launch-area definition: R3W-12 tests a point against a
@@ -594,7 +594,7 @@ Logging (tag `RaceSites`, design section 10):
   site 0, sign and size for each site, wraps); `RaceSitesSequenceTests` (the city moves
   only after the decals, restores before they go). In-game `RaceSites.HomeSiteMoved`
   (SPACECENTER, RACE-9): `SpaceCenter.Instance.Latitude/Longitude` within 50 m of the table
-  centre; the LaunchPad and Runway spawn points equal the table's pad and runway threshold
+  centre; the LaunchPad and Runway spawn points equal the table's pad and runway start spot
   within 2 m; runway bearing (threshold to end) equal to stock within 0.1 degree (catches a
   wrong sign of the angle correction); `RaceSitesStock.StockRestored` (single-player save
   after a race save, SITES-2): every baseline field equal to stock.

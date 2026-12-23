@@ -121,6 +121,9 @@ namespace Parsek
         private static readonly string[] RateKeys = { "name", "rate", "resourceFlowMode" };
         private static readonly string[] ProcessKeys = { "name", "amount", "resourceFlowMode" };
         private static readonly string[] RatioKeys = { "ResourceName", "Ratio", "FlowMode" };
+        // Without DumpExcess a converter stops when the tanks for what it makes are full, and with it goes on. Stock
+        // asks it of the outputs only (decompiled ResourceConverter.ProcessRecipe).
+        private static readonly string[] MadeRatioKeys = RatioKeys.Concat(new[] { "DumpExcess" }).ToArray();
         // The values above and below that are a resource's name.
         private static readonly string[] ResourceNameKeys = { "ablativeResource", "outputResource", "resourceName", "ResourceName", "propellantResourceName" };
 
@@ -416,7 +419,8 @@ namespace Parsek
             }
             foreach (string kind in keys.Resources)
             {
-                string[] of = kind == "PROPELLANT" ? PropellantKeys : keys.Ratios ? RatioKeys : kind == "RESOURCE_PROCESS" ? ProcessKeys : RateKeys;
+                string[] of = kind == "PROPELLANT" ? PropellantKeys : keys.Ratios ? kind == "OUTPUT_RESOURCE" ? MadeRatioKeys : RatioKeys
+                    : kind == "RESOURCE_PROCESS" ? ProcessKeys : RateKeys;
                 // Stock passes over one that names no resource.
                 ConfigNode[] named = node.GetNodes(kind).Where(r => !string.IsNullOrEmpty(r.GetValue(of[0]))).ToArray();
                 resources.UnionWith(named.Select(r => Clean(r.GetValue(of[0]))));

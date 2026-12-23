@@ -24,12 +24,14 @@ namespace Parsek
         private readonly ParsekFlightGhostPositioner positioner;
         private readonly GhostPlaybackEngine engine;
         private readonly RivalPlaybackPolicy policy;
+        private readonly RivalMapPresence map;
 
         // One entry per flight, reused from frame to frame.
         private readonly TrajectoryPlaybackFlags[] flags;
         private readonly RivalLaneVerdict[] verdicts;
         private readonly Func<string, bool> isShown;
         private readonly RivalOpenQueue opens;
+        private readonly RivalGhostRoom room = new RivalGhostRoom();
         private readonly RivalStyleSource styles;
         private readonly string[] labels;
         private GUIStyle labelStyle;
@@ -96,7 +98,10 @@ namespace Parsek
                         (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
                             => positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place),
                 };
+                engine.MayBuildGhost = slot => room.Take(
+                    engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state));
                 policy = new RivalPlaybackPolicy(engine);
+                map = new RivalMapPresence(store.Flights, styles, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
                     + " sharedSpawnBudget=" + (spawnBudget != null));
@@ -121,6 +126,18 @@ namespace Parsek
         /// <summary>Null when the lane could not be built.</summary>
         internal GhostPlaybackEngine Engine => engine;
 
+        /// <summary>Null when the lane could not be built.</summary>
+        internal RivalMapPresence Map => map;
+
+        /// <summary>
+        /// Before stock focuses another vessel by its place in the live list and reloads: the save it
+        /// reloads from holds no ghost, so none may stand in the list (the own ones go beside it).
+        /// </summary>
+        internal void ClearMapForFarSwitch()
+        {
+            map?.RemoveAll("far-switch");
+        }
+
         internal bool IsStopped => stopped;
 
         internal RivalLaneVerdict VerdictOf(int slot) => verdicts[slot];
@@ -139,6 +156,9 @@ namespace Parsek
                 double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
                 opens.Tick(store.Flights, ut, lead, isShown);
                 RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts);
+                int own = host.Engine != null ? host.Engine.CountBuiltGhosts(andBuilding: false) : 0;
+                int rivals = engine.CountBuiltGhosts(andBuilding: true);
+                room.Begin(own + rivals);
                 engine.UpdatePlayback(store.Flights, flags, new FrameContext
                 {
                     currentUT = ut,
@@ -154,6 +174,11 @@ namespace Parsek
                     autoLoopIntervalSeconds = LoopTiming.DefaultLoopIntervalSeconds,
                     activeReFlyMarker = null,
                 });
+                map.Tick(ut, Time.realtimeSinceStartup);
+                if (room.Refused > 0)
+                    ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
+                        "no room for more ghosts: refused={0} own={1} rivals={2} max={3}", room.Refused, own, rivals,
+                        RivalGhostRoom.MaxGhosts));
             }
             catch (Exception ex)
             {
@@ -303,7 +328,8 @@ namespace Parsek
         {
             try
             {
-                // Each is null when the lane could not be built.
+                // Each is null when the lane could not be built. The map vessels first: they are stock's.
+                map?.Dispose();
                 policy?.Dispose();
                 engine?.Dispose();
                 positioner?.ClearOrbitPlaybackCaches();

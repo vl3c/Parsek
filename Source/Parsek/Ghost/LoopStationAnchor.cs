@@ -266,6 +266,10 @@ namespace Parsek
         /// wrapped rev puts the skewed instant on the other side of a wrap (a whole number of
         /// parking revs, GhostPlaybackLogic.LoopApproachTimeline).</summary>
         internal double WrapSeconds;
+        /// <summary>The coast lead at the drawn instant (a direct hop's extra laps,
+        /// GhostPlaybackLogic.LoopApproachTimeline.CoastLeadAt): inside the hold every instant has
+        /// one PositionUT, and an orbit is read at PositionUT plus this. 0 outside a hold.</summary>
+        internal double CoastLeadSeconds;
         internal uint StationPid;
         internal string StationGuid;
         /// <summary>The approach run's first section (the plan's <see cref="LoopStationApproachPlan.SectionIndex"/>).</summary>

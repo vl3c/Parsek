@@ -351,6 +351,20 @@ namespace Parsek.Tests
             Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
         }
 
+        /// <summary>Each field of a page is wired to it in <c>PrepareFields</c>, which takes a live window (lane RACE-21).</summary>
+        [Fact]
+        public void TypingTakesTheAnswerAway_AndLeavesThePage()
+        {
+            Shown dialog = OnJoinSeat(new Host());
+            PopupDialog window = dialog.Popup;
+            dialog.createAnswer = dialog.joinAnswer = dialog.changeAnswer = "old";
+            dialog.ForgetAnswers();
+            // A blank, not nothing: the line keeps its place on the page.
+            Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Same(window, dialog.Popup);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

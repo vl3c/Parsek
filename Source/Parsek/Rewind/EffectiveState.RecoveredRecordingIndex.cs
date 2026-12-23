@@ -16,6 +16,8 @@ namespace Parsek
         // Recording id to the UT of its earliest recovery / termination row.
         private static Dictionary<string, double> recoveryRowRecordingIds;
         private static Dictionary<string, double> terminatedRowRecordingIds;
+        // Lost ship's recording id to the VesselDestroyed rows that name it.
+        private static Dictionary<string, List<GameAction>> lossRowsByLostRecordingId;
 
         /// <summary>
         /// Live wrapper of <see cref="RecoveredRecordingEvidence.IsRecoveredByLedgerRow"/> over
@@ -40,7 +42,8 @@ namespace Parsek
         /// <summary>
         /// Live wrapper of <see cref="RecoveredRecordingEvidence.IsTerminatedByLedgerRow"/> over
         /// <see cref="EffectiveState.ComputeELS"/>: the player terminated the vessel this
-        /// recording's end left in the world (a tombstoned row no longer counts).
+        /// recording's end left in the world, or another flight destroyed it (a tombstoned row
+        /// no longer counts, nor does a loss <see cref="EarliestLossRowUT"/> leaves out).
         /// </summary>
         internal static bool IsTerminatedByLedgerRowLive(Recording rec)
         {
@@ -52,13 +55,14 @@ namespace Parsek
             lock (indexLock)
             {
                 EnsureEvidenceIndex(els);
-                return terminatedRowRecordingIds.ContainsKey(rec.RecordingId);
+                return terminatedRowRecordingIds.ContainsKey(rec.RecordingId)
+                    || !double.IsNaN(EarliestLossRowUT(rec.RecordingId));
             }
         }
 
         /// <summary>
-        /// Live: when the player removed the vessel this recording's end left in the world, the
-        /// UT of its earliest recovery or termination row in the effective ledger, or NaN when it
+        /// Live: when the vessel this recording's end left in the world left it, the UT of its
+        /// earliest recovery, termination or loss row in the effective ledger, or NaN when it
         /// holds none (the same rows as <see cref="IsRecoveredByLedgerRowLive"/> and
         /// <see cref="IsTerminatedByLedgerRowLive"/>). Those two refuse the end spawn at every
         /// UT; map presence needs the moment, because until then the vessel was there.
@@ -76,6 +80,12 @@ namespace Parsek
                 EnsureEvidenceIndex(els);
                 bool recovered = recoveryRowRecordingIds.TryGetValue(rec.RecordingId, out double recoveredUT);
                 bool terminated = terminatedRowRecordingIds.TryGetValue(rec.RecordingId, out double terminatedUT);
+                double lossUT = EarliestLossRowUT(rec.RecordingId);
+                if (!double.IsNaN(lossUT) && (!terminated || lossUT < terminatedUT))
+                {
+                    terminated = true;
+                    terminatedUT = lossUT;
+                }
                 if (recovered && terminated) return Math.Min(recoveredUT, terminatedUT);
                 return recovered ? recoveredUT : terminated ? terminatedUT : double.NaN;
             }
@@ -96,8 +106,35 @@ namespace Parsek
             {
                 EnsureEvidenceIndex(els);
                 return recoveryRowRecordingIds.ContainsKey(rec.RecordingId)
-                    || terminatedRowRecordingIds.ContainsKey(rec.RecordingId);
+                    || terminatedRowRecordingIds.ContainsKey(rec.RecordingId)
+                    || !double.IsNaN(EarliestLossRowUT(rec.RecordingId));
             }
+        }
+
+        // Caller holds indexLock. The UT of the earliest loss of the ship recordingId left in the
+        // world, NaN when none. While a Re-Fly runs, the flight it replaces has not happened from
+        // the rewind point on (a loss before it stays), so a ship only that flight destroyed is in
+        // the world and can be hit or missed again; the merge then retires the row for good.
+        private static double EarliestLossRowUT(string recordingId)
+        {
+            if (!lossRowsByLostRecordingId.TryGetValue(recordingId, out List<GameAction> rows))
+                return double.NaN;
+            var scenario = ParsekScenario.Instance;
+            ReFlySessionMarker marker = object.ReferenceEquals(null, scenario)
+                ? null : scenario.ActiveReFlySessionMarker;
+            HashSet<string> replaced = marker == null
+                ? null : ComputeSubtreeClosureInternal(marker, marker.OriginChildRecordingId);
+            double earliest = double.NaN;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction row = rows[i];
+                if (replaced != null && row.UT >= marker.RewindPointUT
+                    && !string.IsNullOrEmpty(row.RecordingId) && replaced.Contains(row.RecordingId))
+                    continue;
+                if (double.IsNaN(earliest) || row.UT < earliest)
+                    earliest = row.UT;
+            }
+            return earliest;
         }
 
         /// <summary>
@@ -116,20 +153,29 @@ namespace Parsek
                 : double.NaN;
         }
 
-        // Caller holds indexLock. Rebuilds both id sets in one pass when the ELS list changed.
+        // Caller holds indexLock. Rebuilds the id sets in one pass when the ELS list changed.
         private static void EnsureEvidenceIndex(IReadOnlyList<GameAction> els)
         {
             if (object.ReferenceEquals(els, indexedEls)
                 && recoveryRowRecordingIds != null
-                && terminatedRowRecordingIds != null)
+                && terminatedRowRecordingIds != null
+                && lossRowsByLostRecordingId != null)
                 return;
             var recovered = new Dictionary<string, double>(StringComparer.Ordinal);
             var terminated = new Dictionary<string, double>(StringComparer.Ordinal);
+            var losses = new Dictionary<string, List<GameAction>>(StringComparer.Ordinal);
             if (els != null)
             {
                 for (int i = 0; i < els.Count; i++)
                 {
                     var a = els[i];
+                    if (a != null && RecoveredRecordingEvidence.IsVesselDestroyedRow(a, a.LostRecordingId))
+                    {
+                        if (!losses.TryGetValue(a.LostRecordingId, out List<GameAction> rows))
+                            losses[a.LostRecordingId] = rows = new List<GameAction>();
+                        rows.Add(a);
+                        continue;
+                    }
                     if (a == null || string.IsNullOrEmpty(a.RecordingId)) continue;
                     if (RecoveredRecordingEvidence.IsRecoveryRow(a, a.RecordingId, double.NegativeInfinity))
                         NoteEarliestRow(recovered, a);
@@ -139,6 +185,7 @@ namespace Parsek
             }
             recoveryRowRecordingIds = recovered;
             terminatedRowRecordingIds = terminated;
+            lossRowsByLostRecordingId = losses;
             indexedEls = els;
         }
 
@@ -155,6 +202,7 @@ namespace Parsek
                 indexedEls = null;
                 recoveryRowRecordingIds = null;
                 terminatedRowRecordingIds = null;
+                lossRowsByLostRecordingId = null;
             }
         }
     }

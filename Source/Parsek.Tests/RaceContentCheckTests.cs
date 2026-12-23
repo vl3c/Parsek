@@ -544,12 +544,62 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AnInstallThatCannotBeRead_DiffersFromEveryRace()
+        public void AnInstallThatCannotBeRead_DiffersFromEveryRace_UntilItReads()
         {
-            ContentProbe.ReadForTesting = () => throw new FormatException("a mod");
-            Assert.StartsWith("content-differs Parsek could not read", Judge(Link(false), out _));
-            Assert.True(ContentProbe.DiffFor(Link(), false).TreeDiffers);
+            bool fails = true;
+            ContentProbe.ReadForTesting = () =>
+            {
+                read++;
+                return fails ? throw new FormatException("a mod") : install;
+            };
+            RaceContentDiff unread = ContentProbe.DiffFor(Link(), false);
+            Assert.True(unread.TreeDiffers && unread.OnlyUnread);
             Assert.Contains(log, l => l.Contains("[ERROR][Race]") && l.Contains("a mod"));
+            fails = false;
+            Assert.False(ContentProbe.DiffFor(Link(), false).Any);
+            Assert.False(ContentProbe.DiffFor(Link(), false).Any);
+            Assert.Equal(2, read);
+        }
+
+        /// <summary>The setting keeps a changed KSP out, not a player from the save he has.</summary>
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        public void ALoad_IsNeverRefusedForWhatCannotBeRead(bool allow, bool worldOnly)
+        {
+            if (worldOnly)
+                ContentProbe.ReadWorldForTesting = () => throw new FormatException("a mod");
+            else
+                ContentProbe.ReadForTesting = () => throw new FormatException("a mod");
+            bool waits;
+            Assert.NotNull(Judge(Link(allow), out waits));
+            Assert.True(waits);
+            Assert.StartsWith("Parsek could not compare this KSP with the one this game was made for:\n\nParsek could not read the "
+                + (worldOnly ? "physics settings" : "tech tree"), shown);
+            Assert.Equal(1, Lines("Content check: result=warn"));
+            clickContinue();
+            Assert.Equal(1, started);
+
+            // Where no window can be it starts with the text as a message.
+            var said = new List<string>();
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => said.Add(text);
+            shown = null;
+            Assert.Null(Judge(Link(allow), out waits, atMainMenu: false));
+            Assert.False(waits);
+            Assert.Null(shown);
+            Assert.StartsWith("Parsek could not compare", Assert.Single(said));
+        }
+
+        [Fact]
+        public void ADifferenceThatWasFound_StillRefusesALoad_WhateverElseCannotBeRead()
+        {
+            MoveTree();
+            ContentProbe.ReadWorldForTesting = () => throw new FormatException("a mod");
+            bool waits;
+            Assert.StartsWith("content-differs ", Judge(Link(false), out waits));
+            Assert.False(waits);
+            Assert.Null(shown);
         }
 
         /// <summary>The question comes before the sites are touched, and only on stock's own Kerbin.</summary>
@@ -597,14 +647,14 @@ namespace Parsek.Tests
             return diff;
         }
 
-        private string Run(bool allow, Func<string, bool> confirm)
+        private string Run(bool allow, Func<string, bool> confirm, RaceContentDiff diff = null)
         {
             RaceCreateRequest request = RaceCreatePlanTests.Request();
             request.AllowUnscoredPlay = allow;
             RaceCreatePlan plan;
             string reason;
             Assert.True(RaceCreatePlan.TryBuild(request, RaceCreatePlanTests.Install(), out plan, out reason), reason);
-            ParsekRaceSetup.Run(plan, save, shared, out reason, Differs(), confirm);
+            ParsekRaceSetup.Run(plan, save, shared, out reason, diff ?? Differs(), confirm);
             return reason;
         }
 
@@ -622,6 +672,22 @@ namespace Parsek.Tests
             AssertNothingWritten();
             Assert.Equal("This KSP is not the one this game was made for: Wing has other values than in stock KSP.",
                 RaceSetupText.ForReason("content-differs Wing has other values than in stock KSP."));
+        }
+
+        /// <summary>A new save is another matter than one the player has: the setting decides.</summary>
+        [Fact]
+        public void AnInstallThatCannotBeRead_IsRefusedOrAskedAbout()
+        {
+            RaceContentDiff unread = RaceContentCheck.Unreadable("FormatException");
+            Assert.StartsWith("content-differs Parsek could not read", Run(false, text => throw new InvalidOperationException(), unread));
+            AssertNothingWritten();
+            string asked = null;
+            Assert.Equal("content-not-confirmed", Run(true, text =>
+            {
+                asked = text;
+                return false;
+            }, unread));
+            Assert.StartsWith("Parsek could not compare this KSP", asked);
         }
 
         [Fact]

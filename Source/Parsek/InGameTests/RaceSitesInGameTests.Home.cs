@@ -92,8 +92,8 @@ namespace Parsek.InGameTests
                 + " launchPoint=" + G(latitude) + "," + G(longitude));
             InGameAssert.AreEqual(KscExclusionZone.Pad, KscZone(latitude, longitude, world), "the home launch pad");
             // The stock KSC keeps its constant, which lies beside the place stock sets a plane down.
-            InGameAssert.AreEqual(KscExclusionZone.Runway, KscZone(LiveHomeSpaceCenter.Current.RunwayThresholdLatitude,
-                LiveHomeSpaceCenter.Current.RunwayThresholdLongitude, world), "the home runway");
+            InGameAssert.AreEqual(KscExclusionZone.Runway, KscZone(LiveHomeSpaceCenter.Current.RunwayStartLatitude,
+                LiveHomeSpaceCenter.Current.RunwayStartLongitude, world), "the home runway");
             foreach (SiteRow site in Rows)
                 if (site != home)
                     InGameAssert.AreEqual(KscExclusionZone.None, KscZone(site.PadLatitude, site.PadLongitude, world),

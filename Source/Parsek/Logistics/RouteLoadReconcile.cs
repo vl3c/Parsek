@@ -323,7 +323,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// True when the loop index space of <paramref name="live"/> is the one
         /// <paramref name="saved"/>'s cursors were counted in: same backing mission, cadence,
-        /// dispatch interval, transit span, recorded dock UT, window basis, loop start (kind,
+        /// dispatch interval, transit span, run length, recorded dock UT, window basis, loop start (kind,
         /// start window, origin undock UT), loop end window and per-stop dock UTs. A cadence change rebases the
         /// cursors (<c>RouteCadence</c>) and a trim moves the span start, so a saved index taken
         /// before either would stall or jump the live clock.
@@ -337,6 +337,7 @@ namespace Parsek.Logistics
             if (live.CadenceMultiplier != saved.CadenceMultiplier
                 || live.DispatchInterval != saved.DispatchInterval
                 || live.TransitDuration != saved.TransitDuration
+                || !live.RunLengthSeconds.Equals(saved.RunLengthSeconds)
                 || live.RecordedDockUT != saved.RecordedDockUT
                 || live.ReaimWindowBasisEngaged != saved.ReaimWindowBasisEngaged
                 || live.RecordedOriginUndockUT != saved.RecordedOriginUndockUT
@@ -348,6 +349,35 @@ namespace Parsek.Logistics
                 return false;
             }
             return StopsMatch(live, saved);
+        }
+
+        /// <summary>
+        /// Gives a kept route back the run length the save's cursors were counted on, with its
+        /// interval, when that is all that differs: a route that moved to the shorter run after
+        /// the save (<see cref="RouteStaySwitch"/>, no player edit) goes back to the run it was
+        /// flying there and moves again by the same rules. A route edited after the save keeps
+        /// its own. Either way the switch forgets which run it was waiting for: time moved.
+        /// </summary>
+        private static void RestoreRunLengthFromSave(Route kept, Route saved, string logTag)
+        {
+            kept.StaySwitch = null;
+            if (kept.RunLengthSeconds.Equals(saved.RunLengthSeconds))
+                return;
+            double runLength = kept.RunLengthSeconds;
+            double interval = kept.DispatchInterval;
+            kept.RunLengthSeconds = saved.RunLengthSeconds;
+            kept.DispatchInterval = saved.DispatchInterval;
+            bool restored = ClockDefinitionMatches(kept, saved);
+            if (!restored)
+            {
+                kept.RunLengthSeconds = runLength;
+                kept.DispatchInterval = interval;
+            }
+            ParsekLog.Info(logTag,
+                $"Route reconcile: route {RouteIds.Short(kept.Id)} run length {runLength.ToString("R", IC)} " +
+                $"interval={interval.ToString("R", IC)}, the save has {saved.RunLengthSeconds.ToString("R", IC)} " +
+                $"interval={saved.DispatchInterval.ToString("R", IC)}: " +
+                (restored ? "back to the save's" : "kept, the route was edited after the save"));
         }
 
         /// <summary>Same number of stops, each with the same recorded dock UT.</summary>
@@ -460,6 +490,7 @@ namespace Parsek.Logistics
                     partnerCursorsRestored++;
                 }
 
+                RestoreRunLengthFromSave(kept, saved, logTag);
                 bool clockMatches = ClockDefinitionMatches(kept, saved);
                 RouteEvent newerRow = null;
                 newerPlayerStateRows?.TryGetValue(kept.Id, out newerRow);
