@@ -617,7 +617,7 @@ namespace Parsek
                 && unit.RelaunchSchedule.LaunchRetimesCoast(knobLaunchCycle))
             {
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
+                    unit.RelaunchSchedule, ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
             // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
@@ -643,7 +643,7 @@ namespace Parsek
             // station is read where the recording had it at the drawn UT (StartStationPhase), so
             // the ship docks at the live destination on every rung. Unset for every other member
             // and unit (the loop turn-back stamp cleared it this entry).
-            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i);
+            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i, ctx.currentUT);
             if (state != null)
                 state.startStationPhase = startStation;
 
@@ -659,7 +659,7 @@ namespace Parsek
             if (approachDraw)
             {
                 renderCtx.currentUT = approachFrame.PositionUT;
-                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), approachFrame);
+                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), approachFrame);
             }
             bool rendered;
             try
