@@ -33,6 +33,9 @@ namespace Parsek
         private readonly Func<string, bool> isShown;
         private readonly RivalOpenQueue opens;
         private readonly RivalGhostRoom room = new RivalGhostRoom();
+        private readonly RivalLeftoverRange range = new RivalLeftoverRange();
+        private readonly Func<RivalFlight, bool> isNear;
+        private double now;
         private readonly RivalStyleSource styles;
         private readonly RivalLaneCost cost = new RivalLaneCost();
         private readonly string[] labels;
@@ -71,18 +74,25 @@ namespace Parsek
             current.Tick(ut);
         }
 
-        private ParsekFlightRivalLane(ParsekFlight host, RaceRuntime race, GhostSpawnFrameBudget spawnBudget)
+        /// <summary>For the in-game cells: the lane of a race over flights made there.</summary>
+        internal static ParsekFlightRivalLane ForTesting(ParsekFlight host, RaceRuntime race, RivalStore made)
+        {
+            return new ParsekFlightRivalLane(host, race, null, made);
+        }
+
+        private ParsekFlightRivalLane(ParsekFlight host, RaceRuntime race, GhostSpawnFrameBudget spawnBudget, RivalStore made = null)
         {
             this.host = host;
             this.race = race;
             isShown = race.IsRivalShown;
             opens = new RivalOpenQueue(Open);
+            isNear = range.IsNear;
 
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
             try
             {
                 race.SceneReady(GameScenes.FLIGHT, CoastBridgePlayback.LiveBodies);
-                store = race.Rivals;
+                store = made ?? race.Rivals;
                 flags = new TrajectoryPlaybackFlags[store.Flights.Count];
                 verdicts = new RivalLaneVerdict[store.Flights.Count];
                 styles = new RivalStyleSource(store.Looks);
@@ -101,7 +111,8 @@ namespace Parsek
                             => positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place),
                 };
                 engine.MayBuildGhost = slot => room.Take(
-                    engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state));
+                    engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state),
+                    leftover: store.Flights[slot].IsLeftoverAt(now));
                 policy = new RivalPlaybackPolicy(engine);
                 map = new RivalMapPresence(store.Flights, styles, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
@@ -160,9 +171,11 @@ namespace Parsek
                 // As the player's own playback: the clock is not the one the scene will go on with.
                 if (GhostPlaybackLogic.ShouldSkipTimelinePlaybackForPendingReFlyInvoke(RewindInvokeContext.Pending))
                     return;
+                now = ut;
                 double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
-                opens.Tick(store.Flights, ut, lead, isShown);
-                RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts);
+                range.Tick(store.Flights, ut, Time.realtimeSinceStartup, DistanceOfLeftover);
+                opens.Tick(store.Flights, ut, lead, isShown, isNear);
+                RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts, isNear);
                 int own = host.Engine != null ? host.Engine.CountBuiltGhosts(andBuilding: false) : 0;
                 int rivals = engine.CountBuiltGhosts(andBuilding: true);
                 room.Begin(own + rivals);
@@ -196,6 +209,13 @@ namespace Parsek
             {
                 ParsekLog.ExitLane(before);
             }
+        }
+
+        // The camera drone is the active vessel while a far watch runs.
+        private static double DistanceOfLeftover(RivalFlight flight, double ut)
+        {
+            Vessel active = FlightGlobals.ActiveVessel;
+            return active != null ? RivalMapPresence.LeftoverDistance(flight, ut, active.GetWorldPos3D()) : double.NaN;
         }
 
         private void CountCost(double ms, double realSeconds)

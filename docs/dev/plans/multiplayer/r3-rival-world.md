@@ -941,6 +941,24 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** M. **Depends on:** R3W-09, R3E-14 (`LEFTOVERS`). **PC:** yes.
 - **Risk:** medium; the in-range dispatch past the last point with a widened end has to
   behave as the two static helpers say; the in-game tests are the proof.
+- **As built** (branch `mp/r3w-11-leftovers`, with R3W-12), where the text above is wrong or silent:
+  - The header gets `LeftoverUntilUT` (nullable) and `LeftoverType`, both set by `RivalLeftover.TryAdd`
+    from `RivalStore.Build`; the loader is not touched. `fromUT` is not read: a row's vessel stands from its
+    flight's end. The open end is `RivalLeftover.OpenEndUT` (1e12 s).
+  - `RivalFlight.FlightEndUT` is the flight's own end, `EndUT` the leftover's. Whoever asks "is the flight
+    under way" asks the first: the scan for uncovered spans of a decoupled piece ran to `EndUT` and would have
+    hidden its leftover for good.
+  - The map takes the place from the header (`RivalMapPresence.LeftoverPlace`), so no file is opened for it. The flight
+    scene opens a leftover's files within 150 km of the active vessel (`RivalLeftoverRange`, asked twice a second;
+    verdict `far` until then). The camera drone IS the active vessel during a far watch, so nothing resolves it.
+  - The orbit tail starts at the last point or at the end of the last recorded orbit and keeps that orbit's
+    attitude. It ends where the orbit leaves the body's sphere of influence, worked out from the elements
+    (`RivalLeftover.LeavesBodyUT`), because a ghost has one body per segment.
+  - On the ground the header's place decides. A flight whose points stop more than 1 km from it gets a not-drawn
+    window for the leftover, so the ghost is missing instead of standing in the air.
+  - `RivalGhostRoom` keeps eight of its 24 places from leftovers.
+  - The `built` line says what was left out: `leftovers=N notLeft[ending|no-place|orbit|launch-area|over]=N`.
+  - Not followed, and written in the todo: past the edge of a sphere of influence, and encounters with a moon.
 
 ### R3W-12 Launch areas kept clear
 
@@ -962,6 +980,12 @@ cells and stay their own pull requests; the one member that waits for a later ta
   (`LaunchAreaGeometry.Contains`).
   **PC:** no.
 - **Risk:** low; a pure predicate owned elsewhere.
+- **As built** (same branch as R3W-11): `SiteTable.IsInLaunchArea`, asked by `RivalLeftover.TryAdd` for a craft on
+  the ground; a count in the `built` line, no line per leftover. **Decided:** stock's other launch sites are in,
+  as `SiteTable.OtherLaunchAreas`, in every race alike. Their places are `LaunchSiteExclusionZones`' measured
+  ones; a test holds the two together. The pads get the 100 m circle. The strips of the two airfields
+  are not measured, so each gets a circle of 2 km. The cases are in `RivalLeftoverTests` and
+  `RivalStoreBuildTests`.
 
 ### R3W-13 Show or hide a rival (reader side)
 
@@ -1010,8 +1034,8 @@ cells and stay their own pull requests; the one member that waits for a later ta
   throttle, and null on the player's own engine, which is never refused by construction. The rival lane
   answers it from `RaceWorld/RivalGhostRoom.cs`: a new rival ghost is built while the ghosts that stand
   or are being built, own and rivals' together (`CountBuiltGhosts`), are fewer than `MaxGhosts`. One that
-  stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" comes with
-  R3W-11, which makes the first leftover. The cap is 24, from spike S11 (`r0-spikes.md`): a scene that full
+  stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" came with
+  R3W-11: a leftover's ghost is built only while eight places stay free. The cap is 24, from spike S11 (`r0-spikes.md`): a scene that full
   still runs at about 60 frames a second on the owner's PC.
   - Most rivals are far away, and a far ghost stops being built halfway. Under a limit the engine drops such a
     build when it hides the ghost, or it would hold a place until its flight ends; the player's own engine keeps

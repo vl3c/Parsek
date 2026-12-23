@@ -315,8 +315,8 @@ went.
 | R3W-08 | `RaceRuntime` scene calls | S | R1-08, R3W-05, R3W-06 | - | - | - | in-game | - | merged #3533 |
 | R3W-09 | Flight composition (milestone MS-1d) | M | R3W-04, R3W-05, R3W-06, R3W-07, R3W-08, P2a-02, P2a-05, P2a-06, P2a-07, P2b-09, P2b-10, P2c-04, R1-10, R3E-04, T-17, T-19, T-48 | - | - | - | in-game | - | merged #3533 |
 | R3W-10 | Lazy open budget and payload lifetime | M | R3W-09 | - | - | - | in-game | - | merged #3533 |
-| R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | 8 |
-| R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | 9 |
+| R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | PRNUM |
+| R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | PRNUM |
 | R3W-13 | Show or hide a rival (reader side) | S | R3W-09, R1-08 | - | - | - | no | - | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | S | P2c-04, R5-03, R3W-09 | S11 | - | - | no | - | merged #3540 |
 | R3W-15 | A5: per-trajectory style | S | R3W-09, R5-03 | - | - | - | no | - | merged #3537 |
@@ -1317,13 +1317,13 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-27 | Grep gates: rival store names and the loade... | merged #3533 |
 | T-27 | Lane RACE-4-isolation-whole-save | 7 |
 | R3W-10 | Lazy open budget and payload lifetime | merged #3533 |
-| R3W-11 | Leftovers held at their last moment | 8 |
+| R3W-11 | Leftovers held at their last moment | PRNUM |
 | R3W-13 | Show or hide a rival (reader side) | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | merged #3540 |
 | R3W-15 | A5: per-trajectory style | merged #3537 |
 | R3W-22 | Removal and replacement at scene load | 8 |
 | R3W-28 | Source gate: what the rival lane never calls | merged #3535 |
-| R3W-12 | Launch areas kept clear | 9 |
+| R3W-12 | Launch areas kept clear | PRNUM |
 | R3W-16 | Labels on rival ghosts in flight | merged #3537 |
 | R3W-18 | `RivalMapPresence` | merged #3540 |
 | R3W-32 | Per-frame cost check | merged #3548 |

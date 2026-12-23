@@ -16,6 +16,10 @@ namespace Parsek
         /// <summary><see cref="MaxGhosts"/>, unless a test makes room beside a scene full of own ghosts.</summary>
         internal int Max { get; set; } = MaxGhosts;
 
+        /// <summary>The places that what the rivals left behind never takes: a flight that is about to launch
+        /// beside a field of parked rovers is seen.</summary>
+        internal const int KeptForFlights = 8;
+
         private int left;
 
         /// <summary>Refused since <see cref="Begin"/>.</summary>
@@ -30,11 +34,12 @@ namespace Parsek
         }
 
         /// <param name="counted">The ghost stands or is being built, so it has its place.</param>
-        internal bool Take(bool counted)
+        /// <param name="leftover">The flight is over and this is what it left.</param>
+        internal bool Take(bool counted, bool leftover = false)
         {
             if (counted)
                 return true;
-            if (left <= 0)
+            if (left <= (leftover ? KeptForFlights : 0))
             {
                 Refused++;
                 return false;

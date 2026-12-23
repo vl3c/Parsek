@@ -2068,7 +2068,26 @@ A rival's kerbals wear the suit of the rival's look, whatever suit they flew in 
 `mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is not flown. A rival whose orbit dips below the ground has an icon and no
 line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
-(R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+(R5-09), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-LEFTOVERS: the stations and landers a rival left behind are shown [BUILT 2026-12-23, branch `mp/r3w-11-leftovers`; multiplayer R3W-11 and R3W-12, design 7.3, 7.7]
+
+What: a craft that a rival's flight left in orbit or on the ground stays visible from the flight's end until the date the
+rival's own game gives. On the map and in the Tracking Station it has its icon at once, of the type its owner
+gave it, with no file opened; in flight its files are opened within 150 km. Nothing left in a launch area is
+shown: the pads and runways of the four space centers and stock's other four launch sites, in every race.
+`RivalLeftover` decides, `RivalFlight` carries it, `RivalLeftoverRange` opens it, `SiteTable.IsInLaunchArea` keeps the pads clear.
+
+Log: `[RivalStore] built ... leftovers=N notLeft[reason]=N`; lane verdict `far`. Gates: `RivalLeftoverTests`, `RivalStoreBuildTests`, `RivalFlightLoaderPayloadTests`.
+In-game cells `RaceRivalLane.LeftoverStaysInOrbit` and `LeftoverStandsOnSurface`, not flown yet.
+
+Known limits, each minor:
+
+- A craft that leaves a planet's or moon's reach is gone at its edge, where its owner's game shows it go on. An
+  encounter with a moon is not seen either: the craft stays on the old orbit. Next: follow it with
+  `BallisticExtrapolator`, once, when the store is built.
+- The two airfields' circles hide what a rival parked up to 2 km from the strip. Next: measure the strips' ends in the
+  game and use strips, as for the runways.
 
 ## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
 

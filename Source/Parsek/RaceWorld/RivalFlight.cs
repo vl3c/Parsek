@@ -5,7 +5,7 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>A span of game time (seconds), used for the parts of a rival flight that are not
-    /// drawn and for its leftover window.</summary>
+    /// drawn.</summary>
     internal struct RivalUtWindow
     {
         public double StartUT;
@@ -63,9 +63,11 @@ namespace Parsek
         public double TerminalOrbitMeanAnomalyAtEpoch;
         public double TerminalOrbitEpoch;
 
-        /// <summary>The time the craft stays where the flight left it; null when it leaves
-        /// nothing behind.</summary>
-        public RivalUtWindow? Leftover;
+        /// <summary>The date the craft goes that the flight left behind (<see cref="RivalLeftover"/>), after
+        /// <see cref="EndUT"/> and finite; null when it leaves none that is shown.</summary>
+        public double? LeftoverUntilUT;
+        /// <summary>The craft's type as its owner sees it, which is its map icon; null when not known.</summary>
+        public VesselType? LeftoverType;
     }
 
     /// <summary>
@@ -119,6 +121,7 @@ namespace Parsek
         private string loadFailure;
         private double startUT;
         private double endUT;
+        private double flightEndUT;
 
         // Empty, never null, until the payload is attached: the engine reads the lists of an entry
         // it is about to skip.
@@ -141,7 +144,8 @@ namespace Parsek
             this.header = header;
             playbackId = header.RecordingId + "/" + header.PlayerId;
             startUT = header.StartUT;
-            endUT = header.EndUT;
+            flightEndUT = header.EndUT;
+            endUT = Math.Max(flightEndUT, header.LeftoverUntilUT ?? flightEndUT);
         }
 
         /// <summary>The flight's header (a copy). Its <c>RecordingId</c> is the bare id in the
@@ -149,6 +153,12 @@ namespace Parsek
         internal RivalFlightHeader Header => header;
 
         internal bool HasPayload => attached;
+
+        /// <summary>When the flight itself is over. <see cref="EndUT"/> is later when it left something.</summary>
+        internal double FlightEndUT => flightEndUT;
+
+        /// <summary>Whether the flight is over and what it left still stands.</summary>
+        internal bool IsLeftoverAt(double ut) => header.LeftoverUntilUT.HasValue && ut > flightEndUT && ut <= endUT;
 
         /// <summary>The names, each once, of the parts of this craft that this install lacks and the ghost
         /// is drawn without. Empty, never null.</summary>
@@ -236,8 +246,11 @@ namespace Parsek
                     this, out double payloadStartUT, out double payloadEndUT))
             {
                 startUT = Math.Min(startUT, payloadStartUT);
+                flightEndUT = Math.Max(flightEndUT, payloadEndUT);
                 endUT = Math.Max(endUT, payloadEndUT);
             }
+            if (header.LeftoverUntilUT.HasValue && endUT > flightEndUT)
+                AddLeftover(bodies);
 
             ParsekLog.Verbose(LogTag, string.Format(CultureInfo.InvariantCulture,
                 "Payload attached: player={0} rec={1} points={2} segments={3} sections={4} partEvents={5} "
@@ -245,6 +258,42 @@ namespace Parsek
                 header.PlayerId, header.RecordingId, points.Count, orbitSegments.Count, trackSections.Count,
                 partEvents.Count, coast.HoleCount, coast.Bridges.Count, notDrawnWindows.Count, startUT, endUT));
             return true;
+        }
+
+        /// <summary>How far the last recorded point may lie from the place the header gives for the end.</summary>
+        internal const double MaxLeftoverOffsetMeters = 1000.0;
+
+        // On an orbit the engine moves the ghost along a segment past its last point; on the ground it holds
+        // the last point, so nothing is added there.
+        private void AddLeftover(Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            if (!RivalLeftover.StandsOnGround(header))
+            {
+                double from = points.Count > 0 ? points[points.Count - 1].ut : startUT;
+                OrbitSegment before = default(OrbitSegment);
+                for (int i = 0; i < orbitSegments.Count; i++)
+                {
+                    if (orbitSegments[i].endUT < from)
+                        continue;
+                    from = orbitSegments[i].endUT;
+                    before = orbitSegments[i];
+                }
+                OrbitSegment orbit = RivalLeftover.OrbitOf(header, from, endUT);
+                orbit.orbitalFrameRotation = before.orbitalFrameRotation;
+                orbitSegments = new List<OrbitSegment>(orbitSegments) { orbit };
+                return;
+            }
+            // The points stop short of the end when the last stretch could not be placed. The craft did not stay
+            // there, and maybe it was still in the air.
+            SurfacePosition place = RivalLeftover.PlaceOf(header).Value;
+            double radius = bodies(place.body)?.Rotation.Radius ?? double.NaN;
+            TrajectoryPoint last = points.Count > 0 ? points[points.Count - 1] : default(TrajectoryPoint);
+            bool isThere = points.Count > 0 && string.Equals(last.bodyName, place.body, StringComparison.Ordinal)
+                && Math.Abs(last.altitude - place.altitude) <= MaxLeftoverOffsetMeters
+                && LaunchAreaGeometry.SurfaceDistanceMeters(last.latitude, last.longitude, place.latitude, place.longitude, radius)
+                    <= MaxLeftoverOffsetMeters;
+            if (!isThere)
+                notDrawnWindows.Add(new RivalUtWindow { StartUT = flightEndUT, EndUT = endUT });
         }
 
         /// <summary>

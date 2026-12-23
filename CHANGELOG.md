@@ -25,7 +25,7 @@ Not released yet.
 - **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
   one from them, also after you were away. (MP-RACE-MESSAGES)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
-  at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
+  in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
 
 ## 1.0.6
 

@@ -1734,9 +1734,11 @@ pad (a circle around the pad's spawn point) and the runway (the whole strip, not
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
 runway. Because they are in
-the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
-areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
-areas join it.) They are the exclusion areas of section 7.7.
+the site table, every game agrees on them. The alternate sites' areas count in every race, also in one
+that does not use those sites and in a game without the expansion. The two pads (desert, Woomerang) have
+the 100 m circle. The far ends of the two airfields' strips are not measured, so the Dessert airfield and
+the Island airfield each have a circle of 2 km around the point a plane starts from, wide enough for the
+whole strip and some land around it. They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
 their own (the KSC biome and the building mini-biomes), worth real science in the first hours
@@ -2142,6 +2144,19 @@ Rival ghosts play at the game dates they were recorded, against the local player
   only flyable vessels a rival left behind (landers, stations, rovers, bases) leave a
   leftover, and the exporter lists no debris in `LEFTOVERS`, so a rival's spent stages do
   not clutter the sky. Debris still plays with its parent while the flight itself replays.
+
+  How it is built (R3W-11, R3W-12), as rules for the player:
+  - The map and the Tracking Station show every leftover from the moment its flight is over, wherever it is.
+    Nothing is loaded for that: the mission's file says the last orbit or the last place on the ground.
+  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 150 km on, and a
+    ghost is drawn from 120 km on.
+  - A craft on its way out of a planet's or moon's reach is shown until it crosses the edge of that reach
+    (the sphere of influence) and is gone from there: no shared file says where it goes next. A moon it
+    would meet on its orbit is not seen either; its owner's game shows both.
+  - When a scene holds as many ghosts as it may (24), eight places are kept for flights under way, so parked
+    stations never keep a launch from being seen.
+  - A craft whose last recorded place is more than 1 km from the place where it came to rest has its icon at the
+    right place and no ghost, rather than a ghost in the wrong one.
 - **Flags** are the exception the owner asked for: a rival's flag can be walked up to and read. It
   goes at the date a kerbal took it down, or the owner removed it in the Tracking Station, or it was
   knocked over in a flight that is shared. A

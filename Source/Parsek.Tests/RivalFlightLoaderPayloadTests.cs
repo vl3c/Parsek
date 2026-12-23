@@ -241,6 +241,25 @@ namespace Parsek.Tests
             Assert.False(other.IsNotDrawnAt(T0 + 20));
         }
 
+        [Fact]
+        public void ADecoupledPiece_ThatStillStands_IsDrawnAfterItsLastSample()
+        {
+            Recording rec = Recorded(1, Beside(T0, T0 + 10), Beside(T0 + 30, T0 + 40));
+            RivalFlight flown = Loaded(rec, parentAnchored: true);
+            RivalFlightHeader header = flown.Header;
+            TrajectoryPoint last = flown.Points[flown.Points.Count - 1];
+            header.TerminalStateValue = TerminalState.Landed;
+            header.TerminalPosition = new SurfacePosition
+            {
+                body = last.bodyName, latitude = last.latitude, longitude = last.longitude, altitude = last.altitude,
+            };
+            header.LeftoverUntilUT = T0 + 10000;
+            var piece = new RivalFlight(header);
+            Assert.True(Load(piece, out string reason), reason);
+            Assert.True(piece.IsNotDrawnAt(T0 + 20));
+            Assert.False(piece.IsNotDrawnAt(T0 + 5000));
+        }
+
         // A real orbit, because a bridge is laid only where the recorded state coasts across.
         [Fact]
         public void AHoleBesideAFlattenedStretch_IsBridgedAsTheSameHoleOfAnOwnFlight()

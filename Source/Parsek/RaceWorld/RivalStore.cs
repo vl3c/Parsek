@@ -33,9 +33,19 @@ namespace Parsek
         private readonly Dictionary<RivalFlight, RivalPayloadPaths> paths = new Dictionary<RivalFlight, RivalPayloadPaths>();
         private readonly Dictionary<string, StandingLook> looks = new Dictionary<string, StandingLook>(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> keptOut = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        private readonly SortedDictionary<string, int> notLeft = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
         private RivalStore()
         {
+        }
+
+        /// <summary>For the in-game cells: one rival's flights made there, their payloads attached already.</summary>
+        internal static RivalStore ForTesting(string playerId, StandingLook look, IEnumerable<RivalFlight> made)
+        {
+            var store = new RivalStore();
+            store.looks[playerId] = look;
+            store.flights.AddRange(made);
+            return store;
         }
 
         /// <summary>
@@ -72,12 +82,18 @@ namespace Parsek
                     store.Add(verdict, folder, bodies);
             store.flights.Sort(Order);
 
-            int unplayable = 0;
+            int unplayable = 0, leftovers = 0;
             foreach (RivalFlight flight in store.flights)
+            {
                 if (!flight.Playable)
                     unplayable++;
-            var line = string.Format(CultureInfo.InvariantCulture, "built rivals={0} flights={1} unplayable={2} ms={3:F1}",
-                verdicts.Count, store.flights.Count, unplayable, clock.Elapsed.TotalMilliseconds);
+                if (flight.Header.LeftoverUntilUT.HasValue)
+                    leftovers++;
+            }
+            var line = string.Format(CultureInfo.InvariantCulture, "built rivals={0} flights={1} unplayable={2} ms={3:F1} leftovers={4}",
+                verdicts.Count, store.flights.Count, unplayable, clock.Elapsed.TotalMilliseconds, leftovers);
+            foreach (KeyValuePair<string, int> reason in store.notLeft)
+                line += string.Format(CultureInfo.InvariantCulture, " notLeft[{0}]={1}", reason.Key, reason.Value);
             foreach (KeyValuePair<string, int> reason in store.keptOut)
                 line += string.Format(CultureInfo.InvariantCulture, " keptOut[{0}]={1}", reason.Key, reason.Value);
             ParsekLog.Info(RivalFlightLoader.StoreLogTag, line);
@@ -96,6 +112,9 @@ namespace Parsek
                     waiting[row.TreeId] = rows = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
                 rows[row.Id] = row;
             }
+            var leftovers = new Dictionary<string, StandingLeftover>(StringComparer.Ordinal);
+            foreach (StandingLeftover leftover in standing.Leftovers)
+                leftovers[leftover.RecordingId] = leftover;
             int bytesLeft = MaxTreeBytesPerRival;
             foreach (StandingTree tree in standing.Trees)
             {
@@ -115,8 +134,14 @@ namespace Parsek
                 }
                 bytesLeft -= bytes.Length;
                 RivalFlightLoader.TryReadHeaders(bytes, standing, tree, bodies, out List<RivalFlightHeader> headers, out _);
-                foreach (RivalFlightHeader header in headers)
+                foreach (RivalFlightHeader read in headers)
+                {
+                    RivalFlightHeader header = read;
+                    if (leftovers.TryGetValue(header.RecordingId, out StandingLeftover leftover)
+                        && !RivalLeftover.TryAdd(ref header, leftover, bodies, out string dropped))
+                        Count(notLeft, dropped, 1);
                     Add(header, rows[header.RecordingId], verdict.CacheDir, here, folder);
+                }
             }
             foreach (Dictionary<string, StandingRecording> rows in waiting.Values)
                 KeepOut(KeptOutNoTree, rows.Count);
@@ -142,8 +167,13 @@ namespace Parsek
 
         private void KeepOut(string reason, int count)
         {
-            keptOut.TryGetValue(reason, out int before);
-            keptOut[reason] = before + count;
+            Count(keptOut, reason, count);
+        }
+
+        private static void Count(SortedDictionary<string, int> counts, string reason, int count)
+        {
+            counts.TryGetValue(reason, out int before);
+            counts[reason] = before + count;
         }
 
         private static int Order(RivalFlight a, RivalFlight b)

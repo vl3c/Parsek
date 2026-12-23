@@ -21,6 +21,8 @@ namespace Parsek
         Pending,
         /// <summary>The flight has no trustworthy place at this moment.</summary>
         NotDrawn,
+        /// <summary>The flight is over and the player is not near what it left, whose payload is not attached.</summary>
+        Far,
     }
 
     /// <summary>
@@ -49,15 +51,17 @@ namespace Parsek
         /// to frame: <paramref name="verdicts"/> holds the frame before on entry, which is how a
         /// change is told from a repeat. <paramref name="leadSeconds"/> is game time.
         /// </summary>
+        /// <param name="isNear">Whether the player is near what a flight left; null in a scene that draws no
+        /// ghosts, where nothing is opened for it.</param>
         internal static void ComputeFlags(
             IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown,
-            TrajectoryPlaybackFlags[] flags, RivalLaneVerdict[] verdicts)
+            TrajectoryPlaybackFlags[] flags, RivalLaneVerdict[] verdicts, Func<RivalFlight, bool> isNear = null)
         {
             int firstJudged = 0;
             for (int i = 0; i < flights.Count; i++)
             {
                 RivalFlight flight = flights[i];
-                RivalLaneVerdict verdict = Judge(flight, ut, leadSeconds, isShown);
+                RivalLaneVerdict verdict = Judge(flight, ut, leadSeconds, isShown, isNear);
                 if (verdicts[i] == RivalLaneVerdict.NotJudged)
                     firstJudged++;
                 else if (verdicts[i] != verdict)
@@ -97,18 +101,18 @@ namespace Parsek
         /// <summary>
         /// Fills <paramref name="into"/> with at most <paramref name="max"/> flights whose payload is
         /// wanted now, the most urgent first: a flight already under way, then the one that starts
-        /// soonest; equals keep their order in the list. The same test as the flags', so a flight that
-        /// is hidden, unplayable or over is never opened.
+        /// soonest, and what a flight left behind after both; equals keep their order in the list. The same
+        /// test as the flags', so a flight that is hidden, unplayable or over is never opened.
         /// </summary>
         internal static void SelectOpens(
             IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown,
-            int max, List<RivalFlight> into)
+            int max, List<RivalFlight> into, Func<RivalFlight, bool> isNear = null)
         {
             into.Clear();
             for (int i = 0; i < flights.Count; i++)
             {
                 RivalFlight flight = flights[i];
-                if (Judge(flight, ut, leadSeconds, isShown) != RivalLaneVerdict.Pending)
+                if (Judge(flight, ut, leadSeconds, isShown, isNear) != RivalLaneVerdict.Pending)
                     continue;
                 double wait = SecondsUntilStart(flight, ut);
                 int at = into.Count;
@@ -123,10 +127,10 @@ namespace Parsek
         }
 
         private static double SecondsUntilStart(RivalFlight flight, double ut)
-            => Math.Max(0.0, flight.StartUT - ut);
+            => flight.IsLeftoverAt(ut) ? double.PositiveInfinity : Math.Max(0.0, flight.StartUT - ut);
 
         private static RivalLaneVerdict Judge(
-            RivalFlight flight, double ut, double leadSeconds, Func<string, bool> isShown)
+            RivalFlight flight, double ut, double leadSeconds, Func<string, bool> isShown, Func<RivalFlight, bool> isNear)
         {
             if (!flight.Playable)
                 return RivalLaneVerdict.Unplayable;
@@ -135,7 +139,9 @@ namespace Parsek
             if (ut < flight.StartUT - leadSeconds)
                 return RivalLaneVerdict.Window;
             if (!flight.HasPayload)
-                return ut > flight.EndUT ? RivalLaneVerdict.Window : RivalLaneVerdict.Pending;
+                return ut > flight.EndUT ? RivalLaneVerdict.Window
+                    : flight.IsLeftoverAt(ut) && (isNear == null || !isNear(flight)) ? RivalLaneVerdict.Far
+                    : RivalLaneVerdict.Pending;
             // An opened flight past its end stays with the engine: a skip there destroys the ghost
             // with no ending, so a rival that crashed would vanish instead of exploding and the
             // policy would never hear that the flight is over.
@@ -152,6 +158,7 @@ namespace Parsek
                 case RivalLaneVerdict.Window: return "window";
                 case RivalLaneVerdict.Pending: return "pending";
                 case RivalLaneVerdict.NotDrawn: return "not-drawn";
+                case RivalLaneVerdict.Far: return "far";
                 default: return "not-judged";
             }
         }
@@ -163,12 +170,12 @@ namespace Parsek
 
         private static void LogFirstJudged(int firstJudged, RivalLaneVerdict[] verdicts, int count, double ut)
         {
-            var counts = new int[(int)RivalLaneVerdict.NotDrawn + 1];
+            var counts = new int[(int)RivalLaneVerdict.Far + 1];
             for (int i = 0; i < count; i++)
                 counts[(int)verdicts[i]]++;
             var line = "lane verdicts: flights=" + count.ToString(CultureInfo.InvariantCulture)
                 + " new=" + firstJudged.ToString(CultureInfo.InvariantCulture);
-            for (RivalLaneVerdict v = RivalLaneVerdict.Play; v <= RivalLaneVerdict.NotDrawn; v++)
+            for (RivalLaneVerdict v = RivalLaneVerdict.Play; v <= RivalLaneVerdict.Far; v++)
                 line += " " + Token(v) + "=" + counts[(int)v].ToString(CultureInfo.InvariantCulture);
             ParsekLog.Verbose(RivalFlight.LogTag, line + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture));
         }
@@ -210,9 +217,11 @@ namespace Parsek
         /// One frame. A flight whose opening throws, or ends with the flight still wanted, is unplayable
         /// afterwards, so it never stands in the way of the flight behind it.
         /// </summary>
-        internal void Tick(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown)
+        /// <param name="isNear">As for <see cref="RivalLaneFrame.ComputeFlags"/>.</param>
+        internal void Tick(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown,
+            Func<RivalFlight, bool> isNear = null)
         {
-            Idle = opening == null && !Choose(flights, ut, leadSeconds, isShown);
+            Idle = opening == null && !Choose(flights, ut, leadSeconds, isShown, isNear);
             if (Idle)
                 return;
             bool more = false;
@@ -235,9 +244,10 @@ namespace Parsek
             step = null;
         }
 
-        private bool Choose(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown)
+        private bool Choose(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown,
+            Func<RivalFlight, bool> isNear)
         {
-            RivalLaneFrame.SelectOpens(flights, ut, leadSeconds, isShown, 1, next);
+            RivalLaneFrame.SelectOpens(flights, ut, leadSeconds, isShown, 1, next, isNear);
             if (next.Count == 0)
                 return false;
             if (Opened == MaxOpensPerScene)
