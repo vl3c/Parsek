@@ -386,13 +386,19 @@ function fly(l, due) {
     if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
   } else if (l.via) return byPlanet(l, due);
   else {
-    // an end that cannot be aimed for a fair price gets its orbit after all
+    // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
+    // at the edge of the target's space (bend, degrees). Any other end gets its orbit after all.
     const e = ends(l),
       d = D || !e.dep[1],
       a = A || !e.arr[1],
       r0 = crossGen(l.c, due, 0, l.x),
       go = (d, a) => aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM);
-    if (!d || !a) r = go(d, a) || (!d && !a && (tag(go(false, true), "arr") || tag(go(true, false), "dep")));
+    if (!d || !a) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
+    if (!r && !a && l.Y.g) {
+      const u = { ...l, x: { ...l.x, TB: 0 } };
+      r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
+      if (r) r = { ...r, bend: (360 * near(r.dock - l.e0, l.x.TB)) / l.x.TB };
+    }
     if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
   }
   return r && { ...r, l, due };

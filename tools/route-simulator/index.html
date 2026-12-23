@@ -3103,13 +3103,19 @@ function fly(l, due) {
     if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
   } else if (l.via) return byPlanet(l, due);
   else {
-    // an end that cannot be aimed for a fair price gets its orbit after all
+    // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
+    // at the edge of the target's space (bend, degrees). Any other end gets its orbit after all.
     const e = ends(l),
       d = D || !e.dep[1],
       a = A || !e.arr[1],
       r0 = crossGen(l.c, due, 0, l.x),
       go = (d, a) => aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM);
-    if (!d || !a) r = go(d, a) || (!d && !a && (tag(go(false, true), "arr") || tag(go(true, false), "dep")));
+    if (!d || !a) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
+    if (!r && !a && l.Y.g) {
+      const u = { ...l, x: { ...l.x, TB: 0 } };
+      r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
+      if (r) r = { ...r, bend: (360 * near(r.dock - l.e0, l.x.TB)) / l.x.TB };
+    }
     if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
   }
   return r && { ...r, l, due };
@@ -4266,7 +4272,8 @@ function orbits() {
     old = mo == "old",
     b = (k, t, v, free) =>
       `<button type="button" data-k="${k}" aria-pressed="${v}" ${free && !old ? "" : "disabled"}>${t}: ${v ? "on" : "off"}</button>`,
-    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean)));
+    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean))),
+    bend = Math.max(0, ...(RU.plan || []).flatMap((r) => r.o.map((q) => Math.abs(q.bend || 0))));
   E("rsw").innerHTML =
     b("dep", `Departure orbit round ${the(a.X.b)}`, on(a, "dep"), A[1]) +
     b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
@@ -4281,6 +4288,10 @@ function orbits() {
         "In some windows a straight way costs too much fuel, so the ship still circles" +
           (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
           ".",
+      );
+    if (bend >= 1)
+      say.push(
+        `Where aiming costs too much fuel, the recorded way in is turned to the landing place. The path then has a corner where ${the(z.Y.b)}'s pull takes over, of up to ${nf(bend)} degrees here.`,
       );
   }
   E("rswn").textContent = say.join(" ");

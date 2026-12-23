@@ -592,7 +592,8 @@ function orbits() {
     old = mo == "old",
     b = (k, t, v, free) =>
       `<button type="button" data-k="${k}" aria-pressed="${v}" ${free && !old ? "" : "disabled"}>${t}: ${v ? "on" : "off"}</button>`,
-    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean)));
+    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean))),
+    bend = Math.max(0, ...(RU.plan || []).flatMap((r) => r.o.map((q) => Math.abs(q.bend || 0))));
   E("rsw").innerHTML =
     b("dep", `Departure orbit round ${the(a.X.b)}`, on(a, "dep"), A[1]) +
     b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
@@ -607,6 +608,10 @@ function orbits() {
         "In some windows a straight way costs too much fuel, so the ship still circles" +
           (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
           ".",
+      );
+    if (bend >= 1)
+      say.push(
+        `Where aiming costs too much fuel, the recorded way in is turned to the landing place. The path then has a corner where ${the(z.Y.b)}'s pull takes over, of up to ${nf(bend)} degrees here.`,
       );
   }
   E("rswn").textContent = say.join(" ");

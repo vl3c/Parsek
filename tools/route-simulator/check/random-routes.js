@@ -126,7 +126,10 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
             if (Math.abs(near(z.L - l.s0, X.o.T)) > 2 && !(X.g && locked(X.b))) err("via", name, 1);
           } else if (!turns(l) && !tilts(l)) {
             if (!(X.g && locked(X.b)) && Math.abs(near(z.L - l.s0, X.o.T)) > 2) err("start", name, s1);
-            if (!(Y.g && locked(Y.b)) && Math.abs(s2) > 2) err("end", name, s2);
+            // a way in that is turned to the landing place: the corner says by how much
+            const s3 = near(s2 - ((z.bend || 0) / 360) * Y.o.T, Y.o.T);
+            if (z.bend && !Y.g) err("bend", name, z.bend);
+            if (!(Y.g && locked(Y.b)) && Math.abs(s3) > 2) err("end", name, s3);
             if (!c.turn && Math.abs(near(z.G - c.W0, c.P)) > 2) err("moon", name, 1);
           } else {
             const sp = (TAU * (z.L - l.s0)) / O[c.k1 || c.k2].T;
