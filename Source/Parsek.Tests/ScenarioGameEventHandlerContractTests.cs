@@ -79,6 +79,7 @@ namespace Parsek.Tests
         [InlineData("OnVesselRecoveryProcessing")]    // GameEvents.onVesselRecoveryProcessing
         [InlineData("OnVesselRecovered")]             // GameEvents.onVesselRecovered
         [InlineData("OnVesselTerminated")]            // GameEvents.onVesselTerminated
+        [InlineData("OnVesselWillDestroyOutsideFlight")] // GameEvents.onVesselWillDestroy
         [InlineData("OnVesselSwitching")]             // GameEvents.onVesselSwitching
         public void KnownScenarioGameEventHandler_IsInstanceMethod_NotStatic(string handlerName)
         {

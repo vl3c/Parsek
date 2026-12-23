@@ -37,6 +37,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             LedgerHeldWindow.Clear("test");
+            CurrencyScenarioReadiness.ResetForTesting();
             RecoveryDispatchScope.ResetForTesting();
             LedgerOrchestrator.ResetForTesting();
             KspStatePatcher.ResetForTesting();
@@ -52,6 +53,7 @@ namespace Parsek.Tests
         private void ResetAll()
         {
             LedgerHeldWindow.Clear("test");
+            CurrencyScenarioReadiness.ResetForTesting();
             RecoveryDispatchScope.ResetForTesting();
             GameStateStore.ResetForTesting();
             GameStateRecorder.ResetForTesting();
@@ -373,9 +375,64 @@ namespace Parsek.Tests
             Assert.Equal(perRequestScience, batchedScience, 6);
         }
 
-        private List<string> RunRecovery(bool committedFutureRow, bool inScope, out double availableScience)
+        // ---- a game mode whose funds / reputation pools stock never creates ----
+
+        [Theory]
+        [InlineData(Game.Modes.SCIENCE_SANDBOX, false)]
+        [InlineData(Game.Modes.SCIENCE_SANDBOX, true)]
+        [InlineData(Game.Modes.MISSION, false)]
+        public void PoolTheModeNeverCreates_RecoveryWalksOnceAndLeavesTheSameState(
+            Game.Modes mode, bool committedFutureRow)
         {
-            SeedCareer();
+            CurrencyScenarioReadiness.ModeProviderForTesting = () => mode;
+            bool fundsPool = mode == Game.Modes.MISSION;
+            List<string> perRequest = RunRecovery(
+                committedFutureRow, inScope: false, out double perRequestScience, fundsPool, repPool: false);
+            Assert.True(walks >= 8, "per-request walks=" + walks);
+
+            ResetAll();
+            CurrencyScenarioReadiness.ModeProviderForTesting = () => mode;
+            logLines.Clear();
+            List<string> batched = RunRecovery(
+                committedFutureRow, inScope: true, out double batchedScience, fundsPool, repPool: false);
+
+            Assert.DoesNotContain(logLines, l => l.Contains("Live-event recalc not coalesced"));
+            Assert.Equal(1, walks);
+            List<string> diff = CareerStateDump.Diff(perRequest, batched);
+            Assert.True(diff.Count == 0, "state differs:\n" + string.Join("\n", diff.Take(60)));
+            Assert.Equal(perRequestScience, batchedScience, 6);
+        }
+
+        [Fact]
+        public void PoolTheModeCreates_StillOwed_WalksNow()
+        {
+            CurrencyScenarioReadiness.ModeProviderForTesting = () => Game.Modes.CAREER;
+            Assert.Equal("funds-seed-owed", LedgerOrchestrator.DescribeLiveRecalcCoalesceRefusal());
+
+            // No game, or a mode nobody classified: keep the full set, so nothing settles early.
+            CurrencyScenarioReadiness.ModeProviderForTesting = () => null;
+            Assert.Equal("funds-seed-owed", LedgerOrchestrator.DescribeLiveRecalcCoalesceRefusal());
+
+            // Science still owes its own seed; only the two pools it lacks count as settled.
+            CurrencyScenarioReadiness.ModeProviderForTesting = () => Game.Modes.SCIENCE_SANDBOX;
+            Assert.Equal("science-seed-owed", LedgerOrchestrator.DescribeLiveRecalcCoalesceRefusal());
+        }
+
+        [Fact]
+        public void PoolTheModeDoesNotCreate_ButIsLive_StaysOwed()
+        {
+            // Another mod can create the pool in a mode stock does not: a walk would then seed
+            // from it, so the capture is still owed.
+            CurrencyScenarioReadiness.ModeProviderForTesting = () => Game.Modes.SCIENCE_SANDBOX;
+            CurrencyScenarioReadiness.PresentProviderForTesting = () => CurrencySingletons.Funding;
+            Assert.Equal("funds-seed-owed", LedgerOrchestrator.DescribeLiveRecalcCoalesceRefusal());
+        }
+
+        private List<string> RunRecovery(
+            bool committedFutureRow, bool inScope, out double availableScience,
+            bool fundsPool = true, bool repPool = true)
+        {
+            SeedCareer(fundsPool, repPool);
             if (committedFutureRow)
             {
                 Ledger.AddAction(new GameAction
@@ -407,14 +464,15 @@ namespace Parsek.Tests
             LedgerOrchestrator.TryRecordKscScienceSubject(Subject(3), vesselName: null);
 
             // A recovery payout row between the subjects, then one more science row.
-            Ledger.AddAction(new GameAction
-            {
-                ActionId = "act_recovery_funds",
-                UT = 1000.0,
-                Type = GameActionType.FundsEarning,
-                FundsAwarded = 2500f,
-                FundsSource = FundsEarningSource.Recovery,
-            });
+            if (fundsPool)
+                Ledger.AddAction(new GameAction
+                {
+                    ActionId = "act_recovery_funds",
+                    UT = 1000.0,
+                    Type = GameActionType.FundsEarning,
+                    FundsAwarded = 2500f,
+                    FundsSource = FundsEarningSource.Recovery,
+                });
             LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent(1000.0, "vessel-recovery");
             var late = Subject(6);
             late.captureUT = 1010.0;
@@ -472,9 +530,9 @@ namespace Parsek.Tests
             return result;
         }
 
-        private static void SeedCareer()
+        private static void SeedCareer(bool fundsPool = true, bool repPool = true)
         {
-            Ledger.AddAction(new GameAction
+            if (fundsPool) Ledger.AddAction(new GameAction
             {
                 ActionId = "act_seed_funds",
                 UT = 0.0,
@@ -488,7 +546,7 @@ namespace Parsek.Tests
                 Type = GameActionType.ScienceInitial,
                 InitialScience = 3f,
             });
-            Ledger.AddAction(new GameAction
+            if (repPool) Ledger.AddAction(new GameAction
             {
                 ActionId = "act_seed_rep",
                 UT = 0.0,

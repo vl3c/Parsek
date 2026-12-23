@@ -58,8 +58,8 @@ tier = "operator"
 # processing windows (MissionMark-bounded, so a load-time line outside them cannot red the
 # lane on noise).
 #
-# NOT HERE: the F9-with-a-live-recorder shape (LoadGame refuses `recording-active`; the seam
-# has no `allowLiveRecorder=quickload`, plan Q6). The post-commit save/load above covers the
+# NOT HERE: the F9-with-a-live-recorder shape (LoadGame refuses `recording-active` without
+# `allowLiveRecorder=quickload`, which lane QL-22 flies). The post-commit save/load above covers the
 # unsaved-labValue regression without a live recorder.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no flown lane boots lab-lko-science

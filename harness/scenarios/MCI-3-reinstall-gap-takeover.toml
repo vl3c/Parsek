@@ -22,7 +22,10 @@ tier = "operator"
 # no committed row lies after the stamp and owner ruling 8 has nothing to dedupe), the
 # clock moved 600 s on to UT 951.64, `engineering101` researched in stock (5 science off
 # the pool) and the Tracking Station upgraded one level. The donor has no vessel, so
-# moving the clock moves no orbit.
+# moving the clock moves no orbit. Since 2026-12-22 the ledger also holds one Space Center
+# demolition of the pad's flag building at UT 351.5, before the stamp, while the save has it
+# intact: stock repaired it in the gap. The takeover must file the repair (`->repaired`), and
+# the building patch must not demolish it again (todo GAP-TAKEOVER-REMAINING, buildings).
 #
 # THE WARP PRESS. `UiAction op=warp window=timeline` enters Y1 D1 0:00 (UT 0) and presses
 # "Warp to time" through the window's own resolver. The button is greyed with the
@@ -71,15 +74,15 @@ count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 # Boot 1: the gap read off the fixture's exact numbers, the takeover armed in Career with
-# every category open, the tech node and the building filed (Tracking Station at ledger
-# level 2), the takeover finished, the Timeline folding it into one row, and the warp
+# every category open, the tech node, the upgrade (Tracking Station at ledger level 2) and the
+# pad building's repair filed, the takeover finished, the Timeline folding it into one row, and the warp
 # refused with the reinstall reason. Boot 2: the stamp Parsek wrote at the quit reads no
 # gap, the Timeline still folds the saved takeover, the warp is still refused.
 required = [
   "\\[UninstallGap\\] Gap detected: saveUT=951\\.64 lastParsekSaveUT=351\\.63999999997014 gap=600\\.0s id=gap_[0-9a-f]{12}",
   "\\[UninstallGap\\] Takeover gap_[0-9a-f]{12} armed \\(mode=CAREER, categoriesNotInMode=0\\): id=gap_[0-9a-f]{12} resumeUT=951\\.64 lastParsekSaveUT=351\\.63999999997014 captured=False open=\\[",
   "\\[UninstallGap\\] took over tech for gap_[0-9a-f]{12} at ut=951\\.64: observed=[0-9]+ filed=1 duplicates=0 skipped=[0-9]+ ids=\\[engineering101\\]",
-  "\\[UninstallGap\\] took over facilities for gap_[0-9a-f]{12} at ut=951\\.64: observed=[0-9]+ filed=1 duplicates=0 skipped=[0-9]+ ids=\\[SpaceCenter/TrackingStation->2\\]",
+  "\\[UninstallGap\\] took over facilities for gap_[0-9a-f]{12} at ut=951\\.64: observed=[0-9]+ filed=2 duplicates=0 skipped=[0-9]+ ids=\\[SpaceCenter/TrackingStation->2, SpaceCenter/LaunchPad/Facility/Flag->repaired\\]",
   "\\[UninstallGap\\] takeover complete id=gap_[0-9a-f]{12} rows=[1-9][0-9]* resumeUT=951\\.64",
   "(?s)\\[Timeline\\] Folded [1-9][0-9]* uninstall gap takeover row\\(s\\) of 1 takeover\\(s\\) into 1 'Parsek resumed' row\\(s\\).*?\\[harness\\] ---- relaunch: boot 2 ",
   "(?s)\\[WarpTime\\] Warp to time not pressed: button disabled \\(targetUT=0\\.0 reason=Parsek was removed and reinstalled after this point, so you can't go back to before the reinstall\\).*?\\[harness\\] ---- relaunch: boot 2 ",
@@ -99,6 +102,8 @@ forbidden = [
   "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]",
   "PatchFacilities: '[^']+' level [0-9]+ -> ",
   "PatchContracts: removedStale=[1-9]",
+  # The pad building stock repaired in the gap is never knocked down again (todo GAP-TAKEOVER-REMAINING).
+  "PatchDestructionState: demolished '",
   # The takeover never stays open: the load's walk captures every category (the facilities
   # from the save's facility node while the Space Center's buildings are not registered).
   "\\[UninstallGap\\] takeover gap_[0-9a-f]{12} still open after ",

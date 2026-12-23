@@ -675,17 +675,17 @@ namespace Parsek.Tests
         public void NearestExistingDistance_EmptyList_ReturnsMaxValue()
         {
             double d = SpawnCollisionDetector.NearestExistingDistance(
-                0.0, -74.0, new List<(double lat, double lon)>(), KerbinRadius);
+                0.0, -74.0, new List<LandedSpot>(), KerbinRadius);
             Assert.Equal(double.MaxValue, d);
         }
 
         [Fact]
         public void NearestExistingDistance_PicksClosest()
         {
-            var existing = new List<(double lat, double lon)>
+            var existing = new List<LandedSpot>
             {
-                (0.0, -74.0),   // ~same point
-                (0.5, -74.0),   // far
+                new LandedSpot(0.0, -74.0),   // ~same point
+                new LandedSpot(0.5, -74.0),   // far
             };
             // A point 0.001 deg north of the first ~= 10.5m on Kerbin.
             double d = SpawnCollisionDetector.NearestExistingDistance(
@@ -697,7 +697,7 @@ namespace Parsek.Tests
         public void ComputeDeOverlap_NoExisting_ReturnsProposedUnchanged()
         {
             var r = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
-                -0.033, -74.726, new List<(double lat, double lon)>(),
+                -0.033, -74.726, new List<LandedSpot>(),
                 SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, KerbinRadius);
 
             Assert.False(r.Nudged);
@@ -711,7 +711,7 @@ namespace Parsek.Tests
         {
             // Existing vessel 0.01 deg (~105m on Kerbin) away, well beyond the 15m
             // minimum (0.001 deg would be only ~10.5m, INSIDE the minimum).
-            var existing = new List<(double lat, double lon)> { (-0.043, -74.726) };
+            var existing = new List<LandedSpot> { new LandedSpot(-0.043, -74.726) };
             var r = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                 -0.033, -74.726, existing,
                 SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, KerbinRadius);
@@ -726,9 +726,9 @@ namespace Parsek.Tests
         public void ComputeDeOverlap_Overlapping_NudgesClear()
         {
             // This is the live bug: two deliveries 4.9m apart (pids 2919613313 / 1557661175).
-            var existing = new List<(double lat, double lon)>
+            var existing = new List<LandedSpot>
             {
-                (-0.031690232629735422, -74.722127762908656),
+                new LandedSpot(-0.031690232629735422, -74.722127762908656),
             };
             double proposedLat = -0.031455844120231183; // 1557661175, ~4.9m from the above
             double proposedLon = -74.722527211635821;
@@ -750,13 +750,13 @@ namespace Parsek.Tests
         public void ComputeDeOverlap_ClusterOfFive_NudgesClearOfAll()
         {
             // The full live cluster (all 5 landed rover deliveries within ~135m).
-            var existing = new List<(double lat, double lon)>
+            var existing = new List<LandedSpot>
             {
-                (-0.031690232629735422, -74.722127762908656),
-                (-0.031455844120231183, -74.722527211635821),
-                (-0.039260067078145375, -74.732615416630736),
-                (-0.033583364384812679, -74.726464565123464),
-                (-0.032842271771563521, -74.72423562344045),
+                new LandedSpot(-0.031690232629735422, -74.722127762908656),
+                new LandedSpot(-0.031455844120231183, -74.722527211635821),
+                new LandedSpot(-0.039260067078145375, -74.732615416630736),
+                new LandedSpot(-0.033583364384812679, -74.726464565123464),
+                new LandedSpot(-0.032842271771563521, -74.72423562344045),
             };
             // Propose a 6th delivery on top of one of the cluster members.
             double minSep = SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters;
@@ -775,9 +775,9 @@ namespace Parsek.Tests
         {
             // De-overlap must not scatter deliveries far across the map — a single
             // blocker should resolve within a couple of ring steps (well under 100m).
-            var existing = new List<(double lat, double lon)>
+            var existing = new List<LandedSpot>
             {
-                (-0.031690232629735422, -74.722127762908656),
+                new LandedSpot(-0.031690232629735422, -74.722127762908656),
             };
             var r = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                 -0.031455844120231183, -74.722527211635821, existing,

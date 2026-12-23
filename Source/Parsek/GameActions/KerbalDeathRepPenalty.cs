@@ -164,6 +164,26 @@ namespace Parsek
         }
 
         /// <summary>
+        /// How many dead kerbals the losses taken so far account for once this one is taken. A loss
+        /// that names its kerbals counts those not counted yet, not its hits: stock reports a kerbal
+        /// twice when it removes his ship on rails (decompiled KSP 1.12.5 <c>Vessel.CheckKill</c>:
+        /// <c>MurderCrew</c>, then <c>Die</c>, which murders the crew again) and charges both. One
+        /// that names nobody counts its hits. A loss names kerbals only while every hit in it does
+        /// (<see cref="DetailWithOneMoreHit"/>).
+        /// </summary>
+        private static int CountNewlyAccounted(GameStateEvent evt, HashSet<string> accountedNames)
+        {
+            string[] killed = KilledCrew(evt);
+            if (killed.Length == 0) return HitCount(evt);
+            int added = 0;
+            for (int i = 0; i < killed.Length; i++)
+            {
+                if (accountedNames.Add(killed[i])) added++;
+            }
+            return added;
+        }
+
+        /// <summary>
         /// How far a recording's recorded end may lie from a captured loss that is its own, in
         /// seconds of game time. Stock kills the crew and removes the ship in one call
         /// (decompiled KSP 1.12.5 <c>Vessel.CheckKill</c>: <c>MurderCrew</c>, then <c>Die</c>), and
@@ -269,14 +289,15 @@ namespace Parsek
         /// <paramref name="recordingId"/> gets: one per captured loss.
         ///
         /// <para>
-        /// NEVER MORE HITS THAN DEAD CREW. An event is tagged with the recording that was
+        /// NO LOSS PAST THE LAST DEAD KERBAL. An event is tagged with the recording that was
         /// ACTIVE when it fired; the commit moves one whose named kerbals all died on another new
         /// ship of the flight to that ship (<see cref="FindShipOfTheDead"/>), but one that names
         /// nobody (an older build's) or kerbals of several ships can still be another ship's. The
         /// losses are taken nearest
         /// <paramref name="deathReferenceUT"/> first - the recording's end - ties going to the
-        /// earlier entry in <paramref name="events"/>, until the hits they hold
-        /// (<see cref="HitCount"/>) account for every dead kerbal. So one event holding both
+        /// earlier entry in <paramref name="events"/>, until they
+        /// account for every dead kerbal (<see cref="CountNewlyAccounted"/>: by the names they
+        /// carry, by their hits when they carry none). So one event holding both
         /// deaths of a two-kerbal ship leaves no room for another ship's earlier loss.
         /// </para>
         /// </summary>
@@ -321,8 +342,9 @@ namespace Parsek
                 return c != 0 ? c : a.CompareTo(b);
             });
             int taken = 0;
-            for (int hits = 0; taken < candidates.Count && hits < decision.DeadCount; taken++)
-                hits += HitCount(events[candidates[taken]]);
+            var accountedNames = new HashSet<string>(StringComparer.Ordinal);
+            for (int accounted = 0; taken < candidates.Count && accounted < decision.DeadCount; taken++)
+                accounted += CountNewlyAccounted(events[candidates[taken]], accountedNames);
             candidates.RemoveRange(taken, candidates.Count - taken);
             candidates.Sort((a, b) =>
             {

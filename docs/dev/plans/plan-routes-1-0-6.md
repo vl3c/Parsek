@@ -170,7 +170,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | Task | Item | Lane | Waits on |
 |---|---|---|---|
 | T5.0a | fixture | Record a depot-and-two-stations fixture (RDK-0 pattern: a recording lane, harvested at once and committed) | a PC turn |
-| T5.0b | fixture | Record a three-station fixture (two station stops) for T2.6 (the A to B to C route) and B13 if one fixture serves both. Lane AUTHORED 2026-12-23, never flown: `STY-1-three-station-stay-record` on the new host `station-trio-rcs-lko` (load at A, deliver at B, three laps docked there on rails, a one-lap flight to Station C 8 km behind, the rest delivered at C), to be harvested into `station-trio-recorded` | a PC turn |
+| T5.0b | fixture | Record a three-station fixture (two station stops) for T2.6 (the A to B to C route) and B13 if one fixture serves both. Lane AUTHORED 2026-12-23, flown once (INVALID, its approach to Station C fixed): `STY-1-three-station-stay-record` on the new host `station-trio-rcs-lko` (load at A, deliver at B, three laps docked there on rails, a one-lap flight to Station C 8 km behind, the rest delivered at C), to be harvested into `station-trio-recorded` | a PC turn |
 | T5.0c | fixture | Record a station stay of several orbits for T3.3. Lane AUTHORED 2026-12-22, three attempts INVALID, never green: `STY-0-station-stay-round-trip-record` (load at A, deliver at B on the same orbit, five laps docked on rails, a one-lap return, cargo at A again), to be harvested into `station-stay-recorded` | a PC turn |
 | T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
 | T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |

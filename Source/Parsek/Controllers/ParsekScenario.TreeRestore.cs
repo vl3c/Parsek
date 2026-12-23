@@ -35,7 +35,8 @@ namespace Parsek
 
         internal static bool TryRestorePendingTreeNode(
             ConfigNode node,
-            bool activeTreeRestoredFromSave = false)
+            bool activeTreeRestoredFromSave = false,
+            EarlyLoadKind earlyLoadKind = EarlyLoadKind.InSession)
         {
             if (node == null) return false;
             if (RewindContext.IsRewinding)
@@ -108,6 +109,12 @@ namespace Parsek
             // The pending-node mirror of the active-tree decline: a tree this session discarded
             // would come back as an empty shell to merge or auto-commit.
             if (TryDeclineDiscardedPendingTree(tree))
+                return false;
+            if (TryDeclineParkedCopyOfSetAsideTree(tree, earlyLoadKind, active: false, loadedSceneIsFlight: false))
+                return false;
+            // No flight without its root: held beside the session, not dropped from the save.
+            if (TryHoldFlightWithUnreadableRoot(
+                    pendingNode, tree, InertRecordingTrees.HeldPendingKind, earlyLoadKind, loadedSceneIsFlight: false))
                 return false;
 
             int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
@@ -503,6 +510,8 @@ namespace Parsek
                 // records again as a new tree (QUICKLOAD-INTO-DISCARDED-FLIGHT-RECORDS-AGAIN).
                 if (TryDeclineDiscardedActiveTree(tree, loadedSceneIsFlight))
                     return false;
+                if (TryDeclineParkedCopyOfSetAsideTree(tree, earlyLoadKind, active: true, loadedSceneIsFlight: loadedSceneIsFlight))
+                    return false;
 
                 if (ShouldKeepPendingTreeAfterHydrationFailure(tree, staleEpochHydrationFailures))
                 {
@@ -514,6 +523,10 @@ namespace Parsek
                 }
 
                 int salvagedHydrationFailures = RestoreHydrationFailedRecordingsFromPendingTree(tree);
+                // No flight without its root: held beside the session, not dropped from the save.
+                if (TryHoldFlightWithUnreadableRoot(
+                        treeNodes[t], tree, InertRecordingTrees.HeldActiveKind, earlyLoadKind, loadedSceneIsFlight))
+                    return false;
                 int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
                     tree,
                     "TryRestoreActiveTreeNode",
