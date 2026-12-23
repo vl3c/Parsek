@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 393
+bound = 394
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -337,6 +337,7 @@ keys = [
     "Parsek.Patches.ContractAcceptPatch::ShouldAllowAccept(string,string)",
     "Parsek.PostFlightDialogLog::get_IsFlightResultsShown()",
     "Parsek.QuickloadResumeMatchGuard::EvaluateCandidate(string,uint32,string,uint32)",
+    "Parsek.RaceLookDresser::get_Look()",
     "Parsek.ReFlyAnchorSelection::IsActiveRecordingReFlyProvisional(Parsek.RecordingTree)",
     "Parsek.ReFlyAutoSealPreviewResult::FormatHumanReadable()",
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
