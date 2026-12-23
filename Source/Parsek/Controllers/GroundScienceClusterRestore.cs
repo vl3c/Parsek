@@ -200,7 +200,7 @@ namespace Parsek
             }
             List<ClusterStationKey> keys = ExpandQueuedStations(pendingStations, spawnedStations);
             pendingStations.Clear();
-            int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0, replaced = 0;
+            int registered = 0, merged = 0, refused = 0, noCopy = 0, leftAlone = 0, replaced = 0, unchanged = 0;
             for (int i = 0; i < keys.Count; i++)
             {
                 try
@@ -213,6 +213,7 @@ namespace Parsek
                         case ClusterRestoreOutcome.NoStoredCopy: noCopy++; break;
                         case ClusterRestoreOutcome.LeftAlone: leftAlone++; break;
                         case ClusterRestoreOutcome.Replaced: replaced++; break;
+                        case ClusterRestoreOutcome.Unchanged: unchanged++; break;
                     }
                 }
                 catch (Exception ex)
@@ -224,8 +225,8 @@ namespace Parsek
             }
             ParsekLog.Info(Tag, string.Format(ic,
                 "Ground-science cluster pass: controllers={0} registered={1} merged={2} controllerMissing={3} " +
-                "noStoredCopy={4} leftAlone={5} replaced={6}",
-                keys.Count, registered, merged, refused, noCopy, leftAlone, replaced));
+                "noStoredCopy={4} leftAlone={5} replaced={6} unchanged={7}",
+                keys.Count, registered, merged, refused, noCopy, leftAlone, replaced, unchanged));
         }
 
         internal enum ClusterRestoreOutcome
@@ -244,7 +245,8 @@ namespace Parsek
         {
             /// <summary>No live cluster: register the stored copy.</summary>
             Register,
-            /// <summary>A cluster Parsek registered: add the stored parts it lacks.</summary>
+            /// <summary>A cluster Parsek registered: add the stored parts it lacks, and give a
+            /// part stock connected by itself its stored progress.</summary>
             Merge,
             /// <summary>A cluster stock registered for a controller a Parsek spawn made:
             /// stock's controller scan (<c>ModuleGroundExpControl.ScanAndAddControlUnit</c>, 2 s of
@@ -358,9 +360,18 @@ namespace Parsek
                     return ClusterRestoreOutcome.LeftAlone;
                 case LiveClusterAction.Merge:
                 {
-                    int added = GroundScienceClusterCopy.MergeMissingClusterParts(live, remapped);
-                    if (added == 0)
+                    if (!GroundScienceClusterCopy.MergeStoredClusterParts(
+                            live, remapped, out int added, out int progressRestored))
+                    {
+                        ParsekLog.Verbose(Tag, string.Format(ic,
+                            "DeployedScience cluster already up to date: controller={0} parts={1} stored={2} (in the world)",
+                            newController, GroundScienceClusterCopy.ClusterPartIds(live).Count,
+                            GroundScienceClusterCopy.ClusterPartIds(remapped).Count));
                         return ClusterRestoreOutcome.Unchanged;
+                    }
+                    ParsekLog.Verbose(Tag, string.Format(ic,
+                        "DeployedScience cluster merge: controller={0} added={1} progressRestored={2}",
+                        newController, added, progressRestored));
                     toRegister = live;
                     merge = true;
                     break;
@@ -519,6 +530,40 @@ namespace Parsek
             return (float)d;
         }
 
+        /// <summary>
+        /// Pure: whether linking a part gives its vessel stock's linked type. Stock types a
+        /// landed part with no controller <c>DeployedScienceController</c> when its module starts
+        /// (<c>ModuleGroundSciencePart.OnStart</c>), which gives it a map marker of its own, and
+        /// types it back to <c>DeployedSciencePart</c> when its controller links it
+        /// (<c>ModuleGroundExpControl.SetDeployedSciencePartVesselType</c>). Stock's scan skips a
+        /// part that already names a controller, so a part this restore links needs the same
+        /// step. The controller's own vessel keeps its type, and so does any other type.
+        /// </summary>
+        internal static bool ShouldRetypeLinkedPart(uint partPid, uint controllerPid, VesselType current)
+        {
+            return partPid != controllerPid && current == VesselType.DeployedScienceController;
+        }
+
+        /// <summary>Stock's own steps for a linked part's vessel, on a loaded or unloaded one.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RetypeLinkedPartVesselCore(uint partPid, uint controllerPid, Vessel v)
+        {
+            if (v == null || !ShouldRetypeLinkedPart(partPid, controllerPid, v.vesselType))
+                return;
+            v.vesselType = VesselType.DeployedSciencePart;
+            if (!v.loaded && v.protoVessel != null)
+                v.protoVessel.vesselType = VesselType.DeployedSciencePart;
+            if (v.orbitRenderer != null)
+                v.orbitRenderer.RefreshMapObject();
+            if (KSP.UI.Screens.KSCVesselMarkers.fetch != null)
+                KSP.UI.Screens.KSCVesselMarkers.fetch.RefreshMarkers();
+            GameEvents.onVesselRename.Fire(
+                new GameEvents.HostedFromToAction<Vessel, string>(v, v.vesselName, v.vesselName));
+            ParsekLog.Verbose(Tag, string.Format(ic,
+                "Linked part's vessel typed as a station part: part={0} controller={1} vessel='{2}' pid={3} loaded={4}",
+                partPid, controllerPid, v.vesselName, v.persistentId, v.loaded));
+        }
+
         /// <summary>Points a part's ground-science module at <paramref name="controllerPid"/>
         /// with the distance stock writes for a linked part: the live module when the part is
         /// loaded, its stored module values otherwise.</summary>
@@ -535,6 +580,7 @@ namespace Parsek
                     module.ControlUnitId = controllerPid;
                     module.DistanceToController = distance;
                     linked = true;
+                    RetypeLinkedPartVesselCore(partPid, controllerPid, part.vessel);
                 }
             }
             if (FlightGlobals.FindUnloadedPart(partPid, out ProtoPartSnapshot pps) && pps?.modules != null)
@@ -549,6 +595,7 @@ namespace Parsek
                     values.SetValue(GroundScienceClusterCopy.ControlUnitIdKey, text, true);
                     values.SetValue(GroundScienceClusterCopy.DistanceToControllerKey, distanceText, true);
                     linked = true;
+                    RetypeLinkedPartVesselCore(partPid, controllerPid, pps.pVesselRef?.vesselRef);
                 }
             }
             return linked;

@@ -11308,3 +11308,113 @@ Fix: when the bay is the part's only dedicated handler and names a `ModuleAnimat
 - Cause: `ParsekFlight.CaptureTerminalPosition` stores the surface under the ship, which at the Space Center is the built grounds, about 3 m above the bare terrain. The tail lift (`ParsekFlightGhostPositioner.TailLift.cs`) compares it with the bare terrain and takes the difference for ground that sank.
 - Computed with the real reader over ground at 64.78 m: `cs-science-flea` 08a7d6e7 (stored 68.50) comes down 3.72 m too low, `cs-career-ts1` 71288de7 (stored 67.31) 2.40 m, until its first point with a ground clearance.
 - Fix (S-M): compare like with like, i.e. read the ground now with the same ray when scenery is loaded there, and never lift by less than the height of the built grounds. The spawn code needs the stored value as it is. Look at a landing beside the pad first: the floor under a landed ghost may already hide it.
+
+---
+
+## ~~LOAD-UNREADABLE-FILE-DROPS-RECORDING: a file that cannot be read for a moment during a load drops the flight in progress for good~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in QL-20b `2026-12-23_0142` (PR 3480).
+
+- Owner ruling 2026-12-22 (option B, set the old part aside): the flight whose first recording cannot be read is held in the save, the ship flies on with a new recording, and a later start that can read the file brings the old flight back as its own mission (`ParsekScenarioOnLoadStepOrderTests.HeldFlight_*`, `HeldFlightTests`).
+- Owed: an addition to `QL-20` (nightly, stock-minimal), which holds only the background probe's file: a second kill and load holding the active recording's `.prec`, then a relaunch to the Space Center with the file free. It must be a cold load; a scene change never returns a held flight.
+- Proof, tag `HeldFlight`: `Flight held: its root recording could not be read` with `freshRecording=armed`, `Fresh recording after held flight started`, then `Flight returned as its own mission` (`shipsInWorld` is 0 until FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END is fixed).
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED: a ship stock deletes under time warp at the Space Center or in the Tracking Station comes back after a rewind~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in SOI-4 `2026-12-23_0020` (PR 3480).
+
+- The loss is now noted in every scene, as in flight (`UnrecordedLossOutsideFlightTests`).
+- Owed: `SOI-4` (exists, operator, stock-minimal; one required line added).
+- Proof: `Unrecorded vessel left the world: pid=... ('ClockJump impact warp') destroyed at ut=`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~MAP-HEAD-LEG-END-BEFORE-ORBIT: the map line the ghost is on ends a planet turn away from the orbit after it~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in MAPBR-1 `2026-12-23_0052` (PR 3480).
+
+- Owner ruling 2026-12-22 (make it smooth): the line of a climb or a burn passes through the icon and runs smoothly into the orbit after it; the cost is that it no longer lies over the ground ahead.
+- Owed: `MAPBR-1` (exists, operator, stock-minimal, about 22 min; new tokens already in the spec). `FRM-5` and `FRM-6` pin the same draw for the EVA coast and must stay green.
+- Proof: `Leg clipped: rec=<member> ... kind=head ... inSpace=1`, then `Seam bridge skipped (leg already meets conic)` for its end side, or a bridge under 10 km.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~GAP-TAKEOVER-REMAINING: a building repaired while Parsek was uninstalled is destroyed again after the reinstall~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in MCI-3 `2026-12-22_2359` (PR 3480).
+
+- Built: the takeover files the buildings' state at the reinstall (`GapBuildingTakeoverTests`).
+- Owed: `MCI-3` (exists, operator, stock-minimal), but its fixture `mci-reinstall-gap` has no destroyed building: it needs a destruction row before the gap and an intact pad in the save first.
+- Proof: `took over facilities for ...` with `->repaired]`, and no `PatchDestructionState: demolished '`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~REWIND-RESTORED-WORLD-PHASE-3: a station, base or satellite contract fails after a rewind although its ship comes back~~ DONE 2026-12-22 (CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND)
+
+- Closed 2026-12-23: flown green in CT-6 `2026-12-23_0144` (PR 3480).
+
+- Built: spawns keep old -> new ids, contracts follow the ship that is back, and stock's search waits while the timeline still brings it back. `ContractVesselIdentityTests`.
+- Owed: a new career lane with a station contract on a recorded station, rewound to before the station's launch. No committed fixture holds a `SpecificVesselParameter`, so the fixture comes first. It also shows that the two Harmony prefixes attach, which nothing else checks.
+- Proof: `[ContractIds] Contract target held, not failed: ... reason=` at the Space Center, then `[ContractIds] Contract ids moved to the re-spawned vessel: ... type=StationContract`, and the contract still Active in the save.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~REWATCH-GHOST-MENU-NO-TARGET: a ghost's map icon menu offers Set As Target while the camera drone is the active vessel~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in FW-5 `2026-12-23_0029` (PR 3480).
+
+- Built: the entry is hidden in every far watch, as in a rewatch (`MissionRewatchMissionOnlyTests`).
+- Owed: `FW-5` (exists, operator, stock-minimal; already extended by one step). Proof: `Ghost icon menu: Set As Target hidden for '...' recIndex=N: the far watch's camera drone is the active vessel`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT: quitting to the main menu right after a separation loses its Re-Fly point~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in ASR-8c `2026-12-23_0018` (PR 3480).
+
+- Built: the main-menu exit writes the pending points before it commits (`MergeFlowDecisionTests`).
+- Owed: a main-menu variant of `ASR-8b` (stock-minimal), which flies the other two exits.
+- Proof: `[RewindSave] Writing rp=... (FinalizeTreeOnSceneChangeForCallback:MAINMENU)` followed by `[RewindSave] Wrote`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~HARNESS-VERBS-FOR-TIMELINE-OPS: no lane presses F9 while the recorder runs~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in QL-22 `2026-12-23_0023` (PR 3480).
+
+- Built: `LoadGame allowLiveRecorder=quickload` and the lane `QL-22-quickload-with-recorder-running`. No known defect behind it.
+- Owed: `QL-22` (new, nightly, stock-minimal, about 150 s).
+- Proof: `loadgame start ... name=quicksave ... allowLiveRecorder=quickload recorderLive=true playerLoad=true`, then `Quickload resume prep: ... cutoffUT=X` and `Open burst reconcile: closed=2 ... stopUT=X`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
+
+## ~~PART-ACTION-RECORDING-COVERAGE: a ghost kerbal on EVA wears no jetpack, backpack or parachute pack~~ DONE 2026-12-22 (GHOST-EVA-KERBAL-HAS-NO-PACKS)
+
+- Closed 2026-12-23: flown green in EVA-17 `2026-12-23_0028` (PR 3480).
+
+- Built from the inventory in the snapshot, for old recordings too (`GhostEvaPackModelsTests`). It was the last open row of the coverage list.
+- Owed: `EVA-17` (exists, operator, stock-minimal; already extended). Proof: `EVA packs shown=[Jetpack, ...] meshes=N missing=0 ... crew='Valentina Kerman'`.
+- Look at the kerbal once in that flight: where the packs sit on the ghost's body is not checked by any test.
+- Unconfirmed, low: on a kerbal the parachute cap a ghost hides is the first one by name in the prefab, while stock uses the worn pack's (`GhostVisualBuilder`).
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---
