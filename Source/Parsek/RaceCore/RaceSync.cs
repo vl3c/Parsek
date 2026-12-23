@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -51,8 +52,19 @@ namespace Parsek
             if (result.Final != null)
                 RaceFinal.NoteAfterTheEnd(result.Board);
             if (result.Board != null && result.ImportHold == null
-                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared)))
+                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !IsOwnEndOnItsWay(inputs, result)))
                 Tell(inputs, result);
+        }
+
+        /// <summary>
+        /// The race is over, and a standing of this player from before the end is still to go out: the final board
+        /// will be another one in a moment.
+        /// </summary>
+        private static bool IsOwnEndOnItsWay(SyncInputs inputs, SyncResult result)
+        {
+            int counted = LastCounted(inputs);
+            return result.Final != null && inputs.Mirror.Stamps.Any(s => s.Key > counted
+                && !KeepRule.IsAfterEnd(s.Value, inputs.Race.EndRealTime) && !inputs.Memory.Shared.PassedOver.Contains(s.Key));
         }
 
         private static void Tell(SyncInputs inputs, SyncResult result)

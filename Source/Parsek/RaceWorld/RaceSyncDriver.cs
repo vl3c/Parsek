@@ -70,6 +70,9 @@ namespace Parsek
         /// <summary><see cref="SyncMemory.Final"/>.</summary>
         internal RaceFinal Final => inputs?.Memory.Final;
 
+        /// <summary><see cref="SyncMemory.SharedThrough"/>; 0 before the scene's exchange began.</summary>
+        internal int SharedThrough => inputs?.Memory.SharedThrough ?? 0;
+
         internal RaceSyncDriver(IRaceFolder folder)
         {
             this.folder = folder;
@@ -88,6 +91,7 @@ namespace Parsek
                 return;
             inputs = start;
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
+            inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
             Guarded(() =>
             {
                 if (inputs.LoadedSave)

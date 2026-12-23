@@ -2178,13 +2178,15 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
   - **The hold is `own-history`:** the mirror is empty, this player shared before, and the folder does not answer.
     "Shared before" is the digest in `local.cfg`; `not-known` stands there when `local.cfg` was lost, also after Settings made
     it anew. An empty mirror no longer reads as "nothing new" by that digest.
-  - **It also holds while the folder may still be arriving** (added after the review): the player shared before, no
-    standing here is the last one by that digest, and the save has a flight that none of them has. A new PC's
-    sync program brings the files one by one, and a standing written in between would take a number that is given
-    out. Those flights are noted in `own/index.cfg` (`AWAITED_FLIGHT`), so what is flown meanwhile is not waited
-    for. Three days after the folder first answered without them (`RaceSync.HistoryArrivesIn`) it goes on with what
-    is there, with one WARN: nobody has the rest. Not noticed: a missing last standing whose flights are
-    all in an older one. Its number is then given out twice, which R3E-20 has to solve.
+  - **It also holds while the folder may still be arriving** (added after the review). A new PC's sync program
+    brings the files one by one, and a standing written in between would take a number that is given out. So
+    the save itself remembers the highest own number that was in the shared folder: `SHARED { through }` in the
+    race scenario node (`RaceSharedMark`, the first `IRaceScenarioChild`, with its `LoadReconcilePolicy` row). While
+    the mirror ends below it nothing is exported, and every poll asks again. Three days after the folder first
+    answered without them (`RaceSync.HistoryArrivesIn`, `historyAwaitedSince` in `own/index.cfg`) it goes on with what is
+    there, with one WARN: nobody has the rest. Not noticed: a standing that went out after the last save was
+    written, or before this build. Its number may then be given out twice, which R3E-20 has to solve.
+  - **The own join record** (`own/player.cfg`) comes back with the first look too, if it is this player's: the import reads it.
   - **An `own/index.cfg` that another program holds open** is asked for again at every run and not written until
     then (`own-index:`): it alone knows the dates of deleted standings.
 - **Registers:** log tags; `RaceSyncDriver.cs` order of steps.

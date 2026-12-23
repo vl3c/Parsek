@@ -62,14 +62,14 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>One scene, stayed in until everything is done.</summary>
-        private void Scene(bool loadedSave = false, bool leaves = false)
+        private void Scene(bool loadedSave = false, bool leaves = false, bool inFlight = false)
         {
             logLines.Clear();
             transport.Deleted.Clear();
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
-                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, LoadedSave = loadedSave, InFlight = leaves,
+                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, LoadedSave = loadedSave, InFlight = leaves || inFlight,
                 Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 },
             });
             for (int frame = 0; driver.Step(); frame++)
@@ -271,6 +271,36 @@ namespace Parsek.Tests.Race
             Assert.Contains("Mun/Landing", memory.Final.Board.HoldersText());
         }
 
+        /// <summary>
+        /// The own last standing from before the end is still here when the race ends: the result is told once, with it.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheResult_IsNotToldBeforeTheOwnLastStandingIsOut(bool folderIsAway)
+        {
+            var said = new List<string>();
+            ParsekLog.TestSinkForTesting = line => { logLines.Add(line); said.Add(line); };
+            Share(1);
+            race.EndRealTime = clock.UtcNow.AddHours(2);
+            clock.AdvanceReal(TimeSpan.FromHours(1));
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = 53, RecordingId = "a" });
+            a.Version++;
+            a.EndUT++;
+            transport.Missing = folderIsAway;
+            Scene(inFlight: true);
+            Assert.Equal(2, Newest().Seq);
+            clock.AdvanceReal(TimeSpan.FromHours(folderIsAway ? 12 : 2));
+            transport.Missing = false;
+            if (folderIsAway)
+                StartGame();
+            Scene();
+            Scene();
+            Assert.Contains("Mun/Landing", memory.Final.Board.HoldersText());
+            Assert.Single(said, l => l.Contains("The race is over: "));
+            Assert.DoesNotContain(said, l => l.Contains("A late share"));
+        }
+
         /// <summary>Its flights were all shared once, so it is a look, though no standing is left that has them.</summary>
         [Fact]
         public void AnOlderSave_FromTheTimeOfADeletedStanding_StillTakesNothingBack()
@@ -465,16 +495,15 @@ namespace Parsek.Tests.Race
             s.Recordings[0] = new StandingRecording { Id = "a", EndUT = 9 };
             files.History.Add(s);
 
-            Assert.True(files.AwaitHistory(new Dictionary<string, double> { { "a", 0.1 + 0.2 } }, false, now));
             Assert.False(files.HasAwaitedFor(TimeSpan.Zero, now.AddDays(9)));
-            Assert.True(files.AwaitHistory(new Dictionary<string, double> { { "z", 1 } }, true, now));
-            Assert.False(files.AwaitHistory(new Dictionary<string, double> { { "z", 1 } }, true, now.AddDays(1)));
+            Assert.True(files.BeginAwaiting(now.AddDays(5)));
+            Assert.True(files.BeginAwaiting(now));
+            Assert.False(files.BeginAwaiting(now.AddDays(1)));
 
             byte[] bytes;
             Assert.True(files.TryWrite(out bytes, out _));
             var read = new OwnMirrorIndex();
             Assert.True(read.TryRead(bytes, out _));
-            Assert.Equal(new Dictionary<string, double> { { "a", 0.1 + 0.2 } }, read.AwaitedFlights);
             Assert.True(read.HasAwaitedFor(TimeSpan.FromDays(3), now.AddDays(3)));
             Assert.False(read.HasAwaitedFor(TimeSpan.FromDays(3), now.AddDays(2.9)));
             Assert.Equal(new[] { 0.1 + 0.2, 9 }, read.History.Flights["a"].OrderBy(e => e));

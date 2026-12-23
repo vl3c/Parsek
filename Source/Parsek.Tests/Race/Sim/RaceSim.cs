@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.Race.Sim
@@ -109,7 +110,8 @@ namespace Parsek.Tests.Race.Sim
             RaceSimMachine playing = null;
             Action<string> before = ParsekLog.TestSinkForTesting;
             Func<bool> rewatch = RaceFreeze.Install(() => playing != null && playing.IsRewatching);
-            ParsekLog.TestSinkForTesting = line => sim.checks.Hear(line);
+            // The one number of a run that the computer decides.
+            ParsekLog.TestSinkForTesting = line => sim.checks.Hear(Regex.Replace(line, "tookMs=[0-9]+", "tookMs=n"));
             try
             {
                 sim.onTurn = m => playing = m;
@@ -203,8 +205,9 @@ namespace Parsek.Tests.Race.Sim
             byte[] race;
             if (m.Joined || !store.TryOpen(m.Name, RaceFile, out race, out _) || !RaceCfgText.TryParse(race, out _, out _))
                 return false;
-            store.Write(m.Name, RacePaths.SharedPlayer(m.PlayerId) + "/" + RaceManifestCodec.PlayerFileName,
-                Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(m.PlayerId, m.Name))));
+            byte[] record = Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(m.PlayerId, m.Name, m.Seat, m.Seat)));
+            m.Files.Files[RacePaths.OwnPlayer] = record;
+            store.Write(m.Name, RacePaths.SharedPlayer(m.PlayerId) + "/" + RaceManifestCodec.PlayerFileName, record);
             m.Joined = true;
             return true;
         }
@@ -610,6 +613,7 @@ namespace Parsek.Tests.Race.Sim
             b.Flights = Copy(a.Today ?? a.Flights);
             b.Flies = a.Today != null ? a.TodayFlies : a.Flies;
             b.TakenBack.UnionWith(a.TakenBack);
+            b.SharedThrough = a.SharedThrough;
             b.Joined = true;
             // The folder's files come to the new PC.
             store.SetOnline(b.Name, false);

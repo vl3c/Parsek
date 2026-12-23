@@ -31,6 +31,8 @@ namespace Parsek
             return "incoming/own/" + RaceFileNames.Standing(seq);
         }
 
+        internal const string OwnIncomingPlayer = "incoming/own/" + RaceManifestCodec.PlayerFileName;
+
         /// <summary>
         /// What <c>RaceFolder</c>'s safe write adds to a name while it writes: a dot, eight digits and
         /// <c>.tmp</c>. Longer than <see cref="RaceFileNames.PartSuffix"/>.

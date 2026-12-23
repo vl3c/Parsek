@@ -3244,8 +3244,8 @@ Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
 What: a player moves the save to a new PC without `Parsek/Race/`, deletes it, or goes back to an older backup. Before
 anything is shared, their own standings come back from the shared folder, with the flights' files and the race file.
 Without them every date would look as if it had been reached that day. While the folder is away nothing is
-exported (`own-history`), and while a new PC's sync program still brings the files too: until every flight the save had is
-in a standing, for three days at most.
+exported (`own-history`), and while a new PC's sync program still brings the files too, for three days at most: the save
+itself remembers how many standings were in the shared folder (`SHARED` in the race scenario node).
 
 Left: a player whose files are gone from the shared folder too begins anew after these three days, with new dates: nobody has the old ones. Another PC on
 the same save is still R3E-20's.

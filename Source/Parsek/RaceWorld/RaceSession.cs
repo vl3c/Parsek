@@ -54,6 +54,9 @@ namespace Parsek
         /// </summary>
         internal string FolderSeen { get; private set; }
 
+        /// <summary>What the loaded save's <see cref="RaceSharedMark"/> says; set by the race scenario as it loads.</summary>
+        internal int SharedThrough;
+
         /// <summary>
         /// How this install's tech tree and parts differ from the race's: what the player accepted to
         /// play with, since no other game with a difference starts. Asked of the install in every process,
@@ -98,6 +101,7 @@ namespace Parsek
                 PlayerId = Link.PlayerId,
                 RaceId = Link.RaceId,
                 InFlight = inFlight,
+                SharedThrough = SharedThrough,
                 LoadedSave = loadedSave,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,

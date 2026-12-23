@@ -237,7 +237,7 @@ namespace Parsek
                 else if (arrival.SharedPath == RaceManifestCodec.RaceFileName)
                     TakeRaceFile(ports, inputs, arrival.Reason);
                 else if (!shared.Answered)
-                    TakeOwnCopy(inputs, arrival);
+                    TakeOwnCopy(ports, inputs, arrival);
                 else
                     TakeCopy(ports, inputs, arrival);
             }
@@ -338,6 +338,9 @@ namespace Parsek
 
         private static void NoteOut(SyncInputs inputs, string name)
         {
+            RaceFileName file;
+            if (RaceFileNames.TryParse(name, out file, out _) && file.FileKind == RaceFileKind.Standing)
+                inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, file.Seq);
             inputs.Memory.Shared.Names.Add(name);
             if (inputs.Memory.Files.NoteCopiedOut(name))
                 inputs.Memory.UnsavedFiles++;

@@ -39,6 +39,12 @@ namespace Parsek
                 shared.Brought = new HashSet<string>(StringComparer.Ordinal);
                 if (shared.HighestSeq > inputs.Mirror.HighestSeq)
                     RequestOwnStandings(ports, inputs);
+                if (shared.HasPlayerFolder && !ports.Local.Exists(RacePaths.OwnPlayer))
+                    RequestCopy(ports.Transport, shared, new RaceCopyRequest
+                    {
+                        Direction = RaceCopyDirection.ToLocal, MaxBytes = RaceCfgText.MaxBytes,
+                        SharedPath = RacePaths.SharedPlayer(inputs.PlayerId) + "/" + RaceManifestCodec.PlayerFileName, LocalPath = RacePaths.OwnIncomingPlayer,
+                    });
                 if (shared.Open.Count > 0)
                     return true;
             }
@@ -50,7 +56,7 @@ namespace Parsek
                 if (shared.Open.Count > 0)
                     return true;
             }
-            inputs.Memory.HistoryIsHere = shared.HighestSeq <= inputs.Mirror.HighestSeq;
+            inputs.Memory.HistoryIsHere = Math.Max(shared.HighestSeq, inputs.Memory.SharedThrough) <= inputs.Mirror.HighestSeq;
             if (shared.StandingsTaken > 0)
                 ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                     "own mirror rebuilt: standings={0} files={1} through={2}", shared.StandingsTaken,
@@ -73,15 +79,35 @@ namespace Parsek
             }
         }
 
-        private static void TakeOwnCopy(SyncInputs inputs, RaceArrival arrival)
+        /// <summary>The own join record, which says that this player has a seat. It is written once, at the join.</summary>
+        private static string TakeOwnPlayer(SyncPorts ports, SyncInputs inputs)
         {
-            string name = NameOf(arrival.SharedPath);
-            if (arrival.Reason != null)
+            byte[] bytes;
+            string reason;
+            ConfigNode node;
+            PlayerManifest own;
+            if (ports.Local.TryRead(RacePaths.OwnIncomingPlayer, RaceCfgText.MaxBytes, out bytes, out reason)
+                && RaceCfgText.TryParse(bytes, out node, out reason) && RaceManifestCodec.TryReadPlayer(node, out own, out reason))
             {
-                if (inputs.Memory.Warned.Add("back " + name))
-                    ParsekLog.Warn("RaceSync", "own file not brought back: file=" + name + " reason=" + arrival.Reason);
-                return;
+                if (own.PlayerId != inputs.PlayerId)
+                    reason = OwnMirror.ReasonOtherPlayer;
+                else if (ports.Local.Replace(RacePaths.OwnPlayer, bytes, out reason))
+                    ParsekLog.Info("RaceSync", "own join record put back from the shared folder");
             }
+            ports.Local.Delete(RacePaths.OwnIncomingPlayer, out _);
+            return reason;
+        }
+
+        private static void TakeOwnCopy(SyncPorts ports, SyncInputs inputs, RaceArrival arrival)
+        {
+            string name = NameOf(arrival.SharedPath), reason = arrival.Reason;
+            bool isRecord = name == RaceManifestCodec.PlayerFileName;
+            if (reason == null && isRecord)
+                reason = TakeOwnPlayer(ports, inputs);
+            if (reason != null && inputs.Memory.Warned.Add("back " + name))
+                ParsekLog.Warn("RaceSync", "own file not brought back: file=" + name + " reason=" + reason);
+            if (reason != null || isRecord)
+                return;
             SharedOwnFiles shared = inputs.Memory.Shared;
             shared.Brought.Add(name);
             // A standing is not in the own mirror before it was judged.

@@ -54,8 +54,8 @@ namespace Parsek
         /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
         /// </summary>
         internal bool HistoryIsHere;
-        /// <summary>No own standing is still on its way here, as far as can be told, or it was waited for long enough.</summary>
-        internal bool HistoryIsWhole;
+        /// <summary>The highest number of this player's standings that were in the shared folder, by the save (<see cref="RaceSharedMark"/>) and by this visit of it.</summary>
+        internal int SharedThrough;
         /// <summary>The older own standings that were asked for, by number. A standing never changes.</summary>
         internal readonly Dictionary<int, Standing> OwnStandings = new Dictionary<int, Standing>();
         /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>
@@ -88,6 +88,8 @@ namespace Parsek
     {
         internal string PlayerId;
         internal string RaceId;
+        /// <summary><see cref="SyncMemory.SharedThrough"/> as the save has it.</summary>
+        internal int SharedThrough;
         /// <summary>This scene came from loading a save, not from another scene of the game.</summary>
         internal bool LoadedSave;
         /// <summary>

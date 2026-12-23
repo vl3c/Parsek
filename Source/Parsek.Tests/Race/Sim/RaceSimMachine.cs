@@ -219,6 +219,8 @@ namespace Parsek.Tests.Race.Sim
 
         // The game that runs.
         private SyncMemory memory;
+        /// <summary>What the save's SHARED node says: every save has what the game knew then or earlier.</summary>
+        internal int SharedThrough;
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
@@ -234,6 +236,8 @@ namespace Parsek.Tests.Race.Sim
             NewGame();
         }
 
+        /// <summary>The player's look and space center: one of each to every player, so no two share one.</summary>
+        internal int Seat => PlayerId[PlayerId.Length - 1] - '1';
         internal bool InScene => driver != null;
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
@@ -296,8 +300,9 @@ namespace Parsek.Tests.Race.Sim
             // As RaceSession.StartSync does.
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
+                SharedThrough = SharedThrough,
                 PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
-                Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
+                Look = new StandingLook { DisplayName = Name, Look = Seat, SiteSlot = Seat }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
         }
@@ -322,7 +327,9 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>False when there is no work left in this scene.</summary>
         internal bool Frame()
         {
-            return driver.Step();
+            bool goesOn = driver.Step();
+            SharedThrough = driver.SharedThrough;
+            return goesOn;
         }
 
         internal void LeaveScene(bool toMainMenu = false)

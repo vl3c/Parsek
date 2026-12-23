@@ -30,6 +30,8 @@ namespace Parsek.Tests.Race
         private FakePublicState source;
         private SyncMemory memory;
         private SyncInputs inputs;
+        /// <summary>What the save's SHARED node says.</summary>
+        private int through;
 
         public RaceSyncRebuildTests()
         {
@@ -81,6 +83,7 @@ namespace Parsek.Tests.Race
             inputs = new SyncInputs
             {
                 PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = hasRace ? 1 : 0, Race = hasRace ? race : null, Memory = memory,
+                SharedThrough = through,
                 LastStandingDigest = local != null ? local.LastStandingDigest : RaceSync.DigestNotKnown,
                 LoadedSave = memory.LoadedContent == null && !memory.FilesRead, InFlight = inFlight,
                 Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 },
@@ -89,6 +92,7 @@ namespace Parsek.Tests.Race
             for (int frame = 0; driver.Step() && frame < frames; frame++)
                 Assert.True(frame < 999, "it does not end");
             driver.Stop();
+            through = driver.SharedThrough;
         }
 
         /// <summary>So many shares, one an hour: the flight is flown on each time.</summary>
@@ -204,9 +208,10 @@ namespace Parsek.Tests.Race
         [InlineData(false)]
         public void WhereTheFolderHasNothing_TheHistoryBeginsAnew_AfterThreeDays(bool butLocal)
         {
-            transport.Missing = true;
             Share(2);
+            DeleteShared(1, 2);
             LoseDirectory(butLocal);
+            transport.Missing = true;
             clock.AdvanceReal(TimeSpan.FromDays(9));
             Scene();
             transport.Missing = false;
@@ -218,12 +223,120 @@ namespace Parsek.Tests.Race
             Assert.Empty(There("standings"));
             clock.AdvanceReal(TimeSpan.FromDays(0.2));
             Scene();
-            AssertSaid("[WARN][RaceSync] own history does not come any more: goes on after=000000.pstd");
+            AssertSaid("[WARN][RaceSync] own history does not come any more: through=2 here=0");
             Assert.Equal(new[] { "000001.pstd" }, There("standings"));
             AssertSameHistory();
-            Share(2);
+            // Not waited for once more, in this game or the next one, on the way to the old number.
+            StartGame();
+            Share(1);
+            Assert.Equal(2, There("standings").Length);
+            Share(1);
             Assert.Equal(3, There("standings").Length);
-            Assert.DoesNotContain("AWAITED", Encoding.UTF8.GetString(folder.Files["own/index.cfg"]));
+            Assert.DoesNotContain("historyAwaitedSince", Encoding.UTF8.GetString(folder.Files["own/index.cfg"]));
+        }
+
+        /// <summary>What never was in the folder is not waited for.</summary>
+        [Fact]
+        public void WhatNeverWentOut_IsNotWaitedFor()
+        {
+            transport.Missing = true;
+            Share(2);
+            LoseDirectory();
+            transport.Missing = false;
+            Scene();
+            Assert.Equal(new[] { "000001.pstd" }, There("standings"));
+        }
+
+        private Dictionary<string, byte[]> DeleteShared(int first, int last)
+        {
+            var gone = Enumerable.Range(first, last - first + 1).Select(RaceFileNames.Standing).ToDictionary(n => n, n => Shared("standings/" + n));
+            foreach (string name in gone.Keys)
+                store.Delete(Pc, Mine + "standings/" + name);
+            return gone;
+        }
+
+        /// <summary>The number that was given out counts, whatever the save can show of its flights just now.</summary>
+        [Theory]
+        [InlineData("files-dirty")]
+        [InlineData("not-merged")]
+        [InlineData("no-trajectory")]
+        [InlineData(null)]
+        public void WhileTheSaveShowsNoFlight_ANumberIsNotGivenOutTwice(string held)
+        {
+            Share(5);
+            Dictionary<string, byte[]> late = DeleteShared(4, 5);
+            LoseDirectory();
+            if (held != null)
+                source.Held["t1"] = held;
+            else
+                source.Flights.Clear();
+            Scene();
+            Assert.Equal(3, Here("standings").Length);
+            source.Held.Clear();
+            if (held == null)
+                source.Flights.Add(a);
+            Share(1);
+            AssertSaid("not shared: reason=own-history");
+            Assert.Equal(3, Here("standings").Length);
+            foreach (KeyValuePair<string, byte[]> file in late)
+                store.Write(Pc, Mine + "standings/" + file.Key, file.Value);
+            Scene();
+            AssertSameHistory();
+            Assert.Equal(6, OwnMirror.Scan(folder, Me).HighestSeq);
+        }
+
+        /// <summary>The save on the new PC may be an older one than the last that was played.</summary>
+        [Fact]
+        public void AnOlderSaveFirst_ThenTheNewest_StillWaits()
+        {
+            Share(3);
+            double end = a.EndUT;
+            int version = a.Version;
+            Share(2);
+            double newestEnd = a.EndUT;
+            int newestVersion = a.Version;
+            DeleteShared(4, 5);
+            LoseDirectory();
+            through = 3;
+            a.EndUT = end;
+            a.Version = version;
+            Scene();
+            Assert.Equal(3, Here("standings").Length);
+            StartGame();
+            through = 5;
+            a.EndUT = newestEnd;
+            a.Version = newestVersion;
+            Scene();
+            AssertSaid("not shared: reason=own-history");
+            Assert.Equal(3, Here("standings").Length);
+        }
+
+        /// <summary>The own mirror is whole and only <c>local.cfg</c> is gone, with a flight that was not shared yet.</summary>
+        [Fact]
+        public void ALostLocalFile_AndANewFlight_AreNotHeld()
+        {
+            Share(3);
+            folder.Files.Remove("local.cfg");
+            StartGame();
+            Share(1);
+            Assert.Equal(4, There("standings").Length);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheOwnJoinRecord_ComesBack_IfItIsThisPlayers(bool isAnothers)
+        {
+            Share(1);
+            if (isAnothers)
+                store.Write(Pc, Mine + "player.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('2')))));
+            LoseDirectory();
+            Scene();
+            AssertSaid(isAnothers ? "own file not brought back: file=player.cfg reason=other-player" : "own join record put back from the shared folder");
+            Assert.Equal(!isAnothers, folder.Files.ContainsKey("own/player.cfg"));
+            Assert.DoesNotContain(folder.Files.Keys, p => p.StartsWith("incoming/own/"));
+            Share(1);
+            Assert.Equal(2, There("standings").Length);
         }
 
         /// <summary>A new PC: the sync program brings the player's folder while the game already runs.</summary>
@@ -239,9 +352,7 @@ namespace Parsek.Tests.Race
             Share(3);
             source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = 53, RecordingId = "a" });
             Share(2);
-            var late = Enumerable.Range(arrived + 1, 5 - arrived).Select(RaceFileNames.Standing).ToDictionary(n => n, n => Shared("standings/" + n));
-            foreach (string name in late.Keys)
-                store.Delete(Pc, Mine + "standings/" + name);
+            Dictionary<string, byte[]> late = DeleteShared(arrived + 1, 5);
             LoseDirectory(butLocal);
             Scene();
             AssertSaid("not shared: reason=own-history");
