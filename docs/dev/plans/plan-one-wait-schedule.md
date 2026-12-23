@@ -3,7 +3,8 @@
 Status 2026-12-23: DESIGN; of section 11, commit 1 (the search), commit 2 (the clock) and the first half of
 commit 3 (the station ladder searches the docked wait and the way back per launch) are BUILT, INERT: no route hands
 a docked wait in yet. What they do differently from the text below is in sections 3.1, 4.1 and 4.2. The switch-on
-(3b) and commits 4 to 6 are open. Read at cc102e53 (`claude/instant-docks-local`). Covers sequence
+(3b, section 4.3), R8 (4.4) and commit 4 (ground stops, 4.5) are BUILT the same day, never flown; commits 5 and 6
+are open. Read at cc102e53 (`claude/instant-docks-local`). Covers sequence
 step R7 (T3.4, T5.0d) and solver step S6 (W4); R8 (A to B to C) and L5 (looped non-route missions) build on it.
 Rulings used: O1, O3, O4, O5, O6, O9, O10, O11 (plan-route-instant-docks.md 1), Q1, R-1, R-3, R-4
 (plan-route-destination-lock.md 2, 5.5). Labels: [read] = read in the code, [cell] = pinned by a test today,
@@ -272,6 +273,49 @@ Owed: the lane T2.6 on the fixture of STY-1 (T5.0b, never flown); a route lane o
 the return dock; a look at the docked pair beside live Station B during a wait whose clock holds (a stay under one
 lap), which no flight has shown.
 
+### 4.5 Ground stops on a timed route (commit 4, as built 2026-12-23)
+
+Shape: case 6. A stop on the ground is a LEAD stop when the run was on the ground, round one body, up to it and flies
+away after it, and a TAIL stop when the rest of the run stays on the ground (`landed-ground`, 9.3 of the instant docks
+plan). Both keep 10 s per dock (O5).
+
+- Not the solver: no FreeStart or GroundPause place is searched. With S = the seconds left out before the flight, a
+  relaunch schedule is built with its launch grid at `ut0 + S` (`MissionRelaunchSchedule.StayCuts.StartLater`). Scoring reads only
+  `k * period`, so launches, leftovers and laps are today's and every published launch is today's + S; the floor and
+  the spacing count published launches (O10, launch late). A tail stop shifts no launch.
+- Before the stop: `RouteDockedStay.Before` (`Ground` / `Flight` / `Unknown`), read over [span start, dock] of what the
+  loop draws plus the earlier docks. No recorded surface time, or an earlier dock with no endpoint, is `Unknown`. Row
+  `landed-lead`, keep 0. The plan carries `LeadCuts` (the leads are always the first cuts), handed over as
+  `Mission.DockedStayLeadCuts`.
+- Clock: every launch has a `LaunchTimingEntry`, without the phasing knob one for all launches; with it the cuts are
+  merged with the knob's in recorded order. The unit's own `LoiterCuts` stay null (INV-3).
+- Body-fixed shift: the seconds left out before the instant are added back
+  (`MissionRelaunchSchedule.StayCutSecondsBefore`), so the flight stands against the ground exactly as today: it is
+  played whole days (and laps) after the recording. The ground legs are fixed to the body anyway.
+- Spacing: an automatic or shorter interval may repeat as fast as the run is played; a longer one keeps its meaning.
+  The unit's cadence stays at least the recorded span, so a scheduled unit never reads as overlapping itself.
+- Flat but phase locked (pad to orbit and back down): the static cuts, first launch = the first faithful window + S at
+  or after the loop's floor. With tail stops only it is what it was.
+- Refused, recorded wait kept, reason on the `stay cuts refused:` line: `re-aimed-unit`, `station-ladder`,
+  `no-launch-window` (flat, not phase locked, lead cuts), `timed-event-after-cut` (a tail cut before something the
+  schedule times, or a schedule that does not know its timed instants), `invalid-cuts`. Kept in the plan:
+  `flight-before-and-after`, `run-before-unread`, and moved / turned / unread stays as before.
+- `RouteStaySwitch` asks the running schedule (`RefuseScheduledStayCuts`, the builder's own rule) instead of a dry
+  build, which would announce launches under the route's name. A scheduled route, and a flat one with lead cuts,
+  switches before its first run or parked between two, never in a run (`mid-run`).
+- The Trim window reads a run that touches an orbiting station off the plan (`RouteTrimService.TimedRunTakesCuts`): cut
+  when it starts on the ground and every stop is at the start body or one of its moons. A stop whose schedule then
+  refuses (the station's lock is refused, so nothing times the run) would show the short run while the route keeps the
+  recorded one; the run length line of the log says which.
+- xUnit `ScheduleStayCutsTests` (50 launches, knob on and off, station bias), `RouteLeadStayTests` (a whole route: a
+  ground stop put before the launch of `depot-route-recorded`), `RouteDockedStaysTests.LandedStay_WhatTheRunDidBefore`,
+  `RouteStayCutsTests`, `MissionPeriodicityTests.Build_RouteStayCuts_*`.
+
+Owed: a flight. No committed fixture holds a middle stop on the ground on a timed route: the ground stops of
+`rover-relay-recorded` and `rover-relay-c-recorded` (and its copies) are on runs that stay on the ground, and every
+timed route fixture docks in orbit only. The smallest one: one ship on the pad beside a landed depot, dock over 10 s
+with cargo moved, undock, launch, dock at a station in low orbit.
+
 ## 5. What is saved
 
 All additive, no format bump (absent = the recorded number, as today).
@@ -406,7 +450,7 @@ stay cut to 10 s; leg 2 = case 4's flight [assumed mix]). Due 20000.
 | Arrival hold, landing or station alone | kept, closed form | `ArrivalHoldPlannerTests.Landing_NeedsHold_AppliedWithMinimalForwardDelay`, `StationOnly_HoldComputedFromStationPeriod` |
 | Joint landing + station hold | kept when it fits; the solver adds docked laps where it refuses | `DualLandingPlusStation_JointEngages_WhenLatticeFeasible`; `..._IncommensuratePastBudget_NoneWithAmber` changes on purpose |
 | Launch-side loiter cut, departure turn, pad day snap, descent trigger, destination loiter trim | inputs: fixed offsets before the first place | `ReaimLandingCensusTests`, `ParkingPathLandingHoldTests` |
-| `scheduled-unit` / `re-aimed-unit` stay refusals | lifted shape by shape, else O9 | `ScheduledRoute_IsNeverBuiltDry_AndKeepsItsAnnouncedLaunches` |
+| `scheduled-unit` / `re-aimed-unit` stay refusals | `scheduled-unit` lifted for ground stops (4.5); `re-aimed-unit` and `station-ladder` stay, O9 | `Build_RouteStayCuts_OnAScheduledUnit_AndRefusedOnAReaimedOne`, `ScheduledRoute_IsNeverBuiltDry_AndKeepsItsAnnouncedLaunches` |
 
 The INV-3 guard stays: a unit has per-launch entries, or static cuts and a hold, never both.
 
@@ -429,8 +473,8 @@ Each is one PR with CHANGELOG, todo, plan rows, one clean-context review. "Route
    in `RouteStaySwitch` / spacing. Closes 9.4 items 2 to 5. Tests: save and load mid-stay, an announced launch
    kept, station moved while docked, old save without nodes. Lanes: new LSD lane on that fixture (route created,
    two runs, save and load while docked), LSD-6 and LSD-10 again.
-4. **Ground stops before a flight to orbit** (Routes). FreeStart, GroundPause, launch-day meeting; lifts
-   `scheduled-unit` for them. Needs a small new fixture (rover stop, then a launch to a station; none exists).
+4. **Ground stops before a flight to orbit: BUILT 2026-12-23** (section 4.5; Routes), by a later launch grid, without
+   FreeStart or GroundPause places. Left: a small new fixture (rover stop, then a launch to a station; none exists).
    Lane: one run, docked 10 s, station met.
 5. **Re-aimed windows carry timing entries** (Solver). One entry per window from the solver with the edge hold
    alone, equal to today to 1e-6 s on every re-aim fixture. This is also what W12 and overlapping copies (S7) need.

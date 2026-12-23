@@ -540,10 +540,12 @@ stop would fall late by the cut; the per-cycle fall path already reads the cuts.
 **The loop builder takes the cuts.** `Mission.DockedStayCuts` (route-owned missions only, never saved,
 set by nobody yet). `MissionLoopUnitBuilder.TryBuildMissionUnit` puts them on a flat unit once its
 timing is final and lets it repeat as fast as the cut run plays (whole days on a pad-locked unit). It
-refuses them, and leaves the unit's recorded length and timing alone, with one reason: `scheduled-unit`
-(that clock ignores a unit's cuts; they must enter each launch's timing entry), `re-aimed-unit`, or
-`invalid-cuts` (unsorted, overlapping, outside the span, nothing left). A consumer learns that a unit
-took them from `CarriesStaticCuts(unit)`. `BuildSignature` carries `SC:<start>+<length>,|` only when
+refuses them, and leaves the unit's recorded length and timing alone, with one reason: `re-aimed-unit`,
+`station-ladder`, `no-launch-window` (docked time before the flight on a loop that is not phase locked),
+`timed-event-after-cut`, or `invalid-cuts` (unsorted, overlapping, outside the span, nothing left). Since
+2026-12-23 a relaunch schedule takes them into each launch's timing entry (`plan-one-wait-schedule.md` 4.5);
+`scheduled-unit` is left for a schedule that was built without them for no reason above, which no path does
+today. A consumer learns that a unit took them from `LeavesOutDockedTime(unit)`. `BuildSignature` carries `SC:<start>+<length>,|` only when
 cuts are set. With none set the unit and the signature are unchanged (`NoCutsSet_NothingChanges`).
 
 Step 1b's probe seam and its two flights are replaced by cells: on the relay fixture the docked rover
@@ -682,8 +684,9 @@ Owed before it can be switched on:
 5. DONE 2026-12-23: each launch picks its docked wait and the laps of the way back for itself, extra laps of the
    way out included. `SolveStayLaps` and the one-number rule above are gone.
 
-Not in this step: whole body days for a landed stay before a flight to orbit, and ground stops on a scheduled
-route (still refused `scheduled-unit`, kept as recorded).
+Ground stops before a flight to orbit and ground stops on a scheduled route: BUILT 2026-12-23, cut to 10 s with
+the launch later by the cut, so no whole body days are kept (`plan-one-wait-schedule.md` 4.5). Still kept as
+recorded: a ground stop between two flights, and one on a re-aimed route or a station ladder.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 

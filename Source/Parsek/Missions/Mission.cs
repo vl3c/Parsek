@@ -119,11 +119,15 @@ namespace Parsek
 
         // Route-owned backing missions only (never saved): the docked time a supply route's loop
         // leaves out, sorted by start (Logistics/RouteStayCuts, plan-route-instant-docks.md). The
-        // loop-unit build puts them on a flat unit and refuses them on any other
-        // (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second.
+        // loop-unit build puts them on a flat unit or into every launch of a relaunch schedule and
+        // refuses them on any other (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second.
         // RouteBackingMission.BuildMission sets it while the route runs the cut run
         // (Route.RunLengthSeconds).
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedStayCuts;
+
+        // How many of DockedStayCuts, from the first on, lie before the run leaves the ground
+        // (RouteStayCutPlan.LeadCuts): the loop starts that much later. Never saved; 0 = none.
+        public int DockedStayLeadCuts;
 
         // Route-owned backing missions only (never saved): the run goes back to its start station
         // after the destination (Logistics/RouteStayCuts), so every launch picks how long it stays

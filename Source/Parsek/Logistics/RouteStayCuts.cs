@@ -35,6 +35,23 @@ namespace Parsek.Logistics
 
         public readonly List<RouteKeptStay> Kept = new List<RouteKeptStay>();
 
+        /// <summary>How many of <see cref="Cuts"/>, from the first on, lie before the run leaves the
+        /// ground: the loop starts that much later, so the flight keeps its times. The rest lie after
+        /// everything that is timed and only end the run sooner.</summary>
+        public int LeadCuts;
+
+        /// <summary>The seconds of those cuts.</summary>
+        public double LeadSeconds
+        {
+            get
+            {
+                double total = 0.0;
+                for (int i = 0; i < LeadCuts && i < Cuts.Count; i++)
+                    total += Cuts[i].LengthSeconds;
+                return total;
+            }
+        }
+
         /// <summary>The run waits at the station it is timed to and then goes back to its start
         /// station (<see cref="RouteDockedStay.ReturnsToStart"/>): every launch picks its own
         /// waits.</summary>
@@ -66,9 +83,9 @@ namespace Parsek.Logistics
 
     /// <summary>
     /// Turns the docked stays of a supply route's run into the stretches its loop leaves out
-    /// (plan-route-instant-docks.md step 2, owner rulings O1, O5, O7). Pure. Only a landed stay
-    /// whose remaining run stays on the ground is cut; every other row keeps the stay as
-    /// recorded, with a reason. Fail closed: a stay the reader could not tell, or whose docked pair
+    /// (plan-route-instant-docks.md step 2, owner rulings O1, O5, O7, O10). Pure. Only a landed
+    /// stay is cut, and only when the run before it or the run after it stays on the ground
+    /// (plan-one-wait-schedule.md 4.5); every other row keeps the stay as recorded, with a reason. Fail closed: a stay the reader could not tell, or whose docked pair
     /// drove or cannot be shown to have stood still, is kept.
     /// </summary>
     internal static class RouteStayCuts
@@ -108,6 +125,8 @@ namespace Parsek.Logistics
         internal const string KeptMovementUnread = "movement-unread";
         internal const string KeptPerLaunch = "timed-per-launch";
         internal const string KeptOtherStation = "not-the-timed-station";
+        internal const string KeptFlightAround = "flight-before-and-after";
+        internal const string KeptBeforeUnread = "run-before-unread";
 
         /// <summary>The cuts and the kept stays of a run [<paramref name="spanStartUT"/>,
         /// <paramref name="spanEndUT"/>] with these docked stays. <paramref name="timedDockUT"/> is
@@ -158,6 +177,9 @@ namespace Parsek.Logistics
                 {
                     plan.Cuts.Add(cut);
                     plan.CutStays.Add(stay);
+                    // Everything before a lead stay is on the ground, so the lead cuts come first.
+                    if (IsLead(stay))
+                        plan.LeadCuts = plan.Cuts.Count;
                     freeFromUT = stay.UndockUT;
                 }
                 else
@@ -178,17 +200,24 @@ namespace Parsek.Logistics
             return onRails > best.OnRailsEndUT - best.OnRailsStartUT;
         }
 
+        private static bool IsLead(RouteDockedStay stay)
+        {
+            return string.Equals(stay.Row, RouteDockedStays.RowLandedLead, StringComparison.Ordinal);
+        }
+
         // Null with the cut set, or the reason the stay is kept.
         private static string Decide(
             RouteDockedStay stay, double spanStartUT, double spanEndUT, double freeFromUT, bool timed,
             out RouteStayCut cut)
         {
             cut = default(RouteStayCut);
+            if (stay.FliesOn && stay.Before != RouteDockedStayBefore.Ground)
+                return stay.Before == RouteDockedStayBefore.Flight ? KeptFlightAround : KeptBeforeUnread;
             if (!stay.IsTold)
                 return stay.Reason;
             if (stay.ReturnsToStart)
                 return timed ? KeptPerLaunch : KeptOtherStation;
-            if (!string.Equals(stay.Row, RouteDockedStays.RowLandedGround, StringComparison.Ordinal))
+            if (!IsLead(stay) && !string.Equals(stay.Row, RouteDockedStays.RowLandedGround, StringComparison.Ordinal))
                 return KeptRowNotCut;
             double start = stay.DockUT + HalfPauseSeconds;
             double end = stay.UndockUT - HalfPauseSeconds;
@@ -223,6 +252,9 @@ namespace Parsek.Logistics
                 .Append(" cuts=").Append(plan.Cuts.Count.ToString(ic))
                 .Append(" cut=").Append(plan.CutSeconds.ToString("0.###", ic))
                 .Append(" shortRun=").Append((run - plan.CutSeconds).ToString("0.###", ic));
+            if (plan.LeadCuts > 0)
+                sb.Append(" lead=").Append(plan.LeadCuts.ToString(ic))
+                    .Append(" startsLater=").Append(plan.LeadSeconds.ToString("0.###", ic));
             for (int i = 0; i < plan.Cuts.Count && i < RouteDockedStays.MaxLoggedStays; i++)
             {
                 sb.Append(" [").Append(plan.Cuts[i].StartUT.ToString("0.###", ic))

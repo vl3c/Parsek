@@ -208,8 +208,8 @@ namespace Parsek.Tests.Logistics
         {
             var whole = new List<LoopCut> { new LoopCut { StartUT = 100.0, LengthSeconds = 50.0 } };
             Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalInvalid,
-                MissionLoopUnitBuilder.RefuseRouteStayCuts(whole, false, false, 100.0, 150.0));
-            Assert.Null(MissionLoopUnitBuilder.RefuseRouteStayCuts(whole, false, false, 100.0, 150.1));
+                MissionLoopUnitBuilder.RefuseRouteStayCuts(whole, 0, null, false, false, 100.0, 150.0));
+            Assert.Null(MissionLoopUnitBuilder.RefuseRouteStayCuts(whole, 0, null, false, false, 100.0, 150.1));
         }
 
         // ------------------------------------------------------------------

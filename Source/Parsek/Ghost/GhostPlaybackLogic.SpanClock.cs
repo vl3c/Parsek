@@ -1668,6 +1668,17 @@ namespace Parsek
             return (currentUT - launchUT) - (loopUT - spanStartUT);
         }
 
+        /// <summary>The same for a launch of <paramref name="schedule"/>, whose docked time left out
+        /// before <paramref name="loopUT"/> is no shift: before the flight it is what the run starts
+        /// later by, so the flight stands against the body as recorded, and the ground legs are
+        /// fixed to the body anyway. Pure.</summary>
+        internal static double ComputeScheduledBodyFixedShiftSeconds(
+            MissionRelaunchSchedule schedule, double currentUT, double launchUT, double loopUT, double spanStartUT)
+        {
+            return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
+                + schedule.StayCutSecondsBefore(loopUT);
+        }
+
         /// <summary>
         /// Resolves the body-fixed time shift for committed member <paramref name="committedIndex"/>
         /// at the current frame: 0 unless the member belongs to a loop unit whose schedule carries
@@ -1695,7 +1706,7 @@ namespace Parsek
             if (!retimed && !approachCarrier)
                 return 0.0;
             double shift = ComputeScheduledBodyFixedShiftSeconds(
-                currentUT, launchUT, loopUT, unit.SpanStartUT);
+                sched, currentUT, launchUT, loopUT, unit.SpanStartUT);
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 

@@ -19,6 +19,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when <paramref name="unit"/> leaves out a supply route's docked time, on either clock:
+        /// a flat unit's static cuts or a relaunch schedule's
+        /// (<see cref="MissionRelaunchSchedule.CarriesStayCuts"/>). Pure.
+        /// </summary>
+        internal static bool LeavesOutDockedTime(in LoopUnit unit)
+        {
+            return unit.RelaunchSchedule != null ? unit.RelaunchSchedule.CarriesStayCuts : CarriesStaticCuts(unit);
+        }
+
+        /// <summary>
         /// How long one launch of <paramref name="unit"/> plays: its recorded span, less its
         /// static cuts. Whoever asks "does the next launch start before this one ends" compares
         /// the cadence with THIS, not with the recorded span: a route repeating every 116 s over

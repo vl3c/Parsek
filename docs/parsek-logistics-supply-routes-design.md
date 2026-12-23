@@ -205,7 +205,7 @@ These principles govern every design decision in the logistics system. They are 
 
 1. **Fly it once, automate it forever.** Routes replicate exactly what the player did during the recording. The delivery amount, transit duration, and fuel cost are all derived from the real flight — not configured abstractly.
 
-2. **Transit takes real time.** The route duration equals the recording duration. A 3-year Eeloo transfer takes 3 years per cycle. A 10-minute rover drive takes 10 minutes. No shortcuts. The one exception is time spent docked at a middle stop on the ground: the route waits about 10 seconds per dock there (5.7).
+2. **Transit takes real time.** The route duration equals the recording duration. A 3-year Eeloo transfer takes 3 years per cycle. A 10-minute rover drive takes 10 minutes. No shortcuts. The one exception is time spent docked at a middle stop on the ground before or after the flight: the route waits about 10 seconds per dock there (5.7).
 
 3. **Transfer windows are respected.** Inter-body routes dispatch at the synodic period of the origin and destination bodies, phase-anchored to the original Supply Run start UT. Same-body routes can dispatch at any time but not faster than the original recording.
 
@@ -918,7 +918,7 @@ Future route analysis produces:
 
 ### 5.7 Docked waits at ground stops (the player's story)
 
-A dock is an event, not a wait (owner ruling O1). A supply route that docks at a middle stop on the ground and drives on waits there about 10 seconds per dock (5 before the ship leaves, 5 after it arrives) and leaves out the rest of the time the player stayed docked. A run is shorter by that time, and so is everything measured in runs: the repeat interval at the same multiple, the countdown, the next delivery and the times in the Route History. The cargo is unchanged.
+A dock is an event, not a wait (owner ruling O1). A supply route that docks at a middle stop on the ground waits there about 10 seconds per dock (5 before the ship leaves, 5 after it arrives) and leaves out the rest of the time the player stayed docked, when it stayed on the ground up to that stop or stays on the ground after it. A route that drives to a depot and then flies to a station or a moon leaves later by the time left out, so it still meets the station or the moon when it would have. A stop on the ground between two flights, and one on a route to another planet or between two orbiting stations, keeps the recorded wait. A route timed to a launch window switches to the shorter run between two runs, never during one. A run is shorter by that time, and so is everything measured in runs: the repeat interval at the same multiple, the countdown, the next delivery and the times in the Route History. The cargo is unchanged.
 
 - **Where it applies.** Only to a stop whose remaining run stays on the ground, whether or not cargo moved there (O7). A stop in orbit, and a ground stop before a flight to orbit, still wait as long as the recorded flight did (todo ROUTE-DOCKED-TIME-IN-RUN, plan step 3).
 - **Driving while docked.** When the docked pair got more than 2 m from where it docked or turned more than 5 degrees, or the recording does not show where it stood, the stay is part of the journey and is played as recorded.

@@ -1925,6 +1925,7 @@ namespace Parsek.Logistics
             ResolveStayCutPlan(route, mission, originStation && destination.Found ? destination.DockUT : double.NaN);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
             mission.DockedStayCuts = stayCuts;
+            mission.DockedStayLeadCuts = stayCuts != null ? route.StayCutPlan.LeadCuts : 0;
             HandOverWaits(route.StayCutPlan, destination.StationPid, mission);
 
             mission.LoopPlayback = true;

@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    internal sealed partial class MissionRelaunchSchedule
+    {
+        /// <summary>
+        /// A supply route's docked time on the ground, as every launch of a relaunch schedule leaves it
+        /// out (docs/dev/plans/plan-one-wait-schedule.md 4.5). The time left out before the run leaves the
+        /// ground (<see cref="LeadSeconds"/>) is taken off the front: the run starts that much later, so
+        /// the flight and every meeting keep the instants the schedule computes without it.
+        /// </summary>
+        internal sealed class StayCuts
+        {
+            /// <summary>Sorted, apart, inside the run.</summary>
+            internal readonly IReadOnlyList<GhostPlaybackLogic.LoopCut> Cuts;
+            internal readonly double LeadSeconds;
+            internal readonly double SpanSeconds;
+
+            internal StayCuts(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts, double spanSeconds)
+            {
+                Cuts = cuts;
+                LeadSeconds = LeadOf(cuts, leadCuts);
+                SpanSeconds = spanSeconds;
+            }
+
+            /// <summary>How long one launch plays without a changed lap.</summary>
+            internal double PlayedSeconds => SpanSeconds - GhostPlaybackLogic.TotalCutLength(Cuts);
+
+            /// <summary>The seconds of the first <paramref name="leadCuts"/> cuts. Pure.</summary>
+            internal static double LeadOf(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts)
+            {
+                double lead = 0.0;
+                for (int i = 0; i < leadCuts && i < cuts.Count; i++)
+                    lead += cuts[i].LengthSeconds;
+                return lead;
+            }
+
+            /// <summary>The origin of the launch grid, later by the lead; untouched without cuts. Pure.</summary>
+            internal static double StartLater(double ut0, StayCuts stayCuts)
+                => stayCuts == null ? ut0 : ut0 + stayCuts.LeadSeconds;
+
+            /// <summary>Joins the docked time to the cuts every launch of <paramref name="knob"/> makes,
+            /// in recorded order (the clock walks them so). No-op without a knob or without cuts.</summary>
+            internal static void MergeInto(PhasingKnobConfig knob, StayCuts stayCuts)
+            {
+                if (knob == null || stayCuts == null)
+                    return;
+                var merged = new List<GhostPlaybackLogic.LoopCut>(stayCuts.Cuts);
+                if (knob.StaticCuts != null)
+                    merged.AddRange(knob.StaticCuts);
+                merged.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+                knob.StaticCuts = merged;
+            }
+
+            /// <summary>The recorded instant of the last event <paramref name="constraints"/> time: a
+            /// schedule may leave out docked time after it without moving anything timed. Negative
+            /// infinity for none, NaN when one is no number. Pure.</summary>
+            internal static double LastTimedEventUT(IReadOnlyList<PhaseConstraint> constraints, double ut0)
+            {
+                double last = double.NegativeInfinity;
+                for (int i = 0; constraints != null && i < constraints.Count; i++)
+                    last = Math.Max(last, ut0 + constraints[i].PhaseOffsetSeconds);
+                return last;
+            }
+        }
+
+        private readonly StayCuts stayCuts;
+
+        /// <summary>True when every launch leaves out a supply route's docked time.</summary>
+        internal bool CarriesStayCuts => stayCuts != null;
+
+        /// <summary><see cref="StayCuts.LastTimedEventUT"/> of the constraints the schedule
+        /// was built from; NaN when it does not know them (a station ladder, a lone station).</summary>
+        internal double LastTimedEventUT { get; set; } = double.NaN;
+
+        /// <summary>The docked time left out before the recorded instant <paramref name="ut"/>;
+        /// 0 for a schedule without any. Pure.</summary>
+        internal double StayCutSecondsBefore(double ut)
+        {
+            double before = 0.0;
+            for (int i = 0; stayCuts != null && i < stayCuts.Cuts.Count; i++)
+            {
+                GhostPlaybackLogic.LoopCut cut = stayCuts.Cuts[i];
+                if (ut > cut.StartUT)
+                    before += Math.Min(ut - cut.StartUT, cut.LengthSeconds);
+            }
+            return before;
+        }
+
+        // Without a knob every launch is flown alike: one entry for all of them.
+        private bool TryGetStayCutTiming(long cycleIndex, out LaunchTimingEntry entry)
+        {
+            entry = default;
+            if (stayCuts == null || cycleIndex < 0 || cycleIndex >= launches.Count)
+                return false;
+            entry = MakeTimingEntry(0, 0.0, true, stayCuts.Cuts, null, stayCuts.SpanSeconds);
+            return true;
+        }
+    }
+}

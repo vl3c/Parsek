@@ -617,7 +617,7 @@ namespace Parsek
                 && unit.RelaunchSchedule.LaunchRetimesCoast(knobLaunchCycle))
             {
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
+                    unit.RelaunchSchedule, ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
             // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).

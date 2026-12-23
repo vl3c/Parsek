@@ -165,6 +165,55 @@ namespace Parsek.Tests.Logistics
             }, plan.Kept.Select(k => k.Reason).ToArray());
         }
 
+        private static RouteDockedStay FliesOn(string id, double dock, double undock, RouteDockedStayBefore before)
+        {
+            RouteDockedStay stay = Ground(id, dock, undock);
+            stay.Rest = RouteDockedStayRest.MeetsOrbitStop;
+            stay.Before = before;
+            if (before == RouteDockedStayBefore.Ground)
+                stay.Row = RouteDockedStays.RowLandedLead;
+            else
+                stay.Reason = RouteDockedStays.ReasonStationSearch;
+            return stay;
+        }
+
+        // catches: the launch moved by a wait that only ends the run sooner, or not by one before the
+        // flight; a short or a moved wait before the flight counted with the ones left out.
+        [Fact]
+        public void WaitsBeforeTheFlight_AreCounted_ApartFromLaterOnes()
+        {
+            RouteDockedStay moved = FliesOn("c", 200.0, 260.0, RouteDockedStayBefore.Ground);
+            moved.MovedMeters = 30.0;
+            RouteStayCutPlan plan = Plan(Ground("t", 800.0, 850.0),
+                FliesOn("a", 100.0, 160.0, RouteDockedStayBefore.Ground),
+                FliesOn("s", 170.0, 178.0, RouteDockedStayBefore.Ground), moved,
+                FliesOn("b", 300.0, 330.0, RouteDockedStayBefore.Ground));
+
+            Assert.Equal(new[] { 105.0, 305.0, 805.0 }, plan.Cuts.Select(c => c.StartUT).ToArray());
+            Assert.Equal(2, plan.LeadCuts);
+            Assert.Equal(50.0 + 20.0, plan.LeadSeconds, 9);
+            Assert.Equal(50.0 + 20.0 + 40.0, plan.CutSeconds, 9);
+            Assert.Equal(new[] { RouteStayCuts.KeptShort, RouteStayCuts.KeptMoved }, plan.Kept.Select(k => k.Reason).ToArray());
+            Assert.Contains(" lead=2 startsLater=70 ", RouteStayCuts.FormatLogLine("r", 0.0, 1000.0, plan));
+
+            RouteStayCutPlan tail = Plan(Ground("t", 800.0, 850.0));
+            Assert.Equal(0, tail.LeadCuts);
+            Assert.Equal(0.0, tail.LeadSeconds);
+            Assert.DoesNotContain("lead=", RouteStayCuts.FormatLogLine("r", 0.0, 1000.0, tail));
+        }
+
+        // catches: a stop on the ground between two flights left out: it would move one of them.
+        [Theory]
+        [InlineData(true, "flight-before-and-after")]
+        [InlineData(false, "run-before-unread")]
+        public void StopBetweenTwoFlights_IsKept(bool flew, string reason)
+        {
+            RouteDockedStayBefore before = flew ? RouteDockedStayBefore.Flight : RouteDockedStayBefore.Unknown;
+            RouteStayCutPlan plan = Plan(FliesOn("a", 100.0, 160.0, before));
+            Assert.Empty(plan.Cuts);
+            Assert.Equal(reason, Assert.Single(plan.Kept).Reason);
+        }
+
         // catches: a cut outside the run, two stays that overlap both cut (the clock would
         // count the shared time twice), or a run with an unknown end cut at all.
         [Fact]

@@ -568,7 +568,12 @@ namespace Parsek
                     // launches no more often than that. The realistic faithful gap (days for an
                     // inter-body mission) is >> span, so this floor only bites a pathological short-gap
                     // config (where it correctly merges to one-at-a-time single-instance playback).
-                    double minSpacing = cadence;
+                    // A supply route's docked time on the ground is left out of every launch, so the
+                    // throttle and the floor read the played run.
+                    MissionRelaunchSchedule.StayCuts stayCuts = ResolveScheduleStayCuts(
+                        mission, extraction, spanStartUT, spanEndUT);
+                    double playedSpan = PlayedSpan(stayCuts, span);
+                    double minSpacing = ScheduleSpacing(mission, stayCuts, cadence);
                     // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md): builder-side
                     // engagement rules 2 and 5 (a phasing run exists on the owner's own segments
                     // before the rendezvous/SOI guard; the extraction UT0 coincides with the span
@@ -588,7 +593,8 @@ namespace Parsek
                             extraction.Constraints, extraction.Support, extraction.UT0, referenceUT,
                             bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             extraction.LaunchBodyName, transitedBodyRotationMode, knobInput,
-                            StationLaunchCommitment.For(mission.Id, minSpacing), loneStation))
+                            StationLaunchCommitment.For(mission.Id, minSpacing), loneStation,
+                            stayCuts: stayCuts))
                     {
                         if (sched.IsStationLocked)
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
@@ -611,7 +617,7 @@ namespace Parsek
                                     sched.NoLaunchScannedUntilUT.ToString("F0", CultureInfo.InvariantCulture) +
                                     "); the schedule scans on as time moves");
                         }
-                        else if (sched.IsStationLocked || sched.MinIntervalSeconds >= span)
+                        else if (sched.IsStationLocked || sched.MinIntervalSeconds >= playedSpan)
                         {
                             relaunchSchedule = sched;
                             phaseAnchorUT = sched.FirstLaunchUT;             // L_0 (>= the first-play floor)
@@ -662,7 +668,7 @@ namespace Parsek
             ApplyRouteStayCuts(
                 mission, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
                 relaunchSchedule, phaseLocked, solution.P,
-                ref loiterCuts, ref effectiveCadence, ref effectiveOverlapCadence);
+                ref loiterCuts, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
 
             // M4c arrival-amber transition (set/clear once per change): evaluated on EVERY build,
             // not just inside the re-aim branch, so the amber also CLEARS when re-aim disengages,

@@ -25,6 +25,20 @@ namespace Parsek.Logistics
         LeavesBody = 4
     }
 
+    /// <summary>What a supply route's run did from its start to a docked stop.</summary>
+    internal enum RouteDockedStayBefore
+    {
+        /// <summary>It could not be read.</summary>
+        Unknown = 0,
+
+        /// <summary>Body-fixed all the way, round the stay's own body: driving, hopping in the
+        /// air, landed.</summary>
+        Ground = 1,
+
+        /// <summary>It was in space, in orbit or at another body.</summary>
+        Flight = 2
+    }
+
     /// <summary>The one other station a run flies on to after a docked stay in orbit
     /// (plan-one-wait-schedule.md 4.4), or why it cannot be told.</summary>
     internal sealed class RouteDockedNext
@@ -82,6 +96,13 @@ namespace Parsek.Logistics
         public bool CargoMoved;
 
         public RouteDockedStayRest Rest;
+
+        /// <summary>What the run did before the dock; read for a landed stay only.</summary>
+        public RouteDockedStayBefore Before;
+
+        /// <summary>A landed stay the run flies away from (<see cref="Rest"/> is not on the ground).</summary>
+        public bool FliesOn => Landed && (Rest == RouteDockedStayRest.Orbit
+            || Rest == RouteDockedStayRest.MeetsOrbitStop || Rest == RouteDockedStayRest.LeavesBody);
 
         /// <summary>The run lands on the stay's body after the undock (a later surface stop
         /// or recorded surface time).</summary>
@@ -199,6 +220,10 @@ namespace Parsek.Logistics
 
         internal const string RowNone = "-";
         internal const string RowLandedGround = "landed-ground";
+
+        /// <summary>The run was on the ground up to this stop and flies away after it: leaving docked
+        /// time out only moves the start (plan-one-wait-schedule.md 4.5).</summary>
+        internal const string RowLandedLead = "landed-lead";
         internal const string RowLandedOrbit = "landed-orbit";
         internal const string RowLandedStation = "landed-station";
         internal const string RowStation = "station";
@@ -275,7 +300,7 @@ namespace Parsek.Logistics
                 RouteDockedStay stay = Describe(windows[i], stops);
                 stay.Reason = placement;
                 if (placement == null)
-                    Classify(stay, windows[i], recordings, windows, rest, spanEndUT,
+                    Classify(stay, windows[i], recordings, windows, rest, spanStartUT, spanEndUT,
                         bodyGravParameter, bodyRotationPeriod, bodyRadius, isStartStation);
                 stays.Add(stay);
             }
@@ -323,7 +348,7 @@ namespace Parsek.Logistics
                 stay.CargoMoved = visit >= 0 && MovesCargo(stops[visit]);
                 stay.Reason = placement;
                 if (placement == null)
-                    Classify(stay, windows[i], recordings, windows, drawn, spanEndUT,
+                    Classify(stay, windows[i], recordings, windows, drawn, spanStartUT, spanEndUT,
                         bodyGravParameter, bodyRotationPeriod, bodyRadius, isStartStation);
                 stays.Add(stay);
             }
@@ -543,7 +568,7 @@ namespace Parsek.Logistics
 
         private static void Classify(
             RouteDockedStay stay, WindowEntry entry, IDictionary<string, Recording> recordings, List<WindowEntry> windows,
-            List<RouteDrawnStretch> drawn, double spanEndUT,
+            List<RouteDrawnStretch> drawn, double spanStartUT, double spanEndUT,
             Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
             Func<string, double> bodyRadius, Func<RouteEndpoint, bool> isStartStation)
         {
@@ -560,7 +585,10 @@ namespace Parsek.Logistics
             }
             string periodReason = null;
             if (stay.Landed)
+            {
                 MeasureMovement(pieces, stay, bodyRadius);
+                stay.Before = ClassifyBefore(stay, windows, drawn, spanStartUT);
+            }
             else
                 periodReason = ReadOrbitPeriod(pieces, stay, bodyGravParameter);
 
@@ -582,6 +610,12 @@ namespace Parsek.Logistics
             {
                 stay.Row = RowStation;
                 stay.Reason = periodReason;
+                return;
+            }
+            if (stay.FliesOn && stay.Before == RouteDockedStayBefore.Ground)
+            {
+                stay.Row = RowLandedLead;
+                stay.KeptSeconds = 0.0;
                 return;
             }
             if (stay.Rest == RouteDockedStayRest.LeavesBody)
@@ -976,6 +1010,46 @@ namespace Parsek.Logistics
             return RouteDockedStayRest.Ground;
         }
 
+        // The run from its start to this dock. On the ground only when recorded surface time says so
+        // and nothing recorded there was in space, in orbit or at another body.
+        private static RouteDockedStayBefore ClassifyBefore(
+            RouteDockedStay stay, List<WindowEntry> windows, List<RouteDrawnStretch> drawn, double spanStartUT)
+        {
+            var signals = new RestSignals();
+            double from = spanStartUT + BoundaryEpsilonSeconds;
+            double to = stay.DockUT - BoundaryEpsilonSeconds;
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                double pieceFrom = Math.Max(from, drawn[i].StartUT);
+                double pieceTo = Math.Min(to, drawn[i].EndUT);
+                if (drawn[i].Recording != null && pieceTo > pieceFrom)
+                    ReadRecordingRest(drawn[i].Recording, stay.BodyName, pieceFrom, pieceTo, ref signals);
+            }
+            ReadEarlierStops(stay, windows, from, to, ref signals);
+            if (signals.OtherBody || signals.Space)
+                return RouteDockedStayBefore.Flight;
+            return signals.Surface && !signals.LaterStopUnknown
+                ? RouteDockedStayBefore.Ground
+                : RouteDockedStayBefore.Unknown;
+        }
+
+        private static void ReadEarlierStops(
+            RouteDockedStay stay, List<WindowEntry> windows, double fromUT, double toUT, ref RestSignals signals)
+        {
+            for (int i = 0; i < windows.Count; i++)
+            {
+                RouteConnectionWindow w = windows[i].Window;
+                if (w.DockUT >= toUT || w.UndockUT <= fromUT)
+                    continue;
+                if (!IsFinite(w.DockUT) || !IsFinite(w.UndockUT)
+                    || !w.EndpointAtDock.HasValue || string.IsNullOrEmpty(w.EndpointAtDock.Value.BodyName))
+                    signals.LaterStopUnknown = true;
+                else if (!w.EndpointAtDock.Value.IsSurface
+                    || !string.Equals(w.EndpointAtDock.Value.BodyName, stay.BodyName, StringComparison.Ordinal))
+                    signals.Space = true;
+            }
+        }
+
         private static void ReadLaterStops(
             RouteDockedStay stay, RouteConnectionWindow stayWindow, List<WindowEntry> windows,
             double fromUT, double spanEndUT, Func<RouteEndpoint, bool> isStartStation, ref RestSignals signals)
@@ -1211,6 +1285,7 @@ namespace Parsek.Logistics
                 .Append(" cargo=").Append(s.CargoMoved ? "yes" : "no")
                 .Append(" rest=").Append(RestToken(s.Rest))
                 .Append(" lands=").Append(s.RestLands ? "yes" : "no")
+                .Append(s.FliesOn ? " before=" + s.Before.ToString().ToLowerInvariant() : "")
                 .Append(" row=").Append(s.Row ?? RowNone)
                 .Append(" kept=").Append(s.IsTold ? FormatNumber(s.KeptSeconds, ic) : "cannot-tell:" + s.Reason)
                 .Append(FormatNext(s.NextStation, ic))

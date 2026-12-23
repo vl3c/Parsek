@@ -1648,7 +1648,8 @@ namespace Parsek
             StationLadderCoast ladderCoast = null,
             double ladderBuildUT = double.NaN,
             StationLadderStay ladderStay = default,
-            StationLadderCoast ladderCoastBack = null)
+            StationLadderCoast ladderCoastBack = null,
+            MissionRelaunchSchedule.StayCuts stayCuts = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1751,6 +1752,7 @@ namespace Parsek
 
             PhasingKnobConfig knobConfig = BuildPhasingKnobConfig(
                 knobEligible, knobInput, shiftPeriods, shiftTolerances);
+            MissionRelaunchSchedule.StayCuts.MergeInto(knobConfig, stayCuts);
 
             // No valid distinct-period other constraint -> single-constraint / tidal-collapse:
             // a uniform schedule == today's fixed cadence, so no schedule (keep fixed cadence).
@@ -1767,14 +1769,16 @@ namespace Parsek
             // for the station). Null for every other mission, which builds exactly as before.
             StationLockScheduleInput stationLock = BuildStationLockScheduleInput(
                 effective, anchorIdx, partition, knobConfig != null);
-            double scheduleUT0 = stationLock != null ? ut0 - stationLock.AnchorBiasSeconds : ut0;
+            double scheduleUT0 = MissionRelaunchSchedule.StayCuts.StartLater(
+                stationLock != null ? ut0 - stationLock.AnchorBiasSeconds : ut0, stayCuts);
 
             var candidate = new MissionRelaunchSchedule(
                 scheduleUT0, anchorPeriod, periods.ToArray(), tolerances.ToArray(), floorUT,
                 ScheduleLookaheadMultiples, minSpacingSeconds, knobConfig, stationLock,
-                committedLaunches);
+                committedLaunches, stayCuts);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
                 return false; // could not resolve a first launch (degenerate)
+            candidate.LastTimedEventUT = MissionRelaunchSchedule.StayCuts.LastTimedEventUT(constraints, ut0);
 
             schedule = candidate;
             return true;
@@ -3253,7 +3257,7 @@ namespace Parsek
         public double RunEndUT;
         public double PeriodSeconds;
         public long RecordedRevs;
-        public IReadOnlyList<GhostPlaybackLogic.LoopCut> StaticCuts;
+        public IReadOnlyList<GhostPlaybackLogic.LoopCut> StaticCuts; // the input's plus a route's docked time (MissionRelaunchSchedule.StayCuts); sorted
         public double SpanSeconds;
         public double[] ShiftPeriods;
         public double[] ShiftTolerances;
@@ -3550,8 +3554,10 @@ namespace Parsek
             double floorUT, int lookaheadMultiples, double minSpacingSeconds = 0.0,
             PhasingKnobConfig knobConfig = null,
             StationLockScheduleInput stationLock = null,
-            IReadOnlyList<StationCommittedLaunch> committedLaunches = null)
+            IReadOnlyList<StationCommittedLaunch> committedLaunches = null,
+            MissionRelaunchSchedule.StayCuts stayCuts = null)
         {
+            this.stayCuts = stayCuts;
             this.stationLock = stationLock;
             this.committedLaunches = stationLock != null && committedLaunches != null && committedLaunches.Count > 0
                 ? committedLaunches
@@ -4148,8 +4154,9 @@ namespace Parsek
 
         /// <summary>
         /// The per-launch loop-clock timing for schedule entry <paramref name="cycleIndex"/> (the
-        /// index <see cref="TryResolveActiveLaunch"/> returns). False for knob-less schedules and
-        /// out-of-range indices - the span clock then runs the plain scheduled path. The entry for
+        /// index <see cref="TryResolveActiveLaunch"/> returns). False for out-of-range indices and for
+        /// schedules with neither a knob nor docked time left out (<see cref="CarriesStayCuts"/>) -
+        /// the span clock then runs the plain scheduled path. The entry for
         /// any index resolved by TryResolveActiveLaunch always exists (timings grow in lockstep
         /// with the launch cache).
         /// </summary>
@@ -4164,7 +4171,9 @@ namespace Parsek
             // appender of timings and every true return is immediately followed by the caller's
             // launches.Add (ctor L_0 + ExtendOnce). The long-vs-Count comparison also makes the
             // (int) cast below safe: any cycleIndex above int.MaxValue fails the range check first.
-            if (knob == null || cycleIndex < 0 || cycleIndex >= timings.Count)
+            if (knob == null)
+                return TryGetStayCutTiming(cycleIndex, out entry);
+            if (cycleIndex < 0 || cycleIndex >= timings.Count)
                 return false;
             entry = timings[(int)cycleIndex];
             return true;
@@ -4175,7 +4184,8 @@ namespace Parsek
         /// <paramref name="cycleIndex"/>, to a recorded event at <paramref name="eventUT"/>: the
         /// kept-rev difference times the parking period for an event at or after the phasing run's
         /// end, 0 before it (the scan's own model, the shift group of
-        /// <see cref="MissionPeriodicity.TryFindNextScheduleK"/>). False for a knob-less schedule
+        /// <see cref="MissionPeriodicity.TryFindNextScheduleK"/>), less a supply route's docked time
+        /// left out before it. False for a schedule with neither
         /// or an unresolved index. Read-only diagnostic accessor.
         /// </summary>
         internal bool TryGetLaunchEventShiftSeconds(long cycleIndex, double eventUT, out double shiftSeconds)
@@ -4188,10 +4198,11 @@ namespace Parsek
                 shiftSeconds = LadderEventShiftSeconds(l, eventUT);
                 return true;
             }
-            if (knob == null || cycleIndex < 0 || cycleIndex >= timings.Count)
+            if (!TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
-            if (eventUT >= knob.RunEndUT - 1e-6)
-                shiftSeconds = (timings[(int)cycleIndex].KeptRevs - knob.RecordedRevs) * knob.PeriodSeconds;
+            if (knob != null && eventUT >= knob.RunEndUT - 1e-6)
+                shiftSeconds = (timing.KeptRevs - knob.RecordedRevs) * knob.PeriodSeconds;
+            shiftSeconds -= StayCutSecondsBefore(eventUT);
             return true;
         }
 

@@ -365,8 +365,8 @@ Not released yet.
 
 ### Supply routes
 
-- **A supply route driving between ground stops waits about 10s per dock there,** not as long as
-  you did; existing routes too, from their next run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply route waits about 10s per dock at a ground stop before or after its flight,** not as
+  long as you did; existing routes too, from their next run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A

@@ -223,6 +223,74 @@ namespace Parsek.Tests.Logistics
             Assert.True(double.IsNaN(stay.KeptSeconds));
         }
 
+        // catches: a run that drove to the stop and flies away from it not told as one that may
+        // start later, or one that flew there, came from another body or cannot be read told so.
+        // before: g drive, h drive and a hop in the air, o an orbit, k an on-rails orbit, p an orbit
+        // segment, m points at another body, - nothing, a air only, s a stop in orbit, u a stop with
+        // no endpoint, G a stop on the ground.
+        [Theory]
+        [InlineData('g', "Ground")]
+        [InlineData('h', "Ground")]
+        [InlineData('G', "Ground")]
+        [InlineData('o', "Flight")]
+        [InlineData('k', "Flight")]
+        [InlineData('p', "Flight")]
+        [InlineData('m', "Flight")]
+        [InlineData('s', "Flight")]
+        [InlineData('u', "Unknown")]
+        [InlineData('-', "Unknown")]
+        [InlineData('a', "Unknown")]
+        public void LandedStay_WhatTheRunDidBefore(char before, string expectedName)
+        {
+            var expected = (RouteDockedStayBefore)Enum.Parse(typeof(RouteDockedStayBefore), expectedName);
+            foreach (char after in new[] { 's', 'o', 'b', 'g' })
+            {
+                var s = new Shape(Kerbin, true, after == 'b' ? Mun : Kerbin, after == 'o' || after == 'g' || after == 'b');
+                Recording l = s.Launch;
+                if (before != '-' && before != 'a')
+                    l.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 0.0, 40.0));
+                if (before == 'h' || before == 'a')
+                    l.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, 40.0, 60.0));
+                if (before == 'o')
+                    l.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, 40.0, 60.0));
+                if (before == 'k')
+                    l.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, 40.0, 60.0, ReferenceFrame.OrbitalCheckpoint));
+                if (before == 'p')
+                    l.OrbitSegments.Add(Segment(Kerbin, 700000.0, 40.0, 60.0));
+                if (before == 'm')
+                    l.Points.Add(new TrajectoryPoint { ut = 50.0, bodyName = Mun });
+                if (before == 's' || before == 'u' || before == 'G')
+                    l.RouteConnectionWindows = new List<RouteConnectionWindow>
+                    { Window("earlier", 45.0, 55.0, before == 'u' ? null : Kerbin, before == 'G') };
+                s.LegB.TrackSections.Add(Section(
+                    after == 'g' ? SegmentEnvironment.SurfaceMobile : SegmentEnvironment.ExoBallistic, 400.0, 600.0));
+
+                List<RouteDockedStay> stays = RouteDockedStays.ReadStored(
+                    new List<RouteStop> { new RouteStop { RecordedDockUT = 100.0 }, new RouteStop { RecordedDockUT = 600.0 } },
+                    s.Tree.Recordings, new List<string> { "launch", "dockA", "legB", "dockB" },
+                    new List<RouteDrawnStretch> { Drawn(l, 0.0, 100.0), Drawn(s.LegB, 400.0, 600.0) },
+                    0.0, 600.0, b => KerbinMu, b => MunDay);
+                RouteDockedStay stay = stays.Single(x => x.DockUT == 100.0);
+
+                Assert.Equal(expected, stay.Before);
+                Assert.Equal(after != 'g', stay.FliesOn);
+                bool lead = after != 'g' && expected == RouteDockedStayBefore.Ground;
+                Assert.Equal(lead, stay.Row == RouteDockedStays.RowLandedLead);
+                if (lead)
+                {
+                    Assert.True(stay.IsTold);
+                    Assert.Equal(0.0, stay.KeptSeconds);
+                }
+                else if (after == 'g')
+                {
+                    Assert.Equal(RouteDockedStays.RowLandedGround, stay.Row);
+                    Assert.Equal(0.0, stay.KeptSeconds);
+                }
+                Assert.Equal(after != 'g', RouteDockedStays.FormatLogLine("r", 0.0, 600.0, stays)
+                    .Contains(" before=" + expected.ToString().ToLowerInvariant()));
+            }
+        }
+
         // catches: a station stay cut by anything but whole station orbits, or its period read
         // from anything but the recorded orbit segments of the combined vessel. The later
         // stop is at the SAME station (a re-dock the visit rule keeps apart, e.g. a claw
