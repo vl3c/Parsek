@@ -375,6 +375,12 @@ Common to every spike task below:
   square at 0.002 deg, radius 9 km, around the provisional centre and each of the two best row
   candidates. Total under 25 minutes of game time. (3) Offline: score with the measured 7.5 km and
   the stock KSC's own ring jump as the reference.
+- **As built (2026-12-23):** the tool got `--rescore <dir>` and the scoring functions, over height bands
+  that a scratch in-game test writes in a leased run (`PQS.GetSurfaceHeight` at 0.004 deg over the whole
+  +-3.5 deg by 9 km around each ideal place and 9 km around the stock KSC, in a single-player save). No
+  kRPC scan flags: a leased run needs no machine lock and reads a whole band in one go. Rule for the
+  table: a centre it has now that passes stays, since the spikes and the R2 lanes flew there; else the
+  passing centre with the smallest step at the patch's edge.
 - **Pass:** for each site a centre on the KSC row with (a) every sample of the 3 km footprint dry,
   (b) ring-jump p95 no worse than 1.5 times the stock KSC's own p95 at the same ring, (c)
   no sea within 1 km of the footprint edge, (d) within 3.5 deg of the ideal. Sea inside the 7.5 km
