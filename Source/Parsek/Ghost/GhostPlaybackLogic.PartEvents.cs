@@ -2063,7 +2063,8 @@ namespace Parsek
             return applied;
         }
 
-        private static double ResolveBodyRadius(string bodyName)
+        /// <summary>NaN for a body this install does not have.</summary>
+        internal static double ResolveBodyRadius(string bodyName)
         {
             if (bodyRadiusOverrideForTesting != null)
                 return bodyRadiusOverrideForTesting(bodyName);

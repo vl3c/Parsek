@@ -5,7 +5,7 @@ STANDING
 	playerId = p_11111111111111111111111111111111
 	exportedRealTime = 2026-12-22T19:30:00Z
 	prevSeq = 2
-	prevHash = 1fd34ad3f031580cd9da96efd3d604ab3c928cec9a9b20a96c0ce23cc5feb9d8
+	prevHash = afc64b76225e1c234a3c96f3ff2b207b693ee52bfc9464852915eed6bf2e8720
 	frontierUT = 70400
 	LOOK
 	{
@@ -101,6 +101,48 @@ STANDING
 			since = 3
 		}
 	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-lander
+			fromUT = 70400
+			untilUT = 
+			vtype = Ship
+		}
+		L
+		{
+			recordingId = ada-mun
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-station
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
+	FLAGS
+	{
+		F
+		{
+			recordingId = ada-lander
+			site = First Steps
+			placedBy = Ada Kerman
+			plaque = We came by the long way round.
+			flagUrl = Squad/Flags/orbs
+			body = Mun
+			lat = 0.7746
+			lon = -124.6859
+			alt = 3850.03
+			rot = 0,0,0,1
+			ut = 70300
+			pickupUT = 
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -135,4 +177,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2115 f3459918e832571472bcd56f03646dce9a9ac3463f24d83ab93989247bddd315
+// parsek-proof 2681 e7780123366ab7bfc1255e08571f211d0c44e3663430c37ea2043b8c11309c06
