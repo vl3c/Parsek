@@ -11375,14 +11375,12 @@ Fix: when the bay is the part's only dedicated handler and names a `ModuleAnimat
 
 ---
 
-## STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT: a stand-in can be sent on a new flight while his own recorded one is still ahead [FILED 2026-12-22 by the review of STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL, by reading; career, low]
+## ~~STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT: a stand-in can be sent on a new flight while his own recorded one is still ahead~~ DONE 2026-12-23 [FILED 2026-12-22 by the review of STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL, by reading; career, low]
 
-- Moved 2026-12-23: history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
-- Built 2026-12-23 to answer (a) (branch `closeout/round3`, 1.0.6); the owner's card is still open, the flights are owed.
+- Closed 2026-12-23: owner ruling 2026-12-23, answer (a): a stand-in is not picked for another ship while his own flight is still ahead, he is booked like the original. Built that way in PR 3532 (1.0.6). Flown green: `EVA-24` `2026-12-23_0651`, `RW-29` `2026-12-23_0702`.
 - Fix: `KerbalsModule.StandInHold.cs`: the owner's resolved end (recovery, termination, dock, EVA hand-over, discard, supersede: all as before) is filed under each member of his chain that the flight names, in its seat record, its raw crew or as its EVA kerbal. Dead rows are skipped, they name the stand-in already. Applied after the chain exits. A held stand-in opens no slot of his own; the owner's chain offers the next name. A saved craft, and a ship on the pad, that carries him gets the one who covers the seat now; a ship in flight keeps him. The seat counts as one kerbal (`heldStandIns=N` on the crew count line).
 - With the leave-for-good rule (STAND-IN-WHO-FLEW-IS-DELETED): a held stand-in cannot be dismissed. A dismissal already on the timeline waits until his flight is over and its ship has come back or never will; then he leaves the chain and his hold is dropped, open-ended or not, and he leaves the roster once he is aboard no ship.
 - Costs: one more free stand-in per such rewind. A stand-in left aboard a ship cannot be dismissed until it is recovered, like an owner. No save format change.
-- If the owner says (b): `KerbalsModule.StandInHold.cs` and its callers go; the fix below does not depend on them.
 - Second defect, older, found by reading, fixed with it: a stand-in who dies in a piece that split off or docked away from his ship left the ship's row open, because that row names the owner and the death row the stand-in. The owner stayed held with no end. `KerbalsModule.Handoffs.cs` (`AddSplitHandoff`, `SeatOwnerOfRow`): the death row closes the earlier rows of the seat for both.
 - Tests: `StandInOwnFlightHoldTests`, `StandInSeatCountTests.AHeldStandIn_SharesTheSeat_AndIsSubtractedOnce`, `RetiredStandInTests.ADismissal_WaitsForTheShipThatStillHasToAppear`, `CrewRowCrossingTests.AStandInHeldForTheFlightHeFlewInTheOwnersSeat_IsPassed_AndReleasedAtItsEnd`, `CrewRescueAfterEvaTests.AHeldStandInAlreadyMissing_IsFreedLikeTheOwner`.
 
@@ -11390,7 +11388,7 @@ Fix: when the bay is the part's only dedicated handler and names a `ModuleAnimat
 - Cause: only the kerbal who owns the seat is held for a recorded flight; the stand-in named in the seat record is not. At the Space Center this was so before the fix above; in a flight and the Tracking Station B used to bring the owner back instead.
 - Same family, by reading: a live ship put back after its replacement failed (`ChainTipStaleVessel`, `VesselGhoster` around lines 103 to 153) is rebuilt from a snapshot that names the owner in a stand-in's seat, then respawned without the seat record.
 - Not built, because two recorded texts disagree: the game actions design (9.6 example) holds the stand-in until his flight ends; the note of 2026-11-07 (KERBALS-WINDOW-RESIDUE item 5, archived v11) holds only the seat's owner, to avoid a chain of replacements, and that is how the code works.
-- WAITS FOR THE OWNER: Hanley stands in for Jeb and flies B; after a rewind to before B, may he be picked for another ship C? (a, recommended) No: he is held until B ends and another stand-in is offered, at one more free kerbal per such rewind. (b, as now) Yes: if C is still out when B ends, B comes back with his seat empty, and an EVA of his own does not come back.
+- The question to the owner (answered (a)): Hanley stands in for Jeb and flies B; after a rewind to before B, may he be picked for another ship C? (a, recommended) No: he is held until B ends and another stand-in is offered, at one more free kerbal per such rewind. (b, as now) Yes: if C is still out when B ends, B comes back with his seat empty, and an EVA of his own does not come back.
 - If (a), medium: the hold comes from each flight's seat record (`PARSEK_SEATED_STANDINS`); a recovery, a termination, a Dock and an EVA hand-over must release the stand-in as they release the owner, and those rows name only the owner today. Flights from before 2026-11-03 have no seat record and stay as they are.
 - Proof: lane EVA-24 plus one launch after the second rewind.
 

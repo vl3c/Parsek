@@ -370,12 +370,13 @@ namespace Parsek.Logistics
             return true;
         }
 
-        /// <summary>True for a row a run writes: sent, origin debit, pickup, delivery.</summary>
+        /// <summary>True for a row a run writes: sent, origin debits (cargo, circling fuel), pickup, delivery.</summary>
         internal static bool IsRunRow(RouteEvent e)
         {
             return e != null
                 && (e.Type == RouteEventType.RouteDispatched
                     || e.Type == RouteEventType.RouteCargoDebited
+                    || e.Type == RouteEventType.RouteFuelDebited
                     || e.Type == RouteEventType.RouteCargoPickedUp
                     || e.Type == RouteEventType.RouteCargoDelivered);
         }

@@ -598,6 +598,7 @@ namespace Parsek.Logistics
             route.LoopUnitBuilderSignature = null;
             route.LoopUnitTopologySignature = null;
             route.LoopUnitStationReadingsEpoch = 0;
+            route.PendingCirclingFuel = null;
         }
 
         /// <summary>Keeps the adopted part sets of endpoints the trimmed route still has

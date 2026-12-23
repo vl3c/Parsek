@@ -84,6 +84,7 @@ namespace Parsek.Logistics
             // delivery half, once it is known what the stop takes (RouteCargoDebited,
             // Sequence 1).
             EmitDispatchDebit(route, currentUT, cycleId, payWholeCostNow: false);
+            PayCirclingFuel(route, currentUT, env, cycleId, -1);
 
             // Pickup half (M3, D6). When the cycle stop carries a witnessed pickup
             // manifest, physically debit the per-window pickup ENDPOINT and emit one
@@ -437,6 +438,60 @@ namespace Parsek.Logistics
                 $"debitedResources={(paid.ActualDebited?.Count ?? 0).ToString(IC)} " +
                 $"debitedParts={(paid.ActualInventoryDebited?.Count ?? 0).ToString(IC)} " +
                 $"short={(paid.Short ? "1" : "0")} unresolved={(paid.Unresolved ? "1" : "0")}");
+        }
+
+        /// <summary>The run's gate, with the propellant its circling burns counted in what the
+        /// origin has to hold (<see cref="Route.PendingCirclingFuel"/>, cleared on a held run).</summary>
+        private static RouteDispatchEvaluator.EligibilityResult CheckRunEligibility(
+            Route route, in GhostPlaybackLogic.LoopUnit unit, long cycle, double runUT, IRouteRuntimeEnvironment env)
+        {
+            route.PendingCirclingFuel = RouteCirclingFuel.ForRun(route, unit, cycle);
+            RouteDispatchEvaluator.EligibilityResult result = RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
+            if (!result.Eligible)
+                route.PendingCirclingFuel = null;
+            return result;
+        }
+
+        /// <summary>
+        /// The origin's payment of <see cref="Route.PendingCirclingFuel"/>, once a run beside its
+        /// dispatch row, as one <see cref="RouteEventType.RouteFuelDebited"/> row of its own. A run
+        /// that burned nothing, and a payment that removed nothing, writes no row.
+        /// </summary>
+        private static void PayCirclingFuel(
+            Route route, double currentUT, IRouteRuntimeEnvironment env, string cycleId, int dispatchStopIndex)
+        {
+            Dictionary<string, double> fuel = route.PendingCirclingFuel;
+            route.PendingCirclingFuel = null;
+            if (fuel == null || fuel.Count == 0)
+                return;
+            RouteCargoAmounts due = new RouteCargoAmounts().With(fuel);
+            var applier = OriginDebitApplierForTesting;
+            OriginDebitOutcome paid = applier != null
+                ? applier(route, currentUT, env, due)
+                : ApplyOriginDebit(route, currentUT, env, due);
+            bool wrote = paid.ActualDebited != null && paid.ActualDebited.Count > 0;
+            if (wrote)
+                RouteEventLog.Add(new RouteEvent
+                {
+                    Type = RouteEventType.RouteFuelDebited,
+                    UT = currentUT,
+                    RouteId = route.Id,
+                    RouteCycleId = cycleId,
+                    RouteStopIndex = dispatchStopIndex,
+                    Sequence = Math.Max(0, dispatchStopIndex) * SeqStride + 4,
+                    RouteResourceManifest = paid.ActualDebited,
+                    RouteRequestedResourceManifest = paid.RequestedOnShortfall,
+                    RouteOriginVesselPid = paid.OriginVesselPid,
+                });
+            string line = $"CirclingFuelPayment: route {ShortIdForLog(route)} cycle={cycleId} " +
+                $"ut={currentUT.ToString("R", IC)} originPid={paid.OriginVesselPid.ToString(IC)} " +
+                $"due={RouteCirclingFuel.Describe(fuel)} paid={RouteCirclingFuel.Describe(paid.ActualDebited)} " +
+                $"short={(paid.Short ? "1" : "0")} row={(wrote ? "1" : "0")}";
+            // The unresolved case already warned inside the applier.
+            if (paid.Short && !paid.Unresolved)
+                ParsekLog.Warn(Tag, line);
+            else
+                ParsekLog.Info(Tag, line);
         }
 
         /// <summary>

@@ -294,7 +294,7 @@ namespace Parsek
             "flight",
             recalculate: RecalculateLedgerAtFlightClockCrossing,
             afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing,
-            passesWithoutRecalculation: LedgerOrchestrator.ClockPassesCrewRowsOnly);
+            passesWithoutRecalculation: FlightClockPassesWithoutRecalculation);
         // Pid of the active vessel the M-A2 DiscardTree seam verb asked to leave idle
         // (0 = none). While it matches the active vessel, TryRestoreCommittedTreeForSpawnedActiveVessel
         // refuses to re-adopt that vessel's committed tree; otherwise the 1 Hz Update
@@ -3972,7 +3972,8 @@ namespace Parsek
                 && activeVessel != null
                 && activeVessel.mapObject != null)
             {
-                PlanetariumCamera.fetch.SetTarget(activeVessel.mapObject);
+                MapCameraZoom.SetTargetKeepingZoom(
+                    PlanetariumCamera.fetch, activeVessel.mapObject, "watch-cleanup-guard");
                 ParsekLog.Verbose("GhostMap",
                     $"Watch cleanup guard: PlanetariumCamera retargeted to active vessel '{activeVessel.vesselName}' before {cleanupContext}");
                 return;
