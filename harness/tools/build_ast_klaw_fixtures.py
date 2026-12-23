@@ -167,6 +167,15 @@ OKTO_TO_PORT = 0.187           # LABX: OKTO y 1.1243, its Jr port y 0.9372
 OKTO_TO_Z200 = 0.287           # LABX: Z-200 y 1.4114 above the OKTO
 PORT_TO_PORT = 0.295           # LABX: the two PreAttached Jr ports, y 0.6424 / 0.9372
 Z200_TO_KLAW = 0.29            # invented
+# The RadialOreTanks stand off the ports. RadialOreTank.mu's collider reaches 0.58 m each way
+# along y, and the Jr port's face is 0.334 m from the OKTO's centre, so a tank near the OKTO's
+# middle passes the port face: at most roll angles the two ships' side tanks met before the
+# ports could close, and AST-3's dock hung (todo AST3-DOCK-DOES-NOT-LATCH). These keep both
+# tanks 0.1 m behind their port face.
+PORT_FACE = 0.334
+ORE_TANK_HALF = 0.58
+MINER_ORE_Y = 0.35             # the miner's port faces -y
+DEPOT_ORE_Y = -0.35            # the depot's port faces +y
 # The MiniDrill on the Z-200's free diagonal (-x, -z), its bit pointing +y at the held rock.
 # MiniDrill.cfg (KSP 1.12.5): node_attach = .2,0,0 normal +x; ModuleAsteroidDrill ImpactRange
 # 1.5 along ImpactTransform's forward, which MiniDrill.mu puts on the part's -y (rest pose
@@ -247,7 +256,7 @@ def miner_parts() -> List[PartSpec]:
     parts = klaw_probe()
     parts += [
         PartSpec(D_DRILL, 1, _pos(-DRILL_A, OKTO_TO_Z200, -DRILL_A), DRILL_ROT, srf_parent=1),
-        PartSpec(D_ORE, 0, "0.32,0.12,0.32", IDENT, srf_parent=0, ore=0.0),
+        PartSpec(D_ORE, 0, _pos(0.32, MINER_ORE_Y, 0.32), IDENT, srf_parent=0, ore=0.0),
         PartSpec(D_Z400, 0, "0.45,-0.05,0", "0,-0.707106829,0,0.707106829", srf_parent=0,
                  sym=(13,)),
         PartSpec(D_Z400, 0, "-0.45,-0.05,0", "0,0.707106829,0,0.707106829", srf_parent=0,
@@ -291,7 +300,7 @@ def depot_parts() -> List[PartSpec]:
             PartSpec(D_JR, 0, _pos(0, OKTO_TO_PORT, 0), IDENT, att=(("top", -1), ("bottom", 0)),
                      dock_state="Ready"),
             PartSpec(D_Z200, 0, _pos(0, -OKTO_TO_Z200, 0), FLIP, att=(("top", -1), ("bottom", 0))),
-            PartSpec(D_ORE, 0, "0.32,0,0.32", IDENT, srf_parent=0, ore=0.0)]
+            PartSpec(D_ORE, 0, _pos(0.32, DEPOT_ORE_Y, 0.32), IDENT, srf_parent=0, ore=0.0)]
 
 
 # Part identities by fixture-vessel slot k (1-based) and part index i.

@@ -1198,6 +1198,15 @@
    },
    "sites": 7
   },
+  "FactCapture": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Config": 1
+   },
+   "sites": 1
+  },
   "FairingGhostVisual": {
    "helperSites": 5,
    "levels": {
@@ -1695,15 +1704,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 241,
+    "VERBOSE": 243,
     "WARN": 23
    },
    "modules": {
-    "Ghost": 269,
+    "Ghost": 271,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 271
+   "sites": 273
   },
   "GhostWarpFx": {
    "levels": {
@@ -1845,6 +1854,15 @@
     "InGameTests": 4
    },
    "sites": 4
+  },
+  "HomeSpaceCenter": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
   },
   "HomeWorld": {
    "levels": {
@@ -2051,6 +2069,15 @@
     "Controllers": 5
    },
    "sites": 5
+  },
+  "LaunchSites": {
+   "levels": {
+    "VERBOSE": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
   },
   "LeafPlacement": {
    "levels": {
@@ -3045,7 +3072,7 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 4,
-    "INFO": 74,
+    "INFO": 75,
     "VERBOSE": 161,
     "WARN": 32,
     "mixed": 9
@@ -3054,9 +3081,9 @@
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 256
+    "Recording": 257
    },
-   "sites": 280
+   "sites": 281
   },
   "Recording": {
    "levels": {
@@ -3392,16 +3419,6 @@
     "RaceWorld": 13
    },
    "sites": 13
-  },
-  "RivalStore": {
-   "levels": {
-    "INFO": 2,
-    "VERBOSE": 1
-   },
-   "modules": {
-    "RaceWorld": 3
-   },
-   "sites": 3
   },
   "Route": {
    "helperSites": 1,
@@ -3996,19 +4013,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 4,
+   "helperSites": 5,
    "levels": {
     "ERROR": 11,
-    "INFO": 482,
+    "INFO": 487,
     "VERBOSE": 237,
     "WARN": 195,
-    "mixed": 2
+    "mixed": 3
    },
    "modules": {
-    "InGameTests": 926,
+    "InGameTests": 932,
     "TestCommands": 1
    },
-   "sites": 927
+   "sites": 933
   },
   "TestSub": {
    "levels": {
@@ -4314,7 +4331,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12834,
-  "tags": 367
+  "sites": 12843,
+  "tags": 369
  }
 }

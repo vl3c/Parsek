@@ -481,7 +481,7 @@ namespace Parsek
 
         /// <summary>
         /// Seeds AnimateGeneric modules, using the same exclusion logic as
-        /// FlightRecorder.CheckAnimateGenericState / HasDedicatedAnimateHandler.
+        /// FlightRecorder.CheckAnimateGenericState / SkipsStandaloneAnimateGeneric.
         /// Parts with dedicated handlers (deployables, gear, cargo bays, ladders,
         /// animation groups, aero/control surfaces, robot arm scanners) are skipped to
         /// avoid duplicate state tracking; a ModuleAnimateHeat part (a jet engine's thrust
@@ -491,12 +491,13 @@ namespace Parsek
             PartTrackingSets sets, string logTag)
         {
             // Delegate to FlightRecorder's canonical exclusion check (avoids duplication)
-            if (FlightRecorder.HasDedicatedAnimateHandler(p) || ModPartModulePoll.OwnsDeploy(p)) return;
+            if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)
+                || ModPartModulePoll.OwnsDeploy(p)) return;
 
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 var animGeneric = p.Modules[m] as ModuleAnimateGeneric;
-                if (animGeneric == null) continue;
+                if (animGeneric == null || m == bayModuleIndex) continue;
                 if (string.IsNullOrEmpty(animGeneric.animationName)) continue;
 
                 bool agDeployed, agRetracted;

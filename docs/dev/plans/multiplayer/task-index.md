@@ -274,7 +274,7 @@ went.
 | R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | 2 (being built) |
 | R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 |
 | R3E-05 | Synthetic shared-folder builder (test only) | - | dropped: work moved to T-16, R1-08, T-02, R3E-16 tests | - | - | - | - | - | - |
-| R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | 0 |
+| R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | 0 (in review, #3486) |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
 | R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | 1 |
 | R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 5 |
@@ -306,7 +306,7 @@ went.
 |---|---|---|---|---|---|---|---|---|---|
 | R3W-01 | Neutral skip reason for host-filtered entries | S | P2c-03 | - | - | - | no | - | merged #3412 |
 | R3W-02 | `RivalFlight` value type | S | P2c-01, P12-01 | - | - | - | in-game | - | merged #3406 |
-| R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 2 (being built) |
+| R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 0 (in review) |
 | R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | merged #3470 |
 | R3W-05 | `RivalStore` | M | R3W-03, R3E-04, T-16 | - | - | - | in-game | - | 5 |
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |

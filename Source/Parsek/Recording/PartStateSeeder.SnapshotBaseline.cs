@@ -179,7 +179,7 @@ namespace Parsek
 
             var baseline = new SnapshotPartBaseline();
             bool hasModuleLight = false;
-            bool hasDedicatedAnimateHandler = cargoBayClosedPosition.HasValue;
+            bool hasHandlerBesideBay = false;
             ConfigNode firstAnimateGeneric = null;
             ConfigNode cargoPairedAnimateGeneric = null;
             int roboticOrdinal = 0;
@@ -226,7 +226,7 @@ namespace Parsek
                 switch (moduleName)
                 {
                     case "ModuleWheelDeployment":
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         hasEarlierDeployableFamily = true;
                         if (!baseline.gearDeployed.HasValue)
                         {
@@ -274,7 +274,7 @@ namespace Parsek
                             baseline.colorChangerOn = ccOn;
                         continue;
                     case "ModuleAnimationGroup":
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         hasEarlierDeployableFamily = true;
                         if (!baseline.animationGroupDeployed.HasValue
                             && TryParseSnapshotBool(module.GetValue("isDeployed"), out bool agDeployed))
@@ -291,7 +291,7 @@ namespace Parsek
                     // suppress the standalone ModuleAnimateGeneric read, exactly as
                     // FlightRecorder.HasDedicatedAnimateHandler does on the live side.
                     case "RetractableLadder":
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         hasEarlierDeployableFamily = true;
                         if (!baseline.ladderExtended.HasValue
                             && FlightRecorder.TryClassifyRetractableLadderStateName(
@@ -299,19 +299,19 @@ namespace Parsek
                             baseline.ladderExtended = ladderDeployed && !ladderRetracted;
                         continue;
                     case "ModuleAeroSurface":
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         if (!aeroSurfaceDeployed.HasValue
                             && TryClassifySnapshotSurfaceDeploy(module, out bool aeroDeployed))
                             aeroSurfaceDeployed = aeroDeployed;
                         continue;
                     case "ModuleControlSurface":
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         if (!controlSurfaceDeployed.HasValue
                             && TryClassifySnapshotSurfaceDeploy(module, out bool controlDeployed))
                             controlSurfaceDeployed = controlDeployed;
                         continue;
                     case "ModuleRobotArmScanner":
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         continue;
                     // ModuleAnimateHeat drives only its own heat clip and is not in
                     // HasDedicatedAnimateHandler either, so a thrust reverser beside it keeps
@@ -329,7 +329,7 @@ namespace Parsek
                     string deployState = module.GetValue("deployState");
                     if (!string.IsNullOrEmpty(deployState))
                     {
-                        hasDedicatedAnimateHandler = true;
+                        hasHandlerBesideBay = true;
                         hasEarlierDeployableFamily = true;
                         string trimmed = deployState.Trim();
                         if (string.Equals(trimmed, "EXTENDED", System.StringComparison.OrdinalIgnoreCase))
@@ -354,11 +354,12 @@ namespace Parsek
                 }
                 else if (module.GetValue("deployState") != null)
                 {
-                    hasDedicatedAnimateHandler = true;
+                    hasHandlerBesideBay = true;
                     hasEarlierDeployableFamily = true;
                 }
             }
 
+            bool hasDedicatedAnimateHandler = hasHandlerBesideBay || cargoBayClosedPosition.HasValue;
             if (!hasEarlierDeployableFamily)
                 baseline.surfaceDeployed = aeroSurfaceDeployed ?? controlSurfaceDeployed;
 
@@ -390,6 +391,11 @@ namespace Parsek
             }
             if (!hasDedicatedAnimateHandler)
                 ReadSnapshotAnimateGenericModules(modules, baseline);
+            else if (!hasHandlerBesideBay && cargoDeployModuleIndex >= 0 && cargoDeployModuleIndex < modules.Length
+                && IsSavedAnimateGeneric(modules[cargoDeployModuleIndex]))
+                // The part's animations beside the one its bay names
+                // (FlightRecorder.SkipsStandaloneAnimateGeneric).
+                ReadSnapshotAnimateGenericModules(modules, baseline, cargoDeployModuleIndex);
 
             // Mirror PartStateSeeder.SeedLights: a ColorChanger only stands in for a
             // cabin light on parts that carry no ModuleLight, so the two never
@@ -405,9 +411,11 @@ namespace Parsek
 
         /// <summary>
         /// Every saved ModuleAnimateGeneric of a part that has several. A subclass is saved under
-        /// its own name and is known by the keys the base class persists.
+        /// its own name and is known by the keys the base class persists. The one a cargo bay names
+        /// (<paramref name="bayModuleIndex"/>) is left to the bay.
         /// </summary>
-        private static void ReadSnapshotAnimateGenericModules(ConfigNode[] modules, SnapshotPartBaseline baseline)
+        private static void ReadSnapshotAnimateGenericModules(
+            ConfigNode[] modules, SnapshotPartBaseline baseline, int bayModuleIndex = -1)
         {
             int count = 0;
             for (int i = 0; i < modules.Length; i++)
@@ -416,7 +424,7 @@ namespace Parsek
             baseline.deployModuleStates = new List<KeyValuePair<int, bool>>(count);
             for (int i = 0; i < modules.Length; i++)
             {
-                if (!IsSavedAnimateGeneric(modules[i])
+                if (i == bayModuleIndex || !IsSavedAnimateGeneric(modules[i])
                     || !TryParseSnapshotFloat(modules[i].GetValue("animTime"), out float animTime)) continue;
                 FlightRecorder.ClassifyLadderState(animTime, out bool extended, out bool retracted);
                 if (extended || retracted)
@@ -449,7 +457,7 @@ namespace Parsek
                         ReadSnapshotModPartModule(modules[i], i, row, baseline, ref deploys);
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
-                        if (row.startMarked && !SharersAgree(modules, names, i, row))
+                        if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))
                             baseline.animateGenericDeployed = null;
                     }
             }
@@ -468,7 +476,7 @@ namespace Parsek
         {
             ModPartStateRead state = row.ReadSaved(modules[owner]);
             for (int i = owner + 1; i < modules.Length; i++)
-                if (ModPartModuleTable.IsStartMarkedDeploy(names[i]) && row.ReadSaved(modules[i]) != state)
+                if (ModPartModuleTable.SharesDeployClip(names[i]) && row.ReadSaved(modules[i]) != state)
                     return false;
             return true;
         }

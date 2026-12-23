@@ -223,7 +223,10 @@ allowedAnomalies = []
 # under both versions. Derived by xUnit
 # `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
 # this was `count = { min = 16, max = 16 }`.
-count = { min = 17, max = 17 }
+# WIDENED 2026-12-22 (`2026-12-22_2136`, 18): that return dipped into the atmosphere (UT 58426 to
+# 58744), coasted 950 s in space and came down at 59694, so the split rules (version 2 on) cut one
+# `aerobraking` row before the `reentry` row; 2026-11-24 came down in one entry. Both are right.
+count = { min = 17, max = 18 }
 
 [expectations.logContracts]
 # Source of each literal (Source/Parsek/...):

@@ -22,7 +22,7 @@ namespace Parsek
 
         private static string FormatOrigin(Route route)
         {
-            if (route.IsKscOrigin) return "KSC";
+            if (route.IsKscOrigin) return RouteCreationFormatters.FormatLaunchSiteOrigin(route.OriginSiteName);
             // M2 harvest origin (plan D7): no origin vessel, nothing debited.
             if (route.IsHarvestOrigin) return "harvested en route";
             if (route.Origin.VesselPersistentId != 0u || !string.IsNullOrEmpty(route.Origin.BodyName))
@@ -42,7 +42,7 @@ namespace Parsek
             switch (id.Kind)
             {
                 case RouteCreationFormatters.RouteOriginKind.Ksc:
-                    return "KSC";
+                    return RouteCreationFormatters.FormatOriginName(id, withLaunchSite: false, unknown: "-");
                 case RouteCreationFormatters.RouteOriginKind.Depot:
                     return "depot " + RouteCreationFormatters.FormatDepotIdentity(id);
                 case RouteCreationFormatters.RouteOriginKind.Harvest:
@@ -64,7 +64,8 @@ namespace Parsek
             switch (id.Kind)
             {
                 case RouteCreationFormatters.RouteOriginKind.Ksc:
-                    return LogisticsRoutePresentation.FormatOriginShort(true, false, null);
+                    return LogisticsRoutePresentation.FormatOriginShort(
+                        true, false, RouteCreationFormatters.OffWorldSiteName(id));
                 case RouteCreationFormatters.RouteOriginKind.Harvest:
                     return LogisticsRoutePresentation.FormatOriginShort(false, true, null);
                 case RouteCreationFormatters.RouteOriginKind.Depot:
