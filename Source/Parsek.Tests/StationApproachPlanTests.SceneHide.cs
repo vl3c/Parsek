@@ -127,20 +127,114 @@ namespace Parsek.Tests
             var live = new FakeLiveQuery { Live = true };
             GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = live;
 
-            // The live-approach carrier in its window keeps its loop UT.
+            // The live-approach carrier in its window is drawn, never render-hidden before the dock.
             GhostPlaybackLogic.LoopUnitSet planned = UnitSet(BiasedSchedule(), EnginePlan());
-            double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+            GhostPlaybackLogic.ResolveTrackingStationSampleUT(
                 0, 1000.0, 1200.0, LiveUTAt(1150.0), planned, out bool hidden);
             Assert.False(hidden);
-            Assert.Equal(1150.0, effUT, 6);
 
             // A unit with no plan is byte-identical and asks nothing.
+            live.Queries = 0;
             GhostPlaybackLogic.LoopUnitSet plain = UnitSet(BiasedSchedule(), null);
-            effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
-                1, 1200.0, 1300.0, LiveUTAt(1250.0), plain, out hidden);
-            Assert.False(hidden);
-            Assert.Equal(1250.0, effUT, 6);
+            foreach (int member in new[] { 0, 1 })
+            {
+                double loopUT = member == 0 ? 1150.0 : 1250.0;
+                double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                    member, 1000.0 + 200.0 * member, 1200.0 + 100.0 * member, LiveUTAt(loopUT), plain, out hidden);
+                Assert.False(hidden);
+                Assert.Equal(loopUT, effUT, 6);
+            }
             Assert.Equal(0, live.Queries);
+        }
+
+        private static double CarrierMapUT(GhostPlaybackLogic.LoopUnitSet set, double loopUT, out bool hidden)
+            => GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                0, 1000.0, 1200.0, LiveUTAt(loopUT), set, out hidden);
+
+        // catches: the map and Tracking Station drawing the docking ship on the plain loop clock,
+        // the launch's leftover away from the live station it is about to dock with, while the
+        // flight ghost flies the skewed clock (E3 remainder). BiasedSchedule leaves +5 s, the 100 s
+        // lead absorbs 3.23 of them.
+        [Fact]
+        public void MapSeam_LiveApproachCarrier_IsDrawnOnTheApproachClock()
+        {
+            GhostPlaybackLogic.LoopUnitSet set = UnitSet(BiasedSchedule(), EnginePlan());
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(set);
+            var live = new FakeLiveQuery { Live = true };
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = live;
+            double half = 0.5 * GhostPlaybackLogic.StationApproachMapStepSeconds + 1e-6;
+            double applied = LoopStationAnchor.MaxAbsorbableLeftoverSeconds(100.0);
+
+            // The lead: the engine's own skew, in whole steps. It asks nothing about the station.
+            double prev = double.NegativeInfinity;
+            for (double loopUT = 1001.0; loopUT < 1096.0; loopUT += 1.0)
+            {
+                LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                    unit, 0, LiveUTAt(loopUT), loopUT);
+                Assert.Equal(StationApproachStretch.Lead, frame.Stretch);
+                double effUT = CarrierMapUT(set, loopUT, out bool leadHidden);
+                Assert.False(leadHidden);
+                Assert.InRange(effUT - frame.PositionUT, -half, half);
+                Assert.True(effUT > prev, "the map clock ran backwards at " + loopUT);
+                prev = effUT;
+            }
+            Assert.Equal(0, live.Queries);
+
+            // Hand-over and final: the flight ghost is on the live station, which the recorded path
+            // passes the whole leftover ahead of the loop clock, so the skew is held to the dock
+            // (the flight's final stretch returns it only for the recorded offset it reads).
+            foreach (double loopUT in new[] { 1120.0, 1160.0, 1190.0, 1196.0 })
+            {
+                double effUT = CarrierMapUT(set, loopUT, out bool hidden);
+                Assert.False(hidden);
+                Assert.InRange(effUT - loopUT, applied - half, applied + half);
+            }
+
+            // Docked: the station has passed the dock, so the ship is hidden there, as at the dock.
+            CarrierMapUT(set, 1198.0, out bool docked);
+            Assert.True(docked);
+        }
+
+        // catches: the held skew used with the station gone, where the flight ghost plays the
+        // recording to its own dock.
+        [Fact]
+        public void MapSeam_LiveApproachCarrier_StationGone_FollowsTheFlightFrame()
+        {
+            GhostPlaybackLogic.LoopUnitSet set = UnitSet(BiasedSchedule(), EnginePlan());
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(set);
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new FakeLiveQuery { Live = false };
+            double half = 0.5 * GhostPlaybackLogic.StationApproachMapStepSeconds + 1e-6;
+            foreach (double loopUT in new[] { 1120.0, 1160.0, 1198.0 })
+            {
+                double effUT = CarrierMapUT(set, loopUT, out bool hidden);
+                Assert.False(hidden);
+                double drawn = GhostPlaybackEngine.ResolveStationApproachFrame(
+                    unit, 0, LiveUTAt(loopUT), loopUT).PositionUT;
+                Assert.InRange(effUT - drawn, -half, half);
+            }
+
+            // A timing-only carrier docked early holds at its recorded dock.
+            GhostPlaybackLogic.LoopUnitSet timing = UnitSet(BiasedSchedule(), TimingOnlyPlan());
+            Assert.Equal(TimingOnlyPlan().DockUT, CarrierMapUT(timing, 1198.0, out bool timingHidden), 6);
+            Assert.False(timingHidden);
+        }
+
+        // catches: the body-fixed samples of the skewed clock drawn unturned (the planet turned
+        // under them for the skew), or a shift on a frame drawn at the plain loop clock.
+        [Fact]
+        public void MapSeam_CarrierBodyFixedShift_IsTheSkewTurnedBack()
+        {
+            GhostPlaybackLogic.LoopUnitSet set = UnitSet(BiasedSchedule(), EnginePlan());
+            GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new FakeLiveQuery { Live = true };
+            double ut = LiveUTAt(1160.0);
+            double effUT = CarrierMapUT(set, 1160.0, out _);
+            Assert.True(effUT > 1161.0);
+            Assert.Equal(1160.0 - effUT,
+                GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(0, ut, effUT, set), 6);
+            Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(0, ut, 1160.0, set));
+            Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(1, ut, effUT, set));
+            GhostPlaybackLogic.LoopUnitSet plain = UnitSet(BiasedSchedule(), null);
+            Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(0, ut, effUT, plain));
         }
 
         [Fact]

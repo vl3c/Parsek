@@ -74,7 +74,8 @@ namespace Parsek.Tests.Logistics
                 overlapCadenceSeconds: cad, memberWindows: null, relaunchSchedule: schedule);
         }
 
-        // Re-aim-shaped: a 40 s loiter cut at [1050, 1090], span [1000, 1300], cadence 300.
+        // Re-aim-shaped (it carries a plan, so its cuts are not the static kind of
+        // RouteStaticCutClockTests): a 40 s loiter cut at [1050, 1090], span [1000, 1300], cadence 300.
         internal static GhostPlaybackLogic.LoopUnit LoiterCutUnit()
         {
             var cuts = new List<GhostPlaybackLogic.LoopCut>
@@ -86,7 +87,7 @@ namespace Parsek.Tests.Logistics
                 spanStartUT: 1000.0, spanEndUT: 1300.0,
                 cadenceSeconds: 300.0, phaseAnchorUT: 1000.0,
                 overlapCadenceSeconds: 300.0, memberWindows: null,
-                relaunchSchedule: null, reaimPlan: null, reaimSchedule: null,
+                relaunchSchedule: null, reaimPlan: default(Parsek.Reaim.ReaimMissionPlan), reaimSchedule: null,
                 loiterCuts: cuts);
         }
 

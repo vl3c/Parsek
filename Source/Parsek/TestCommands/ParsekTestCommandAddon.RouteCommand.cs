@@ -243,7 +243,7 @@ namespace Parsek.TestCommands
                 "manualLoopsCleared={8}",
                 treeArg, route.Id ?? string.Empty, route.Name ?? string.Empty, route.Status,
                 route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture),
-                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture),
+                route.RunSeconds.ToString("R", CultureInfo.InvariantCulture),
                 route.CadenceMultiplier,
                 route.Stops != null ? route.Stops.Count : 0,
                 outcome.ManualLoopsCleared));
@@ -258,7 +258,7 @@ namespace Parsek.TestCommands
                 Kv("intervalSeconds",
                     route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("transitSeconds",
-                    route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                    route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("cadence", Int(route.CadenceMultiplier)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
                 Kv("manualLoopsCleared", Int(outcome.ManualLoopsCleared)));
@@ -494,7 +494,7 @@ namespace Parsek.TestCommands
 
             Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.SANDBOX;
             RouteTrimApplyOutcome outcome = RouteTrimService.Apply(
-                route, choice, TryGetRouteCommandUT(), mode, RouteCommandEndpointName);
+                route, choice, TryGetRouteCommandUT(), mode, RouteCreationFormatters.EndpointNameOrPlace);
 
             if (!outcome.Applied)
             {
@@ -517,7 +517,7 @@ namespace Parsek.TestCommands
                 route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture),
                 route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture),
                 route.Stops != null ? route.Stops.Count : 0,
-                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+                route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)));
             SetExecResult("OK", Payload(
                 Kv("action", TestCommandRouteCommand.ActionTrim),
                 Kv("route", route.Id ?? string.Empty),
@@ -528,7 +528,7 @@ namespace Parsek.TestCommands
                 Kv("spanStartUT", route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("spanEndUT", route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
-                Kv("transit", route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                Kv("transit", route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("status", route.Status.ToString())), null);
         }
 
@@ -570,23 +570,6 @@ namespace Parsek.TestCommands
                 Kv("cargoWindows", Int(set.CargoWindowIds.Count)));
             payload.AddRange(TestCommandRouteCommand.BuildSectionsPayloadBody(set.Rows));
             SetExecResult("OK", payload, null);
-        }
-
-        /// <summary>An endpoint's live vessel name for the Trimmed history row, else its place.</summary>
-        private static string RouteCommandEndpointName(RouteEndpoint endpoint)
-        {
-            try
-            {
-                if (endpoint.VesselPersistentId != 0u && FlightGlobals.fetch != null
-                    && FlightGlobals.FindVessel(endpoint.VesselPersistentId, out Vessel found)
-                    && found != null && !string.IsNullOrEmpty(found.vesselName))
-                    return found.vesselName;
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Verbose(Tag, $"routecommand endpoint name lookup threw {ex.GetType().Name}; using the place");
-            }
-            return RouteCreationFormatters.FormatEndpointPlace(endpoint);
         }
 
         // ----- action=rescan -----
@@ -879,7 +862,7 @@ namespace Parsek.TestCommands
                 Kv("intervalSeconds",
                     route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("transitSeconds",
-                    route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+                    route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)));
 
             if (!ok)
             {

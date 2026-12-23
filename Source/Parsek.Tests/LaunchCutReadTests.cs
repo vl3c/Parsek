@@ -229,7 +229,7 @@ namespace Parsek.Tests
                 Assert.Equal(0.0, Turn(turn, null)); // a live or inertial pose
             }
             Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 395.0), "ship"));
-            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, cut), "ship"));
+            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, unstampedCut: cut), "ship"));
             Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0), "ship"));
         }
 

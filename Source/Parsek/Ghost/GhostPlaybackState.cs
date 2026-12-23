@@ -79,6 +79,12 @@ namespace Parsek
         // Absolute body-fixed point playback by it (TrajectoryMath.FrameTransform.Shift*). Never
         // persisted.
         public double bodyFixedShiftSeconds;
+        // A direct hop's coast lead (GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds): the
+        // seconds flown round the orbit while the loop clock is held; 0 for everything else.
+        // Stamped by GhostPlaybackEngine.UpdateUnitMemberPlayback before the draw, cleared with
+        // the loop turn-back stamp every entry; carried into the placement's LoopTurnBack. Never
+        // persisted.
+        internal double coastLeadSeconds;
         // The launch cut bodyFixedShiftSeconds was worked out from, null when it is not a launch cut's
         // (GhostPlaybackEngine stamps the two together). A position read asks it for the shift of the
         // recorded time it reads (GhostPlaybackLogic.ResolveReadKnobShiftSeconds): on the tick that
