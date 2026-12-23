@@ -16,7 +16,7 @@ namespace Parsek.InGameTests
             for (int look = 0; look < RaceLookTable.LookCount; look++)
             {
                 RaceLook row = RaceLookTable.LookAt(look);
-                ProtoCrewMember.KerbalSuit suit = StockSuit(row.Suit);
+                ProtoCrewMember.KerbalSuit suit = RaceLooks.StockSuitOf(row.Suit);
                 bool installed = Expansions.ExpansionsLoader.IsExpansionKerbalSuitInstalled(suit);
                 InGameAssert.IsTrue(installed || row.Needs != RaceSuitExpansion.None,
                     $"look {look} needs no expansion, but stock says its suit {suit} is not installed");
@@ -65,17 +65,6 @@ namespace Parsek.InGameTests
 
             ParsekLog.Info("InGameTest",
                 $"RaceLookParts: ownSuit={ownSuit} replaced={replaced} kerbalParts={kerbalParts.Count} femaleParts={femaleParts}");
-        }
-
-        private static ProtoCrewMember.KerbalSuit StockSuit(RaceSuitStyle style)
-        {
-            switch (style)
-            {
-                case RaceSuitStyle.Slim: return ProtoCrewMember.KerbalSuit.Slim;
-                case RaceSuitStyle.Vintage: return ProtoCrewMember.KerbalSuit.Vintage;
-                case RaceSuitStyle.Future: return ProtoCrewMember.KerbalSuit.Future;
-                default: return ProtoCrewMember.KerbalSuit.Default;
-            }
         }
     }
 }

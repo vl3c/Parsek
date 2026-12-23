@@ -567,81 +567,48 @@ Lands only with R3W-26 (watching a live rival ghost).
 
 ### R5-10 The dress rules (RaceCore, pure)
 
-- **Change:** `Source/Parsek/RaceCore/RaceLookDress.cs`. Plain values: `KerbalDress`
-  (suit style, suit texture path, normal texture path, sprite path, combo id),
-  `KerbalDressRow` (name, type, gender, dress). Rules:
-  `DressFor(look, female, resolution, stockDefaultCombo)`; `IsStockDefault(dress)`;
-  `Wears(dress, lookDress)`; `DecideOnAdded(type)` (Crew: dress; Applicant, Tourist,
-  Unowned: no); `DecideOnTypeChange(from, to, dress)` (to Crew: dress, whatever the kerbal
-  wears, since the race suit is locked, owner, 2026-11-15; anything else: keep);
-  `PlanLoadPass(currentLook, currentResolution, rows)`: dress every Crew kerbal not wearing
-  the dress of the current look at the current resolution, and nothing else. No state is
-  kept (design 7.4, 15.7): a new save's starting crew, a look change, a resolution change
-  (the DLC installed or removed) and a suit set by another path (a save edit, another mod)
-  all show as Crew kerbals not in the look. Returns the rows to write.
-- **Proof:** xUnit `RaceLookDressTests` truth tables: starting crew dressed once; a foreign
-  suit re-dressed at the next load; tourists and applicants skipped; look 0 to 2 re-dresses
-  every Crew kerbal; a resolution change (replacement to stock, after the DLC is installed,
-  and stock default to replacement, after stock reset a suit whose DLC is missing)
-  re-dresses; every Crew kerbal already in the look writes nothing.
-- **Uncalled-method check (A1):** lands with its first caller. Only xUnit calls these rules
-  in their own change, so `RaceLookDress.cs` is created in R5-11's pull request (its first
-  production caller), as specified here, with the truth-table cells.
-- **Registers:** RaceCore headless pins (expect none).
-- **Size:** S. **Depends on:** R5-07, S3. **PC:** no. **S3:** S3a (the stock default a fresh
-  kerbal wears, the default combo ids), S3c (what `suit` and `comboId` read after the stock
-  fallback on a machine without the DLC, so that `Wears` recognises a kerbal already in the
-  replacement dress and a second load writes nothing; with no marker kept, that is all S3c
-  decides here).
-- **Risk:** low; all decisions are table-tested.
+- **As built (2026-12-23, with R5-11):** `Source/Parsek/RaceCore/RaceLookDress.cs`. A dress is two
+  values, the suit and stock's name for its color variant (`ComboId`). `DressFor(look, female,
+  suitInstalled)`; `IsDressed(type)`: the crew only, never applicants, tourists or kerbals waiting for
+  rescue; `Wears(wanted, worn, ownTextures)`: a kerbal with a suit texture of his own never wears the
+  look, because stock puts that texture on first. One rule serves a load, a hire and a rescue, so there
+  is no plan of rows and no state (design 7.4, 15.7): a new save's starting crew, a changed look, an
+  expansion added or removed and a suit set by another path all read as crew not in the look.
+- **Proof:** xUnit `RaceLookDressTests`.
+- **Registers:** none.
+- **Size:** S. **Depends on:** R5-07, S3. **PC:** no.
+- **Risk:** low.
 
 ### R5-11 `RaceLooks`: own roster dressing
 
-- **Change:** `Source/Parsek/RaceWorld/RaceLooks.cs`, an instance owned by R1-08's
-  `RaceSession` (constructed only in a race save). `Start()` subscribes to
-  `GameEvents.onKerbalAdded` and `onKerbalTypeChange`; `Stop()` unsubscribes (session drop,
-  main menu). Each hook maps the stock kerbal to a `KerbalDressRow`, asks R5-10 and writes
-  the stock fields the picker writes (`suit`, `SuitTexturePath`, `NormalTexturePath`,
-  `SpritePath`, `ComboId`, `UseStockTexture`), nothing else. `RunLoadPass()` is called by
-  `ParsekRaceScenario.OnLoad` (R1-03) once the roster exists; it runs `PlanLoadPass` and
-  writes. The starting crew is dressed by the first load pass of a new race save (every
-  Crew kerbal is still in the stock default suit), not by a before-start step of R1-10
-  (OV-54). No suit state is kept in the save and the task adds no child to the race
-  scenario node (design 7.4, 15.7; the suit lock of 2026-11-15 removed the
-  `RACE_LOOK_DRESS` marker, 9.5). Logs: `[RaceLooks] Dress pass: look=N resolution=R
-  dressed=N kept=N skipped=N` (Info, once per load); `[RaceLooks] Dressed <name> look=N
-  on=added|hired|rescued` (Verbose, bounded by the hires of a session).
-- **Inside view (added 2026-12-23).** Where the look is a replacement suit, a postfix on
-  `Kerbal.SetupKerbalModel` (`Patches/`, applied only through the race gate) writes the suit's
-  main and normal texture to the materials of `textureTargets` for a race kerbal, so the cockpit
-  and the portrait match the EVA suit. First check that the model inside is laid out like the one
-  outside; if it is not, the inside view stays white and only the picture there differs. An
-  installed stock suit needs nothing: stock picks its inside-view model from `suit`. Proof: a
-  FLIGHT cell reading the seated kerbal's materials.
-- **Proof:** xUnit through R5-10. In-game `RaceLooks` (SPACECENTER; each cell skips with a
-  stated reason through `RaceGate` unless the save is a race save; hosted by T-29's RACE-9,
-  which stages a race): `NewRaceSaveStartingCrewDressed`; `HiredApplicantDressed`;
-  `ForeignSuitRedressedAtLoad` (set another suit through the picker's fields, save,
-  reload: the look again; replaces `PickedSuitSurvivesReload`, since the race suit is
-  locked, owner, 2026-11-15); `LookChangeRedressesOnce` (edit the look in `local.cfg`,
-  reload, every Crew kerbal re-dressed, a second reload writes nothing). Log contract in a
-  single-player save: no `[RaceLooks]` line at all, pinned on T-44's RACE-20 (the
-  single-player host) in this pull request.
-- **Uncalled-method check (A1):** reached by production: `RaceSession` constructs it, the
-  `GameEvents` handlers are delegate members, `ParsekRaceScenario.OnLoad` calls
-  `RunLoadPass`. R5-10's rules, and R5-07's members
-  they read, land in this pull request.
-- **Registers:** R1-06's `race-no-writer` allowlist: the reserved `RaceLooks` entry names
-  `RaceLooks.cs` for the stock roster suit fields (15.4); no `LoadReconcilePolicy` row and no 15.7
-  row (no state is kept); `CHANGELOG.md` (kerbals in a race save wear the player's look); todo
-  entry; lane catalog (new category `RaceLooks`); RACE-20's `RaceLooks` step added with its
-  tally (T-44, the category's single-player host), and RACE-9's pinned tally re-pinned in the
-  same change if T-29 has already pinned `RaceLooks`.
-- **Size:** M. **Depends on:** R1-03, R1-08, R1-09, R5-08, R5-10, R5-12, S3 (not R1-10 or R1-11,
-  OV-54). **PC:** yes. **S3:** S3a, S3c. A dress writes `suit` and `ComboId` and clears the
-  three paths.
-- **Risk:** medium; a wrong predicate dresses a tourist or applicant, or misses a Crew
-  kerbal, which the truth tables and `ForeignSuitRedressedAtLoad` guard.
+- **As built (2026-12-23):** `Source/Parsek/RaceWorld/RaceLooks.cs`, an instance of `RaceSession`, so
+  it exists in a running race only. `RaceSession.Attach` starts it: it dresses the crew the game has and
+  subscribes to `GameEvents.onKerbalAdded` and `onKerbalTypeChange`; `Detach`, or a newer session
+  taking over, stops it. The race module's `OnLoad` attaches a session at every scene load, with the
+  roster already there, so the starting crew of a new race save is dressed at its first load (OV-54).
+  It writes `suit` and `ComboId` and clears the three texture paths: stock then puts the named suit on
+  a kerbal going outside (`KerbalEVA.SetDefaultTextures`) and picks the inside model from `suit`.
+  With no look read from the race's files nobody is dressed. Logs: `[RaceLooks] Dress pass: look=N
+  dressed=N kept=N` (Info, once per load) and `[RaceLooks] Dressed <name> look=N on=added|was-<type>`
+  (Verbose).
+- **Not in it: the inside view of a replacement suit.** Stock shows the white suit inside the cockpit
+  and on the crew portrait for every base suit (3.2), so on a machine without the expansion those two
+  views do not match the kerbal outside. A postfix on `Kerbal.SetupKerbalModel` could paint the
+  `textureTargets` materials if the model inside is laid out like the one outside, which nobody has
+  looked at yet. Kept as todo MP-OWN-CREW-SUITS; an installed suit is right in every view.
+- **Proof:** xUnit through R5-10. In-game `RaceLooks` (SPACECENTER) `OwnCrewWearsTheLook`: for each
+  look a dresser of the cell's own dresses the loaded roster, a second pass changes nobody, a kerbal
+  added or hired is dressed as he joins, applicants and tourists are not, another suit or texture is
+  replaced, the dress survives stock's save and load of the kerbal, and a stopped dresser dresses nobody;
+  then every kerbal is put back. It needs no race save; in one it first checks the crew against the
+  race's look. Hosted by RACE-9 (T-29); RACE-1 (T-13) can require the `Dress pass:` line of a new race.
+  Single player: RACE-20's forbidden list already refuses any `[RaceLooks]` line.
+- **Uncalled-method check (A1):** reached from `RaceSession.Attach` / `Detach`; the two handlers are
+  delegates.
+- **Registers:** the `race-no-writer` allow line for `.suit` (15.4); no `LoadReconcilePolicy` row and no
+  15.7 row (no state is kept); the category's inventory row.
+- **Size:** M. **Depends on:** R1-03, R1-08, R1-09, R5-08, R5-10, R5-12, S3. **PC:** yes.
+- **Risk:** medium; a wrong rule dresses a tourist or applicant, or misses a crew kerbal.
 
 ### R5-12 The replacement suit sets
 

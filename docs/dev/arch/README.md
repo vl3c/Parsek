@@ -859,10 +859,10 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 230 | 0% | 0% | 0% | 10,134 | 0% | 0% | 0 |
+| RaceCore * | 233 | 0% | 0% | 0% | 10,199 | 0% | 0% | 0 |
 | RaceExport | 21 | 10% | 5% | 5% | 1,701 | 2% | 1% |  |
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
-| RaceWorld | 194 | 8% | 5% | 3% | 9,417 | 8% | 6% |  |
+| RaceWorld | 208 | 13% | 10% | 4% | 9,833 | 12% | 9% |  |
 | LogIO | 300 | 9% | 6% | 3% | 11,050 | 14% | 9% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
 | Missions * | 1,385 | 10% | 4% | 6% | 125,019 | 20% | 4% | 174 |
