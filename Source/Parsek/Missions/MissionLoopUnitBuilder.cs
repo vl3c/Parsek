@@ -2242,7 +2242,8 @@ namespace Parsek
                 }
                 List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
                     ? moonCuts
-                    : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
+                    : OutsideTheStay(
+                        ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter), plan.KeptLeg);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                     spanStartUT, spanEndUT,
@@ -2282,7 +2283,7 @@ namespace Parsek
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
                         ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
-                        BuildLaunchSideKeepOneCuts(loiterRuns, plan.RecordedArrivalUT);
+                        OutsideTheStay(BuildLaunchSideKeepOneCuts(loiterRuns, plan.RecordedArrivalUT), plan.KeptLeg);
                     // Apply only when the cuts leave a POSITIVE compressed span. keepRevs >= 1
                     // already guarantees each cutLength < its run duration (so totalCut < span),
                     // but gate on it explicitly to match TryComputeSpanLoopUT's effectiveSpan

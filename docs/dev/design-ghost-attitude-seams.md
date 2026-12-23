@@ -291,5 +291,7 @@ are not drawn, but they still say which way round the ship flew.
 - Checked and already right: the launch side of every turned launch, the ground of Minmus included (its samples are
   drawn, turned with the tilted axis), the capture burn and the approach of a turned arrival (drawn samples), and the
   ship's later recordings.
-- Left as it was: a launch whose arrival does not turn reads its Sun coasts from their warp-in, as in 1.0.5; the solved
+- A flight aimed from its burn is held this way whether its arrival turned or not (`duna3-landing-stock`: the nose
+  within 0.05 degrees of the drawn push).
+- Left as it was: any other launch whose arrival does not turn reads its Sun coasts from their warp-in, as in 1.0.5; the solved
   arc of a trip without a kept first leg stores no attitude for an uncontrolled ghost.

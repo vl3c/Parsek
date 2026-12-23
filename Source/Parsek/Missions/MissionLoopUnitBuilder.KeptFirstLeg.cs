@@ -71,7 +71,8 @@ namespace Parsek
                 if (cuts[c].EndUT > decided.KeptLeg.ExitUT && cuts[c].StartUT < decided.KeptLeg.BurnUT)
                     cutEnd = cuts[c].EndUT;
             string reason = decided.KeptLeg.DecideLoop(
-                decided.OrbitArrivalTurnEligible ? null : decided.OrbitArrivalTurnDecline ?? "not-decided",
+                KeptFirstLeg.ArrivalRefusal(ReaimPlaybackResolver.MayTurnArrival(decided), decided.OrbitArrivalTurnDecline,
+                    decided.LandingTurnDecline, descent != null, out string keepsPlace),
                 decided.DepartureTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
                 schedule?.MoonLaunch != null, cutEnd);
             if (!SuppressLogging)
@@ -81,9 +82,15 @@ namespace Parsek
                         ? ReaimPlaybackResolver.CountRefusedKeptLaunches(
                             committed[transferMember].OrbitSegments, decided, schedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
-                        : -1));
+                        : -1,
+                    keepsPlace));
             return reason == null;
         }
+
+        /// <summary>The loiter cuts a loop may make: none in the stay, which is flown whole however many turns
+        /// it takes. The planets stand at the burn as they did only when all of it is flown. Pure.</summary>
+        internal static List<GhostPlaybackLogic.LoopCut> OutsideTheStay(List<GhostPlaybackLogic.LoopCut> cuts, KeptFirstLeg leg)
+            => leg == null ? cuts : cuts.FindAll(c => !(c.EndUT > leg.ExitUT && c.StartUT < leg.BurnUT));
 
         private static bool TryFindKeptFirstLeg(
             IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo,

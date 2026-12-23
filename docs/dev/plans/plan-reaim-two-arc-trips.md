@@ -1,7 +1,7 @@
 # Plan: looped trips with a big burn, a long stay or a fast path round the Sun
 
 Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 to 3 are BUILT 2026-12-23 and on for loops
-switched on in 1.0.6 whose flight ends in orbit; no released version writes the key that says so
+switched on in 1.0.6, step 4's landings and long stays the same day (section 8). No released version writes the key that says so
 (`loopTrueWindowsFromUT`). V20M flew green on both launches with the ship's attitude in the burn
 (`2026-12-23_1202`), V20K and OC-2 green the same day; V20T is owed (section 8). Step S5 of
 `plan-1-0-6-loops-and-routes-sequence.md`, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, weaknesses W3b, W3c and W3d
@@ -122,9 +122,9 @@ recorded burn's own bend plus 30 (`KeptFirstLeg.BendsTooFar`). Whole turns of th
 percent: `moho2` burns at 95 percent of the clock but 58 percent of the trip, and aims in every launch. The loop
 is first worked out unseen on copies of its values, so a refused one never differs from today's; its one line is
 `kept first leg: mission='<name>' member=<id> loop=aimed|refused reason=<r> exitUT= burnUT= burnAt= stayTurns= orbits=`.
-Loop reasons: `burn-late`, `arrival-<why>` (`arrival-landing` until step 4), `stay-of-a-turn` (step 4),
-`launch-moon`, `cut-in-the-stay`, `launch-<why>` (`other-recording-round-the-sun` among them: only the ship's own
-Sun leg is turned). Launch reasons: `burn-turn`, `kept-leg-state`, `assemble`, and the solver's own.
+Loop reasons: `burn-late`, `arrival-<why>` (a landing the descent trigger times, a station, a moon tour; any other
+landing is aimed, below), `launch-moon`, `cut-in-the-stay`, `launch-<why>` (`other-recording-round-the-sun` among them: only the ship's own
+Sun leg is turned; a stage that left the target for the Sun after the arrival is let be). Launch reasons: `burn-turn`, `kept-leg-state`, `assemble`, and the solver's own.
 
 ## 5. Measurements
 
@@ -230,7 +230,7 @@ is the last step, because no committed recording has the shape.
 | `OrbitDepartureTurn.DecideEligibility` | refuses `solar-park` | accepts the kept leg; every other refusal stays |
 | `GhostMapPresence.ExpandStoredBoundsAcrossEquivalentSegments`, `IsLegSupersededByReaimedConic` | know the fold | the same two traps at the burn: the line before it must not run on past it |
 | Seam census, `SeamCrossingTracker` | measures the fold as `seam-join` | the burn is a second `seam-join` |
-| Parking rule of `duna-park` (`DepartedFromHeliocentricPark`, S4 landing restitch) | its own path, geometric flight time | untouched until step 4 |
+| Parking rule of `duna-park` (`DepartedFromHeliocentricPark`, S4 landing restitch) | its own path, geometric flight time | untouched; measured in step 4 (section 8) |
 | Flight and map ghosts, Tracking Station, far camera, CommNet, `RouteLoopClock` | read the segment under the clock | nothing expected; the lanes prove the map and Tracking Station |
 | Solar arcs over e = 1 (step 7) | `IsSaneTransferConic` and four callers | accept a hyperbola; check the map line draws an open Sun orbit |
 
@@ -247,7 +247,7 @@ One builder each. Steps 1 and 2 shipped behind a constant switch; step 3 deleted
 | 1 BUILT | Plan and clock: the classifier returns the kept-leg plan; psi and the early liftoff from the closed form; eligibility. Switch off | `Reaim/ReaimClassifier.cs`, `Reaim/OrbitDepartureTurn*.cs`, `Reaim/ReaimWindowDigest.cs`, `Missions/MissionLoopUnitBuilder.cs` | the three fixtures give the plan; all other units keep their digest with the switch on and off | none |
 | 2 BUILT | Per launch: turn the kept Sun segments, solve from the burn, fold, assemble, refuse with a reason | `Reaim/ReaimPlaybackResolver*.cs`, `Reaim/ReaimSegmentAssembler.cs`, a new `Reaim/KeptFirstLeg.cs` | section 5's rows through `BuildWindowSegments`; gaps between segments under 1 km; a refused launch gives today's segments | none |
 | 3 BUILT | Map traps and the census join at the burn (proven, no code needed); switch on for flights that end in orbit, for loops switched on in 1.0.6; refused launches on the build line | `Missions/MissionLoopUnitBuilder*.cs`, `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs` | the line before the burn ends at the burn; one join per launch; the ship moves every second through the burn; loops switched on in a released version, and routes, bit for bit as before | V20M, V20T, V20K and OC-2 re-authored on `kerbin-return-recorded`, flights owed |
-| 4 | Landings and stays of a turn or more, flown whole; move the `duna-park` shape onto this path | the above, S4 restitch in `ReaimPlaybackResolver` | `duna3` and `moho2` aimed with the arrival refused by name; landing rows of `ReaimLandingCensusTests` | V25M, AT-1, TP-4, TP-9; a new lane on `duna3-landing-stock` |
+| 4 BUILT | Landings and stays of a turn or more, flown whole. Open: move the `duna-park` shape onto this path (measured below, better at Kerbin, waits for owner question 2) | the above, `Reaim/OrbitArrivalTurn*.cs`, `Reaim/OrbitDepartureTurn.Eligibility.cs` | `duna3` and `moho2` aimed with the arrival refused by name: `ReaimKeptFirstLegLandingTests` | V3S on `duna3-landing-stock`, not flown; for the move V25M, AT-1, TP-4, TP-9, LH-1, LH-3, WL-4 |
 | 5 | Leave out whole turns round the Sun, launches moved by x | `Reaim/ReaimLoiterCompressor.cs`, `Missions/MissionLoopUnitBuilder.cs` | `moho2` loops every 3 windows; the join of the cut stay closes | a new lane on `moho2-landing-stock` |
 | 6 | W3c: a transfer over 1.5 turns becomes a kept leg of N turns with no burn | `Reaim/ReaimClassifier.cs` | section 5's table as pinned cells | needs a recording lane first |
 | 7 | W3d: accept hyperbolic Sun arcs | `Reaim/ReaimTransferSynthesizer.cs`, `Reaim/OrbitArrivalTurn.cs`, `Reaim/OrbitDepartureTurn.cs`, `Reaim/BrokenPlaneTransfer.cs` | the open orbit survives store, assemble and draw; no fold on it | needs a recording lane first |
@@ -281,7 +281,7 @@ a re-aimed window never draws samples round the Sun.
 - A launch that turns in place is not moved by its turn, so the first launch may go as soon as the loop is on:
   the first-launch floor leaves out the day an early liftoff can take (`FirstDepartureNotBeforeUT`).
 - The loop's build line ends in `refusedLaunches=<n>/11`: the first 11 launches solved unseen, nothing kept.
-- Of the committed fixtures only `kerbin-return-recorded` changes (`OnlyTheReturnFromJoolChanges`). A committed
+- Of the committed fixtures only `kerbin-return-recorded` changes (`OnlyTheTripsWithABigBurnChange`). A committed
   fixture that launches from the ground, burns round the Sun and ends in orbit does not exist; the first real flight of
   that shape is a recording lane or waits for step 4.
 
@@ -295,6 +295,57 @@ a re-aimed window never draws samples round the Sun.
   (`KeptFirstLeg.ThrustTurn`: 5.2 to 19.6 degrees in windows 0 to 10), from the first sample of the burn to its end.
   The coasts before and after it lead with the recorded end of the ship (here: engines ahead). The rule for every
   turned arrival is section 5.5 of `docs/dev/design-ghost-attitude-seams.md`.
+
+**Built 2026-12-23 (step 4, landings).** `ReaimKeptFirstLegLandingTests`, `ReaimKeptFirstLegReaderTests`.
+
+- A landing no longer refuses the loop. `KeptFirstLeg.ArrivalRefusal` answers what may still refuse it, and the build
+  line of an aimed loop says `arrival=turned`, or why the arrival keeps its place (`arrival=moon-pass` for `duna3`).
+- An arrival that may turn meets the solved arc at the sphere's edge, with the landing turn's own wait: `duna3` without
+  its pass of Ike and the stage it left there reads 0 m at the edge in launches 0 to 10.
+- An arrival that may not is aimed at the target's centre (`ShellInputs.ToCentre`, the fold included), as every aimed
+  flight is whose arrival is refused. `duna3`, launches 0 to 10, today against now: Kerbin's edge up to 27,000,000 km
+  against 0; Duna's edge 4,800,000 to 41,400,000 km against 47,920 km, one sphere of Duna; the burn and the kept joins 0.
+  One ship every 2 windows instead of 20 at once. The burn turns the path by at most 4.9 degrees at 843 to 1125 m/s.
+- The landing comes down over the recorded ground: the arrival hold lines Duna's day up with the recorded one, and the
+  whole descent is flown at whole Duna days after the recording (0.00000 degrees off in 11 launches).
+- A window of a kept first leg names its samples at the target although its arrival did not turn
+  (`ReaimPlaybackResolver.ResolveForFrame`): the capture burn is flown instead of the ship standing still, and the plan
+  of the ship's attitude reads the recording. The nose stays within 0.05 degrees of the drawn push through `duna3`'s burn.
+
+**Built 2026-12-23 (step 4, long stays).** `moho2` waits 5.4 turns and is aimed in launches 0 to 10.
+
+- The stay is flown whole: no loiter cut may fall in it (`MissionLoopUnitBuilder.OutsideTheStay`), and `stay-of-a-turn` is
+  gone. The loop launches every 18 windows (52,530,235 s, 2432 Kerbin days), one ship instead of 20 at once.
+  Leaving whole turns out is step 5.
+- Launches 0 to 10, today against now: Kerbin's edge up to 27,100,000 km against 0; Moho's edge 238,000 to
+  10,500,000 km against 9645 km, one sphere of Moho (`arrival=debris-leaves-target`); the burn and the joins 567 km
+  against 0. Burn turn 6.1 / 13.2 degrees at 1945 to 3440 m/s, mid-course corner 6.0 / 6.5, arrival 5.3 / 10.3. The
+  landing is over the recorded ground (0.00000 degrees), and the wait for Moho's day (710,000 s) is at the edge.
+- The recorded burn steers: its nose is up to 18.4 degrees off the push, and every launch draws the same 18.4.
+- Two launch rules had to give way for it, on a kept first leg only. A dropped stage that leaves the target for the
+  Sun after the arrival no longer reads as `other-recording-round-the-sun`; its own 60 s round the Sun are drawn
+  where they were recorded, as on every aimed landing. And a stage still flying when the ship has landed (42 minutes
+  here) no longer refuses the early liftoff (`fall-past-span`): the engine draws that fall once per launch, in the
+  wait before the next (`GhostPlaybackLogic.TryComputeFallLoopUT`). A launch turned in place has no such wait and
+  is still refused.
+
+**The `duna-park` shape (step 4, measured 2026-12-23, not moved).** Letting the classifier hand it to this path
+(`!keepFirstLeg &&` before `IsHeliocentricParkingDeparture`) aims it in launches 0 to 10 with nothing else changed:
+
+| | today (parking rule) | on this path |
+|---|---|---|
+| Kerbin's edge | jump of 20,700 to 167,000 km | 0 |
+| end of the burn round the Sun | hole of 136 s, 1206 km apart | 0 (burn turn 0.1 to 4.4 degrees, 946 to 1246 m/s) |
+| Duna's edge | one sphere, 47,921 km | the same |
+| the drawn Duna arrival | 33 days early, then a wait in the parking orbit | when recorded, then 0.1 to 16 h at the edge |
+| ground under the landing | 0.00 degrees | the same |
+| launches | every 2 windows, the same clock, the same cuts | the same |
+
+So it should move, for loops switched on in 1.0.6. It is left as it is for now for two reasons. It takes the landing
+off the descent trigger (`left path=direct reason=hold`), and `duna-park-recorded` is the only fixture that flies the
+trigger's parking path, which older loops and routes stay on: AT-1 pins it and would guard nothing. V25M, TP-4, TP-9,
+LH-1, LH-3 and WL-4 loop the same fixture and need new stops and flights. And it is owner question 2 (section 10).
+One line of code; a commit of its own with those lanes.
 
 Recording lanes for
 steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
@@ -320,6 +371,9 @@ every pattern over the code's own lines.
   `line-blink`. That build drew the ship nose first in the burn. Owed: a re-flight that reads
   `Coast attitude: ... run=[..,37099419.3] lead=engines-ahead source=as-recorded cos=-0.9x`.
 - **V20T** opens the Tracking Station 60 s before Kerbin's edge on launch 0 and crosses it there.
+- **V3S** (step 4, not flown) loops the landing `duna3-landing-stock` with V20M's stops: Kerbin's edge clean and the burn
+  joined on launches 0 and 1, Duna's edge `verdict=jump ratio=1.000` and nothing else (its arrival keeps its place), and
+  launch 0 watched through the burn, the capture burn and the way down to the touchdown.
 - **V20K** stands on launch 0's Kerbin coast; the Space Center still draws nothing of a flight that starts at Jool.
 - **OC-2** turns `forceFaithfulLoopPlayback` on and keeps its stops, its two copies and its three jumps.
 
@@ -333,8 +387,8 @@ every pattern over the code's own lines.
   cannot is refused by the existing rule, and the loop keeps today's look.
 - **Mixed looks.** A loop with some launches refused changes its look between launches. Section 5 has none for the
   fixtures; the 80 percent rule removes most others. The count of refused launches is on the loop's build line.
-- **`duna-park` is aimed and flown today.** Step 4 replaces a path with green lanes. Do it only after step 3 has
-  flown.
+- **`duna-park` is aimed and flown today.** Moving it replaces a path with green lanes, one of them the only guard
+  of the descent trigger's parking path (section 8).
 - **Eve and Moho.** A few launches arrive 30 to 70 degrees off after an early burn. They are aimed and do not jump,
   but the bend shows.
 

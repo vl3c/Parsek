@@ -24,8 +24,8 @@ Not released yet.
   loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **A looped flight to another planet that you switch on now starts with a fresh launch,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
-- **A looped flight that burns hard on its way round the Sun no longer jumps at either planet**
-  when it ends in orbit. Switch the loop off and on to get this. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
+  or landing there. Switch the loop off and on to get this. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
