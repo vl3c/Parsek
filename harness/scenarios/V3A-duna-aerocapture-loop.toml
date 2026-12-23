@@ -1,5 +1,5 @@
 # V3A-duna-aerocapture-loop - the looped flight B17A recorded: Kerbin to Duna, slowed down by Duna's air on
-# one pass, then parked in orbit (fixture `duna-aerocapture-recorded`). FLOWN ONCE 2026-12-23, NOT YET GREEN.
+# one pass, then parked in orbit (fixture `duna-aerocapture-recorded`). LIVE-PROVEN 2026-12-23 (`2026-12-23_1609`).
 # todo REAIM-AEROCAPTURE-ARRIVAL-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9.
 #
 # WHAT IT PROVES:
@@ -25,9 +25,9 @@
 schema = 1
 id = "V3A-duna-aerocapture-loop"
 tier = "operator"
-description = "Loops B17A's recorded flight (duna-aerocapture-recorded): the ship is slowed down by Duna's air and goes on into an orbit. From a Jumping Flea on the pad, the map over Duna's edge, the wait and the burns on the way in, then a far watch through the last trim, the pass through the air, the climb and the parking burn. Gates the landing turn with its air pass, the turned later row on both launches, a clean crossing at Duna's edge and no jump beside the ship. Not flown yet."
+description = "Loops B17A's recorded flight (duna-aerocapture-recorded): the ship is slowed down by Duna's air and goes on into an orbit. From a Jumping Flea on the pad, the map over Duna's edge, the wait and the burns on the way in, then a far watch through the last trim, the pass through the air, the climb and the parking burn. Gates the landing turn with its air pass, the turned later row on both launches, a clean crossing at Duna's edge and no jump beside the ship."
 instanceProfile = "stock-minimal"
-tags = ["V3A", "reaim", "landing-turn", "aerocapture", "later-piece", "loop-playback", "interplanetary", "duna", "map-render", "scene-map", "far-watch", "editor-route", "pending-flight"]
+tags = ["V3A", "reaim", "landing-turn", "aerocapture", "later-piece", "loop-playback", "interplanetary", "duna", "map-render", "scene-map", "far-watch", "editor-route"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-aerocapture-recorded"
@@ -82,7 +82,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# None until it has flown.
+D14 = ["duna", "kerbin", "scene-flight", "scene-map", "scene-ksc", "scene-editor", "sandbox"]
 
 [expectations]
 allowedAnomalies = []

@@ -40,6 +40,10 @@ Not released yet.
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **A looped landing on a planet with no air no longer jumps on its way down** when the ship
   braked into orbit low over the ground. (REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK)
+- **A ship coming in to a planet on a path aimed at the ground no longer vanishes from the map**
+  between the edge of that planet's space and its next burn. (MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN)
+- **Watching a ship around the Sun from the launch pad now keeps the camera with it.**
+  (FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING)
 - **Opening the Tracking Station while replays fly now puts their map icons in the right place,**
   with one icon per ship. (TS-GHOST-MISSING-FROM-ID-TABLE)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**

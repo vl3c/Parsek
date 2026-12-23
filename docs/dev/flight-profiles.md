@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 195 |
 | seam-only lanes | 786 |
-| LIVE-PROVEN date in status row | 863 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 865 |
+| no LIVE-PROVEN date | 116 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -212,7 +212,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | TSG | 1 | - | - | 1 | - | - | 1 |
 | TSS | 3 | - | - | 3 | - | - | 3 |
 | UIS | 1 | - | 1 | - | - | - | 1 |
-| V | 72 | - | 18 | 54 | - | 6 | 38 |
+| V | 72 | - | 18 | 54 | - | 6 | 40 |
 | VB | 1 | - | 1 | - | - | - | 1 |
 | VN | 16 | - | 16 | - | - | 6 | 16 |
 | W | 1 | - | 1 | - | - | - | - |
@@ -487,13 +487,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 675 | 161 | 606 | PP 38, B 31, QL 30, V 30, FW 29, RF 29, RW 29, EVA 23 +137 |
+| Kerbin | 677 | 161 | 608 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +137 |
 | Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
 | Gilly | 6 | 2 | 4 | V 3, B 2, FAR 1 |
-| Duna | 50 | 17 | 37 | V 20, B 11, FAR 4, TP 3, LH 2, AT 1, CN 1, DUP 1, FLY 1 +6 |
+| Duna | 50 | 17 | 39 | V 20, B 11, FAR 4, TP 3, LH 2, AT 1, CN 1, DUP 1, FLY 1 +6 |
 | Ike | 13 | 3 | 13 | FAR 3, V 3, B 2, CHEAT 1, DUP 1, FLY 1, FW 1, RF 1 |
 | Dres | 8 | 6 | 3 | B 5, FORGE 1, LH 1, V 1 |
 | Jool | 48 | 18 | 42 | V 24, B 18, SPW 2, FAR 1, OC 1, S 1, TP 1 |
@@ -531,7 +531,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 675 | 146 | 61 | 21 | 209 | 345 | 431 | 23 | 84 | 256 | 39 | - |
+| Kerbin | 677 | 146 | 61 | 21 | 209 | 345 | 433 | 23 | 84 | 258 | 39 | - |
 | Mun | 105 | 42 | 12 | 7 | 26 | 65 | 78 | - | 23 | 62 | 2 | 1 |
 | Minmus | 22 | - | - | - | 2 | 4 | 11 | 1 | 13 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | 1 | - | 1 | - | - | - |
@@ -1110,7 +1110,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 274 lan
 
 ## Dimension coverage (`dimensionsCovered`)
 
-Per registry dimension: values claimed by at least one lane, then the claimed values with their lane counts, thinnest first. Unclaimed values are listed under "Never used by any lane". 93 lanes declare no `dimensionsCovered`.
+Per registry dimension: values claimed by at least one lane, then the claimed values with their lane counts, thinnest first. Unclaimed values are listed under "Never used by any lane". 91 lanes declare no `dimensionsCovered`.
 
 | dimension | claimed | values by lane count (thinnest first) |
 |---|---|---|
@@ -2901,14 +2901,14 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V37M-jool-pol-continuation-player-loop | operator | jool-pol-recorded | seam | Kerbin, Jool, Pol | reload, scene-change | MoonArrivalHold | LIVE-PROVEN 2026-11-14 |
 | V38M-jool-moon-tour-player-loop | nightly | jool-tour-recorded | seam | Kerbin, Jool, Laythe, Vall +1 | reload, scene-change | MoonArrivalHold | LIVE-PROVEN 2026-11-16 |
 | V39M-jool-laythe-bop-player-loop | nightly | jool-laythe-bop-recorded | seam | Kerbin, Jool, Laythe, Bop | reload, scene-change | MoonArrivalHold | LIVE-PROVEN 2026-11-16 |
-| V3A-duna-aerocapture-loop | operator | duna-aerocapture-recorded | seam | Duna | warp, scene-change | - | FLOWN ONCE 2026-12-23, PARSEK-FAIL(expect... |
+| V3A-duna-aerocapture-loop | operator | duna-aerocapture-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-23 |
 | V3C-flight-arrival-companion | nightly | b17-duna-pad +inj looped-interp... | b17_duna_direct | Duna | time-jump | - | LIVE-PROVEN 2026-09-07 |
 | V3F-flight-arrival-faithful | operator | duna-direct-recorded | m3_loop_arrival_dwell | Duna | - | - | LIVE-PROVEN 2026-08-07 |
 | V3L-eve3-landing-loop | nightly | eve3-landing-stock | seam | Kerbin, Eve | warp, scene-change | - | LIVE-PROVEN 2026-12-21 |
 | V3L2-duna-landing-loop | nightly | duna-direct-landing-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
-| V3P-duna-long-park-landing-loop | operator | duna-long-park-landing-recorded | seam | Duna | warp, scene-change | - | FLOWN ONCE 2026-12-23, PARSEK-FAIL(expect... |
+| V3P-duna-long-park-landing-loop | operator | duna-long-park-landing-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-23 |
 | V3R-flight-arrival-reaim | operator | duna-direct-recorded | m3_loop_arrival_dwell | Duna | - | - | LIVE-PROVEN 2026-08-07 |
-| V3S-duna-sun-burn-landing-loop | operator | duna3-landing-stock | seam | Kerbin, Duna, Sun | warp, time-jump, scene-change | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| V3S-duna-sun-burn-landing-loop | operator | duna3-landing-stock | seam | Kerbin, Duna, Sun | warp, time-jump, scene-change | - | FLOWN ONCE, PARSEK-FAIL(anomalySweep), RE... |
 | V4-player-loop-workflow | operator | duna-direct-recorded | seam | Duna | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
 | V43M-vall-tylo-player-loop | operator | vall-tylo-recorded | seam | Jool, Vall, Tylo | - | - | LIVE-PROVEN 2026-11-16 |
 | V44M-laythe-tylo-player-loop | operator | laythe-tylo-recorded | seam | Jool, Laythe, Tylo | - | - | LIVE-PROVEN 2026-11-16 |

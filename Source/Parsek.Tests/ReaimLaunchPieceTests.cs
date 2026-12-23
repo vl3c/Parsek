@@ -351,7 +351,7 @@ namespace Parsek.Tests
                 + b.Committed[piece].RecordingId + " use=launch window=3"));
         }
 
-        private sealed class OneGhostScene : IGhostMapScene
+        internal sealed class OneGhostScene : IGhostMapScene
         {
             internal IPlaybackTrajectory Ghost;
             internal int Index;
@@ -367,7 +367,7 @@ namespace Parsek.Tests
                 idx = Index;
                 return true;
             }
-            public GhostTrajectoryPolylineRenderer.BodySurfaceProvider BodySurface => null;
+            public GhostTrajectoryPolylineRenderer.BodySurfaceProvider BodySurface { get; set; }
             public bool IsStarBody(string bodyName) => bodyName == "Sun";
             public CelestialBody ResolveBody(string bodyName) => null;
             public void DriveMapPresence(double currentUT) { }

@@ -1,5 +1,5 @@
 # V3P-duna-long-park-landing-loop - the looped flight B17P recorded: Kerbin to Duna, 24 turns round Duna in a
-# high orbit, then the landing (fixture `duna-long-park-landing-recorded`). FLOWN ONCE 2026-12-23, NOT YET GREEN.
+# high orbit, then the landing (fixture `duna-long-park-landing-recorded`). LIVE-PROVEN 2026-12-23 (`2026-12-23_1558`).
 # todo REAIM-LANDING-CAPTURE-BURN-STEP, docs/dev/plans/plan-reaim-moon-launch.md section 9.
 #
 # WHAT IT PROVES:
@@ -25,9 +25,9 @@
 schema = 1
 id = "V3P-duna-long-park-landing-loop"
 tier = "operator"
-description = "Loops B17P's recorded flight (duna-long-park-landing-recorded): the ship circles Duna 24 times before it lands, and the loop keeps two of them. From a Jumping Flea on the pad, the map over Duna's edge and the wait, a far watch through the capture burn and over the cut, the map through the turns that are left, then a far watch from the deorbit burn to the touchdown. Gates the recorded burn staying on its orbit before the cut on both launches, a clean crossing at Duna's edge and no jump beside the ship. Not flown yet."
+description = "Loops B17P's recorded flight (duna-long-park-landing-recorded): the ship circles Duna 24 times before it lands, and the loop keeps two of them. From a Jumping Flea on the pad, the map over Duna's edge and the wait, a far watch through the capture burn and over the cut, the map through the turns that are left, then a far watch from the deorbit burn to the touchdown. Gates the recorded burn staying on its orbit before the cut on both launches, a clean crossing at Duna's edge and no jump beside the ship."
 instanceProfile = "stock-minimal"
-tags = ["V3P", "reaim", "landing-turn", "parking-orbit-cut", "later-piece", "loop-playback", "interplanetary", "duna", "map-render", "scene-map", "far-watch", "editor-route", "pending-flight"]
+tags = ["V3P", "reaim", "landing-turn", "parking-orbit-cut", "later-piece", "loop-playback", "interplanetary", "duna", "map-render", "scene-map", "far-watch", "editor-route"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-long-park-landing-recorded"
@@ -90,7 +90,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# None until it has flown.
+D14 = ["duna", "kerbin", "scene-flight", "scene-map", "scene-ksc", "scene-editor", "sandbox"]
 
 [expectations]
 allowedAnomalies = []

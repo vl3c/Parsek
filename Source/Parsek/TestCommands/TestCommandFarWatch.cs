@@ -503,24 +503,30 @@ namespace Parsek.TestCommands
             internal int Index;
             internal bool InScope;
             internal bool HasActiveGhost;
+            internal bool IsDebris;
         }
 
         /// <summary>
-        /// The lowest in-scope index with a live ghost, or -1. Any body in either mode (step 4:
+        /// The lowest in-scope index with a live ghost, a piece of debris only where no ship has one
+        /// (as the mission Watch button picks), or -1. Any body in either mode (step 4:
         /// a follow watch moves the drone to the ghost's body).
         /// </summary>
         internal static int ResolveTargetIndex(IList<GhostCandidate> candidates, bool follow)
         {
             if (candidates == null)
                 return -1;
+            int debris = -1;
             for (int i = 0; i < candidates.Count; i++)
             {
                 GhostCandidate c = candidates[i];
                 if (!c.InScope || !c.HasActiveGhost)
                     continue;
-                return c.Index;
+                if (!c.IsDebris)
+                    return c.Index;
+                if (debris < 0)
+                    debris = c.Index;
             }
-            return -1;
+            return debris;
         }
 
         /// <summary>

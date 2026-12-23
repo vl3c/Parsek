@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Parsek.Display;
 using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
@@ -290,6 +291,62 @@ namespace Parsek.Tests
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=unmeasured ratio=",
                     "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody");
+            }
+        }
+
+        // The ship waits beside Duna on an approach aimed under Duna's ground, with nothing recorded there before
+        // it. The Director held the Sun's orbit over that wait and the re-aim skip then hid ship and line (run
+        // 2026-12-23_1551); now the approach itself is the orbit both draw.
+        [Fact]
+        public void V3S_TheWaitBesideDuna_HasItsOrbitOnTheMap()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(
+                    "duna3-landing-stock", 149661300.0, out Recording rec, trueWindows: true);
+                int frame = 500;
+                MapRenderTrace.FrameCounterOverrideForTesting = () => frame;
+                MapRenderTrace.ForceEnabledForTesting = true;
+                try
+                {
+                    GhostMapPresence.ResetForTesting();
+                    ShadowRenderDriver.Reset();
+                    var scene = new ReaimLaunchPieceTests.OneGhostScene
+                    {
+                        Ghost = rec,
+                        Index = unit.TransferMemberIndex,
+                        Units = new GhostPlaybackLogic.LoopUnitSet(
+                            new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
+                            unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex)),
+                        BodySurface = (string name, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info) =>
+                        {
+                            info = default;
+                            if (!stock.Has(name)) return false;
+                            info.radius = stock[name].Radius;
+                            info.gravParameter = stock[name].gravParameter;
+                            return true;
+                        },
+                    };
+                    int waiting = 0;
+                    for (double at = unit.ArrivalHoldAtUT - unit.SpanStartUT - 200.0; at < unit.ArrivalHoldAtUT - unit.SpanStartUT + 400.0; at += 20.0)
+                    {
+                        frame++;
+                        scene.UT = unit.PhaseAnchorUT + at;
+                        Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, scene.UT, out double head, out _));
+                        ShadowRenderDriver.RunFrame(scene);
+                        Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(77u, frame, out OrbitSegment drawn, out string body), "at " + at);
+                        Assert.Equal(head < unit.ArrivalHoldAtUT - 1.0 ? "Sun" : "Duna", body);
+                        if (body != "Duna") continue;
+                        waiting++;
+                        Assert.True(drawn.semiMajorAxis * (1.0 - drawn.eccentricity) < stock["Duna"].Radius);
+                    }
+                    Assert.True(waiting > 10, "waiting " + waiting);
+                }
+                finally
+                {
+                    GhostMapPresence.ResetForTesting();
+                    ShadowRenderDriver.Reset();
+                }
             }
         }
 

@@ -84,6 +84,8 @@ namespace Parsek
         private CelestialBody prevBody;
         private Vector3d lastVDiff;
         private Vector3d lastVObt;
+        // The body the world frame turned with at the last follow tick, null while it did not turn.
+        private string prevFrame;
         // False until the watch's first follow sample: that tick has no finite difference yet.
         private bool followSampled;
         // True until the watch's (or a re-key's) first follow write, which moves the drone to the ghost.
@@ -1528,6 +1530,9 @@ namespace Parsek
                 mainBody != null ? mainBody.bodyName : null, bodySource);
 
             Vector3d r = world - body.position;
+            bool rotating = FlightGlobals.RefFrameIsRotating;
+            CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;
+            string frame = rotating ? frameBody.bodyName : null;
             if (FarWatchDecisions.ShouldSeedFollowSample(followSampled))
             {
                 // The watch's first follow tick has no previous sample, so its velocity would be
@@ -1535,6 +1540,7 @@ namespace Parsek
                 // has a real finite difference. The drone coasts that tick beside the ship, or keeps
                 // its hold point: on its arc it would fall the tick, kilometres at a high warp.
                 followSampled = true;
+                prevFrame = frame;
                 prevR = r;
                 prevUT = ut;
                 prevBody = body;
@@ -1554,9 +1560,9 @@ namespace Parsek
             // the rotation of the frame itself, which turns with stock's dominant body (the
             // drone's), not the follow body, on the first write of a watch at another body.
             Vector3d rfrm = body.getRFrmVel(world);
-            bool rotating = FlightGlobals.RefFrameIsRotating;
-            CelestialBody frameBody = FlightGlobals.currentMainBody ?? body;
             Vector3d frameRfrm = FarWatchDecisions.FrameRotationVelocity(rotating, frameBody.angularVelocity, r);
+            lastVDiff = FarWatchDecisions.LastVelocityInFrame(lastVDiff, lastVObt, frameRfrm, frame != prevFrame);
+            prevFrame = frame;
             Vector3d vObt;
             bool soiHop = prevBody != null && prevBody != body;
             bool canDifference = prevBody == body && !double.IsNaN(prevUT) && ut > prevUT;

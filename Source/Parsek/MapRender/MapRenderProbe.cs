@@ -1205,6 +1205,7 @@ namespace Parsek
                             bodyChanged: bodyChanged,
                             suppressionLifted: iconRevealed)
                         && !frameRegimeChanged
+                        && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame)
                         // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).

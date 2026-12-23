@@ -22,6 +22,42 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING: watching a ship round the Sun from the launch pad, the camera's ship is taken for lost on every tick~~ FIXED 2026-12-23, a flight owed (V3S) [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, medium]
+
+- Was: `drone follow target jumped kind=SameBody` 5,981 times, 79.4 km each tick, and no deviation sample in the whole watch of the burn round the Sun.
+- Why: on the pad KSP's world frame turns with Kerbin, and so does the ghost's velocity as the follow reads it: 4 million m/s at 13.6 million km. The first follow write moves the camera's ship to the Sun, which stops the frame. The next tick still expected the ghost to go on turning, read a jump, and a jump keeps the last velocity, so it never recovered. V20M's watch starts from an orbit, where the frame does not turn.
+- Fix: the last velocity is put into the frame of now when the frame began or stopped turning since the last tick, or turns with another body (`FarWatchDecisions.LastVelocityInFrame`).
+- Tests: `FarWatchFix2Tests.AFrameThatStopsOrStartsTurning_IsNoJumpOfTheTarget` (both directions, V3S's numbers), `FarWatchStep4Tests` (the order in the follow).
+
+---
+
+## ~~MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN: a ship on its way in to a planet, on a path aimed under the ground, has no icon and no line on the map~~ FIXED 2026-12-23, a flight owed (V3S) [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; residue (2) of MAP-ICON-STOCK-LINE-UNDERGROUND; map view, Tracking Station, medium]
+
+- Was: from Duna's edge to the capture burn (50,000 s, and the loop's wait before it) neither the ship nor its line showed; for a frame or two after a time jump the icon stood on the old orbit round the Sun, billions of metres off.
+- Why: an orbit whose low point is under the ground is left to the recorded samples beside it. On an approach from the planet's edge there are none on that side, so the map had a hole there: the Director held the last orbit (the Sun's), and for a looped trip that one is then hidden (`shadow frame ... skipReaim=1`).
+- Fix: a recorded hyperbola that stays above the ground for the whole time it was flown is drawn as an orbit, like the predicted tail (`GhostTrajectoryPolylineRenderer.IsRecordedHyperbolaAboveSurface`; `docs/dev/design-map-ts-render-architecture.md`). The stock line shows only the flown part (`lineRule=clipped`). The same holds for a steep escape out to a planet's edge.
+- Tests: `ReaimKeptFirstLegLaneSpecTests.V3S_TheWaitBesideDuna_HasItsOrbitOnTheMap` (the recorded flight, through the Director), `GhostTrajectoryPolylineBuildTests.RecordedApproachAimedUnderground_IsDrawnByItsOrbit_WhileItsSpanStaysAbove`.
+- Left: the same hole on a closed orbit, a fall from the Mun or Minmus straight at Kerbin's ground. No recorded flight shows it; a closed orbit under the ground usually has samples on both sides, which draw it.
+
+---
+
+## ~~TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT: the map tracer reports an icon jump on the frame of a time jump from the launch pad~~ FIXED 2026-12-23 [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; map render tracer, low, test tooling only]
+
+- Was: `icon-teleport` with dPos 5.59e6 m and `frameRot=0.0000` on the jump frame: 3.81 degrees at 84,000 km, exactly Kerbin's turn over the 229 s jumped.
+- Why: the clock has moved but `Planetarium.InverseRotAngle` follows only on the next fixed update, so the turn the check takes out reads 0. The off-orbit check already skips these two frames.
+- Fix: a step that ends on a jump's settle frames in a turning frame is not judged (`MapRenderTrace.IsJumpStepInTurningFrame`); `TimeJumpSettleFrameTests`.
+
+---
+
+## FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, low]
+
+- Seen: the lane's watch took the dropped stage #3 of the loop; the follow read its clock as the game's (`playbackUT=169166328.84 endUT=66368967.29`) and held it at its end from the first tick, while the ghost flew on.
+- Likely: dropped stages ride along their parent's loop clock and are no loop-unit members themselves, and the far watch's clock (`ResolveGhostPlaybackUTForFarWatch`) falls back to the game's. Not traced further.
+- Reach: a mission's and a route's Watch button never pick a dropped stage; the W button of its own row in the Recordings tab may. The lanes' `FarWatch tree=` pick takes a ship first since 2026-12-23.
+- Next: ask the playback clock of the parent for a dropped stage, with a test on `duna3-landing-stock`.
+
+---
+
 ## ~~TS-GHOST-MISSING-FROM-ID-TABLE~~: replayed ships that already fly when the Tracking Station opens miss the rules of their map icon there [FOUND and FIXED 2026-12-23, lane V20T; map, Tracking Station, medium]
 
 - What a player sees: open the Tracking Station while replays are under way. Those ships' icons and list rows kept stock's own behaviour for the whole visit: an icon stayed on the orbit where the ship flies a recorded path (a climb, a landing), and two parts of one flight could both show an icon and a list row. A replay that started during the visit was right.
@@ -30,7 +66,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Fix: `GhostMapPresence.RefillVesselIdTable`, called by the `buildVesselsList` prefix, which stock's Start runs right after that load, puts the missing rows back and logs `Ghost map vessels put back into KSP's vessel id table: added=`.
 - Proven on 610ab0dc5f: V20T `2026-12-23_1345` PASS (the line with `added=1`, the crossing at Kerbin's edge measured clean, 168 m), V26T `_1355` (`added=2`), LF-5 `_1415` (six ghosts, none skipped by the placement pass), FRM-1 `_1426`, FRM-4 `_1438`, V6T `_1453`, V8T `_1501`, V14T `_1508` (`added=1` each), RF-7T `_1510` PASS.
 
-## REAIM-AEROCAPTURE-ARRIVAL-JUMP: a looped ship that brakes in another planet's air and stays in orbit jumps at the edge of that planet's space [FILED 2026-12-23 from weakness W3g (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; BUILT 2026-12-23, its flight owed]
+## ~~REAIM-AEROCAPTURE-ARRIVAL-JUMP: a looped ship that brakes in another planet's air and stays in orbit jumps at the edge of that planet's space~~ FIXED 2026-12-23 [FILED 2026-12-23 from weakness W3g (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S]
 
 - Was: the loop is aimed and the pass goes over its recorded ground, but the orbit-arrival turn declines (`landing`) and so did the landing turn (`not-landing`), so the ship and its map line jumped one SOI radius (47,922 km at Duna) at the edge, in every window.
 - Fix: the landing turn takes it (`Reaim/OrbitArrivalTurn.AirPass.cs`). The clock waits the window's turn at the edge, the pass replays over its recorded ground, and the approach, the coasts between passes and the captured orbit turn by the same angle and meet it. The later rows of the ship after a cut at the pass are landing pieces. Trace of the two answers and every shape: `docs/dev/plans/plan-reaim-moon-launch.md` section 9.
@@ -39,11 +75,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Tests: `ReaimTurnedArrivalBurnTests.AirPass` (synthetic and recorded flights, windows 0 to 5: the gap at the edge, before, in and after each pass, the map legs, the capture burn before a first parking orbit, the whole parking orbits, a dropped heat shield and stage), `LandingTurnTests.AirPass` (the gate), `ReaimMoonLaunchTests`.
 - Not covered, all keep the old look: a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, a flight straight from the Mun or Minmus (not aimed when it touches air or ground at the target).
 - Recorded: B17A flew green 2026-12-23 (`2026-12-23_1218`: one pass, lowest 20.1 km, then 99.6 x 1,470.5 km) and is the fixture `duna-aerocapture-recorded`. Its loop, headless on that recording: `landing turn ELIGIBLE ... airPassUT=9169426.97`, the row of the pass and the orbit turned with the arrival (54.79 and 112.42 degrees on launches 0 and 1), clean at Duna's edge.
-- Left: the flight of its loop, lane V3A (`V3A-duna-aerocapture-loop`, written 2026-12-23).
+- Its loop flew green: lane V3A `2026-12-23_1609` (both launches aimed, Duna's edge 39 m, the ship watched through the pass and the parking burn without a jump).
 
 ---
 
-## ~~REAIM-LANDING-CAPTURE-BURN-STEP: a looped ship that brakes into orbit with its engine, circles and then lands steps hundreds of km into and out of that braking burn~~ FIXED 2026-12-23, a recorded flight owed [FILED 2026-12-23, found beside REAIM-AEROCAPTURE-ARRIVAL-JUMP; missions, re-aim, medium]
+## ~~REAIM-LANDING-CAPTURE-BURN-STEP: a looped ship that brakes into orbit with its engine, circles and then lands steps hundreds of km into and out of that braking burn~~ FIXED 2026-12-23 [FILED 2026-12-23, found beside REAIM-AEROCAPTURE-ARRIVAL-JUMP; missions, re-aim, medium]
 
 - Was: the re-timer cuts whole revolutions of the parking orbit so that the planet stands right for the landing. Until that cut ends the planet is too far on by the time cut, and the capture burn before it is recorded over the ground, while the orbits on both sides of it are turned for the landing.
 - How common: of the about 28 re-aimed missions on the committed fixtures, two cut a parking orbit at the target (`duna-park-recorded`, 7,993 s, and `interbody-route-recorded`, 20,304 s). Both time their landing on the descent trigger and never draw their capture burn at that time. The recorded direct landings (Duna, Eve) circle less than twice: no cut, no step. So no recorded flight shows it; a player who circles more than two or three times before landing gets it in every window.
@@ -53,7 +89,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Log: `[Reaim] MissionLoopUnit: mission='..' target parking orbit cut by <s>s: recorded samples before it shifted to stay on their orbit from arrival=<UT>` (or `drawn as before (<reason>)`) once per build, and `[Engine] target side before a cut parking orbit: #<i> rec=.. cycle=<n> bodyFixedShift=<s>s` when a ghost first takes it.
 - Tests: `ReaimTurnedArrivalBurnTests.CaptureBurn`, the `ParkThenLands` rows of `ReaimTurnedArrivalBurnTests.AirPass`, `LaunchCutShiftTests`; `ReaimLandingCensusTests` unchanged.
 - Recorded: B17P (B17L with the park raised from 5,700 to 360,000 s) flew green 2026-12-23 (`2026-12-23_1240`) and is the fixture `duna-long-park-landing-recorded`, the only committed flight with the shape. Its loop, headless: `keepRevs=2/24 cutLen=326493s`, `target parking orbit cut by 326492.6s: recorded samples before it shifted`, the cut starting where the capture burn ends (`ReaimTurnedArrivalBurnTests.OnlyTheLongParkLanding_IsShiftedAtItsTarget`).
-- Left: the flight of its loop, lane V3P (`V3P-duna-long-park-landing-loop`, written 2026-12-23), which watches the capture burn and the cut.
+- Its loop flew green: lane V3P `2026-12-23_1558` (Duna's edge 78 m, the burn turned back by the cut on both launches, at most 28.8 m beside the ship through the capture burn and the cut).
 - Left, seen beside it and not changed: a stage dropped at the capture still keeps the landing from turning (`debris-before-loiter-cut`), and in a window that does not turn the ghost stands still through its capture burn (a short stop, not a jump). The same clock set for a low capture burn at a planet with no air: REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK, fixed 2026-12-23.
 
 ---
@@ -499,7 +535,8 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Flown green 2026-12-23: V20M `_1202` (both launches; `Coast attitude: ... lead=engines-ahead source=as-recorded cos=-0.99`), V20K `_1057`, OC-2 `_1058` (on the forced faithful setting). Left: V20T (`_1212` red on TS-GHOST-MISSING-FROM-ID-TABLE, fixed); the lanes are modelled in `ReaimKeptFirstLegLaneSpecTests` / `SeamCrossingTrackerTests`.
 - Built 2026-12-23, step 4, landings: `duna3-landing-stock` is aimed from its burn in launches 0 to 10. Kerbin's edge 0 m (27,000,000 km before), Duna's edge one sphere of Duna, 47,920 km (4,800,000 to 41,400,000 km before), since its arrival may not turn (`arrival=moon-pass` on the loop's line; the same flight without Ike reads 0 m), the landing over the recorded ground, one ship every 2 windows instead of 20 at once, the nose on the push through the burn. Tests: `ReaimKeptFirstLegLandingTests`, `ReaimKeptFirstLegReaderTests`.
 - Built 2026-12-23, step 4, long stays: `moho2-landing-stock` waits 5.4 turns round the Sun, flown whole (no loiter cut in the stay), and is aimed in launches 0 to 10, one every 18 windows. Kerbin's edge 0 m (27,100,000 km before), Moho's edge one sphere, 9645 km (238,000 to 10,500,000 km before, `arrival=debris-leaves-target`), the landing over the recorded ground. Its dropped stage's own minute round the Sun after leaving Moho is drawn where it was recorded.
-- Left: the first flight of lane V3S (`V3S-duna-sun-burn-landing-loop`, written 2026-12-23), which loops `duna3-landing-stock`; the owner's answer on moving the `duna-park` shape here (plan section 10, question 2; measured better at Kerbin, the same at Duna); steps 5 to 8.
+- Flown once: lane V3S `2026-12-23_1551` (loops `duna3-landing-stock`), PARSEK-FAIL. The trip itself held on both launches (Kerbin's edge 8 and 7 m, the burn joined at 0 m); it failed on FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING, MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN and TRACER-JUMP-FRAME-TURN-FALSE-TELEPORT, all fixed 2026-12-23.
+- Left: V3S on the fixed build; the owner's answer on moving the `duna-park` shape here (plan section 10, question 2; measured better at Kerbin, the same at Duna); steps 5 to 8.
 
 ---
 
