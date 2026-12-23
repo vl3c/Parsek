@@ -40,6 +40,9 @@ namespace Parsek.InGameTests
 
             world.GetLatLonAlt(LaunchPad.spawnPoints[0].GetSpawnPointTransform().position,
                 out double padLatitude, out double padLongitude, out double padAltitude);
+            double off = LaunchAreaGeometry.SurfaceDistanceMeters(padLatitude, padLongitude,
+                HomeSite.PadLatitude, HomeSite.PadLongitude, world.Radius);
+            InGameAssert.IsTrue(off < LaunchPointBesideMeters, "the launch pad is " + F(off) + " m from the player's own site");
             yield return SetDown(craft, padLatitude, padLongitude, padAltitude + below);
             string onPad = PlaceName(world, craft, "pad");
 
