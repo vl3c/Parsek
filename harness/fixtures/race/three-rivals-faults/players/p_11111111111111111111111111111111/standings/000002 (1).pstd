@@ -1,0 +1,104 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T19:20:00Z
+	prevSeq = 1
+	prevHash = 5c2d730e30855361f67edfaf05efa315d05b9501ec31372e0431525b1ef333cd
+	frontierUT = 50000
+	LOOK
+	{
+		displayName = Ada
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-mun
+			tree = tree-ada-mun
+			startUT = 21990
+			endUT = 49990
+			prec = b03406bb7ca7f85a
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-orbit
+			tree = tree-ada-orbit
+			startUT = 1000
+			endUT = 5000
+			prec = c26e2c438353d811
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-mun
+			hash = 8033fa5e2d71c80e
+			proof = 403352bc4ffc31441e2a7dd0a9affab0c6caf373595267b3b5da0afddd86eba9
+		}
+		TREE
+		{
+			id = tree-ada-orbit
+			hash = 8ee49be3558f8262
+			proof = bc54374eb45d467c2ed6eb85927cb761ed64f86ce2d0aec7af3ae10daac9a94d
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = ada-orbit
+			since = 1
+		}
+		M
+		{
+			id = Mun/Flyby
+			ut = 38513
+			recordingId = ada-mun
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 1160
+			recordingId = ada-orbit
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-mun
+			name = Ada Two
+		}
+		VESSEL
+		{
+			id = ada-orbit
+			name = Ada One
+		}
+		MISSION
+		{
+			id = tree-ada-mun
+			name = Ada Two
+		}
+		MISSION
+		{
+			id = tree-ada-orbit
+			name = Ada One
+		}
+	}
+}
+// parsek-proof 1526 2c2bf6e379aea0fc0a55420d705247ab74fc7cb9b8f2c615cb1363a499e6cb8c
