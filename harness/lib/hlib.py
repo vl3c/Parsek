@@ -3612,7 +3612,8 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
     "point", "kind", "editor", "lat", "lon", "alt", "src",
 )
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
-LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast")
+LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast",
+                                                 "siteOnePad", "siteTwoPad", "siteThreePad")
 
 # `ListHandles kind=rivals` (multiplayer T-20) writes one Info line per rival, `listhandles
 # rival index=<i> player=<short id> <LISTHANDLES_RIVALS_LOG_KEYS>`, and one per rival flight

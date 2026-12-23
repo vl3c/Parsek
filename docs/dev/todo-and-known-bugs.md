@@ -135,6 +135,14 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
+## SEAM-REFUSED-LOAD-KEEPS-SAVE-FOLDER: after a refused `LoadGame` the harness saves the running game into the refused save's folder [FILED 2026-12-23 from the space center test flights; test seam only, no player path; S; OPEN]
+
+`NewSaveStarter.LoadSave` sets `HighLogic.SaveFolder` to the asked save before it loads, and `RaceLoadGatePatch`
+can turn the start back afterwards (another race's site table, a changed Kerbin). The running game then goes on
+under the refused save's folder, so its next save lands there. A player's refused load goes back to the main
+menu, where no game runs. Fix: the seam's `LoadGame` puts the old folder back when the start is refused. No
+committed lane loads a refused save while a game runs.
+
 ## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
@@ -1959,7 +1967,7 @@ not have it). The rule goes by the race mark, so it holds while Parsek is off in
 `RaceCore/RaceLaunchRules.cs` decides, `Controllers/ParsekRaceLaunchHold.cs` holds the option,
 `Patches/RaceLaunchGuardPatch.cs` guards the launch and the lists. Proof: xUnit `RaceLaunchRulesTests`.
 The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
-2026-12-23; lane SITES-3 (R2-14) will host it.
+2026-12-23; lane SITES-3 (R2-14) hosts it, green on its first flight the same day.
 
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
@@ -2019,13 +2027,25 @@ Decided in it:
   height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. R2-07
   stands one at every site but the player's (`RaceSitesWorld.Scenery.cs`), site 0 included when the player is
   elsewhere, whether or not a seat is taken.
+- **The grass plates (R2-16, `RaceWorld/RaceSitesWorld.Grass.cs`)** under the buildings are part of their
+  models and pale beside the darker ground of sites 1 to 3. Their materials (shader `Diffuse Ground KSC`) hold
+  the grass colour apart from the paving's, so each site's row carries a factor for it, measured on daylight
+  pictures as ground over plate, divided by the same ratio at the stock KSC. It is laid over the material per
+  renderer and material slot, never written into a stock material; the plates of a building stock loads or
+  upgrades later get it when stock says so (`OnUpgradeableObjLevelChange`). Flown at the three
+  sites on 2026-12-23: ground over plate reads within 0.02 of the stock KSC's own ratio at each. Left as it is:
+  stock's glow under the mouse skips a coloured plate, because a slot's own property block replaces the
+  renderer's (decompiled `SpaceCenterBuilding.HighLightBuilding`); the buildings themselves glow.
 
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
 pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
-turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2.
+turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2. Lane
+SITES-1 (R2-12), green the same day, launches, recovers and visits the Space Center at all four sites.
 
-Open: S1b's scan of the same day moves site 3; sites 1 and 2 stay.
+S1b's scan of the same day moved site 3 from 162.3 W to 166.56 W, 716 m, after those flights; sites 1 and 2
+stay. The whole round passes at the new place too (2026-12-23), and the pictures show no step at the edge of
+the levelled ground.
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 

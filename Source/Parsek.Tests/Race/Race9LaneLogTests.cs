@@ -100,6 +100,10 @@ namespace Parsek.Tests.Race
                 Line(file, tag, "PatchHeights: slot=", site.Slot.ToString(), " ", "70.00(0.00)");
             Line(file, tag, "CheckHome: slot=", home, " cameraAboveSpaceCenter=", "459.00", " altitudeInitial=", "70.00");
             Line(file, tag, "Copies: ", RaceScenery.NamePrefix + "0", "'s launch point is ", "0.02", " m from the real one's, turned");
+            foreach (SiteRow site in SiteTable.Get(link.SiteTableId))
+                Line("RaceSitesInGameTests.Grass.cs", tag, "Grass: slot=", site.Slot.ToString(), " on ",
+                    site.Slot == link.SiteSlot ? "KSC" : RaceScenery.NamePrefix + site.Slot, " plates=", "27", " last=",
+                    site.HasGrassTint ? "RGBA(0.329, 0.443, 0.226, 1.000)" : "RGBA(0.000, 0.000, 0.000, 0.000)");
         }
 
         private static void Looks(RaceLink link)
@@ -140,12 +144,12 @@ namespace Parsek.Tests.Race
             Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", Categories,
                 " isolated=", "false", " ", "", "strict=", "false", " multi=", "5");
             Batch("RaceMode", 6, () => RaceMode(bob.Plan.Link));
-            Batch("RaceSites", 3, () => Sites(bob.Plan.Link));
+            Batch("RaceSites", 4, () => Sites(bob.Plan.Link));
             // SharedFilesAreDerivedInSteps has no committed flight here.
             Batch("RaceExchange", 3, RaceExchange, skipped: 1);
             Batch("SpaceRace", 1, SpaceRace);
             Batch("RaceLooks", 2, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 15, 1);
+            Tally("multi:5", 16, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -169,7 +173,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(24, required.Length);
+            Assert.Equal(25, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -195,6 +199,8 @@ namespace Parsek.Tests.Race
         [InlineData("skipped: the ground", ".*PatchHeights.*", "")]
         [InlineData("the space center of another site", "CheckHome: slot=1", "CheckHome: slot=0")]
         [InlineData("skipped: the copies", ".*Copies: .*", "")]
+        [InlineData("skipped: the grass", ".*Grass: slot=.*", "")]
+        [InlineData("the player's own grass left as stock's", "(Grass: slot=1 on KSC plates=27 last=RGBA\\()0\\.329", "${1}1.329")]
         [InlineData("not the player's own look", "raceLook=1", "raceLook=0")]
         [InlineData("a look left out", "looks=4", "looks=3")]
         [InlineData("a misspelt milestone", "wrong=0", "wrong=1")]
