@@ -844,6 +844,12 @@ Logging (tag `RaceSites`, design section 10):
   onto a copy's pad, VAB roof and grounds hits only `Untagged`, non-trigger colliders, which
   by Part.cs:7787-7791 and :9561-9583 cannot set `landedAt`).
 - **Proof:** the three tests above; a note in the test file citing the stock lines.
+- **As built** (todo id `MP-RACE-SITES`): one test, `RaceSitesFlight.HomeMiniBiomes`, stands the craft on the
+  home pad and on the space center's grounds; it is also what S2 was to measure at a moved site. "None at a
+  copy" is `CopiesPresent` (no tag, no trigger on any copy) and `CraftStandsOnEachCopy` (`landedAt` empty).
+  The decompiled code leaves no third place: the name comes from the tag of the shape under the craft
+  (`Part.LandedCollisionChecks`, `Part.OnTriggerEnter`), the rest from the biome map. So flying low over a
+  site reads that site's natural biome, and R2-10 is needed only if a site's grounds turn out untagged.
 - **Registers:** RACE-10's pinned tally (`CommittedBatchTallySourceSyncTests`), if T-35's
   spec is committed by then; until T-35 no spec pins the category and nothing is re-pinned.
 - **Size:** S. **Depends on:** R2-04, R2-07. **Spike:** S2, which can fly now on S4b's and S5's
@@ -882,6 +888,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** in-game `RaceSites.SpaceCenterCamera` (RACE-9),
   `RaceSitesTrackingStation.MapKscNode` (RACE-11), `RaceSitesFlight.RecoveryDistance` and
   `RaceSitesFlight.CommNetHome` (RACE-10).
+- **As built** (todo id `MP-RACE-SITES`): `RaceSitesTrackingStation.MapKscNode`,
+  `RaceSitesFlight.RecoveryDistance` and `RaceSitesFlight.HomeGroundStation` (the plan's `CommNetHome`), in
+  `RaceSitesInGameTests.Home.cs`; no fix was needed so far. The recovery distance is read for the launch pads of
+  all four sites, not for the craft, so the order of the tests does not matter. The Space Center's camera and
+  the longitude of the morning warp are read by R2-04's `HomeSiteMoved`, in every Space Center visit.
+  The camera's opening view must hang 459 m (within 20 m) over the space center, as flown at the stock KSC
+  and at sites 1 to 3 on 2026-12-23 (458.1 to 459.2 m).
 - **Registers:** the pinned tallies of RACE-9, RACE-10 and RACE-11, if their specs (T-29,
   T-35, T-36) are committed by then; the lane catalog (`python harness/tools/lane_catalog.py`) for a
   category's first test.

@@ -13,7 +13,7 @@ namespace Parsek.InGameTests
     /// placement numbers; only the real game proves the ground and the buildings. <c>RaceSites</c> is hosted
     /// by RACE-9, <c>RaceSitesFlight</c> by RACE-10, <c>RaceSitesStock</c> by SITES-2.
     /// </summary>
-    public class RaceSitesInGameTests
+    public partial class RaceSitesInGameTests
     {
         private const string Tag = "RaceSitesInGame";
 
@@ -120,6 +120,8 @@ namespace Parsek.InGameTests
         // kilometres apart, so a turn that is a quarter of a degree wrong shows.
         private const double LaunchPointBesideMeters = 10.0;
 
+        private const double CameraAboveSpaceCenterMeters = 459.0;
+
         /// <summary>
         /// The working space center stands at <paramref name="site"/>: its two launch points, 2 km apart,
         /// their height, and the places stock remembers of the space center and its ground stations. What it
@@ -150,10 +152,14 @@ namespace Parsek.InGameTests
 
             SpaceCenterCamera2 camera = UnityEngine.Object.FindObjectOfType<SpaceCenterCamera2>();
             InGameAssert.IsTrue(camera != null, "the Space Center's camera");
-            // The same at every site when the camera hangs where stock hangs it.
-            ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " cameraAboveSpaceCenter="
-                + F(world.GetAltitude(camera.GetCameraTransform().position) - world.GetAltitude(city.transform.position))
+            // The same at every site when the camera hangs where stock hangs it: 458 to 460 m in a scene's
+            // opening view, over the stock KSC and over all three race sites (flown 2026-12-23). Zoom or
+            // turn the view first and this fails.
+            double above = world.GetAltitude(camera.GetCameraTransform().position) - world.GetAltitude(city.transform.position);
+            ParsekLog.Info(Tag, "CheckHome: slot=" + site.Slot + " cameraAboveSpaceCenter=" + F(above)
                 + " altitudeInitial=" + F(camera.altitudeInitial));
+            InGameAssert.IsTrue(Math.Abs(above - CameraAboveSpaceCenterMeters) < 20.0,
+                "the opening view of the Space Center hangs " + F(above) + " m over it");
         }
 
         private static double StationField(CommNet.CommNetHome station, string name)
@@ -301,6 +307,33 @@ namespace Parsek.InGameTests
             }
         }
 
+        private static IEnumerator WaitForCraft()
+        {
+            float deadline = Time.realtimeSinceStartup + 60f;
+            while ((FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.packed) && Time.realtimeSinceStartup < deadline)
+                yield return null;
+        }
+
+        /// <summary>Stock's own Set Position cheat, the craft's own altitude being the one given, and a wait
+        /// until it stands still.</summary>
+        private static IEnumerator SetDown(Vessel craft, double latitude, double longitude, double altitude)
+        {
+            CelestialBody world = FlightGlobals.GetHomeBody();
+            // Stock adds the height of its own ground to the one it is given. Eased down at a tenth of the
+            // weight: a small rocket dropped from a metre tips over and loses a fin (spike S5).
+            double ground = Height(Terrain(), world.GetRelSurfaceNVector(latitude, longitude));
+            // An inclination of 0 lays a rocket on its side: 90 stands it on its tail.
+            FlightGlobals.fetch.SetVesselPosition(world.flightGlobalsIndex, latitude, longitude,
+                Math.Max(0.1, altitude + 0.3 - ground), 90.0, 90.0, true, true);
+            // The craft is packed at first, and still lands from its last pose for a few frames.
+            yield return new WaitForSecondsRealtime(3f);
+            float deadline = Time.realtimeSinceStartup + 60f;
+            while (craft != null && (craft.packed || !craft.LandedOrSplashed || craft.srfSpeed > 0.3)
+                && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            yield return new WaitForSecondsRealtime(4f);
+        }
+
         [InGameTest(Category = "RaceSitesFlight", Scene = GameScenes.FLIGHT,
             Description = "The active craft, put onto the launch pad of each copy in turn by stock's own Set Position, "
                 + "stands there whole, sees the copy drawn, and is not at the space center.")]
@@ -312,9 +345,7 @@ namespace Parsek.InGameTests
                 yield break;
             }
             CelestialBody world = FlightGlobals.GetHomeBody();
-            float deadline = Time.realtimeSinceStartup + 60f;
-            while ((FlightGlobals.ActiveVessel == null || FlightGlobals.ActiveVessel.packed) && Time.realtimeSinceStartup < deadline)
-                yield return null;
+            yield return WaitForCraft();
             Vessel craft = FlightGlobals.ActiveVessel;
             InGameAssert.IsTrue(craft != null && !craft.packed && craft.LandedOrSplashed, "a craft on the launch pad");
             int parts = craft.parts.Count;
@@ -326,19 +357,7 @@ namespace Parsek.InGameTests
                 GameObject copy = Copy(site.Slot);
                 InGameAssert.IsTrue(copy != null, "the copy at site " + site.Slot);
                 world.GetLatLonAlt(CopyLaunchPoint(copy).position, out double latitude, out double longitude, out double altitude);
-                // Stock adds the height of its own ground to the one it is given. Eased down at a tenth of the
-                // weight: a small rocket dropped from a metre tips over and loses a fin (spike S5).
-                double ground = Height(Terrain(), world.GetRelSurfaceNVector(latitude, longitude));
-                // An inclination of 0 lays a rocket on its side: 90 stands it on its tail.
-                FlightGlobals.fetch.SetVesselPosition(world.flightGlobalsIndex, latitude, longitude,
-                    Math.Max(0.1, altitude + stands + 0.3 - ground), 90.0, 90.0, true, true);
-                // The craft is packed at first, and still lands from its last pose for a few frames.
-                yield return new WaitForSecondsRealtime(3f);
-                deadline = Time.realtimeSinceStartup + 60f;
-                while (craft != null && (craft.packed || !craft.LandedOrSplashed || craft.srfSpeed > 0.3)
-                    && Time.realtimeSinceStartup < deadline)
-                    yield return null;
-                yield return new WaitForSecondsRealtime(4f);
+                yield return SetDown(craft, latitude, longitude, altitude + stands);
                 InGameAssert.IsTrue(craft != null && craft.state != Vessel.State.DEAD, "the craft survives the copy at site " + site.Slot);
                 double over = craft.altitude - altitude - stands;
                 bool drawn = false;
