@@ -7,6 +7,11 @@ task T2.7. Code read at 184005c8. Numbers marked [model] come from a scratch scr
 Settled before this plan and not reopened: the four rungs and their order, at most +10% delta-v or 5 m/s (the larger),
 the extra fuel charged to the route's source, recordings never edited, ghosts never touching the game, no money.
 
+
+STATUS 2026-12-23: DESIGN ONLY, NOT STARTED. The numbers below (about 11 runs a Kerbin day become 1 to 3,
+and only drifts up to about 13 degrees fit in a day) put the question back to the owner: build it, keep
+rung 4, or draw the last approach only. Recommended: keep rung 4. No code before his answer.
+
 ## 1. The rule, in player words
 
 Station A and Station B share an orbit, or nearly. Your recorded ship flew from A to B when B was right there. Since
