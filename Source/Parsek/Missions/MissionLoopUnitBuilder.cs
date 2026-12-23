@@ -1056,7 +1056,9 @@ namespace Parsek
         /// there would cost a tight unit its arrival hold. Returns true when the unit is pad-snapped,
         /// so a window with no turn launches at its nominal start exactly
         /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
-        /// nothing for a unit that neither holds nor may turn, or while the switch is off. Pure.
+        /// nothing for a unit that neither holds nor may turn, or while the switch is off. A unit that turns
+        /// where it stands needs no hold, but one an older loop's clock already holds waits before the exit
+        /// like any other: at the exit the Sun leg is drawn. Pure.
         /// </summary>
         private static bool EngageDepartureTurnClock(
             ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
@@ -1064,7 +1066,7 @@ namespace Parsek
         {
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || !reaimPlan.HasValue
                 || !(launchHoldEngaged || reaimPlan.Value.DepartureTurnEligible)
-                || TurnsInPlace(reaimPlan.Value))
+                || (TurnsInPlace(reaimPlan.Value) && !launchHoldEngaged))
                 return false;
             ReaimMissionPlan plan = reaimPlan.Value;
             launchHoldSoiExitUT = double.IsNaN(plan.DepartureTurnHoldUT)
