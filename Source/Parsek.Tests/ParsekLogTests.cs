@@ -385,5 +385,38 @@ namespace Parsek.Tests
             Assert.Equal("[Parsek][VERBOSE][UnitTest] decision", lines[0]);
             Assert.Equal("[Parsek][VERBOSE][UnitTest] decision | suppressed=2", lines[1]);
         }
+
+        [Fact]
+        public void Lane_RemembersItsOwnKeysAndNamesItsLines()
+        {
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.ResetRateLimitsForTesting();
+            var lane = new ParsekLog.Lane("rival");
+            void Both(string who)
+            {
+                ParsekLog.VerboseRateLimited("UnitTest", "frame-summary", who + " frame");
+                ParsekLog.VerboseOnChange("UnitTest", "slot|0", "same", who + " slot");
+            }
+
+            for (int frame = 0; frame < 2; frame++)
+            {
+                Both("own");
+                ParsekLog.Lane before = ParsekLog.EnterLane(lane);
+                Both("rival");
+                ParsekLog.ExitLane(before);
+            }
+            ParsekLog.Info("UnitTest", "after");
+
+            Assert.Equal(new[]
+            {
+                "[Parsek][VERBOSE][UnitTest] own frame",
+                "[Parsek][VERBOSE][UnitTest] own slot",
+                "[Parsek][VERBOSE][UnitTest] rival frame | lane=rival",
+                "[Parsek][VERBOSE][UnitTest] rival slot | lane=rival",
+                "[Parsek][INFO][UnitTest] after",
+            }, lines);
+        }
     }
 }

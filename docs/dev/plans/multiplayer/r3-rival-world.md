@@ -548,11 +548,11 @@ cells and stay their own pull requests; the one member that waits for a later ta
     `bad-number`, `missing-body`, `empty`, `no-parts`, `too-much-work`. Each writes one line and calls
     `RivalFlight.MarkUnplayable(reason)`, so a failed open leaves the queue at once; none throws.
   - A hostile ghost file is measured as text before stock parses it
-    (`SnapshotSidecarCodec.TryLoadUntrusted`): deep nesting would end the game, and long runs of blank
+    (`SnapshotSidecarCodec.TryReadUntrusted`): deep nesting would end the game, and long runs of blank
     lines would hang it.
   - **Cost:** 40 to 60 ms for the largest committed flight (92 parts, 171 sections), about 30 of them
     stock's own parse of the ghost file; 14 to 20 ms for a craft of 14 parts. A trajectory file inside
-    every limit costs about a third of a second at the worst. R3W-10 spreads the work.
+    every limit costs about a third of a second at the worst. R3W-10 spread the work over frames.
   - **One work budget per load** (`RivalWorkBudget`, 3 million units): a file that would need more is
     refused before the work is done. The first build could be frozen for half a minute by a 340 KB file.
     Four steps of a search count as one unit (R3E-26), so a flight of an hour and a half at 20 samples
@@ -615,6 +615,24 @@ cells and stay their own pull requests; the one member that waits for a later ta
   `RivalStore.Build` over the scratch cache through the rival read half of `IRacePayload`
   (both added here), one flight, zero `.prec` / `.craft` opens during the build.
 - **Risk:** medium; the verdict's fields are R3E-04's, so a change there moves this build.
+- **As built** (branch `mp/r3w-05-rival-store`; todo MP-RIVAL-STORE), where the text above is wrong or silent:
+  - **There is no `IRacePayload`** (R3E-04 as built made none). `IRaceFolder.PathOf` gives the place of a file
+    on the disk, `RivalStore.PathsOf(flight)` the two files `TryLoadPayload` asks for, and
+    `RivalPayloadFiles` says by one listing which files are here. `Build(verdicts, folder, bodies)`.
+  - **`rivals/index.cfg`** is `indexVersion = 1` and one `RIVAL { playerId folder }` per rival; `folder` is the
+    start of the player id (`RaceIds.ShortId`), checked on every read. R3E-18 writes it.
+  - **`witness.cfg`**: of a `REFUSED` row only `seq`, `proof` and `reason` are read; the reason is the mark.
+    Every row that is there restores its mark, whatever its number and with or without its file, and the
+    outcome is then `KeptPrevious`: a changed file under the number in effect leaves this PC's good copy in
+    effect, and nothing here can tell it from a repaired one. So R3E-19 must take a row away once it is
+    settled.
+  - **A verdict without a standing** is `Refused` when a refusal is why, else `KeptPrevious`: nothing has
+    arrived whole yet. `NewerFormat` keeps the newest older standing this build reads in effect.
+  - **Names are cleaned in `ReadVerdicts`** (display name, vessels, missions), so R3E-18, which reads its
+    applied verdicts back through it, must not clean them again. Marks' details and the share note are not.
+  - The log line also carries `ms` and `keptOut[<reason>]`: `no-tree`, `tree-on-its-way`, `files-on-their-way`,
+    `too-much` (over 32 MiB of mission files of one rival), `tree:<why the file did not open>`.
+  - No accessor in `RaceTestContext` (T-29 has not landed) and no `PlayerOf` (R3W-15 adds it).
 
 ### R3W-06 `RivalPlaybackPolicy`
 
@@ -706,6 +724,21 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** S. **Depends on:** R1-08 (`RaceSession`, `RaceRuntime`, `RaceLocal`), R3W-05,
   R3W-06. **PC:** yes (one run of the cell). Its own pull request.
 - **Risk:** low; one null check per call site in single player.
+- **As built** (branch `mp/r3w-08-rival-scene-calls`; todo MP-RIVAL-SCENE-CALLS), where the text above is
+  wrong or silent:
+  - `SceneReady(scene, bodies)`; the runtime takes the session's `IRaceFolder`. `Rivals` is null before
+    the first `SceneReady` and after `SceneExit`; a second `SceneReady` makes a new store, and whoever took
+    the old one keeps it whole.
+  - `SHOW { RIVAL { playerId show } }`, read by `RaceManifestCodec.ReadHiddenRivals`; a row that does not
+    read shows the rival. R4-10's setter writes the same row and must clear the ids the runtime
+    remembers.
+  - A hidden rival's flights are in the store; leaving them out of the lane is R3W-13.
+  - **No `CreatePlaybackPolicy`**: the lane writes `new RivalPlaybackPolicy(engine)`.
+  - The cell opens a session of its own over a scratch folder with a made-up rival, so it runs in any save
+    with a mission to share, not in a race save only.
+  - **For R3W-09:** the race session can be attached, or replaced, one frame after the load, later than
+    `ParsekFlight.Start` (`ParsekRaceBoot.DecideWhenLoaded`), and a replaced session has a new runtime. So
+    the lane is built, and built again, when `RaceRuntime.Current` changes, not in `Start` alone.
 
 ### R3W-09 Flight composition (milestone MS-1d)
 
@@ -806,6 +839,28 @@ cells and stay their own pull requests; the one member that waits for a later ta
   T-48 (the race overlay RACE-10 is staged from). **PC:** yes (the in-game test).
 - **Risk:** medium; first time two engines share a scene; P2b is the protection, and the
   in-game test plus a normal single-player flight lane prove both lanes.
+- **As built** (branch `mp/r3w-09-flight-rival-lane`; todo MP-RIVALS-IN-FLIGHT), where the text above is wrong or
+  silent:
+  - **`Drive`, not `Start`**: the session can come or be replaced a frame after the scene, so one static
+    call per frame builds the lane when `RaceRuntime.Current` changes and drops the old one. The scene's
+    end is in `OnSceneChangeRequested` as well as in `OnDestroy`.
+  - **One log lane instead of keys per engine.** `ParsekLog.EnterLane` gives everything logged inside it a
+    rate-limit and on-change memory of its own and ends each line in ` | lane=rival`. So the engine's, the
+    positioner's, the re-apply's and the zone code's lines are all covered, and none of them changed.
+  - **A fault stops the rivals, never the player's flight**: an exception in the build, the tick or the
+    re-apply is logged once as an error, the ghosts go, and the lane rests until the next scene.
+  - The re-apply of the own lane moved into two methods of `ParsekFlightPlaybackHost` that take the lane
+    and its positioner; both lanes call them. `ApplyZoneRenderingImpl` has a `watchable` argument.
+  - The pause menu silences the rivals' ghosts too, and nothing of the rivals is drawn while a Re-Fly's
+    load is pending, as for the own ghosts.
+  - The lead was 60 s of game time and a flight was opened in one frame; R3W-10 replaced both.
+  - The rival engine has a silent diagnostics sink of its own: the ghost counters and the playback budget
+    of the Diagnostics tab stay those of the player's engine.
+  - **The two short blanks are said out loud, not closed** (design 7.7, todo MP-RIVAL-SEAM-BLANK).
+  - **No `InjectRivalCache`.** The cell makes its rival from what the loaded save shares and picks the
+    moment itself, so it needs no race save, no injected folder and no warp, and runs in any save with a
+    flown mission. RACE-10 still moves onto the staged race with T-17 and T-48.
+
 
 ### R3W-10 Lazy open budget and payload lifetime
 
@@ -831,6 +886,25 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** M (was S; the spreading is added). **Depends on:** R3W-09. **PC:** yes (in-game check).
 - **Risk:** medium; a load cut into steps must refuse a bad file as the one-piece load does. Worst
   case a ghost appears a few frames late.
+- **As built** (branch `mp/r3w-10-lazy-open`; todo MP-RIVALS-IN-FLIGHT), where the text above is wrong or
+  silent:
+  - **The lead** is `RivalLaneFrame.OpenLeadSeconds`: 60 s of game time plus 5 s of real time at the
+    current warp (65 s at 1x, 5060 s at 1000x). `SelectOpens` and `ComputeFlags` get the same one.
+  - **`RivalOpenQueue`** (in `RivalLaneFrame.cs`) opens one flight at a time, one step a frame. A flight
+    under way is finished also when another became more urgent or the player hid it: its work is nearly
+    done and no second half-done load is ever held. A throw, or an end with the flight still wanted, marks
+    it unplayable. The cap is 300 opens a scene (`MaxOpensPerScene`), said once.
+  - **`RivalFlightLoader.PayloadLoad`** is the one load there is: `TryLoadPayload` runs its steps to the
+    end, so the one-piece load and the spread one cannot differ, and every refusal test covers both. A
+    flight has no payload before the last step.
+  - **The ghost text is cut at the craft's nodes** (`SnapshotPieces`), pieces of at least 64 KB of text.
+    A text not laid out as the codec writes it stays in one piece, so it reads as before; a test compares
+    the two over 6000 damaged texts, and over every committed ghost with a piece per node.
+  - **Cost** in the cloud test run (mono): 8 to 15 steps for a big flight, 2 to 8 ms the longest, where one
+    load was 40 to 60 ms. Decoding a long trajectory is one step (up to 7 ms at 140 KB). The
+    `Payload loaded` line ends in `steps=N longestStepMs=X`, which the PC run reads.
+  - An exception to the target stays: a hostile trajectory inside every limit still costs up to a third of a second
+    in its flatten step.
 
 ### R3W-11 Leftovers held at their last moment
 
@@ -1268,6 +1342,12 @@ Tracking Station and as ghosts nearby, without the Watch camera.
   `scripts/race-loader-files-allowlist.txt`; CLAUDE.md grep-gate list if it names them.
 - **Size:** S. **Depends on:** R3W-05, R1-06. **PC:** no.
 - **Risk:** low.
+- **As built** (R3W-08's pull request): no script. Like R1-24's reader table it is a managed gate alone,
+  `GrepAuditTests.RivalStore_*` on R1-06's lexer, over every file of `Source/Parsek`; a second copy in
+  PowerShell would only be a thing to keep in step. The names come from `RivalStore.cs`, `RivalFlight.cs`
+  and `RivalLaneFrame.cs` (R3W-07 as built; there is no `RivalFlags.cs`): R3W-23 adds its flag file to
+  `RivalStoreFiles`. A line of the list may end in `*` (the `RaceRivalLane.*` cells). A line no file needs
+  is red. `RivalLoaderFiles_AreTheseThree` pins the loader list.
 
 ### R3W-28 Source gate: what the rival lane never calls
 
@@ -1505,7 +1585,7 @@ with and without rivals), which this slice's acceptance names (OV-05).
   in R3W-18's pull request; the show setter waits for R4-10; `TryWatchRivalFlight` lands with R3W-26.
 - **Headless pins:** RaceWorld is not headless. Core additions must stay leak-free (Color is
   inert, `scripts/arch/facts.toml:22`).
-- **Grep gates:** R3W-27 (one new gate, `grep-audit-rival-store.ps1`, on R1-06's scanner;
+- **Grep gates:** R3W-27 (one new gate, `GrepAuditTests.RivalStore_*`, on R1-06's lexer;
   the rival entries of R1-06's loader allowlist), the existing GUI mock write-set gate
   untouched.
 - **Save format:** no change. Nothing of this slice is written into the save; R3W-29 and

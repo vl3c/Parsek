@@ -1795,6 +1795,16 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
+
+The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
+are grey, stock's suit label says "Set by your race look", and a choice that gets
+through anyway is refused (`RaceSuitPickerPatches`). Opening the window also no longer puts a race
+kerbal who has never been outside in the first suit of the list, which stock does by itself.
+
+Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly` (never flown;
+RACE-9 hosts it). Owed: one look at the label's second line in the window.
+
 ## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
 
 Every crew kerbal is put in the player's race look when a scene loads, and every later one as he joins
@@ -1808,7 +1818,8 @@ Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook`, passed o
 **Open: the inside view.** Stock shows the white suit in the cockpit and on the crew portrait for every
 base suit, so without the expansion those views do not match the kerbal outside. A postfix on
 `Kerbal.SetupKerbalModel` could paint the material, if the model inside is laid out like the one
-outside; that has to be looked at in the game first.
+outside; that has to be looked at in the game first. Stock's own expansion suits do not match inside
+either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this is stock's habit.
 
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
@@ -2097,7 +2108,87 @@ cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22
 recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
 the game; multiplayer T-47 brings a flown flight with one.
 
-## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [BUILT 2026-12-22, branch `mp/r3w-03-rival-header`; multiplayer R3W-03, design 7.7; no player-visible change, nothing calls it in play until R3W-05]
+## MP-RIVALS-IN-FLIGHT: a rival's flight plays as a ghost in the flight scene [BUILT 2026-12-23, branch `mp/r3w-09-flight-rival-lane`; multiplayer R3W-09 and T-20, design 7.7, 15.6]
+
+What: `ParsekFlightRivalLane` runs a second ghost engine beside the player's own, over the flights of the
+race's `RivalStore`. A flight's files are opened before it starts (60 s of game time plus 5 s of real time at the
+current warp), one flight at a time and one small step a frame (R3W-10, branch `mp/r3w-10-lazy-open`), so that
+a big craft makes no visible stall; a scene opens at most 300.
+The two engines share the frame and, in a race, the spawn budget.
+
+Decided in it:
+
+- **A fault in a rival's files stops the rivals for the scene**, never the player's own flight.
+- **Two engines, two log memories**: `ParsekLog.EnterLane`. Every line of the rival engine ends in
+  ` | lane=rival`.
+- **Nothing of a rival is watched, spawned or counted** in the player's diagnostics.
+
+Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
+`stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
+`no more flights are opened in this scene` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
+`ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
+`RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
+its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) not flown. Owed: a
+flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
+(R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground [OPEN, minor; found in R3W-09's first flight, 2026-12-23]
+
+An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than
+where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The plan looks the recording up in the
+own list, so a rival's flight logs `TailLift inactive: ... reason=recording-missing` and is drawn at its recorded
+height: a rival with another terrain detail setting can stand a little in or over the ground. Fix: build the plan from
+the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not from a `Recording`.
+
+## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
+
+The own lane hands the ghost over at both places (`isChainSeamSuccessor`, `isSeatDismountSuccessor`). A
+rival's header names no previous piece, so the next ghost is built over some frames and settles hidden first:
+a short blank, never a wrong picture. Closing it needs the chain id, index and branch of the shared tree file
+(R3E-02) in `RivalFlightHeader`. Design 7.7 says it.
+
+## MP-RIVAL-SCENE-CALLS: a scene reads the rivals' flights when it begins and drops them when it ends [BUILT 2026-12-23, branch `mp/r3w-08-rival-scene-calls`; multiplayer R3W-08 and R3W-27, design 15.5, 15.6; no player-visible change, no scene calls it until R3W-09]
+
+What: `RaceRuntime.SceneReady` builds the `RivalStore` from this PC's own files, `SceneExit` drops it, and
+`IsRivalShown` answers from the `SHOW` rows of `local.cfg`. The gate `GrepAuditTests.RivalStore_*` keeps the
+types of a rival's flight in the files of `scripts/rival-store-allowlist.txt`.
+
+Decided in it:
+
+- **Shown unless a row says otherwise**: `SHOW { RIVAL { playerId show } }`, and a row that does not read
+  shows the rival.
+- **A hidden rival is still read**, so showing him again needs no other file.
+- **The gate guards names.** Code that reaches a flight through `var` alone gets past it; the ban on the
+  writers and the recorders in the race files is the second wall.
+
+Log: `[RivalStore] scene ready scene=S flights=M hidden=H`, `scene exit, dropped flights=M`. Gate:
+`RaceRuntimeTests`. In-game cell `RaceRivalLane.RaceRuntimeSceneCalls`, not flown. Owed: the flight scene
+calls it (R3W-09), the switch that writes the rows (R4-10).
+
+## MP-RIVAL-STORE: every rival's flights from this PC's own files, `RivalCache` and `RivalStore` [BUILT 2026-12-23, branch `mp/r3w-05-rival-store`; multiplayer R3W-05, design 6.3, 7.7, 15.5; no player-visible change, nothing builds one in play until R3W-08]
+
+What: `RivalCache.ReadVerdicts` (`RaceCore/RivalCache.cs`) says from `Parsek/Race/rivals/` alone which
+standing of each rival is in effect; `RivalStore.Build` (`RaceWorld/RivalStore.cs`) makes the list of their
+flights from it. Neither writes, opens a trajectory or a ghost, or touches a store of the save.
+
+Decided in it:
+
+- **The newest standing that was not refused counts.** A refusal holds for the bytes it was made for (the
+  number and the proof), so the same number with other bytes is judged anew. Every `REFUSED` row that is
+  there marks the player, whatever its number; the import takes a settled one away.
+- **A file damaged on this PC is passed over without a mark**: a mark accuses the other player.
+- **A flight is left out while one of its files is on its way**, and appears at a later scene load. One that
+  this install cannot play is in the list with its reason and needs no files.
+- **The order is player id, start, recording id**, so an index means one flight for as long as a store lives.
+- **Names are made safe to show in the reader** (`RaceText.Clean`), once, for every user of a verdict.
+- **At most 32 MiB of one rival's mission files are read at a scene load** (`too-much` past that).
+
+Log: `[RivalStore] built rivals=N flights=M unplayable=K ms=T keptOut[<reason>]=J`. Gates:
+`RivalStoreBuildTests`, `RivalCacheBuilderTests`. In-game cell
+`RaceRivalLane.RivalStoreBuildsFromScratchCache`, not flown. Owed: the import (R3E-18) writes
+`rivals/index.cfg`, R3E-19 the `REFUSED` rows.
+
+## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [MERGED 2026-12-23 (PR 3503); multiplayer R3W-03, design 7.7; no player-visible change, `RivalStore` calls it (MP-RIVAL-STORE)]
 
 What: `RivalFlightLoader.TryReadHeaders` (`RaceWorld/RivalFlightLoader.cs`) takes the bytes of one tree
 file and the standing that names it, and gives one `RivalFlightHeader` for every flight the standing
@@ -2206,7 +2297,7 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
   few hundred kilobytes of blank lines, shared brace lines or values in one node.
-  `SnapshotSidecarCodec.TryLoadUntrusted` measures the text first; an own file is read as before.
+  `SnapshotSidecarCodec.TryReadUntrusted` measures the text first; an own file is read as before.
 - **Missing parts** keep their place in the list (the others name their parent by position) and lose name
   and modules. A kerbal on EVA always stays. The flight keeps their names (`RivalFlight.MissingParts`, R3W-21) and
   one `[RivalLane] Missing parts:` line lists them.

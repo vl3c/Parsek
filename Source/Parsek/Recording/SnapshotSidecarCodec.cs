@@ -129,23 +129,39 @@ namespace Parsek
         {
             node = null;
             return TryReadVerifiedPayload(path, out byte[] payload, out probe)
-                && TryParse(payload, out node, ref probe);
+                && TryParse(Encoding.UTF8.GetString(payload), out node, ref probe);
         }
 
         /// <summary>
-        /// <see cref="TryLoad"/> for a file another player wrote. Its text is measured before it is
-        /// parsed, because stock's <see cref="ConfigNode"/> parser cannot be: it recurses once per
+        /// Reads and checks a file another player wrote, and leaves its text to
+        /// <see cref="TryParseUntrusted"/> and, for its nodes, to <see cref="AddPiece"/>. The text is
+        /// measured before any of it is parsed, because stock's <see cref="ConfigNode"/> parser cannot be: it recurses once per
         /// nested node, so a small file nested deep enough overflows the stack, which ends the game
         /// and which no catch sees, it keeps some 400 bytes per node, however short its text, and it
         /// takes minutes over a few hundred kilobytes in a shape the writer never produces.
         /// </summary>
-        internal static bool TryLoadUntrusted(string path, out ConfigNode node, out SnapshotSidecarProbe probe)
+        internal static bool TryReadUntrusted(string path, out byte[] text, out SnapshotSidecarProbe probe)
         {
-            node = null;
-            if (!TryReadVerifiedPayload(path, out byte[] payload, out probe))
+            if (!TryReadVerifiedPayload(path, out text, out probe))
                 return false;
-            probe.FailureReason = DescribeUnsafeText(payload);
-            return probe.FailureReason == null && TryParse(payload, out node, ref probe);
+            probe.FailureReason = DescribeUnsafeText(text);
+            return probe.FailureReason == null;
+        }
+
+        /// <summary>The craft of the first piece of <see cref="SnapshotPieces.Cut"/>.</summary>
+        internal static bool TryParseUntrusted(string firstPiece, out ConfigNode node, ref SnapshotSidecarProbe probe)
+        {
+            return TryParse(firstPiece, out node, ref probe);
+        }
+
+        /// <summary>
+        /// Parses a later piece and puts its nodes behind those the craft has: copies, as the craft is,
+        /// because stock's copy turns a tab in a value into a space.
+        /// </summary>
+        internal static void AddPiece(ConfigNode craft, string piece)
+        {
+            foreach (ConfigNode node in ConfigNode.Parse(piece).nodes)
+                craft.nodes.Add(node.CreateCopy());
         }
 
         /// <summary>
@@ -225,12 +241,12 @@ namespace Parsek
             return lines > MaxUntrustedLines ? "more than " + MaxUntrustedLines + " lines" : null;
         }
 
-        private static bool TryParse(byte[] payload, out ConfigNode node, ref SnapshotSidecarProbe probe)
+        private static bool TryParse(string serialized, out ConfigNode node, ref SnapshotSidecarProbe probe)
         {
             node = null;
             try
             {
-                node = DeserializeWrappedPayload(payload, out string nodeName);
+                node = DeserializeWrappedPayload(serialized, out string nodeName);
                 if (node == null)
                 {
                     probe.FailureReason = "wrapped snapshot parse failed";
@@ -514,13 +530,9 @@ namespace Parsek
             return Encoding.UTF8.GetBytes(wrapper.ToString());
         }
 
-        private static ConfigNode DeserializeWrappedPayload(byte[] payload, out string nodeName)
+        private static ConfigNode DeserializeWrappedPayload(string serialized, out string nodeName)
         {
             nodeName = null;
-            if (payload == null)
-                return null;
-
-            string serialized = Encoding.UTF8.GetString(payload);
             ConfigNode parsed = ConfigNode.Parse(serialized);
             if (parsed == null)
                 return null;

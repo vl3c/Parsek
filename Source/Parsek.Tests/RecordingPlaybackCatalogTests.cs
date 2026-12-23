@@ -1189,6 +1189,23 @@ namespace Parsek.Tests
             return catalog.TryFindTreeHolding(id, CatalogTreeOrder.CommittedFirstContainsKey, out tree);
         }
 
+        [Fact]
+        public void None_FindsNothingOfWhatTheStoresHold()
+        {
+            RecordingTree committed = Tree("t1", Rec("r1", "t1"));
+            RecordingStore.AddCommittedTreeForTesting(committed);
+            Assert.True(catalog.TryFindFocusTree("r1", "t1", out _));
+            IPlaybackCatalog none = RecordingPlaybackCatalog.None;
+
+            Assert.Null(none.PendingTree);
+            Assert.False(none.TryFindFocusTree("r1", "t1", out RecordingTree tree));
+            Assert.Null(tree);
+            foreach (CatalogTreeOrder order in Enum.GetValues(typeof(CatalogTreeOrder)))
+                Assert.False(none.TryFindTreeHolding("r1", order, out _));
+            foreach (CatalogRecordingScope scope in Enum.GetValues(typeof(CatalogRecordingScope)))
+                Assert.False(none.TryFindRecording("r1", scope, out _));
+        }
+
         private bool FindTreePendingFirst(string id, out RecordingTree tree)
         {
             return catalog.TryFindTreeHolding(id, CatalogTreeOrder.PendingFirstNonNull, out tree);

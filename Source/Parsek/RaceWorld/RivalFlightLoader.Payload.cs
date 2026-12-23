@@ -32,6 +32,8 @@ namespace Parsek
         internal const string ReasonTooMuchWork = "too-much-work";
 
         internal const int MaxSpans = RacePayloadLimits.MaxSpans;
+        /// <summary>How much of a ghost's text one step parses, ended at a part's end.</summary>
+        internal const int GhostPieceBytes = 64 * 1024;
         // Asking the install for a part compares the name with those of the parts it has, one by one
         // (decompiled PartLoader.getPartInfoByName); for one it lacks, with every part there is, and in
         // several spellings.
@@ -48,12 +50,8 @@ namespace Parsek
         private const long FlatPointUnitsPerQuestion = 2;
 
         /// <summary>
-        /// Loads the flight's payload and attaches it: decode, check every number, flatten the relative
-        /// stretches, mark what cannot be placed, read the ghost and drop the parts this install does
-        /// not have, then <see cref="RivalFlight.AttachPayload"/>, which bridges the unrecorded coasts.
-        /// Main thread only. A load that fails for any reason marks the flight unplayable
-        /// (<see cref="RivalFlight.MarkUnplayable"/>), so it is never asked for again; the one exception
-        /// is a flight that already has its payload, which stays as it is.
+        /// Loads the flight's payload and attaches it, all at once: <see cref="PayloadLoad"/> run to its
+        /// end. For the callers that have no frame to hold up.
         /// </summary>
         /// <param name="bodies">The install's bodies (<see cref="CoastBridgePlayback.LiveBodies"/>).</param>
         /// <param name="hasPart">Whether this install has a part
@@ -62,91 +60,158 @@ namespace Parsek
             RivalFlight flight, RivalPayloadPaths paths,
             Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, Func<string, bool> hasPart, out string reason)
         {
-            if (flight.HasPayload || !flight.Playable)
-            {
-                reason = flight.HasPayload ? RivalFlight.RefusedAlreadyAttached : RivalFlight.RefusedUnplayable;
-                return false;
-            }
-            string detail = null;
-            try
-            {
-                reason = Load(flight, paths, bodies, hasPart, ref detail);
-            }
-            catch (RivalWorkBudget.ExceededException ex)
-            {
-                reason = ReasonTooMuchWork;
-                detail = ex.Message;
-            }
-            catch (Exception ex)
-            {
-                reason = ReasonUnreadable;
-                detail = ex.GetType().Name + ": " + ex.Message;
-            }
-            if (reason == null)
-                return true;
-            ParsekLog.Info(RivalFlight.LogTag, "Payload load failed: player=" + flight.Header.PlayerId
-                + " rec=" + flight.Header.RecordingId + " reason=" + reason + " detail=" + ForLog(detail ?? "none"));
-            flight.MarkUnplayable(reason);
-            return false;
+            var load = new PayloadLoad(flight, paths, bodies, hasPart);
+            while (load.Step()) { }
+            reason = load.Reason;
+            return reason == null;
         }
 
-        private static string Load(
-            RivalFlight flight, RivalPayloadPaths paths,
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, Func<string, bool> hasPart, ref string detail)
+        /// <summary>
+        /// The load of one flight's payload, cut into steps so that no frame carries all of it: decode,
+        /// check every number, flatten the relative stretches, mark what cannot be placed, read the
+        /// ghost, parse it a few parts at a time, drop the parts this install does not have, then
+        /// <see cref="RivalFlight.AttachPayload"/>, which bridges the unrecorded coasts. The flight has all
+        /// of its payload or none of it: a load that is dropped half-way leaves the flight as it was.
+        /// Main thread only. A load that fails for any reason marks the flight unplayable
+        /// (<see cref="RivalFlight.MarkUnplayable"/>), so it is never asked for again; the one exception
+        /// is a flight that already has its payload, which stays as it is.
+        /// </summary>
+        internal sealed class PayloadLoad
         {
-            Stopwatch clock = Stopwatch.StartNew();
-            var budget = new RivalWorkBudget();
-            if (!string.IsNullOrEmpty(flight.Header.TerminalOrbitBody)
-                && !CanSolveTerminalOrbit(flight.Header, GravParameterOf(flight.Header.TerminalOrbitBody, bodies)))
+            private readonly RivalFlight flight;
+            private readonly RivalPayloadPaths paths;
+            private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> bodies;
+            private readonly Func<string, bool> hasPart;
+            private readonly RivalWorkBudget budget = new RivalWorkBudget();
+            private readonly Stopwatch clock = new Stopwatch();
+            private readonly IEnumerator<string> steps;
+            private string detail;
+            private double longestMs;
+            private int stepCount;
+
+            internal PayloadLoad(RivalFlight flight, RivalPayloadPaths paths,
+                Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, Func<string, bool> hasPart)
             {
-                detail = "terminal orbit";
-                return ReasonBadNumber;
+                this.flight = flight;
+                this.paths = paths;
+                this.bodies = bodies;
+                this.hasPart = hasPart;
+                steps = Steps();
             }
-            string reason = DecodeTrajectory(flight.Header, paths.TrajectoryPath,
-                    out RecordingTrajectoryPayload decoded, ref detail)
-                ?? CheckTrajectory(decoded, bodies, budget, ref detail);
-            if (reason != null)
-                return reason;
-            double decodeMs = clock.Elapsed.TotalMilliseconds;
 
-            RivalRelativeSections.Result flat = RivalRelativeSections.Flatten(decoded.TrackSections);
-            // An own ghost anchored to its parent plays the body-fixed copy too, as it was recorded.
-            if (!flight.Header.ParentAnchored)
-                RivalRelativeSections.RepairStaleEnds(ref flat, bodies);
-            var payload = new RivalFlightPayload
+            /// <summary>Why the load failed; null while it runs and when it is done.</summary>
+            internal string Reason { get; private set; }
+
+            /// <summary>Does the next step. False when none is left: the load is done or has failed.</summary>
+            internal bool Step()
             {
-                Points = BodyFixedPoints(decoded, flat.Sections, budget),
-                OrbitSegments = decoded.OrbitSegments,
-                TrackSections = flat.Sections,
-                PartEvents = decoded.PartEvents,
-                NotDrawnWindows = flat.NotDrawn
-            };
-            if (flight.Header.ParentAnchored)
-                AddUncoveredSpans(flight, decoded, flat.NotDrawn, budget);
-            RivalRelativeSections.CloseEnds(flat);
-            double flattenMs = clock.Elapsed.TotalMilliseconds - decodeMs;
+                if (Reason != null)
+                    return false;
+                double before = clock.Elapsed.TotalMilliseconds;
+                clock.Start();
+                bool more = false;
+                try
+                {
+                    more = steps.MoveNext();
+                    Reason = more ? steps.Current : null;
+                }
+                catch (RivalWorkBudget.ExceededException ex)
+                {
+                    Reason = ReasonTooMuchWork;
+                    detail = ex.Message;
+                }
+                catch (Exception ex)
+                {
+                    Reason = ReasonUnreadable;
+                    detail = ex.GetType().Name + ": " + ex.Message;
+                }
+                clock.Stop();
+                stepCount++;
+                longestMs = Math.Max(longestMs, clock.Elapsed.TotalMilliseconds - before);
+                if (Reason == null)
+                    return more;
+                if (Reason == RivalFlight.RefusedAlreadyAttached || Reason == RivalFlight.RefusedUnplayable)
+                    return false;
+                ParsekLog.Info(RivalFlight.LogTag, "Payload load failed: player=" + flight.Header.PlayerId
+                    + " rec=" + flight.Header.RecordingId + " reason=" + Reason + " detail=" + ForLog(detail ?? "none"));
+                flight.MarkUnplayable(Reason);
+                return false;
+            }
 
-            reason = ReadGhost(paths.GhostPath, hasPart, budget, out payload.GhostVisualSnapshot,
-                out int parts, out List<string> missing, ref detail);
-            if (reason != null)
-                return reason;
-            payload.MissingParts = missing;
-            double ghostMs = clock.Elapsed.TotalMilliseconds - decodeMs - flattenMs;
-            int notDrawn = flat.NotDrawn.Count;
-            if (!flight.AttachPayload(payload, bodies, out reason, budget))
-                return reason;
+            // Each yield ends a step: null for one more, else the reason the load fails for.
+            private IEnumerator<string> Steps()
+            {
+                if (flight.HasPayload || !flight.Playable)
+                {
+                    yield return flight.HasPayload ? RivalFlight.RefusedAlreadyAttached : RivalFlight.RefusedUnplayable;
+                    yield break;
+                }
+                if (!string.IsNullOrEmpty(flight.Header.TerminalOrbitBody)
+                    && !CanSolveTerminalOrbit(flight.Header, GravParameterOf(flight.Header.TerminalOrbitBody, bodies)))
+                {
+                    detail = "terminal orbit";
+                    yield return ReasonBadNumber;
+                }
+                string reason = DecodeTrajectory(flight.Header, paths.TrajectoryPath,
+                    out RecordingTrajectoryPayload decoded, ref detail);
+                yield return reason;
+                yield return CheckTrajectory(decoded, bodies, budget, ref detail);
+                double decodeMs = clock.Elapsed.TotalMilliseconds;
 
-            ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
-                "Payload loaded: player={0} rec={1} format={2} sections={3} flattened={4} unplaced={5} repaired={6} "
-                + "notDrawn={7} points={8} parts={9} missingParts={10} work={11} ms={12:F1} (decode={13:F1} "
-                + "flatten={14:F1} ghost={15:F1})",
-                flight.Header.PlayerId, flight.Header.RecordingId, decoded.FormatVersion, flat.Sections.Count,
-                flat.FlattenedCount, flat.UnplacedCount, flat.RepairedCount, notDrawn, payload.Points.Count, parts, missing.Count,
-                budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs));
-            if (flight.MissingParts.Count > 0)
-                ParsekLog.Info(RivalFlight.LogTag, "Missing parts: player=" + flight.Header.PlayerId
-                    + " rec=" + flight.Header.RecordingId + DescribeMissing(flight.MissingParts));
-            return null;
+                RivalRelativeSections.Result flat = RivalRelativeSections.Flatten(decoded.TrackSections);
+                // An own ghost anchored to its parent plays the body-fixed copy too, as it was recorded.
+                if (!flight.Header.ParentAnchored)
+                    RivalRelativeSections.RepairStaleEnds(ref flat, bodies);
+                yield return null;
+                var payload = new RivalFlightPayload
+                {
+                    Points = BodyFixedPoints(decoded, flat.Sections, budget),
+                    OrbitSegments = decoded.OrbitSegments,
+                    TrackSections = flat.Sections,
+                    PartEvents = decoded.PartEvents,
+                    NotDrawnWindows = flat.NotDrawn
+                };
+                yield return null;
+                if (flight.Header.ParentAnchored)
+                    AddUncoveredSpans(flight, decoded, flat.NotDrawn, budget);
+                RivalRelativeSections.CloseEnds(flat);
+                double flattenMs = clock.Elapsed.TotalMilliseconds - decodeMs;
+                yield return null;
+
+                reason = ReadGhostText(paths.GhostPath, out byte[] text, out SnapshotSidecarProbe probe, ref detail);
+                yield return reason;
+                List<string> pieces = SnapshotPieces.Cut(text, GhostPieceBytes);
+                yield return null;
+                if (!SnapshotSidecarCodec.TryParseUntrusted(pieces[0], out ConfigNode ghost, ref probe))
+                {
+                    detail = probe.FailureReason;
+                    yield return ReasonUnreadable;
+                }
+                for (int i = 1; i < pieces.Count; i++)
+                {
+                    SnapshotSidecarCodec.AddPiece(ghost, pieces[i]);
+                    yield return null;
+                }
+                yield return FitGhost(ghost, hasPart, budget, out int parts, out List<string> missing, ref detail);
+                payload.GhostVisualSnapshot = ghost;
+                payload.MissingParts = missing;
+                double ghostMs = clock.Elapsed.TotalMilliseconds - decodeMs - flattenMs;
+                int notDrawn = flat.NotDrawn.Count;
+                if (!flight.AttachPayload(payload, bodies, out reason, budget))
+                    yield return reason;
+
+                ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
+                    "Payload loaded: player={0} rec={1} format={2} sections={3} flattened={4} unplaced={5} repaired={6} "
+                    + "notDrawn={7} points={8} parts={9} missingParts={10} work={11} ms={12:F1} (decode={13:F1} "
+                    + "flatten={14:F1} ghost={15:F1}) steps={16} longestStepMs={17:F1}",
+                    flight.Header.PlayerId, flight.Header.RecordingId, decoded.FormatVersion, flat.Sections.Count,
+                    flat.FlattenedCount, flat.UnplacedCount, flat.RepairedCount, notDrawn, payload.Points.Count, parts,
+                    missing.Count, budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs,
+                    stepCount + 1, longestMs));
+                if (flight.MissingParts.Count > 0)
+                    ParsekLog.Info(RivalFlight.LogTag, "Missing parts: player=" + flight.Header.PlayerId
+                        + " rec=" + flight.Header.RecordingId + DescribeMissing(flight.MissingParts));
+            }
         }
 
         // ----- the trajectory file -----
@@ -497,40 +562,40 @@ namespace Parsek
 
         // ----- the ghost file -----
 
-        private static string ReadGhost(
-            string path, Func<string, bool> hasPart, RivalWorkBudget budget, out ConfigNode ghost, out int parts,
-            out List<string> missing, ref string detail)
+        private static string ReadGhostText(
+            string path, out byte[] text, out SnapshotSidecarProbe probe, ref string detail)
         {
-            ghost = null;
-            parts = 0;
-            missing = new List<string>();
+            text = null;
+            probe = default;
             string size = CheckFile(path, SnapshotSidecarCodec.MaxPayloadBytes, ref detail);
             if (size != null)
                 return size;
-            if (!SnapshotSidecarCodec.TryLoadUntrusted(path, out ConfigNode node, out SnapshotSidecarProbe probe)
-                || node == null)
-            {
-                detail = probe.FailureReason;
-                return probe.UncompressedLength > SnapshotSidecarCodec.MaxPayloadBytes ? ReasonTooLarge
-                    : probe.Success && !probe.Supported
-                        && (probe.FormatVersion > SnapshotSidecarCodec.CurrentFormatVersion
-                            || probe.SchemaGeneration > RecordingSchema.CurrentRecordingSchemaGeneration)
-                        ? ReasonNewerFormat
-                    : ReasonUnreadable;
-            }
-            if (!DropBadPlaces(node))
+            if (SnapshotSidecarCodec.TryReadUntrusted(path, out text, out probe))
+                return null;
+            detail = probe.FailureReason;
+            return probe.UncompressedLength > SnapshotSidecarCodec.MaxPayloadBytes ? ReasonTooLarge
+                : probe.Success && !probe.Supported
+                    && (probe.FormatVersion > SnapshotSidecarCodec.CurrentFormatVersion
+                        || probe.SchemaGeneration > RecordingSchema.CurrentRecordingSchemaGeneration)
+                    ? ReasonNewerFormat
+                : ReasonUnreadable;
+        }
+
+        private static string FitGhost(ConfigNode ghost, Func<string, bool> hasPart, RivalWorkBudget budget,
+            out int parts, out List<string> missing, ref string detail)
+        {
+            parts = 0;
+            missing = new List<string>();
+            if (!DropBadPlaces(ghost))
             {
                 detail = "ghost snapshot";
                 return ReasonBadNumber;
             }
-            parts = StripMissingParts(node, hasPart, missing, budget);
-            if (parts == 0)
-            {
-                detail = "missing=" + missing.Count.ToString(CultureInfo.InvariantCulture);
-                return ReasonNoParts;
-            }
-            ghost = node;
-            return null;
+            parts = StripMissingParts(ghost, hasPart, missing, budget);
+            if (parts > 0)
+                return null;
+            detail = "missing=" + missing.Count.ToString(CultureInfo.InvariantCulture);
+            return ReasonNoParts;
         }
 
         // What the ghost builder places a part, and the craft around its centre of mass, by.
