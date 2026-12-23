@@ -2909,18 +2909,18 @@
    "helperSites": 2,
    "levels": {
     "ERROR": 9,
-    "INFO": 34,
+    "INFO": 36,
     "VERBOSE": 4,
-    "WARN": 10,
+    "WARN": 11,
     "mixed": 2
    },
    "modules": {
     "Controllers": 29,
     "Patches": 2,
     "RaceCore": 5,
-    "RaceWorld": 23
+    "RaceWorld": 26
    },
-   "sites": 59
+   "sites": 62
   },
   "RaceBoard": {
    "levels": {
@@ -2995,12 +2995,12 @@
   },
   "RaceSetupMenuInGame": {
    "levels": {
-    "INFO": 8
+    "INFO": 9
    },
    "modules": {
-    "InGameTests": 8
+    "InGameTests": 9
    },
-   "sites": 8
+   "sites": 9
   },
   "RaceSites": {
    "levels": {
@@ -4555,7 +4555,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13228,
+  "sites": 13232,
   "tags": 389
  }
 }
