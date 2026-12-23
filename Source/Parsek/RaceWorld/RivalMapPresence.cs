@@ -62,8 +62,7 @@ namespace Parsek
         internal const int MaxCreatesPerTick = 2;
         internal const double ListSeconds = 3.0;
 
-        /// <summary>How long a flight whose turn threw stays off the map, as in the flight engine
-        /// (<c>PlaybackEntryFailurePause</c>). The other flights go on.</summary>
+        /// <summary>How long a flight whose turn threw stays off the map. The other flights go on.</summary>
         internal const double PauseSeconds = 10.0;
 
         // The slack of the own ghosts' placement at the first and last sample.

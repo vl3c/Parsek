@@ -527,6 +527,66 @@ class MaskEntry:
 # or widen it, each change with its written reason.
 UT_TOLERANCE_SECONDS = 60.0
 
+
+def _launched_ship_mask() -> Tuple[MaskEntry, ...]:
+    """A ship launched during the session, which each session launches anew. What it is, what it
+    holds, where it stands and how much is left in it stay compared (RACE-4, 2026-12-23)."""
+    ids = "stock draws the ids of a launched ship, its parts and its crew's cargo at the launch"
+    settles = "a ship settles on its wheels or legs a little differently each time it is put down"
+    warms = "a part's heat and pressure follow the ground, the sun and the second it was saved in"
+    turns = ("the orbit elements of a ship on the ground are its spin with the planet: the node "
+             "follows the clock, the rest its place, and the half axis reads NaN or 0")
+    marks = "MechJeb marks the place and the time of the launch"
+    ship = "GAME/FLIGHTSTATE/VESSEL/"
+    mark = ship + "PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/"
+    rows = [(ship + key, 0.0, ids) for key in ("pid", "ref", "PART/uid", "PART/mid")]
+    rows += [("GAME/ROSTER/KERBAL/INVENTORY/STOREDPARTS/STOREDPART/PART/persistentId", 0.0, ids)]
+    rows += [(ship + key, tolerance, settles) for key, tolerance in (
+        ("CoM", 0.001), ("alt", 0.05), ("hgt", 0.05), ("lat", 0.00002), ("lon", 0.00002),
+        ("nrm", 0.001), ("rot", 0.005))]
+    rows += [(ship + "PART/" + key, 5.0, warms) for key in ("temp", "tempExt", "tempExtUnexp")]
+    rows += [(ship + "PART/staticPressureAtm", 0.0001, warms)]
+    rows += [(ship + "ORBIT/" + key, tolerance, turns) for key, tolerance in (
+        ("INC", 0.001), ("LAN", 1.0), ("LPE", 0.001), ("SMA", 0.0))]
+    rows += [(mark + key, tolerance, marks) for key, tolerance in (
+        ("MarkUT", UT_TOLERANCE_SECONDS), ("MarkLAN", 1.0), ("MarkAltitude", 0.05),
+        ("MarkLatitude", 0.00002), ("MarkLongitude", 0.00002))]
+    return tuple(MaskEntry(SAVE_FILE, key, MASK_TOLERANCE if tolerance else MASK_IGNORE,
+                           tolerance, reason) for key, tolerance, reason in rows)
+
+
+def _session_mask() -> Tuple[MaskEntry, ...]:
+    """What stock draws at random as time passes, and the times and row ids of what Parsek
+    writes in a session (RACE-4, 2026-12-23)."""
+    parsek = "GAME/SCENARIO:ParsekScenario/"
+    clock = "a time stamp of something done in the session, which follows the game clock"
+    rows = [(key, MASK_TOLERANCE, UT_TOLERANCE_SECONDS, clock) for key in (
+        "GAME/SCENARIO:ContractSystem/update",
+        parsek + "savedAtUT",
+        parsek + "STOCK_POOL_REFERENCE/*/lastPatchUT",
+        parsek + "GAME_STATE/LEDGER/GAME_ACTION/ut",
+        parsek + "GAME_STATE/PARSEK_GAME_STATE/GAME_STATE_EVENT/ut")]
+    rows += [
+        (parsek + "GAME_STATE/LEDGER/GAME_ACTION/actionId", MASK_IGNORE, 0.0,
+         "a fresh id for each row; the row's kind, amounts and order stay compared"),
+        (parsek + "GAME_STATE/LEDGER/GAME_ACTION/dedupKey", MASK_IGNORE, 0.0,
+         "a launch's row is keyed by its time and the launched ship's own id"),
+        ("GAME/SCENARIO:SentinelScenario/NextSpawnTime", MASK_IGNORE, 0.0,
+         "stock draws the next asteroid of a Sentinel telescope at random"),
+        ("GAME/SCENARIO:ContractSystem/CONTRACTS/CONTRACT:Offered", MASK_SKIP_NODE, 0.0,
+         "stock draws the contracts on offer at random as time passes; accepted and finished "
+         "ones stay compared"),
+        ("GAME/FLIGHTSTATE/VESSEL:SpaceObject", MASK_SKIP_NODE, 0.0,
+         "stock draws asteroids and comets at random as time passes"),
+        ("GAME/ROSTER/KERBAL:Applicant", MASK_SKIP_NODE, 0.0,
+         "stock draws the applicants at random as time passes; hired kerbals stay compared"),
+        ("GAME/SCENARIO:ParsekRaceScenario/SHARED", MASK_SKIP_NODE, 0.0,
+         "the player's own share, written down once it is in the folder: only a session with the "
+         "folder in reach has one"),
+    ]
+    return tuple(MaskEntry(SAVE_FILE, *row) for row in rows)
+
+
 EQUIVALENCE_MASK: Tuple[MaskEntry, ...] = (
     MaskEntry(SAVE_FILE, "GAME/FLIGHTSTATE/UT", MASK_TOLERANCE, UT_TOLERANCE_SECONDS,
               "the game clock at SaveGame: an explicit-UT warp lands near, not on, its UT "
@@ -550,7 +610,7 @@ EQUIVALENCE_MASK: Tuple[MaskEntry, ...] = (
     MaskEntry(SAVE_FILE, "GAME/SCENARIO:ParsekScenario/saveStamp", MASK_IGNORE, 0.0,
               "a fresh GUID on every save (ParsekScenario.WriteSaveStamp), the in-session "
               "load canary; it differs by nature"),
-)
+) + _launched_ship_mask() + _session_mask()
 
 
 def validate_mask(mask: Sequence[MaskEntry]) -> List[str]:
@@ -649,6 +709,8 @@ def _node_label(node: saveparse.SfsNode) -> str:
         return "VESSEL:SpaceObject"
     if node.name == "KERBAL" and node.value("type") == "Applicant":
         return "KERBAL:Applicant"
+    if node.name == "CONTRACT" and node.value("state") == "Offered":
+        return "CONTRACT:Offered"
     return node.name
 
 
@@ -754,6 +816,12 @@ def _as_configNode_text(data: bytes) -> Tuple[Optional[str], str]:
         return None, ""
 
 
+def _holds_a_game(text: Optional[str]) -> bool:
+    parsed = saveparse.parse_sfs(text) if text is not None else None
+    return parsed is not None and parsed.ok and any(
+        node.name == "GAME" and node.nodes for node in parsed.root.nodes)
+
+
 def save_equivalence_files(files_a: Mapping[str, bytes], files_b: Mapping[str, bytes],
                            mask: Sequence[MaskEntry] = EQUIVALENCE_MASK,
                            read_errors: Sequence[str] = ()) -> EquivalenceResult:
@@ -784,6 +852,10 @@ def save_equivalence_files(files_a: Mapping[str, bytes], files_b: Mapping[str, b
             errors.extend("%s (%s): %s" % (path, side, e)
                           for side, e in (("a", ea), ("b", eb)) if e)
             continue
+        if path == SAVE_FILE:
+            if not _holds_a_game(ta) and not _holds_a_game(tb):
+                errors.append("neither %s holds a game" % SAVE_FILE)  # equal, and proof of nothing
+                continue
         if ta is not None and tb is not None:
             ra, rb = saveparse.parse_sfs(ta), saveparse.parse_sfs(tb)
             if ra.ok and rb.ok:

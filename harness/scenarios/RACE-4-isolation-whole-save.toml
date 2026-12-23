@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE SAME SESSION WITH AND WITHOUT RIVALS LEAVES THE SAME SAVE
 # (multiplayer T-27; docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 6.4 and 7.7). AUTHORED 2026-12-23, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 6.4 and 7.7).
 #
 # WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-station`) with the exchange held off
 # (`RaceCommand action=offline`), so his save has never seen a file of hers, and saves. From that one save
@@ -19,10 +19,11 @@ tier = "operator"
 # WHY ONE RACE SAVE AND NOT TWO. Two joins give two player ids, two sites and two rosters; from one save
 # everything but the rivals starts out equal.
 #
-# READING RUNS FIRST. `sameSession.gating` is false until the first flights are read: each value that
-# differs is either given a mask entry with its reason or is a finding. Expected to need entries: contract
-# offers, asteroids and applicants (stock draws them at random), the ids of the ship launched, and its
-# settling on the runway. Then gating = true in the same commit as the entries.
+# FIRST READING `2026-12-23_1802`: PASS, 222 s, 91 differences. None was a rival's. Seven were the lane's own:
+# the second session was loaded inside the running game and paid for the first one's ship as well, so it goes
+# through the main menu now. The others are the launched ship's ids and settling, stock's random draws and the
+# clock, each in raceparse.EQUIVALENCE_MASK now with its reason. `sameSession.gating` turns true when a second
+# reading is clean.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race4LaneLogTests (xUnit) plays both sessions on a copy of
 # the folder through the game's own join, exchange and import; each kind of defect turns the lane red.
@@ -39,7 +40,7 @@ tier = "operator"
 # (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each warp; (6) retry none; (7) recordings
 # {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
 # =====================================================================================
-description = "One session played twice from one save, without rivals and with them (multiplayer T-27, AUTHORED, NEVER FLOWN): the Tracking Station, a ship on the runway and warps across every event of a rival's three flights leave the same save both times."
+description = "One session played twice from one save, without rivals and with them (multiplayer T-27): the Tracking Station, a ship on the runway and warps across every event of a rival's three flights leave the same save both times."
 instanceProfile = "stock-tree"
 tags = ["race", "RACE-4", "career", "new-game", "tracking-station", "editor", "rivals", "isolation", "pending-flight"]
 
@@ -82,8 +83,11 @@ steps = [
   { cmd = "MissionMark",      args = { label = "race4-without" },                            expect = "OK" },
 
   # ---- the same session with them ----
-  { cmd = "RaceCommand",      args = { action = "online" },                                  expect = "OK" },
+  # Through the main menu, so that this session starts from the save alone, as the first did: Parsek keeps
+  # its ledger over a load inside the running game, and the first session's ship would be paid for again.
+  { cmd = "ExitToMainMenu",                                                                  expect = "OK", budget = 120 },
   { cmd = "LoadGame",         args = { save = "fresh-career-d", name = "race4-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "online" },                                  expect = "OK" },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
   { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
   { cmd = "MissionMark",      args = { label = "race4-synced" },                             expect = "OK" },

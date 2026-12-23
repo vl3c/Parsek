@@ -461,10 +461,11 @@ class LineContextTests(unittest.TestCase):
 
 
 def _mask_paths(text: str) -> set:
-    """Every (mask path) of a value in ConfigNode text, as save_equivalence spells it."""
+    """Every (mask path) of a value or a node in ConfigNode text, as save_equivalence spells it."""
     out = set()
 
     def walk(node, prefix):
+        out.add(prefix)
         for k, _ in node.values:
             out.add(rp._join(prefix, k))
         for child in node.nodes:
@@ -486,7 +487,60 @@ class EquivalenceMaskPinTests(unittest.TestCase):
         ("persistent.sfs", "GAME/SCENARIO:ProgressTracking/Progress/*/completed",
          "tolerance", 60.0),
         ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/saveStamp", "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/pid", "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ref", "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/uid", "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/mid", "ignore", 0.0),
+        ("persistent.sfs", "GAME/ROSTER/KERBAL/INVENTORY/STOREDPARTS/STOREDPART/PART/persistentId",
+         "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/CoM", "tolerance", 0.001),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/alt", "tolerance", 0.05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/hgt", "tolerance", 0.05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/lat", "tolerance", 2e-05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/lon", "tolerance", 2e-05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/nrm", "tolerance", 0.001),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/rot", "tolerance", 0.005),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/temp", "tolerance", 5.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/tempExt", "tolerance", 5.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/tempExtUnexp", "tolerance", 5.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/staticPressureAtm", "tolerance", 0.0001),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/INC", "tolerance", 0.001),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/LAN", "tolerance", 1.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/LPE", "tolerance", 0.001),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/ORBIT/SMA", "ignore", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkUT",
+         "tolerance", 60.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkLAN",
+         "tolerance", 1.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkAltitude",
+         "tolerance", 0.05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkLatitude",
+         "tolerance", 2e-05),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL/PART/MODULE/MechJebLocalSettings/MechJebModuleFlightRecorder/MarkLongitude",
+         "tolerance", 2e-05),
+        ("persistent.sfs", "GAME/SCENARIO:ContractSystem/update", "tolerance", 60.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/savedAtUT", "tolerance", 60.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/STOCK_POOL_REFERENCE/*/lastPatchUT",
+         "tolerance", 60.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/GAME_ACTION/ut",
+         "tolerance", 60.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/PARSEK_GAME_STATE/GAME_STATE_EVENT/ut",
+         "tolerance", 60.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/GAME_ACTION/actionId",
+         "ignore", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekScenario/GAME_STATE/LEDGER/GAME_ACTION/dedupKey",
+         "ignore", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:SentinelScenario/NextSpawnTime", "ignore", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:ContractSystem/CONTRACTS/CONTRACT:Offered", "skip-node", 0.0),
+        ("persistent.sfs", "GAME/FLIGHTSTATE/VESSEL:SpaceObject", "skip-node", 0.0),
+        ("persistent.sfs", "GAME/ROSTER/KERBAL:Applicant", "skip-node", 0.0),
+        ("persistent.sfs", "GAME/SCENARIO:ParsekRaceScenario/SHARED", "skip-node", 0.0),
     )
+
+    # One committed save has no applicants, another no MechJeb and no time of its own saving.
+    MORE_SAVES = ("cs-career-mun4", "career-earned-ksc", "minmus-duna-recorded")
+    # No committed save is a race save; the name is the C# constant's.
+    RACE_ONLY = ("GAME/SCENARIO:ParsekRaceScenario/SHARED",)
 
     def test_the_mask_is_pinned(self):
         self.assertEqual(tuple((e.file_glob, e.key_glob, e.kind, e.tolerance)
@@ -498,11 +552,17 @@ class EquivalenceMaskPinTests(unittest.TestCase):
             self.assertGreater(len(e.reason), 20, e)
 
     def test_every_entry_matches_a_value_of_a_real_career_save(self):
-        with open(os.path.join(FIXTURE, "persistent.sfs"), encoding="utf-8") as fh:
-            paths = _mask_paths(fh.read())
+        paths = set()
+        for save in self.MORE_SAVES:
+            with open(os.path.join(HARNESS, "fixtures", "saves", save, "persistent.sfs"),
+                      encoding="utf-8") as fh:
+                paths |= _mask_paths(fh.read())
         for e in rp.EQUIVALENCE_MASK:
-            self.assertTrue(any(rp.fnmatch.fnmatchcase(p, e.key_glob) for p in paths),
-                            "%s matches nothing in %s" % (e.key_glob, FIXTURE))
+            self.assertEqual(e.key_glob not in self.RACE_ONLY,
+                             any(rp.fnmatch.fnmatchcase(p, e.key_glob) for p in paths), e.key_glob)
+        self.assertEqual(self.RACE_ONLY, ("GAME/SCENARIO:%s/%s" % (
+            rp.RACE_MARK_SCENARIO,
+            RaceMarkSourceSyncTests()._const("RaceSharedMark.cs", "NodeName")),))
 
     def test_validate_mask_names_each_shape_fault(self):
         bad = (
@@ -647,10 +707,93 @@ class SaveEquivalenceTests(unittest.TestCase):
         self.assertIn(head, BASE_SFS)
         res = self.diff(_base_save(), self.with_sfs(
             head, head + "\t\tVESSEL\n\t\t{\n\t\t\ttype = SpaceObject\n\t\t}\n"))
-        self.assertEqual([(rp.EQ_NODE_MISSING, "GAME/FLIGHTSTATE/VESSEL:SpaceObject")],
-                         [(f.kind, f.where) for f in res.findings])
+        self.assertEqual((), res.findings)
+        self.assertEqual(["GAME/FLIGHTSTATE/VESSEL:SpaceObject"], [m.where for m in res.masked])
         kerbal = saveparse.parse_sfs("KERBAL\n{\n\ttype = Applicant\n}\n").root.nodes[0]
         self.assertEqual("KERBAL:Applicant", rp._node_label(kerbal))
+
+    SESSION = """GAME
+{
+	FLIGHTSTATE
+	{
+		VESSEL
+		{
+			pid = %(id)s
+			type = Ship
+			sit = PRELAUNCH
+			lat = -0.0489098%(small)s
+			alt = 140.03%(small)s
+			PART
+			{
+				uid = %(id)s
+				temp = 302.%(small)s
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = ContractSystem
+		CONTRACTS
+		{
+			CONTRACT
+			{
+				guid = accepted
+				state = Active
+			}
+			CONTRACT
+			{
+				guid = %(id)s
+				state = Offered
+			}
+		}
+	}
+	SCENARIO
+	{
+		name = ParsekScenario
+		GAME_STATE
+		{
+			LEDGER
+			{
+				GAME_ACTION
+				{
+					ut = 1305.%(small)s
+					actionId = act_%(id)s
+					fundsSpent = 2932
+				}
+			}
+		}
+	}
+}
+"""
+
+    def test_two_sessions_of_one_player_match_and_a_rival_s_mark_on_one_does_not(self):
+        """What stock draws and settles anew in each session is masked, and nothing beside it is."""
+        a = self.SESSION % {"id": "1111", "small": "1"}
+        b = self.SESSION % {"id": "2222", "small": "2"}
+        run = lambda sfs: self.diff({"persistent.sfs": a.encode()}, {"persistent.sfs": sfs.encode()})
+        self.assertEqual((rp.STATUS_PASS, ()), (run(b).status, run(b).findings))
+        self.assertEqual(8, len(run(b).masked))
+        action = b[b.index("\t\t\t\tGAME_ACTION"):b.index("\t\t\t}\n\t\t}\n\t}\n}")]
+        ship = b[b.index("\t\tVESSEL"):b.index("\t}\n\tSCENARIO")]
+        for what, old, new in (
+                ("a ship more", ship, ship + ship), ("another state", "PRELAUNCH", "LANDED"),
+                ("a ship pushed ten meters aside", "-0.0489098", "-0.0488"),
+                ("a ship lifted", "140.03", "141.03"), ("a hot part", "= 302.", "= 402."),
+                ("an accepted contract finished", "state = Active", "state = Completed"),
+                ("an offer accepted", "state = Offered", "state = Active"),
+                ("money spent", "fundsSpent = 2932", "fundsSpent = 5864"),
+                ("a row more", action, action + action)):
+            with self.subTest(what):
+                self.assertIn(old, b)
+                self.assertEqual(rp.STATUS_FAIL, run(b.replace(old, new, 1)).status)
+
+    def test_two_saves_without_a_game_prove_nothing(self):
+        for a, b in ((b"", b""), (b"", b" \n"), (b"junk", b"junk"), (b"GAME\n{\n", b"GAME\n{\n"),
+                     (b"\0", b"\0"), (b"GAME\n{\n}\n", b"GAME\n{\n}\n")):
+            with self.subTest(a=a, b=b):
+                self.assertEqual(rp.STATUS_ERROR, self.diff(
+                    {"persistent.sfs": a}, {"persistent.sfs": b}).status)
+        self.assertEqual(rp.STATUS_FAIL, self.diff(_base_save(), {"persistent.sfs": b""}).status)
 
     def test_a_tolerance_reads_a_list_number_by_number(self):
         for x, y, same in (("1,2,3", "1,2.05,3", True), ("1,2,3", "1,2.2,3", False),
