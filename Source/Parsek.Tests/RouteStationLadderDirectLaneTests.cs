@@ -19,8 +19,8 @@ namespace Parsek.Tests
     public class RouteStationLadderDirectLaneTests : IDisposable
     {
         internal const string Fixture = "station-direct-recorded";
-        private const string TugToB = "7cf9ba6a4a054634b29fddbb67cf2490";
-        private const uint StationAPid = 2710512000u, StationBPid = 2710513000u;
+        internal const string TugToB = "7cf9ba6a4a054634b29fddbb67cf2490";
+        internal const uint StationAPid = 2710512000u, StationBPid = 2710513000u;
         // The lane's drive: Station B's move, the activation and the save inside the extra lap.
         private const double DDeg = -54.0, ActivateUT = 7355.0, SaveUT = 10380.0;
         private readonly List<string> lines = new List<string>();
@@ -63,7 +63,7 @@ namespace Parsek.Tests
             public string OneLapDegrees;
         }
 
-        private static F.Loaded LoadLane()
+        internal static F.Loaded LoadLane()
         {
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), Fixture);
             Assert.True(Directory.Exists(dir), "fixture missing: " + dir);
@@ -74,7 +74,7 @@ namespace Parsek.Tests
         private static double DockAtB(F.Loaded f, string tug) => f.Tree.BranchPoints.Single(
             b => b.Type == BranchPointType.Dock && b.ParentRecordingIds.Contains(tug)).UT;
 
-        private static Route DirectRoute(F.Loaded f, string tug)
+        internal static Route DirectRoute(F.Loaded f, string tug)
         {
             double undock = f.Committed[F.IndexOf(f, tug)].StartUT, dock = DockAtB(f, tug);
             return new Route
