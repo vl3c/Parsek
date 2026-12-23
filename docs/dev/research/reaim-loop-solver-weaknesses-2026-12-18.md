@@ -40,7 +40,10 @@ Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order 
   the landing build plan open (step S2); the departure restitch designed and measured, not built (S3,
   `docs/dev/plans/plan-reaim-departure-restitch.md`).
 - W2: ruled 2026-12-20, build the overlapping copies in 1.0.6 (every window); step S7.
-- W3: open, the moon launch first (S5); the fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
+- W3: open. W3a, the moon launch, is designed and measured (2026-12-22,
+  `docs/dev/plans/plan-reaim-moon-launch.md`, todo REAIM-MOON-LAUNCH), not built. W3g is read and
+  tested (2026-12-22): aerocapture and direct entry ARE aimed, only the turns at the target's edge
+  pass an aerocapture by. The fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
 - W4: open, one design pass with the supply route waits (S6, routes R7).
 - W5: done, #3308 (20 of 20 Moho and Eeloo windows on the planet).
 - W6, W7: open (S8). W8: open (S9). W9: the supply route station ladder (routes track).
@@ -135,6 +138,9 @@ The player sees "this mission loops un-aimed": the transfer replays where the ta
   the two planets (the climb out of the launch moon belongs to the replayed launch side) and
   add the launch moon's phase as one more periodic constraint for W4. No new solver.
   Medium; needs a recorded fixture and a lane.
+  CHECKED 2026-12-22 (`ReaimMoonLaunchTests`): the reason is `target 'Sun' is not a direct child of
+  the common ancestor 'Kerbin' (deep/multi-hop, deferred)`. With a kept Kerbin parking orbit the
+  commit cuts the flight there and the loop IS aimed, but the moon's place and the pad are off.
 - W3b. A mid-course burn that changes the semi-major axis by more than 5 percent, a
   heliocentric park that is not near-circular and co-orbital for at least one whole
   revolution, or a park of more than one kept revolution ("transfer departs from a
@@ -159,6 +165,8 @@ The player sees "this mission loops un-aimed": the transfer replays where the ta
   in `design-mission-periodicity.md`. The docs say the classifier declines it; by my reading
   an on-rails approach hyperbola would still give an arrival leg, so which part declines is
   unverified. Aerobraking at Duna is common play, so this deserves one reading lane.
+  CHECKED 2026-12-22 (`ReaimMoonLaunchTests`): the reading is right. Both are accepted and take the
+  rotation hold; the classifier declines only a ship that was never on rails inside the target's SOI.
 
 ### W4. The waits are not solved as one schedule (O10)
 
@@ -422,7 +430,9 @@ The GitHub API was not reachable from this session; licences were read from the 
   split (96 / 4 percent) is one Duna window from June.
 - W2: the cadence multiples for Dres and Jool are arithmetic; only Moho 1 and Eeloo 5 are
   measured.
-- W3a: the moon-launch refusal is a code read; no test, lane or log shows it.
-- W3g: whether the classifier or the hold planner declines an aerocapture arrival.
+- W3a: ~~the moon-launch refusal is a code read; no test, lane or log shows it.~~ Tested 2026-12-22;
+  no lane yet.
+- W3g: ~~whether the classifier or the hold planner declines an aerocapture arrival.~~ Neither, tested
+  2026-12-22.
 - W10: what the Logistics window shows when the dock countdown function returns false.
 - W12: the drift was a code read and arithmetic; measured in a headless model 2026-12-22.

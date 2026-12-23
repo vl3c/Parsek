@@ -9,6 +9,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import leases  # noqa: E402
+import slots  # noqa: E402
 
 NOW = 1_000_000.0
 WT_A = os.path.abspath(os.path.join(os.sep, "um", "Parsek-a"))
@@ -27,9 +28,15 @@ class NameTests(unittest.TestCase):
         self.assertEqual(".ksp-lease-stock-minimal-2.json", leases.lease_file_name("stock-minimal-2"))
         self.assertEqual("stock-minimal-2", leases.slot_from_lease_name(".ksp-lease-stock-minimal-2.json"))
         for name in (".ksp-lease-stock-minimal-2.json.tmp-5", ".ksp-slot-stock-minimal.lock",
-                     ".ksp-lease-nope.json", "x.json"):
+                     ".ksp-lease-.json", ".ksp-lease-a b.json", "x.json"):
             with self.subTest(name=name):
                 self.assertIsNone(leases.slot_from_lease_name(name))
+
+    def test_a_lease_file_of_an_unknown_profile_keeps_its_name(self):
+        self.assertEqual("future-pack-2",
+                         leases.slot_from_lease_name(".ksp-lease-future-pack-2.json"))
+        self.assertFalse(slots.is_known_slot("future-pack-2"))
+        self.assertTrue(slots.is_known_slot("stock-minimal-2"))
 
     def test_bad_slot_names_raise(self):
         with self.assertRaises(Exception):
