@@ -1,6 +1,6 @@
 namespace Parsek
 {
-    // Loop cuts that are the same for every launch of a flat unit (a supply route's docked time,
+    // Loop cuts that are the same for every launch of a flat unit (a supply route's or looped mission's docked time,
     // docs/dev/plans/plan-route-instant-docks.md). A re-aimed unit's cuts are not these: its
     // cadence is a synodic period far above its span, so nothing below applies to it.
     internal static partial class GhostPlaybackLogic
@@ -16,6 +16,16 @@ namespace Parsek
             return unit.LoiterCuts != null && unit.LoiterCuts.Count > 0
                 && unit.RelaunchSchedule == null
                 && !unit.ReaimPlan.HasValue && !unit.ReaimSchedule.HasValue;
+        }
+
+        /// <summary>
+        /// True when <paramref name="unit"/> leaves out a supply route's or looped mission's docked time, on either clock:
+        /// a flat unit's static cuts or a relaunch schedule's
+        /// (<see cref="MissionRelaunchSchedule.CarriesStayCuts"/>). Pure.
+        /// </summary>
+        internal static bool LeavesOutDockedTime(in LoopUnit unit)
+        {
+            return unit.RelaunchSchedule != null ? unit.RelaunchSchedule.CarriesStayCuts : CarriesStaticCuts(unit);
         }
 
         /// <summary>

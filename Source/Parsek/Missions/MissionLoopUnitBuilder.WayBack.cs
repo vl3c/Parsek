@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Parsek.Reaim;
+
+namespace Parsek
+{
+    // The waits of a supply route that flies on from its destination, back to its start station or
+    // to one other station (docs/dev/plans/plan-one-wait-schedule.md 4.2 and 4.4): the docked wait
+    // at the destination comes with the mission (Mission.RouteLadderStay), the coast of the leg
+    // after it is read here.
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>The docked wait a mission hands its station ladder, unset when it hands none.</summary>
+        private static StationLadderStay LadderStayOf(Mission mission, bool waitsAfterDock, double spanStartUT, double spanEndUT)
+        {
+            StationLadderStay stay = waitsAfterDock ? mission.RouteLadderStay : default;
+            stay.SpanSeconds = spanEndUT - spanStartUT;
+            return stay;
+        }
+
+        /// <summary>
+        /// The coast of the way back, or of the leg on to the next station, whose laps a launch may
+        /// change (<paramref name="returnLock"/> is the reading of the dock that leg ends at): the
+        /// ship's last one with a whole lap between its last undock and that meeting when laps of
+        /// it move the arrival at the station, else the direct hop's coast under one lap
+        /// (<see cref="StationLadderCoast.FromDirect"/>), else null. Every number comes from the
+        /// recording (the stations' laps from the recorded meetings), never from the live
+        /// stations: a run under way must find the coast its saved laps were counted in, whatever
+        /// the stations do meanwhile. Pure.
+        /// </summary>
+        internal static StationLadderCoast ReadCoastBack(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree,
+            in StationLockResult returnLock, in StationMeetingPoint destinationMeeting,
+            double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out string why)
+        {
+            why = "return meeting unread";
+            if (!returnLock.HaveMeeting || bodyInfo == null)
+                return null;
+            int carrier = FindMemberIndex(committed, memberIndices, returnLock.Candidate.Carrier);
+            List<OrbitSegment> segments = GatherSelfLineSegments(
+                committed, memberIndices, carrier, out _, out HashSet<string> shipRecordingIds);
+            List<double> dockEvents = CollectDockEventUTs(tree, shipRecordingIds);
+            double meetingUT = Math.Min(returnLock.Meeting.UT, returnLock.Candidate.UT);
+            double undockUT = double.NegativeInfinity;
+            for (int i = 0; i < dockEvents.Count; i++)
+                if (dockEvents[i] < meetingUT)
+                    undockUT = Math.Max(undockUT, dockEvents[i]);
+            why = "no undock before the way back";
+            if (!(undockUT > destinationMeeting.UT))
+                return null;
+
+            string body = returnLock.Meeting.BodyName;
+            BodyOrbitLimits? limits = bodyInfo is IBodyOrbitLimitsSource source
+                && source.TryGetOrbitLimits(body, out BodyOrbitLimits l) ? l : (BodyOrbitLimits?)null;
+            double mu = bodyInfo.GravParameter(body);
+            double startLap = RecordedLapSeconds(returnLock.Meeting, mu);
+            double startTolerance = MissionPeriodicity.ComputeStationToleranceSeconds(startLap, double.NaN);
+
+            List<ReaimLoiterCompressor.LoiterRun> runs =
+                ReaimLoiterCompressor.DetectRuns(segments, bodyInfo.GravParameter);
+            for (int i = runs.Count - 1; i >= 0; i--)
+            {
+                ReaimLoiterCompressor.LoiterRun run = runs[i];
+                if (run.BodyName != body || run.StartUT < undockUT - 1e-6 || run.EndUT > meetingUT + 1e-6)
+                    continue;
+                if (!StationLadder.LapsMoveTheArrival(run.PeriodSeconds, startLap, startTolerance))
+                    break;
+                why = null;
+                return new StationLadderCoast
+                {
+                    StartUT = run.StartUT,
+                    EndUT = run.EndUT,
+                    PeriodSeconds = run.PeriodSeconds,
+                    RecordedLaps = run.WholeRevs,
+                    SpanSeconds = spanEndUT - spanStartUT,
+                };
+            }
+
+            double destinationLap = RecordedLapSeconds(destinationMeeting, mu);
+            StationLadderCoast direct = StationLadderCoast.FromDirect(
+                new DirectCoastQuery
+                {
+                    Segments = segments,
+                    UndockUT = undockUT,
+                    MeetingUT = meetingUT,
+                    DockEventUTs = dockEvents,
+                    StationBody = body == destinationMeeting.BodyName ? body : null,
+                    Limits = limits,
+                    OriginPeriodSeconds = destinationLap,
+                    OriginToleranceSeconds = MissionPeriodicity.ComputeStationToleranceSeconds(destinationLap, double.NaN),
+                    DestinationPeriodSeconds = startLap,
+                    DestinationToleranceSeconds = startTolerance,
+                    SpanSeconds = spanEndUT - spanStartUT,
+                },
+                out DirectCoastRefusal refusal, out string detail);
+            why = direct != null ? null : refusal + (detail.Length > 0 ? " (" + detail + ")" : "");
+            return direct;
+        }
+
+        /// <summary>One lap of the orbit a recorded meeting was on, from its place and speed; NaN
+        /// without a speed or off a closed orbit. Pure.</summary>
+        internal static double RecordedLapSeconds(in StationMeetingPoint meeting, double mu)
+        {
+            if (!meeting.HasVelocity || !(mu > 0.0))
+                return double.NaN;
+            double inverseAxis = 2.0 / meeting.Inertial.magnitude - meeting.InertialVelocity.sqrMagnitude / mu;
+            return inverseAxis > 0.0 ? ReaimLoiterCompressor.OrbitalPeriod(1.0 / inverseAxis, mu) : double.NaN;
+        }
+
+        // The next station of a route that names one, read once per build and put into the ladder
+        // set (StationLadder.AppendNextConstraint). False with `reading` unset for every other route,
+        // and for one whose dock there cannot be told from the recording: no later reading can change
+        // that, so a ladder that waited for it would never launch again and give no reason. That route
+        // flies on as recorded.
+        private static bool AppendNextStation(
+            Mission mission, RecordingTree tree, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, ref ConstraintExtraction ladderExtraction,
+            out StationLockResult reading)
+        {
+            reading = default;
+            if (!StationNextLock.HasNextStation(mission))
+                return false;
+            reading = StationNextLock.Read(
+                mission, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
+                committed, bodyInfo as IStationGeometrySource);
+            StationLockMemo.Remember(StationNextLock.MemoKey(mission.Id), reading);
+            StationLoopCancel.ObserveRouteBackingNext(mission, reading, committed);
+            if (reading.State == StationLockState.NoStation || reading.State == StationLockState.NoMeetingPoint)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.InfoRateLimited("Mission", "station-next-untold|" + mission.Id,
+                        $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} next station " +
+                        $"pid={mission.RouteNextStation.StationPid.ToString(CultureInfo.InvariantCulture)} not told from the " +
+                        $"recording: {reading.State} ({reading.Reason}); the ship flies on as recorded",
+                        60.0);
+                reading = default;
+                return false;
+            }
+            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, mission.RouteNextStation);
+            return true;
+        }
+
+        // The unit's approaches with the one at the dock the run flies on to after `first`, when
+        // the ladder read one (`reading`, else default).
+        private static LoopStationApproachPlan AddLaterApproach(
+            LoopStationApproachPlan first, in StationLockResult reading, Mission mission, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
+        {
+            if (!reading.HaveCandidate)
+                return first;
+            LoopStationApproachPlan later = StationApproachPlanBuilder.TryBuildLater(
+                reading, first, tree, memberWindowByIndex, committed, out string reason);
+            if (!SuppressLogging)
+                ParsekLog.Info(LoopStationAnchor.Tag,
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} " +
+                    (later != null ? "station approach plan: " + later.Describe()
+                        : "no approach at the later dock: " + (reason ?? "?")));
+            if (first == null)
+                return later;
+            first.Next = later;
+            return first;
+        }
+
+        // The signature token of a run on to a next station: everything of it that comes with the
+        // mission, and the live station's class and bias from the last build's reading.
+        private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)
+        {
+            if (!StationNextLock.HasNextStation(mission))
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            StationLockFocus next = mission.RouteNextStation;
+            StationLadderStay stay = mission.RouteLadderStay;
+            sb.Append("NS:").Append(next.StationPid.ToString(ic)).Append('/').Append(next.StationGuid)
+                .Append('/').Append(next.DockUT.ToString("R", ic)).Append('/').Append(stay.StartUT.ToString("R", ic))
+                .Append('+').Append(stay.EndUT.ToString("R", ic)).Append('/').Append(stay.LapSeconds.ToString("R", ic))
+                .Append('/').Append(stay.HoldUT.ToString("R", ic));
+            if (bodyInfo is IStationGeometrySource source)
+                sb.Append('@').Append(StationLockMemo.SignatureToken(StationNextLock.MemoKey(mission.Id), source));
+            sb.Append('|');
+        }
+
+        // The signature token of a run that goes back; nothing for every other mission.
+        private static void AppendRouteWayBack(System.Text.StringBuilder sb, Mission mission)
+        {
+            if (!mission.RouteGoesBack)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            StationLadderStay stay = mission.RouteLadderStay;
+            sb.Append("WB:").Append(stay.StartUT.ToString("R", ic)).Append('+')
+                .Append(stay.EndUT.ToString("R", ic)).Append('/')
+                .Append(stay.LapSeconds.ToString("R", ic)).Append('|');
+        }
+    }
+}

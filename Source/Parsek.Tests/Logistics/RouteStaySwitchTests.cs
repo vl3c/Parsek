@@ -69,7 +69,9 @@ namespace Parsek.Tests.Logistics
             public bool RadiusThrows;
             public double RotationPeriod(string body) => body == "Kerbin" ? 21549.425 : double.NaN;
             public double OrbitPeriod(string body) => double.NaN;
-            public string ReferenceBodyName(string body) => null;
+            public bool MunOfKerbin;
+            public string ReferenceBodyName(string body) =>
+                !MunOfKerbin ? null : body == "Mun" ? "Kerbin" : body == "Kerbin" || body == "Duna" ? "Sun" : null;
             public double SoiRadius(string body) => 8.4e7;
             public double Radius(string body)
             {
@@ -675,6 +677,7 @@ namespace Parsek.Tests.Logistics
                 Assert.True(route.StaySwitch.IdleChecked);
                 Assert.False(route.HasCutRun);
                 Assert.Equal(0, cutBuilds);
+                Assert.Contains(logLines, l => l.Contains("launch schedule refuses (station-ladder) the docked stay cuts"));
                 Assert.NotNull(StationLaunchCommitment.For(
                     RouteBackingMission.BuildMission(route, 9000.0).Id, route.DispatchInterval));
             }

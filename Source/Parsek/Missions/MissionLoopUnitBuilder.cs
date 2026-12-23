@@ -319,6 +319,9 @@ namespace Parsek
             //        When this is shorter than the span the flight engine overlaps the whole mission
             //        with itself; when >= span it falls back to the single span instance.
             double span = spanEndUT - spanStartUT;
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = ResolveStayCuts(
+                mission, tree, committed, memberIndices, memberWindowByIndex, spanStartUT, spanEndUT, bodyInfo,
+                out int leadCuts);
             double cadence = mission.LoopTimeUnit == LoopTimeUnit.Auto
                 ? Math.Max(span, LoopTiming.MinCycleDuration)
                 : Math.Max(Math.Max(mission.LoopIntervalSeconds, span), LoopTiming.MinCycleDuration);
@@ -430,6 +433,7 @@ namespace Parsek
             string stationConstraintState = "skipped";
             uint emittedStationPid = 0;
             StationLockResult stationLock = default;
+            StationLockResult laterDockLock = default;
             // What the departure turn reads of the extraction (step 7h): the mission's launch body and
             // its constraints. The transfer row of a moon launch names the planet.
             ConstraintExtraction departureExtraction = default;
@@ -496,6 +500,8 @@ namespace Parsek
                     // reading outlives the origin until the next load.
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                 }
+                if (!StationNextLock.HasNextStation(mission))
+                    StationLoopCancel.ForgetRouteBackingNext(mission);
                 // Looped station dock step 6 (StationLoopCancel): the one station outside the
                 // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
                 // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,
@@ -534,11 +540,10 @@ namespace Parsek
                 // Solve may collapse two stations on equal laps into one constraint, which the
                 // ladder never does. Any other shape keeps the paths below.
                 phaseLocked = TryApplyStationLadder(
-                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock,
-                    stationLock.HaveDock ? stationLock.Dock.Carrier : null,
+                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock, stationLock,
                     memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
                     referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
+                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock);
                 if (!phaseLocked && SolveLocksPhase(solution))
                 {
                     phaseAnchorUT = solution.NextWindowUT;
@@ -566,7 +571,17 @@ namespace Parsek
                     // launches no more often than that. The realistic faithful gap (days for an
                     // inter-body mission) is >> span, so this floor only bites a pathological short-gap
                     // config (where it correctly merges to one-at-a-time single-instance playback).
-                    double minSpacing = cadence;
+                    // A locked station that is the only constraint (an orbit start that meets one
+                    // station) builds the lone-station schedule, timed to the station alone (owner
+                    // ruling Q6), except on a supply route's backing mission (ShouldBuildLoneStationSchedule).
+                    bool loneStation = DecideLoneStationSchedule(mission, tree, stationLock, extraction.Constraints);
+                    // Docked time on the ground is left out of every launch, so the
+                    // throttle and the floor read the played run. The lone-station schedule takes no
+                    // cuts and plays the recorded run, so it is spaced for that one.
+                    MissionRelaunchSchedule.StayCuts stayCuts = loneStation ? null : ResolveScheduleStayCuts(
+                        dockedCuts, leadCuts, extraction, spanStartUT, spanEndUT);
+                    double playedSpan = PlayedSpan(stayCuts, span);
+                    double minSpacing = ScheduleSpacing(mission, stayCuts, cadence);
                     // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md): builder-side
                     // engagement rules 2 and 5 (a phasing run exists on the owner's own segments
                     // before the rendezvous/SOI guard; the extraction UT0 coincides with the span
@@ -578,15 +593,12 @@ namespace Parsek
                         bodyInfo, mission.Name);
                     // A station-locked schedule keeps the launches the last build resolved while
                     // they are still admissible under this build's reading (StationLaunchCommitment).
-                    // A locked station that is the only constraint (an orbit start that meets one
-                    // station) builds the lone-station schedule, timed to the station alone (owner
-                    // ruling Q6), except on a supply route's backing mission (ShouldBuildLoneStationSchedule).
-                    bool loneStation = DecideLoneStationSchedule(mission, tree, stationLock, extraction.Constraints);
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             extraction.Constraints, extraction.Support, extraction.UT0, referenceUT,
                             bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             extraction.LaunchBodyName, transitedBodyRotationMode, knobInput,
-                            StationLaunchCommitment.For(mission.Id, minSpacing), loneStation))
+                            StationLaunchCommitment.For(mission.Id, minSpacing), loneStation,
+                            stayCuts: stayCuts))
                     {
                         if (sched.IsStationLocked)
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
@@ -609,7 +621,7 @@ namespace Parsek
                                     sched.NoLaunchScannedUntilUT.ToString("F0", CultureInfo.InvariantCulture) +
                                     "); the schedule scans on as time moves");
                         }
-                        else if (sched.IsStationLocked || sched.MinIntervalSeconds >= span)
+                        else if (sched.IsStationLocked || sched.MinIntervalSeconds >= playedSpan)
                         {
                             relaunchSchedule = sched;
                             phaseAnchorUT = sched.FirstLaunchUT;             // L_0 (>= the first-play floor)
@@ -655,12 +667,12 @@ namespace Parsek
                 }
             }
 
-            // 7e-ii. A supply route's docked time left out of its loop: the timing above is final, so
-            //        the unit is known to be flat or not. Null (every other mission) changes nothing.
-            ApplyRouteStayCuts(
-                mission, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
+            // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
+            //        timing above is final, so the unit is known to be flat or not. None changes nothing.
+            ApplyStayCuts(
+                mission, dockedCuts, leadCuts, autoLoopIntervalSeconds, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
                 relaunchSchedule, phaseLocked, solution.P,
-                ref loiterCuts, ref effectiveCadence, ref effectiveOverlapCadence);
+                ref loiterCuts, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
 
             // M4c arrival-amber transition (set/clear once per change): evaluated on EVERY build,
             // not just inside the re-aim branch, so the amber also CLEARS when re-aim disengages,
@@ -714,6 +726,8 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
+                stationApproach = AddLaterApproach(
+                    stationApproach, laterDockLock, mission, tree, memberWindowByIndex, committed);
             }
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
@@ -1638,18 +1652,20 @@ namespace Parsek
         /// (<see cref="Mission.RouteLadderBaseDeferred"/>) is not put on the ladder this build.
         /// Only a route-focused unit (<paramref name="destinationLocked"/>) whose start station
         /// was read (<paramref name="originRead"/>) is tried; any other unit returns false at
-        /// once, with no line.
+        /// once, with no line. <paramref name="laterDockLock"/> is the reading of the dock the run
+        /// flies on to from its destination, when the ladder times one.
         /// </summary>
         private static bool TryApplyStationLadder(
             bool destinationLocked, bool originRead, Mission mission, RecordingTree tree, ConstraintExtraction extraction,
-            in StationLockResult originLock, Recording dockCarrier,
+            in StationLockResult originLock, in StationLockResult stationLock,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
             double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo,
             double cadence, double span, TransitedBodyRotationMode transitedBodyRotationMode,
             ref MissionRelaunchSchedule relaunchSchedule, ref double phaseAnchorUT,
-            ref double effectiveCadence, ref double effectiveOverlapCadence)
+            ref double effectiveCadence, ref double effectiveOverlapCadence, out StationLockResult laterDockLock)
         {
+            laterDockLock = default;
             if (!destinationLocked || !originRead)
                 return false;
             var ic = CultureInfo.InvariantCulture;
@@ -1671,12 +1687,16 @@ namespace Parsek
                         mission, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
                         committed, bodyInfo as IStationGeometrySource);
                     bool returnStrict = StationLadder.TryAppendReturnConstraint(ref ladderExtraction, returnLock);
+                    bool fliesOn = AppendNextStation(mission, tree, memberWindowByIndex, committed, bodyInfo,
+                        ref ladderExtraction, out StationLockResult nextLock);
+                    bool waitsAfterDock = mission.RouteGoesBack || fliesOn;
                     // The coast rung 2 changes the laps of: the ship's last whole-lap coast before
                     // the destination dock. Read on the docking ship's own line (the unit's owner can
                     // be the start station's piece the undock left behind) and with the
                     // destination-only extraction (the start station's undock would close the guard
                     // at once).
-                    int carrierIndex = FindMemberIndex(committed, memberIndices, dockCarrier);
+                    int carrierIndex = FindMemberIndex(
+                        committed, memberIndices, stationLock.HaveDock ? stationLock.Dock.Carrier : null);
                     double minSpacing = cadence;
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
                     string pinSource = pins != null ? "session" : "none";
@@ -1696,11 +1716,20 @@ namespace Parsek
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
                         bodyInfo, mission.Id,
                         StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins));
+                    // A run back to the start station, or on to one more, also waits after its first
+                    // dock: docked, and on the leg that follows.
+                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT);
+                    string noCoastBack = "not asked";
+                    StationLadderCoast coastBack = waitsAfterDock && stationLock.HaveMeeting
+                        ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
+                            spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
+                        : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
-                            mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT)
+                            mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
+                            stay, coastBack)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
@@ -1708,7 +1737,10 @@ namespace Parsek
                         if (!double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                         relaunchSchedule = sched;
-                        phaseAnchorUT = sched.FirstLaunchUT;
+                        laterDockLock = fliesOn ? nextLock : returnStrict ? returnLock : default;
+                        // No launch that meets the next station found yet: the unit parks like a
+                        // station-locked one with none.
+                        phaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
                         effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
                             ? Math.Max(span, cadence)
                             : Math.Max(span, sched.MinIntervalSeconds);
@@ -1723,7 +1755,12 @@ namespace Parsek
                                 $"cadence={effectiveCadence.ToString("F2", ic)}s " +
                                 $"kept={sched.CommittedLaunchesKept.ToString(ic)} " +
                                 $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
-                                $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}",
+                                $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}" +
+                                (fliesOn ? $" next={nextLock.State} ({nextLock.Reason})" : "") +
+                                (waitsAfterDock
+                                    ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
+                                      $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]"
+                                    : ""),
                                 60.0);
                         return true;
                     }
@@ -3383,6 +3420,8 @@ namespace Parsek
                     if (m.SpanStartFloorUT > 0.0)
                         sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
                     AppendRouteStayCuts(sb, m);
+                    AppendRouteWayBack(sb, m);
+                    AppendRouteNextStation(sb, m, bodyInfo);
                     AppendHiddenPartDigest(sb, m, ic);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold

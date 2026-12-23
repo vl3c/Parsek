@@ -151,5 +151,73 @@ namespace Parsek.Tests
             Assert.True(withVelocity > 0, "no meeting carried a velocity:\n" + report);
             Assert.False(lines.Any(l => l.StartsWith("BAD ", StringComparison.Ordinal)), report);
         }
+
+        // Lane RDK-6: after its delivery the player flew Station B back onto the ship. Nobody moved B after
+        // the flight, so its route must run.
+        [Fact]
+        public void AStationFlownDuringTheRecording_ReadsMatchWhereNobodyMovedItAfterwards()
+        {
+            const uint stationB = 2710513000u;
+            RouteDestinationLockTests.Loaded f = RouteDestinationLockTests.Load(
+                "bdock-station-flown-recorded", "b2e446d00feb4ee299b7ceee65421a1a");
+            BranchPoint dock = f.Tree.BranchPoints
+                .Where(b => b.Type == BranchPointType.Dock && b.TargetVesselPersistentId == stationB)
+                .OrderBy(b => b.UT).First();
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(
+                f.Tree.Recordings[dock.ParentRecordingIds[0]], dock.UT, f.Tree.Recordings[dock.ChildRecordingIds[0]],
+                null, StationMeetingPointTests.Bodies, out StationMeetingPoint m));
+            StationLiveOrbit live = f.Source.Live[stationB];
+            StationOrbitMatchResult r = StationOrbitMatch.Classify(m, null, live);
+            string read = r.Class + " " + r.SpeedDeltaMetersPerSecond.ToString("F3", CultureInfo.InvariantCulture)
+                + " m/s, " + r.MissDistanceMeters.ToString("F0", CultureInfo.InvariantCulture) + " m";
+            Assert.True(r.Class == StationOrbitClass.Match, read);
+            Assert.InRange(r.SpeedDeltaMetersPerSecond, 1.85, 1.95);
+
+            // The first section alone read 2.52 m/s.
+            StationMeetingPoint stubOnly = m;
+            stubOnly.HasSettledVelocity = false;
+            StationOrbitMatchResult before = StationOrbitMatch.Classify(stubOnly, null, live);
+            Assert.True(before.MovedBySpeed);
+            Assert.InRange(before.SpeedDeltaMetersPerSecond, 2.50, 2.55);
+
+            // Pushed further by the player after the flight, it still holds the route.
+            live.Elements.semiMajorAxis += 1500.0;
+            Assert.Equal(StationOrbitClass.Moved, StationOrbitMatch.Classify(m, null, live).Class);
+        }
+
+        // The first 0.04 s after a couple reads the speed about 0.76 m/s off on every recorded dock that has
+        // such a stub: the size of the misread the second reading takes out.
+        [Fact]
+        public void EveryRecordedDockWithAStub_MisreadsTheSpeedByUnderOneMeterPerSecond()
+        {
+            var rows = new List<string>();
+            var bad = new List<string>();
+            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0)
+                    continue;
+                foreach (RecordingTree tree in RecordingStore.CommittedTrees)
+                    foreach (BranchPoint bp in tree.BranchPoints ?? new List<BranchPoint>())
+                    {
+                        if (bp.Type != BranchPointType.Dock || bp.ParentRecordingIds?.Count != 1
+                            || bp.ChildRecordingIds?.Count != 1
+                            || !tree.Recordings.TryGetValue(bp.ParentRecordingIds[0], out Recording parent)
+                            || !tree.Recordings.TryGetValue(bp.ChildRecordingIds[0], out Recording stack)
+                            || !StationMeetingPointMath.TryFromDockBranchPoint(parent, bp.UT, stack, null,
+                                b => Bodies(b) ?? StationMeetingPointTests.Bodies(b), out StationMeetingPoint m)
+                            || !m.HasSettledVelocity)
+                            continue;
+                        double off = (m.SettledVelocity - m.InertialVelocity).magnitude;
+                        rows.Add(Path.GetFileName(saveDir) + " " + bp.UT.ToString("F2", CultureInfo.InvariantCulture)
+                            + " " + off.ToString("F2", CultureInfo.InvariantCulture));
+                        if (!(off < 1.0))
+                            bad.Add(rows[rows.Count - 1]);
+                    }
+            }
+            OptimizerRepeatPassSweepTests.Reset();
+            Assert.True(rows.Count >= 6, "the fixtures' stubs were not read: " + string.Join("; ", rows));
+            Assert.True(bad.Count == 0, string.Join("; ", bad));
+        }
     }
 }

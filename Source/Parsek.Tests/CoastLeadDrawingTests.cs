@@ -130,7 +130,7 @@ namespace Parsek.Tests
                             live, unit.PhaseAnchorUT, D.UndockUT, D.SpanS, unit.RelaunchSchedule, null, 0.0).LoopUT;
                     if (unit.RelaunchSchedule != null && unit.RelaunchSchedule.LadderExtraSeconds(0) > 0.0)
                         repeats++;
-                    Assert.False(GhostPlaybackLogic.TryGetActiveCoastHold(unit, live, out _, out _));
+                    Assert.False(GhostPlaybackLogic.TryGetActiveCoastHolds(unit, live, out _));
                     Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, live, loopUT));
                 }
             }
