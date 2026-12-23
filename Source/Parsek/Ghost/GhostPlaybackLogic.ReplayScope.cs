@@ -3,8 +3,8 @@ namespace Parsek
     /// <summary>
     /// Whether one committed recording is history now, as every scene asks it: FLIGHT's playback
     /// flags, the map's ghost line, the Space Center and the Tracking Station all read
-    /// <see cref="GhostPlaybackLogic.ResolveReplayScope"/>, so none of them can show a ghost or
-    /// spawn a vessel the others hold back.
+    /// <see cref="GhostPlaybackLogic.ResolveReplayScope"/>, each saying which recordings it draws
+    /// on a loop clock.
     /// </summary>
     internal struct GhostReplayScope
     {

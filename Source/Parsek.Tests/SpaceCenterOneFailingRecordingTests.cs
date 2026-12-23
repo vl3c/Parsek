@@ -124,7 +124,11 @@ namespace Parsek.Tests
             string turn = BodyOf(src, "private void UpdateKscRecordingPlayback(");
             Assert.DoesNotMatch(new Regex(@"\bcontinue\s*;"), turn);
             Assert.DoesNotMatch(new Regex(@"\b(for|foreach|while)\s*\("), turn);
-            Assert.Contains("GhostPlaybackLogic.ResolveReplayScope(", turn);
+            // Every spawn asks the spawn half of the rule (a loop does not lift it), the ghost the other.
+            Assert.Contains("rec, currentLoopUnits.IsMember(i) || rec.LoopPlayback, currentUT,", turn);
+            Assert.Contains("TryLoopFirstRunSpawnKsc(i, rec, currentUT, replayScope.HoldsSpawn);", turn);
+            Assert.Contains("if (currentUT > rec.EndUT && !replayScope.HoldsSpawn)", turn);
+            Assert.Equal(1, Regex.Matches(turn, @"replayScope\.HidesGhost").Count);
             Assert.Contains("RunKscSpawnOnlyDispatch(", turn);
             Assert.Contains("TrySpawnAtRecordingEnd(i, rec, loopFirstRun: rec.LoopPlayback);", turn);
             Assert.Contains("TryLoopFirstRunSpawnKsc(", turn);
