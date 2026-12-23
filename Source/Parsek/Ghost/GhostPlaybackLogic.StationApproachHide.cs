@@ -129,7 +129,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, out LoopApproachTimeline timeline)
         {
             timeline = LoopApproachTimeline.Recorded;
-            if (!TryGetActiveCoastHold(unit, currentUT, out _, out _)
+            if (!TryGetActiveCoastHolds(unit, currentUT, out _)
                 || !unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out long cycleIndex))
                 return false;
             timeline = ResolveLaunchApproachTimeline(

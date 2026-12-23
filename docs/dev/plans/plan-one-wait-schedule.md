@@ -81,10 +81,15 @@ a commit 3 cell pins that. For a free ship it is lane LSD-12, not flown at this 
 
 ### 3.1 Clock output
 
-`LaunchTimingEntry` has a list of cuts but only ONE extension. [read] It gets `Inserts`: a sorted list of
-`{ AtUT, Seconds, WrapStartUT, WrapPeriod, HoldUT }`. `ExtensionSeconds`, `ExtensionWrapStartUT`, `HoldUT` become
-views of a one-entry list. `EffectiveSpanSeconds = span - cuts + sum(inserts)`. The dock instant after a wait and
-the body-fixed shift (`LadderEventShiftSeconds`) sum the cuts and inserts before the event. A wrap lies strictly
+As built (commit 2, 2026-12-23): `LaunchTimingEntry.Inserts` is a list of `LoopInsert { AtUT, Seconds, LapSeconds,
+Holds }` in recorded order, the counterpart of its list of cuts. A wait repeats the recorded lap that starts at `AtUT`,
+or (`Holds`) keeps the clock at `AtUT` while the ship flies on. `EffectiveSpanSeconds = span - cuts + sum(inserts)`.
+One pair of functions maps both ways for every reader (`GhostPlaybackLogic.LaunchInserts.cs`:
+`RemoveInsertsFromPhase`, `AddInsertsToPhase`); the span clock, the station approach's timeline, the end of a fall and
+the map's hold window go through it. The knob and the ladder still add at most one wait, so nothing plays differently
+yet; `LaunchInsertsTests` pins one wait bit for bit against the old mapping and runs two waits with a cut.
+Left for commit 3: the list may only be handed over sorted, and the ladder's dock instant after a wait
+(`LadderEventShiftSeconds`) still knows one coast; it has to sum the waits before the event. A wait lies strictly
 after the dock and before the undock, so cargo still moves once.
 
 ## 4. The search

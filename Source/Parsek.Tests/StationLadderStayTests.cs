@@ -229,7 +229,7 @@ namespace Parsek.Tests
                 Assert.Equal(rung, l.Rung);
                 LaunchTimingEntry t = Timing(s, c);
                 Assert.Equal(StayStart, Assert.Single(t.Cuts).StartUT);
-                Assert.Equal(0.0, t.ExtensionSeconds);
+                Assert.Equal(0.0, GhostPlaybackLogic.TotalInsertLength(t.Inserts));
                 Assert.Equal(Span - 5 * TS, t.EffectiveSpanSeconds, 6);
                 Assert.True(s.LaunchRetimesCoast(c));
                 Assert.Equal(0.0, s.LadderExtraSeconds(c));

@@ -3279,14 +3279,10 @@ namespace Parsek
         public double ResidualSeconds;         // combined worst residual at the chosen (k, d)
         public bool WithinTolerance;
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> Cuts; // static cuts (+ phasing cut when d < 0)
-        public double ExtensionSeconds;        // d > 0 ? d * T_park : 0
-        public double ExtensionWrapStartUT;    // RunEndUT - T_park (recorded; valid when ExtensionSeconds > 0)
-        public double ExtensionWrapPeriod;     // T_park
-        /// <summary>The recorded instant the clock waits at for the whole extension while the ship
-        /// flies on round its orbit (a direct hop's extra laps, <see cref="StationLadderCoast.HoldUT"/>);
-        /// NaN for the wrap.</summary>
-        public double HoldUT;
-        public double EffectiveSpanSeconds;    // span - totalCut + extension (per-launch spacing)
+        /// <summary>The waits this launch adds, in recorded order; null for none. The knob and the
+        /// ladder add at most one, d whole laps of their coast.</summary>
+        public IReadOnlyList<LoopInsert> Inserts;
+        public double EffectiveSpanSeconds;    // span - totalCut + inserts (per-launch spacing)
     }
 
     /// <summary>Where a locked station sits in a schedule's constraint groups.</summary>
@@ -4073,7 +4069,7 @@ namespace Parsek
             long d, double residualSeconds, bool withinTolerance, double holdUT = double.NaN)
         {
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = staticCuts;
-            double extension = 0.0;
+            LoopInsert[] inserts = null;
             if (d < 0)
             {
                 var merged = new List<GhostPlaybackLogic.LoopCut>(
@@ -4092,20 +4088,27 @@ namespace Parsek
             }
             else if (d > 0)
             {
-                extension = d * periodSeconds;
+                bool holds = !double.IsNaN(holdUT);
+                inserts = new[]
+                {
+                    new LoopInsert
+                    {
+                        AtUT = holds ? holdUT : runEndUT - periodSeconds,
+                        Seconds = d * periodSeconds,
+                        LapSeconds = periodSeconds,
+                        Holds = holds,
+                    },
+                };
             }
-            double totalCut = GhostPlaybackLogic.TotalCutLength(cuts);
             return new LaunchTimingEntry
             {
                 KeptRevs = recordedRevs + d,
                 ResidualSeconds = residualSeconds,
                 WithinTolerance = withinTolerance,
                 Cuts = cuts,
-                ExtensionSeconds = extension,
-                ExtensionWrapStartUT = double.IsNaN(holdUT) ? runEndUT - periodSeconds : double.NaN,
-                ExtensionWrapPeriod = periodSeconds,
-                HoldUT = holdUT,
-                EffectiveSpanSeconds = spanSeconds - totalCut + extension,
+                Inserts = inserts,
+                EffectiveSpanSeconds = spanSeconds - GhostPlaybackLogic.TotalCutLength(cuts)
+                    + GhostPlaybackLogic.TotalInsertLength(inserts),
             };
         }
 

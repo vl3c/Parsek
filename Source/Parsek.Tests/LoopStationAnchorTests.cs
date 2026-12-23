@@ -627,7 +627,8 @@ namespace Parsek.Tests
 
         // Span start 0, the wrapped rev [100, 200) played twice more (extension 200 s).
         private static GhostPlaybackLogic.LoopApproachTimeline Extended(double nowUT)
-            => new GhostPlaybackLogic.LoopApproachTimeline(0.0, nowUT, null, 100.0, 200.0, 100.0);
+            => new GhostPlaybackLogic.LoopApproachTimeline(0.0, nowUT, null,
+                new[] { new LoopInsert { AtUT = 100.0, Seconds = 200.0, LapSeconds = 100.0 } });
 
         [Fact]
         public void Timeline_MapsRecordedInstantsToTheirLastPassAndBack()

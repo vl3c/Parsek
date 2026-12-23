@@ -37,7 +37,7 @@ namespace Parsek
         internal static double ComputeUnitCoastLeadSeconds(
             in LoopUnit unit, double currentUT, double loopUT)
         {
-            if (!TryGetActiveCoastHold(unit, currentUT, out _, out _))
+            if (!TryGetActiveCoastHolds(unit, currentUT, out _))
                 return 0.0;
             double span = unit.SpanEndUT - unit.SpanStartUT;
             if (!(span > 0.0))
@@ -63,7 +63,7 @@ namespace Parsek
             leadSeconds = 0.0;
             if (clock == CoastLeadClock.Plain || unit.StationApproach == null
                 || unit.StationApproach.CarrierIndex != memberIndex || UnitMemberOverlaps(unit)
-                || !TryGetActiveCoastHold(unit, currentUT, out _, out _))
+                || !TryGetActiveCoastHolds(unit, currentUT, out _))
                 return false;
             SpanLoopFrame span = ComputeScheduledSpanLoopFrame(
                 currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
@@ -162,23 +162,21 @@ namespace Parsek
             => !segment.isPredicted && segment.eccentricity < 1.0 && segment.semiMajorAxis > 0.0;
 
         /// <summary>
-        /// The hold of the launch of <paramref name="unit"/> active at
-        /// <paramref name="currentUT"/>: the held recorded instant and the whole hold's length.
-        /// False for every launch that does not hold its clock. Pure.
+        /// The waits of the launch of <paramref name="unit"/> active at
+        /// <paramref name="currentUT"/> when at least one of them holds the clock
+        /// (<see cref="LoopInsert.Holds"/>). False for every launch that does not hold its clock. Pure.
         /// </summary>
-        internal static bool TryGetActiveCoastHold(
-            in LoopUnit unit, double currentUT, out double holdUT, out double holdSeconds)
+        internal static bool TryGetActiveCoastHolds(
+            in LoopUnit unit, double currentUT, out IReadOnlyList<LoopInsert> inserts)
         {
-            holdUT = double.NaN;
-            holdSeconds = 0.0;
+            inserts = null;
             MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
             if (schedule == null
                 || !schedule.TryResolveActiveLaunch(currentUT, out _, out long cycleIndex)
                 || !schedule.TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
-                || !(timing.ExtensionSeconds > 0.0) || double.IsNaN(timing.HoldUT))
+                || !AnyInsertHolds(timing.Inserts))
                 return false;
-            holdUT = timing.HoldUT;
-            holdSeconds = timing.ExtensionSeconds;
+            inserts = timing.Inserts;
             return true;
         }
 
@@ -199,8 +197,8 @@ namespace Parsek
 
         /// <summary>
         /// The live window a map line and icon of <paramref name="segment"/> stay up for, in a
-        /// launch that holds its clock inside it: the segment's recorded window with the whole
-        /// hold in it, so the line does not go after half the coast.
+        /// launch that holds its clock inside it: the segment's recorded window with every whole
+        /// hold inside it in it, so the line does not go after half the coast.
         /// <paramref name="startUT"/> and <paramref name="endUT"/> are the segment's bounds moved
         /// to the live clock by the map's epoch shift (live - loop time - lead, one value up to
         /// the hold's end and one hold longer after it); they come back as the two live instants
@@ -212,16 +210,23 @@ namespace Parsek
             LoopUnitSet units, ref double startUT, ref double endUT)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !TryGetActiveCoastHold(unit, currentUT, out double holdUT, out double holdSeconds)
+                || !TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts)
                 || !IsClosedRecordedOrbit(segment)
-                || !(holdUT >= segment.startUT && holdUT <= segment.endUT)
                 || !(loopUT >= segment.startUT && loopUT <= segment.endUT))
                 return false;
-            if (loopUT > holdUT + CoastLeadAgreeSeconds)
-                startUT -= holdSeconds;
-            else
-                endUT += holdSeconds;
-            return true;
+            bool widened = false;
+            for (int i = 0; i < inserts.Count; i++)
+            {
+                LoopInsert hold = inserts[i];
+                if (!hold.Holds || !hold.Applies || !(hold.AtUT >= segment.startUT && hold.AtUT <= segment.endUT))
+                    continue;
+                if (loopUT > hold.AtUT + CoastLeadAgreeSeconds)
+                    startUT -= hold.Seconds;
+                else
+                    endUT += hold.Seconds;
+                widened = true;
+            }
+            return widened;
         }
     }
 }

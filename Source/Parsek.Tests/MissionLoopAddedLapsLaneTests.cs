@@ -111,11 +111,11 @@ namespace Parsek.Tests
             Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry t));
             Assert.Equal(44519.10, launch, 2);
             Assert.Equal(5L, t.KeptRevs);
-            Assert.Equal(2790.94, t.ExtensionWrapPeriod, 2);
-            Assert.Equal(2.0 * t.ExtensionWrapPeriod, t.ExtensionSeconds, 6);
-            Assert.Equal(5581.89, t.ExtensionSeconds, 2);
+            Assert.Equal(2790.94, t.Inserts[0].LapSeconds, 2);
+            Assert.Equal(2.0 * t.Inserts[0].LapSeconds, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 6);
+            Assert.Equal(5581.89, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 2);
             Assert.Equal(1420.25, unit.SpanStartUT, 2);
-            double lapsOver = t.ExtensionWrapStartUT + t.ExtensionWrapPeriod - unit.SpanStartUT + t.ExtensionSeconds;
+            double lapsOver = t.Inserts[0].AtUT + t.Inserts[0].LapSeconds - unit.SpanStartUT + GhostPlaybackLogic.TotalInsertLength(t.Inserts);
             Assert.Equal(19167.69, lapsOver, 2);
             // The dock is one of the mission's own: no station approach hides what follows it.
             Assert.Null(unit.StationApproach);
@@ -136,7 +136,7 @@ namespace Parsek.Tests
             void Look(double rel, double stays, string recordingId, ReferenceFrame frame)
             {
                 double shift = SurfaceShift(f, units, unit, recordingId, launch + rel, launch, out drawn, out turnBack);
-                Assert.Equal(t.ExtensionSeconds, shift, 6);
+                Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), shift, 6);
                 Assert.Equal("5581.9", shift.ToString("F1", CultureInfo.InvariantCulture));
                 double from = drawn;
                 Assert.Contains(f.Committed[F.IndexOf(f, recordingId)].TrackSections, x => x.referenceFrame == frame
@@ -153,14 +153,14 @@ namespace Parsek.Tests
             // Stored against the ship's first piece, the one its name was given at the launch.
             Assert.Equal(ShipLaunch, against.anchorRecordingId);
             Assert.Equal(f.Tree.Recordings[Ship].ChainId, f.Tree.Recordings[ShipLaunch].ChainId);
-            Assert.Equal(t.ExtensionSeconds, ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack,
+            Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack,
                 new AnchorPose(
                 Vector3d.zero, Quaternion.identity, 0, ShipLaunch, ShipLaunch, "Kerbin")), 6);
             // Docked, in flight and then at the Space Center.
             Look(looks[2], 25.0, Docked, ReferenceFrame.Absolute);
             Look(looks[3], 25.0, Docked, ReferenceFrame.Absolute);
             Assert.True(ParsekKSC.IsKscDrawEligible(f.Committed[F.IndexOf(f, Docked)]));
-            Assert.Equal(93.2, GhostPlaybackLogic.LoopTurnBackDegrees(t.ExtensionSeconds, KerbinDay), 1);
+            Assert.Equal(93.2, GhostPlaybackLogic.LoopTurnBackDegrees(GhostPlaybackLogic.TotalInsertLength(t.Inserts), KerbinDay), 1);
 
             // The jump keeps the launch, with the Depot up to 10 s ahead of or behind its phase.
             foreach (double off in new[] { -10.0, 0.0, 10.0 })
@@ -175,7 +175,7 @@ namespace Parsek.Tests
                 Assert.True(again.TryGetLaunchUT(0, out double sameLaunch));
                 Assert.True(again.TryGetLaunchTiming(0, out LaunchTimingEntry sameTiming));
                 Assert.Equal(launch, sameLaunch, 3);
-                Assert.Equal(t.ExtensionSeconds, sameTiming.ExtensionSeconds, 3);
+                Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), GhostPlaybackLogic.TotalInsertLength(sameTiming.Inserts), 3);
             }
         }
     }
