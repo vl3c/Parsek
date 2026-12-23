@@ -22,7 +22,7 @@ namespace Parsek
         private const string Tag = "RaceSites";
         private const string PatchName = "ParsekRaceSiteDecal";
 
-        // The KSC's patch is centred within a few hundred metres of it; the next one, the island
+        // The KSC's patch is centred 2.3 km south of it; the next one, the island
         // airfield's, is some 28 km away.
         private const double StockPatchReachMeters = 10000.0;
 

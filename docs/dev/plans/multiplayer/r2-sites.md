@@ -1218,6 +1218,11 @@ PC (flights). Unit tests run anywhere.
   scene, which S4a's turn-back step proved (2026-12-22). Stock itself rewrites `persistent.sfs` from the
   game it just read before `Game.Start()` on the load dialog and quickload paths; that is
   stock's round trip of the file, with no Parsek code and no scene. 
+- **The set-up at `Game.Start()` runs while the old Space Center is still open** (R2-02):
+  stock then holds the camera's carrier outside the KSC object (`SurfaceObject`,
+  `SpaceCenterCamera2`) and puts it back at the scene request, after the move. Seen on
+  2026-12-23, a load from one Space Center straight to a race's: the camera stood about
+  120 m low. The move puts such parts back first (`RaceSitesWorld.ReturnLooseParts`).
 - **Cost** (R2-07): three building sets. Measured by S5: none worth a fallback.
 - **Another mod moves the KSC** (KSCSwitcher, Kopernicus, Kerbal Konstructs edits): the
   fingerprint refuses (R2-02); SITES lanes run on stock installs only.

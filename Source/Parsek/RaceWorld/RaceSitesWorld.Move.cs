@@ -82,6 +82,7 @@ namespace Parsek
         private void PlaceCity(PQSCity city, Vector3 radial, double radiusOffset, float finalAngle,
             double degreesEast, double metersUp)
         {
+            ReturnLooseParts(city);
             city.repositionRadial = radial;
             city.repositionRadiusOffset = radiusOffset;
             city.reorientFinalAngle = finalAngle;
@@ -94,14 +95,29 @@ namespace Parsek
                 radial.x, radial.y, radial.z, radiusOffset, finalAngle));
         }
 
+        /// <summary>
+        /// While a Space Center is open stock takes parts of it out of the object, the carrier of its
+        /// camera among them, and puts each back at the scene request, where it stands then (decompiled
+        /// <c>SurfaceObject</c>, <c>SpaceCenterCamera2</c>). A race save's sites are set up before that
+        /// request (<c>ParsekRaceBoot.RefuseStart</c>), so a part still out would stay behind for good.
+        /// </summary>
+        private static void ReturnLooseParts(PQSCity city)
+        {
+            foreach (SurfaceObject part in UnityEngine.Object.FindObjectsOfType<SurfaceObject>())
+                if (part.IsPopped && LooseFrom.GetValue(part) is Transform home && home != null
+                    && home.IsChildOf(city.transform))
+                    part.ReturnToParent();
+        }
+
         // Private in stock, which writes each only from the objects.
         private static readonly FieldInfo CenterLatitude = Place(typeof(SpaceCenter), "latitude");
         private static readonly FieldInfo CenterLongitude = Place(typeof(SpaceCenter), "longitude");
         private static readonly FieldInfo CenterNormal = Place(typeof(SpaceCenter), "srfNVector");
         private static readonly FieldInfo StationLongitude = Place(typeof(CommNetHome), "lon");
         private static readonly FieldInfo StationAltitude = Place(typeof(CommNetHome), "alt");
+        private static readonly FieldInfo LooseFrom = Place(typeof(SurfaceObject), "originalParent");
         private static readonly FieldInfo[] PlaceFields =
-            { CenterLatitude, CenterLongitude, CenterNormal, StationLongitude, StationAltitude };
+            { CenterLatitude, CenterLongitude, CenterNormal, StationLongitude, StationAltitude, LooseFrom };
 
         private static FieldInfo Place(Type type, string name)
             => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);

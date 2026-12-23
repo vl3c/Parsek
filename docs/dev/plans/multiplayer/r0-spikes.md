@@ -381,7 +381,7 @@ Common to every spike task below:
   single-player save). The edge is read around the patch itself, not around the space center: stock's
   patch is a square of 15 km a side (`PQSMod_MapDecalTangent.OnVertexBuildHeight` tests u and v in 0..1),
   turned, and centred 2.3 km south of the KSC, and each site's copy keeps that offset, so it reaches
-  12.9 km south of the KSC's latitude and 8.3 km north. The report gives the share of sea in the patch
+  12.2 km south of the KSC's latitude and 7.7 km north (12.9 and 8.3 km with the 500 m ring outside it). The report gives the share of sea in the patch
   and the lowest ground within 4 km, not a distance to the nearest water. No
   kRPC scan flags: a leased run needs no machine lock and reads a whole band in one go. Rule for the
   table: a centre it has now that passes stays, since the spikes and the R2 lanes flew there; else the
