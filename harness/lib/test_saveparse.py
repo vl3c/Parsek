@@ -1335,6 +1335,27 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "ca5992f5b331415b9e306ac49ce7a5a4"],
             "schemaGeneration": 4,
         },
+        # --- THE AIR-BRAKED ARRIVAL: A PASS THROUGH DUNA'S AIR, THEN AN ORBIT --
+        # PROVENANCE: duna-aerocapture-recorded <- B17A-duna-aerocapture-orbit, run
+        # 2026-12-23_1218, PASS attempt 1 (1317 s), head a30cd268fa, automation DLL
+        # sha256 prefix 42b2abb639ee, --keep-parsek --expect-situation ORBITING from the
+        # run's own `_save` snapshot. B17's DD1 probe, one pass at 16.7 km. The commit cut
+        # it at the air into 95dbb062 / 6ec91e0f / a307eab9 (launch to the entry) and
+        # bcfd8682 (the pass, the burn after it and the parked orbit); bcb3b583 is the booster.
+        "duna-aerocapture-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 5,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 17,
+            "recordingIds": ["95dbb062f9864525b2f8ac5d41cb84dc",
+                             "bcb3b58306004cfab6d313a46e4aada3",
+                             "6ec91e0f117d4aa7b770e957d6cb284f",
+                             "a307eab9c2e24e31b0426fae58e5bceb",
+                             "bcfd8682d34f48baade1a27e60f068ef"],
+            "schemaGeneration": 4,
+        },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
         # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation
