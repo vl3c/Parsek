@@ -98,6 +98,8 @@ namespace Parsek
 
         internal static void Prune(SyncPorts ports, SyncInputs inputs, List<string> names)
         {
+            if (!RaceFreeze.WritesAllowed(out _))
+                return;
             SharedOwnFiles shared = inputs.Memory.Shared;
             int standings = 0;
             foreach (string name in names)

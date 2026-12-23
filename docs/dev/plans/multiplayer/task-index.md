@@ -363,8 +363,8 @@ went.
 | R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R6-03 | 10 |
 | R6-05 (mods and settings built 2026-12-23, with R3E-15) | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 9 |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R6-05 | 9 |
-| R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | 11 |
-| R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | 11 |
+| R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | 11 (built but R6-06's notes, branch `mp/r6-07-final-board`) |
+| R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | 11 (built, branch `mp/r6-07-final-board`) |
 | R6-09 | The no-retakes preview for the Join dialog | - | dropped: R1-17's Join page shows the sentence | - | - | - | - | - | - |
 | R6-10 | Poll tuning | S | R3E-17 | S8a, S8b | - | - | in-game | - | 11 |
 | R6-11 | No retakes and the end date on generator-bu... | S | R6-02, R6-03, T-16, T-17 | - | - | - | no | - | 11 |

@@ -42,6 +42,8 @@ namespace Parsek.UI.Gallery
             into.Add(New("spacerace.board.after-the-end", Milestones,
                 "A race with no retakes after its end: a retake, one that cannot be checked, and a date first shared after the end.",
                 new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd" }, AfterTheEnd));
+            into.Add(New("spacerace.board.final", Milestones, "The final board of a race with two winners.",
+                new string[0], FinalBoard));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
                 new string[0], JointLead));
         }
@@ -81,7 +83,7 @@ namespace Parsek.UI.Gallery
 
         private static RaceInputs MidRace()
         {
-            return FourPlayers().At("p1", 61.4).At(Own, 34.2).At("p3", 48).At("p4", 20.5)
+            return FourPlayers().EndsIn(new TimeSpan(12, 4, 30, 0)).At("p1", 61.4).At(Own, 34.2).At("p3", 48).At("p4", 20.5)
                 .Reached("p1", "ReachedSpace", 1, 420).Reached(Own, "ReachedSpace", 1, 401).Reached("p3", "ReachedSpace", 2, 380)
                 .Reached("p1", "Kerbin/Orbit", 2, 900).Reached(Own, "Kerbin/Orbit", 4, 880)
                 .Reached("p1", "Mun/Flyby", 11, 6000).Reached("p3", "Mun/Flyby", 11, 5000).Reached("p4", "Mun/Flyby", 15, 100)
@@ -101,6 +103,11 @@ namespace Parsek.UI.Gallery
                 .NextShare().Reached("p1", "Kerbin/Orbit", 2, 900);
         }
 
+        private static RaceInputs FinalBoard()
+        {
+            return JointLead().Ends(true).NextShare().Reached("p4", "Mun/Flyby", 14, 2000);
+        }
+
         private static RaceInputs JointLead()
         {
             return FourPlayers().At("p1", 100).At(Own, 100).At("p3", 90).At("p4", 85)
@@ -114,6 +121,8 @@ namespace Parsek.UI.Gallery
             private readonly List<Standing> standings = new List<Standing>();
             private readonly Dictionary<string, Standing> beforeEnd = new Dictionary<string, Standing>();
             private Standing ownOlder;
+            private DateTime? end;
+            private bool showFinal;
             private string[] bodies;
             private int flights;
 
@@ -190,11 +199,30 @@ namespace Parsek.UI.Gallery
                 return this;
             }
 
-            /// <summary>The race is over, and the standings of now are the ones that count.</summary>
-            internal RaceInputs Ends()
+            /// <summary>The race goes on for so much real time.</summary>
+            internal RaceInputs EndsIn(TimeSpan left)
             {
+                end = DateTime.UtcNow + left;
+                return this;
+            }
+
+            /// <summary>The race is over, and the standings of now are the ones that count.</summary>
+            /// <param name="show">The window shows them, not what comes after.</param>
+            internal RaceInputs Ends(bool show = false)
+            {
+                showFinal = show;
+                end = DateTime.UtcNow.AddHours(-1);
                 foreach (Standing s in standings)
-                    beforeEnd[s.PlayerId] = new Standing { PlayerId = s.PlayerId, Seq = s.Seq };
+                {
+                    var then = new Standing
+                    {
+                        PlayerId = s.PlayerId, Seq = s.Seq, FormatClass = s.FormatClass, ExportedRealTime = s.ExportedRealTime,
+                        Look = s.Look, FrontierUT = s.FrontierUT,
+                    };
+                    then.Recordings.AddRange(s.Recordings);
+                    then.Milestones.AddRange(s.Milestones);
+                    beforeEnd[s.PlayerId] = then;
+                }
                 return this;
             }
 
@@ -221,12 +249,15 @@ namespace Parsek.UI.Gallery
                     Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                     SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                     NoRetakes = ownOlder != null,
+                    EndRealTime = end,
                 };
-                RaceBoard board = RaceBoard.Compute(race, RacePlayerRecords.Build(rivals, Own, own.Look, own, AtTheEnd(Own),
-                    seq => ownOlder != null && ownOlder.Seq == seq ? ownOlder : null), bodies);
-                if (beforeEnd.Count > 0)
+                List<RacePlayerRecord> players = RacePlayerRecords.Build(rivals, Own, own.Look, own, AtTheEnd(Own),
+                    seq => ownOlder != null && ownOlder.Seq == seq ? ownOlder : null);
+                RaceBoard board = RaceBoard.Compute(race, players, bodies);
+                RaceFinal final = RaceFinal.Compute(race, players, bodies, DateTime.UtcNow);
+                if (final != null)
                     RaceFinal.NoteAfterTheEnd(board);
-                return RaceBoardPresentation.Build(board, race, Own, player => player != "p4");
+                return RaceBoardPresentation.Build(board, race, Own, player => player != "p4", final, showFinal);
             }
 
             private Standing AtTheEnd(string player)

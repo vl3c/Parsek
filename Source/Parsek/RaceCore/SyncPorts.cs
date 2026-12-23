@@ -38,6 +38,8 @@ namespace Parsek
         /// As the last run worked it out, in this scene or an earlier one. Null before the first run, and when the race's rules are not known.
         /// </summary>
         internal RaceBoard Board;
+        /// <summary>The board at the race's end, as the last run worked it out; null while the race goes on.</summary>
+        internal RaceFinal Final;
         /// <summary>What the player was told in this visit of the save; null before the first time.</summary>
         internal RaceTold Told;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>

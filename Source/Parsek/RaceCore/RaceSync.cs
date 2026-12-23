@@ -52,7 +52,7 @@ namespace Parsek
             GameCalendar calendar;
             RaceCalendar.TryRead(inputs.Race.Calendar, out calendar);
             RaceNews news = RaceMessages.Since(inputs.Memory.Told ?? inputs.Told, result.Board, inputs.PlayerId, calendar,
-                away: inputs.Memory.Told == null);
+                inputs.Memory.Told == null, result.Final);
             result.Told = news.Told;
             result.Messages.AddRange(news.Messages);
             for (int i = 0; i < Math.Min(news.Changes.Count, MostChangesLogged); i++)

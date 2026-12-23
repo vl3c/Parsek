@@ -1040,6 +1040,13 @@ Carries R6-08 (2026-12-22).
 - **Size:** M. **Depends on:** R6-03, R6-05, R6-06. **PC:** through T-40; the look is on the
   owner list. **Risk:** low.
 
+- **As built** (2026-12-23, branch `mp/r6-07-final-board`, with R6-08; todo id `MP-RACE-END`):
+  - The view carries `End`, `Winners` (blocks of the final board; null while there is none) and `IsFinal`. The window
+    opens on the final board; `Now` is not kept over scenes.
+  - The time stands at the right of the game's name; the hover is the Join page's `Ends ..., your time.` It reads
+    `Ended` from the end date until a run of the exchange has worked out the final board: a flight has none.
+  - Open: R6-06's notes and the folder note of 7.15.
+
 ### R6-08 End-of-race messages
 
 Lands in R6-07's pull request.
@@ -1059,6 +1066,12 @@ Lands in R6-07's pull request.
 - **Registers:** appended to `SyncResult.Messages` like R4-07's; the driver's (R3E-22)
   one producer site posts them (no new site, OV-38).
 - **Size:** S. **Depends on:** R6-03, R4-07. **PC:** no. **Risk:** low.
+
+- **As built** (2026-12-23): `RaceMessages.Since` takes the final board. What was told is the child `END { winners
+  players held }` of `TOLD`, not a key of its own; the end date is not in it, for it never changes. `held` is
+  the hash of who holds what: a late standing that changes nothing there is not told. A player who was on
+  the final board and is missing from it now is no news. The words say "a late share", for a player does not know what
+  a standing is.
 
 ### R6-09 The no-retakes preview for the Join dialog
 

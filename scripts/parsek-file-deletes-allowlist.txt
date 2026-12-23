@@ -42,8 +42,9 @@ Source/Parsek/LogIO/NewSaveStarter.cs 4
 # Race files, in Parsek/Race/ of a race save and in the race's shared folder: the rename of a new
 # file's temporary, and a move inside the save's own race folder.
 Source/Parsek/RaceWorld/RaceFolder.cs 2
-# The same between the two: the rename of a whole copy's .parsek-part.
-Source/Parsek/RaceWorld/RaceMainThreadTransport.cs 1
+# The same between the two: the rename of a whole copy's .parsek-part. And in the shared folder alone, the
+# player's own old files that nothing needs any more (KeepRule).
+Source/Parsek/RaceWorld/RaceMainThreadTransport.cs 2
 # The removal of such a temporary or of a file this process just wrote, and in the shared folder of
 # the empty directories a failed create made there itself.
 Source/Parsek/RaceWorld/RaceWriteTrail.cs 2

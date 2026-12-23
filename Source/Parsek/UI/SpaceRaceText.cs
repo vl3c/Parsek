@@ -20,6 +20,10 @@ namespace Parsek
         internal const string PointsHeader = "Points";
         internal const string PointsHover = "What the first is worth. Players who reach it in the same second share it.";
         internal const string NeverShared = "Nothing shared yet.";
+        internal const string FinalBoard = "Final board";
+        internal const string FinalBoardHover = "What everybody had shared when the race ended. It decides the race.";
+        internal const string BoardNow = "Now";
+        internal const string BoardNowHover = "What everybody has by now. What came after the end has a > and decides nothing.";
 
         /// <summary>What the window's two-line hover strip holds at its first width.</summary>
         internal const int HoverMost = 248;
@@ -207,6 +211,30 @@ namespace Parsek
             return calendar.Day % calendar.Hour == 0
                 ? Count(calendar.Day / calendar.Hour, "hour")
                 : Count(calendar.Day / calendar.Minute, "minute");
+        }
+
+        // ------------------------------------------------------------------ the end
+
+        /// <summary><c>12d 4h left</c>, in real time. Empty for a race without an end.</summary>
+        internal static string TimeLeft(SpaceRaceView view, DateTime utcNow)
+        {
+            if (view.End == null)
+                return "";
+            if (KeepRule.IsAfterEnd(utcNow, view.End))
+                return view.Winners != null ? "Final" : "Ended";
+            TimeSpan left = view.End.Value - utcNow;
+            return left.TotalDays >= 1 ? string.Format(Ic, "{0}d {1}h left", (int)left.TotalDays, left.Hours)
+                : left.TotalHours >= 1 ? string.Format(Ic, "{0}h {1}m left", left.Hours, left.Minutes)
+                : left.TotalMinutes >= 1 ? string.Format(Ic, "{0}m left", left.Minutes) : "less than 1m left";
+        }
+
+        /// <summary><c>Ana wins with 14.00 points.</c></summary>
+        internal static string Winner(SpaceRaceView view)
+        {
+            List<string> names = view.Winners.ConvertAll(ShortName);
+            return names.Count == 0 ? "Nobody holds a first."
+                : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToDisplay() + " points."
+                : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToDisplay() + " points each.";
         }
 
         // ------------------------------------------------------------------ the header

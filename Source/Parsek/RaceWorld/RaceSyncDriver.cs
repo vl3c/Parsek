@@ -67,6 +67,8 @@ namespace Parsek
 
         /// <summary><see cref="SyncMemory.Board"/>.</summary>
         internal RaceBoard Board => inputs?.Memory.Board;
+        /// <summary><see cref="SyncMemory.Final"/>.</summary>
+        internal RaceFinal Final => inputs?.Memory.Final;
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
@@ -309,6 +311,7 @@ namespace Parsek
                 return;
             frozen = !RaceFreeze.WritesAllowed(out _);
             inputs.Memory.Board = result.Board;
+            inputs.Memory.Final = result.Final;
             LogBoard(result.Final);
             Post(result);
             // Not before the files are tried: one that fails at every poll would be news twice each time.

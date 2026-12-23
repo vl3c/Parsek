@@ -102,7 +102,7 @@ namespace Parsek
             var proofs = new Dictionary<int, string>(inputs.Mirror.Standings);
             string refused = null;
             int taken = 0;
-            if (shared.HighestSeq <= inputs.Mirror.HighestSeq)
+            if (shared.HighestSeq <= inputs.Mirror.HighestSeq || !RaceFreeze.WritesAllowed(out _))
                 return 0;
             foreach (int seq in shared.Seqs)
             {
