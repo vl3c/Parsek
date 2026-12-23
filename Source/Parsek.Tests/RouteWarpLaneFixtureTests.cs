@@ -266,7 +266,7 @@ namespace Parsek.Tests
 
             internal void Install()
             {
-                RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e) =>
+                RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e, due) =>
                     new RouteOrchestrator.OriginDebitOutcome
                     {
                         ActualDebited = Take(route.Origin.VesselPersistentId, route.CostManifest),
@@ -319,13 +319,21 @@ namespace Parsek.Tests
                 Assert.False(plan.IsPartial);
                 double written = 0.0;
                 int units = 0;
+                var unitsOfPart = new Dictionary<string, int>();
                 RouteOrchestrator.ApplyDeliveryFromPlan(route, plan, new RouteOrchestrator.ApplyDeliveryContext
                 {
                     CycleId = cycleId, CurrentUT = ut, StopIndex = stop, BumpCompletedCycle = completes,
                     ResourceWriter = (name, amount) => { written = amount; Amount[pid] += amount; },
                     ResourceActualReader = name => written,
-                    InventoryWriter = (item, slot, count) => { units += count; FreeSlots[pid]--; },
+                    InventoryWriter = (item, slot, count) =>
+                    {
+                        units += count;
+                        unitsOfPart.TryGetValue(item.IdentityHash, out int already);
+                        unitsOfPart[item.IdentityHash] = already + count;
+                        FreeSlots[pid]--;
+                    },
                     InventoryActualCountReader = () => units,
+                    InventoryActualReader = hash => unitsOfPart.TryGetValue(hash, out int stored) ? stored : 0,
                     EventEmitter = RouteEventLog.Add,
                 });
             }
@@ -346,7 +354,7 @@ namespace Parsek.Tests
                 RouteOriginCargoCheck.HasRequired(route.CostManifest,
                     r => r == Resource ? Amount[route.Origin.VesselPersistentId] : 0.0, out lackingResource, out shortfall);
             public bool DestinationHasCapacity(Route route, out string fullResource) =>
-                RouteDestinationCapacityCheck.HasCapacityForAllStops(route, i => Probe(route, i), out fullResource, out _);
+                RouteDestinationCapacityCheck.HasRoom(route, i => Probe(route, i), out fullResource, out _);
             public bool RouteHasValidSourcesInErs(Route route) => true;
 
             private sealed class TankProbe : IDeliveryCapacityProbe

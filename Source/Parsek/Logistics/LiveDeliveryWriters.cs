@@ -40,6 +40,8 @@ namespace Parsek.Logistics
         // (ROUTE-DELIVERY-INTO-DOCKED-VISITOR).
         private readonly EndpointPartScope partScope;
         private readonly Dictionary<string, double> actualPerResource;
+        private readonly Dictionary<string, int> actualUnitsPerPart =
+            new Dictionary<string, int>(StringComparer.Ordinal);
         private int inventoryUnitsStored;
 
         internal LiveDeliveryWriters(Route route, Vessel vessel, DeliveryPlan plan, bool isLoaded,
@@ -227,6 +229,9 @@ namespace Parsek.Logistics
             }
 
             inventoryUnitsStored += storedUnits;
+            string hash = item.IdentityHash ?? string.Empty;
+            actualUnitsPerPart.TryGetValue(hash, out int storedBefore);
+            actualUnitsPerPart[hash] = storedBefore + storedUnits;
 
             // Bounded (a manifest holds a handful of lines per delivery),
             // mirrors the pickup side's "Inventory remove" Info line so a cargo
@@ -252,6 +257,12 @@ namespace Parsek.Logistics
         /// so the actual is unit-accurate, not a line count.
         /// </summary>
         internal int ReadInventoryActualCount() => inventoryUnitsStored;
+
+        /// <summary>The units of <see cref="ReadInventoryActualCount"/> with one identity hash.</summary>
+        internal int ReadActualInventory(string identityHash)
+        {
+            return actualUnitsPerPart.TryGetValue(identityHash ?? string.Empty, out int units) ? units : 0;
+        }
 
         /// <summary>
         /// Distributes <paramref name="amount"/> across the destination

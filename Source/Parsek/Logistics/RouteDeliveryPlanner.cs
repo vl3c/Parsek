@@ -192,18 +192,16 @@ namespace Parsek.Logistics
     {
         /// <summary>
         /// Plans one stop's delivery against the destination's free capacity. The
-        /// optional <paramref name="supplyHoldback"/> (from
-        /// <c>RouteOrchestrator.ComputeDeliveryHoldback</c>) caps each resource at its
-        /// recorded amount less the part of this cycle's supply shortfall that the
-        /// route's later deliveries cannot absorb, so a short supply is never delivered
-        /// in full; the line keeps the recorded amount as <c>Requested</c>, so a capped
-        /// line reads as partial. Null (the dispatch-time capacity gate) caps nothing.
+        /// optional <paramref name="aboard"/> gives what the ship has aboard of a resource
+        /// (by name) or stored part (by identity hash, in units): no more than that is
+        /// planned. The line keeps the recorded amount as <c>Requested</c>, so a capped
+        /// line reads as partial. Null plans as if everything recorded were aboard.
         /// </summary>
         internal static DeliveryPlan PrepareDelivery(
             Route route,
             int stopIndex,
             IDeliveryCapacityProbe probe,
-            IReadOnlyDictionary<string, double> supplyHoldback = null)
+            Func<string, bool, double> aboard = null)
         {
             // Null guards
             if (route == null || probe == null) return DeliveryPlan.Empty();
@@ -227,10 +225,10 @@ namespace Parsek.Logistics
                     if (string.IsNullOrEmpty(name)) continue;
                     double requested = stop.DeliveryManifest[name];
                     if (requested <= 0.0) continue;
-                    double supplied = CapBySupplyHoldback(requested, supplyHoldback, name);
-                    double freeCapacity = probe.ProbeResourceFreeCapacity(name);
-                    if (freeCapacity < 0.0) freeCapacity = 0.0;
-                    double available = Math.Min(supplied, freeCapacity);
+                    double available = RouteRunCargo.AmountThatFits(
+                        requested, probe.ProbeResourceFreeCapacity(name), isPart: false);
+                    if (aboard != null)
+                        available = Math.Min(available, Math.Max(0.0, aboard(name, false)));
                     resources.Add(new ResourceDeliveryLine(name, requested, available));
                     if (available < requested) anyResourcePartial = true;
                     if (available > 0.0) anyResourceDelivered = true;
@@ -257,6 +255,10 @@ namespace Parsek.Logistics
                     // walked across ALL the destination's inventory modules.
                     int stackCapacity = ResolveStackCapacity(item, probe);
                     int remaining = item.Quantity > 0 ? item.Quantity : 1;
+                    int notAboard = aboard == null
+                        ? 0
+                        : Math.Max(0, remaining - (int)Math.Round(aboard(item.IdentityHash, true)));
+                    remaining -= notAboard;
                     while (remaining > 0)
                     {
                         int want = remaining < stackCapacity ? remaining : stackCapacity;
@@ -275,12 +277,13 @@ namespace Parsek.Logistics
                         anyInventoryDelivered = true;
                         remaining -= admitted;
                     }
+                    remaining += notAboard;
                     if (remaining > 0)
                     {
-                        // No empty slot on any container or no volume/mass
-                        // headroom for the rest — record ONE skip line carrying
-                        // the unplaced unit count so the plan stays
-                        // partial-aware.
+                        // No empty slot on any container, no volume/mass
+                        // headroom or none aboard for the rest: record ONE skip
+                        // line carrying the unplaced unit count so the plan
+                        // stays partial-aware.
                         inventory.Add(new InventoryDeliveryLine(item, InventorySlotAddress.None, remaining));
                         anyInventoryPartial = true;
                     }
@@ -292,20 +295,18 @@ namespace Parsek.Logistics
             return new DeliveryPlan(resources, inventory, isPartial, isZero);
         }
 
-        /// <summary>
-        /// Pure: the amount of <paramref name="resourceName"/> a delivery may write
-        /// given its recorded amount and the amount it must hold back: the recorded
-        /// amount less the holdback, never below zero.
-        /// </summary>
-        internal static double CapBySupplyHoldback(
-            double recorded, IReadOnlyDictionary<string, double> holdback, string resourceName)
+        /// <summary>The units <paramref name="plan"/> places, per stored-part identity hash.</summary>
+        internal static Dictionary<string, double> PlacedParts(DeliveryPlan plan)
         {
-            if (!(recorded > 0.0)) return 0.0;
-            if (holdback == null || string.IsNullOrEmpty(resourceName)
-                || !holdback.TryGetValue(resourceName, out double missing) || !(missing > 0.0))
-                return recorded;
-            double capped = recorded - missing;
-            return capped > 0.0 ? capped : 0.0;
+            var units = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (InventoryDeliveryLine line in plan.Inventory)
+            {
+                if (!line.AssignedSlot.IsValid || string.IsNullOrEmpty(line.Item?.IdentityHash))
+                    continue;
+                units.TryGetValue(line.Item.IdentityHash, out double placed);
+                units[line.Item.IdentityHash] = placed + line.Units;
+            }
+            return units;
         }
 
         /// <summary>

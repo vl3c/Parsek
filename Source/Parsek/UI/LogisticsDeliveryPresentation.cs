@@ -789,10 +789,8 @@ namespace Parsek
 
         /// <summary>
         /// The requested amounts the DestinationFull capacity line compares against
-        /// for the stop the capacity gate found full. Mirrors
-        /// <see cref="RouteDestinationCapacityCheck.HasCapacityForAllStops"/>: stops
-        /// that resolve to the SAME destination vessel share capacity, and the gate
-        /// accumulates every such stop up to and including the full one, so the line
+        /// for the stop it names. Stops that resolve to the SAME destination vessel share
+        /// its tanks (<see cref="RouteRunRoom"/>), so the line
         /// sums each resource over stops 0..<paramref name="fullStopIndex"/> for which
         /// <paramref name="sharesDestination"/> is true (the full stop itself always
         /// counts). Null when the index is out of range or nothing is requested.

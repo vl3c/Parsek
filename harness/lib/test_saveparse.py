@@ -3843,8 +3843,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # reason=stored-part:evaScienceKit` instead of delivering. The second
         # container (`part8/mod1`) is untouched and is pinned as such. The
         # LiquidFuel is deliberately NOT reverted (297.6 is post-delivery too);
-        # keeping it is what makes RVR-2's cycle-1-fits / cycle-2-blocks chain
-        # reachable in TWO driven cycles, and the builder header records the
+        # keeping it is what makes RVR-2's chain (full, the 4.8 left, held)
+        # reachable in THREE driven runs, and the builder header records the
         # asymmetry as a decision rather than an oversight.
         #
         # NO `.prec` IS REPAIRED, and that is a MEASUREMENT. The analyzer Forbid
@@ -4235,8 +4235,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         #   THE FIXTURE IS STAGED AT START-OF-CYCLE, and this is a BUILDER EDIT to
         #     FLIGHTSTATE, not the harvested state. As harvested the endpoints were
         #     SPENT (B LiquidFuel 45.6 / 400 against its own window's 154.4 pickup
-        #     manifest, A 400 / 400 with 6 of 6 inventory slots occupied), so both
-        #     all-or-nothing eligibility gates were false and every driven cycle
+        #     manifest, A 400 / 400 with 6 of 6 inventory slots occupied), so B
+        #     could not cover its pickup, nothing fitted at A and every driven cycle
         #     blocked emitting nothing. Builder step 3 restores each PHYSICAL
         #     endpoint to the state ITS OWN window recorded at ITS dock - B from
         #     window 0's `DOCK_ENDPOINT_*`, A from window 1's - so both now read

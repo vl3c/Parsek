@@ -10,11 +10,10 @@ tier = "nightly"
 # picks Revert to Launch. A stock revert is an IN-SESSION load (LoadReconcilePolicy
 # Routes x StockRevert): the route store and the route event log stay in memory, so
 # `RouteLoadReconcile.ReconcileAtInSessionLoad` must retire the route rows after the launch
-# (the dispatch and the delivery), rebuild the cycle counters from the kept rows, and give
-# the route its loop position back from the launch state's own route copy. The next
-# crossing must then dispatch once and deliver once: no swallowed cycle (a cursor left
-# ahead by the abandoned future, todo ROUTE-STATE-NOT-RECONCILED-ON-F9-REVERT-DISCARD,
-# fixed 2026-10-07 and never flown) and no double fire.
+# (the dispatches and the deliveries), rebuild the cycle counters from the kept rows, and give
+# the route its loop position back from the launch state's own route copy. The next jump must
+# then fly the same runs again, once each: no swallowed cycle (a cursor left ahead by the
+# abandoned future, todo ROUTE-STATE-NOT-RECONCILED-ON-F9-REVERT-DISCARD) and no double fire.
 #
 # WHY THE ACTIVATION IS IN THE EDITOR. Activation restarts the route's loop clock at the
 # activation UT, and the first crossing lies about one 45 s loop period later. The Space
@@ -29,8 +28,10 @@ tier = "nightly"
 # measures the cursor and the event rows only.
 #
 # THE HOST AND THE NUMBERS are IR-1's / RVR-2's (`rover-route-recorded`): stop endpoint
-# `rover fuel 0` (pid 2123618197) parked on the runway; 97.6 LiquidFuel per delivery
-# into 297.6 / 400.
+# `rover fuel 0` (pid 2123618197) parked on the runway, 297.6 / 400 LiquidFuel, three free
+# slots; one run carries 97.6 LiquidFuel and three stored parts. The jump to 1600 owes twelve
+# runs: run 0 delivers in full (-> 395.2), run 1 the 4.8 that still fits and no part (-> 400),
+# runs 2..11 are held because nothing fits: completed=2 skipped=10 cursor=11.
 #
 # WHY THE VAB AND THE PAD. The endpoint rover sits on the runway, so an SPH launch is
 # refused `launchfromeditor-site-obstructed first=rover_fuel_0` (first flight,
@@ -42,8 +43,12 @@ tier = "nightly"
 # FLOATS. The writer logs the delivery amounts in round-trip form (97.599999999998431,
 # 297.59999999999843, 395.19999999999686 on IR-1's first flight), so the delivery
 # contracts accept both spellings of each number.
+#
+# RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
+# at least one stop has room for some of its cargo, and is held `DestinationFull` only when
+# nothing fits at any stop). RE-FLIGHT OWED: live-proven under the old rule on `2026-10-24_1023`.
 # =====================================================================================
-description = "IR-2, LIVE-PROVEN 2026-10-24: on rover-route-recorded create the rover route, activate it in the VAB, launch Kerbal X on the launch pad, TimeJump across a dispatch (endpoint 297.6 -> 395.2 LiquidFuel), Revert to Launch. The in-session revert must retire the route rows after the launch (route read-back: completed=0, no dispatch or delivery row, cursor back to the launch state's), the endpoint tank must read 297.6 again, and the next crossing must dispatch and deliver exactly once (395.2, dispatched=1 delivered=1): no swallowed cycle, no double fire. First flight of the 2026-10-07 A1 fix's stock revert half."
+description = "On rover-route-recorded create the rover route, activate it in the VAB, launch Kerbal X on the launch pad, TimeJump across twelve runs, Revert to Launch. Run 0 delivers its full 97.6 LiquidFuel and three parts (endpoint 297.6 -> 395.2), run 1 the 4.8 that still fits and no part (-> 400), runs 2 to 11 are held DestinationFull because nothing fits. The in-session revert must retire the route rows after the launch (route read-back: completed=0, no dispatch or delivery row, cursor back to the launch state's) and the endpoint tank must read 297.6 again; the second jump must then fly the same twelve runs once each, tank 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); run 1 used to be held. RE-FLIGHT OWED; live-proven under the old rule on 2026-10-24_1023."
 instanceProfile = "stock-minimal"
 tags = ["IR-2", "logistics", "route", "revert", "timeline-ops", "recorded-fixture"]
 
@@ -70,11 +75,11 @@ steps = [
   { cmd = "MissionMark",  args = { label = "ir2-launched" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:297.6", tolerance = "0.01" }, expect = "OK" },
-  # The abandoned future: one crossing, one dispatch, one delivery.
+  # The abandoned future: twelve owed runs, one full delivery, one top-up, ten held.
   { cmd = "TimeJump",     args = { ut = "1600" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir2-delivered" },                   expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   # THE STOCK REVERT (load kind StockRevert, an in-session load).
   { cmd = "RevertToLaunch",                                                     expect = "OK", budget = 180 },
   { cmd = "RecordingState",                                                     expect = "OK" },
@@ -84,11 +89,11 @@ steps = [
   { cmd = "MissionMark",  args = { label = "ir2-reverted" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:297.6", tolerance = "0.01" }, expect = "OK" },
-  # The re-flown future: exactly one re-dispatch, exactly one delivery.
+  # The re-flown future: the same twelve runs, each once.
   { cmd = "TimeJump",     args = { ut = "1600" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir2-redelivered" },                 expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   { cmd = "FlushAndQuit",                                                       expect = "OK" },
 ]
 
@@ -115,14 +120,16 @@ required = [
   "(?s)MISSIONMARK label=ir2-launched (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=297\\.6000 actual=297\\.6[0-9]{3} [^\\r\\n]*match=true",
   # THE ABANDONED FUTURE.
   "(?s)MISSIONMARK label=ir2-launched (?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=(?:loaded|unloaded)",
-  # Warp catch-up: the jump to 1600 owes cycles 0..11; cycle 0 delivers (97.6), the tank
-  # then has 4.8 of headroom, so cycles 1..11 are each held DestinationFull (skipped=11).
+  # The jump to 1600 owes runs 0..11 (warp catch-up). Run 0 delivers 97.6 and three parts,
+  # run 1 the 4.8 that still fits and no part, runs 2..11 find nothing that fits and are held.
   "Route catch-up: time jump epoch-shift from ut=[0-9.]+ to ut=1600",
-  "cycle=cycle-1 BLOCKED kind=DestinationFull",
-  "cycle=cycle-11 BLOCKED kind=DestinationFull",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6; evaChute 1/1 not placed; evaScienceKit 1/1 not placed; DeployedCentralStation 1/1 not placed",
+  "(?s)MISSIONMARK label=ir2-launched (?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=(?:loaded|unloaded)",
+  "cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
+  "cycle=cycle-11 BLOCKED kind=DestinationFull reason=LiquidFuel",
   "Route catch-up: time jump backlog drained at ut=1600 ",
-  "(?s)MISSIONMARK label=ir2-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ir2-delivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=ir2-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=2 skipped=10 cursor=11 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=ir2-delivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 [^\\r\\n]*match=true",
   # THE REVERT: classified StockRevert, the route rows after the launch retired.
   "reverttolaunch start pid=[0-9]+ name='Kerbal X' situation=PRELAUNCH ",
   "Load classified: early=\\w+ refined=StockRevert scene=FLIGHT",
@@ -131,10 +138,11 @@ required = [
   # AFTER THE REVERT: no cycle, no dispatch or delivery row, the launch state's tank.
   "(?s)MISSIONMARK label=ir2-reverted (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
   "(?s)MISSIONMARK label=ir2-reverted (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=297\\.6000 actual=297\\.6[0-9]{3} [^\\r\\n]*match=true",
-  # THE RE-FLOWN FUTURE: exactly one re-dispatch, exactly one delivery.
+  # THE RE-FLOWN FUTURE: the same full delivery and top-up, each once.
   "(?s)MISSIONMARK label=ir2-reverted (?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=(?:loaded|unloaded)",
-  "(?s)MISSIONMARK label=ir2-redelivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ir2-redelivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=ir2-reverted (?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=(?:loaded|unloaded)",
+  "(?s)MISSIONMARK label=ir2-redelivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR2 Rover Supply' status=Active completed=2 skipped=10 cursor=11 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=ir2-redelivered (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 [^\\r\\n]*match=true",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -145,13 +153,11 @@ forbidden = [
   "reverttolaunch error",
   # A delivery before the launch would sit inside the state the revert returns to.
   "(?s)name='IR2 Rover Supply' status=Paused(?:(?!MISSIONMARK label=ir2-launched ).)*Delivery write: route=",
-  "(?s)MISSIONMARK label=ir2-launched (?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=",
-  # A second delivery in either future (a double fire meets the 4.8 of headroom): the two
-  # `Delivery write` forbids below. Since warp catch-up (todo ROUTES-FINISH-1-0-6 A1, owner
-  # ruling 2026-12-16: a jump owes every run in the skipped time) the jump to 1600 flies
-  # cycles 0..11; cycle 0 delivers and cycles 1..11 are held by the full tank, which is
-  # required above rather than forbidden.
-  "(?s)MISSIONMARK label=ir2-reverted (?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=",
+  "(?s)MISSIONMARK label=ir2-launched (?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-delivered ).)*Delivery write: route=",
+  # A third fuel write in either future is a double fire: the tank takes one full load and one
+  # top-up. Runs 0 and 1 find room, so neither may be held.
+  "cycle=cycle-[01] BLOCKED",
+  "(?s)MISSIONMARK label=ir2-reverted (?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir2-redelivered ).)*Delivery write: route=",
 ]
 
 [runtime]

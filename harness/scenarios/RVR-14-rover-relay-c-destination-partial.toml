@@ -2,87 +2,44 @@ schema = 1
 id = "RVR-14-rover-relay-c-destination-partial"
 tier = "nightly"
 # =====================================================================================
-# THE MATRIX, EDGE 5: THE DESTINATION HAS ROOM FOR HALF OF IT, AND HALF IS NOT ENOUGH.
-# Rover A is staged at 300 / 400 LiquidFuel, so it has EXACTLY 100 units of headroom
-# against a 200 delivery manifest. A best-effort delivery would top it up and report a
-# partial; the product refuses the whole cycle. This lane is the DESTINATION-side mirror
-# of RVR-11, and it is authored as a pair with it deliberately - a rule derived on one
-# side of an asymmetry has to be walked on the other before it is believed.
+# THE FILL-UNTIL-FULL RULE, PROVEN BY ITS AMOUNTS: a run whose destination has room for only
+# part of the cargo flies, fills what fits, and takes no more than that from its source.
 #
-# **LIVE-PROVEN 2026-09-03: run `2026-09-03_1835`, PASS attempt 1, EVERY
-# VERIFIER PASS**, on the CLEAN automation DLL sha256 `995772453f2339a2`
-# (built from `main` a575d64f0, IL-verified guard).
+# RE-AUTHORED 2026-12-23 for the owner ruling of that day (a run flies when at least one stop
+# has room for some of its cargo; each stop gets its recorded cargo up to its room at arrival;
+# a pickup source gives only what this and later stops still have room for). RE-FLIGHT OWED.
+# Under the old rule the same staging held the whole run: live-proven that way on
+# `2026-09-03_1835`.
 #
-# **FIRST-CENSUS HISTORY**: this lane also passed on `2026-09-03_1813` (wall 49 s), but
-# that run flew `877208524b314e7b`, which PR #1624 identifies as a MUTATED SNAPSHOT -
-# taken from the #1623 review worktree while that reviewer's mutation test had
-# `IsPhaseAnchorEligible` stubbed to `return true` (IL code size 7 against 27 clean,
-# which a marker grep structurally CANNOT SEE). The clean re-flight above is what this
-# header rests on; the mutated run is kept because it is the record of how the stub was
-# found.
+# THE STAGED STATE. Rover A (the delivery stop) at 300 / 400 LiquidFuel with its three free
+# inventory slots as the fixture has them; rover B (the pickup stop) untouched at 200
+# LiquidFuel and three stored parts.
 #
-# **PASSED ON ITS FIRST FLIGHT ON BOTH BUILDS** with every token as authored - **AND THE OUTCOME
-# THIS SPEC DERIVED FROM THE CODE IS THE OUTCOME THAT HAPPENED.** It blocks.
+# THE AMOUNTS, from the recorded route and the save (production writers over the fixture's
+# own vessels):
+#   * The recorded run picks up 154.3999999999952 LiquidFuel and three parts at B and
+#     delivers 200 and four parts at A. The missing 45.6000000000048 and one science kit come
+#     from the Space Center for free.
+#   * A has room for 100 fuel, and free slots for all four parts.
+#   * B is asked for 100 - 45.6000000000048 = 54.3999999999952 fuel (200 -> 145.6000000000048)
+#     and its three parts.
+#   * A receives 100 of the recorded 200 (300 -> 400) and 4 of 4 parts, and the run counts as
+#     a completed partial delivery: completed 1, skipped 0.
 #
-# THE STAGED STATE, from the harness log: `liveState patched pid=4280917262 name=A
-# resources=[LiquidFuel 200->300] inventory=keep`.
+# WHAT WOULD RED IT. Taking the recorded 154.4 from B for a delivery of 100 (fuel lost), or
+# taking anything twice; writing past the tank; holding the run; leaving a part behind.
 #
-# That is worth stating plainly, because the derivation below was the riskiest reading in
-# the whole matrix and it was made from source rather than from a flight: `PrepareDelivery`
-# really does compute a `Math.Min(200, 100) = 100` partial, and a reader who stopped there
-# would have authored this lane to expect a partial DELIVERY. The gate treats a partial
-# plan as the FAILURE condition, so the cycle emitted nothing - no `Delivery write:`, no
-# `partial=1` - and `BLOCKED kind=DestinationFull reason=LiquidFuel` fired instead. The
-# derivation is kept below in full because it is now a MEASURED reading of the two layers
-# rather than a prediction about them.
+# 300 is chosen: room for half the recorded load, so neither a rounding sliver nor an exact
+# fit can explain the reading. Across the fixture's lanes A's tank is sampled with room for 0
+# (RVR-13, with the slots full too), 100 (here), 200 (RVR-7) and 400 (RVR-15); RVR-20 is the
+# mirror, an empty tank with the slots full.
 #
-#
-# -------------------------------------------------------------------------------------
-# THE DERIVATION, LAYER BY LAYER, WITH THE TRAP NAMED.
-#
-#   1. `RouteDeliveryPlanner.PrepareDelivery(route, stopIndex, probe)` DOES compute a
-#      partial. For each resource line it takes `Math.Min(requested, freeCapacity)` -
-#      here `Math.Min(200, 100) = 100` - and sets `anyResourcePartial` because 100 is
-#      STRICTLY LESS than 200. So a plan carrying a 100-unit line and `IsPartial = true`
-#      genuinely exists.
-#   2. **THE TRAP IS STOPPING AT STEP 1.** A reader who finds `Math.Min` and concludes
-#      "so it partial-delivers" has read the PLANNER and not the GATE.
-#      `RouteDestinationCapacityCheck.HasCapacityForAllStops` calls `PrepareDelivery` and
-#      then does exactly this:
-#          `if (!plan.IsPartial) { ...reserve...; continue; }`
-#          `fullToken = FirstShortToken(plan); fullStopIndex = i; return false;`
-#      A partial plan is the FAILURE condition, not a reduced success. The gate returns
-#      false, `CheckEligibility` answers `DestinationFull`, and `ProcessLoopRoute` takes
-#      its blocked branch, which emits NOTHING.
-#   3. `FirstShortToken` walks the RESOURCE lines before the inventory lines and returns
-#      the first whose `Available < Requested`, i.e. `LiquidFuel`.
-#
-# SO THIS LANE BLOCKS, and its token set is RVR-13's. The two are not redundant: RVR-13
-# stages ZERO headroom, where "nothing was delivered" is the only arithmetically possible
-# outcome and a degraded gate would look identical. HERE THERE IS ROOM FOR 100 UNITS. A
-# best-effort regression has something to deliver and would announce itself as
-# `Delivery write: ... requested=200 written=100`, `Delivery: ... partial=1`, and a route
-# that completed a cycle instead of skipping one. All four are forbidden or inverted
-# below. That is the same shape as the RVR-10 / RVR-11 pair on the origin side, and it is
-# the reason both pairs exist rather than one lane each.
-#
-# -------------------------------------------------------------------------------------
-# 300 IS CHOSEN. It leaves headroom that is large (100 units is half the manifest, not a
-# rounding sliver), strictly under the manifest so the gate must refuse, and a clean
-# integer so the refusal cannot be attributed to float noise near an exact fit. RVR-7's
-# own delivery is the EXACT-FIT case (A at 200 with exactly 200 of headroom, measured
-# `written=200 partial=0`), so between RVR-7, this lane and RVR-13 the destination axis is
-# sampled at headroom = 200 (exact fit, delivers), 100 (partial, refuses) and 0 (full,
-# refuses), with RVR-15 adding 400 (empty, delivers).
-#
-# CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): a run of this route is now 116.02 s
-# (162.74 s recorded; the docked wait at B beyond 10 s is left out). The jumps here send
-# one run far past its end, so no pin moves; `cMin` (regexed) counts more, shorter runs.
+# A run of this route is 116.02 s; the jump sends one run far past its end.
 # =====================================================================================
-description = "LIVE-PROVEN 2026-09-03: run 2026-09-03_1835, PASS attempt 1, EVERY VERIFIER PASS, on the CLEAN automation DLL sha256 995772453f2339a2 (built from main a575d64f0, IL-verified guard). FIRST-CENSUS HISTORY: this lane also passed on 2026-09-03_1813 (wall 49 s), but that run flew 877208524b314e7b, which PR #1624 identifies as a MUTATED SNAPSHOT - taken from the #1623 review worktree while that reviewer's mutation test had IsPhaseAnchorEligible stubbed to return true (IL code size 7 against 27 clean, which a marker grep structurally CANNOT SEE). The clean re-flight is what this row rests on; the mutated run is kept because it is the record of how the stub was found. PASSED ON ITS FIRST FLIGHT ON BOTH BUILDS with every token as authored, AND THE OUTCOME THIS SPEC DERIVED FROM THE CODE IS THE OUTCOME THAT HAPPENED: it blocks. Staged by liveState patched pid=4280917262 name=A resources=[LiquidFuel 200->300] inventory=keep. That is worth stating plainly, because this was the riskiest reading in the matrix and it was made from source rather than from a flight - PrepareDelivery really does compute a Math.Min(200, 100) = 100 partial, and a reader who stopped there would have authored the lane to expect a partial DELIVERY. The gate treats a partial plan as the FAILURE condition, so the cycle emitted nothing (no Delivery write:, no partial=1) and BLOCKED kind=DestinationFull reason=LiquidFuel fired instead. MATRIX EDGE 5, THE DESTINATION HAS ROOM FOR HALF OF IT: rover A staged at 300/400 LiquidFuel by a [[fixture.liveState]] block, leaving EXACTLY 100 units of headroom against the 200 delivery manifest. The outcome is derived from the code rather than guessed, and the derivation matters because 'partial' means two different things in two layers. PrepareDelivery DOES compute one - Math.Min(200, 100) = 100 with anyResourcePartial set because 100 < 200 - and the trap is stopping there, because HasCapacityForAllStops treats a partial plan as the FAILURE condition ('if (!plan.IsPartial) { reserve; continue; } fullToken = FirstShortToken(plan); return false;'), so CheckEligibility answers DestinationFull and ProcessLoopRoute takes its blocked branch, which emits nothing. FirstShortToken walks resources before inventory, so the token is LiquidFuel. The lane therefore BLOCKS with RVR-13's token set, and the pair is not redundant: RVR-13 stages ZERO headroom where 'nothing was delivered' is the only arithmetically possible outcome and a degraded gate would look identical, while HERE a best-effort regression has 100 units to ship and would announce itself as Delivery write: requested=200 written=100, Delivery: partial=1, and a completed rather than skipped cycle - all forbidden or inverted below. Same shape as the RVR-10 / RVR-11 pair on the origin side. 300 is chosen: headroom that is half the manifest rather than a rounding sliver, strictly under it so the gate must refuse, and a clean integer so the refusal cannot be blamed on float noise near an exact fit. Across RVR-7 (headroom 200, exact fit, delivers), this lane (100, refuses), RVR-13 (0, refuses) and RVR-15 (400, delivers) the destination axis is sampled at four points."
+description = "THE FILL-UNTIL-FULL RULE, PROVEN BY ITS AMOUNTS (owner ruling 2026-12-23: a run flies when at least one stop has room for some of its cargo, each stop gets its recorded cargo up to its room at arrival, and a pickup source gives only what this and later stops still have room for). Rover A is staged at 300/400 LiquidFuel with its three free slots, so the run delivers 100 of the recorded 200 fuel and all four parts; rover B gives 54.4 fuel (100 less the 45.6 that comes from the Space Center) and its three parts, not the recorded 154.4. The run counts as a completed partial delivery. Re-authored 2026-12-23 from the lane that measured the old rule, where the same staging held the whole run (live-proven on 2026-09-03_1835). RE-FLIGHT OWED."
 instanceProfile = "stock-minimal"
-tags = ["seam-verbs", "logistics", "route-create", "route-hold", "destination-full",
-        "live-state", "recorded-fixture", "RVR-14", "matrix"]
+tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-pickup",
+        "partial-delivery", "live-state", "recorded-fixture", "RVR-14", "matrix"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
@@ -90,9 +47,8 @@ injectedRecordings = "none"
 craft              = []
 
 [[fixture.liveState]]
-# Rover A, the DELIVERY DESTINATION, at three quarters. Inventory defaults to `keep`, so
-# the three free slots stay free and the inventory half of the plan fits - which is what
-# makes the refusal attributable to the RESOURCE line and to nothing else.
+# Rover A, the DELIVERY DESTINATION, at three quarters: room for 100 of the 200 recorded.
+# Inventory defaults to `keep`, so the three free slots take the four recorded parts.
 pid       = 4280917262
 resources = { LiquidFuel = 300 }
 
@@ -113,18 +69,9 @@ steps = [
 ]
 
 [dimensionsCovered]
-# NO D10 VALUE IS CLAIMED, AND THAT IS A DECISION RATHER THAN AN OMISSION NOW THAT THE
-# LANE IS GREEN. `destination-full-gate` is claimed by RVR-13, off the same branch; this
-# lane measures it at a SECOND headroom value (100 units of room rather than zero), which
-# makes the existing gate sharper without being a different behaviour. Splitting one
-# registry row across two headroom values would inflate the count for a difference the
-# runs do not support - the D1 `commit-in-foreign-soi` / `commit-landed-foreign-body`
-# precedent requires a different code path, surface or measured behaviour, and these two
-# share all three.
-#
-# What this lane adds instead is recorded in the header: it is the only place the
-# planner-vs-gate "partial" ambiguity is settled by a driven run rather than by reading
-# `PrepareDelivery` and stopping too early.
+# NO D10 VALUE IS CLAIMED: the registry has no value for a run that fills less than it
+# recorded, and `delivery`, `pickup` and `resource-cargo` are declared by lanes that prove
+# them in full. A value for the partial fill is an owner decision after the re-flight.
 D14 = ["sandbox", "scene-flight"]
 
 [expectations]
@@ -143,24 +90,36 @@ required  = [
   "PostWalk: routes=0",
   "PickupSourcesHaveCargo: route [0-9a-f]{8} source pid=90564594 name=B resources=1 inventory=3 decision=cover",
   "PickupSourcesHaveCargo: route [0-9a-f]{8} all 1 pickup source\\(s\\) cover - eligible",
-  "DestinationHasCapacity: route [0-9a-f]{8} destination FULL stop=[0-9]+ short=LiquidFuel",
-  "Route [0-9a-f]{8} hold recorded kind=DestinationFull detail=LiquidFuel",
-  "LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ BLOCKED kind=DestinationFull reason=LiquidFuel",
-  "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 BLOCKED cycle consumed the armed pause",
-  "reason=blocked-then-paused",
+  "DestinationHasCapacity: route [0-9a-f]{8} some cargo fits",
+  "LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ dispatch fired \\(carrierStopIndex=0\\)",
+  # B GIVES WHAT A HAS ROOM FOR: 54.3999999999952 fuel (100 less the free 45.6), and its
+  # three parts. The classes span float noise around the exact number and nothing else.
+  "Origin debit: route=.* origin=B pid=90564594 resource=LiquidFuel requested=54\\.(?:39[0-9]+|4(?:0[0-9]*)?) debited=54\\.(?:39[0-9]+|4(?:0[0-9]*)?) tankBefore=200 tankAfter=145\\.(?:59[0-9]+|6(?:0[0-9]*)?) path=loaded",
+  "Inventory remove \\(loaded\\): source=B pid=90564594 .* removed=1",
+  "PickupHalf: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ endpointPid=90564594 pickedUpResources=1 requestedResources=0 pickedUpInventory=3 requestedInventory=0 short=0 unresolved=0",
+  # A GETS 100 OF THE RECORDED 200, and all four parts.
+  "Delivery write: route=.* dest=A pid=4280917262 resource=LiquidFuel requested=100 written=100 tankBefore=300 tankAfter=400 capacity=400 path=loaded",
+  "Inventory store: route=.* dest=A pid=4280917262 part=evaChute .* units=1/1 path=loaded",
+  "Inventory store: route=.* dest=A pid=4280917262 part=evaScienceKit .* units=2/2 path=loaded",
+  "Inventory store: route=.* dest=A pid=4280917262 part=DeployedCentralStation .* units=1/1 path=loaded",
+  # THE PARTIAL DELIVERY, named and counted.
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 PARTIAL - delivered less than recorded: LiquidFuel 100/200",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=4/4 inventoryUnitsSkipped=0 partial=1",
+  "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause",
+  "reason=delivered-partial-then-paused",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "routecommand rejected",
-  "dispatch fired",
-  "Origin debit:",
-  "Inventory remove",
-  # THE ALL-OR-NOTHING CLAIM ON THE DESTINATION SIDE, and the whole reason this lane is
-  # not a spelling of RVR-13: there are 100 units of room, so a best-effort regression
-  # would write into it and announce itself here.
-  "Delivery write:",
-  "partial=1",
-  "BLOCKED kind=OriginLacksCargo",
+  # NOTHING MORE THAN 54.4 LEAVES B, and nothing leaves it twice: the recorded 154.4 taken
+  # for a delivery of 100 would be fuel lost to the player.
+  "Origin debit: route=.* resource=LiquidFuel requested=(?!54\\.)",
+  "(?s)Origin debit: .*Origin debit: ",
+  "(?s)Delivery write: .*Delivery write: ",
+  "inventoryUnitsSkipped=[1-9]",
+  # There is room for some of the cargo, so the run is not held.
+  "destination FULL",
+  "BLOCKED kind=",
 ]
 
 # ARMED 2026-09-27 off the reading run `2026-09-27_1212` (PASS attempt 1, automation DLL built
@@ -174,25 +133,16 @@ terminalStates = { Landed = { min = 5 }, Docked = { min = 2 } }
 branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 
 [expectations.routes]
-# ARMED 2026-09-10 (`gating = true`, wave package A2) off the reading run
-# `2026-09-10_1725` (stock-minimal, wave DLL a0abbed1, PASS attempt 1): every declared
-# window read exactly as declared - count=1 dormant=0 stops=2 sourceRefs=3
-# completedCycles=0 skippedCycles=1 statuses={Paused:1}; measured-only
-# holdKinds={DestinationFull:1} - so the arming moved NO number. Any report-only wording
-# below is the authoring record. `recordings.structure` above was a report-only
-# reading until 2026-09-27. ARMED RE-FLIGHT `2026-09-10_2127` (same DLL): PASS attempt 1, saveParse
-# gating PASS, armed ['routes'], no mismatch, every routes and structure facet identical
-# to the reading. The windows gate through the routes evaluator paths already inverted
-# live (RVR-7 skippedCycles, RVR-20 completedCycles, V18T statuses); the one path never
-# inverted, the set-key facet, takes its control on RVR-18.
-#
+# RE-PINNED 2026-12-23: the run is flown, not held, so `completedCycles` is 1 and
+# `skippedCycles` 0 (they were 0 and 1 under the old rule, armed off `2026-09-10_1725`). The
+# two new numbers are derived, so the block is OWED A READING FLIGHT.
 gating          = true
 count           = { min = 1, max = 1 }
 dormant         = { min = 0, max = 0 }
 stops           = { min = 2, max = 2 }
 sourceRefs      = { min = 3, max = 3 }
-completedCycles = { min = 0, max = 0 }
-skippedCycles   = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
 statuses        = { Paused = { min = 1, max = 1 } }
 
 [runtime]

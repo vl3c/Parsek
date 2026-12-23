@@ -4,14 +4,13 @@ tier = "nightly"
 # =====================================================================================
 # IR-6 (roadmap "The logistics integration program", Phase B; test-gap audit 2026-10-31
 # item 5): a supply route under REAL time warp across several cycles, ticking in FLIGHT
-# and at the Space Center, with the destination tank read at every step. AUTHORED
-# 2026-10-31; flight 1 INVALID (spec faults), flight 2 PARSEK-FAIL on the phase C target
-# alone (below), target raised; LIVE-PROVEN 2026-11-01 (`2026-11-01_0029` PASS attempt 1,
-# 0 mismatches, wall 144 s, PR #2345 head 55492f8, automation DLL sha256 prefix ad9642c4):
-# cycle-0 FIRED at 1029.51 (loaded, 200 -> 297.6), cycle-1 at 1078.89 (unloaded, 297.6 ->
-# 395.2), then phase C reached the 10000x rung and logged 176 `warp jump=` lines (jump=2
-# x13, 3 x12, 4 x151) over 690 fires, every one BLOCKED `reason=LiquidFuel`; read-back
-# `completed=2 skipped=688 cursor=1179 delivered=2`, tank 395.2 at every read.
+# and at the Space Center, with the destination tank read at every step.
+#
+# RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
+# at least one stop has room for some of its cargo, and is held `DestinationFull` only when
+# nothing fits at any stop): the first run of phase C tops the tank up with 4.8 and only the
+# runs after it are held. RE-FLIGHT OWED, for this and for the warp catch-up re-pin of
+# 2026-12-19 it has not flown yet: live-proven under the old rules on `2026-11-01_0029`.
 #
 # THE STORY. The player creates and activates the rover route, warps in flight past one
 # delivery, goes to the Space Center and warps past one more, reloads the save there, and
@@ -25,11 +24,11 @@ tier = "nightly"
 #   * a warp whose frames advance less than one loop period flies one run per tick
 #     (phases A and B: no `Route catch-up: flew N window(s)` line with N >= 2);
 #   * a warp whose frames advance more than a period flies every run a frame spans in
-#     that one tick (phase C: catch-up summaries with N >= 2, every run there BLOCKED,
-#     and the read-back counts every crossed cycle: skipped = cursor - 1);
+#     that one tick (phase C: catch-up summaries with N >= 2, and the read-back counts
+#     every crossed cycle);
 #   * the retired 2a collapse (`warp jump=`, one fire per tick) never prints;
-#   * cargo is conserved: the tank ends at its start fill plus one manifest per delivery,
-#     and a full destination blocks the cycle whole (the all-or-nothing capacity gate).
+#   * cargo is conserved: each run delivers what fits, the tank stops at its capacity, and
+#     once nothing fits every run is held.
 # The xUnit half of the same rule is RouteTimelineFuzzerTests (seeded warp + Re-Fly
 # sequences against an independent model of the loop clock).
 #
@@ -40,11 +39,11 @@ tier = "nightly"
 # THREE inventory items (evaChute, evaScienceKit, DeployedCentralStation), one container
 # per delivery (`inventoryUnits=3/3`).
 #
-# THE LIVE STATE sets the endpoint so exactly TWO deliveries fit, on both limits at once:
-#   * LiquidFuel 200 / 400: headroom 200 = two 97.6 deliveries, then 4.8 left;
-#   * inventory cleared: six free slots = two cycles of three items.
-# The third cycle blocks DestinationFull; which short token the capacity probe names
-# first when both are short is not pinned (`reason=\S+`).
+# THE LIVE STATE sets the endpoint so exactly two FULL deliveries fit, then 4.8 of fuel:
+#   * LiquidFuel 200 / 400: 200 -> 297.6 -> 395.2 -> 400;
+#   * inventory cleared: six free slots = two runs of three items, none for the third.
+# The third run (cycle-2) is the partial one; from cycle-3 on nothing fits, and the hold
+# names the fuel (resources before stored parts).
 #
 # THE CLOCK (MEASURED, 2026-10-31_1847_a2). Activation at A = 981.2 is re-anchored by the
 # mission PhaseLock: `PhaseLock APPLIED ... anchor 981.2->983.5 P=5 cadence 45.04->50`.
@@ -52,13 +51,13 @@ tier = "nightly"
 # cycle-1 at 1079.44, cycle-2 at 1128.74. The targets sit about 20 s clear of each:
 #   Phase A  FLIGHT       WarpToUT 1048  maxRate 10      -> cycle-0 (one delivery, loaded)
 #   Phase B  Space Center WarpToUT 1100  maxRate 10      -> cycle-1 (one delivery, unloaded)
-#   Phase C  Space Center WarpToUT 60000 maxRate 100000  -> ~1180 periods from cycle-2 on,
-#            every run BLOCKED; frames of 200+ s fly several runs in one tick.
+#   Phase C  Space Center WarpToUT 60000 maxRate 100000  -> ~1180 periods from cycle-2 on:
+#            one top-up, then every run BLOCKED; frames of 200+ s fly several runs in one tick.
 #            The target is sized by the ladder, not the route: the auto ladder takes a rung
 #            only while rate * 2.5 <= remaining seconds, so 10000x (frames of ~200 s, four
 #            periods) needs more than 25000 s left; from UT ~1100, 60000 holds 10000x for
 #            the first ~34000 s.
-# Tank: 200.0 -> 297.6 (A) -> 395.2 (B) -> 395.2 (C).
+# Tank: 200.0 -> 297.6 (A) -> 395.2 (B) -> 400 (C).
 #
 # SCENE ROUTES. ExitToSpaceCenter (the stock exit). Before phase C the lane saves and
 # reloads persistent at the Space Center: an InSessionOther load at the same instant
@@ -72,38 +71,30 @@ tier = "nightly"
 #     holds every rate above 1x. Only the TrackingStationRecover verb presses that intro;
 #     a TS rails warp needs a seam intro press or a re-built fixture. The Space Center
 #     (`kscComplete = True`) runs the same route tick on the same unloaded path.
-#   - the old arithmetic assumed two items and cadence 45.04 (three deliveries); the
-#     third blocked `reason=stored-part:evaChute` at 1128.74. Measured and fixed above.
+#   - the old arithmetic assumed two items and cadence 45.04. Measured and fixed above.
 #   - phase B asked maxRate 50 but the ladder capped at 10x for a 91 s delta; asked 10 now.
 #   What flew green inside flight 1: two deliveries, each on its own tick, 0 `warp jump=`
 #   lines, the unloaded write's tankAfter equal to the proto read, the route carried
 #   unchanged across the same-instant reload.
 #
-# FLIGHT 2 (`2026-10-31_2343`, PARSEK-FAIL on one required row): everything held except
-# the collapse. Phase C (target 20000) peaked at 1000x (`warptout complete ... maxRate=1000`,
-# 18900 s remaining is under 10000x's 25000 s rung bar), so every frame advanced 36-63 s
-# against the 50 s cadence and all 380 crossings fired one by one: 2 FIRED, 378 BLOCKED
-# `reason=LiquidFuel`, read-back `completed=2 skipped=378 cursor=379`, tank 395.2, and 0
-# `warp jump=` lines. Measured otherwise as predicted: PhaseLock anchor 983.5 cadence 50,
-# cycle-0 FIRED at 1029.38 (loaded), cycle-1 at 1078.93 (unloaded), each tank read exact.
+# FLIGHT 2 (`2026-10-31_2343`), the reading that sized phase C's target: at target 20000 the
+# ladder peaked at 1000x (18900 s remaining is under 10000x's 25000 s rung bar), so every
+# frame advanced 36-63 s against the 50 s cadence and every crossing fired one by one.
 #
 # PRE-REGISTERED READINGS (check these first if the next flight reds):
 #   - a delivery missing in A or B: the PhaseLock anchor moved (read `PhaseLock APPLIED`
 #     and the `DOCK CROSSING confirmed ... at ut=` lines, then move the targets).
 #   - `Route catch-up: flew N` (N >= 2) inside phase A or B: the warp ladder ran faster
 #     than maxRate, or the route ticked less often than once per second of game time.
-#   - a delivery in phase C: the capacity gate let a cycle overflow (product defect).
+#   - a second delivery in phase C: something was written past the tank (product defect).
 #   - `readvesselresources ... match=false` at the Space Center: the unloaded delivery
 #     write and the proto read disagree (product defect).
 #   - no N >= 2 catch-up summary in phase C: the ladder never reached a rate whose
 #     frame spans a period before the target; raise the target (driver reading).
-#   - phase C read-back short of skipped=1178 cursor=1179: a run that came due was not
+#   - phase C read-back short of skipped=1177 cursor=1179: a run that came due was not
 #     flown (product defect: the 2b rule is every owed run).
-# STEP 2b RE-PIN (2026-12-19, not yet flown under it): phase C's `warp jump=` rows became
-# the catch-up summary, and the read-back pins every crossed cycle (flight 1's collapsed
-# reading was skipped=688 cursor=1179).
 # =====================================================================================
-description = "IR-6: on rover-route-recorded with the endpoint set so two deliveries fit (LiquidFuel 200 / 400, inventory cleared: six slots, three items per cycle), create and activate the rover route and drive REAL warp across several cycles: FLIGHT at 10x past one crossing (one delivery, tank 297.6), the Space Center at 10x past one more (one delivery on the unloaded path, tank 395.2), then a same-instant reload at the Space Center and 100000x across hundreds of periods (every run BLOCKED DestinationFull, frames longer than a period fly several owed runs in one tick, `Route catch-up: flew N window(s)`). The route read-back must show completed=2 dispatched=2 delivered=2 and every crossed cycle held (skipped=1178 cursor=1179), and the tank must read 395.2 exactly: cargo conserved, no run lost at any warp, no run doubled, the every-owed-run rule of logistics design 10.7."
+description = "On rover-route-recorded with the endpoint set so two full deliveries fit (LiquidFuel 200 / 400, inventory cleared: six slots, three items per run), create and activate the rover route and drive REAL warp across several cycles: FLIGHT at 10x past one crossing (tank 297.6), the Space Center at 10x past one more (unloaded path, tank 395.2), then a same-instant reload at the Space Center and 100000x across hundreds of periods: the first of those runs delivers the 4.8 LiquidFuel that still fits and no part (tank 400), every later one is held DestinationFull because nothing fits, and frames longer than a period fly several owed runs in one tick. The read-back must show completed=3 dispatched=3 delivered=3 and every other crossed cycle held (skipped=1177 cursor=1179): cargo conserved, no run lost or doubled at any warp. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). RE-FLIGHT OWED; live-proven under the old rules on 2026-11-01_0029."
 instanceProfile = "stock-minimal"
 tags = ["IR-6", "logistics", "route", "warp", "timeline-ops", "recorded-fixture"]
 
@@ -146,8 +137,8 @@ steps = [
   { cmd = "MissionMark",  args = { label = "ir6-ksc-warped" },                  expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
-  # PHASE C, SPACE CENTER after a same-instant reload: hundreds of periods at full speed
-  # against a full destination.
+  # PHASE C, SPACE CENTER after a same-instant reload: hundreds of periods at full speed, a
+  # top-up on the first and nothing that fits after it.
   { cmd = "SaveGame",     args = { name = "persistent" },                       expect = "OK", budget = 120 },
   { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                     expect = "OK" },
@@ -156,7 +147,7 @@ steps = [
   { cmd = "WarpToUT",     args = { ut = "60000", maxRate = "100000" },          expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir6-long-warped" },                 expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   { cmd = "FlushAndQuit",                                                       expect = "OK" },
 ]
 
@@ -188,16 +179,18 @@ required = [
   "(?s)MISSIONMARK label=ir6-ksc (?:(?!MISSIONMARK label=ir6-ksc-warped ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=unloaded",
   "(?s)MISSIONMARK label=ir6-ksc-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6 Rover Supply' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
   "(?s)MISSIONMARK label=ir6-ksc-warped (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[12][0-9]{3} [^\\r\\n]*match=true",
-  # PHASE C: the same route after the same-instant reload, then every fire blocked, with
-  # frames that span several periods collapsing into one fire.
+  # PHASE C: the same route after the same-instant reload, then one top-up and every later run
+  # held, with frames that span several periods flying several runs in one tick.
   "(?s)MISSIONMARK label=ir6-reloaded (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6 Rover Supply' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
-  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*LoopRoute: route \\S+ cycle=cycle-[0-9]+ BLOCKED kind=DestinationFull reason=\\S+ ",
+  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=unloaded",
+  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery: route [0-9a-f]{8} cycle=cycle-2 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6; evaChute 1/1 not placed; evaScienceKit 1/1 not placed; DeployedCentralStation 1/1 not placed",
+  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*LoopRoute: route \\S+ cycle=cycle-3 BLOCKED kind=DestinationFull reason=LiquidFuel ",
   # Frames longer than a period fly several owed runs in one tick (catch-up summary).
   "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window\\(s\\) ",
-  # Every owed run is flown: cycles 2..1179 all held (dock 1029.38 + 50 k <= 60000), so
-  # skipped = cursor - 1; the second form allows the warp to stop past the next dock.
-  "(?s)MISSIONMARK label=ir6-long-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6 Rover Supply' status=Active completed=2 (?:skipped=1178 cursor=1179|skipped=1179 cursor=1180) [^\\r\\n]* dispatched=2 debited=[0-2] pickedUp=0 delivered=2 ",
-  "(?s)MISSIONMARK label=ir6-long-warped (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[12][0-9]{3} [^\\r\\n]*match=true",
+  # Every owed run is flown: cycle 2 tops up, cycles 3..1179 are held (dock 1029.38 + 50 k <=
+  # 60000), so skipped = cursor - 2; the second form allows the warp to stop past the next dock.
+  "(?s)MISSIONMARK label=ir6-long-warped (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR6 Rover Supply' status=Active completed=3 (?:skipped=1177 cursor=1179|skipped=1178 cursor=1180) [^\\r\\n]* dispatched=3 debited=0 pickedUp=0 delivered=3 ",
+  "(?s)MISSIONMARK label=ir6-long-warped (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 [^\\r\\n]*match=true",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -209,11 +202,12 @@ forbidden = [
   "(?s)MISSIONMARK label=ir6-activated (?:(?!MISSIONMARK label=ir6-ksc-warped ).)*Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
   # The retired collapse line (logistics design 10.7 before step 2b) must not come back.
   "LoopRoute: route \\S+ warp jump=",
-  # Phase A delivers once, phase B once, phase C never.
+  # Phase A delivers once, phase B once, phase C once (the top-up).
   "(?s)MISSIONMARK label=ir6-activated (?:(?!MISSIONMARK label=ir6-flight-warped ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir6-flight-warped ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir6-ksc (?:(?!MISSIONMARK label=ir6-ksc-warped ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir6-ksc-warped ).)*Delivery write: route=",
-  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery write: route=",
-  # A cycle blocked before the destination was full.
+  "(?s)MISSIONMARK label=ir6-reloaded (?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir6-long-warped ).)*Delivery write: route=",
+  # A run held while something still fits: phases A and B, and the top-up run itself.
+  "cycle=cycle-[0-2] BLOCKED",
   "(?s)MISSIONMARK label=ir6-activated (?:(?!MISSIONMARK label=ir6-ksc-warped ).)*BLOCKED kind=",
 ]
 

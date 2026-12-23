@@ -176,7 +176,7 @@ namespace Parsek.Tests.Logistics
                     env.RoomForRuns--;
                 route.TransitionTo(RouteStatus.Active, "delivered-loop-fake");
             };
-            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e, due) =>
             {
                 if (env != null && env.OriginRuns != int.MaxValue)
                     env.OriginRuns--;

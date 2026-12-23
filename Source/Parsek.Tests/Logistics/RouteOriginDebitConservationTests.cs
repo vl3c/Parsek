@@ -13,8 +13,8 @@ namespace Parsek.Tests.Logistics
     /// <summary>
     /// Route conservation on the origin side (design 19.2.4 / 19.2.5): the
     /// production origin debit (<c>RouteOrchestrator.ApplyOriginDebit</c>, reached
-    /// through <see cref="RouteOrchestrator.EmitDispatchDebit"/> with the seam left
-    /// null) driven against a headless UNLOADED origin vessel whose tanks are real
+    /// through the origin's payment at a stop, with the seam left null) driven
+    /// against a headless UNLOADED origin vessel whose tanks are real
     /// <see cref="ProtoPartResourceSnapshot"/> objects. Per resource, what leaves
     /// the origin's open tanks must equal what the RouteCargoDebited row records,
     /// which must equal min(cost, open stored); a resource the origin cannot cover
@@ -130,7 +130,17 @@ namespace Parsek.Tests.Logistics
                 .WithCostManifest(cost)
                 .Build();
             route.IsKscOrigin = false;
+            route.Stops.Clear();
+            route.Stops.Add(new RouteStop { DeliveryManifest = new Dictionary<string, double>(cost) });
             return route;
+        }
+
+        /// <summary>One run's dispatch and the origin's payment for its one stop, which takes
+        /// its whole recorded delivery.</summary>
+        private static void Pay(Route route, double ut, IRouteRuntimeEnvironment env, string cycleId)
+        {
+            RouteOrchestrator.EmitDispatchDebit(route, ut, cycleId, payWholeCostNow: false);
+            RouteOrchestrator.PayForRecordedDelivery(route, ut, env, cycleId, 0);
         }
 
         public enum ResolveMode { Vessel, ReturnsFalse, Throws, ReturnsTrueWithNull }
@@ -226,8 +236,7 @@ namespace Parsek.Tests.Logistics
                 { "Oxidizer", 88.0 },
             });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
             RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
             Assert.Equal(72.0, ValueOrZero(debit.RouteResourceManifest, "LiquidFuel"), 9);
@@ -264,8 +273,7 @@ namespace Parsek.Tests.Logistics
                 { "Oxidizer", 50.0 },
             });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
             RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
             Assert.Equal(25.0, ValueOrZero(debit.RouteResourceManifest, "LiquidFuel"), 9);
@@ -296,8 +304,7 @@ namespace Parsek.Tests.Logistics
                 { "MonoPropellant", 4.0 },
             });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
             RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
             Assert.Null(debit.RouteResourceManifest);
@@ -320,8 +327,7 @@ namespace Parsek.Tests.Logistics
             List<Tank> tanks = TanksOf(origin);
             Route route = VesselOriginRoute(new Dictionary<string, double> { { "LiquidFuel", 50.0 } });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
             RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
             Assert.Equal(100.0, tanks[0].Snapshot.amount);
@@ -345,8 +351,7 @@ namespace Parsek.Tests.Logistics
                 { "Ore", 4.0 },
             });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
             RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
             Assert.Equal(new[] { "Ore" }, debit.RouteResourceManifest.Keys.ToArray());
@@ -373,8 +378,8 @@ namespace Parsek.Tests.Logistics
 
             for (int c = 0; c < 5; c++)
             {
-                RouteOrchestrator.EmitDispatchDebit(route, 1000.0 + c * 100.0, env,
-                    "cycle-" + c.ToString(CultureInfo.InvariantCulture), applyPhysicalOriginDebit: true);
+                Pay(route, 1000.0 + c * 100.0, env,
+                    "cycle-" + c.ToString(CultureInfo.InvariantCulture));
             }
 
             List<RouteEvent> debits = RouteEventLog.Events
@@ -390,27 +395,37 @@ namespace Parsek.Tests.Logistics
             Assert.Null(debits[4].RouteResourceManifest);
         }
 
-        // catches: the multi-stop carrier index lost from the debit row (the
-        // per-window replay guard keys on it) or the debit applied more than once
-        // for one dispatch.
+        // catches: a multi-stop payment that lands on the dispatched row's stop instead of
+        // its own (the per-window replay guard and the run's balance key on it), or a payment
+        // for the whole run at one stop.
         [Fact]
-        public void MultiStopCarrierIndex_StampsBothRows_SingleDebit()
+        public void MultiStop_EachStopPaysItsOwnShare_OnItsOwnRow()
         {
             Vessel origin = UnloadedOrigin(true, NewPart(NewTank("LiquidFuel", 100.0)));
             List<Tank> tanks = TanksOf(origin);
             Route route = VesselOriginRoute(new Dictionary<string, double> { { "LiquidFuel", 30.0 } });
+            route.Stops[0].DeliveryManifest["LiquidFuel"] = 10.0;
+            route.Stops.Add(new RouteStop { PickupManifest = new Dictionary<string, double> { { "Ore", 1.0 } } });
+            route.Stops.Add(new RouteStop { DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 20.0 } } });
+            var env = new OriginEnv(origin);
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true, dispatchStopIndex: 2);
+            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, "cycle-0", payWholeCostNow: false, dispatchStopIndex: 0);
+            RouteOrchestrator.PayForRecordedDelivery(route, 1000.0, env, "cycle-0", 0);
+            Assert.Equal(10.0, tanks[0].Drained, 9);
+            RouteEventLog.Add(new RouteEvent
+            {
+                Type = RouteEventType.RouteCargoDelivered, UT = 1000.0, RouteId = route.Id,
+                RouteCycleId = "cycle-0", RouteStopIndex = 0, Sequence = 3,
+                RouteResourceManifest = new Dictionary<string, double> { { "LiquidFuel", 10.0 } },
+            });
+            RouteOrchestrator.PayForRecordedDelivery(route, 1200.0, env, "cycle-0", 2);
 
-            RouteEvent dispatched = RowOf(RouteEventType.RouteDispatched, "cycle-0");
-            RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
-            Assert.Equal(2, dispatched.RouteStopIndex);
-            Assert.Equal(2, debit.RouteStopIndex);
-            Assert.Equal(2 * RouteOrchestrator.SeqStride, dispatched.Sequence);
-            Assert.Equal(2 * RouteOrchestrator.SeqStride + 1, debit.Sequence);
             Assert.Equal(30.0, tanks[0].Drained, 9);
-            Assert.Equal(30.0, debit.RouteResourceManifest["LiquidFuel"], 9);
+            List<RouteEvent> debits = RouteEventLog.Events
+                .Where(e => e.Type == RouteEventType.RouteCargoDebited).ToList();
+            Assert.Equal(new[] { 0, 2 }, debits.Select(d => d.RouteStopIndex).ToArray());
+            Assert.Equal(new[] { 1, 2 * RouteOrchestrator.SeqStride + 1 }, debits.Select(d => d.Sequence).ToArray());
+            Assert.Equal(new[] { 10.0, 20.0 }, debits.Select(d => d.RouteResourceManifest["LiquidFuel"]).ToArray());
         }
 
         // ------------------------------------------------------------------
@@ -434,8 +449,7 @@ namespace Parsek.Tests.Logistics
                 { "Oxidizer", 0.0 },
             });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin, mode), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin, mode), "cycle-0");
 
             AssertUnresolvedRow(tanks, reasonToken);
         }
@@ -451,8 +465,7 @@ namespace Parsek.Tests.Logistics
                 { "Oxidizer", 0.0 },
             });
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
             AssertUnresolvedRow(tanks, "reason=resolved-null-vessel");
         }
@@ -467,7 +480,7 @@ namespace Parsek.Tests.Logistics
             Assert.All(tanks, t => Assert.Equal(0.0, t.Drained));
             Assert.True(HasLog("[WARN]", "[Route]", "origin unresolved at debit", reasonToken));
             Assert.False(HasLog("SHORT at apply"));
-            Assert.True(HasLog("[Route]", "DispatchDebit:", "unresolved=1"));
+            Assert.True(HasLog("[Route]", "OriginPayment:", "unresolved=1"));
         }
 
         // ------------------------------------------------------------------
@@ -485,7 +498,7 @@ namespace Parsek.Tests.Logistics
             route.IsKscOrigin = true;
             var env = new OriginEnv(origin);
 
-            RouteOrchestrator.EmitDispatchDebit(route, 1000.0, env, "cycle-0", applyPhysicalOriginDebit: true);
+            Pay(route, 1000.0, env, "cycle-0");
 
             Assert.Single(RouteEventLog.Events);
             Assert.Equal(RouteEventType.RouteDispatched, RouteEventLog.Events[0].Type);
@@ -540,10 +553,16 @@ namespace Parsek.Tests.Logistics
                 }
                 Route route = VesselOriginRoute(cost, "route-seed-" + seed.ToString(CultureInfo.InvariantCulture));
 
-                RouteOrchestrator.EmitDispatchDebit(route, 1000.0, new OriginEnv(origin), "cycle-0",
-                    applyPhysicalOriginDebit: true);
+                Pay(route, 1000.0, new OriginEnv(origin), "cycle-0");
 
                 string ctx = "seed=" + seed.ToString(CultureInfo.InvariantCulture);
+                if (!cost.Values.Any(v => v > 0.0))
+                {
+                    // Nothing recorded: nothing due, no row, no tank touched.
+                    Assert.DoesNotContain(RouteEventLog.Events, e => e.Type == RouteEventType.RouteCargoDebited);
+                    Assert.All(tanks, t => Assert.True(t.Drained == 0.0, ctx + " drained for nothing"));
+                    continue;
+                }
                 RouteEvent debit = RowOf(RouteEventType.RouteCargoDebited, "cycle-0");
                 Assert.Equal(OriginPid, debit.RouteOriginVesselPid);
                 Assert.All(tanks, t => Assert.True(t.Snapshot.amount >= -Tol, ctx + " tank went negative"));

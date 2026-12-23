@@ -447,14 +447,15 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// True when the route's open cycle (<see cref="DescribeAbandonedCycle"/>'s rule) has
-        /// taken cargo from a source (an origin debit or a pickup row): a removal now loses
-        /// whatever of it is not yet delivered. The Logistics delete confirm reads it to name
+        /// taken cargo from a source (an origin debit or a pickup row) and still has some of it
+        /// aboard: a removal now loses that. The Logistics delete confirm reads it to name
         /// that loss (owner ruling 2026-11-20). Pure over its inputs.
         /// </summary>
         internal static bool HasUndeliveredCargoInOpenCycle(Route route, IReadOnlyList<RouteEvent> events)
         {
-            return TryReadOpenCycle(route, events, out _, out int debits, out int pickups, out _)
-                && debits + pickups > 0;
+            return TryReadOpenCycle(route, events, out string cycleId, out int debits, out int pickups, out _)
+                && debits + pickups > 0
+                && RouteRunCargo.FromRows(route, cycleId, events).AnythingAboard;
         }
 
         /// <summary>
@@ -1004,8 +1005,10 @@ namespace Parsek.Logistics
         /// back. DROP-not-revert (plan D11): this only releases the reservation; the
         /// physical debit (if any already fired) is reverted by the rewind quicksave
         /// + event-log replay, never here. A no-op when the route holds no escrow. Pure RAM.
+        /// <paramref name="reservedAgain"/>: the run goes on and reserves again at once, so the
+        /// line is verbose.
         /// </summary>
-        internal static void DropRouteEscrow(string routeId)
+        internal static void DropRouteEscrow(string routeId, bool reservedAgain = false)
         {
             if (string.IsNullOrEmpty(routeId))
                 return;
@@ -1018,8 +1021,12 @@ namespace Parsek.Logistics
                 resourceEntries += kv.Value != null ? kv.Value.Count : 0;
             cargoEscrow.Remove(routeId);
 
-            ParsekLog.Info(Tag,
-                $"DropRouteEscrow routeId={ShortId(routeId)} droppedPids={pids} droppedResourceEntries={resourceEntries}");
+            string line =
+                $"DropRouteEscrow routeId={ShortId(routeId)} droppedPids={pids} droppedResourceEntries={resourceEntries}";
+            if (reservedAgain)
+                ParsekLog.Verbose(Tag, line + " (reserved again for the stops ahead)");
+            else
+                ParsekLog.Info(Tag, line);
         }
 
         /// <summary>
@@ -1122,10 +1129,10 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// Test/diagnostic read: the amount route <paramref name="routeId"/> has
-        /// reserved on <c>(pid, resourceName)</c> (0 when absent). Pure RAM.
+        /// The amount route <paramref name="routeId"/> has reserved on
+        /// <c>(pid, resourceName)</c> (0 when absent). Pure RAM.
         /// </summary>
-        internal static double GetReservedForTesting(string routeId, uint pid, string resourceName)
+        internal static double ReservedByRoute(string routeId, uint pid, string resourceName)
         {
             if (string.IsNullOrEmpty(routeId) || string.IsNullOrEmpty(resourceName))
                 return 0.0;
@@ -1137,14 +1144,30 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Opens route <paramref name="routeId"/>'s reservation, empty until
+        /// <see cref="ReserveCargo"/>: a run in flight with nothing left to reserve must not
+        /// read its stops again on every tick (<see cref="HasOpenEscrow"/>).
+        /// </summary>
+        internal static void OpenRouteEscrow(string routeId)
+        {
+            if (!string.IsNullOrEmpty(routeId) && !cargoEscrow.ContainsKey(routeId))
+                cargoEscrow[routeId] = new Dictionary<uint, Dictionary<string, double>>();
+        }
+
+        /// <summary>
+        /// True from <see cref="OpenRouteEscrow"/> until the route's reservation is dropped or
+        /// cleared, also while it holds nothing. The idempotency guard for the
+        /// re-establish-on-resume path (M4b B3 C1): only a run whose reservation a scene switch
+        /// (<c>ClearAllEscrow</c>) or a reload dropped reserves again.
+        /// </summary>
+        internal static bool HasOpenEscrow(string routeId)
+        {
+            return !string.IsNullOrEmpty(routeId) && cargoEscrow.ContainsKey(routeId);
+        }
+
+        /// <summary>
         /// True when route <paramref name="routeId"/> currently holds ANY escrow
-        /// reservation (any pid, any resource). The idempotency guard for the
-        /// re-establish-on-resume path (M4b B3 C1): a <c>dispatchAlready</c> resume
-        /// of an in-flight multi-stop cycle re-reserves the un-fired windows ONLY
-        /// when the route's escrow was cleared (a scene-switch <c>ClearAllEscrow</c>
-        /// or a reload dropped it); a normal in-session resume still holds its
-        /// reservation, so this returns true and the resume skips the re-reserve
-        /// (no double-reserve). Pure RAM.
+        /// reservation (any pid, any resource). Pure RAM.
         /// </summary>
         internal static bool HasEscrow(string routeId)
         {

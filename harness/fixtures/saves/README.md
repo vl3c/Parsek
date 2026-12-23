@@ -1603,7 +1603,7 @@ and what a future re-harvest could silently lose:
   evaScienceKit), leaves the second container verbatim, and rewrites the module's
   `inventory = ` mirror. The 297.6 / 400 LiquidFuel is post-delivery too and is
   deliberately KEPT: 102.4 of headroom against a 97.6 manifest is what makes RVR-2's
-  cycle-1-fits / cycle-2-blocks chain reachable in two driven cycles.
+  chain (run 1 in full, run 2 the 4.8 left, run 3 held) reachable in three driven runs.
 
 All three are asserted by the builder's `--check`, so a re-harvest that lost any of them
 reds in `harness/lib` rather than on a flight.
@@ -1806,9 +1806,9 @@ Four more facts belong in a human-readable place:
 - **IT IS STAGED AT START-OF-CYCLE, AND THAT IS A BUILDER EDIT.** As harvested the save
   was written AFTER the relay ran, so the endpoints had already absorbed it: B held
   LiquidFuel 45.6/400 against the window's own 154.4 pickup manifest, and A **400/400 with
-  6 of 6 inventory slots occupied**. `RouteOriginCargoCheck.HasRequired` (eligibility step
-  6) and `RouteDestinationCapacityCheck.HasCapacityForAllStops` (step 8) are both
-  all-or-nothing and both were false, so every driven cycle BLOCKED and emitted nothing. A
+  6 of 6 inventory slots occupied**. The source could not cover its pickup
+  (`RouteOriginCargoCheck.HasRequired`, eligibility step 6) and nothing fitted at the
+  destination (step 8), so every driven cycle BLOCKED and emitted nothing. A
   route REPLAYS a recorded run against the CURRENT live endpoints, so the subject a
   dispatch lane wants is the state at the start of the NEXT cycle - and step 3 of the
   builder produces it WITHOUT inventing a number, by restoring each PHYSICAL endpoint to
@@ -1839,7 +1839,7 @@ Four more facts belong in a human-readable place:
   `ModuleGroundExpControl.OnSave`'s `canComm`.
   **What the repair does NOT buy is a second cycle.** After cycle 0 the endpoints are
   spent again exactly as the operator left them, which is why RVR-7 drives ONE send-once
-  where RVR-2 drives two - and why it can FORBID both hold tokens.
+  where RVR-2 drives three - and why it can FORBID both hold tokens.
 - **Its `activeVessel` is a BUILDER EDIT.** The source was saved from the SPACE CENTER, so
   KSP left `activeVessel = 0` pointing at `Ast. RQL-681`, a stock asteroid in solar orbit.
   That save BOOTS - `IsLoadedGameFocusable` accepts it - straight into deep space with all
