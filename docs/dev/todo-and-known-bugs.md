@@ -143,6 +143,23 @@ under the refused save's folder, so its next save lands there. A player's refuse
 menu, where no game runs. Fix: the seam's `LoadGame` puts the old folder back when the start is refused. No
 committed lane loads a refused save while a game runs.
 
+## EDITOR-LOAD-FREEZE-SITES-3: KSP froze once while opening the VAB in a race save [FILED 2026-12-23, seen once, cause unknown; OPEN]
+
+- Seen: `2026-12-23_0636_SITES-3-launch-rules`, KILLED on the step budget (build 6c68fcfaf, stock-tree copy 2, two
+  other games flying). The first `GoToEditor` of the lane never answered: the game wrote nothing for 178 s and the
+  harness killed it. No exception, no error line, no crash folder, no Windows hang event.
+- Where: after stock's `HighlightingSystem : Framebuffer depth data is not available` warning and before
+  `[UiApp] Awake: EngineersReport`. The same build passed that gap in 3 ms on each of SITES-1's four editor loads
+  minutes earlier, and neither green run logs a Parsek line in it. Parsek's race sync starts later (`[RaceSync] own mirror`).
+- Not seen again: 13 editor loads on b583515ce the same day (SITES-3 three times, SITES-1 once), one flight beside two
+  other games with 2.2 GB of RAM free. A watcher stood by to dump the thread stacks; run it beside SITES-3 again
+  when the lane flies next.
+- Two of those SITES-3 flights logged stock's `[AlarmClockUIAddPane]: There are no alarm types loaded` and a
+  NullReferenceException while the toolbar apps started, the step after the point where the frozen run stopped.
+  Stock says so while no `AlarmClockScenario` runs yet. Both flights went on; no link shown.
+- Not known: whether stock, Parsek or the machine stood still. KSP.log ends about 60 lines before Player.log, which
+  has the real end.
+
 ## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
@@ -2603,6 +2620,48 @@ Decided in it:
   (`RaceSetupText.DaysOf`), since the file carries no name of them.
 
 Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-SPACE-RACE-WINDOW: the board of a multiplayer game on screen [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-09 to R4-13, design 7.13; first look in the game owed]
+
+What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
+multiplayer game. The board of MP-RACE-BOARD by milestone or by date, a block per player with points,
+frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
+shows or hides that rival's flights. It wears the look of stock's own dialogs
+(`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
+each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
+
+Owed:
+- a look at it in the game (the copied skin, the switch, long names at the smallest width): the
+  pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
+- `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
+- the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
+- real dates (see MP-RACE-BOARD).
+
+Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
+`ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
+
+## MP-RACE-BOARD: who holds each first, and the points, worked out from the shared standings [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-03 to R4-06 and T-30, design 7.8; shown by MP-SPACE-RACE-WINDOW]
+
+What: at the end of every run of the exchange `RaceBoard.Compute` reads each player's newest usable
+standing and gives, per row of the ladder, everybody's dates, which one counts, who holds the row and
+what each holder gets. The session keeps the last one (`RaceRuntime.Board`), the log says `[RaceBoard]
+Board computed: players=N rows=M held=K` when it changed, and `ListHandles kind=board` reads it back.
+
+The player's rules it builds:
+
+- The earliest date holds the first, compared in whole seconds of game time. Players in the very same
+  second share its points exactly (counted in twelfths).
+- A date counts only while the player shares a flight of that mission that was being recorded at that
+  moment, up to a second outside it. Else it is shown at 0 points and the next date holds.
+- A player on a newer Parsek counts as stated, marked "not checked here". A body this game does not have
+  is marked and counts all the same.
+- With a ladder or a race file this build cannot read there is no board; sharing goes on.
+
+Owed: real dates. No standing carries milestones before R3E-11, and no rival's is read before R3E-18, so
+in a game every board is empty until both are in; the messages (R4-07) wait for the same.
+
+Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
+`ListHandlesSourceSyncTests`.
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 

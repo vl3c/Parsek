@@ -68,7 +68,7 @@ namespace Parsek.Tests
                 + GuiMockCatalogue.All.Count);
 
             Assert.Equal(
-                new[] { "kerbals", "structure", "profile" },
+                new[] { "kerbals", "structure", "profile", "spacerace" },
                 GuiMockCatalogue.SupportedWindows);
 
             foreach (string window in GuiMockCatalogue.SupportedWindows)
@@ -86,6 +86,7 @@ namespace Parsek.Tests
             // reach into the seam layer for a string; this is what keeps the two equal.
             Assert.Equal(TestCommandUiAction.KerbalsWindow, GuiMockSession.KerbalsWindow);
             Assert.Equal(TestCommandUiAction.StructureWindow, GuiMockSession.StructureWindow);
+            Assert.Equal(TestCommandUiAction.SpaceRaceWindow, GuiMockSession.SpaceRaceWindow);
 
             string[] seamWindows = TestCommandUiAction.Windows.Select(w => w.Name).ToArray();
             foreach (GuiMockState state in GuiMockCatalogue.All)
@@ -155,7 +156,8 @@ namespace Parsek.Tests
                 // the applier installs into one window and witnesses through another.
                 int carriers = (payload.Kerbals.HasValue ? 1 : 0)
                                + (payload.Structure != null ? 1 : 0)
-                               + (payload.Profile != null ? 1 : 0);
+                               + (payload.Profile != null ? 1 : 0)
+                               + (payload.SpaceRace != null ? 1 : 0);
                 Assert.True(carriers == 1,
                     "state '" + state.Id + "' populated " + carriers + " payload carriers");
 

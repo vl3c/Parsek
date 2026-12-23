@@ -34,6 +34,9 @@ namespace Parsek.UI.Gallery
         /// <summary>Mission Profile: a built profile plus the title.</summary>
         internal GuiMockProfile Profile;
 
+        /// <summary>Space Race: a built board view plus the game's name.</summary>
+        internal GuiMockSpaceRace SpaceRace;
+
         /// <summary>The window token this payload is FOR, checked against the state's own
         /// <c>Window</c> by a unit cell so a builder filed under the wrong window is a
         /// local red rather than a <c>mock-not-applied</c> after a boot.</summary>

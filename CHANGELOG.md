@@ -12,6 +12,8 @@ Not released yet.
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
 - **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
   your color and your suit. (MP-SETTINGS-SECTION)
+- **In a multiplayer game, the new Space Race window shows who holds each first,** when every
+  player got there, and the points. (MP-SPACE-RACE-WINDOW)
 
 ## 1.0.6
 

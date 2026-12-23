@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Parsek
+{
+    /// <summary>What is known against a date, or beside it (design 7.8).</summary>
+    [Flags]
+    internal enum ClaimStatus
+    {
+        None = 0,
+        /// <summary>Not a date a game has. Scores nothing.</summary>
+        BadDate = 1,
+        /// <summary>No shared flight shows it; <see cref="BoardEntry.Unproved"/> says why. Scores nothing.</summary>
+        Unverified = 2,
+        /// <summary>A newer Parsek wrote it, so it counts as stated.</summary>
+        NotCheckedHere = 4,
+        /// <summary>It was reached at a body this game does not have. It counts, but cannot be watched.</summary>
+        CannotWatchHere = 8,
+    }
+
+    /// <summary>One date of one player.</summary>
+    internal sealed class BoardEntry
+    {
+        /// <summary>A date with any of these is shown and scores nothing.</summary>
+        private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified;
+
+        internal readonly StandingMilestone Claim;
+        internal ClaimStatus Marks;
+        /// <summary>One of <see cref="FlightCover"/>'s reasons; null unless <see cref="ClaimStatus.Unverified"/>.</summary>
+        internal string Unproved;
+
+        internal BoardEntry(StandingMilestone claim)
+        {
+            Claim = claim;
+        }
+
+        internal bool Scores => (Marks & NotScoring) == 0;
+    }
+
+    /// <summary>What one player has in one row.</summary>
+    internal sealed class BoardCell
+    {
+        /// <summary>Earliest first; empty when the player has not reached it.</summary>
+        internal readonly List<BoardEntry> Entries = new List<BoardEntry>();
+        /// <summary>The earliest entry that scores; null with none.</summary>
+        internal BoardEntry Counting;
+    }
+
+    /// <summary>One milestone of the ladder.</summary>
+    internal sealed class BoardRow
+    {
+        internal readonly LadderMilestone LadderRow;
+        /// <summary>One per player, in the order of <see cref="RaceBoard.Players"/>.</summary>
+        internal readonly BoardCell[] Cells;
+        /// <summary>Places in <see cref="RaceBoard.Players"/>. More than one when they reached it in the same second.</summary>
+        internal readonly List<int> Holders = new List<int>();
+        /// <summary>The earliest date that counts. Meaningless without a holder.</summary>
+        internal double HeldUT;
+        /// <summary>What each holder gets.</summary>
+        internal RacePoints Share;
+
+        internal BoardRow(LadderMilestone ladderRow, int players)
+        {
+            LadderRow = ladderRow;
+            Cells = new BoardCell[players];
+        }
+    }
+
+    /// <summary>
+    /// Who holds which first, and the points (design 7.8). It is worked out anew from the standings
+    /// every time, by the same rules and in the same order on every PC, so the same files give everybody
+    /// the same board.
+    /// </summary>
+    internal sealed class RaceBoard
+    {
+        internal readonly string LadderId;
+        internal readonly IReadOnlyList<RacePlayerRecord> Players;
+        internal readonly BoardRow[] Rows;
+        /// <summary>One per player.</summary>
+        internal readonly RacePoints[] Scores;
+        /// <summary>One per player: the firsts held, shared ones too.</summary>
+        internal readonly int[] HeldCounts;
+
+        private RaceBoard(string ladderId, IReadOnlyList<RacePlayerRecord> players, int rows)
+        {
+            LadderId = ladderId;
+            Players = players;
+            Rows = new BoardRow[rows];
+            Scores = new RacePoints[players.Count];
+            HeldCounts = new int[players.Count];
+        }
+
+        /// <param name="players">In the order of <see cref="RacePlayerRecords.Build"/>.</param>
+        /// <param name="knownBodies">Of the running game; null when they could not be read.</param>
+        /// <returns>Null for a ladder this build does not have.</returns>
+        internal static RaceBoard Compute(string ladderId, IReadOnlyList<RacePlayerRecord> players, ICollection<string> knownBodies)
+        {
+            RaceLadder ladder;
+            if (!RaceLadder.TryGet(ladderId, out ladder))
+                return null;
+            var board = new RaceBoard(ladderId, players, ladder.Rows.Count);
+            for (int row = 0; row < board.Rows.Length; row++)
+                board.Rows[row] = new BoardRow(ladder.Rows[row], players.Count);
+            for (int player = 0; player < players.Count; player++)
+            {
+                List<BoardEntry> entries = board.Enter(player, ladder);
+                CheckClaims(players[player], entries);
+                NoteBodies(entries, knownBodies);
+            }
+            foreach (BoardRow row in board.Rows)
+                board.Award(row);
+            return board;
+        }
+
+        /// <summary>The held rows, each with its holders and its second. Two boards with one text have the same scores.</summary>
+        internal string HoldersText()
+        {
+            var text = new StringBuilder();
+            foreach (BoardRow row in Rows)
+            {
+                if (row.Holders.Count > 0)
+                    text.Append(row.LadderRow.Id).Append('=').Append(string.Join(",", row.Holders.ConvertAll(p => Players[p].PlayerId)))
+                        .Append('@').Append(Math.Floor(row.HeldUT).ToString("R", CultureInfo.InvariantCulture)).Append(' ');
+            }
+            return text.ToString();
+        }
+
+        /// <summary>Puts a player's dates into the rows, and returns them all.</summary>
+        private List<BoardEntry> Enter(int player, RaceLadder ladder)
+        {
+            var all = new List<BoardEntry>();
+            Standing standing = Players[player].Applied;
+            List<StandingMilestone>[] reached = standing != null ? LadderFilter.Apply(standing.Milestones, ladder) : null;
+            for (int row = 0; row < Rows.Length; row++)
+            {
+                BoardCell cell = Rows[row].Cells[player] = new BoardCell();
+                if (reached != null)
+                    cell.Entries.AddRange(reached[row].ConvertAll(claim => new BoardEntry(claim)));
+                all.AddRange(cell.Entries);
+            }
+            return all;
+        }
+
+        private static void CheckClaims(RacePlayerRecord player, List<BoardEntry> entries)
+        {
+            if (entries.Count == 0)
+                return;
+            FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings) : null;
+            foreach (BoardEntry entry in entries)
+            {
+                if (!RaceCalendar.IsValidDate(entry.Claim.UT))
+                    entry.Marks |= ClaimStatus.BadDate;
+                if (cover == null)
+                    entry.Marks |= ClaimStatus.NotCheckedHere;
+                else if ((entry.Unproved = cover.WhyNotProved(entry.Claim)) != null)
+                    entry.Marks |= ClaimStatus.Unverified;
+            }
+        }
+
+        private static void NoteBodies(List<BoardEntry> entries, ICollection<string> knownBodies)
+        {
+            if (knownBodies == null)
+                return;
+            foreach (BoardEntry entry in entries)
+            {
+                string body = RaceLadder.BodyOf(entry.Claim.MilestoneId);
+                if (body != null && !knownBodies.Contains(body))
+                    entry.Marks |= ClaimStatus.CannotWatchHere;
+            }
+        }
+
+        private void Award(BoardRow row)
+        {
+            row.HeldUT = double.PositiveInfinity;
+            foreach (BoardCell cell in row.Cells)
+            {
+                cell.Counting = cell.Entries.Find(e => e.Scores);
+                if (cell.Counting != null)
+                    row.HeldUT = Math.Min(row.HeldUT, cell.Counting.Claim.UT);
+            }
+            for (int player = 0; player < row.Cells.Length; player++)
+            {
+                BoardEntry counting = row.Cells[player].Counting;
+                if (counting != null && RaceCalendar.SameSecond(counting.Claim.UT, row.HeldUT))
+                    row.Holders.Add(player);
+            }
+            if (row.Holders.Count == 0)
+                return;
+            row.Share = RacePoints.FromWhole(row.LadderRow.Points).Share(row.Holders.Count);
+            foreach (int player in row.Holders)
+            {
+                Scores[player] += row.Share;
+                HeldCounts[player]++;
+            }
+        }
+    }
+}

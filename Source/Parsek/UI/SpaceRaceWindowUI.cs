@@ -1,0 +1,470 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Parsek
+{
+    internal enum SpaceRaceTab
+    {
+        Milestones = 0,
+        Dates = 1,
+    }
+
+    /// <summary>Where the columns of the Space Race window stand, for one width. Pure.</summary>
+    internal struct SpaceRaceColumns
+    {
+        internal const float MilestoneWidth = 190f, PointsWidth = 60f, DateWidth = 150f, NameWidth = 170f;
+
+        internal float Width;
+        /// <summary>Each player's.</summary>
+        internal float PlayerWidth;
+
+        internal static SpaceRaceColumns For(float width, int players)
+        {
+            return new SpaceRaceColumns
+            {
+                Width = width,
+                PlayerWidth = players == 0 ? 0f : Mathf.Max(0f, width - MilestoneWidth - PointsWidth) / players,
+            };
+        }
+
+        internal float PlayerX(int player)
+        {
+            return MilestoneWidth + player * PlayerWidth;
+        }
+
+        internal float PointsX => Mathf.Max(MilestoneWidth, Width - PointsWidth);
+
+        /// <summary>The first and the last of <paramref name="count"/> rows that show in a view of this height; none: (0, -1).</summary>
+        internal static void VisibleRows(float scrollY, float viewHeight, float rowHeight, int count, out int first, out int last)
+        {
+            first = Mathf.Clamp(Mathf.FloorToInt(scrollY / rowHeight), 0, Mathf.Max(0, count - 1));
+            last = Mathf.Min(count - 1, Mathf.FloorToInt((scrollY + viewHeight) / rowHeight));
+        }
+    }
+
+    /// <summary>
+    /// The Space Race window (design 7.13): who holds each first of the running race, when every player
+    /// reached what, and the points. It wears the look of stock's dialogs (<see cref="StockSkin"/>) and
+    /// reads the race only through <see cref="RaceRuntime"/>.
+    ///
+    /// <para>A rival's file can hold thousands of dates, so only the rows in view are drawn.</para>
+    /// </summary>
+    internal sealed class SpaceRaceWindowUI : ISpaceRaceWindow
+    {
+        internal const string WindowTitle = "Parsek - Space Race";
+        internal const string WindowIdKey = "ParsekSpaceRace";
+        private const string InputLockId = "Parsek_SpaceRaceWindow";
+
+        internal const float DefaultWindowWidth = 760f;
+        private const float DefaultWindowHeight = 420f;
+        internal const float MinWindowWidth = 480f;
+        internal const float MinWindowHeight = 200f;
+        private const float CascadeOffset = 40f;
+
+        private const float RowHeight = 20f;
+        private const int HeaderLines = 4;
+        private const float ViewButtonWidth = 92f;
+        private const float CellInset = 4f, StepIndent = 12f;
+        private const float HeldAlpha = 0.45f, SharedAlpha = 0.22f;
+        private const float RuleAlpha = 0.25f;
+
+        private readonly TableWindowChrome chrome;
+        private readonly Action drawBody;
+        private readonly TooltipEchoBox tooltipEcho = new TooltipEchoBox(TooltipEchoBox.DefaultSpacing, TooltipEchoBox.DoubleLine);
+
+        private bool isOpen;
+        private SpaceRaceTab tab;
+        private Vector2 scroll;
+        private float scrollViewHeight;
+
+        private StockSkin skin;
+        private GUIStyle title, cell, muted, bold, right, nameLine;
+
+        private SpaceRaceView view;
+        /// <summary>The text and hover of each date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
+        private readonly Dictionary<object, GUIContent> texts = new Dictionary<object, GUIContent>();
+        /// <summary>Real time in seconds: a hover says what flies now.</summary>
+        private float textsSince;
+        private const float TextsLast = 1f;
+        private RaceBoard viewOf;
+        private string gameName;
+        /// <summary>A synthetic board (<c>UiAction op=mock</c>); null in every player's game.</summary>
+        private SpaceRaceView galleryView;
+
+        internal SpaceRaceWindowUI(ParsekUI parentUI)
+        {
+            drawBody = DrawBody;
+            chrome = new TableWindowChrome(parentUI, WindowIdKey, InputLockId, "SpaceRace", "Space Race window",
+                MinWindowWidth, MinWindowHeight,
+                main => LogTableWindowFrame.DefaultRect(main, CascadeOffset, DefaultWindowWidth, DefaultWindowHeight),
+                tooltipEcho, Close);
+        }
+
+        /// <summary>A race is running in this scene, so there is something to show.</summary>
+        internal static bool HasRace => RaceGate.IsRaceActive && RaceRuntime.Current != null;
+
+        bool ISpaceRaceWindow.CanOpen => HasRace;
+
+        public bool IsOpen
+        {
+            get { return isOpen; }
+            set { isOpen = value; }
+        }
+
+        internal Rect WindowRectForTesting
+        {
+            get { return chrome.WindowRect; }
+            set { chrome.WindowRect = value; }
+        }
+
+        internal int SelectedTabForTesting
+        {
+            get { return (int)tab; }
+            set { SelectTab((SpaceRaceTab)value); }
+        }
+
+        /// <summary>The dates the last repaint put on screen; negative when it did not get to its end.</summary>
+        internal int DatesDrawnForTesting { get; private set; }
+
+        private int datesDrawn;
+
+        /// <summary>
+        /// Opens the window on a synthetic board, also outside a race; null goes back to the running one.
+        /// Only the armed test seam calls it.
+        /// </summary>
+        internal void ShowGalleryView(string name, SpaceRaceView mocked)
+        {
+            galleryView = view = mocked;
+            viewOf = null;
+            gameName = name;
+            texts.Clear();
+            DatesDrawnForTesting = -1;
+            scroll = Vector2.zero;
+            isOpen = isOpen || mocked != null;
+        }
+
+        public void ReleaseInputLock()
+        {
+            chrome.ReleaseInputLock();
+        }
+
+        public void DropLook()
+        {
+            if (skin != null)
+                skin.Destroy();
+            skin = null;
+        }
+
+        public void DrawIfOpen(Rect mainWindowRect)
+        {
+            if (isOpen && !HasRace && galleryView == null)
+            {
+                isOpen = false;
+                ParsekLog.Verbose("UI", "Space Race window closed: no race is running");
+            }
+            if (!isOpen)
+            {
+                ReleaseInputLock();
+                return;
+            }
+            if (skin == null)
+                skin = StockSkin.Make();
+            StockSkin.Under(skin.Skin, () => GUI.skin, s => GUI.skin = s,
+                () => chrome.Draw(mainWindowRect, WindowTitle, drawBody, skin.Window));
+        }
+
+        private void Close()
+        {
+            isOpen = false;
+            ReleaseInputLock();
+            ParsekLog.Verbose("UI", "Space Race window closed via button");
+        }
+
+        private void SelectTab(SpaceRaceTab to)
+        {
+            if (tab == to)
+                return;
+            tab = to;
+            scroll = Vector2.zero;
+            ParsekLog.Verbose("UI", "Space Race view: " + (to == SpaceRaceTab.Dates ? "dates" : "milestones"));
+        }
+
+        // ------------------------------------------------------------------ the body
+
+        private void DrawBody()
+        {
+            bool repaint = Event.current.type == EventType.Repaint;
+            if (repaint)
+                DatesDrawnForTesting = -1;
+            datesDrawn = 0;
+            DrawBoard();
+            if (repaint)
+                DatesDrawnForTesting = datesDrawn;
+        }
+
+        private void DrawBoard()
+        {
+            EnsureStyles();
+            RaceRuntime race = galleryView != null ? null : RaceRuntime.Current;
+            // Between two passes of one frame the window must hold the same controls.
+            if (Event.current.type == EventType.Layout)
+            {
+                if (race != null)
+                    Refresh(race);
+                if (Time.realtimeSinceStartup - textsSince > TextsLast)
+                {
+                    textsSince = Time.realtimeSinceStartup;
+                    texts.Clear();
+                }
+            }
+
+            GUILayout.Label(gameName ?? "", title);
+            if (view == null)
+            {
+                GUILayout.Label(SpaceRaceText.WhyNoBoard(race?.Session.Manifest), cell);
+                GUILayout.FlexibleSpace();
+                return;
+            }
+            Rect header = GUILayoutUtility.GetRect(0f, HeaderLines * RowHeight, GUILayout.ExpandWidth(true));
+            header.width -= ScrollbarWidth();
+            SpaceRaceColumns columns = SpaceRaceColumns.For(header.width, view.Players.Count);
+            GUI.BeginGroup(header);
+            DrawHeader(columns, race);
+            GUI.EndGroup();
+            Rule(new Rect(header.x, header.yMax - 1f, header.width, 1f));
+            DrawTable(columns);
+        }
+
+        private void Refresh(RaceRuntime race)
+        {
+            RaceBoard board = race.Board;
+            RaceManifest rules = race.Session.Manifest;
+            if (gameName == null)
+                gameName = GameName(rules);
+            if (rules == null || board == viewOf)
+                return;
+            texts.Clear();
+            view = board == null ? null
+                : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown);
+            // Last, so that a fault in it is seen in every frame and not as a race without a board.
+            viewOf = board;
+        }
+
+        /// <param name="rules">Null when the race's file did not read.</param>
+        internal static string GameName(RaceManifest rules)
+        {
+            return rules == null ? "" : rules.TitleOf(RaceText.CleanName(rules.Name));
+        }
+
+        private float ScrollbarWidth()
+        {
+            GUIStyle bar = GUI.skin.verticalScrollbar;
+            return bar.fixedWidth + bar.margin.left;
+        }
+
+        private void DrawHeader(SpaceRaceColumns columns, RaceRuntime race)
+        {
+            DrawTabButton(new Rect(0f, 0f, ViewButtonWidth, RowHeight), SpaceRaceTab.Milestones,
+                SpaceRaceText.ByMilestone, SpaceRaceText.ByMilestoneHover);
+            DrawTabButton(new Rect(ViewButtonWidth, 0f, ViewButtonWidth, RowHeight), SpaceRaceTab.Dates,
+                SpaceRaceText.ByDate, SpaceRaceText.ByDateHover);
+            GUI.Label(new Rect(0f, 2f * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
+                SpaceRaceText.OpenFirsts(view.OpenFirsts), cell);
+            GUI.Label(new Rect(columns.PointsX, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.PointsWidth, RowHeight),
+                new GUIContent(SpaceRaceText.PointsHeader, SpaceRaceText.PointsHover), right);
+            for (int i = 0; i < view.Players.Count; i++)
+                DrawPlayer(new Rect(columns.PlayerX(i), 0f, columns.PlayerWidth, RowHeight), view.Players[i], race);
+        }
+
+        private void DrawTabButton(Rect at, SpaceRaceTab which, string text, string hover)
+        {
+            if (GUI.Toggle(at, tab == which, new GUIContent(text, hover), GUI.skin.button) && tab != which)
+                SelectTab(which);
+        }
+
+        private void DrawPlayer(Rect line, RacePlayerBlock player, RaceRuntime race)
+        {
+            var name = new GUIContent(SpaceRaceText.Name(player), SpaceRaceText.NameHover(player, DateTime.UtcNow));
+            Color before = GUI.contentColor;
+            GUI.contentColor = ColorOf(player.Look, 1f);
+            if (player.IsLocal)
+                GUI.Label(line, name, nameLine);
+            else
+                DrawShowSwitch(line, name, player, race);
+            GUI.contentColor = before;
+            line.y += RowHeight;
+            GUI.Label(line, SpaceRaceText.Score(player), cell);
+            line.y += RowHeight;
+            GUI.Label(line, new GUIContent(SpaceRaceText.Frontier(player), SpaceRaceText.FrontierHover), cell);
+            line.y += RowHeight;
+            GUI.Label(line, new GUIContent(SpaceRaceText.Site(player), SpaceRaceText.SiteHover), cell);
+        }
+
+        /// <param name="race">Null for a synthetic board, whose switches do nothing.</param>
+        private static void DrawShowSwitch(Rect at, GUIContent name, RacePlayerBlock player, RaceRuntime race)
+        {
+            string freeze = RaceFreeze.ReasonNone;
+            bool may = race == null || RaceFreeze.WritesAllowed(out freeze);
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && may;
+            at.height = StockSkin.ToggleHeight;
+            bool shown = GUI.Toggle(at, player.FlightsShown, name);
+            GUI.enabled = enabled;
+            DisabledHoverEcho.Carry(at, may, RaceSettingsText.WhyBlocked(freeze));
+            if (shown == player.FlightsShown || !may || race == null)
+                return;
+            RacePlayerSettings.TrySetShown(race.Session, player.PlayerId, shown, RaceFolder.ForCurrentSave(), out _);
+            player.FlightsShown = race.IsRivalShown(player.PlayerId);
+        }
+
+        // ------------------------------------------------------------------ the two tables
+
+        private void DrawTable(SpaceRaceColumns columns)
+        {
+            bool dates = tab == SpaceRaceTab.Dates;
+            int lines = dates ? view.Dates.Count : view.Lines.Count;
+            scroll = GUILayout.BeginScrollView(scroll, false, true, GUILayout.ExpandHeight(true));
+            if (lines == 0)
+            {
+                GUILayout.Label(SpaceRaceText.NoMilestones, muted);
+                GUILayout.EndScrollView();
+                return;
+            }
+            Rect all = GUILayoutUtility.GetRect(0f, lines * RowHeight, GUILayout.ExpandWidth(true));
+            int first, last;
+            SpaceRaceColumns.VisibleRows(scroll.y, scrollViewHeight, RowHeight, lines, out first, out last);
+            for (int i = first; i <= last; i++)
+            {
+                var line = new Rect(all.x, all.y + i * RowHeight, columns.Width, RowHeight);
+                if (dates)
+                    DrawDate(line, columns, view.Dates[i]);
+                else
+                    DrawLine(line, columns, view.Lines[i]);
+            }
+            GUILayout.EndScrollView();
+            if (Event.current.type == EventType.Repaint)
+                scrollViewHeight = GUILayoutUtility.GetLastRect().height;
+        }
+
+        private void DrawLine(Rect line, SpaceRaceColumns columns, RaceLineView row)
+        {
+            if (row.Row == null)
+            {
+                GUI.Label(line, row.World, bold);
+                Rule(new Rect(line.x, line.yMax - 1f, line.width, 1f));
+                return;
+            }
+            GUI.Label(new Rect(line.x + StepIndent, line.y, SpaceRaceColumns.MilestoneWidth - StepIndent, line.height),
+                SpaceRaceText.Step(row.Row.LadderRow.Id), cell);
+            for (int i = 0; i < row.Cells.Length; i++)
+            {
+                if (row.Cells[i].Date != null)
+                    DrawCell(new Rect(line.x + columns.PlayerX(i), line.y, columns.PlayerWidth, line.height),
+                        row.Cells[i].Date, TextOf(row.Cells[i]));
+            }
+            GUI.Label(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
+                RacePoints.FromWhole(row.Row.LadderRow.Points).ToDisplay(), right);
+        }
+
+        private void DrawDate(Rect line, SpaceRaceColumns columns, RaceDateView date)
+        {
+            RacePlayerBlock player = view.Players[date.Player];
+            GUIContent text = TextOf(date);
+            DrawCell(new Rect(line.x, line.y, SpaceRaceColumns.DateWidth, line.height), date, text);
+            Color before = GUI.contentColor;
+            GUI.contentColor = ColorOf(player.Look, 1f);
+            GUI.Label(new Rect(line.x + SpaceRaceColumns.DateWidth, line.y, SpaceRaceColumns.NameWidth, line.height),
+                SpaceRaceText.Name(player), cell);
+            GUI.contentColor = before;
+            float at = SpaceRaceColumns.DateWidth + SpaceRaceColumns.NameWidth;
+            GUI.Label(new Rect(line.x + at, line.y, Mathf.Max(0f, columns.PointsX - at), line.height),
+                SpaceRaceText.Milestone(date.Row.LadderRow.Id), cell);
+            if (date.Holds)
+                GUI.Label(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
+                    date.Row.Share.ToDisplay(), right);
+        }
+
+        /// <summary>A date, on its player's color when it holds the first, dimmed when the first is shared.</summary>
+        private void DrawCell(Rect at, RaceDateView date, GUIContent text)
+        {
+            if (date.Holds)
+                Fill(new Rect(at.x + 1f, at.y + 1f, at.width - 2f, at.height - 2f),
+                    ColorOf(view.Players[date.Player].Look, date.Row.Holders.Count > 1 ? SharedAlpha : HeldAlpha));
+            GUI.Label(at, text, date.Entry.Scores ? cell : muted);
+            datesDrawn++;
+        }
+
+        private GUIContent TextOf(RaceCellView cellView)
+        {
+            GUIContent text;
+            if (!texts.TryGetValue(cellView, out text))
+                texts[cellView] = text = new GUIContent(SpaceRaceText.Cell(cellView), SpaceRaceText.CellHover(view, cellView, SightOf(cellView.Date)));
+            return text;
+        }
+
+        private GUIContent TextOf(RaceDateView date)
+        {
+            GUIContent text;
+            if (!texts.TryGetValue(date, out text))
+                texts[date] = text = new GUIContent(SpaceRaceText.DateLine(date), SpaceRaceText.DateHover(view, date, SightOf(date)));
+            return text;
+        }
+
+        /// <param name="date">Null for a player without one.</param>
+        private RivalFlightSight SightOf(RaceDateView date)
+        {
+            return date == null ? RivalFlightSight.None
+                : WatchCellDecision.Decide(date, view.Players[date.Player], HighLogic.LoadedSceneIsFlight, Planetarium.GetUniversalTime());
+        }
+
+        // ------------------------------------------------------------------ styles and colors
+
+        private void EnsureStyles()
+        {
+            if (cell != null)
+                return;
+            cell = new GUIStyle(GUI.skin.label)
+            {
+                alignment = TextAnchor.MiddleLeft,
+                wordWrap = false,
+                richText = false,
+                clipping = TextClipping.Clip,
+                padding = new RectOffset((int)CellInset, (int)CellInset, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0),
+            };
+            cell.normal.textColor = Color.white;
+            nameLine = new GUIStyle(cell) { fontStyle = FontStyle.Bold };
+            bold = new GUIStyle(cell) { fontStyle = FontStyle.Bold };
+            title = new GUIStyle(cell) { fontStyle = FontStyle.Bold, fontSize = cell.fontSize > 0 ? cell.fontSize + 2 : 0 };
+            muted = new GUIStyle(cell);
+            muted.normal.textColor = MutedText;
+            right = new GUIStyle(cell) { alignment = TextAnchor.MiddleRight };
+        }
+
+        /// <summary>A date that does not count. Darker than <see cref="ParsekUI.MutedTextColor"/>, which is too near white here.</summary>
+        private static readonly Color MutedText = new Color(0.6f, 0.6f, 0.6f);
+
+        private static Color ColorOf(int look, float alpha)
+        {
+            // A player without a look yet is drawn white.
+            int rgb = look < 0 ? 0xFFFFFF : RaceLookTable.LookAt(look).UiRgb;
+            return new Color((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
+        }
+
+        private static void Rule(Rect at)
+        {
+            Fill(at, new Color(1f, 1f, 1f, RuleAlpha));
+        }
+
+        private static void Fill(Rect at, Color color)
+        {
+            if (Event.current.type != EventType.Repaint)
+                return;
+            Color before = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(at, Texture2D.whiteTexture);
+            GUI.color = before;
+        }
+    }
+}
