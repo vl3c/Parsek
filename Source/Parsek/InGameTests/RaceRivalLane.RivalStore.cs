@@ -54,7 +54,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "What a scene calls on the race: a session over a race folder of its own, with a rival made from what this save shares, has no rival store until the scene is ready, has every shared flight then, reads that rival as hidden and any other as shown from local.cfg, and has no store after the scene; the session that runs is not touched")]
+            Description = "What a scene calls on the race: a session over a race folder of its own, with a rival made from what this save shares, has no rival store until the scene is ready, has every shared flight then and no store after the scene, and has none of that rival's flights once local.cfg hides him; the session that runs is not touched")]
         public void RaceRuntimeSceneCalls()
         {
             string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-scene-" + Guid.NewGuid().ToString("N"));
@@ -67,13 +67,6 @@ namespace Parsek.InGameTests
                     InGameAssert.Skip(NeedsSharedMission + why);
                     return;
                 }
-                var show = new ConfigNode(RaceManifestCodec.NodeShow);
-                ConfigNode row = show.AddNode(RaceManifestCodec.NodeShowRival);
-                row.AddValue(RaceLinkCodec.KeyPlayerId, playerId);
-                row.AddValue(RaceManifestCodec.KeyShow, "False");
-                WriteText(folder, RaceManifestCodec.LocalFileName,
-                    RaceCfgText.Text(RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Scene", Show = show }), "\n"));
-
                 RaceSession running = RaceSession.Current;
                 var link = new RaceLink(1, RaceIds.NewRaceId(), RaceIds.NewPlayerId(), 0, "", "", "", "", false, "SANDBOX", "", new string[0]);
                 RaceRuntime race = RaceSession.Open(link, folder).Runtime;
@@ -82,10 +75,21 @@ namespace Parsek.InGameTests
                 int flights = race.Rivals.Flights.Count;
                 InGameAssert.IsTrue(flights > 0, "The shared flights are there");
                 InGameAssert.AreEqual(playerId, race.Rivals.Flights[0].Header.PlayerId, "They are the rival's");
-                InGameAssert.IsFalse(race.IsRivalShown(playerId), "The rival local.cfg hides");
-                InGameAssert.IsTrue(race.IsRivalShown(RaceIds.NewPlayerId()), "A rival it does not name");
                 race.SceneExit();
                 InGameAssert.IsNull(race.Rivals, "No store after the scene");
+
+                var show = new ConfigNode(RaceManifestCodec.NodeShow);
+                ConfigNode row = show.AddNode(RaceManifestCodec.NodeShowRival);
+                row.AddValue(RaceLinkCodec.KeyPlayerId, playerId);
+                row.AddValue(RaceManifestCodec.KeyShow, "False");
+                WriteText(folder, RaceManifestCodec.LocalFileName,
+                    RaceCfgText.Text(RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Scene", Show = show }), "\n"));
+                race = RaceSession.Open(link, folder).Runtime;
+                race.SceneReady(GameScenes.FLIGHT, CoastBridgePlayback.LiveBodies);
+                InGameAssert.IsFalse(race.IsRivalShown(playerId), "The rival local.cfg hides");
+                InGameAssert.IsTrue(race.IsRivalShown(RaceIds.NewPlayerId()), "A rival it does not name");
+                InGameAssert.AreEqual(0, race.Rivals.Flights.Count, "A hidden rival has no flight in the scene");
+                race.SceneExit();
                 InGameAssert.IsTrue(ReferenceEquals(running, RaceSession.Current), "The running session stays");
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
@@ -123,11 +127,11 @@ namespace Parsek.InGameTests
                 ParsekFlightRivalLane.Drive(ref lane, host, race, -1e9, null);
                 InGameAssert.IsFalse(lane.IsStopped, "The lane must be built");
                 int slot = 0;
-                while (slot < lane.Flights.Count && !lane.Flights[slot].Playable)
+                while (slot < lane.Flights.Count && (!lane.Flights[slot].Playable || lane.Flights[slot].Header.IsDebris))
                     slot++;
                 if (slot == lane.Flights.Count)
                 {
-                    InGameAssert.Skip("Needs a shared flight that this install can play");
+                    InGameAssert.Skip("Needs a shared flight, not debris, that this install can play");
                     yield break;
                 }
                 RivalFlight flight = lane.Flights[slot];
@@ -159,6 +163,7 @@ namespace Parsek.InGameTests
                     InGameAssert.IsNull(ghost.GetComponentInChildren<Vessel>(true), "The ghost is no vessel");
                     InGameAssert.IsFalse(host.Engine.OwnsGhostGameObject(ghost), "The own engine does not know the ghost");
                 }
+                yield return CheckRivalLabel(lane, slot, ut, host, race, state);
 
                 lane.Dispose();
                 lane = null;
@@ -174,6 +179,65 @@ namespace Parsek.InGameTests
             {
                 lane?.Dispose();
                 Directory.Delete(scratch, true);
+            }
+        }
+
+        /// <summary>
+        /// The lane under test is not the scene's, so its labels are drawn from an own <c>OnGUI</c>, with
+        /// the camera turned at the ghost. A ghost past stock's label range or without a mesh has none.
+        /// </summary>
+        private static IEnumerator CheckRivalLabel(ParsekFlightRivalLane lane, int slot, double ut, ParsekFlight host,
+            RaceRuntime race, GhostPlaybackState state)
+        {
+            float range = VesselLabels.Instance.ShipLabel.maxDrawDistance;
+            bool labels = GameSettings.FLT_VESSEL_LABELS;
+            FlightCamera camera = FlightCamera.fetch;
+            float pitch = camera.camPitch, heading = camera.camHdg;
+            var gui = new UnityEngine.GameObject("ParsekRivalLabelTest").AddComponent<RivalLabelGui>();
+            float distance = -1f;
+            try
+            {
+                gui.Lane = lane;
+                foreach (bool on in new[] { true, false })
+                {
+                    GameSettings.FLT_VESSEL_LABELS = on;
+                    int most = 0;
+                    for (int frame = 0; frame < 24; frame++)
+                    {
+                        // Once around, tilted at the ghost's height over the horizon: it may stand anywhere.
+                        camera.camHdg = heading + frame * (UnityEngine.Mathf.PI / 12f);
+                        UnityEngine.Vector3 toGhost = state.ghost == null ? UnityEngine.Vector3.zero
+                            : state.ghost.transform.position - FlightGlobals.ActiveVessel.transform.position;
+                        camera.camPitch = -UnityEngine.Mathf.Asin(UnityEngine.Vector3.Dot(toGhost.normalized, FlightGlobals.upAxis));
+                        ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
+                        yield return new UnityEngine.WaitForEndOfFrame();
+                        most = Math.Max(most, lane.LabelsShown);
+                    }
+                    if (state.ghost != null)
+                        distance = UnityEngine.Vector3.Distance(state.ghost.transform.position, FlightGlobals.ActiveVessel.transform.position);
+                    bool expected = on && state.ghost != null && state.ghost.activeInHierarchy && distance <= range;
+                    InGameAssert.IsTrue(expected ? most > 0 : on || most == 0, string.Format(CultureInfo.InvariantCulture,
+                        "Labels on={0} distance={1:F0} range={2:F0}: drew {3}", on, distance, range, most));
+                    ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
+                        "RaceRivalLane label: on={0} slot={1} drawn={2} distance={3:F0} range={4:F0}", on, slot, most, distance, range));
+                }
+            }
+            finally
+            {
+                GameSettings.FLT_VESSEL_LABELS = labels;
+                camera.camPitch = pitch;
+                camera.camHdg = heading;
+                UnityEngine.Object.Destroy(gui.gameObject);
+            }
+        }
+
+        private sealed class RivalLabelGui : UnityEngine.MonoBehaviour
+        {
+            internal ParsekFlightRivalLane Lane;
+
+            private void OnGUI()
+            {
+                Lane.DrawLabels();
             }
         }
 
