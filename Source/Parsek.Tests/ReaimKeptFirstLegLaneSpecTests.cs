@@ -258,7 +258,7 @@ namespace Parsek.Tests
                     Stop(w, plan.RecordedArrivalUT - 1.0, 181.0, 193.0, "Duna");
                     if (w != 0) continue;
                     Stop(w, cut.StartUT - 0.5, -90.0, 30.0, null); // the capture burn and the cut at its end
-                    Stop(w, 66368868.3, -30.0, 330.0, null); // the air, the parachutes, the touchdown at 66369159.8
+                    Stop(w, 66368868.3, -60.0, 330.0, null); // the watch starts, the air, the parachutes, the touchdown at 66369159.8
                 }
                 output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
                 foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("MissionLoopUnit") || l.Contains("departure turn"))) output.WriteLine(l);
