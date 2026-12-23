@@ -248,7 +248,7 @@ One builder each. Steps 1 and 2 shipped behind a constant switch; step 3 deleted
 | 2 BUILT | Per launch: turn the kept Sun segments, solve from the burn, fold, assemble, refuse with a reason | `Reaim/ReaimPlaybackResolver*.cs`, `Reaim/ReaimSegmentAssembler.cs`, a new `Reaim/KeptFirstLeg.cs` | section 5's rows through `BuildWindowSegments`; gaps between segments under 1 km; a refused launch gives today's segments | none |
 | 3 BUILT | Map traps and the census join at the burn (proven, no code needed); switch on for flights that end in orbit, for loops switched on in 1.0.6; refused launches on the build line | `Missions/MissionLoopUnitBuilder*.cs`, `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs` | the line before the burn ends at the burn; one join per launch; the ship moves every second through the burn; loops switched on in a released version, and routes, bit for bit as before | V20M, V20T, V20K and OC-2 re-authored on `kerbin-return-recorded`, flights owed |
 | 4 BUILT | Landings and stays of a turn or more, flown whole, the `duna-park` shape included | the above, `Reaim/OrbitArrivalTurn*.cs`, `Reaim/OrbitDepartureTurn.Eligibility.cs` | `duna3` and `moho2` aimed with the arrival refused by name: `ReaimKeptFirstLegLandingTests` | V3S on `duna3-landing-stock`, green 2026-12-23; LH-3 on `duna-park-recorded`; AT-1, TP-4, TP-9, V25M, LH-1 on the older clock |
-| 5 | Leave out whole turns round the Sun, launches moved by x | `Reaim/ReaimLoiterCompressor.cs`, `Missions/MissionLoopUnitBuilder.cs` | `moho2` loops every 3 windows; the join of the cut stay closes | a new lane on `moho2-landing-stock` |
+| 5 | Leave out whole turns round the Sun, launches moved by x | `Reaim/ReaimLoiterCompressor.cs`, `Missions/MissionLoopUnitBuilder.cs` (owner 2026-12-23: yes, section 10 question 1) | `moho2` loops every 3 windows; the join of the cut stay closes | a new lane on `moho2-landing-stock` |
 | 6 | W3c: a transfer over 1.5 turns becomes a kept leg of N turns with no burn | `Reaim/ReaimClassifier.cs` | section 5's table as pinned cells | needs a recording lane first |
 | 7 | W3d: accept hyperbolic Sun arcs | `Reaim/ReaimTransferSynthesizer.cs`, `Reaim/OrbitArrivalTurn.cs`, `Reaim/OrbitDepartureTurn.cs`, `Reaim/BrokenPlaneTransfer.cs` | the open orbit survives store, assemble and draw; no fold on it | needs a recording lane first |
 | 8 | A flight that starts round the Sun (section 6) | `Reaim/ReaimClassifier.cs`, `Missions/MissionLoopUnitBuilder.cs` | the pinned Sun-start cells through the builder | needs a recording lane first |
@@ -397,7 +397,8 @@ every pattern over the code's own lines.
 
 1. **A ship that circled the Sun several times before its burn.** Leave out the whole circles in the loop, as we do
    for other parking orbits? Moho 2 would then launch about every 405 days instead of about every 2430.
-   Recommended: yes.
+   ANSWERED 2026-12-23 (card): yes, a loop's long waits are cut to one lap for every kind of wait; round the Sun only the
+   last part turn stays. Step 5 builds it, for the style "as flown" (`docs/dev/route-and-loop-rules.md`), simulator first.
 2. **Loops that already work with a one-circle stay round the Sun (the Duna parking flight).** Move them to this look,
    which removes the jump at Kerbin? DONE 2026-12-23 for loops switched on after the update, under his ruling of
    2026-12-22 that no trip jumps where it leaves.
