@@ -102,7 +102,8 @@ namespace Parsek
 
         /// <summary>
         /// The race players in order, with every clash settled. On one site the later joiner moves to
-        /// the first free one, unless he has shared: then both stay (owner, 2026-12-22). On one look
+        /// the first free one, unless he has flown: then both stay (owner, 2026-12-22). A standing without a
+        /// flight holds no site: whoever shares first cannot know yet who joined with him. On one look
         /// the later joiner gets the first free one. Later joiners are settled in order, and a site or
         /// look somebody chose is never handed out, so a mover takes nobody else's.
         /// </summary>
@@ -115,10 +116,10 @@ namespace Parsek
                 int look = player.Look, slot = player.SiteSlot;
                 if (settled.FindIndex(p => p.Look == player.Look) < i)
                     look = FirstFreeLook(settled);
-                if (!player.HasShared && settled.FindIndex(p => p.SiteSlot == player.SiteSlot) < i)
+                if (!player.HasFlown && settled.FindIndex(p => p.SiteSlot == player.SiteSlot) < i)
                     slot = FirstFreeSlot(settled);
                 settled[i] = player.AsNow(player.DisplayName, look >= 0 ? look : player.Look,
-                    slot >= 0 ? slot : player.SiteSlot, player.HasShared);
+                    slot >= 0 ? slot : player.SiteSlot, player.HasShared, player.HasFlown);
             }
             return settled;
         }

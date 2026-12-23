@@ -7,13 +7,15 @@ tier = "operator"
 # AUTHORED 2026-12-22. First flight 2026-12-22_2300 PARSEK-FAIL, before the Create and
 # Join cells: the cell counted stock's own
 # "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed. LIVE-PROVEN 2026-12-23
-# (`2026-12-23_0648`, 3 of 3 cells, 67 s); the checks added since have not flown.
+# (`2026-12-23_1011` at 422c41a58b, 3 of 3 cells, 64 s, 27 pictures); the checks added since have not
+# flown: the notes on Continue, which save it picks, the free drive letter, and the room beside "Check again".
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
 # the page with Create, Join and Continue; Continue lists the
-# multiplayer saves (three the cell writes and removes: a good one, one without its files,
-# one of a newer Parsek); Back, Cancel, Escape and a mod closing every popup each leave the
+# multiplayer saves (six the cell writes and removes: one without its files, one whose shared
+# folder is on a drive letter nothing has, two of the same game and player, one of a newer Parsek, and a good one, played
+# before the others) and opens with the good one picked; Back, Cancel, Escape and a mod closing every popup each leave the
 # menu awake with no lock behind; every page fits 1280x720 at UI scale 1, 1.5 and 2.
 #
 # CREATE (R1-15), over an empty folder of the cell's own: a folder that is not there is refused
@@ -28,10 +30,11 @@ tier = "operator"
 #
 # FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r114-start-new-* beside
 # r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white
-# explanations?), r114-multiplayer, r114-continue (three readable rows; the game's name shows
-# its angle brackets as typed), r115-create-1, r115-create-2 (is it plain that this is your
+# explanations?), r114-multiplayer, r114-continue and
+# r114-continue-end (readable rows, no note cut short; the game's name shows its angle brackets
+# as typed), r115-create-1, r115-create-2 (is it plain that this is your
 # color and suit?), r117-join-1, r117-join-2 (who has the
-# greyed suit?), r117-start-over, r115-difficulty (stock's own; it may run off the screen), and
+# greyed suit? has "Check again" the room of the other buttons beside its text?), r117-start-over, r115-difficulty (stock's own; it may run off the screen), and
 # the -scale-1-5 / -scale-2 ones (nothing cut off).
 #
 # It sits beside RACE-19 (T-43), which drives the finished pages through the seam: this lane
@@ -83,6 +86,9 @@ required = [
   "\\[StartNew\\] Setup page: from=StartNew to=Multiplayer act=Multiplayer",
   "\\[StartNew\\] Setup page: from=Multiplayer to=Continue act=Continue",
   "\\[Race\\] Continue: saves=[0-9]+ rows=[0-9]+",
+  "\\[RaceSetupMenuInGame\\] no drive has the letter [D-Z]",
+  "\\[Race\\] Continue: save=parsek-r114-probe-offline loads=True note=\\[Shared folder not found\\.",
+  "\\[Race\\] Continue: shared folders=[0-9]+ missing=[1-9][0-9]* networkNotAsked=[0-9]+",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

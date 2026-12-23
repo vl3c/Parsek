@@ -769,7 +769,11 @@ namespace Parsek.TestCommands
             Vector3 fillerPos = srf.position + dir * (float)radius;
             List<uint> ids = GhostCoOrbitalRig.UniqueFlightIds(2);
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero, null, wc.RealVariant, null);
-            PartParityCaseAuthoring.AuthorScale(subject, info.partPrefab, wc.SkinOption, wc.CaseId);
+            PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
+            // An editor-built surface takes its side from the editor. Without it stock takes the side of the
+            // centre of mass, which a procedural control surface (attached along its own chord) sits level with.
+            if (wc.SkinOption?.Shape != null)
+                GhostPartScale.FindModule(subject, "ModuleControlSurface")?.SetValue("usesMirrorDeploy", "True", true);
             ConfigNode fn = GhostCoOrbitalRig.AuthorPartNode(filler, ids[1], 0, fillerPos, null, null, null);
             fn.SetValue("attm", "1", true);
             fn.SetValue("srfN", "srfAttach, 0", true);

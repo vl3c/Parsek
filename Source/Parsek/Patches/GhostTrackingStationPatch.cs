@@ -86,6 +86,9 @@ namespace Parsek.Patches
 
     internal static class TrackingStationGhostActionPresentation
     {
+        /// <summary>The ghost is a loop replay (<see cref="GhostPlaybackLogic.IsLoopReplay"/>).</summary>
+        internal const string MaterializeReasonLoopReplay = "loop-replay";
+
         // Stock Fly / Delete / Recover are intentionally absent from the
         // ghost popup: they remain disabled by the GhostTracking{Fly,Delete,
         // Recover} patches until materialization selects the real vessel.
@@ -131,6 +134,8 @@ namespace Parsek.Patches
             {
                 case GhostMapPresence.TrackingStationSpawnSkipBeforeEnd:
                     return "Recording endpoint is not eligible to spawn.";
+                case MaterializeReasonLoopReplay:
+                    return "A looped replay never becomes a real vessel.";
                 case GhostMapPresence.TrackingStationSpawnSkipRewindPending:
                     return "Waiting for the pending rewind UT adjustment.";
                 case GhostMapPresence.TrackingStationSpawnSkipIntermediateChainSegment:
@@ -158,7 +163,8 @@ namespace Parsek.Patches
             bool vesselSpawned,
             uint spawnedVesselPersistentId,
             bool hasRecording,
-            bool showPopup = true)
+            bool showPopup = true,
+            long loopCopyCycle = -1)
         {
             GhostPid = ghostPid;
             VesselName = vesselName ?? "Ghost";
@@ -171,6 +177,7 @@ namespace Parsek.Patches
             SpawnedVesselPersistentId = spawnedVesselPersistentId;
             HasRecording = hasRecording;
             ShowPopup = showPopup;
+            LoopCopyCycle = loopCopyCycle;
         }
 
         internal uint GhostPid { get; }
@@ -184,6 +191,12 @@ namespace Parsek.Patches
         internal uint SpawnedVesselPersistentId { get; }
         internal bool HasRecording { get; }
         internal bool ShowPopup { get; }
+
+        /// <summary>
+        /// The loop cycle of the clicked copy when several copies of one recording are out at once
+        /// (0 = the recording's own flight), negative when the ghost is the recording's only one.
+        /// </summary>
+        internal long LoopCopyCycle { get; }
     }
 
     /// <summary>
@@ -614,14 +627,28 @@ namespace Parsek.Patches
     [HarmonyPatch(typeof(SpaceTracking), "Awake")]
     internal static class GhostTrackingStationInitPatch
     {
+        // A void prefix: Harmony always runs stock Awake after it, unless it throws (Harmony does
+        // not catch a prefix's exception). Stock Awake (decompiled, KSP 1.12.5) sets
+        // SpaceTracking.Instance, adds its eight GameEvents and creates the vessel widget list, so
+        // a throw here would leave the Tracking Station with no working vessel list (todo PAT-3).
         static void Prefix()
         {
-            if (ParsekGameModeGate.CheckInert("GhostTrackingStationInitPatch.Prefix")) return; // S9 game-mode gate
-            int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
-            if (created > 0)
-                ParsekLog.Info("GhostMap",
-                    $"Pre-created {created} ghost vessel(s) before SpaceTracking.Awake — " +
-                    "ensures map icon click handlers are registered");
+            try
+            {
+                if (ParsekGameModeGate.CheckInert("GhostTrackingStationInitPatch.Prefix")) return; // S9 game-mode gate
+                int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
+                if (created > 0)
+                    ParsekLog.Info("GhostMap",
+                        $"Pre-created {created} ghost vessel(s) before SpaceTracking.Awake — " +
+                        "ensures map icon click handlers are registered");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("GhostMap",
+                    "Ghost pre-create before SpaceTracking.Awake threw, stock Awake still runs and the "
+                    + "lifecycle tick creates the ghosts later: " + ex.GetType().Name + ": " + ex.Message
+                    + "\n" + ex.StackTrace);
+            }
         }
     }
 
@@ -1217,7 +1244,10 @@ namespace Parsek.Patches
                 rec != null && rec.VesselSpawned,
                 rec != null ? rec.SpawnedVesselPersistentId : 0u,
                 rec != null,
-                showPopup);
+                showPopup,
+                GhostMapPresence.TryGetOverlapCycleForPid(vessel.persistentId, out _, out long copyCycle)
+                    ? copyCycle
+                    : -1);
             hasSelectedGhost = true;
 
             ParsekLog.Info("GhostMap",
@@ -1234,7 +1264,8 @@ namespace Parsek.Patches
         internal static void SelectRecordingMarker(
             int recordingIndex,
             Recording rec,
-            string source)
+            string source,
+            long loopCopyCycle = -1)
         {
             if (rec == null)
                 return;
@@ -1250,17 +1281,19 @@ namespace Parsek.Patches
                 rec.VesselSpawned,
                 rec.SpawnedVesselPersistentId,
                 hasRecording: true,
-                showPopup: true);
+                showPopup: true,
+                loopCopyCycle: loopCopyCycle);
             hasSelectedGhost = true;
 
             ParsekLog.Info("GhostMap",
                 string.Format(ic,
-                    "Selected Tracking Station ghost marker '{0}' recIndex={1} recId={2} source={3} showPopup={4}",
+                    "Selected Tracking Station ghost marker '{0}' recIndex={1} recId={2} source={3} showPopup={4} copyCycle={5}",
                     selectedGhost.VesselName,
                     selectedGhost.RecordingIndex,
                     selectedGhost.RecordingId ?? "(none)",
                     source ?? "(unknown)",
-                    selectedGhost.ShowPopup));
+                    selectedGhost.ShowPopup,
+                    selectedGhost.LoopCopyCycle));
         }
 
         internal static void ClearSelectedGhost(string reason)
@@ -1286,7 +1319,8 @@ namespace Parsek.Patches
             bool canFocus,
             bool canSetTarget,
             double currentUT,
-            Dictionary<uint, GhostChain> chains)
+            Dictionary<uint, GhostChain> chains,
+            bool loopReplay = false)
         {
             bool hasRecording = TryResolveRecording(
                 selection,
@@ -1297,7 +1331,11 @@ namespace Parsek.Patches
                 ? GhostMapPresence.ShouldSpawnAtTrackingStationEnd(rec, currentUT, chains)
                 : (needsSpawn: false, reason: "no-recording");
             bool materializeFastForwardEligible = false;
-            if (hasRecording
+            if (hasRecording && loopReplay)
+            {
+                materialize = (false, TrackingStationGhostActionPresentation.MaterializeReasonLoopReplay);
+            }
+            else if (hasRecording
                 && !alreadyMaterialized
                 && materialize.reason == GhostMapPresence.TrackingStationSpawnSkipBeforeEnd)
             {

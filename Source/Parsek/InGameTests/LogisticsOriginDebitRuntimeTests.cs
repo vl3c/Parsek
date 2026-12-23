@@ -308,11 +308,10 @@ namespace Parsek.InGameTests
                     SnapshotProtoLiquidFuel(originVessel);
                 int beforeLedgerCount = RouteEventLog.Events != null ? RouteEventLog.Events.Count : 0;
 
-                // The stop delivers the manifest onto the ACTIVE vessel, and the
-                // all-or-nothing DestinationHasCapacity gate holds the whole cycle
-                // when that tank is full - which would red the debit assertions for a
-                // reason that has nothing to do with the unloaded write path under
-                // test. The origin here is the separate fixture vessel, so this drain
+                // The stop delivers the manifest onto the ACTIVE vessel, and the origin
+                // pays only for what fits there: a full or nearly full tank would hold
+                // the run or shrink the debit, and red the assertions for a reason that
+                // has nothing to do with the unloaded write path under test. The origin here is the separate fixture vessel, so this drain
                 // does not move storedBefore.
                 if (!DestinationHeadroomFixture.TryEnsureDestinationHeadroom(
                         destVessel, LiquidFuelName, debitAmount,
@@ -474,7 +473,7 @@ namespace Parsek.InGameTests
                     },
                 };
                 var probe = new LiveOriginCargoProbe(originVessel, false);
-                OriginDebitPlan plan = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+                OriginDebitPlan plan = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
                 var writers = new LiveOriginDebitWriters(route, originVessel, plan, isLoaded: false);
                 if (plan.Resources != null)
                 {

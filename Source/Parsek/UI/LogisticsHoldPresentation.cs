@@ -28,13 +28,15 @@ namespace Parsek
         /// <see cref="RouteDispatchEvaluator.EligibilityFailureKind.None"/>
         /// (no hold recorded); every real hold maps to non-empty text.
         /// <paramref name="partTitle"/> maps a stored part's name to its player-facing
-        /// title (null, or a null answer, keeps the name).
+        /// title (null, or a null answer, keeps the name). <paramref name="formatDate"/>
+        /// prints the date a held end is back (null = the live game calendar).
         /// </summary>
         internal static string DescribeHold(
             RouteDispatchEvaluator.EligibilityFailureKind kind,
             string detail,
             double shortfall,
-            System.Func<string, string> partTitle = null)
+            System.Func<string, string> partTitle = null,
+            System.Func<double, string> formatDate = null)
         {
             switch (kind)
             {
@@ -72,20 +74,16 @@ namespace Parsek
                 {
                     // "origin-*" names the origin resolver; everything else
                     // ("stop-N-*", "endpoint-destroyed-at-delivery:*", unknown)
-                    // is a destination loss. A chain-ghost hold is not a loss: the
-                    // endpoint comes back by itself, so the line says so instead of
-                    // pointing at Re-scan or Delete.
+                    // is a destination loss. An end held back for a saved flight is not
+                    // lost: it comes back by itself, so the line says until when instead
+                    // of pointing at Re-scan or Delete.
                     bool origin = detail != null
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
                     if (Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
                         return StationHoldClause(detail, compact: false);
-                    if (IsChainGhostHold(detail))
-                        return origin
-                            ? LogisticsHoldClauses.OriginIsChainGhost
-                            : LogisticsHoldClauses.DestinationIsChainGhost;
-                    return origin
-                        ? LogisticsHoldClauses.OriginVesselNotFound
-                        : LogisticsHoldClauses.DestinationVesselNotFound;
+                    if (Logistics.RouteEndpointChainHold.IsHold(detail))
+                        return SavedFlightHoldClause(detail, origin, compact: false, formatDate: formatDate);
+                    return LostEndClause(detail, origin);
                 }
 
                 case RouteDispatchEvaluator.EligibilityFailureKind.SourcesStale:
@@ -353,15 +351,17 @@ namespace Parsek
         /// then falls back to the generic StatusReason text. Callers gate on
         /// <see cref="ShouldDisplayHold"/> first, same as the tooltip/detail.
         /// <paramref name="partTitle"/> names a stored part by its title, as in
-        /// <see cref="DescribeHold"/> (null, or a null answer, keeps the name).
+        /// <see cref="DescribeHold"/> (null, or a null answer, keeps the name), and
+        /// <paramref name="formatDate"/> prints a held end's date as there.
         /// </summary>
         internal static string StatusCellText(
             RouteDispatchEvaluator.EligibilityFailureKind kind,
             string detail,
             double shortfall,
-            System.Func<string, string> partTitle = null)
+            System.Func<string, string> partTitle = null,
+            System.Func<double, string> formatDate = null)
         {
-            string compact = CompactHold(kind, detail, shortfall, partTitle);
+            string compact = CompactHold(kind, detail, shortfall, partTitle, formatDate);
             if (string.IsNullOrEmpty(compact))
                 return null;
             return TruncateForCell(
@@ -381,7 +381,8 @@ namespace Parsek
             RouteDispatchEvaluator.EligibilityFailureKind kind,
             string detail,
             double shortfall,
-            System.Func<string, string> partTitle = null)
+            System.Func<string, string> partTitle = null,
+            System.Func<double, string> formatDate = null)
         {
             switch (kind)
             {
@@ -415,10 +416,8 @@ namespace Parsek
                         && detail.StartsWith("origin-", System.StringComparison.Ordinal);
                     if (Logistics.RouteStationOrbitGate.IsStationOffOrbitHold(detail))
                         return StationHoldClause(detail, compact: true);
-                    if (IsChainGhostHold(detail))
-                        return origin
-                            ? LogisticsHoldClauses.CompactOriginIsChainGhost
-                            : LogisticsHoldClauses.CompactDestinationIsChainGhost;
+                    if (Logistics.RouteEndpointChainHold.IsHold(detail))
+                        return SavedFlightHoldClause(detail, origin, compact: true, formatDate: formatDate);
                     return origin
                         ? LogisticsHoldClauses.CompactOriginVesselLost
                         : LogisticsHoldClauses.CompactDestinationVesselLost;
@@ -585,6 +584,8 @@ namespace Parsek
         {
             " - delivers when ",
             " - use Re-scan ",
+            " - each run looks again ",
+            " - create the route again ",
             " - it may have moved,",
             " - deliveries resume when ",
             " - the route resumes when ",
@@ -601,9 +602,10 @@ namespace Parsek
             RouteDispatchEvaluator.EligibilityFailureKind kind,
             string detail,
             double shortfall,
-            System.Func<string, string> partTitle)
+            System.Func<string, string> partTitle,
+            System.Func<double, string> formatDate = null)
         {
-            string text = DescribeHold(kind, detail, shortfall, partTitle);
+            string text = DescribeHold(kind, detail, shortfall, partTitle, formatDate);
             if (string.IsNullOrEmpty(text))
                 return null;
             int cut = -1;
@@ -663,15 +665,42 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when an EndpointLost detail carries the resolver's chain-ghost hold token
-        /// (<see cref="Logistics.RouteEndpointChainHold.HoldReason"/>): the gate wraps it as
-        /// "stop-N-..." / "origin-..." and the delivery applier as
-        /// "endpoint-destroyed-at-delivery:...", so the test is a substring match.
+        /// The long clause of a lost end: what brings it back, or what to do. On the ground a run
+        /// that comes due looks again within the re-match radius; in orbit nothing takes its place
+        /// (<see cref="Logistics.RouteEndpointResolver.NoSurfaceFallbackReason"/>). Re-scan is
+        /// named only for a route the loss stopped, the one whose detail block draws the button.
         /// </summary>
-        internal static bool IsChainGhostHold(string detail)
+        private static string LostEndClause(string detail, bool origin)
         {
-            return detail != null
-                && detail.IndexOf(Logistics.RouteEndpointChainHold.HoldReason, System.StringComparison.Ordinal) >= 0;
+            if (detail != null && detail.EndsWith(
+                    Logistics.RouteEndpointResolver.NoSurfaceFallbackReason, System.StringComparison.Ordinal))
+                return origin ? LogisticsHoldClauses.OriginLostInOrbit : LogisticsHoldClauses.DestinationLostInOrbit;
+            if (detail != null && detail.StartsWith(
+                    RouteOrchestrator.LostAtDeliveryPrefix, System.StringComparison.Ordinal))
+                return LogisticsHoldClauses.DestinationVesselNotFound;
+            return Fmt(
+                origin ? LogisticsHoldClauses.OriginLostOnGround : LogisticsHoldClauses.DestinationLostOnGround,
+                RouteOrchestrator.SurfaceProximityRadiusMeters.ToString("F0", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// The clause of an end held back for a saved flight
+        /// (<see cref="Logistics.RouteEndpointChainHold"/>), long or compact, with the date it is
+        /// back when the detail names one.
+        /// </summary>
+        private static string SavedFlightHoldClause(
+            string detail, bool origin, bool compact, System.Func<double, string> formatDate)
+        {
+            if (!Logistics.RouteEndpointChainHold.TryParseUntil(detail, out double untilUT))
+                return origin
+                    ? (compact ? LogisticsHoldClauses.CompactOriginHeld : LogisticsHoldClauses.OriginHeld)
+                    : (compact ? LogisticsHoldClauses.CompactDestinationHeld : LogisticsHoldClauses.DestinationHeld);
+            string date = ReservationExplanation.FormatDate(
+                untilUT, formatDate ?? ReservationExplanation.DefaultDateFormatter);
+            return Fmt(origin
+                ? (compact ? LogisticsHoldClauses.CompactOriginHeldUntil : LogisticsHoldClauses.OriginHeldUntil)
+                : (compact ? LogisticsHoldClauses.CompactDestinationHeldUntil : LogisticsHoldClauses.DestinationHeldUntil),
+                date);
         }
 
         // Total fallback row: readable, never blank, never throws - new tokens
@@ -756,9 +785,8 @@ namespace Parsek
         /// <summary>
         /// The detail-panel line for a partial delivery
         /// (<c>Route.LastPartialDeliverySummary</c>): "Last delivery on Y1, D05, 22:40 was
-        /// partial: {summary}." - the destination-capacity gate makes partials rare
-        /// (mid-transit capacity changes only), so when one DOES happen the player must
-        /// see exactly what was lost, and when. Same date contract as
+        /// partial: {summary}." - the last run brought less than its recorded cargo, because the
+        /// station had no room for the rest or its source ran short. Same date contract as
         /// <see cref="FormatHoldDetailLine"/>. Returns null when no summary is recorded.
         /// </summary>
         internal static string FormatPartialDeliveryLine(

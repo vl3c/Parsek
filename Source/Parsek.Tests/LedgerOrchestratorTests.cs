@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Xunit;
 
@@ -2323,10 +2324,14 @@ namespace Parsek.Tests
             Assert.Equal("Tati Kerman", dead[0].Name);
             Assert.Equal(KerbalEndState.Dead, dead[0].EndState);
 
-            // Any other end state keeps the slot owner, as #337 wants.
-            rec.CrewEndStates["Jebediah Kerman"] = KerbalEndState.Recovered;
-            var recovered = LedgerOrchestrator.ExtractCrewFromRecording(rec);
-            Assert.Equal("Jebediah Kerman", recovered[0].Name);
+            // Every other ending is his too: the flight holds the kerbal who flew it (S4-G1).
+            foreach (KerbalEndState end in new[] { KerbalEndState.Recovered, KerbalEndState.Aboard, KerbalEndState.Unknown })
+            {
+                rec.CrewEndStates["Jebediah Kerman"] = end;
+                var crew = LedgerOrchestrator.ExtractCrewFromRecording(rec);
+                Assert.Equal("Tati Kerman", crew.Single().Name);
+                Assert.Equal(end, crew[0].EndState);
+            }
         }
 
         [Fact]

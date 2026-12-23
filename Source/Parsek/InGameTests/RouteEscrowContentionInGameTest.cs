@@ -75,9 +75,9 @@ namespace Parsek.InGameTests
     /// is the production <c>RouteDispatchEvaluator.CheckEligibility</c> over a live
     /// <see cref="LiveRouteRuntimeEnvironment"/>, the source is a live auto-spawned
     /// vessel, and every debit is a real resource write. Processing ORDER is pinned by
-    /// the production priority rule: <c>CompareRoutesForTick</c> sorts ascending on
-    /// <c>DispatchPriority</c>, so A (0) is always processed before B (1) within a
-    /// tick - no ordering luck.</para>
+    /// the production rule that a tick flies the docks it owes in date order: each of B's
+    /// docks lies 50 s after one of A's, so A's window always comes first
+    /// (<c>DispatchPriority</c>, A 0 and B 1, only decides a tie).</para>
     ///
     /// <para><b>The numeric band, stated because a fixture outside it must SKIP.</b>
     /// With A's windows at 4 + 6 (M = 10) and B needing 8, the source's stored
@@ -137,23 +137,25 @@ namespace Parsek.InGameTests
         private const double DockUtA1 = 2000.0;
         private const double DockUtADelivery = 2500.0;
 
-        // Route B's own, much SHORTER span clock, so B gets a fresh owed crossing at
-        // every tick this file chooses (a blocked crossing snaps B's cursor to its
-        // dock cycle, so a same-cadence B would not re-cross).
-        private const double SpanStartB = 1000.0;
-        private const double SpanEndB = 1100.0;
-        private const double CadenceB = SpanEndB - SpanStartB;
-        private const double DockUtB = 1050.0;
+        // Route B's own span clock. A tick flies every dock it owes in date order over all
+        // routes, so B's docks must fall AFTER A's of the same tick, and exactly one of them
+        // between two ticks: 1550, 2050 and 2550. An earlier first dock would take the cargo
+        // before A reserves anything, and a shorter cadence would add blocked runs.
+        private const double SpanStartB = 1500.0;
+        private const double CadenceB = 500.0;
+        private const double DockUtB = 1550.0;
+        // Cell 3 needs one more dock of B between tick 1 and its gap tick: 1550, 1650, ...
+        private const double GapCadenceB = 100.0;
 
         // TICK 1 lands after A's dock 0 (1500) and before A's dock 1 (2000), and
-        // after B's dock phase within B's cycle 5 (loopUT 1060 >= 1050).
+        // after B's first dock (1550).
         private const double Tick1UT = 1560.0;
         // TICK 2 lands after A's dock 1 (2000) and before A's delivery dock (2500),
-        // and after B's dock phase within B's cycle 10 (loopUT 1060 >= 1050).
+        // and after B's dock at 2050.
         private const double Tick2UT = 2060.0;
         // TICK 3 (cells 4-5) lands after A's delivery dock (2500) and before A's span
         // end (3000), so A's delivery window fires and cycle-0 completes; it is also
-        // after the competitor's dock phase within its cycle 15 (loopUT 1060).
+        // after the competitor's dock at 2550.
         private const double Tick3UT = 2560.0;
         // Cell 5 drains the shared source to this between A's two pickup windows, so
         // A's second window (6) can take only this much.
@@ -455,7 +457,7 @@ namespace Parsek.InGameTests
         // ==================================================================
 
         // The gap tick: after A's dock 0 (1500) and before A's dock 1 (2000), with no
-        // window of A due, and after B's dock phase within B's cycle 6 (loopUT 1060).
+        // window of A due, and after B's second dock (1650 on GapCadenceB).
         private const double GapTickUT = 1660.0;
 
         [InGameTest(Category = "RouteEscrowContention", Scene = GameScenes.FLIGHT,
@@ -488,7 +490,8 @@ namespace Parsek.InGameTests
 
                 Vessel source = fixture.Vessel;
                 double storedBefore = ProbeSourceStored(source);
-                var arrange = new ContentionArrangement("scene-switch-rebuilds-hold", source);
+                var arrange = new ContentionArrangement(
+                    "scene-switch-rebuilds-hold", source, competitorCadence: GapCadenceB);
 
                 try
                 {
@@ -840,7 +843,7 @@ namespace Parsek.InGameTests
 
                     arrange.AssertLogged(
                         "Delivery: route " + arrange.ShortA + " cycle=cycle-0 stop=2 supply short this cycle - "
-                        + "capping delivery to what was picked up: deficit LiquidFuel=",
+                        + "capping delivery to what is aboard: LiquidFuel=",
                         "the delivery supply-cap warning");
                     InGameAssert.IsTrue(RouteStore.TryGetRoute(arrange.RouteAId, out Route aAfterTick3),
                         "Route A disappeared from the store during tick 3");
@@ -934,6 +937,7 @@ namespace Parsek.InGameTests
             internal bool RouteARemoved;
 
             private readonly Vessel source;
+            private readonly double cadenceB;
             private readonly string treeAId;
             private readonly string treeBId;
             private readonly List<string> captured = new List<string>();
@@ -947,10 +951,11 @@ namespace Parsek.InGameTests
             private bool treesAdded, storeWiped, resolverArmed, logArmed;
 
             internal ContentionArrangement(string label, Vessel source,
-                CompetitorShape shape = CompetitorShape.PickupSource)
+                CompetitorShape shape = CompetitorShape.PickupSource, double competitorCadence = CadenceB)
             {
                 Label = label;
                 this.source = source;
+                cadenceB = competitorCadence;
                 Shape = shape;
                 SourcePid = source != null ? source.persistentId : 0u;
                 // The prefixes are EXACTLY 8 characters, which is RouteIds.Short's
@@ -991,7 +996,7 @@ namespace Parsek.InGameTests
                     InGameAssert.Skip(headroomSkip);
 
                 RecordingTree treeA = BuildBackingTree(treeAId, SpanStartA, SpanEndA);
-                RecordingTree treeB = BuildBackingTree(treeBId, SpanStartB, SpanEndB);
+                RecordingTree treeB = BuildBackingTree(treeBId, SpanStartB, SpanStartB + cadenceB);
                 RecordingStore.AddCommittedTreeForTesting(treeA);
                 RecordingStore.AddCommittedTreeForTesting(treeB);
                 treesAdded = true;
@@ -1010,10 +1015,10 @@ namespace Parsek.InGameTests
                 storeWiped = true;
                 RouteStore.AddRoute(BuildMultiStopHolderRoute(RouteAId, treeAId, source, deliveryTarget));
                 if (Shape == CompetitorShape.PickupSource)
-                    RouteStore.AddRoute(BuildSingleStopCompetitorRoute(RouteBId, treeBId, source));
+                    RouteStore.AddRoute(BuildSingleStopCompetitorRoute(RouteBId, treeBId, source, cadenceB));
                 else if (Shape == CompetitorShape.DockedOrigin)
                     RouteStore.AddRoute(BuildDockedOriginCompetitorRoute(
-                        RouteBId, treeBId, source, deliveryTarget));
+                        RouteBId, treeBId, source, deliveryTarget, cadenceB));
                 InGameAssert.IsTrue(RouteStore.TryGetRoute(RouteAId, out _),
                     "The multi-stop holder route A was not stored");
                 if (Shape != CompetitorShape.None)
@@ -1026,8 +1031,8 @@ namespace Parsek.InGameTests
                     cadenceSeconds: CadenceA, phaseAnchorUT: SpanStartA);
                 GhostPlaybackLogic.LoopUnit unitB = new GhostPlaybackLogic.LoopUnit(
                     ownerIndex: 1, memberIndices: new[] { 1 },
-                    spanStartUT: SpanStartB, spanEndUT: SpanEndB,
-                    cadenceSeconds: CadenceB, phaseAnchorUT: SpanStartB);
+                    spanStartUT: SpanStartB, spanEndUT: SpanStartB + cadenceB,
+                    cadenceSeconds: cadenceB, phaseAnchorUT: SpanStartB);
 
                 previousResolver = RouteOrchestrator.LoopUnitResolverForTesting;
                 RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) =>
@@ -1384,7 +1389,8 @@ namespace Parsek.InGameTests
         /// subject, and the single-stop path is the one an ordinary competing route
         /// takes. Priority 1 so it is always processed after the holder.
         /// </summary>
-        private static Route BuildSingleStopCompetitorRoute(string routeId, string treeId, Vessel source)
+        private static Route BuildSingleStopCompetitorRoute(
+            string routeId, string treeId, Vessel source, double cadence)
         {
             return new Route
             {
@@ -1400,9 +1406,9 @@ namespace Parsek.InGameTests
                 DockMemberRecordingId = "dockedLast",
                 LoopAnchorUT = SpanStartB,
                 LastObservedLoopCycleIndex = -1,
-                TransitDuration = CadenceB,
-                DispatchInterval = CadenceB,
-                NextDispatchUT = Tick1UT + CadenceB,
+                TransitDuration = cadence,
+                DispatchInterval = cadence,
+                NextDispatchUT = Tick1UT + cadence,
                 CompletedCycles = 0,
                 SkippedCycles = 0,
                 CostManifest = new Dictionary<string, double>(StringComparer.Ordinal),
@@ -1427,9 +1433,9 @@ namespace Parsek.InGameTests
         /// Same loop clock and priority (1) as the pickup-source competitor.
         /// </summary>
         private static Route BuildDockedOriginCompetitorRoute(
-            string routeId, string treeId, Vessel source, Vessel deliveryTarget)
+            string routeId, string treeId, Vessel source, Vessel deliveryTarget, double cadence)
         {
-            Route r = BuildSingleStopCompetitorRoute(routeId, treeId, source);
+            Route r = BuildSingleStopCompetitorRoute(routeId, treeId, source, cadence);
             r.Name = "Parsek Escrow Docked Origin In-Game";
             r.CostManifest = new Dictionary<string, double>(StringComparer.Ordinal)
             {

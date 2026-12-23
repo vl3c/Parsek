@@ -92,10 +92,16 @@ namespace Parsek.Tests
             ["loops, gone back to"] = new Case
                 { Flight = r => r.LoopPlayback = true, WentBack = true, Shows = "FMKT", Spawns = "FKT" },
             ["the next piece of its flight loops"] = new Case
+                { Flight = r => InChain(r, 0), Beside = InChain(Flown("next", loops: true), 1), Shows = "", Spawns = "" },
+            ["the next piece of its flight loops, gone back to"] = new Case
             {
-                Flight = r => InChain(r, 0), Beside = InChain(Flown("next", loops: true), 1), Shows = "FM", Spawns = "",
-                Why = "FLIGHT and the map count every piece of a flight with one looping piece as looping, the other "
-                    + "two only the piece itself (todo SCENE-GHOST-RULE-ONE-PLACE)",
+                Flight = r => InChain(r, 0), Beside = InChain(Flown("next", loops: true), 1), WentBack = true,
+                Shows = "FMKT", Spawns = "",
+            },
+            ["an earlier piece of its flight loops, on its predicted end, vessel there"] = new Case
+            {
+                Flight = r => PredictTheEnd(InChain(r, 1)), Beside = InChain(Flown("launch", loops: true), 0),
+                WentBack = true, VesselLive = true, Shows = "", Spawns = "FKT",
             },
             ["on its predicted end, vessel gone"] = new Case
                 { Flight = PredictTheEnd, WentBack = true, Shows = "FMKT", Spawns = "FKT" },
@@ -202,9 +208,13 @@ namespace Parsek.Tests
                     GhostPlaybackLogic.RealVesselExistsForRecording) == MapLineGhostHideReason.None;
         }
 
+        private static GhostReplayScope ScopeAtTheSpaceCenter(Recording rec, double now)
+            => GhostPlaybackLogic.ResolveReplayScope(
+                rec, rec.LoopPlayback, now, SessionSuppressionState.ActiveMarker, notePlayhead: true);
+
         private static bool AtTheSpaceCenter(Recording rec, double now)
         {
-            bool historical = ParsekKSC.NotePlayheadAndResolveHistorical(rec, now, SessionSuppressionState.ActiveMarker);
+            bool historical = ScopeAtTheSpaceCenter(rec, now).HidesGhost;
             return ParsekKSC.ShouldShowInKSC(rec) && (rec.LoopPlayback || (!historical
                 && !GhostPlaybackLogic.ShouldHidePredictedTailGhostForScene(
                     rec, now, loopingLike: false, realVesselExists: GhostPlaybackLogic.RealVesselExistsForRecording)));
@@ -216,11 +226,11 @@ namespace Parsek.Tests
             bool inactive = EffectiveState.ComputeTimelineInactiveRecordingIds(RecordingStore.CommittedRecordings,
                 scenario.RecordingSupersedes, scenario.RecordingRewindRetirements).ContainsKey(rec.RecordingId);
             return !inactive
-                && !ParsekKSC.NotePlayheadAndResolveHistorical(rec, now, SessionSuppressionState.ActiveMarker)
+                && !ScopeAtTheSpaceCenter(rec, now).HoldsSpawn
                 && GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, now).needsSpawn;
         }
 
-        private bool AtTheTrackingStation(double now)
+        private bool AtTheTrackingStation(double now, string beside)
         {
             GhostMapPresence.CurrentUTNow = () => now;
             logLines.Clear();
@@ -228,7 +238,7 @@ namespace Parsek.Tests
             Record.Exception(() => GhostMapPresence.CreateGhostVesselsFromCommittedRecordings());
             bool asked = logLines.Any(l => l.Contains("create-dispatch: rec=flight "));
             Assert.True(asked || logLines.Any(l => l.Contains("ResolveTrackingStationGhostSource") && l.Contains("rec=flight "))
-                    || logLines.Any(l => l.Contains("create-dispatch: rec=next ")),
+                    || logLines.Any(l => l.Contains("create-dispatch: rec=" + beside + " ")),
                 "the Tracking Station pass did not get to the flight:\n" + string.Join("\n", logLines));
             return asked;
         }
@@ -259,7 +269,7 @@ namespace Parsek.Tests
             // that ends in orbit to FLIGHT.
             flight.TerminalStateValue = TerminalState.Orbiting;
             string shows = (InFlight(During).skipGhost ? "" : "F") + (OnTheMap(flight, During) ? "M" : "")
-                + (AtTheSpaceCenter(flight, During) ? "K" : "") + (AtTheTrackingStation(During) ? "T" : "");
+                + (AtTheSpaceCenter(flight, During) ? "K" : "") + (AtTheTrackingStation(During, c.Beside?.RecordingId) ? "T" : "");
 
             flight.TerminalStateValue = TerminalState.Landed;
             GhostPlaybackLogic.ResetVesselCacheForTesting();

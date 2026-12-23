@@ -1796,6 +1796,15 @@ the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
 (`trim-source-missing`, `trim-not-eligible`). Both dirty nothing but the legibility cache
 (`trim` only).
 
+**`action=goto route=<sel>` and `action=watch route=<sel>` (added 2026-12-23, plan
+`docs/dev/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
+the press bodies the drawn buttons call. Refused `logistics-window-closed` while the Logistics
+window is closed, and `press-greyed <reason>` where the row draws the button greyed (Watch is
+live in flight only, while the route's ghost flies). Payload `action`, `route`, `name`, `match`,
+`status`, then `recording` (the recording whose mission the Missions tab opens on) or `watching`
+(read back after the press; a second press stops the watch and answers `false`). Closing line
+`Info` "routecommand complete action= route= name= match= status= recording=|watching=".
+
 **What v1 leaves for later:** `delete` / `dismiss` / `link` / cadence edits. Each is a
 separate production surface with its own confirmation dialog and none is on the
 create-and-run path this verb exists to unblock; all are additive under the seam's
@@ -6417,7 +6426,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
 | `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
-| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays) |
+| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays). The move is made at the next sync and shows in `slot` from the next scene on |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
 
@@ -6498,7 +6507,7 @@ when the name is taken).
 **Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
 
 - REJECTED, nothing happened: `race-name-empty|too-long|characters|invisible`,
-  `display-name-empty|too-long|characters|invisible`, `look-invalid`, `mode-unsupported`, `end-date-past`,
+  `display-name-empty|too-long|characters|invisible|reserved`, `look-invalid`, `mode-unsupported`, `end-date-past`,
   `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `calendar-unknown`,
   `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,

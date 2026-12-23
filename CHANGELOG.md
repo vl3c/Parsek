@@ -10,8 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
-- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, how sharing
-  stands with a Sync now button, your name, your color and your suit. (MP-SETTINGS-SECTION)
+- **In a multiplayer game, Settings has a Multiplayer section** for the folder, how sharing stands,
+  a Sync now button, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
@@ -30,6 +30,8 @@ Not released yet.
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
 - **Your rivals' flags stand where they were planted, and a click opens the plaque,** which also
   says who planted the flag, for which player and exactly when. (MP-RIVAL-FLAGS)
+- **If two friends join at the same moment and get the same space center, the later one moves** to
+  a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 
 ## 1.0.6
 
@@ -37,16 +39,26 @@ Not released yet.
 
 ### Ghosts
 
+- **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
+  while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
+- **One broken recording no longer stops the other ghosts and their ships from appearing,** and
+  a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
   loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **A looped flight to another planet that you switch on now starts with a fresh launch,** never
+  with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
+- **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
+  down on the missions where it vanished before landing. (REAIM-PARKING-APPROACH-GAPS)
 - **A looped landing no longer waits in open space and jumps to its planet** on the few missions
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
   that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A probe left at Kerbin no longer vanishes while its looped lander goes down on another planet;**
+  its ghost and its map icon stay. (LOOP-LANDING-HIDES-THE-OTHER-SHIPS)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
@@ -61,6 +73,8 @@ Not released yet.
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **A looped replay no longer offers to become a real ship:** Warp to Spawn is greyed for it and
+  Real Spawn Control leaves it out. (LOOP-REPLAY-OFFERS-WARP-TO-SPAWN)
 - **Ships of a looped mission that overlap no longer all follow one ship's orbit** in map view
   and the Tracking Station. (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
@@ -81,6 +95,8 @@ Not released yet.
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
+- **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
+  ending as if in orbit. (SUN-ESCAPE-RUNS-TO-THE-HORIZON)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 - **A lander base left behind when its cabin undocks no longer explodes in the replay;** it stays
@@ -129,6 +145,10 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
+  with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
+  open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
@@ -171,8 +191,8 @@ Not released yet.
   taken to be still at its old one. (WATCH-REFUSED-ON-STALE-BODY-50-120-KM)
 - **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
   beside it.
-- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
-  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
+- **A looped ship no longer stands still in its capture burn at another planet,** and the map draws
+  its burns on their orbits, also after a loop is turned off and on. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
@@ -182,6 +202,8 @@ Not released yet.
   (DATE-LINE-LONGITUDE-AVERAGED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
+- **When your ship and another ship of the flight break up in the same moment,** each piece is
+  recorded once, so none shows two ghosts. (REC2-3)
 - **W, A and D no longer drive your parked rover** while you watch a nearby ghost. (S10-G1)
 - **A kerbal on a spacewalk wears their backpack, jetpack and parachute pack in the replay,** in
   flights you already recorded too. (GHOST-EVA-KERBAL-HAS-NO-PACKS)
@@ -288,8 +310,8 @@ Not released yet.
   where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
 - **Watching a looped landing on another planet from far away now follows the ship down,** instead
   of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
-- **A looped trip from the Mun or from Minmus orbit into orbit at another planet now meets it,**
-  leaving when its moon is back in place; landings there and routes stay. (REAIM-MOON-LAUNCH)
+- **A looped trip from the Mun or Minmus orbit into orbit at another planet now meets it** and
+  leaves Kerbin with no jump; landings there and routes stay. (REAIM-MOON-LAUNCH)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging
@@ -309,6 +331,8 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+- **Switching away from a ship that did nothing no longer loses a separation another ship of the
+  flight had meanwhile:** it keeps its pieces and can still be flown again. (GAP3-2)
 - **Leaving a flight right as a stage separates, by any exit, keeps the separated ship's recording**
   and its Re-Fly point. (LEAVING-RIGHT-AT-A-DECOUPLE)
 - **The Re-Fly question now says what really happens:** the date you go back to, the ship you fly,
@@ -366,6 +390,12 @@ Not released yet.
   takes no crew place, and you can dismiss him for good. (STAND-IN-WHO-FLEW-IS-DELETED)
 - **After a rewind, a stand-in is booked for a mission he flew, like the kerbal he covers;**
   another stand-in is offered meanwhile. (STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT)
+- **A kerbal who is back home is free again,** also while his stand-in is still out on a flight.
+  (S4-G1)
+- **No free stand-in for a kerbal you have not hired yet:** after a rewind to before the hire, he
+  gets one from the hire date on. (S4-G4)
+- **The Timeline and the Kerbals window name the kerbal who really flew:** a stand-in's flight or
+  death is no longer shown as the original kerbal's. (S4-G5)
 - **A kerbal is free again when his stand-in died in a part that broke off the ship;** before, he
   stayed reserved with no end.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
@@ -445,8 +475,8 @@ Not released yet.
   brought back. (CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND)
 - **After a rewind, a kerbal already rescued by then is no longer still in their pod.**
   (REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING)
-- **A plane left where it was rolled out on the runway is retired at the end of its flight,** like a
-  rocket left on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
+- **A plane left where it was rolled out on the runway is retired at the end of its flight,** at
+  every runway level, like a rocket on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
 - **Long ships that come back near each other at the Space Center no longer overlap,** and one moved
   aside stands on the ground of its new spot. (SPAWN-AT-SPACE-CENTER-FIXED-GAP)
 - **After a crash or forced close in mid-flight, a rewind brings that flight's ship back** at its
@@ -473,8 +503,11 @@ Not released yet.
 
 ### Supply routes
 
-- **A supply route driving between ground stops waits about 10s per dock there,** not as long as
-  you did; existing routes too, from their next run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
+  its depot pays at each stop only for what that stop takes. (S7-G1)
+- **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)
+- **Supply routes and looped missions wait about 10s per dock at a ground stop,** not as long as
+  you did. A mission's loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -483,10 +516,23 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
+- **A supply route no longer waits forever because it misread the station's speed** right after a
+  recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
   with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **A route that flies from one station to another and back picks its wait there for each trip,** so
+  both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply route on to a third station waits docked at the second one** until the third lines up,
+  and its ship docks at each real station. (ROUTES-FINISH-1-0-6)
+- **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
+  its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the
   ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
+- **After a rewind, a supply route waits for a station a saved flight still uses,** and says until
+  when. (X1-G1)
+- **A supply route whose base or station is gone reads Broken in red,** and says what you can do.
+  (S7-G3)
+- **A linked supply route no longer waits for a partner whose base or station is lost.** (S8-G2)
 - **A route ship flying from one station to another now docks at the destination's port,** not
   a few hundred metres away. (ROUTE-APPROACH-ANCHORED-TO-START-STATION)
 - **A looped ship on its way to dock at a real station no longer jumps far away for 20 seconds**
@@ -553,6 +599,8 @@ Not released yet.
   experiment's result costs half the hitch. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 - **No more freezes of 10 seconds or more when time warp ends** after you researched several
   techs in one sitting. (TECH-TREE-REFRESH-CONTRACT-FREEZE)
+- **Max Progression in the Alt+F12 cheat menu no longer freezes a career for over an hour,** and
+  several world-firsts at once cost one short pause. (MAX-PROGRESSION-RECALC-STORM)
 
 ---
 

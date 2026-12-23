@@ -1835,7 +1835,7 @@ namespace Parsek.Logistics
 
             var ic = CultureInfo.InvariantCulture;
             string missionId = MissionIdFor(route);
-            var mission = new Mission(missionId, route.BackingMissionTreeId, route.Name);
+            var mission = new Mission(missionId, route.BackingMissionTreeId, route.Name) { IsRouteOwned = true };
 
             int copied = 0;
             if (route.ExcludedIntervalKeys != null)
@@ -1922,9 +1922,11 @@ namespace Parsek.Logistics
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
-            ResolveStayCutPlan(route, mission);
+            ResolveStayCutPlan(route, mission, originStation && destination.Found ? destination.DockUT : double.NaN);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
             mission.DockedStayCuts = stayCuts;
+            mission.DockedStayLeadCuts = stayCuts != null ? route.StayCutPlan.LeadCuts : 0;
+            HandOverWaits(route.StayCutPlan, destination.StationPid, mission);
 
             mission.LoopPlayback = true;
             // A cut run whose cuts are gone (the source changed) plays the recorded run again; it
@@ -1998,6 +2000,8 @@ namespace Parsek.Logistics
                     GridOriginUT = double.NaN,
                     GridOriginKnown = false,
                     CoastLapSeconds = route.LadderNextCoastLapSeconds,
+                    Later = route.LadderNextWaits,
+                    Circling = route.LadderNextCircling,
                 };
             }
             if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)
@@ -2950,6 +2954,37 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Hands a run back to the start station, or on to one other station, to the ladder, which
+        /// times each launch's waits (no fixed cut): the docked wait at the destination and, for a
+        /// run on, the station it flies to. A stay there with no whole recorded lap can still wait,
+        /// the clock holding while the docked pair goes round; a way back flies one as recorded.
+        /// Changes nothing for every other plan. Pure.
+        /// </summary>
+        internal static void HandOverWaits(RouteStayCutPlan plan, uint destinationPid, Mission mission)
+        {
+            if (plan == null || (!plan.ReturnsToStart && plan.NextStation == null))
+                return;
+            mission.RouteGoesBack = plan.ReturnsToStart;
+            RouteDockedStay wait = plan.ReturnsToStart ? plan.ReturnStay : plan.NextStay;
+            if (wait != null)
+                mission.RouteLadderStay = new StationLadderStay
+                {
+                    StationPid = destinationPid,
+                    StartUT = wait.OnRailsStartUT,
+                    EndUT = wait.OnRailsEndUT,
+                    LapSeconds = wait.OnRailsLapSeconds,
+                    HoldUT = plan.ReturnsToStart || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
+                };
+            if (!plan.ReturnsToStart)
+                mission.RouteNextStation = new StationLockFocus
+                {
+                    StationPid = plan.NextStation.StationPid,
+                    StationGuid = plan.NextStation.StationGuid,
+                    DockUT = plan.NextStation.DockUT,
+                };
+        }
+
+        /// <summary>
         /// The docked time the loop of <paramref name="route"/> can leave out, cached on the route
         /// under the same key as its middle-stop render (tree topology, stops, loop start and end)
         /// plus the start floor and the number of intervals the mission leaves out. Null when the
@@ -2959,7 +2994,7 @@ namespace Parsek.Logistics
         /// only once that body resolves or the key changes. A read that throws gives a plan
         /// without cuts under the same key. One Info line per derivation.
         /// </summary>
-        private static void ResolveStayCutPlan(Route route, Mission mission)
+        private static void ResolveStayCutPlan(Route route, Mission mission, double timedDockUT)
         {
             if (string.IsNullOrEmpty(route.IntermediateStopRenderSignature))
             {
@@ -2969,7 +3004,8 @@ namespace Parsek.Logistics
             CultureInfo ic = CultureInfo.InvariantCulture;
             string signature = route.IntermediateStopRenderSignature
                 + "|floor=" + route.SpanStartFloorUT.ToString("R", ic)
-                + "|excluded=" + mission.ExcludedIntervalKeys.Count.ToString(ic);
+                + "|excluded=" + mission.ExcludedIntervalKeys.Count.ToString(ic)
+                + "|timed=" + timedDockUT.ToString("R", ic);
             IBodyInfo bodies = RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
             if (string.Equals(signature, route.StayCutPlanSignature, StringComparison.Ordinal)
                 && (route.StayCutPlan != null || !BodyResolves(bodies, route.StayCutPlanMissingBody)))
@@ -2996,7 +3032,8 @@ namespace Parsek.Logistics
                     out loopStartUT, out loopEndUT);
                 if (missingBody == null)
                 {
-                    route.StayCutPlan = RouteStayCuts.Plan(stays, loopStartUT, loopEndUT);
+                    route.StayCutPlan = RouteStayCuts.Plan(
+                        stays, loopStartUT, loopEndUT, timedDockUT, StationLadder.NextStationWaitsEnabled);
                     route.StayLoopCuts = ToLoopCuts(route.StayCutPlan.Cuts);
                 }
             }
@@ -3100,7 +3137,8 @@ namespace Parsek.Logistics
                 });
             }
             return RouteDockedStays.ReadStored(route.Stops, tree.Recordings, transportLine, drawn,
-                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius);
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius,
+                endpoint => IsStartStation(route, endpoint));
         }
 
         // Topology signature over the backing tree: the BranchPoints/Recordings

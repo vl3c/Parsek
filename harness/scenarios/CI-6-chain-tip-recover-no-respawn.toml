@@ -114,8 +114,8 @@ steps = [
 ]
 
 [dimensionsCovered]
-# D18 `chain-terminated-destruction-recovery`, the RECOVERY half (V26T holds the DESTROYED
-# half): a player-recovered chain tip is recorded Recovered, the next flight's walker resolves
+# D18 `chain-terminated-destruction-recovery`, the RECOVERY half (unit tests hold the
+# destroyed half since 2026-12-23): a player-recovered chain tip is recorded Recovered, the next flight's walker resolves
 # the chain terminated by recovery, and the vessel does not come back.
 D14 = ["kerbin", "sandbox", "scene-flight"]
 D18 = ["chain-terminated-destruction-recovery"]

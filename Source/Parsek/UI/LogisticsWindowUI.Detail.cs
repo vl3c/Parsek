@@ -44,8 +44,8 @@ namespace Parsek
             if (leg.HoldText != null)
                 DetailLine(leg.HoldText, statusStyleYellow);
 
-            // Last-partial-delivery report: what a mid-transit capacity shrink actually
-            // cost (the undelivered remainder is lost), dated.
+            // Last-partial-delivery report: what the last delivery left out because the stop
+            // was full or less was aboard, dated.
             if (leg.PartialText != null)
                 DetailLine(leg.PartialText, statusStyleYellow);
 
@@ -581,6 +581,20 @@ namespace Parsek
         {
             ParsekWindowSet.Of(parentUI)?.GetMissionsUI()?.PressRouteWatch(route);
             routeWatchCache.Remove(route.Id ?? string.Empty);
+        }
+
+        /// <summary>The Watch press for the command seam: refused with the greyed reason where
+        /// the row draws the button greyed; <paramref name="watching"/> is read back after it.</summary>
+        internal bool TryPressRouteWatch(Route route, out bool watching, out string greyedReason)
+        {
+            RouteWatchView view = ReadRouteWatchView(route);
+            watching = view.Watching;
+            greyedReason = view.Reason ?? string.Empty;
+            if (!view.Enabled)
+                return false;
+            PressRouteWatch(route);
+            watching = ReadRouteWatchView(route).Watching;
+            return true;
         }
 
         /// <summary>

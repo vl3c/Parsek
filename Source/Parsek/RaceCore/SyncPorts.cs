@@ -190,6 +190,10 @@ namespace Parsek
         internal int NeverOut;
         /// <summary>The look this player gets from the next load on, because an earlier joiner has the chosen one; -1 when it stays.</summary>
         internal int NewLook = -1;
+        /// <summary>The space center this player moves to, as the later joiner at his own who has not launched; -1 when he stays.</summary>
+        internal int NewSlot = -1;
+        /// <summary>What he is told once the move is noted.</summary>
+        internal string NewSlotMessage;
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
         internal RaceBoard Board;
         /// <summary>The board at the race's end; null while the race goes on.</summary>

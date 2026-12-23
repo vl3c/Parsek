@@ -651,12 +651,15 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Pure: do two endpoint identities name one vessel? A shared non-zero root part
-        /// flightID (launch-unique) says yes; otherwise the same non-zero pid with launch
+        /// flightID (launch-unique) says yes, and so do launch guids that are equal or joined by
+        /// a link row (an end keeps the identity its flight recorded while its ship is back
+        /// under the one its end spawn gave it); otherwise the same non-zero pid with launch
         /// guids that do not conclusively differ (the <see cref="VesselLaunchIdentity"/> rule).
         /// </summary>
         internal static bool IdentitiesNameOneVessel(EndpointIdentity a, EndpointIdentity b)
         {
             if (a.RootPartUId != 0u && a.RootPartUId == b.RootPartUId) return true;
+            if (VesselLaunchIdentity.GuidsPositivelySameIdentity(a.LaunchGuid, b.LaunchGuid)) return true;
             return a.Pid != 0u && a.Pid == b.Pid
                 && !VesselLaunchIdentity.GuidsConclusivelyDiffer(a.LaunchGuid, b.LaunchGuid);
         }
@@ -977,6 +980,13 @@ namespace Parsek.Logistics
                 }
 
                 rebound++;
+                // The end is found again, so a loss a run recorded for it is over: a running
+                // route must not keep reading as broken until its next run.
+                if (owner.Route.Status != RouteStatus.EndpointLost
+                    && RouteLostEnd.IsLoss(owner.Route.LastHoldKind, owner.Route.LastHoldDetail)
+                    && RouteLostEnd.NamesEnd(owner.Route.LastHoldDetail,
+                        owner.Role == EndpointRole.Origin, owner.StopIndex))
+                    owner.Route.ClearHold("endpoint-transferred");
                 ParsekLog.Info(Tag, FormatTransferLine(
                     owner.Route.Id, owner.Role, owner.StopIndex,
                     recorded.VesselPersistentId, oldName,

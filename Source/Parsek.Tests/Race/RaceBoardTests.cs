@@ -57,7 +57,7 @@ namespace Parsek.Tests.Race
                 .Reached(Carol, "Mun/Landing", Day(40)).Board();
             Assert.Equal("Mun/Landing: Ana @" + Text(Day(31)) + " 3.00", Held(board));
             BoardCell cell = Cell(board, "Mun/Landing", Ana);
-            Assert.Equal(new[] { Day(31), Day(55) }, cell.Entries.Select(e => e.Claim.UT));
+            Assert.Equal(new[] { Day(31), Day(55) }, cell.Entries.Select(e => e.Reached.UT));
             Assert.Same(cell.Entries[0], cell.Counting);
         }
 
@@ -224,7 +224,7 @@ namespace Parsek.Tests.Race
         private static string Everything(RaceBoard board)
         {
             return Held(board) + " | " + string.Join(" ", board.Rows.SelectMany(r => r.Cells.Select((c, p) => string.Join("", c.Entries.Select(e =>
-                    board.Players[p].PlayerId + ":" + e.Claim.MilestoneId + "@" + Text(e.Claim.UT) + e.Claim.RecordingId + e.Marks + (e == c.Counting ? "*" : "") + " ")))))
+                    board.Players[p].PlayerId + ":" + e.Reached.MilestoneId + "@" + Text(e.Reached.UT) + e.Reached.RecordingId + e.Marks + (e == c.Counting ? "*" : "") + " ")))))
                 + string.Join(" ", board.Scores.Select(s => s.ToDisplay())) + board.HoldersText();
         }
 

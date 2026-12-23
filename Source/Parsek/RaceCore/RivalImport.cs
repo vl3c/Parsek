@@ -90,7 +90,7 @@ namespace Parsek
             pollAt = ports.Clock.UtcNow;
             foreach (RivalState rival in rivals.Values)
                 rival.BeginPoll();
-            List(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, TakePlayers);
+            List(RacePaths.SharedPlayers, RacePlayerFolders.MaxEntries, TakePlayers);
         }
 
         /// <summary>

@@ -1,8 +1,8 @@
 # Race mode, mark and setup - implementation plan
 
-Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02 to R1-07,
-R1-16, R1-24, R1-08 with R1-09 (#3439) and R1-25 (#3447) are merged; R1-10, R1-11 and R1-12 are in
-review; R1-14 is being built. Spike S6 is flown and holds nothing any more.
+Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). All tasks are
+merged by 2026-12-23 but three: R1-19 (its table is left), R1-26 (its folder and copy notes are left)
+and R1-27. Spike S6 is flown and holds nothing any more.
 Task status is in
 `task-index.md`. Design sections covered: 6.1, 6.2, 7.1, 7.2, 7.3
 (slot assignment only), 7.4 (look assignment only), 7.12 (the progression settings and the
@@ -855,7 +855,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   - `race.cfg` and `player.cfg` must carry `raceFormat`, read first: a newer one is refused as
     `format-newer` before any other key is judged. `local.cfg` honours one when it is there.
     Reasons: `missing:<key>`, `bad-value:<key>`, `kind-unsupported`, `player-id-mismatch`. Look and
-    slot are 0..3, a name is at most 64 characters (`MaxNameLength`). A file over 256 KB, 10000
+    slot are 0..3, the game's name is at most 64 characters (`MaxGameNameLength`) and a player's is cut to 8
+    where it is read (`MaxPlayerNameLength`, owner ruling 2026-12-23). A file over 256 KB, 10000
     lines or 16 levels is not parsed.
   - The session is opened and dropped by `ParsekRaceBoot.ReconcileSession` after the load, not by
     `ParsekRaceScenario.OnLoad`: Parsek can turn off or on late in a load. A driver that needs "the
@@ -1021,7 +1022,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     so a lane can drive each. Budget 300 s. The verb marks nothing itself: R3E-08 marks the
     save as tool-used at seam arming (OV-33).
   - What the writers refuse, because the file would not read back (R1-08 as built): a typed name
-    with a brace, `//`, a control character or more than 64 characters; a folder path with `//` in it
+    with a brace, `//`, a control character or more than 64 characters for the game and 8 for a player; `Ghost`
+    as a player's name, which the player's own replays are labelled with; a folder path with `//` in it
     (a network share is written with backslashes). Also an invisible character in a name (zero-width
     characters, direction marks: Unicode's Format class), because two players' names could then look
     the same. Reasons `race-name-*`,
@@ -1031,8 +1033,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 - **Proof:** xUnit `RaceFolderCheckTests`, `RaceCalendarTests` (the `date-unit-not-second` refusal;
   R4-01 adds its cells) and `RaceInstallCheckTests` (every refusal reason, path budget edges, the
   Kerbin slot passing), `RaceManifestWriteTests` (write then read gives the same value, the four
-  optional `local.cfg` keys included; byte pin of a canonical `race.cfg`; each refused character, 64
-  and 65 characters, a network path with backslashes round trips), `RaceDifficultyTests`
+  optional `local.cfg` keys included; byte pin of a canonical `race.cfg`; each refused character, a
+  game's name of 64 and 65 characters and a player's of 8 and 9, a network path with backslashes round trips), `RaceDifficultyTests`
   (the key list in its order, pinned against a reflection read of the stock classes' public
   fields and saved properties, less the named exclusions, `FlightParams` by its three names, so a
   new stock setting reds; the Hard preset's copy says False for those three; the digest of
@@ -1115,7 +1117,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   `RaceCore/RaceText.cs`: `Clean(string text, int maxLength, int maxLines)` for every text that comes
   from another player (PC review F11: a name `<size=80><color=red>Ana` would redraw labels, board and
   messages). It drops `<` and `>` (KSP's text and its `<<1>>` patterns read both), control characters
-  and line breaks past `maxLines`, trims, and cuts at `maxLength`: 64 for a player or game name, 100 for
+  and line breaks past `maxLines`, trims, and cuts at `maxLength`: 8 for a player's name, 64 for the
+  game's, a mod's or a part's, 100 for
   a vessel, mission or site name, 400 in 8 lines for a plaque (default numbers). An empty result reads
   "(no name)". Here for the names the Join page shows; R3E-18 calls it for all the rest, and brings the
   file itself when it lands first.
@@ -1412,7 +1415,7 @@ Singleplayer / Multiplayer before the career type selection".
     adds its refusal and its warning.
   - **For R1-27:** the space center on the page is no promise. Its number and place come from
     `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
-    a player was moved must use the same call, so "space center 3" means the same place in both. The
+    a player was moved must use the same call, so "space center 3" means the same place in both (`NumberOfSlot`, which it calls too). The
     look of the page follows `RaceSlots.Settle`, so two players with one look are shown as
     the join will treat them.
 - **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a
@@ -1845,7 +1848,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   (the race scenario's load, the difficulty window shown, the window closed): sets the nine back to
   the race's values and greys their controls, with the reason after the control's own stock tooltip.
   A change it finds when the window closes is set back with one screen message ("Progression
-  settings stay as this race was created"). The held settings follow `RaceGate.HasRaceMark`, so they
+  settings stay as this game was created"). The held settings follow `RaceGate.HasRaceMark`, so they
   stay held while Parsek is inert (R1-24). `AllowNegativeCurrency` is not one of the nine and has an
   owner already: single player's `Patches/AllowNegativeCurrencyLockPatch.cs` greys it once a career
   runs, race saves included, so this task leaves that key alone.
@@ -2069,11 +2072,26 @@ stock Resume Saved AND from Start New, Multiplayer).
   | its `Parsek/Race/` folder, or `local.cfg` in it, is missing | yes, named after the save | yes | "Asks for the shared folder after loading." (design 15.7; R3E-29 brings the history back) |
   | the mark was written by a newer Parsek | yes, greyed | no | "Made by a newer Parsek. Update Parsek to play it." |
   | the mark cannot be read | yes, greyed | no | "Its multiplayer data cannot be read." |
-  | a copy of another save here with the same race and player | yes | yes | "A copy of <save>.
-  Sharing is paused in it." (R3E-20) |
+  | a copy of another save here with the same race and player | yes | yes | "Same game and player as <save>. Play only one." (R3E-20 brings the paused sharing) |
   | a changed Kerbin or tech tree | yes | asks stock, then the load gate answers (R2-02, R1-20) | - |
   | no `persistent.sfs`, or a pre-Parsek backup copy | no | - | - |
 
+- **As built (2026-12-23, branch `mp/r1-26-continue-notes`).**
+  - The page opens with the last played save that has no note picked, or none; stock's own list picks
+    none. A folder found missing later does not move the pick: the game can be played, its sharing waits.
+  - No file says which of two such saves is the copy until R3E-20 writes `saveFolder`, so each names
+    the other.
+  - The shared folder is asked for one row a frame, on the main thread. A folder on a network (`\\pc\..`
+    or a mapped drive) is not asked for and gets no note: Windows can hold the question for many seconds,
+    and rule 6 of the README gives no thread to ask it on (Q-18). The log counts them (`networkNotAsked=`).
+    What a drive letter is comes from Windows' `GetDriveTypeW` for that one letter; a letter nothing has is
+    a folder not found. .NET's `DriveInfo` is not used: Mono's asks every drive of the PC for its format
+    first, so one mapped drive whose PC is off held the menu once per row, and it throws for a free letter.
+  - "Shared 21 Dec, 20:14" shows once something writes `lastSyncRealTime` (the sync driver).
+  - A missing race folder still says "Some of its multiplayer files are missing."; R3E-29 brings the
+    question for the folder and with it the note of the table.
+  - A `local.cfg` cut off in its swap is read from the old file under its `.bak.` name and put right only
+    when the game starts: the main menu writes nothing.
 - **Change:**
   - `RaceCore/RaceSaveListing.cs`: pure, directory facts in (folder name, write time, the mark's
     text, parsed `local.cfg`, parsed local `race.cfg`, folder reachable), rows out.
@@ -2109,6 +2127,23 @@ New 2026-12-22; the owner decided it that day ("the later one moves before first
 players who join at the same moment, before either's file has reached the other, can both be given
 the same space center.
 
+- **Built 2026-12-23** (branch `mp/r1-27-later-joiner-moves`, todo MP-LATER-JOINER-MOVES), otherwise than
+  planned below in these points:
+  - The mark is not rewritten by a `ParsekRaceScenario.MoveToSlot`. A quickload to before the move would
+    have brought the old site back, with a second move and message, and with the folder saying the new one
+    meanwhile. The move is a note in `local.cfg` (`MOVED`), and `RaceSession.MarkNow` puts it into each
+    mark that is read from a game: the one place that changes a mark.
+  - `RaceSlots.Settle` asked whether the later joiner has shared; it asks whether he has flown
+    (`PlayerManifest.HasFlown`), because everybody shares an empty standing right after the join.
+  - The message ends "from the next scene on", since the scene that stands does not move. It and all
+    race messages go through `SettledSceneNotices`.
+  - `RacePlayerFolders.Read` takes each player's name, look and site from his newest standing, so a new
+    joiner is not given a mover's site, and starting over keeps the new one.
+  - The simulator cases are in `RaceSyncSimulatorTests` (there is no `RaceSyncLoopbackTests`).
+  - The cell on RACE-9 (`RaceExchange.AMoveCountsFromTheNextScene`) writes the note, asks what the next
+    scene would do (`RestoreThenApply` to the new slot) and takes it back. It does not move the sites: the
+    camera of a Space Center on screen stays behind (spike S4b). The reconcile itself is flown by
+    RACE-1 and SITES-2, from one race save to another.
 - **Rule for the player:** the earlier of the two keeps it. The later one, by the order everyone
   agrees on (`joinedRealTime`, then player id), moves to the first free space center, but only
   before their first launch. One message: "Dan joined at the same moment and has space center 3.

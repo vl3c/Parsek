@@ -93,14 +93,15 @@ namespace Parsek.Tests.Logistics
         // History held rows included), plus the later additions (71 holds on
         // 2026-10-31, after the unnamed-reserving-route clauses; 73 with the looped station
         // dock's off-orbit pair, 83 with its cause-specific clauses, 95 with the origin
-        // station's), and 12 reject clauses (11
+        // station's, 99 with the dated saved-flight holds, 102 with
+        // the ground / orbit split of a lost end), and 12 reject clauses (11
         // RouteAnalysisStatus arms + the not-fully-sealed gate).
         [Fact]
         public void TheWalkIsNotVacuous()
         {
-            Assert.Equal(95, LogisticsHoldClauses.All.Count);
+            Assert.Equal(102, LogisticsHoldClauses.All.Count);
             Assert.Equal(12, LogisticsRejectClauses.All.Count);
-            Assert.Equal(95, DeclaredConstants(typeof(LogisticsHoldClauses)).Count);
+            Assert.Equal(102, DeclaredConstants(typeof(LogisticsHoldClauses)).Count);
             Assert.Equal(12, DeclaredConstants(typeof(LogisticsRejectClauses)).Count);
         }
 

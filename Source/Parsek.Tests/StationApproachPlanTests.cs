@@ -228,7 +228,30 @@ namespace Parsek.Tests
             int[] hidden = StationApproachPlanBuilder.CollectAfterDockMembers(tree, "bp1", windows, committed, 0);
 
             Assert.Equal(new[] { 1, 2, 3 }, hidden);
+            // catches: a supply ship that stays invisible after a middle stop at the live station
+            // it is timed to. Only the docked stretch is left undrawn on a route.
+            Assert.Equal(new[] { 1, 2 }, StationApproachPlanBuilder.CollectAfterDockMembers(
+                tree, "bp1", windows, committed, 0, shipFliesOn: true, stationPid: StationMeetingDiagnosticTests.StationPid));
             Assert.Empty(StationApproachPlanBuilder.CollectAfterDockMembers(tree, "nope", windows, committed, 0));
+        }
+
+        // catches: the station drawn beside the live one between two docks at it, or in the second
+        // docked stretch (both kept its identity), or the ship left out on its own legs.
+        [Fact]
+        public void Plan_AfterDockMembers_TwoDocksAtTheStation_OnlyTheShipsOwnLegsAreDrawn()
+        {
+            RecordingTree tree = Logistics.RouteIntermediateStopRenderTests.BuildTwoDocksAtBThenCTree("t-after-redock");
+            var committed = new List<Recording>(tree.Recordings.Values);
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            for (int i = 0; i < committed.Count; i++)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(committed[i].StartUT, committed[i].EndUT);
+
+            var hidden = new HashSet<string>();
+            foreach (int i in StationApproachPlanBuilder.CollectAfterDockMembers(
+                         tree, "bp-dock1", windows, committed, 0, shipFliesOn: true, stationPid: 2))
+                hidden.Add(committed[i].RecordingId);
+
+            Assert.Equal(new HashSet<string> { "stack1", "stationB", "stack2", "stationB2" }, hidden);
         }
 
         // ------------------------------------------------------------------
@@ -473,9 +496,13 @@ namespace Parsek.Tests
         // The schedule's first launch is UT 21600 at span start 1000: loopUT L is UT 21600 + (L - 1000).
         private void Drive(GhostPlaybackEngine engine, int i, IPlaybackTrajectory traj,
             IReadOnlyList<IPlaybackTrajectory> trajs, double loopUT)
+            => DriveAt(engine, i, traj, trajs, PadPeriod + (loopUT - 1000.0));
+
+        private void DriveAt(GhostPlaybackEngine engine, int i, IPlaybackTrajectory traj,
+            IReadOnlyList<IPlaybackTrajectory> trajs, double currentUT)
         {
             ParsekLog.ResetRateLimitsForTesting();
-            var ctx = new FrameContext { currentUT = PadPeriod + (loopUT - 1000.0), warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            var ctx = new FrameContext { currentUT = currentUT, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
             GhostPlaybackState state = null;
             bool ghostActive = false;
             bool hasPoints = traj.Points != null && traj.Points.Count > 0;

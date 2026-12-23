@@ -119,7 +119,9 @@ namespace Parsek
                     || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
                     || object.ReferenceEquals(body, null))
                     return decision;
-                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
+                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.WithOwnRunwayStart(
+                    LaunchSiteExclusionZones.GetAltSiteCircles(),
+                    rec, body.isHomeWorld, bodyName, body.Radius);
                 if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, bodyName, body.isHomeWorld))
                     return decision;
 
@@ -280,13 +282,9 @@ namespace Parsek
         {
             if (nowUT < rec.EndUT || GhostPlaybackLogic.IsSpawnSettledUnspawnable(rec))
                 return false;
-            if (GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike: rec.LoopPlayback,
-                    inReFlySessionTree: GhostPlaybackLogic.IsInReFlySessionTree(
-                        SessionSuppressionState.ActiveMarker, rec),
-                    scopeHistorical: PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                        rec.RecordingId, nowUT, GhostPlaybackEngine.ResolveGhostActivationStartUT(rec)),
-                    forSpawn: true))
+            if (GhostPlaybackLogic.ResolveReplayScope(
+                    rec, rec.LoopPlayback, nowUT,
+                    SessionSuppressionState.ActiveMarker, notePlayhead: false).HoldsSpawn)
                 return false;
             if (!GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
                     rec, isActiveChainMember: false, treeContext: null,

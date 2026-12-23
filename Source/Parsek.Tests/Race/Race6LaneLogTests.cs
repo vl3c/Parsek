@@ -25,7 +25,7 @@ namespace Parsek.Tests.Race
 
         private readonly List<string> log = new List<string>();
         private readonly List<string> messages = new List<string>();
-        private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+        private readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false };
         private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race6-" + Guid.NewGuid().ToString("N"));
         private RaceSession session;
         private string save;
@@ -227,9 +227,9 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>What stock pays in that flight, as its commit books it.</summary>
-        private static void BookMilestones(string recordingId)
+        private static void BookMilestones(string recordingId, params string[] ids)
         {
-            foreach (string id in new[] { "ReachedSpace", "Kerbin/Orbit" })
+            foreach (string id in ids)
                 Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, MilestoneId = id, UT = OrbitUT, RecordingId = recordingId });
         }
 
@@ -249,7 +249,8 @@ namespace Parsek.Tests.Race
         }
 
         /// <param name="secondsAfterCommit">Between the commit and the exit, while the flight scene shares into the own mirror.</param>
-        private string PlayLane(double secondsAfterCommit)
+        /// <param name="sharesAgain">The flight brings one more milestone once it is copied out, so it is shared twice.</param>
+        private string PlayLane(double secondsAfterCommit, bool sharesAgain = false)
         {
             RaceCreatePlan create;
             string reason;
@@ -271,10 +272,20 @@ namespace Parsek.Tests.Race
                 ParsekLog.Info("GameStateRecorder", string.Format(MilestoneLine, id));
             Recording flight = Fly();
             Commit(flight);
-            BookMilestones(flight.RecordingId);
+            BookMilestones(flight.RecordingId, "ReachedSpace", "Kerbin/Orbit");
             FramesFor(secondsAfterCommit);
             Begin();
-            Sync();
+            if (sharesAgain)
+            {
+                DateTime until = DateTime.UtcNow.AddSeconds(20);
+                while (!log.Exists(l => l.Contains("copied out seq=2 ")))
+                {
+                    Assert.True(DateTime.UtcNow < until, "the flight is not copied out");
+                    FramesFor(0.02);
+                }
+                BookMilestones(flight.RecordingId, "Kerbin/ReturnFromOrbit");
+            }
+            Sync(sharesAgain);
             ListHandles(ListHandlesKind.Committed);
             ListHandles(ListHandlesKind.Board);
             Label("race6-a-flew");
@@ -306,7 +317,7 @@ namespace Parsek.Tests.Race
             ListHandles(ListHandlesKind.Board);
             Label("race6-b-lost-it");
             session.Sync.Stop();
-            Assert.Equal(new[] { "Bob joined the race", "1 shared flight left the race" }, messages);
+            Assert.Equal(new[] { "Bob joined the game", "1 shared flight left the game" }, messages);
             return string.Join("\n", log) + "\n";
         }
 
@@ -357,6 +368,26 @@ namespace Parsek.Tests.Race
             Assert.DoesNotContain("state=Held reason=in-flight left=1", text);
         }
 
+        /// <summary>A second share in the Space Center has no file left to copy; the first one still must have.</summary>
+        [Fact]
+        public void ASecondShareOfTheFlight_IsGreenOnlyWhenItsFilesWereCopied()
+        {
+            string text = PlayLane(1.1, true);
+            Assert.Matches("copied out seq=2 files=3 of=3\n[\\s\\S]*copied out seq=3 files=0 of=3\n[\\s\\S]*ownSeq=3 ownFlights=1 ", text);
+            Assert.Empty(Reds(text));
+            foreach (string[] defect in new[]
+            {
+                new[] { "seq=2 files=3 of=3", "seq=2 files=0 of=3" },
+                new[] { "seq=2 files=3 of=3", "seq=2 files=2 of=3" },
+                new[] { "seq=3 files=0 of=3", "seq=3 files=0 of=4" },
+                new[] { ".*copied out seq=3 .*\n", "" },
+            })
+            {
+                string changed = Regex.Replace(text, defect[0], defect[1]);
+                Assert.True(changed != text && Reds(changed).Count > 0, defect[0] + " -> " + defect[1] + " passes the lane");
+            }
+        }
+
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
         [InlineData("the flight is not shared", "flights=1 trees=1", "flights=0 trees=0")]
@@ -395,7 +426,7 @@ namespace Parsek.Tests.Race
         public void EveryForbiddenPattern_ReadsItsOwnLine()
         {
             string p = "p_" + new string('0', 32);
-            string message = "Message posted: 1 shared flight left the race";
+            string message = "Message posted: 1 shared flight left the game";
             string committed = "listhandles kind=" + TestCommandListHandles.KindToken(ListHandlesKind.Committed) + " count=1 truncated=false";
             var cases = new[]
             {

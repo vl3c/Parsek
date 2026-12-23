@@ -58,14 +58,14 @@ namespace Parsek
         /// row's marks its start.
         /// </summary>
         private static DeployableGhostInfo TryBuildModPartDeploy(
-            Part prefab, Transform modelNode, uint persistentId, string partName)
+            Part prefab, ConfigNode partNode, Transform modelNode, uint persistentId, string partName)
         {
             if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return null;
             List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
             if (several != null)
             {
-                DeployableGhostInfo grouped = BuildDeployClips(prefab, several, modelNode, persistentId, partName);
+                DeployableGhostInfo grouped = BuildDeployClips(prefab, partNode, several, modelNode, persistentId, partName);
                 if (grouped == null)
                     LogModPartMiss(partName, persistentId, row.moduleName, "none of its deploy clips moves anything");
                 return grouped;
@@ -73,7 +73,7 @@ namespace Parsek
             if (ModPartModulePoll.IsOneWay(row, module)) return null;
             string clip = ResolveModPartClipName(row, module);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
-                SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
+                prefab, SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
             // An own clip may be all colour (a base module's light), which BuildModPartClips adds.
@@ -82,7 +82,7 @@ namespace Parsek
                 {
                     partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
                     clipLengthSeconds = ResolveDeployableClipSeconds(
-                        ClipLengthKey(prefab.partInfo?.name ?? prefab.name, clip)),
+                        ClipLengthKey(ProceduralPartCopy.CacheName(prefab), clip)),
                 };
             if (info != null && row.startMarked)
                 StampStartMarkedDeploy(info, row, module);
@@ -122,7 +122,7 @@ namespace Parsek
                 int engine = row.secondMode ? ResolveSecondEngineIndex(prefab) : -1;
                 DeployableGhostInfo info = clip == null || (row.secondMode && engine < 0)
                     ? null
-                    : ResolveSampledStatesToDeployableInfo(SampleModPartClipStates(prefab, clip, 0f, 1f),
+                    : ResolveSampledStatesToDeployableInfo(prefab, SampleModPartClipStates(prefab, clip, 0f, 1f),
                         modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
                 if (info == null)
                 {

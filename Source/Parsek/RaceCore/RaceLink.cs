@@ -5,7 +5,8 @@ namespace Parsek
 {
     /// <summary>
     /// The race mark (design 6.1): the identity and the choices of a race save that never change
-    /// after the save is created, so every kind of load takes them from the loaded save as is.
+    /// after the save is created, so every kind of load takes them from the loaded save as is. One can:
+    /// the space center, once, before the player's first launch (<see cref="RaceSession.MarkNow"/>).
     /// It lives in the node of its own scenario module (<see cref="RaceFormat.ScenarioModuleName"/>),
     /// never in the PARSEK node. The display name and the look are NOT here: they are cosmetic,
     /// may change, and live in player.cfg and local.cfg.
@@ -54,7 +55,8 @@ namespace Parsek
     /// <summary>
     /// Reads the race mark from its scenario node and writes a new one. Numbers and bools parse
     /// invariantly; keys this build does not know are ignored on read (the scenario keeps the whole
-    /// node verbatim, so they survive a save, and a loaded mark is never written again).
+    /// node verbatim, so they survive a save, and of a loaded mark only the space center is ever
+    /// written again, by <see cref="WithSlot"/>).
     /// </summary>
     internal static class RaceLinkCodec
     {
@@ -169,6 +171,14 @@ namespace Parsek
             WriteContent(node, link.ContentTableId, link.AllowUnscoredPlay);
             node.AddValue(KeyGameMode, link.GameMode);
             node.AddValue(KeyDifficultyDigest, link.DifficultyDigest);
+        }
+
+        /// <summary>A copy of a mark's node with another space center; all else in it stays as it is.</summary>
+        internal static ConfigNode WithSlot(ConfigNode node, int slot)
+        {
+            ConfigNode moved = node.CreateCopy();
+            moved.SetValue(KeySiteSlot, slot.ToString(CultureInfo.InvariantCulture));
+            return moved;
         }
 
         /// <summary>The two content keys, spelled alike in the mark and in the race file.</summary>

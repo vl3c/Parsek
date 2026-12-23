@@ -173,7 +173,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// What the code does today, and not what it should: a player who loads a quicksave in a flight reads
-        /// in that flight that shared flights left the race, while the shared folder still has them
+        /// in that flight that shared flights left the game, while the shared folder still has them
         /// (todo MP-RACE6-FINDINGS). Turn it round with the fix.
         /// </summary>
         [Fact]
@@ -188,7 +188,7 @@ namespace Parsek.Tests
             RaceSyncDriver driver = Begin(inFlight: true);
             source.Flights.Add(Own(3));
             Seconds(driver, 3);
-            Assert.Equal(new[] { "1 shared flight left the race" }, messages);
+            Assert.Equal(new[] { "1 shared flight left the game" }, messages);
             Assert.Equal(1, CopiedOut());
             driver.Stop();
         }

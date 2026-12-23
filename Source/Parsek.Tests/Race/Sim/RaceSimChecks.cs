@@ -21,6 +21,8 @@ namespace Parsek.Tests.Race.Sim
         private const int LinesPerDoing = 4;
         /// <summary>For each standing that is written, goes out or comes in of a rival.</summary>
         private const int LinesPerStanding = 3;
+        /// <summary>For a clash that is settled: who it is with, what comes of it, what the player is told, and the standing that says so.</summary>
+        private const int LinesPerClash = 4;
 
         /// <summary>What one PC did so far.</summary>
         private sealed class Record
@@ -286,7 +288,7 @@ namespace Parsek.Tests.Race.Sim
         {
             foreach (Record r in records)
             {
-                string old = store.List(r.Machine.Name, RacePlayerFolders.DirectoryName).Select(f => f.Path).FirstOrDefault(p => !IsOfUse(p));
+                string old = store.List(r.Machine.Name, RacePaths.SharedPlayers).Select(f => f.Path).FirstOrDefault(p => !IsOfUse(p));
                 if (old != null)
                     throw new SimFailure("clutter", old + " is still there on " + r.Machine.Name);
                 foreach (string directory in r.Machine.Files.Files.Keys.Where(p => p.StartsWith("rivals/", StringComparison.Ordinal) && p.Split('/').Length > 2)
@@ -515,6 +517,8 @@ namespace Parsek.Tests.Race.Sim
                 if (line.Contains("copied out seq=") || line.Contains("standing passed over")
                     || line.Contains("rival's standing applied: ") && r.Applied.Add(line))
                     r.MayWrite += LinesPerStanding;
+                if (line.Contains("[RaceSync] Message posted: "))
+                    r.MayWrite += LinesPerClash;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);
                 // That the folder is away is said each time it goes.
@@ -564,7 +568,29 @@ namespace Parsek.Tests.Race.Sim
                         return other.Machine.Name + " still says of " + m.Name + ", whose files are as they were: " + says;
                 }
             }
-            return IncompleteAnywhere();
+            return (shape == SimShape.Race ? SameSiteOrLook() : null) ?? IncompleteAnywhere();
+        }
+
+        /// <summary>
+        /// All but the first joined at one moment, on one site, and all in one look. No look is worn twice, and of two on one site
+        /// the later has flown. Each says the site that his own game is played at.
+        /// </summary>
+        private string SameSiteOrLook()
+        {
+            Standing[] players = records.Select(r => r.Own.Values.Last().Value).OrderBy(s => s.PlayerId, StringComparer.Ordinal).ToArray();
+            for (int i = 0; i < players.Length; i++)
+            {
+                Standing later = players[i];
+                RaceSimMachine m = records.Find(r => r.Machine.PlayerId == later.PlayerId).Machine;
+                if (later.Look.SiteSlot != m.Site)
+                    return m.Name + " says another site than " + m.Site.ToString(CultureInfo.InvariantCulture) + ", where he plays";
+                Standing earlier = players.Take(i).FirstOrDefault(p => p.Look.SiteSlot == later.Look.SiteSlot);
+                if (earlier != null && later.Recordings.Count == 0)
+                    return m.Name + " has not flown and stays on the site of " + earlier.Look.DisplayName;
+                if (players.Take(i).Any(p => p.Look.Look == later.Look.Look))
+                    return m.Name + " has a look that is taken";
+            }
+            return null;
         }
 
         /// <summary>Every standing that anybody can see now has all its files, on every PC.</summary>
@@ -572,7 +598,7 @@ namespace Parsek.Tests.Race.Sim
         {
             foreach (Record r in records)
             {
-                foreach (SyncedFileInfo file in store.List(r.Machine.Name, RacePlayerFolders.DirectoryName))
+                foreach (SyncedFileInfo file in store.List(r.Machine.Name, RacePaths.SharedPlayers))
                 {
                     byte[] bytes;
                     Standing s;

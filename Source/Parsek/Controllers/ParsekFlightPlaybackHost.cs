@@ -1895,7 +1895,7 @@ namespace Parsek
                 // Computed here (the later BUG-B dormancy block reuses it) so the Step-2
                 // suppression below can scope itself to loop members only.
                 bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
-                    rec, i, chainLooping, committed, host.Lane.cachedLoopUnits,
+                    rec, i, committed, host.Lane.cachedLoopUnits,
                     out bool loopSyncedChild);
                 if (loopSyncedChild)
                     loopSyncedChildCount++;
@@ -1959,21 +1959,17 @@ namespace Parsek
                 // normal forward play. A recording only replays (and spawns its
                 // terminal vessel) when the player rewound so its window lies ahead of
                 // the live playhead; PlaybackScopeTracker latches that per recording.
-                // Looping / chain-loop / mission-unit members (explicit live-replay
+                // Looping / mission-unit members (explicit live-replay
                 // opt-in) keep RENDERING regardless, but their first-run terminal spawn
-                // is a real spawn and takes the same gate (spawnHistoricalNeverReplayed).
+                // is a real spawn and takes the same gate (GhostReplayScope.HoldsSpawn).
                 // The active re-fly session's own tree is exempt from both (no other tree:
                 // IsInReFlySessionTree). Every committed recording is noted each frame so a
                 // later rewind re-arms its scope.
-                double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
-                bool scopeHistorical = PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                    rec.RecordingId, currentUT, activationStartUT);
-                bool inReFlySessionTree = GhostPlaybackLogic.IsInReFlySessionTree(activeReFlyMarker, rec);
-                bool historicalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: false);
-                bool spawnHistoricalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: true);
+                GhostReplayScope replayScope = GhostPlaybackLogic.ResolveReplayScope(
+                    rec, loopingLike, currentUT, activeReFlyMarker, notePlayhead: true);
+                double activationStartUT = replayScope.ActivationStartUT;
+                bool historicalNeverReplayed = replayScope.HidesGhost;
+                bool spawnHistoricalNeverReplayed = replayScope.HoldsSpawn;
 
                 GhostPlaybackSkipReason skipReason = ParsekFlight.ResolveGhostPlaybackSkipReason(
                     hasData,
@@ -2285,6 +2281,7 @@ namespace Parsek
                 autoLoopIntervalSeconds = ParsekSettings.Current?.autoLoopIntervalSeconds
                     ?? LoopTiming.DefaultLoopIntervalSeconds,
                 activeReFlyMarker = activeReFlyMarker,
+                committedStateVersion = RecordingStore.StateVersion,
             };
 
             // Build trajectory list (Recording implements IPlaybackTrajectory)

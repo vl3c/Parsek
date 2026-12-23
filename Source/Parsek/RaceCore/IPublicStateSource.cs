@@ -37,6 +37,9 @@ namespace Parsek
         /// <summary>Whether a mission is flown, or waits for the player to merge or discard it.</summary>
         bool HasPendingFlight();
 
+        /// <summary>A craft of the player is in the world, whether or not a flight of it was kept.</summary>
+        bool HasVessel();
+
         /// <summary>
         /// Another number when the player threw such a mission away. The same when the game dropped one that had
         /// changed nothing.

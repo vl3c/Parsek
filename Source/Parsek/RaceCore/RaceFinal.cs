@@ -67,9 +67,9 @@ namespace Parsek
                     RacePlayerRecord player = board.Players[i];
                     foreach (BoardEntry entry in row.Cells[i].Entries)
                     {
-                        if (entry.Claim.Since > (player.BeforeEnd?.Seq ?? 0))
+                        if (entry.Reached.Since > (player.BeforeEnd?.Seq ?? 0))
                             entry.Marks |= ClaimStatus.AfterTheEnd;
-                        else if (player.SeenFrom?.Invoke(entry.Claim.Since) > end + ArrivedLateGrace)
+                        else if (player.SeenFrom?.Invoke(entry.Reached.Since) > end + ArrivedLateGrace)
                             entry.Marks |= ClaimStatus.ArrivedLate;
                     }
                 }

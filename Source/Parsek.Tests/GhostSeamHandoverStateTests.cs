@@ -61,6 +61,8 @@ namespace Parsek.Tests
             { "turnedConicBody", Decision.Reset },
             { "startStationPhase", Decision.Reset },
             { "coastLeadSeconds", Decision.Reset },
+            { "circling", Decision.Reset },
+            { "shadowSections", Decision.Reset },
             { "partTree", Decision.Derive },
             { "decoupleSnapshot", Decision.Derive },
             { "decoupleSnapshotRootPid", Decision.Derive },

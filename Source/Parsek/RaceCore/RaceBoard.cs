@@ -40,7 +40,7 @@ namespace Parsek
         private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked
             | ClaimStatus.SeenFirst;
 
-        internal readonly StandingMilestone Claim;
+        internal readonly StandingMilestone Reached;
         internal ClaimStatus Marks;
         /// <summary>One of <see cref="FlightCover"/>'s reasons; null unless <see cref="ClaimStatus.Unverified"/>.</summary>
         internal string Unproved;
@@ -56,7 +56,7 @@ namespace Parsek
 
         internal BoardEntry(StandingMilestone claim)
         {
-            Claim = claim;
+            Reached = claim;
         }
 
         internal bool Scores => (Marks & NotScoring) == 0;
@@ -190,13 +190,13 @@ namespace Parsek
             var tools = new FlightTools(player.Applied.Recordings);
             foreach (BoardEntry entry in entries)
             {
-                if (!RaceCalendar.IsValidDate(entry.Claim.UT))
+                if (!RaceCalendar.IsValidDate(entry.Reached.UT))
                     entry.Marks |= ClaimStatus.BadDate;
                 if (cover == null)
                     entry.Marks |= ClaimStatus.NotCheckedHere;
-                else if ((entry.Unproved = cover.WhyNotProved(entry.Claim)) != null)
+                else if ((entry.Unproved = cover.WhyNotProved(entry.Reached)) != null)
                     entry.Marks |= ClaimStatus.Unverified;
-                entry.Tool = tools.UsedBy(entry.Claim);
+                entry.Tool = tools.UsedBy(entry.Reached);
                 if (entry.Tool != null && !(testGame && entry.Tool.Value.MarkKind == FlightTools.TestTooling))
                     entry.Marks |= ClaimStatus.ToolMarked;
             }
@@ -208,7 +208,7 @@ namespace Parsek
                 return;
             foreach (BoardEntry entry in entries)
             {
-                string body = RaceLadder.BodyOf(entry.Claim.MilestoneId);
+                string body = RaceLadder.BodyOf(entry.Reached.MilestoneId);
                 if (body != null && !knownBodies.Contains(body))
                     entry.Marks |= ClaimStatus.CannotWatchHere;
             }
@@ -221,12 +221,12 @@ namespace Parsek
             {
                 cell.Counting = cell.Entries.Find(e => e.Scores);
                 if (cell.Counting != null)
-                    row.HeldUT = Math.Min(row.HeldUT, cell.Counting.Claim.UT);
+                    row.HeldUT = Math.Min(row.HeldUT, cell.Counting.Reached.UT);
             }
             for (int player = 0; player < row.Cells.Length; player++)
             {
                 BoardEntry counting = row.Cells[player].Counting;
-                if (counting != null && RaceCalendar.SameSecond(counting.Claim.UT, row.HeldUT))
+                if (counting != null && RaceCalendar.SameSecond(counting.Reached.UT, row.HeldUT))
                     row.Holders.Add(player);
             }
             if (row.Holders.Count == 0)

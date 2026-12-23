@@ -305,7 +305,8 @@ namespace Parsek
             if (state?.ghost == null || state.logicalPartIds == null || state.logicalPartIds.Count == 0)
                 return info;
             Dictionary<uint, string> names = ReadSnapshotPartNames(
-                GhostVisualBuilder.GetGhostSnapshot(traj), out Dictionary<uint, float> partScales);
+                GhostVisualBuilder.GetGhostSnapshot(traj), out Dictionary<uint, float> partScales,
+                out HashSet<uint> proceduralParts);
             var parts = new List<GhostSplashPart>(state.logicalPartIds.Count);
             var offsets = new List<Vector3>(state.logicalPartIds.Count);
             var sizes = new List<Vector3>(state.logicalPartIds.Count);
@@ -318,6 +319,8 @@ namespace Parsek
                 GhostPlaybackLogic.GhostSplashBox box = GhostPlaybackLogic.ResolveSplashPartBox(name);
                 if (partScales.TryGetValue(pid, out float partScale))
                     box = GhostPlaybackLogic.ScaleSplashBox(box, partScale);
+                if (proceduralParts.Contains(pid) && TryMeshBox(t, out GhostPlaybackLogic.GhostSplashBox shaped))
+                    box = shaped;
                 bool kerbal = GhostPlaybackLogic.IsSplashKerbalPartName(name);
                 var part = new GhostSplashPart
                 {
@@ -341,10 +344,37 @@ namespace Parsek
             return info;
         }
 
+        // A procedural part's prefab cube is the default shape's; the ghost's own meshes have the real one.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool TryMeshBox(Transform part, out GhostPlaybackLogic.GhostSplashBox box)
+        {
+            box = default;
+            bool any = false;
+            var bounds = new Bounds();
+            Matrix4x4 toPart = part.worldToLocalMatrix;
+            foreach (MeshFilter mf in part.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (mf.sharedMesh == null) continue;
+                Bounds b = mf.sharedMesh.bounds;
+                Matrix4x4 m = toPart * mf.transform.localToWorldMatrix;
+                for (int c = 0; c < 8; c++)
+                {
+                    Vector3 p = m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents,
+                        new Vector3((c & 1) != 0 ? 1f : -1f, (c & 2) != 0 ? 1f : -1f, (c & 4) != 0 ? 1f : -1f)));
+                    if (any) bounds.Encapsulate(p);
+                    else bounds = new Bounds(p, Vector3.zero);
+                    any = true;
+                }
+            }
+            box = new GhostPlaybackLogic.GhostSplashBox { center = bounds.center, size = bounds.size, found = true };
+            return any && GhostPlaybackLogic.IsUsableSplashBoxSize(bounds.size);
+        }
+
         // partScales holds only the parts resized with a resize mod.
         private static Dictionary<uint, string> ReadSnapshotPartNames(
-            ConfigNode snapshot, out Dictionary<uint, float> partScales)
+            ConfigNode snapshot, out Dictionary<uint, float> partScales, out HashSet<uint> proceduralParts)
         {
+            proceduralParts = new HashSet<uint>();
             var names = new Dictionary<uint, string>();
             partScales = new Dictionary<uint, float>();
             ConfigNode[] partNodes = snapshot?.GetNodes("PART");
@@ -360,6 +390,7 @@ namespace Parsek
                     partNodes[i].GetValue("name") ?? partNodes[i].GetValue("part"));
                 float partScale = GhostPartScale.ResolveFactor(partNodes[i]);
                 if (partScale != 1f) partScales[pid] = partScale;
+                if (ProceduralPartShape.KindOf(partNodes[i]) != ProceduralPartKind.None) proceduralParts.Add(pid);
             }
             return names;
         }

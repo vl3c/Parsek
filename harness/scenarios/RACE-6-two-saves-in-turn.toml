@@ -22,6 +22,8 @@ tier = "operator"
 #              from his board.
 #   isolation  The raceParse row (armed): no save holds another player's id outside its race
 #              directory.
+#   structure  What each of them shared holds together: no gap, no broken link, every named file there and
+#              as it was written, the save's own copy the same (report-only for now).
 #
 # `RaceCommand action=sync` IS A WAIT, not a push: it answers when the game's own exchange has gone
 # through the folder once more and has nothing left to do, so the lane has no dwell.
@@ -39,7 +41,7 @@ tier = "operator"
 # PRE-REGISTERED READINGS:
 #   - `racecommand-sync-timeout`: the exchange never came to rest. Read the last `[RaceSync]` lines; the
 #     staged folder first (`shared folder: state=`), then a hold that nothing ends.
-#   - "left the race" before race6-a-looked: loading a save moved the change token by itself
+#   - "left the game" before race6-a-looked: loading a save moved the change token by itself
 #     (EffectiveState.ContentToken), so a look into an old save takes flights back. A product defect.
 #   - `not exported` / `not shared: reason=` on the way to race6-a-flew: the recording was not ready to be
 #     shared (RaceExportSource's reasons). Its files are written by the commit; a product defect.
@@ -165,14 +167,44 @@ count = { min = 0, max = 0 }
 [expectations.race]
 gating = true
 
+# Report-only until its reading runs (T-21). Ana shares three times or more: the empty save, the flight,
+# and what is left without it. Bob shares once, his empty save: no link to follow and no file named.
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+standings = { min = 3 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
+links = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+[[expectations.race.structure.player]]
+slot = 1
+standings = 1
+latestSeq = 1
+latestComplete = 1
+links = 0
+behind = 0
+gaps = 0
+unusable = 0
+mirrorDiffs = 0
+
 [expectations.logContracts]
 required = [
   # ---- one race, and Bob is the second player in it ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 ",
 
-  # ---- Ana shares an empty save, then her flight with all its files ----
+  # ---- Ana shares an empty save, then her flight with all its files. When the Space Center shares once
+  #      more, that share finds the files there already: files=0 of the same number ----
   "\\[Race\\] Create: [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 trees=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=0\\s[\\s\\S]*?MISSIONMARK label=race6-a-created ut=",
-  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=\\2 rivals=0\\s[\\s\\S]*?listhandles kind=committed count=\\2 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=",
+  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s(?:[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=\\2 trees=1 [\\s\\S]*?copied out seq=\\4 files=0 of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\4|[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1) ownFlights=\\2 rivals=0\\s[\\s\\S]*?listhandles kind=committed count=\\2 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=",
 
   # ---- stock pays her the first orbit, and the date is the same on her board and on Bob's ----
   "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
@@ -182,11 +214,11 @@ required = [
   "\\[Race\\] Create: raceId=\\S+ playerId=(p_[0-9a-f]{32}) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?rivals=1 rival1=\\1,\\2,\\3,[\\s\\S]*?listhandles kind=board [^\\n]* players=2 [\\s\\S]*?listhandles board player index=\\d id=\\1 name='Ana' seq=\\2 [\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
 
   # ---- Ana looks into the older save: held back, still shared; and she has Bob now ----
-  "MISSIONMARK label=race6-b-has-it ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=withdrawal\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bob joined the race\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 rival1=p_[0-9a-f]{32},1,0,0/0\\s[\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race6-a-looked ut=",
+  "MISSIONMARK label=race6-b-has-it ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=withdrawal\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bob joined the game\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 rival1=p_[0-9a-f]{32},1,0,0/0\\s[\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race6-a-looked ut=",
 
   # ---- she plays on: the flight leaves under a new number, and she is told ----
   "ownSeq=(\\d+) ownFlights=[1-9]\\d* (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true [\\s\\S]*?\\[RaceSync\\] exported seq=(?!\\1 )(\\d+) flights=0 trees=0 [\\s\\S]*?copied out seq=\\2 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\2 ownFlights=0 [\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
-  "MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?\\[RaceSync\\] Message posted: 1 shared flight left the race\\s[\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
+  "MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?\\[RaceSync\\] Message posted: 1 shared flight left the game\\s[\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
 
   # ---- Bob's save has her newer share, without the flight and its milestone ----
   "ownSeq=(\\d+) ownFlights=0 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-played-on ut=[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=\\1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\2,\\1,0,0/0\\s[\\s\\S]*?listhandles kind=board count=0 [^\\n]* players=2 held=0\\s[\\s\\S]*?listhandles board player index=\\d id=\\2 name='Ana' seq=\\1 [\\s\\S]*?MISSIONMARK label=race6-b-lost-it ut=",
@@ -194,8 +226,8 @@ required = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # A look into an older save takes nothing back, and one withdrawal is told once.
-  "left the race\\s[\\s\\S]*MISSIONMARK label=race6-a-looked ut=",
-  "left the race\\s[\\s\\S]*left the race\\s",
+  "left the game\\s[\\s\\S]*MISSIONMARK label=race6-a-looked ut=",
+  "left the game\\s[\\s\\S]*left the game\\s",
   # Another player's flight is never one of the save's own; Ana's older save has none either.
   "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*listhandles kind=committed count=[1-9]",
   # Nothing either save shared is damaged, forked or refused.

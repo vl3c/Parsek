@@ -371,7 +371,7 @@ namespace Parsek.Tests
         {
             ana.Says(s =>
             {
-                s.Look.DisplayName = "<size=80>Ana";
+                s.Look.DisplayName = "<b>Ana";
                 s.VesselNames["same"] = "<color=red>" + new string('x', 500);
                 s.VesselNames["a3"] = "";
                 s.MissionNames[s.Trees[0].Id] = "<b>Mun";
@@ -380,7 +380,7 @@ namespace Parsek.Tests
 
             RivalStandingVerdict verdict = Verdicts().Single();
 
-            Assert.Equal("size=80Ana", verdict.Shared.Look.DisplayName);
+            Assert.Equal("bAna", verdict.Shared.Look.DisplayName);
             Assert.Equal("bMun", verdict.Shared.MissionNames[verdict.Shared.Trees[0].Id]);
             RivalStore store = Build();
             Assert.Equal(("color=red" + new string('x', 500)).Substring(0, RaceText.MaxVesselNameLength), store.Flights[0].Header.VesselName);

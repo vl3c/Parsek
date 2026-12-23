@@ -375,6 +375,46 @@ namespace Parsek.Tests.Logistics
             Assert.True(Committed("debris").SidecarEpochAdvancePending);
         }
 
+        // catches (GAP3-3 of PROJECT-REVIEW-2026-12-22, the "known remaining case"): the session
+        // merge ran its checkpoint ensure (markDirty: true) on every member before the commit threw
+        // the kept members' results away, so an orbital source that lacks checkpoint sections was
+        // given one, marked dirty, rewritten with a new epoch and its route paused for good.
+        [Fact]
+        public void ReCommitOfRouteTree_KeptOrbitalSourceWithoutCheckpointSections_IsNotTouched()
+        {
+            InstallScenario();
+            Recording launch = Leg("src-launch", 17000, 17100);
+            Recording coast = Leg("src-coast", 17100, 17400);
+            coast.OrbitSegments = new List<OrbitSegment> { Coast(17150, 17350) };
+            Assert.Empty(coast.TrackSections);
+            RecordingTree committed = CommitRunTree("tree-run", launch, coast);
+            AddRoute("route-run", launch, coast);
+            RecordingTree clone = CloneWithContinuation(committed, "after-run", 17400, 17900);
+            List<TrajectoryPoint> clonePoints = clone.Recordings["src-coast"].Points;
+            List<OrbitSegment> cloneSegments = clone.Recordings["src-coast"].OrbitSegments;
+            logLines.Clear();
+
+            Assert.True(TreeCommitService.CommitTree(clone));
+
+            Recording coastNow = Committed("src-coast");
+            Assert.NotNull(coastNow);
+            Assert.NotNull(Committed("after-run"));
+            Assert.False(coastNow.FilesDirty);
+            Assert.False(coastNow.SidecarEpochAdvancePending);
+            Assert.Equal(3, coastNow.SidecarEpoch);
+            Assert.Empty(coastNow.TrackSections);
+            Assert.Same(clonePoints, coastNow.Points);
+            Assert.Same(cloneSegments, coastNow.OrbitSegments);
+            Assert.Single(coastNow.OrbitSegments);
+            Assert.Contains(logLines, l => l.Contains("[Merger]") && l.Contains("MergeTree: completed merge")
+                && l.Contains("merged=1 recordings keptUnchanged=2"));
+            Assert.DoesNotContain(logLines, l => l.Contains("MergeTree") && l.Contains("src-coast"));
+
+            Revalidate();
+
+            Assert.Equal(RouteStatus.Active, StatusOf("route-run"));
+        }
+
         // -----------------------------------------------------------------
         // The automation read-back (ListHandles kind=routes source keys)
         // -----------------------------------------------------------------

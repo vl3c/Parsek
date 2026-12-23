@@ -32,6 +32,10 @@ namespace Parsek.Tests.SaveRoundTrip
                 + "around them is written back verbatim (RaceScenarioChildTests pins it byte-equal)",
             ["Parsek.FileIOUtils"] =
                 "file I/O only: SaveConfigNodeInPlace writes the node it is handed and owns no persisted fields",
+            ["Parsek.ProceduralPartCopy"] =
+                "LoadShapeModules hands a snapshot PART's MODULE nodes to stock PartModule.Load; it writes nothing",
+            ["Parsek.ProceduralPartShape"] =
+                "SavedModule only finds a MODULE node in a snapshot PART, which the part's own mod wrote",
         };
 
         private static readonly string[] Prefixes = { "Save", "Load", "Serialize", "Deserialize", "TryLoad" };

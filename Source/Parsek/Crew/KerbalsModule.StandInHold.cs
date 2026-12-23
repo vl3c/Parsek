@@ -4,81 +4,42 @@ using System.Globalization;
 
 namespace Parsek
 {
-    // A stand-in's hold for his own recorded flight (design 9.3 / 9.6): the crew row names the owner of the seat, so the owner's resolved end is filed under the stand-in who flew it too; and who takes a held stand-in's place.
+    // A stand-in's hold for his own recorded flight (design 9.3 / 9.6), which the ordinary walk files under his own name; and who takes a held stand-in's place.
     internal partial class KerbalsModule : IResourceModule
     {
-        /// <summary>The end of one flight of a seat, resolved under the owner's name, for a
-        /// stand-in who flew it.</summary>
-        private struct SeatHold
+        /// <summary>
+        /// Whether a hold is a stand-in's: he stands in for somebody (<see cref="FindChainOwner"/>),
+        /// or a committed flight's seat record says he did and no saved chain lists him any more (a
+        /// quicksave from before he was made). Nobody stands in for a stand-in in a slot of his own.
+        /// </summary>
+        private bool IsHeldAsStandIn(string kerbalName)
         {
-            public string StandIn;
-            public string Owner;
-            public RecordingMeta Meta;
-            public string RecordingId;
-            public KerbalEndState EndState;
-            public double EndUT;
-            public double OpenEndedStartUT;
+            return FindChainOwner(kerbalName) != null
+                || (!HasLeftChain(kerbalName) && seatedFlightEndUT.ContainsKey(kerbalName));
         }
 
-        private readonly List<SeatHold> seatHolds = new List<SeatHold>();
-
         /// <summary>
-        /// Notes the flight for every stand-in of <paramref name="ownerName"/> its recording
-        /// names: in a seat record, or as himself (an EVA recording has no seat to record). Only
-        /// members of the owner's chain count, so a crewmate is never held twice and an unlisted
-        /// name opens no slot.
+        /// Holds every stand-in of <paramref name="ownerName"/> whom the recording of an older build
+        /// names as himself, with no seat record, to the owner's own end: the row stays the
+        /// owner's, and the stand-in is known to have been aboard. A recorded seat never gets here
+        /// under the owner's name.
         /// </summary>
-        private void NoteSeatHolds(string ownerName, RecordingMeta meta, string recordingId,
+        private void HoldStandInsNamedAboard(string ownerName, RecordingMeta meta, string recordingId,
             KerbalEndState endState, double endUT, double openEndedStartUT)
         {
             KerbalSlot slot;
-            if (!slots.TryGetValue(ownerName, out slot) || slot.Chain == null) return;
-            List<string> seated;
-            seatedStandInsByRecording.TryGetValue(recordingId, out seated);
             HashSet<string> named;
-            rawRecordingCrew.TryGetValue(recordingId, out named);
+            if (!slots.TryGetValue(ownerName, out slot) || slot.Chain == null
+                || !rawRecordingCrew.TryGetValue(recordingId, out named)) return;
             for (int i = 0; i < slot.Chain.Count; i++)
             {
                 string standIn = slot.Chain[i];
-                if (string.IsNullOrEmpty(standIn)
-                    || string.Equals(standIn, ownerName, StringComparison.Ordinal)) continue;
-                if ((seated == null || !seated.Contains(standIn))
-                    && (named == null || !named.Contains(standIn))) continue;
-                seatHolds.Add(new SeatHold
-                {
-                    StandIn = standIn, Owner = ownerName, Meta = meta, RecordingId = recordingId,
-                    EndState = endState, EndUT = endUT, OpenEndedStartUT = openEndedStartUT
-                });
+                if (string.IsNullOrEmpty(standIn) || !named.Contains(standIn)
+                    || string.Equals(standIn, ownerName, StringComparison.Ordinal)
+                    || IsFlightOfAGoneStandIn(standIn, meta, recordingId, endState)) continue;
+                MergeHold(standIn, meta, recordingId, endState, false, endUT, double.NaN,
+                    openEndedStartUT, false);
             }
-        }
-
-        /// <summary>
-        /// Files the noted flights under the stand-ins who flew them. Runs after
-        /// <see cref="ResolveChainExits"/>, never before it: an exit waits for a hold of the
-        /// stand-in's own, and the ship of an open-ended one may never appear. One who left the
-        /// chain is held for nothing. Returns the holds filed.
-        /// </summary>
-        private int ApplySeatHolds()
-        {
-            int applied = 0;
-            for (int i = 0; i < seatHolds.Count; i++)
-            {
-                SeatHold h = seatHolds[i];
-                if (HasLeftChain(h.StandIn))
-                {
-                    ParsekLog.Verbose(Tag,
-                        $"Stand-in hold skipped: '{h.StandIn}' left the chain of '{h.Owner}' " +
-                        $"(recording '{h.RecordingId}' endUT={FormatClockUT(h.EndUT)})");
-                    continue;
-                }
-                ParsekLog.Verbose(Tag,
-                    $"Stand-in hold: '{h.StandIn}' flew recording '{h.RecordingId}' in the seat of '{h.Owner}' " +
-                    $"and is held to its end like him (endUT={FormatClockUT(h.EndUT)} {h.EndState})");
-                MergeHold(h.StandIn, h.Meta, h.RecordingId, h.EndState, false, h.EndUT, double.NaN,
-                    h.OpenEndedStartUT, false);
-                applied++;
-            }
-            return applied;
         }
 
         /// <summary>

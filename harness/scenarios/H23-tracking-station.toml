@@ -115,13 +115,22 @@ count = { min = 0, max = 0 }
 # so the split is pinned whole again. Its log line
 #   TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=N rowsInWindow=1 rowsOutside=0 kept=True waitFrames=N
 # is required.
+# Since 2026-12-23 (todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN): a fourteenth cell,
+# TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed (a looped recording in its second run,
+# its ship not in the game: the popup's Warp to Spawn is greyed and a late press makes no
+# vessel). First flight 2026-12-23_1431 PASS attempt 1, 13 / 1 (the same batch-disabled cell),
+# so the split is pinned whole again.
+# Its log line
+#   TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed: ghostPid=N popupFrames=N greyed=true spawned=false
+# is required.
 required  = [
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "TrackingStationSceneEntry_HostIsActive: vessels=\\d+ ghostPids=\\d+",
-  "BATCH_COMPLETE v1 total=13 passed=12 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
+  "BATCH_COMPLETE v1 total=14 passed=13 failed=0 skipped=1 category=TrackingStation scene=TRACKSTATION",
   "TrackingStationLandedGhostRowClick_OpensPopup: ghostPid=[1-9][0-9]* name='Ghost: ",
   "TrackingStationLoopGhostRow_LeavesTheListOutsideItsWindow: ghostPid=[1-9][0-9]* rowsInWindow=1 rowsOutside=0 kept=True ",
+  "TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed: ghostPid=[1-9][0-9]* popupFrames=[0-9]+ greyed=true spawned=false",
 ]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 

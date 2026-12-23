@@ -32,7 +32,7 @@ from __future__ import annotations
 import os as _os
 import re as _re
 import sys as _sys
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 _TOOLS_DIR = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools")
 if _TOOLS_DIR not in _sys.path:
@@ -175,6 +175,21 @@ def check_handover(save_text: str, slot: int) -> None:
     if seat != str(slot):
         raise RaceOverlayError("the save handed over is seat %r, the spec declares %d"
                                % (seat, slot))
+
+
+def differences(save_text: str, parsek_files: Dict[str, bytes], node_lines: List[str],
+                race_files: Dict[str, bytes]) -> List[str]:
+    """What the game changed of a staged race save it refused to load; [] for nothing. The
+    rest of `persistent.sfs` is not looked at: stock's own Load button writes that file
+    before Parsek is asked. `parsek_files` is all of the save's `Parsek/` folder,
+    `race_files` what staging put there, both by path under it."""
+    lines = _split(save_text.lstrip("\ufeff"))
+    game = find_node(lines, "GAME")
+    nodes = _race_nodes(lines, game) if game is not None else []
+    if [[line.strip() for line in lines[a:b]] for a, b in nodes] != [[line.strip() for line in node_lines]]:
+        return ["persistent.sfs: the %s node" % RACE_SCENARIO_NAME]
+    return ["Parsek/" + rel for rel in sorted(set(parsek_files) | set(race_files))
+            if parsek_files.get(rel) != race_files.get(rel)]
 
 
 def names_a_folder(local_text: str) -> bool:

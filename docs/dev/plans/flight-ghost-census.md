@@ -49,7 +49,8 @@ default:
   `anchor-refly-unstable`, `distance`, `coverage-retired`, `anchor-retired`,
   `destroyed-early`, `exploded`, `loop-pause`). `skipped`: the host or the engine declined it,
   with its `GhostPlaybackSkipReason` token. `pending`: nothing drawn, no reason, for less than
-  5 s (a build). `missing`: the same for 5 s or more, or a build that failed.
+  5 s (a build). `missing`: the same for 5 s or more, or a build that failed,
+  or a recording whose turn threw (`playback-failed`).
 - `visible` / `attached` / `snapshot`: the ghost's active part objects, the parts the ghost's
   own books say are still on the ship (a decoupled part leaves them), and the parts of the
   snapshot it was built from. A ghost with a mesh and no visible part is never `drawn`.

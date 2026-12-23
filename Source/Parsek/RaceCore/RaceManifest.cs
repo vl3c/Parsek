@@ -71,15 +71,22 @@ namespace Parsek
         internal readonly bool HasShared;
 
         /// <summary>
+        /// Not in the file: his newest standing has a flight. Whoever has flown keeps his space center,
+        /// because his flights left from it (<see cref="RaceSlots.Settle"/>).
+        /// </summary>
+        internal readonly bool HasFlown;
+
+        /// <summary>
         /// The race the record was written for; null when the file does not say. Two races made in one
         /// synced folder at the same moment leave both their creators' records in it.
         /// </summary>
         internal readonly string RaceId;
 
         internal PlayerManifest(string playerId, string displayName, int look, int siteSlot, DateTime joinedRealTime,
-            string raceId = null, bool hasShared = false)
+            string raceId = null, bool hasShared = false, bool hasFlown = false)
         {
             HasShared = hasShared;
+            HasFlown = hasFlown;
             RaceId = raceId;
             PlayerId = playerId;
             DisplayName = displayName;
@@ -89,9 +96,15 @@ namespace Parsek
         }
 
         /// <summary>The same join brought up to date.</summary>
-        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared)
+        internal PlayerManifest AsNow(string displayName, int look, int siteSlot, bool hasShared, bool hasFlown)
         {
-            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared);
+            return new PlayerManifest(PlayerId, displayName, look, siteSlot, JoinedRealTime, RaceId, hasShared, hasFlown);
+        }
+
+        /// <summary>The same join as the player's standing <paramref name="now"/> has him.</summary>
+        internal PlayerManifest AsIn(Standing now)
+        {
+            return AsNow(now.Look.DisplayName, now.Look.Look, now.Look.SiteSlot, true, now.Recordings.Count > 0);
         }
     }
 
@@ -119,6 +132,8 @@ namespace Parsek
         internal ConfigNode Show;
         /// <summary>The <c>TOLD</c> node as read (<see cref="RaceTold"/>); null when absent.</summary>
         internal ConfigNode Told;
+        /// <summary>The <c>MOVED</c> node as read (<see cref="RaceManifestCodec.ReadMovedSlot"/>); null when absent.</summary>
+        internal ConfigNode Moved;
 
         internal RaceLocal Copy()
         {
@@ -169,6 +184,12 @@ namespace Parsek
         internal const string NodeShowRival = "RIVAL";
         internal const string KeyShow = "show";
         internal const string NodeTold = "TOLD";
+        /// <summary>
+        /// The space center this player moved to as the later of two who joined at one site: his id and
+        /// <see cref="RaceLinkCodec.KeySiteSlot"/>. It goes before the race mark of every save of the
+        /// folder (<see cref="RaceSession.MarkNow"/>), because no load takes this file back.
+        /// </summary>
+        internal const string NodeMoved = "MOVED";
 
         /// <summary>The values <see cref="WriteLocal"/> writes from a <see cref="RaceLocal"/>.</summary>
         private static readonly string[] LocalKeys =
@@ -179,16 +200,13 @@ namespace Parsek
         internal const string KindHuman = "HUMAN";
         internal const string ReasonKindUnsupported = "kind-unsupported";
 
-        /// <summary>The longest race name or display name; a longer one is a damaged or made-up file.</summary>
-        internal const int MaxNameLength = RaceText.MaxNameLength;
-
         internal static bool TryReadRace(ConfigNode node, out RaceManifest manifest, out string reason)
         {
             manifest = null;
             var m = new RaceManifest();
             if (!TryReadFormat(node, out m.RaceFormat, out reason)
                 || !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out m.RaceId, out reason)
-                || !TryReadName(node, KeyName, out m.Name, out reason)
+                || !TryReadGameName(node, KeyName, out m.Name, out reason)
                 || !TryReadStamp(node, KeyCreatedRealTime, out m.CreatedRealTime, out reason)
                 || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyGameMode, out m.GameMode, out reason)
                 || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyDifficultyDigest, out m.DifficultyDigest, out reason)
@@ -250,7 +268,7 @@ namespace Parsek
                 && !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out raceId, out reason))
                 return false;
             if (!TryReadId(node, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
-                || !TryReadName(node, KeyDisplayName, out name, out reason)
+                || !TryReadPlayerName(node, out name, out reason)
                 || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out look, out reason)
                 || !TryReadIndex(node, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out reason)
                 || !TryReadStamp(node, KeyJoinedRealTime, out joined, out reason))
@@ -278,7 +296,7 @@ namespace Parsek
                 return false;
             reason = null;
             var l = new RaceLocal { Look = -1 };
-            if ((HasValue(node, KeyDisplayName) && !TryReadName(node, KeyDisplayName, out l.DisplayName, out reason))
+            if ((HasValue(node, KeyDisplayName) && !TryReadPlayerName(node, out l.DisplayName, out reason))
                 || (HasValue(node, KeyLook) && !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason)))
                 return false;
             if (HasValue(node, KeySharedFolderPath))
@@ -301,6 +319,7 @@ namespace Parsek
             }
             l.Show = node.GetNode(NodeShow);
             l.Told = node.GetNode(NodeTold);
+            l.Moved = node.GetNode(NodeMoved);
             local = l;
             return true;
         }
@@ -323,6 +342,25 @@ namespace Parsek
                     hidden.Add(id);
             }
             return hidden;
+        }
+
+        /// <summary>
+        /// The space center <paramref name="playerId"/> moved to; -1 when he did not, or when the note is
+        /// another player's or does not read: the race mark then stands as it is.
+        /// </summary>
+        internal static int ReadMovedSlot(ConfigNode moved, string playerId)
+        {
+            int slot;
+            return moved != null && moved.GetValue(RaceLinkCodec.KeyPlayerId) == playerId
+                && TryReadIndex(moved, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out _) ? slot : -1;
+        }
+
+        internal static ConfigNode WriteMoved(string playerId, int slot)
+        {
+            var node = new ConfigNode(NodeMoved);
+            node.AddValue(RaceLinkCodec.KeyPlayerId, playerId);
+            node.AddValue(RaceLinkCodec.KeySiteSlot, Text(slot));
+            return node;
         }
 
         internal static ConfigNode WriteRace(RaceManifest race)
@@ -387,13 +425,15 @@ namespace Parsek
                 local.Show.CopyTo(node.AddNode(NodeShow));
             if (local.Told != null)
                 local.Told.CopyTo(node.AddNode(NodeTold));
+            if (local.Moved != null)
+                local.Moved.CopyTo(node.AddNode(NodeMoved));
             if (before != null)
             {
                 foreach (ConfigNode.Value value in before.values)
                     if (Array.IndexOf(LocalKeys, value.name) < 0)
                         node.AddValue(value.name, value.value);
                 foreach (ConfigNode child in before.nodes)
-                    if (child.name != NodeShow && child.name != NodeTold)
+                    if (child.name != NodeShow && child.name != NodeTold && child.name != NodeMoved)
                         child.CopyTo(node.AddNode(child.name));
             }
             return node;
@@ -445,12 +485,25 @@ namespace Parsek
                 && (isId(id) || Bad(key, out reason));
         }
 
-        internal static bool TryReadName(ConfigNode node, string key, out string name, out string reason)
+        /// <summary>A longer name than a game may have is a damaged or made-up file.</summary>
+        private static bool TryReadGameName(ConfigNode node, string key, out string name, out string reason)
         {
             if (!RaceLinkCodec.TryReadString(node, key, out name, out reason))
                 return false;
             name = name.Trim();
-            return name.Length <= MaxNameLength || Bad(key, out reason);
+            return name.Length <= RaceText.MaxGameNameLength || Bad(key, out reason);
+        }
+
+        /// <summary>
+        /// The one reader of a player's name: every file that carries one goes through it. A longer name
+        /// than a new one may be was allowed until 2026-12-23, so it is cut here and never refused.
+        /// </summary>
+        internal static bool TryReadPlayerName(ConfigNode node, out string name, out string reason)
+        {
+            if (!RaceLinkCodec.TryReadString(node, KeyDisplayName, out name, out reason))
+                return false;
+            name = RaceNames.Cut(name.Trim(), RaceText.MaxPlayerNameLength);
+            return true;
         }
 
         internal static bool TryReadIndex(ConfigNode node, string key, int count, out int value, out string reason)

@@ -1,9 +1,9 @@
 # The rival world (rival store and rival ghost lane) - implementation plan
 
 Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main: see section 9
-items 14 to 20 and R3W-33). Done: R3W-17 (#2698; R3W-33 replaced its build and its cell), R3W-02
-(#3406), R3W-01 (#3412), R3W-33 (#3413), R3W-06 with R3W-07 (#3446). In review: R3W-04. Being built:
-R3W-03. Anchors without a note are from 2026-11-14; find a site by the name beside it. Design sections covered: 6.4, 7.6 (rival store
+items 14 to 20 and R3W-33). R3W-33 replaced the build and the cell of
+R3W-17. By 2026-12-23 every task is merged but R3W-32 (in review, #3548), R3W-11, R3W-12, R3W-22 to
+R3W-26, R3W-29 and R3W-30. Anchors without a note are from 2026-11-14; find a site by the name beside it. Design sections covered: 6.4, 7.6 (rival store
 side), 7.7, 15.5, 15.6, 15.7 (rival store row), 15.13 (scene load and per frame), addition
 A5. Phase R3, the "see your rivals" half (import of the payload into memory, display,
 isolation gates).

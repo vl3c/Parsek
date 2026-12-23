@@ -123,13 +123,19 @@ namespace Parsek.TestCommands
         internal const string ActionTrim = "trim";
         internal const string ActionSections = "sections";
 
+        /// <summary>The route row's Go to button.</summary>
+        internal const string ActionGoTo = "goto";
+
+        /// <summary>The route row's Watch button (a second press stops the watch).</summary>
+        internal const string ActionWatch = "watch";
+
         /// <summary>The action vocabulary, in wire spelling. Case-sensitive and
         /// exact, like every other fail-closed arg parse on this seam.</summary>
         internal static readonly string[] KnownActions =
         {
             ActionCreate, ActionSendOnce, ActionPause, ActionActivate,
             ActionLink, ActionUnlink, ActionSetCadence, ActionRescan, ActionDelete,
-            ActionTrim, ActionSections
+            ActionTrim, ActionSections, ActionGoTo, ActionWatch
         };
 
         // ---- arg keys ----
@@ -196,6 +202,14 @@ namespace Parsek.TestCommands
         /// in the payload.</summary>
         internal const string RouteActionRefusedReason = "route-action-refused";
 
+        /// <summary><c>goto</c> / <c>watch</c> with the Logistics window closed: the row and
+        /// its buttons are not on the screen.</summary>
+        internal const string LogisticsWindowClosedReason = "logistics-window-closed";
+
+        /// <summary><c>goto</c> / <c>watch</c> on a button the window draws greyed; the greyed
+        /// reason rides in the log line and the message tail.</summary>
+        internal const string PressGreyedReason = "press-greyed";
+
         // ---- arg parsing ----
 
         /// <summary>Fail-closed, case-sensitive action parse (the <c>scene=</c> /
@@ -221,7 +235,9 @@ namespace Parsek.TestCommands
                 || string.Equals(action, ActionRescan, StringComparison.Ordinal)
                 || string.Equals(action, ActionDelete, StringComparison.Ordinal)
                 || string.Equals(action, ActionTrim, StringComparison.Ordinal)
-                || string.Equals(action, ActionSections, StringComparison.Ordinal);
+                || string.Equals(action, ActionSections, StringComparison.Ordinal)
+                || string.Equals(action, ActionGoTo, StringComparison.Ordinal)
+                || string.Equals(action, ActionWatch, StringComparison.Ordinal);
         }
 
         /// <summary>True for the three actions that hand the route to

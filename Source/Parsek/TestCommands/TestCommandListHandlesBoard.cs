@@ -108,7 +108,7 @@ namespace Parsek.TestCommands
             {
                 foreach (BoardEntry entry in row.Cells[player].Entries)
                 {
-                    string date = board.Players[player].PlayerId + "@" + Ut(entry.Claim.UT) + ":";
+                    string date = board.Players[player].PlayerId + "@" + Ut(entry.Reached.UT) + ":";
                     if ((entry.Marks & ClaimStatus.BadDate) != 0)
                         marks.Add(date + BadDateMark);
                     if ((entry.Marks & ClaimStatus.Unverified) != 0)
@@ -116,7 +116,7 @@ namespace Parsek.TestCommands
                     if (entry.Tool != null)
                         marks.Add(date + ((entry.Marks & ClaimStatus.ToolMarked) != 0 ? ToolMark + ":" + entry.Tool.Value.MarkKind : TestToolsMark));
                     if ((entry.Marks & ClaimStatus.SeenFirst) != 0)
-                        marks.Add(date + SeenFirstMark + ":" + board.Players[entry.SeenFirstOf].PlayerId + "@" + Ut(entry.SeenFirst.Claim.UT));
+                        marks.Add(date + SeenFirstMark + ":" + board.Players[entry.SeenFirstOf].PlayerId + "@" + Ut(entry.SeenFirst.Reached.UT));
                     if ((entry.Marks & ClaimStatus.HistoryIncomplete) != 0)
                         marks.Add(date + HistoryIncompleteMark);
                     if ((entry.Marks & ClaimStatus.AfterTheEnd) != 0)

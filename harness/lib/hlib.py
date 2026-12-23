@@ -134,12 +134,16 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
 # parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
-# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT).
+# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT);
+# modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
+# Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
+# PROCEDURAL-PART-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
-                                      "modded-bluedog", "modded-discovery")
+                                      "modded-bluedog", "modded-discovery",
+                                      "modded-procedural")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -258,6 +262,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # RSC-1-real-spawn-control-warp.
                                         "spawn-control-target",
+                                        # spawn-control-loop: the same probe
+                                        # twice, 60 s long and LOOPED every 20 s
+                                        # (the Recordings tab's Loop): one
+                                        # trimmed to 15 s, one whole, so only the
+                                        # second has its first run still out when
+                                        # the second copies launch.
+                                        # `--filter InjectSpawnControlLoop`. No RP.
+                                        # Consumer: RSC-4-loop-replay-not-listed.
+                                        "spawn-control-loop",
                                         # drill-harvest-route: the M2 synthetic
                                         # drill-run tree `tree-drill-harvest-m2`
                                         # ALONE (all-synthetic carries it too,
@@ -1416,7 +1429,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1456,7 +1469,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3000"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -4057,13 +4070,13 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the eleven the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the thirteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections")
+    "delete", "trim", "sections", "goto", "watch")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
@@ -4074,7 +4087,8 @@ KSCACTION_ACTIONS: Tuple[str, ...] = (
     "demolish-building", "repair-facility", "activate-strategy", "deactivate-strategy",
     "accept-contract", "decline-contract", "cancel-contract", "sack-kerbal",
     "press-strategy", "purchase-part", "purchase-all", "assign-crew", "define-upgrade",
-    "purchase-upgrade", "gift-tech", "cheat-currency", "debug-complete-contract")
+    "purchase-upgrade", "gift-tech", "cheat-currency", "debug-complete-contract",
+    "max-progression")
 
 # `KscAction action=cheat-currency pool=`: the three pools the C# `CheatPoolArgs` names
 # (the Alt+F12 cheat menu's Career buttons: AddFunds / CheatAddScience / AddReputation,
@@ -6842,7 +6856,7 @@ RACESETUP_NOT_ACTIVE_REASON = "racesetup-not-active"
 RACESETUP_REASONS: Tuple[str, ...] = (
     "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
     "display-name-empty", "display-name-too-long", "display-name-characters",
-    "display-name-invisible",
+    "display-name-invisible", "display-name-reserved",
     "look-invalid", "mode-unsupported", "end-date-past", "part-set-unknown",
     "making-history-missing", "date-unit-not-second", "calendar-unknown",
     "file-not-readable",
@@ -7469,7 +7483,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
@@ -7789,7 +7803,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all|scaled, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or
@@ -12129,6 +12143,11 @@ RACE_SNAPSHOT_DIR_SUFFIX = "_race"
 # tell, a save with no rival id to look for) is the terminal
 # INVALID(RACE_PARSE_INVALID_SUBKIND), never PASS and never a Parsek failure.
 RACE_ISOLATION_SUBKIND = "race-isolation"
+# The other direction: something private in the shared folder (racefolder.scan_folder).
+RACE_FOLDER_LEAK_SUBKIND = "race-folder-leak"
+# What was shared does not hold together (racestructure), against the windows of
+# [expectations.race.structure]; that table has its own `gating` key.
+RACE_STRUCTURE_SUBKIND = "race-structure"
 RACE_PARSE_INVALID_SUBKIND = "race-parse"
 RACE_LISTING_SUFFIX = "_race.listing.txt"
 RACE_LISTING_HEADER = "# parsek race shared-folder listing v1"
@@ -12278,6 +12297,8 @@ BARRIER_STEP = "barrier"
 #   lose     removes race.cfg and local.cfg from the save's Parsek/Race/. The race mark
 #            in the save and the player's own join record stay.
 #   newer    gives a save without a race a mark that only a newer Parsek reads.
+#   unchanged  only looks: the run save's race mark and its files under Parsek/ are still
+#            what `[fixture.raceOverlay]` laid there. For a load the game refused.
 #
 # `save` is the run save or an entry of the spec's `snapshotSaves`, spelled as there, so
 # a lane changes no save but its own. Refusals and the verdict are raceFolder's.
@@ -12287,7 +12308,8 @@ RACE_SAVE_SAVE_KEY = "save"
 RACE_SAVE_ARG_KEYS: Tuple[str, ...] = (RACE_SAVE_OP_KEY, RACE_SAVE_SAVE_KEY)
 RACE_SAVE_OP_LOSE = "lose"
 RACE_SAVE_OP_NEWER = "newer"
-RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER)
+RACE_SAVE_OP_UNCHANGED = "unchanged"
+RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER, RACE_SAVE_OP_UNCHANGED)
 HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP)
 # The step-level keys a harness step may carry (no cmd / phase / expect / budget /
 # label: it writes nothing to the channel and has no response payload).
@@ -12302,7 +12324,7 @@ RACE_FOLDER_OP_EDIT = "edit"
 RACE_FOLDER_OP_DELETE = "delete"
 RACE_FOLDER_OPS: Tuple[str, ...] = (RACE_FOLDER_OP_REPLACE, RACE_FOLDER_OP_EDIT,
                                     RACE_FOLDER_OP_DELETE)
-RACE_FOLDER_EDIT_BYTES = b"\n// parsek harness raceFolder edit\n"
+RACE_FOLDER_EDIT_BYTES = b"\n// parsek harness raceFolder edit\n"     # racefolder.HARNESS_EDIT_BYTES
 RACE_FOLDER_PATH_MAX_CHARS = 200
 RACE_FOLDER_PATH_MAX_SEGMENTS = 16
 # One path segment: starts with a letter, digit or underscore (so never `.`, `..`
@@ -12483,6 +12505,12 @@ def race_save_args_problems(where: str, args: Any, race_declared: bool,
         errors.append("%s.args.%s: %r must be %s or an entry of fixture.%s: a lane changes "
                       "only its own saves" % (where, RACE_SAVE_SAVE_KEY, args.get(RACE_SAVE_SAVE_KEY),
                                               RUN_SAVE_TOKEN, SNAPSHOT_SAVES_KEY))
+    elif args.get(RACE_SAVE_OP_KEY) == RACE_SAVE_OP_UNCHANGED and (
+            race_save_step_name(spec, run_save_name, args[RACE_SAVE_SAVE_KEY]) != run_save_name
+            or raceoverlay.declared_race_overlay((spec or {}).get("fixture")) is None):
+        errors.append("%s.args.%s: %r compares the run save with the spec's [fixture.%s]"
+                      % (where, RACE_SAVE_OP_KEY, RACE_SAVE_OP_UNCHANGED,
+                         raceoverlay.RACE_OVERLAY_TABLE))
     return errors
 
 
@@ -16248,6 +16276,12 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # spec with [expectations.race] gating = true can raise it (RACEPARSE_ARMED_SPECS
     # in test_hlib.py pins that set).
     RACE_ISOLATION_SUBKIND,
+    # The same armed scan found something private in the shared race folder (design 4.3).
+    RACE_FOLDER_LEAK_SUBKIND,
+    # Multiplayer T-21: an ARMED structure window over the shared race folder does not hold.
+    # Only [expectations.race.structure] gating = true can raise it (RACE_STRUCTURE_ARMED_SPECS
+    # in test_hlib.py pins that set, empty today).
+    RACE_STRUCTURE_SUBKIND,
 )
 
 # Subkinds a bugId-ONLY expectedFail key may NOT demote to EXPECTED-FAIL. An
@@ -16257,8 +16291,8 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
 # silently absorb an unrelated subject death too. A quarantine must never be able to
 # turn "the flight killed the kerbal it existed to save" green; demoting that requires
 # spelling the subkind out. The gated verifier subkinds (save-structure,
-# render-composition, ghost-lifecycle, race-isolation) are deliberately NOT members:
-# each names a Parsek defect its armed verifier found, the same kind of red a filed
+# render-composition, ghost-lifecycle, race-isolation, race-folder-leak, race-structure)
+# are NOT members: each names a Parsek defect its armed verifier found, the same kind of red a filed
 # bugId quarantines, while mission-outcome is a lost flight subject no single defect
 # id can claim.
 NEVER_BUGID_ONLY_SUBKINDS: Tuple[str, ...] = ("mission-outcome",)
@@ -16680,6 +16714,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "amount-arg-invalid": "driver-arg",
     "cheat-not-applied": "driver-gate",
     "complete-not-applied": "driver-gate",
+    # KscAction max-progression (the cheat menu's Max Progression, left click): no
+    # ProgressTracking in this game, or no progress node completed by the call.
+    "progress-tracking-missing": "driver-gate",
+    "progression-not-applied": "driver-gate",
     # R12 (design "> Update (R12)"). Both verbs ship a TYPED refusal taxonomy; without
     # these rows every one of them collapses to the coarse driver-verdict-mismatch and the
     # taxonomy is decorative on the harness side. Same retryability either way - these
@@ -17162,6 +17200,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "display-name-too-long": "driver-arg",
     "display-name-characters": "driver-arg",
     "display-name-invisible": "driver-arg",
+    "display-name-reserved": "driver-arg",
     "look-invalid": "driver-arg",
     "mode-unsupported": "driver-arg",
     "end-date-past": "driver-arg",
@@ -17723,12 +17762,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
       part-parity instrument (host-damaged > controls > state-press > recompute >
           completeness, the row names one) -> INVALID (no retry)
       log-contract / results / anomaly / unity-exception / expectation /
-          save-structure / render-composition / ghost-lifecycle / part-parity /
+          save-structure / race-structure / render-composition / ghost-lifecycle / part-parity /
           career-compare / ledger -> PARSEK-FAIL
       unmet step, then a missing snapshotSaves save -> PARSEK-FAIL
-      an armed raceParse scan that proved nothing -> INVALID(race-parse) (terminal)
+      an armed half of raceParse that proved nothing -> INVALID(race-parse) (terminal)
       else -> PASS
-    An armed raceParse leak (PARSEK-FAIL(race-isolation)) is checked first among
+    An armed raceParse leak (PARSEK-FAIL(race-isolation), then
+    PARSEK-FAIL(race-folder-leak)) is checked first among
     the verifier reds, ahead of the analyzer: a rival file in the save is the
     cause the analyzer, the expectations and the ledger would each see a symptom of.
     ``retryable`` is a recommendation; ``should_retry`` is the authority
@@ -17796,6 +17836,11 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
         # a symptom, and the subkind that names the cause is the one a reader needs.
         base = V(VERDICT_PARSEK_FAIL, RACE_ISOLATION_SUBKIND,
                  "the armed raceParse leak scan found a rival id in a produced save")
+    elif verifiers.get("race_folder_leak", False):
+        # The same scan over the shared folder: what every rival's game can already read is
+        # worse than anything a later row could say about the lane.
+        base = V(VERDICT_PARSEK_FAIL, RACE_FOLDER_LEAK_SUBKIND,
+                 "the armed raceParse leak scan found something private in the race folder")
     else:
         analyzer = verifiers.get("analyzer")
         if analyzer is not None:
@@ -17854,6 +17899,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # so this branch is inert for every committed spec today.
                 base = V(VERDICT_PARSEK_FAIL, "save-structure",
                          "gating save-structure expectations mismatch")
+            elif verifiers.get("race_structure_mismatch", False):
+                # Multiplayer T-21. After the row's two leak reds and the analyzer: a rival
+                # file in a save or a damaged recording is the cause of a folder that does
+                # not add up, not the other way round.
+                base = V(VERDICT_PARSEK_FAIL, RACE_STRUCTURE_SUBKIND,
+                         "a gating [expectations.race.structure] window over the shared race "
+                         "folder does not hold")
             elif verifiers.get("render_composition_mismatch", False):
                 # Only reachable for a scenario that DECLARED
                 # [expectations.renderComposition] with gating = true; the M-A7
@@ -17920,14 +17972,16 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 base = V(VERDICT_PARSEK_FAIL, SNAPSHOT_SAVE_MISSING_SUBKIND,
                          "a declared snapshotSaves save is absent after the run")
             elif verifiers.get("race_parse_unevaluable", False):
-                # Multiplayer T-38: an ARMED leak scan that proved nothing. Last, so it
+                # Multiplayer T-38: an ARMED leak scan that proved nothing, or armed
+                # structure windows whose folder or save could not be read. Last, so it
                 # only ever turns a would-be PASS: every red above is evidence about
                 # Parsek whether or not this row could run, and a missing named save
                 # (the line above) already names why its scan could not. Terminal: an
                 # unreadable snapshot or an unknown own player does not change on a
                 # second flight.
                 base = V(VERDICT_INVALID, RACE_PARSE_INVALID_SUBKIND,
-                         "the armed raceParse leak scan could not prove the saves clean")
+                         "the armed raceParse row could not read, or prove anything about, "
+                         "the saves and the race folder")
             else:
                 base = V(VERDICT_PASS, "", "driver valid, every verifier PASS/SKIPPED")
 

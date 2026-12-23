@@ -19,7 +19,11 @@ namespace Parsek
         internal string RaceId;
         internal string PlayerId;
         internal DateTime LastPlayed;
-        /// <summary>What is wrong with the save, for the player; null when nothing is.</summary>
+        /// <summary>This PC's time of the last sync; null before the first.</summary>
+        internal DateTime? LastShared;
+        /// <summary>As the player typed it; null when the save has none.</summary>
+        internal string SharedFolder;
+        /// <summary>What is wrong with the save, for the player: the first of the notes that fits. Null when it is in order.</summary>
         internal string Problem;
         /// <summary>Whether this Parsek can open it as a multiplayer game.</summary>
         internal bool Loads;
@@ -36,6 +40,7 @@ namespace Parsek
         internal const string NoteNewer = "Made by a newer Parsek. Update Parsek to play it.";
         internal const string NoteUnreadable = "Its multiplayer data cannot be read.";
         internal const string NoteFilesMissing = "Some of its multiplayer files are missing.";
+        internal const string NoteFolderMissing = "Shared folder not found. Sharing pauses until it is back.";
 
         private const string ScenarioLine = "SCENARIO";
 
@@ -126,12 +131,19 @@ namespace Parsek
             if (ownRace)
                 row.Title = race.Title;
             row.PlayerName = local?.DisplayName;
+            row.SharedFolder = local?.SharedFolderPath;
+            DateTime shared;
+            if (RaceTimestamp.TryParse(local?.LastSyncRealTime, out shared))
+                row.LastShared = shared.ToLocalTime();
             if (!ownRace || local == null)
                 row.Problem = NoteFilesMissing;
             return row;
         }
 
-        /// <summary>Sorts the rows, last played first, and marks those only their folders tell apart.</summary>
+        /// <summary>
+        /// Sorts the rows, last played first, and marks those only their folders tell apart. No file says
+        /// which of two such saves was copied from the other, so each names the other.
+        /// </summary>
         internal static void Arrange(List<RaceSaveRow> rows)
         {
             rows.Sort((a, b) =>
@@ -140,8 +152,22 @@ namespace Parsek
                 return byDate != 0 ? byDate : string.CompareOrdinal(a.Save, b.Save);
             });
             foreach (RaceSaveRow row in rows)
-                row.HasTwin = row.RaceId != null
-                    && rows.Exists(o => o != row && o.RaceId == row.RaceId && o.PlayerId == row.PlayerId);
+            {
+                List<RaceSaveRow> twins = rows.FindAll(o => o != row && row.RaceId != null
+                    && o.RaceId == row.RaceId && o.PlayerId == row.PlayerId);
+                row.HasTwin = twins.Count > 0;
+                if (row.HasTwin && row.Problem == null)
+                    row.Problem = "Same game and player as " + RaceSetupText.Few(twins.ConvertAll(o => o.Save)) + ". Play only one.";
+            }
+        }
+
+        /// <summary>
+        /// The row the page opens with: the last played one that is in order. Null when none is, and the
+        /// player picks, as he always does in stock's own list (decompiled KSP 1.12.5, <c>LoadGameDialog</c>).
+        /// </summary>
+        internal static RaceSaveRow FirstToOffer(List<RaceSaveRow> rows)
+        {
+            return rows.Find(row => row.Loads && row.Problem == null);
         }
     }
 }
