@@ -1,0 +1,191 @@
+schema = 1
+id = "LSD-15-route-ground-stop-then-station"
+tier = "operator"
+# =====================================================================================
+# LSD-15: A SUPPLY ROUTE THAT WAITS DOCKED AT A DEPOT ON THE GROUND AND THEN FLIES TO AN
+# ORBITING STATION leaves the ground wait out except 10 s and starts later by the time left
+# out, so it docks at the station when its schedule says (todo ROUTES-FINISH-1-0-6 A4,
+# docs/dev/plans/plan-one-wait-schedule.md 4.5).
+#
+# AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# THE FIXTURE IS PARTLY EDITED, NOT FLOWN: `depot-route-ground-stop-derived` is the real
+# flight of `depot-route-recorded` (pad to the orbiting `Depot`, pid 3620499050, dock
+# 17478.25) with 300 s on the pad put before its liftoff, 200 s of them docked at a rover
+# beside the pad (`Ground Depot`, pid 90564594, 200 of 400 LiquidFuel), built by
+# harness/tools/build_depot_route_ground_stop_derived.py. The ship and the rover were never one
+# vessel, so this lane shows nothing about how a docked pair on the ground is drawn: the route
+# ghost stands alone on the pad. It proves the clock, the launch, the cargo and the station
+# dock.
+#
+# THE DRIVE (no time jump: a jump freezes the loaded Depot and moves its phase, see LSD-10):
+#   1. LoadGame focused on `Depot`; drop the recorder the boot restores; read both depots.
+#   2. Create the route from the whole flight and activate it (about UT 36150). It is created
+#      with the short run already.
+#   3. Warp at 100x to 44380 (launch 44409.10), 10x to 44490: the ground delivery at 44469.10.
+#   4. Warp at 100x to 66120, 10x to 66175: the dock and the delivery at 66158.98.
+#   5. Read both depots, list the route, save, quit.
+#
+# THE NUMBERS, derived (the headless cell
+# `RouteGroundStopFixtureTests.LaneLsd15_LaunchGroundStopAndStationDock` builds the same route
+# on the same fixture and pins them; none measured in flight):
+#   The recorded run: starts 1120.247, ground dock 1180.247 to 1380.247, liftoff 1420.247,
+#        station dock 17478.249: 16358.002 s. Left out: [1185.247, 1375.247], 190 s, so the
+#        short run is 16168.002 s.
+#   The launch: the schedule times the station; the recorded run's launch would be 44219.10,
+#        the route starts 190 s later, 44409.10 (two whole Kerbin days after the recorded run
+#        plus the 190 s, so it holds for any activation up to it and does not follow the
+#        reading of the Depot by fractions).
+#   The ground stop: dock at launch + 60 = 44469.10, undock 10 s later, liftoff 44519.10.
+#   The station: this launch flies two more parking laps (2 x 2790.9 s) before its transfer,
+#        dock 66158.98, the same instant as for the recorded run. The drawn ship docks up to
+#        5.11 s earlier (the approach plan is timing only: the recording holds no
+#        station-relative approach; leftover 5.11 s of 20.28 s allowed).
+#   The next launch, 87507.95, is after the lane: one run, one delivery at each stop.
+#   Cargo: Ground Depot 200 + 100 = 300 LiquidFuel; Depot 600 + 80.280 = 680.280 LiquidFuel
+#        and 700 + 98.120 = 798.120 Oxidizer.
+#   Recordings: the fixture's 22; this lane records nothing (as V18T on the source fixture).
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - Whether the seam's create reads the same live bodies as the cell (`leadCuts=1` in the
+#     create step). A refusal shows as `stay cuts refused:` with its reason.
+#   - `ghostToStation`: the route ship is timed only, so under 1000 m is the bar of LSD-2 (the
+#     owner's), not the 10 m of a station-relative approach.
+#   - 100x at the Depot's altitude (209 to 215 km; stock allows 100x above 120 km there).
+#   - The ground depot is at least 200 km below the player and never loads. Where it stands
+#     beside the pad has not been seen in game.
+#   - The rover's tank is written unloaded, the Depot's loaded.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: the host's bytes come from two flown fixtures; no flight here.
+#   2 explicit-UT waits only (WarpToUT 44380 / 44490 / 66120 / 66175).
+#   3 minimal dwells: 110 s around the launch and the ground stop and 55 s around the dock at 10x.
+#   4 about 29,900 game s at 100x, about 300 s wall; one leg is one launch-to-dock run, which no
+#     shorter wait can skip (a TimeJump would put the Depot off its phase).
+#   5 no coast lead needed (no burn, no approach flown by the lane).
+#   6 fail fast: the cargo of the ground stop is read before the long warp; no retry.
+#   7 tight windows: the recordings exact, the launch to 0.01 s, the deliveries exact.
+#   8 tier operator until the first green flight (expected wall about 6 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-15 a supply route with a ground stop before its flight to a station (todo ROUTES-FINISH-1-0-6 A4, plan-one-wait-schedule.md 4.5), never flown: on the derived fixture depot-route-ground-stop-derived the route is created with 190 s of its 200 s docked beside the pad left out, launches at 44409.10 instead of 44219.10, delivers 100 LiquidFuel at the ground depot at 44469.10 and 80.28 LiquidFuel and 98.12 Oxidizer at the orbiting Depot at 66158.98, once each, with the route ship drawn under 1000 m from the station at the dock."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "ground-stop", "station-phase-lock", "dock", "LSD-15",
+        "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/depot-route-ground-stop-derived"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "3620499050" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, label = "g0", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:600;Oxidizer:700", tolerance = "0.01" }, label = "s0", expect = "OK" },
+  # 2: the route from the whole flight.
+  { cmd = "SealSlot",            args = { tree = "c9ef80ee91b34de2b3717a4fb8bd1226" },    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd15-create" },                       expect = "OK" },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "c9ef80ee91b34de2b3717a4fb8bd1226", name = "LSD15 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD15 Fuel Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd15-active" },                       expect = "OK" },
+  # 3: the launch at 44409.10 and the ground delivery at 44469.10.
+  { cmd = "WarpToUT",            args = { ut = "44380", maxRate = "100" },                expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd15-before-launch" },                expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "44490", maxRate = "10" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd15-ground-done" },                  expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, label = "g1", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:600;Oxidizer:700", tolerance = "0.01" }, label = "s1", expect = "OK" },
+  # 4: the flight and the station dock at 66158.98.
+  { cmd = "WarpToUT",            args = { ut = "66120", maxRate = "100" },                expect = "OK", budget = 540 },
+  { cmd = "MissionMark",         args = { label = "lsd15-before-dock" },                  expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "66175", maxRate = "10" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd15-docked" },                       expect = "OK" },
+  # 5: each depot got its cargo once.
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, label = "g2", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:680.28;Oxidizer:798.12", tolerance = "0.01" }, label = "s2", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's 22; this lane records nothing.
+count = { min = 22, max = 22 }
+
+[expectations.routes]
+# Report-only until the first green flight: one route, a ground stop and a station stop, one run.
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 2, max = 2 }
+completedCycles       = { min = 1, max = 1 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 2, max = 2 } }
+destinationVesselPids = ["90564594", "3620499050"]
+
+[expectations.logContracts]
+required = [
+  "sealslot complete mode=tree tree=c9ef80ee91b34de2b3717a4fb8bd1226 ",
+  # The route builder reads both stops off the flight.
+  "Built route id=[^ \\r\\n]+ origin=ksc originSurface=1 [^\\r\\n]* stops=2 stop-resources=1 ",
+  "Built multi-stop route id=[^ \\r\\n]+ stops=2 \\[#0:dockUT=1180\\.24[0-9]*,seg=0,offset=60,pid=90564594,body=Kerbin,deliver=1,pickup=0 #1:dockUT=17478\\.24[0-9]*,[^\\r\\n]*pid=3620499050,body=Kerbin,deliver=2,pickup=0\\]",
+  "Docked stays: id=[^\\r\\n]* stays=1 told=1 cannotTell=0 \\[stop=0 [^\\r\\n]* stay=200 at=landed body=Kerbin [^\\r\\n]* rest=meets-orbit-stop [^\\r\\n]* before=ground row=landed-lead kept=0\\]",
+  # THE CUT: the ground stay as a lead cut, taken by the launch schedule, at the create.
+  "(?s)MISSIONMARK label=lsd15-create (?:(?!MISSIONMARK label=lsd15-active ).)*?Docked stay cuts: id=[^ \\r\\n]+ run=16358\\.002 cuts=1 cut=190 shortRun=16168\\.002 lead=1 startsLater=190 \\[1185\\.247\\.\\.1375\\.247\\] kept=0",
+  "Route run length: route [0-9a-f]{8} launch schedule takes the docked stay cuts \\(leadCuts=1 startsLater=190s recorded run 16358\\.002s\\)",
+  "(?s)MISSIONMARK label=lsd15-create (?:(?!MISSIONMARK label=lsd15-active ).)*?Route run length: route [0-9a-f]{8} recorded=16358\\.00[0-9]* -> cut=16168\\.00[0-9]* interval 16358\\.00[0-9]*->16168\\.00[0-9]* cadence=1 site=create ",
+  "routecommand complete action=create tree=c9ef80ee91b34de2b3717a4fb8bd1226 route=[^ \\r\\n]+ name='LSD15 Fuel Run' status=Paused [^\\r\\n]* stops=2 ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD15 Fuel Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # THE LAUNCH: the schedule's launch of the recorded run (44219.10) plus the 190 s.
+  "(?s)MISSIONMARK label=lsd15-active (?:(?!MISSIONMARK label=lsd15-before-launch ).)*?PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 [^\\r\\n]*zeroDrift=yes firstLaunch=44409\\.(?:09|10)[0-9]* [^\\r\\n]*scheduleWithinTol=yes",
+  "station approach plan: mode=TimingOnly station=3620499050 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=a85a7ae00da043c28e13fe221630ce85 [^\\r\\n]* dock=17478\\.25 ",
+  # THE GROUND DELIVERY, 60 s into the run.
+  "(?s)MISSIONMARK label=lsd15-before-launch (?:(?!MISSIONMARK label=lsd15-ground-done ).)*?LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ dispatch fired \\(carrierStopIndex=0\\) at ut=444(?:69|[78][0-9]|90)\\.?[0-9]* runUT=444(?:69|70)\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd15-before-launch (?:(?!MISSIONMARK label=lsd15-ground-done ).)*?Delivery write: route=[^ \\r\\n]+ dest=Ground Depot pid=90564594 resource=LiquidFuel requested=100 written=100 tankBefore=200 tankAfter=300 capacity=400 path=unloaded ",
+  "(?s)MISSIONMARK label=lsd15-before-launch (?:(?!MISSIONMARK label=lsd15-ground-done ).)*?LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ partial [^\\r\\n]* window stop=0 emitted=1 ",
+  # THE STATION: the drawn ship at its dock, the cargo at the scheduled instant.
+  "(?s)MISSIONMARK label=lsd15-before-dock (?:(?!MISSIONMARK label=lsd15-docked ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=17478\\.25 [^\\r\\n]* ghostToStation=[0-9]{1,3}\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd15-before-dock (?:(?!MISSIONMARK label=lsd15-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Depot pid=3620499050 resource=LiquidFuel requested=80\\.28[0-9]* written=80\\.2[78][0-9]* [^\\r\\n]* capacity=720 path=loaded ",
+  "(?s)MISSIONMARK label=lsd15-before-dock (?:(?!MISSIONMARK label=lsd15-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Depot pid=3620499050 resource=Oxidizer requested=98\\.12[0-9]* written=98\\.1[12][0-9]* [^\\r\\n]* capacity=880 path=loaded ",
+  "(?s)MISSIONMARK label=lsd15-before-dock (?:(?!MISSIONMARK label=lsd15-docked ).)*?LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ last dock reached [^\\r\\n]* window stop=1 emitted=1 [^\\r\\n]* completedCycles=1 skippedCycles=0 lostUndelivered=0 [^\\r\\n]* runUT=661(?:58|59)\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd15-docked (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='LSD15 Fuel Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 [^\\r\\n]*delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected", "routecommand refused",
+  # The recorded wait kept, or the short run given up.
+  "stay cuts refused:",
+  "Route run length: route [0-9a-f]{8} cut=",
+  # Each depot once: a second write at the ground depot, a write there after its window, or any
+  # delivery before the launch.
+  "(?s)Delivery write: route=[^ \\r\\n]+ dest=Ground Depot .*Delivery write: route=[^ \\r\\n]+ dest=Ground Depot ",
+  "(?s)Delivery write: route=[^ \\r\\n]+ dest=Depot pid=3620499050 resource=LiquidFuel .*Delivery write: route=[^ \\r\\n]+ dest=Depot pid=3620499050 resource=LiquidFuel ",
+  "(?s)MISSIONMARK label=lsd15-active (?:(?!MISSIONMARK label=lsd15-before-launch ).)*Delivery write: ",
+  # The station lost, or the route ship drawn away from it.
+  "StationApproach\\] station lost mid-cycle",
+  "dock reached: [^\\r\\n]* ghostToStation=(?:n/a|[0-9]{4,}\\.)",
+  "endpoint lost at delivery",
+  "Route catch-up: flew ",
+  "cycle=cycle-1 ",
+]
+
+[runtime]
+# One LoadGame (300 s), the seal and the route commands, about 29,900 game s of rails warp at
+# 100x (about 300 s; 600 s if stock holds the Depot at 50x), about 165 game s at 10x, a save.
+budgetSeconds = 1500
+
+[retry]
+policy = "none"

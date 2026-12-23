@@ -4853,6 +4853,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # unfinished dock added to the launch recording's cargo windows, everything else the
     # source's (gated by lib/test_build_rover_relay_c_trimmed_only.py).
     RECORDED_FIXTURES["rover-relay-c-trimmed-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
+    # LSD-15's host, built by harness/tools/build_depot_route_ground_stop_derived.py: a stop at a
+    # depot beside the pad put before the recorded liftoff, and the stored route dropped (the lane
+    # creates its own). The recordings, trees and sidecars are the source's (gated by
+    # lib/test_build_depot_route_ground_stop_derived.py).
+    RECORDED_FIXTURES["depot-route-ground-stop-derived"] = {
+        key: value for key, value in RECORDED_FIXTURES["depot-route-recorded"].items()
+        if key != "routes"}
     # The far-body timeline lanes' career host (FAR-1, FAR-3): the same builder over
     # duna-ike-recorded, so it pins its source's payload the same way.
     RECORDED_FIXTURES["duna-ike-recorded-career"] = RECORDED_FIXTURES["duna-ike-recorded"]

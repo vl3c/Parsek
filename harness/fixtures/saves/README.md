@@ -1882,6 +1882,22 @@ source: that window, `Title` and `Description`. Built by
 `harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
 flown and recorded.
 
+### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
+
+The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and
+then flies to an orbiting station. **PARTLY EDITED, NOT FLOWN.** It is `depot-route-recorded` with 300 s
+on the pad put before the recorded liftoff (the launch recording `44129e52` starts at 1120.247 instead of
+1420.247), 200 s of them docked at a depot beside the pad, where it delivers 100 LiquidFuel. The depot is
+the rover `B` of `rover-relay-c-recorded` with its own ids, renamed `Ground Depot` and set 100 m south of
+the pad (200 of 400 LiquidFuel). The orbiting `Depot`, full in the source, holds 600 LiquidFuel and 700
+Oxidizer so it can take a delivery, and the source's stored route is dropped (the lane creates its own).
+The ship and the rover were never one vessel: no dock branch point, no recording of the docked pair, and
+the ship lifts off with the delivered fuel still aboard. Only the launch recording's `.prec` and
+`.prec.txt`, `persistent.sfs` and `persistent.loadmeta` differ from the source. Built by
+`harness/tools/build_depot_route_ground_stop_derived.py`, drift-gated by
+`harness/lib/test_build_depot_route_ground_stop_derived.py`; what the mod reads off it is held by
+`RouteGroundStopFixtureTests`. Replace it when a flight of this kind has been flown and recorded.
+
 ## Re-tier
 
 The rule: re-tier from `pending-fixture` to `daily` is the LAST step of a spec's first

@@ -298,6 +298,8 @@ namespace Parsek.Tests
             }
             string Got(int b) => units[b].ToString(CultureInfo.InvariantCulture) + " units digest="
                 + digests[b].ToString("x16", CultureInfo.InvariantCulture);
+            // 135 units since the derived fixture depot-route-ground-stop-derived (its two trees);
+            // without it the other 133 read the earlier digest unchanged.
             // 133 units since the committed fixture station-direct-recorded (its one tree); without
             // it the other 132 read the earlier digest unchanged.
             // 132 units since the derived fixture rover-relay-c-trimmed-only (a unit for each of its
@@ -309,7 +311,7 @@ namespace Parsek.Tests
             // fraction of its period and not its sphere over its speed: b4ad9adfe13b5649 (129 units), ecd303999551630e (133). The game's
             // own values move 19 loops that wait for a moon (a Mun trip repeats every 280,143 s, not
             // every 15,149,246 s); the others read the same bits.
-            Assert.Equal("133 units digest=7546e10a8b9535d5", Got(0));
+            Assert.Equal("135 units digest=984e6d81095f781f", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch).
             Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));

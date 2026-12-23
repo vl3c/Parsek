@@ -311,7 +311,15 @@ plan). Both keep 10 s per dock (O5).
   ground stop put before the launch of `depot-route-recorded`), `RouteDockedStaysTests.LandedStay_WhatTheRunDidBefore`,
   `RouteStayCutsTests`, `MissionPeriodicityTests.Build_RouteStayCuts_*`.
 
-Owed: a flight. No committed fixture holds a middle stop on the ground on a timed route: the ground stops of
+Lane `LSD-15-route-ground-stop-then-station` (authored 2026-12-23, never flown) on the DERIVED fixture
+`depot-route-ground-stop-derived` (`harness/tools/build_depot_route_ground_stop_derived.py`): `depot-route-recorded`
+with 300 s on the pad written in before its liftoff, 200 s of them docked at a landed rover. Recorded run 16358.0 s, left
+out 190 s, launch 44409.10 (190 s after the recorded run's), ground delivery 44469.10, station dock 66158.98 as before;
+pinned by `RouteGroundStopFixtureTests`. The ship and the rover were never one vessel there, so the lane proves the
+clock, the launch and the cargo, not how a docked pair on the ground is drawn.
+
+Owed: the lane's first flight, and a flown recording of the shape. No FLOWN fixture holds a middle stop on the ground on
+a timed route: the ground stops of
 `rover-relay-recorded` and `rover-relay-c-recorded` (and its copies) are on runs that stay on the ground, and every
 timed route fixture docks in orbit only. The smallest one: one ship on the pad beside a landed depot, dock over 10 s
 with cargo moved, undock, launch, dock at a station in low orbit.
