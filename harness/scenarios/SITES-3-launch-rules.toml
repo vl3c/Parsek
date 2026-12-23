@@ -41,7 +41,8 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - SITES-1 makes a race without the sites too,
 # but its flights end in a recovery and the option belongs to a race as a whole, so the second race
 # is needed here; (2) explicit-UT WarpToUT only; (3)-(5) no dwells, burns or coasts; (6) every step is deterministic,
-# retry none; (7) recordings {0,0}, read in the run's own save, which records nothing; (8) operator, as every race lane; (9) first flight 77 s.
+# retry none; (7) recordings {0,0}, read in the run's own save, which records nothing; (8) operator, as every race lane; (9) first flight 77 s, 155 s with the
+# runway part (25 s of it the recording at 1x).
 # =====================================================================================
 description = "The launch rules of a race (multiplayer R2-14): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock, and a plane left on that site's first-level runway is put away at its replay's end after the runway was fully built; in a race created with them the desert launch goes through."
 instanceProfile = "stock-tree"

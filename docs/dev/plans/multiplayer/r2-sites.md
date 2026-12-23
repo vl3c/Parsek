@@ -1045,7 +1045,7 @@ Logging (tag `RaceSites`, design section 10):
 - **Added 2026-12-23** (todo RACE-RUNWAY-START-AFTER-UPGRADE): in the same game at site 1 a plane is recorded
   on the first-level runway's start spot, the flight rewound and the runway fully built; the replay's
   end puts the plane away. A race's space center now has the runway circles of the stock one
-  (`HomeSpaceCenter.TurnedEastDegrees`), so an upgrade moves none.
+  (`HomeSpaceCenter.TurnedEastDegrees`), so an upgrade moves none. Green in `2026-12-23_1707`.
 
 #### R2-15 Fold the findings into the design and the plan of record
 

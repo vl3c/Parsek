@@ -1310,7 +1310,7 @@ through the same helper.
 
 Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
 
-## RACE-RUNWAY-START-AFTER-UPGRADE: a plane left on a lower-level runway's start spot at a race's site 1 to 3 comes back as a real ship once the runway is fully built [FILED and FIXED 2026-12-23, branch `mp/r2-17-runway-starts`, multiplayer; FLIGHT OWED]
+## RACE-RUNWAY-START-AFTER-UPGRADE: a plane left on a lower-level runway's start spot at a race's site 1 to 3 comes back as a real ship once the runway is fully built [FILED and FIXED 2026-12-23, branch `mp/r2-17-runway-starts`, multiplayer; proven in flight, CLOSED]
 
 - Found by reading when main's fix for the stock KSC (PR 3560, archived as RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS) was
   merged. That fix knows the first and second level's spots at the stock position alone. On a moved space center the runway circle
@@ -1324,6 +1324,9 @@ Open: Alt+F12 can change a setting between two scene loads; the next load sets i
   heading is as before: the circle is the start spot of the level that stands.
 - Tests: `KscPadRetirementTests.Evaluate_RunwayStart_OnATurnedSpaceCenter_IsJudgedAsOnTheStockOne`,
   `ModdedLaunchSiteTests.TurnedStockKsc_TakesTheFullRunwaysStart_AtEveryLevel`. Lane: SITES-3's runway part at site 1.
+- Flown 2026-12-23 (stock-tree, SITES-3): `2026-12-23_1654` on the build before the fix (25dcbf77a, DLL sha256 prefix bd3f5826)
+  PARSEK-FAIL(expectations) as expected, the plane came back 8 s after the upgrades; `2026-12-23_1707` with it (048de04d4,
+  02cc3404) PASS, the plane put away, one space center version through both upgrades.
 
 ---
 
