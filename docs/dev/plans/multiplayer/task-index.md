@@ -411,7 +411,7 @@ went.
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | merged #3502 |
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | merged #3552 |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | merged #3525 |
-| T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 (`sync` built with T-39) |
+| T-19 | `RaceCommand action=sync`, `offline`, `online` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 (`sync` built with T-39; `offline` / `online` merged #PRNUM) |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 |
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
@@ -1186,7 +1186,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | R3W-05 | `RivalStore` | merged #3533 |
 | T-17 | Committed shared-folder fixtures | merged #3552 |
 | R3W-08 | `RaceRuntime` scene calls | merged #3533 |
-| T-19 | `RaceCommand action=sync` | 6 |
+| T-19 | `RaceCommand action=sync`, `offline`, `online` | 6 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 6 |
 | R3W-09 | Flight composition (milestone MS-1d) | merged #3533 |
 | T-20 | `ListHandles kind=rivals` | merged #3533 |

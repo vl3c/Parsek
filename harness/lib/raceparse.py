@@ -499,7 +499,9 @@ def leak_scan(save_dir: str, rival_ids: Union[RivalIds, Iterable[str]]) -> LeakS
 
 MASK_TOLERANCE = "tolerance"
 MASK_IGNORE = "ignore"
-MASK_KINDS = (MASK_TOLERANCE, MASK_IGNORE)
+# The whole node at the mask path, on either side or both, whatever it holds.
+MASK_SKIP_NODE = "skip-node"
+MASK_KINDS = (MASK_TOLERANCE, MASK_IGNORE, MASK_SKIP_NODE)
 
 
 @dataclass(frozen=True)
@@ -507,8 +509,10 @@ class MaskEntry:
     """One masked value: ``file_glob`` matches the save-relative file, ``key_glob`` the
     value's mask path (node names joined by ``/``, a SCENARIO node as
     ``SCENARIO:<its name value>``, no indices, the key last), both ``fnmatchcase``
-    patterns. ``tolerance`` compares both values as numbers within ``tolerance``;
-    ``ignore`` compares only that the value is present on both sides."""
+    patterns. ``tolerance`` compares both values as numbers (a comma list number by number)
+    within ``tolerance``; ``ignore`` compares only that the value is present on both sides;
+    ``skip-node`` names a node's own path and compares nothing of it, not even that it is
+    there (``_node_label`` gives the kinds of node that need it a path of their own)."""
 
     file_glob: str
     key_glob: str
@@ -559,8 +563,8 @@ def validate_mask(mask: Sequence[MaskEntry]) -> List[str]:
             problems.append("%s: kind %r not in %s" % (where, e.kind, MASK_KINDS))
         if e.kind == MASK_TOLERANCE and not (e.tolerance > 0):
             problems.append("%s: a tolerance entry needs tolerance > 0" % where)
-        if e.kind == MASK_IGNORE and e.tolerance != 0:
-            problems.append("%s: an ignore entry carries no tolerance" % where)
+        if e.kind != MASK_TOLERANCE and e.tolerance != 0:
+            problems.append("%s: an %s entry carries no tolerance" % (where, e.kind))
         if not e.reason.strip():
             problems.append("%s: no written reason" % where)
         if fnmatch.fnmatchcase(RACE_DIR + "x", e.file_glob):
@@ -572,8 +576,11 @@ def validate_mask(mask: Sequence[MaskEntry]) -> List[str]:
     return problems
 
 
-def _find_mask(mask: Sequence[MaskEntry], path: str, mask_path: str) -> Optional[MaskEntry]:
+def _find_mask(mask: Sequence[MaskEntry], path: str, mask_path: str,
+               node: bool = False) -> Optional[MaskEntry]:
     for e in mask:
+        if (e.kind == MASK_SKIP_NODE) != node:
+            continue
         if fnmatch.fnmatchcase(path, e.file_glob) and fnmatch.fnmatchcase(mask_path, e.key_glob):
             return e
     return None
@@ -636,6 +643,12 @@ def _compared_paths(files: Mapping[str, bytes]) -> List[str]:
 def _node_label(node: saveparse.SfsNode) -> str:
     if node.name == "SCENARIO":
         return "SCENARIO:%s" % (node.value("name") or "")
+    # Stock draws these at random as time passes, in any number: a group of their own, so
+    # that the rest of their siblings still line up one with one.
+    if node.name == "VESSEL" and node.value("type") == "SpaceObject":
+        return "VESSEL:SpaceObject"
+    if node.name == "KERBAL" and node.value("type") == "Applicant":
+        return "KERBAL:Applicant"
     return node.name
 
 
@@ -661,8 +674,20 @@ def _parse_number(raw: str) -> Optional[float]:
     return value if value == value else None  # NaN never compares within a tolerance
 
 
+def _within(x: str, y: str, tolerance: float) -> bool:
+    xs, ys = [[_parse_number(part) for part in raw.split(",")] for raw in (x, y)]
+    return len(xs) == len(ys) and all(
+        a is not None and b is not None and abs(a - b) <= tolerance for a, b in zip(xs, ys))
+
+
 def _join(prefix: str, segment: str) -> str:
     return segment if not prefix else prefix + "/" + segment
+
+
+def _same_nodes(a: Sequence[saveparse.SfsNode], b: Sequence[saveparse.SfsNode]) -> bool:
+    return len(a) == len(b) and all(
+        x.name == y.name and list(x.values) == list(y.values) and _same_nodes(x.nodes, y.nodes)
+        for x, y in zip(a, b))
 
 
 def _diff_nodes(path: str, a: saveparse.SfsNode, b: saveparse.SfsNode, where: str,
@@ -686,8 +711,7 @@ def _diff_nodes(path: str, a: saveparse.SfsNode, b: saveparse.SfsNode, where: st
                 masked.append(MaskedDifference(path, shown, x, y, entry.reason))
                 continue
             if entry is not None and entry.kind == MASK_TOLERANCE:
-                nx, ny = _parse_number(x), _parse_number(y)
-                if nx is not None and ny is not None and abs(nx - ny) <= entry.tolerance:
+                if _within(x, y, entry.tolerance):
                     masked.append(MaskedDifference(path, shown, x, y, entry.reason))
                     continue
                 findings.append(EquivalenceFinding(path, EQ_OUTSIDE_TOLERANCE, shown, x, y))
@@ -697,6 +721,12 @@ def _diff_nodes(path: str, a: saveparse.SfsNode, b: saveparse.SfsNode, where: st
     ga, gb = _group_children(a), _group_children(b)
     for label in sorted(set(ga) | set(gb)):
         ca, cb = ga.get(label, []), gb.get(label, [])
+        skip = _find_mask(mask, path, _join(mask_where, label), node=True)
+        if skip is not None:
+            if not _same_nodes(ca, cb):
+                masked.append(MaskedDifference(path, _join(where, label), "%d node(s)" % len(ca),
+                                               "%d node(s)" % len(cb), skip.reason))
+            continue
         for i in range(max(len(ca), len(cb))):
             shown = _join(where, label if max(len(ca), len(cb)) == 1 else "%s[%d]" % (label, i))
             if i >= len(ca) or i >= len(cb):
@@ -797,7 +827,16 @@ def save_equivalence(save_a: str, save_b: str,
 # row reports and never moves the verdict. T-21 adds the structure facet keys here.
 RACE_BLOCK = "race"
 GATING_KEY = "gating"
-RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY,)
+# `sameSession = { without = "<name>", with = "<name>", gating = <bool> }` (T-27): two named
+# saves of ONE of the lane's race saves, written after the same session without rivals and with
+# them. Compared under EQUIVALENCE_MASK; with its own gating a difference reds as a leak does.
+SAME_SESSION_KEY = "sameSession"
+SAME_SESSION_WITHOUT_KEY = "without"
+SAME_SESSION_WITH_KEY = "with"
+SAME_SESSION_KEYS: Tuple[str, ...] = (SAME_SESSION_WITHOUT_KEY, SAME_SESSION_WITH_KEY,
+                                      GATING_KEY)
+RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY, SAME_SESSION_KEY)
+_SAVE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 # The race mark (multiplayer R1-03): one SCENARIO node of this name in the save's
 # persistent.sfs, carrying the save's own player id. Mirrors RaceFormat.ScenarioModuleName
@@ -838,6 +877,29 @@ def validate_race_expectations(block) -> List[str]:
     if GATING_KEY in block and not isinstance(block[GATING_KEY], bool):
         errors.append("%s.%s must be true or false (true arms the leak scan), got %r"
                       % (where, GATING_KEY, block[GATING_KEY]))
+    if SAME_SESSION_KEY in block:
+        errors.extend(_same_session_problems("%s.%s" % (where, SAME_SESSION_KEY),
+                                             block[SAME_SESSION_KEY]))
+    return errors
+
+
+def _same_session_problems(where: str, pair) -> List[str]:
+    if not isinstance(pair, Mapping):
+        return ["%s must be a table, got %s" % (where, type(pair).__name__)]
+    errors = ["%s: unknown key %r (known: %s)" % (where, key, ", ".join(SAME_SESSION_KEYS))
+              for key in sorted(str(k) for k in pair if k not in SAME_SESSION_KEYS)]
+    names = [pair.get(key) for key in (SAME_SESSION_WITHOUT_KEY, SAME_SESSION_WITH_KEY)]
+    for key, name in zip(SAME_SESSION_KEYS, names):
+        if not isinstance(name, str) or not _SAVE_NAME_RE.match(name):
+            errors.append("%s.%s must name a save the lane writes (no .sfs), got %r"
+                          % (where, key, name))
+        elif name + ".sfs" == SAVE_FILE:
+            errors.append("%s.%s: every scene change writes %s again" % (where, key, SAVE_FILE))
+    if not errors and names[0] == names[1]:
+        errors.append("%s: both names are %r, a save compared with itself" % (where, names[0]))
+    if GATING_KEY in pair and not isinstance(pair[GATING_KEY], bool):
+        errors.append("%s.%s must be true or false, got %r"
+                      % (where, GATING_KEY, pair[GATING_KEY]))
     return errors
 
 
@@ -1038,11 +1100,57 @@ class RaceSaveReport:
 
 
 @dataclass(frozen=True)
+class SameSessionReport:
+    """The two saves of ``sameSession`` compared; ``save`` is the race save that holds them."""
+
+    result: EquivalenceResult
+    gating: bool
+    save: str = ""
+
+    def to_dict(self) -> Dict:
+        res = self.result
+        return {"status": res.status, "gating": self.gating, "save": self.save,
+                "findingCount": len(res.findings),
+                "findings": [f.describe() for f in res.findings[:SAME_SESSION_CAP]],
+                "maskedCount": len(res.masked),
+                "masked": ["%s a=%r b=%r" % (m.where, m.a, m.b)
+                           for m in res.masked[:SAME_SESSION_CAP]],
+                "errors": list(res.errors)}
+
+
+# A reading run is read from the row, so it lists more than the scan does.
+SAME_SESSION_CAP = 200
+
+
+def compare_same_session(expectations: Optional[Mapping],
+                         saves: Sequence[RaceSaveInput]) -> Optional[SameSessionReport]:
+    """None for a spec that declares no ``sameSession``; ERROR unless exactly one of the
+    lane's saves holds both files."""
+    block = expectations.get(RACE_BLOCK) if isinstance(expectations, Mapping) else None
+    pair = block.get(SAME_SESSION_KEY) if isinstance(block, Mapping) else None
+    if not isinstance(pair, Mapping):
+        return None
+    gating = pair.get(GATING_KEY) is True
+    names = ["%s.sfs" % pair.get(key)
+             for key in (SAME_SESSION_WITHOUT_KEY, SAME_SESSION_WITH_KEY)]
+    held = [(s.label, {_norm_path(p): d for p, d in (s.files or {}).items()}) for s in saves]
+    held = [(label, files) for label, files in held if all(n in files for n in names)]
+    if len(held) != 1:
+        return SameSessionReport(EquivalenceResult(STATUS_ERROR, errors=(
+            "%d of the lane's saves hold both %s and %s" % (len(held), names[0], names[1]),)),
+            gating)
+    label, files = held[0]
+    return SameSessionReport(save_equivalence_files(
+        {SAVE_FILE: files[names[0]]}, {SAVE_FILE: files[names[1]]}), gating, label)
+
+
+@dataclass(frozen=True)
 class RaceParseResult:
     """The row's evaluation. ``status``: FAIL when any save carries a rival id
     (whatever else failed: a leak found is a leak), else ERROR when the folder or a
     save could not be read whole or a save's own player is unknown, else VACUOUS when
-    a save had no rival id to look for, else PASS."""
+    a save had no rival id to look for, else PASS. ``same_session`` has a status and a
+    gating of its own and does not move this one."""
 
     status: str
     gating: bool
@@ -1050,6 +1158,7 @@ class RaceParseResult:
     folder_errors: Tuple[str, ...] = ()
     unrecognised: Tuple[str, ...] = ()
     saves: Tuple[RaceSaveReport, ...] = ()
+    same_session: Optional[SameSessionReport] = None
 
     @property
     def leaked(self) -> bool:
@@ -1069,6 +1178,14 @@ class RaceParseResult:
             if s.status == STATUS_VACUOUS:
                 out.append("save %s: no rival id to scan for" % s.label)
         return out
+
+    @property
+    def same_session_mismatches(self) -> List[str]:
+        if self.same_session is None:
+            return []
+        res = self.same_session.result
+        return (["same session: %s" % f.describe() for f in res.findings]
+                + ["same session unreadable: %s" % e for e in res.errors])
 
 
 def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSaveReport:
@@ -1120,7 +1237,8 @@ def evaluate_race_parse(expectations: Optional[Mapping],
     else:
         status = STATUS_PASS
     return RaceParseResult(status, gating, folder_files=len(folder_listing),
-                           folder_errors=errors, unrecognised=unrecognised, saves=reports)
+                           folder_errors=errors, unrecognised=unrecognised, saves=reports,
+                           same_session=compare_same_session(expectations, saves))
 
 
 # The classify_verdict flags the row raises (hlib.classify_verdict reads them), shared by
@@ -1130,6 +1248,12 @@ FLAG_UNEVALUABLE = "race_parse_unevaluable"
 
 
 def verdict_flags(result: RaceParseResult) -> Dict[str, bool]:
-    """Both flags are False unless the scan is armed: unarmed, the row only reports."""
-    return {FLAG_LEAK: result.gating and result.leaked,
-            FLAG_UNEVALUABLE: result.gating and result.unevaluable}
+    """Both flags are False unless the scan, or the comparison of the two sessions, is
+    armed: unarmed, the row only reports."""
+    pair = result.same_session
+    differs = pair is not None and pair.gating and bool(pair.result.findings)
+    unread = (pair is not None and pair.gating and not differs
+              and pair.result.status != STATUS_PASS)
+    leaked = (result.gating and result.leaked) or differs
+    return {FLAG_LEAK: leaked,
+            FLAG_UNEVALUABLE: not leaked and ((result.gating and result.unevaluable) or unread)}

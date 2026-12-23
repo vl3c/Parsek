@@ -4767,12 +4767,15 @@ def _race_parse_skipped_row(expectations: Dict, reason: str) -> Dict:
 
 def _race_parse_row(rp: "raceparse.RaceParseResult", drive: DriveResult) -> Dict:
     snap = drive.race_snapshot or {}
-    return {"status": rp.status, "reason": "", "gating": rp.gating, "leaked": rp.leaked,
-            "unevaluable": rp.unevaluable, "raceSnapshot": snap.get("path"),
-            "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
-            "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
-            "saves": [r.to_dict() for r in rp.saves],
-            "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP]}
+    row = {"status": rp.status, "reason": "", "gating": rp.gating, "leaked": rp.leaked,
+           "unevaluable": rp.unevaluable, "raceSnapshot": snap.get("path"),
+           "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
+           "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
+           "saves": [r.to_dict() for r in rp.saves],
+           "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP]}
+    if rp.same_session is not None:
+        row["sameSession"] = rp.same_session.to_dict()
+    return row
 
 
 def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir: str,
@@ -4831,6 +4834,13 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
                     % ("LEAK -> PARSEK-FAIL(%s)" % hlib.RACE_ISOLATION_SUBKIND if rp.leaked
                        else "proved nothing -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
                        mismatches[:raceparse.ROW_FINDINGS_CAP]))
+    pair = rp.same_session
+    if pair is not None:
+        log = logger.warn if rp.same_session_mismatches else logger.info
+        log("Verify", "raceParse same session status=%s gating=%s save=%s findings=%d masked=%d: %s"
+            % (pair.result.status, pair.gating, pair.save or "-", len(pair.result.findings),
+               len(pair.result.masked),
+               rp.same_session_mismatches[:raceparse.ROW_FINDINGS_CAP]))
     return rp
 
 
@@ -9133,6 +9143,12 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                 % (hlib.RACE_ISOLATION_SUBKIND, hlib.RACE_PARSE_INVALID_SUBKIND))
             else:
                 verify_line += ", raceParse(report-only leak scan)"
+            pair = (exp.get(raceparse.RACE_BLOCK) or {}).get(raceparse.SAME_SESSION_KEY)
+            if pair:
+                verify_line += ", sameSession(%s against %s, %s)" % (
+                    pair.get(raceparse.SAME_SESSION_WITH_KEY),
+                    pair.get(raceparse.SAME_SESSION_WITHOUT_KEY),
+                    "armed" if pair.get(raceparse.GATING_KEY) else "report-only")
         print(verify_line)
         print("")
     print("=== end plan ===")

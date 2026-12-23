@@ -629,6 +629,35 @@ class SaveEquivalenceTests(unittest.TestCase):
         files["persistent.sfs"] = swapped.encode("utf-8")
         self.assertEqual(self.diff(_base_save(), files).status, rp.STATUS_PASS)
 
+    def test_a_skipped_node_is_compared_not_at_all_and_listed(self):
+        mask = (rp.MaskEntry("persistent.sfs", "GAME/SCENARIO:Funding", rp.MASK_SKIP_NODE, 0.0,
+                             "a test"),)
+        funding = "\tSCENARIO\n\t{\n\t\tname = Funding\n\t\tfunds = 25000\n\t}\n"
+        for other in (self.with_sfs("funds = 25000", "funds = 1"), self.with_sfs(funding, "")):
+            res = self.diff(_base_save(), other, mask)
+            self.assertEqual(rp.STATUS_PASS, res.status, res.findings)
+            self.assertEqual(["GAME/SCENARIO:Funding"], [m.where for m in res.masked])
+        self.assertEqual((), self.diff(_base_save(), _base_save(), mask).masked)
+        # The node beside it is still read.
+        self.assertEqual(rp.STATUS_FAIL, self.diff(
+            _base_save(), self.with_sfs("\tUT = 1000.5", "\tUT = 1000.6"), mask).status)
+
+    def test_an_asteroid_and_an_applicant_do_not_shift_their_siblings(self):
+        head = "\tFLIGHTSTATE\n\t{\n"
+        self.assertIn(head, BASE_SFS)
+        res = self.diff(_base_save(), self.with_sfs(
+            head, head + "\t\tVESSEL\n\t\t{\n\t\t\ttype = SpaceObject\n\t\t}\n"))
+        self.assertEqual([(rp.EQ_NODE_MISSING, "GAME/FLIGHTSTATE/VESSEL:SpaceObject")],
+                         [(f.kind, f.where) for f in res.findings])
+        kerbal = saveparse.parse_sfs("KERBAL\n{\n\ttype = Applicant\n}\n").root.nodes[0]
+        self.assertEqual("KERBAL:Applicant", rp._node_label(kerbal))
+
+    def test_a_tolerance_reads_a_list_number_by_number(self):
+        for x, y, same in (("1,2,3", "1,2.05,3", True), ("1,2,3", "1,2.2,3", False),
+                           ("1,2,3", "1,2", False), ("1,x", "1,y", False), ("1", "1.1", True)):
+            with self.subTest(x=x, y=y):
+                self.assertEqual(same, rp._within(x, y, 0.1 + 1e-9))
+
     def test_an_added_node_reds(self):
         res = self.diff(_base_save(), self.with_sfs(
             "\t\tRECORDING_TREE\n", "\t\tRIVAL_STORE\n\t\t{\n\t\t}\n\t\tRECORDING_TREE\n"))
@@ -847,6 +876,68 @@ class RaceParseRowTests(unittest.TestCase):
         row = self.evaluate(("a", files)).saves[0].to_dict()
         self.assertEqual(rp.ROW_FINDINGS_CAP + 5, row["findingCount"])
         self.assertEqual(rp.ROW_FINDINGS_CAP, len(row["findings"]))
+
+
+class SameSessionTests(unittest.TestCase):
+    """RACE-4 (T-27): the save after a session without rivals against the one after it with
+    them, both named saves of one race save."""
+
+    def evaluate(self, change=None, gating=True, pair=None, saves=None):
+        sfs = _marked(_base_save(), OWN)["persistent.sfs"]
+        files = _marked(_base_save(), OWN)
+        files["off.sfs"] = sfs
+        files["on.sfs"] = sfs if change is None else sfs.replace(*change)
+        pair = pair or {"without": "off", "with": "on", "gating": gating}
+        return rp.evaluate_race_parse(
+            {"race": {"gating": True, "sameSession": pair}}, SHARED_LISTING, (),
+            saves if saves is not None else [rp.RaceSaveInput("a", files)])
+
+    def flags(self, res):
+        got = rp.verdict_flags(res)
+        return got[rp.FLAG_LEAK], got[rp.FLAG_UNEVALUABLE]
+
+    def test_the_same_save_twice_passes(self):
+        res = self.evaluate((b"\tUT = 1000.5", b"\tUT = 1003"))
+        self.assertEqual((rp.STATUS_PASS, "a"), (res.same_session.result.status,
+                                                 res.same_session.save))
+        self.assertEqual((False, False), self.flags(res))
+        self.assertEqual(1, res.same_session.to_dict()["maskedCount"])
+
+    def test_a_difference_reds_only_with_its_own_gating(self):
+        for gating, flags in ((True, (True, False)), (False, (False, False))):
+            res = self.evaluate((b"funds = 25000", b"funds = 25001"), gating)
+            self.assertEqual(rp.STATUS_PASS, res.status)  # no id leaked
+            self.assertEqual(flags, self.flags(res))
+            self.assertIn("SCENARIO:Funding/funds", res.same_session_mismatches[0])
+
+    def test_two_saves_that_are_not_there_prove_nothing(self):
+        for pair, saves in (({"without": "off", "with": "gone", "gating": True}, None),
+                            (None, [rp.RaceSaveInput("a", _marked(_base_save(), OWN))])):
+            res = self.evaluate(pair=pair, saves=saves)
+            self.assertEqual(rp.STATUS_ERROR, res.same_session.result.status)
+            self.assertEqual((False, True), self.flags(res))
+
+    def test_a_spec_without_the_key_has_no_report(self):
+        res = rp.evaluate_race_parse({"race": {"gating": True}}, SHARED_LISTING, (),
+                                     [rp.RaceSaveInput("a", _marked(_base_save(), OWN))])
+        self.assertIsNone(res.same_session)
+        self.assertEqual([], res.same_session_mismatches)
+
+    def test_the_spec_check(self):
+        def check(**pair):
+            return rp.validate_race_expectations({"gating": True, "sameSession": pair})
+
+        self.assertEqual([], check(**{"without": "off", "with": "on"}))
+        self.assertEqual([], check(**{"without": "off", "with": "on", "gating": False}))
+        for needle, pair in (("must name a save", {"without": "off"}),
+                             ("must name a save", {"without": "off", "with": "../on"}),
+                             ("compared with itself", {"without": "off", "with": "off"}),
+                             ("writes persistent.sfs again", {"without": "off", "with": "persistent"}),
+                             ("true or false", {"without": "off", "with": "on", "gating": 1}),
+                             ("unknown key 'mask'", {"without": "off", "with": "on", "mask": []})):
+            with self.subTest(needle=needle):
+                self.assertTrue(any(needle in e for e in check(**pair)), check(**pair))
+        self.assertIn("must be a table", rp.validate_race_expectations({"sameSession": "x"})[0])
 
 
 class WitnessFacetTests(unittest.TestCase):

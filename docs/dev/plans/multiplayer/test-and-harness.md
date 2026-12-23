@@ -851,7 +851,10 @@ Dropped: replaced by R1-06 (OV-11).
   at work and at least 1.5 s have passed (the host looks once a second for what the player did). It
   answers `lastSync=`, `ownSeq=`, `ownFlights=`, `rivals=` and per rival `rival<i>=<id>,<seq>,<flights>,<files
   here>/<files named>`; reasons and refusals are in the log's own `[RaceSync]` lines. Refused in a flight
-  (`racecommand-in-flight`), where the folder is not touched. `offline|online` is not built.
+  (`racecommand-in-flight`), where the folder is not touched.
+- **As built, `offline|online` (2026-12-23, branch `mp/t-26-rival-lanes`):** a switch on the transport,
+  `RaceMainThreadTransport.HeldOffline`, for the process and across loads, also before a race is joined, so that RACE-4
+  can make a race save that has never seen its rivals.
 
 ### T-20 `ListHandles kind=rivals`
 

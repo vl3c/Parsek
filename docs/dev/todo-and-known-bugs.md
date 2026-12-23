@@ -3191,7 +3191,8 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 - Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
 - A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
 - The structure facets of the race evaluator (T-21).
-- `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
+- ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
+  `mp/t-26-rival-lanes`; RACE-8 (T-25) and RACE-4 (T-27) use it.
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [OPEN, found 2026-12-23 with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
 

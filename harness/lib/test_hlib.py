@@ -20841,7 +20841,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
     def test_the_sync_reasons_mirror_the_c_sharp(self):
         with open(self.PATH, encoding="utf-8-sig") as fh:
             consts = dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
-        self.assertEqual("sync", consts["ActionSync"])
+        self.assertEqual(("sync", "offline", "online"), (
+            consts["ActionSync"], consts["ActionOffline"], consts["ActionOnline"]))
         self.assertEqual(hlib.RACECOMMAND_IN_FLIGHT_REASON, consts["InFlightReason"])
         self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(consts["InFlightReason"]))
         # An ERROR names no refusal: the verb waited in vain.
@@ -20855,7 +20856,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
     def test_the_step_check(self):
         check = hlib.validate_race_command_step
         self.assertEqual([], check(3, {"action": "status"}))
-        self.assertEqual([], check(3, {"action": "sync"}))
+        for action in ("sync", "offline", "online"):
+            self.assertEqual([], check(3, {"action": action}))
         self.assertIn("args.path", check(3, {"action": "sync", "path": "${raceShared}"})[0])
         self.assertIn("missing-arg", check(3, {})[0])
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])

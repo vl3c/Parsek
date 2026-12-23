@@ -32,7 +32,9 @@ namespace Parsek.Tests
         [InlineData("", "missing-arg")]
         [InlineData("Status", "unknown-action")]
         [InlineData("sync", null)]
-        [InlineData("offline", "unknown-action")]
+        [InlineData("offline", null)]
+        [InlineData("online", null)]
+        [InlineData("Offline", "unknown-action")]
         public void ParseAction(string action, string reason)
         {
             Assert.Equal(reason, TestCommandRaceCommand.ParseAction(action));
@@ -64,6 +66,15 @@ namespace Parsek.Tests
             Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(RacePlayerSettings.LocalNewer));
             foreach (string refused in new[] { "racecommand-no-race", "missing-arg path", "other-race", "folder-missing" })
                 Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(refused));
+        }
+
+        [Fact]
+        public void Offline_SaysWhetherItChangedAnything()
+        {
+            Assert.Equal("racecommand offline: changed=true",
+                TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildHoldPayload("offline", true)));
+            Assert.Equal("racecommand online: changed=false",
+                TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildHoldPayload("online", false)));
         }
 
         [Theory]
