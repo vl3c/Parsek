@@ -573,7 +573,6 @@ namespace Parsek
             Texture icon = row.GameMode == nameof(Game.Modes.CAREER) ? art.Career
                 : row.GameMode == nameof(Game.Modes.SCIENCE_SANDBOX) ? art.Science
                 : row.GameMode == nameof(Game.Modes.SANDBOX) ? art.Sandbox : art.Multiplayer;
-            string player = PlayerLine(row, ModeText);
             var button = new DialogGUIToggleButton(row == picked, string.Empty, on => OnRow(row, on), 440f, 72f)
             {
                 guiStyle = art.Skin.customStyles[RowButton],
@@ -582,7 +581,7 @@ namespace Parsek
             button.AddChild(new DialogGUIHorizontalLayout(false, false, 4f, new RectOffset(4, 8, 6, 7), TextAnchor.MiddleLeft,
                 new DialogGUIImage(new Vector2(58f, 58f), Vector2.zero, Color.white, icon),
                 new DialogGUIVerticalLayout(true, false, 0f, new RectOffset(), TextAnchor.UpperLeft,
-                    RowLine(row.Title, RowTitle), RowLine(() => row.Problem ?? player, RowDetail), RowLine(DateLine(row), RowDate))));
+                    RowLine(row.Title, RowTitle), RowLine(() => DetailLine(row, ModeText), RowDetail), RowLine(DateLine(row), RowDate))));
             return button;
         }
 
@@ -607,11 +606,8 @@ namespace Parsek
 
         internal static string DetailLine(RaceSaveRow row, Func<string, string> modeText)
         {
-            return row.Problem ?? PlayerLine(row, modeText);
-        }
-
-        private static string PlayerLine(RaceSaveRow row, Func<string, string> modeText)
-        {
+            if (row.Problem != null)
+                return row.Problem;
             return "You play as " + row.PlayerName + ". " + modeText(row.GameMode);
         }
 
