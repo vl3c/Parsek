@@ -956,7 +956,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     draws (`MapRenderProbe.DrawnLegs`: pieces of one coast joined), in this lens and in the
     faithful-parity one. Only a leg that leads into the seam is measured: with another orbit around
     the same body before it (a burn ahead) the ghost reads `orbit-changes-before-seam`; a re-aimed
-    arc stands for the whole trip and is always measured. One
+    arc stands for the whole trip and is always measured. A new map orbit carries its stored piece's
+    own epoch until the drive takes it a physics tick later, and is read on that clock
+    (`MapRenderProbe.ResolveDrawnEpoch`). One
     `seam-endpoint-outside-soi` line per ghost, seam and launch: the raise ends with
     `cycle=o<copy>|u<unit cycle>|r<restarts>` and that token is in its once-only signature, so a hold
     does not repeat it and the next loop does.
