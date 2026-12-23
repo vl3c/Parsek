@@ -1684,6 +1684,25 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
+
+A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
+hover says why. A player whose tech tree, physics settings or planets are not the game's reads "not scoring", and the header
+counts the installed parts that do not count. The debug actions that mark a save come with R3E-09. As built:
+`docs/dev/plans/multiplayer/r4-r6-board-and-rules.md`, R6-12.
+
+## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R3E-25, design 7.12; the import check is open; not seen in game]
+
+Each flight a player shares lists the four earliest parts on the way to its vessel that are outside the race's
+part sets or have changed values, each from its first date (`RaceCore/UncountedPathWalk.cs`,
+`RaceExport/RaceExportSource.Uncounted.cs`). A flight recorded while the tree, the physics settings or the
+planets differ carries a `ContentDiffers` tool use, and a node bought under another tree marks the save.
+Single player records none of it. As built: `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-25.
+- Open: a rival's game does not check the list against the files it copied. The plan says what that check
+  cannot see (stowed parts, replaced flights).
+- Open: a launch clamp of a mod whose module is not named `LaunchClamp` counts as a part of the ship in the list,
+  though the warning before the flight knows it by its class.
+
 ## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
 
 The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
@@ -2779,11 +2798,13 @@ The player's rules it builds:
 - A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
   made with, and the hover names them. It blocks nothing and changes no points.
 - Only stock's difficulty settings count, never those of Parsek or another mod.
+- A game in which Parsek's own test tools ever ran says so there too. A rewind to before they ran keeps
+  the mark; loading an older save of that time has none, as that game never saw them (branch
+  `mp/r3e-15b-race-facts`).
 
-Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones completed from the debug menu
-(R3E-09), parts this game does not have and a newer Parsek (R6-06, after the import).
+Owed: the milestones completed from the debug menu (R3E-09).
 
-Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
+Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
 
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
@@ -2796,7 +2817,7 @@ Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends
 
 Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
 
-## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [BUILT 2026-12-23, branch `mp/r6-04-notes`; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
+## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [MERGED 2026-12-23, PR 3574; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
 
 What: at a player's name, after a `!`: files in the folder were changed and how it was noticed, who saw another version of
 whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). On a date
@@ -3011,9 +3032,8 @@ Decided in it:
   quickload in a race changes nothing and logs nothing. During a Mission Rewatch it stays armed;
   the return is a Cold load of the save made before the visit.
 
-Owed: R3E-15 (facts restored before the Cold reset), under R3E-06 "As built" in
-`docs/dev/plans/multiplayer/r3-export-and-exchange.md`. The command seam, armed before any save is
-loaded, is settled by MP-TOOL-CAPTURE.
+The command seam, armed before any save is loaded, is settled by MP-TOOL-CAPTURE; the facts restored before
+the Cold reset by R3E-15 (`ParsekRaceBoot.TakeFactsOfSave`, asked again after the load).
 
 Gates: `FactCaptureTests` (with the order in the source), `SaveScopedSessionResetTests`,
 `GrepAuditTests.RaceNoWriter_EverySaveLifetimeTypeIsDenied`.
@@ -3042,7 +3062,7 @@ Decided in it:
 
 Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
 RACE-10 for the race half, not yet written); R3E-09 (the stock cheat switches, the debug actions and
-the save marks); R3E-15 (keeping `TestToolingUsed` in the save).
+the save marks). R3E-15 keeps `TestToolingUsed` in the save.
 
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
 `TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.
@@ -3347,7 +3367,7 @@ In a race with an end date, a game that took an edited standing as its first sig
 
 Owed: ~~R3E-20 (the writer's game puts the file back)~~ (MP-SELF-HEAL; its `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
 `rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
-arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
+arm the `witness` facet of `raceparse.py`, report-only today).
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),
 `RaceSyncSimulatorTests` (rule `accused`), `test_raceparse.WitnessFacetTests`.

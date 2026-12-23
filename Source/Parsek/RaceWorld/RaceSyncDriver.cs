@@ -626,9 +626,21 @@ namespace Parsek
                 ParsekLog.Info(BoardTag, line);
             else
                 ParsekLog.Verbose(BoardTag, line);
+            LogPartsAndSaveMarks(isNew);
             line = final != null ? "Final board: " + final.Describe() + " held " + final.Board.HoldersText() : null;
             if (IsNews("final", line))
                 ParsekLog.Info(BoardTag, line);
+        }
+
+        private void LogPartsAndSaveMarks(bool isNew)
+        {
+            for (int player = 0; isNew && player < Board.Players.Count; player++)
+            {
+                int uncounted = Board.CountOf(ClaimStatus.UncountedParts, player), saveMarked = Board.CountOf(ClaimStatus.AfterSaveMark, player);
+                if (uncounted + saveMarked > 0)
+                    ParsekLog.Verbose(BoardTag, string.Format(CultureInfo.InvariantCulture,
+                        "Parts and save marks: player={0} uncounted={1} saveMarked={2}", Board.Players[player].PlayerId, uncounted, saveMarked));
+            }
         }
 
         private void LogPublicState(PublicState state)

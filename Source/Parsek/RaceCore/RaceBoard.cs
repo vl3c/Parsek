@@ -31,6 +31,10 @@ namespace Parsek
         /// (<see cref="RaceFinal.ArrivedLateGrace"/>). It counts, and another PC may have seen it in time.
         /// </summary>
         ArrivedLate = 256,
+        /// <summary>Parts that do not count were on the flight's way by then; <see cref="BoardEntry.Uncounted"/> says which. Scores nothing.</summary>
+        UncountedParts = 512,
+        /// <summary>It is not before a mark on the whole save, <see cref="BoardEntry.SaveMark"/>. Scores nothing.</summary>
+        AfterSaveMark = 1024,
     }
 
     /// <summary>One date of one player.</summary>
@@ -38,7 +42,7 @@ namespace Parsek
     {
         /// <summary>A date with any of these is shown and scores nothing.</summary>
         private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked
-            | ClaimStatus.SeenFirst;
+            | ClaimStatus.SeenFirst | ClaimStatus.UncountedParts | ClaimStatus.AfterSaveMark;
 
         internal readonly StandingMilestone Claim;
         internal ClaimStatus Marks;
@@ -53,6 +57,10 @@ namespace Parsek
         internal BoardEntry SeenFirst;
         /// <summary>Whose it is: a place in <see cref="RaceBoard.Players"/>.</summary>
         internal int SeenFirstOf;
+        /// <summary>The marks of the parts on its flight's way, later ones too; null unless <see cref="ClaimStatus.UncountedParts"/>.</summary>
+        internal IReadOnlyList<StandingMark> Uncounted;
+        /// <summary>The save's first mark; null unless <see cref="ClaimStatus.AfterSaveMark"/>.</summary>
+        internal StandingMark? SaveMark;
 
         internal BoardEntry(StandingMilestone claim)
         {
@@ -141,13 +149,17 @@ namespace Parsek
         }
 
         /// <summary>How many dates have the mark.</summary>
-        internal int CountOf(ClaimStatus mark)
+        /// <param name="player">A place in <see cref="Players"/>, or -1 for all.</param>
+        internal int CountOf(ClaimStatus mark, int player = -1)
         {
             int count = 0;
             foreach (BoardRow row in Rows)
             {
-                foreach (BoardCell cell in row.Cells)
-                    count += cell.Entries.FindAll(e => (e.Marks & mark) != 0).Count;
+                for (int i = 0; i < row.Cells.Length; i++)
+                {
+                    if (player < 0 || i == player)
+                        count += row.Cells[i].Entries.FindAll(e => (e.Marks & mark) != 0).Count;
+                }
             }
             return count;
         }
@@ -188,6 +200,8 @@ namespace Parsek
             FlightCover cover = player.CheckedHere ? new FlightCover(player.Applied.Recordings) : null;
             // Of a newer Parsek's too: a use it wrote down counts as it is stated, like its dates.
             var tools = new FlightTools(player.Applied.Recordings);
+            Dictionary<string, FlightParts> parts = PartsOfFlights(player.Applied.Recordings);
+            StandingMark? saveMark = First(player.Applied.SaveMarks);
             foreach (BoardEntry entry in entries)
             {
                 if (!RaceCalendar.IsValidDate(entry.Claim.UT))
@@ -199,7 +213,50 @@ namespace Parsek
                 entry.Tool = tools.UsedBy(entry.Claim);
                 if (entry.Tool != null && !(testGame && entry.Tool.Value.MarkKind == FlightTools.TestTooling))
                     entry.Marks |= ClaimStatus.ToolMarked;
+                FlightParts flight;
+                if (entry.Claim.RecordingId != null && parts.TryGetValue(entry.Claim.RecordingId, out flight) && flight.FromUT <= entry.Claim.UT)
+                {
+                    entry.Marks |= ClaimStatus.UncountedParts;
+                    entry.Uncounted = flight.Marks;
+                }
+                if (saveMark?.UT <= entry.Claim.UT)
+                {
+                    entry.Marks |= ClaimStatus.AfterSaveMark;
+                    entry.SaveMark = saveMark;
+                }
             }
+        }
+
+        /// <summary>The parts on a flight's way that do not count, and the date of the first.</summary>
+        private struct FlightParts
+        {
+            internal IReadOnlyList<StandingMark> Marks;
+            internal double FromUT;
+        }
+
+        // Both come from another PC and there may be thousands of each, so no date goes through the parts.
+        private static Dictionary<string, FlightParts> PartsOfFlights(List<StandingRecording> recordings)
+        {
+            var parts = new Dictionary<string, FlightParts>(StringComparer.Ordinal);
+            foreach (StandingRecording rec in recordings)
+            {
+                StandingMark? first = First(rec.Uncounted);
+                if (first != null)
+                    parts[rec.Id] = new FlightParts { Marks = rec.Uncounted, FromUT = first.Value.UT };
+            }
+            return parts;
+        }
+
+        /// <summary>The mark with the least date; null with none.</summary>
+        internal static StandingMark? First(IReadOnlyList<StandingMark> marks)
+        {
+            StandingMark? first = null;
+            foreach (StandingMark mark in marks)
+            {
+                if (first == null || mark.UT < first.Value.UT)
+                    first = mark;
+            }
+            return first;
         }
 
         private static void NoteBodies(List<BoardEntry> entries, ICollection<string> knownBodies)

@@ -246,7 +246,8 @@ namespace Parsek
             if (key != syncKey)
             {
                 syncMemory = new SyncMemory();
-                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree);
+                RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree, content, session.Link.PartSets);
                 syncKey = key;
             }
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
@@ -256,7 +257,8 @@ namespace Parsek
                 transport = session.OpenTransport();
                 transportKey = key;
             }
-            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(), inFlight, loadedSave, saveFolder);
+            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed, ContentDiffers()), inFlight, loadedSave,
+                saveFolder, SaveMarks());
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>
@@ -322,10 +324,62 @@ namespace Parsek
                 return null;
             }
             if (!fresh && current != null && RaceGate.SameLink(current.Link, RaceGate.CurrentLink))
+            {
+                TakeFactsOfSave(current);
+                NoteContentOf(current);
                 return current;
+            }
             RaceSession opened = RaceSession.Open(RaceGate.CurrentLink, RaceFolder.ForCurrentSave());
             opened.Attach();
+            // As the race module loads, the game is not whole yet; the pass after the load comes here again.
+            if (!fresh)
+                NoteContentOf(opened);
             return opened;
+        }
+
+        /// <summary>
+        /// What this install differs in from the race's content table, for the flights that are recorded from
+        /// now on. Read again after each load: the physics settings and the planets can change in a running game.
+        /// </summary>
+        private static void NoteContentOf(RaceSession session)
+        {
+            RaceContentDiff differs = session.Link.ContentTableId != null ? session.ContentDiff : RaceContentDiff.None;
+            FactCapture.NoteContentDiffers(differs.TreeDiffers, differs.PhysicsDiffers, differs.PlanetsDiffer, differs.Changed);
+        }
+
+        /// <summary><see cref="StandingGame.ContentDiffers"/> of this game.</summary>
+        internal static string ContentDiffers()
+        {
+            var differs = new List<string>();
+            if (FactCapture.ContentTreeDiffers)
+                differs.Add(RaceDisclosure.DiffersInTree);
+            if (FactCapture.ContentPhysicsDiffers)
+                differs.Add(RaceDisclosure.DiffersInPhysics);
+            if (FactCapture.ContentPlanetsDiffer)
+                differs.Add(RaceDisclosure.DiffersInPlanets);
+            if (FactCapture.ChangedPartNames != null)
+                differs.Add(RaceDisclosure.DiffersInParts);
+            return differs.Count > 0 ? string.Join(",", differs) : null;
+        }
+
+        internal static bool TestToolingUsed => FactCapture.TestToolingUsed;
+
+        /// <summary>The save's dated marks as a race file holds them.</summary>
+        internal static List<StandingMark> SaveMarks()
+        {
+            return FactCapture.SaveMarks().ConvertAll(m => new StandingMark { MarkKind = m.Kind, Detail = m.Detail, UT = m.UT });
+        }
+
+        /// <summary>
+        /// Adds what the loaded save knows of the player's game to what this game knows. Once as the race module
+        /// loads and again after the load, for the same reason as the switch: the reset in between forgets it.
+        /// </summary>
+        internal static void TakeFactsOfSave(RaceSession session)
+        {
+            if (session.TestToolingInSave)
+                FactCapture.NoteTestTooling("in-save");
+            foreach (StandingMark mark in session.SaveMarksInSave)
+                FactCapture.NoteSaveMark(mark.MarkKind, mark.Detail, mark.UT);
         }
 
         /// <summary>

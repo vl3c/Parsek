@@ -1097,6 +1097,8 @@ namespace Parsek
             if (!IsRecording || v == null) return;
             if (v.persistentId != RecordingVesselId) return;
 
+            NoteChangedParts(v, Planetarium.GetUniversalTime());
+
             int engineCountBefore = cachedEngines?.Count ?? 0;
             int rcsCountBefore = cachedRcsModules?.Count ?? 0;
             int roboticCountBefore = cachedRoboticModules?.Count ?? 0;

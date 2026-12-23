@@ -38,6 +38,11 @@ namespace Parsek.TestCommands
         internal const string ToolMark = "tool";
         /// <summary>The test tools in a test game, where the date may score.</summary>
         internal const string TestToolsMark = "test-tools";
+        /// <summary>Followed by a colon and the parts' names, with <see cref="ChangedPartWord"/> behind one with changed values.</summary>
+        internal const string PartsMark = "parts";
+        internal const string ChangedPartWord = "=changed";
+        /// <summary>Followed by a colon and the kind of the save's mark, <c>@</c> and its date.</summary>
+        internal const string SaveMark = "save-mark";
 
         /// <summary>The keys of a player line after <c>index=</c>, in the order the line writes them
         /// (each is <c>player&lt;i&gt;</c> + key in the payload).</summary>
@@ -115,6 +120,11 @@ namespace Parsek.TestCommands
                         marks.Add(date + UnverifiedMark + ":" + entry.Unproved);
                     if (entry.Tool != null)
                         marks.Add(date + ((entry.Marks & ClaimStatus.ToolMarked) != 0 ? ToolMark + ":" + entry.Tool.Value.MarkKind : TestToolsMark));
+                    if ((entry.Marks & ClaimStatus.UncountedParts) != 0)
+                        marks.Add(date + PartsMark + ":" + string.Join(",", entry.Uncounted.Where(p => p.UT <= entry.Claim.UT)
+                            .Select(p => p.Detail + (p.MarkKind == UncountedPathWalk.WhyChanged ? ChangedPartWord : ""))));
+                    if ((entry.Marks & ClaimStatus.AfterSaveMark) != 0)
+                        marks.Add(date + SaveMark + ":" + entry.SaveMark.Value.MarkKind + "@" + Ut(entry.SaveMark.Value.UT));
                     if ((entry.Marks & ClaimStatus.SeenFirst) != 0)
                         marks.Add(date + SeenFirstMark + ":" + board.Players[entry.SeenFirstOf].PlayerId + "@" + Ut(entry.SeenFirst.Claim.UT));
                     if ((entry.Marks & ClaimStatus.HistoryIncomplete) != 0)

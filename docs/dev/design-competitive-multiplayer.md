@@ -790,9 +790,9 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               (name, ut, why) per part outside the game's counted
                               part sets, or counted with changed values, that was
                               on the path to this recording's vessel, ut = the
-                              earliest game date it was on that path (7.12); every
-                              game checks the names against the payload when the
-                              payload has arrived. A TOOL, UNCOUNTED or SAVE_MARK
+                              earliest game date it was on that path (7.12), the
+                              four earliest at most; every game checks them
+                              against the payload when the payload has arrived. A TOOL, UNCOUNTED or SAVE_MARK
                               kind a build does not know still marks the date, so
                               an older Parsek never scores what a newer one does
                               not
@@ -2679,7 +2679,8 @@ when they differ from the race's:
   list as today (13.B).
   The exporter writes the result into the standing: per recording, one `UNCOUNTED` child per such
   part on its path, with the earliest game date it was there and why (outside the sets, or changed
-  values). The board reads only the standing. Every game that imports the standing checks the part
+  values), but never more than the four earliest: the first date alone decides what scores, and each
+  stage of a ship repeats the ship's parts. The board reads only the standing. Every game that imports the standing checks the part
   names against the payload it copied (the ghost snapshots, the attach events and the tree file); a
   part's values are not in the payload, so a "changed values" child is the writer's own finding. A
   mismatch is treated like a changed file (7.15): that standing is not applied, the last good state
@@ -4138,7 +4139,7 @@ The sizes and the order of the prerefactors are in 15.11.
 | `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
 | `RaceSession` | memory | one scene of the loaded save | Built by the race scenario module's load in each scene, from `RaceLink` and `local.cfg`, and dropped in its `OnDestroy`; its one static, `RaceSession.Current`, is tagged `scene` in `scripts/arch/lifetimes.toml` |
 | `SHARED { through }`, the highest number of this player's standings that were in the shared folder | the race scenario node, through the `IRaceScenarioChild` hook | the save | It only grows: every load takes the loaded save's number, and the exchange raises it to what this visit of the save has shared. A save that comes to another PC without its race directory waits by it for the sync program (7.2). |
-| The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load and a quickload take the loaded save's copy; a plain rewind, a Re-Fly start and a discarded Re-Fly take the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
+| The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load, which a quickload (F9) is too, takes the loaded save's copy; every other load (a scene change, a revert, a plain rewind, a Re-Fly start, a discarded Re-Fly) takes the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim, and so is what a newer build wrote inside this one. When a child does not load, the whole node is held and goes back as it was. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
 | Rival store | memory | the loaded save, rebuilt each scene | Replaced whole, never edited in place |
 | `RaceLocal`: folder location, display name and look, show toggles, last export digest, time of the last sync, whether the first import after joining is done, who held each first when the player was last told and which final result they were told (7.8, 7.10); local copies of `race.cfg` and of the own `player.cfg` | `Race/local.cfg`, `Race/race.cfg` and `Race/own/player.cfg` beside the save | the machine | Not in the save, so no load rolls a setting back; missing file means "ask for the folder again" and the name and look are read back from the newest standing of the own mirror, else from `Race/own/player.cfg` (the join record, never edited); the Settings folder change rebuilds the shared `race.cfg` and `player.cfg` from the local copies |
 | Rival cache, witness log, own mirror | `Race/` beside the save | until deleted | Never named by the save, never synced. Checked in the inventory: no save-folder sweep walks unknown children of `Parsek/`, Parsek's own file collector walks only its recordings, rewind points and saves folders, and a race save has a footprint from birth so no pre-Parsek backup is taken. Three sweeps do take the whole folder and get the change of addition A7: `collect-logs.py`, the test-batch crash reconcile, and the in-game test runner's batch snapshot and restore |

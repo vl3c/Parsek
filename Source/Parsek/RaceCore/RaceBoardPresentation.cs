@@ -25,6 +25,8 @@ namespace Parsek
         /// <summary>The local player sees this rival's flights.</summary>
         internal bool FlightsShown;
         internal RaceDisclosure Disclosure = new RaceDisclosure();
+        /// <summary>The day of <see cref="RaceDisclosure.SaveMark"/>; unknown with none.</summary>
+        internal RaceDate SaveMarkDay;
         internal RacePlayerNotes Notes = new RacePlayerNotes();
         /// <summary>The name of <see cref="RacePlayerNotes.DisagreesOnPlayer"/>; null when it is the local player, or nobody of the board.</summary>
         internal string DisagreesOnName;
@@ -89,6 +91,8 @@ namespace Parsek
         internal List<RacePlayerBlock> Winners;
         /// <summary>What is shown is the final board.</summary>
         internal bool IsFinal;
+        /// <summary>The titles of the installed parts that keep a flight from scoring (<see cref="UncountedParts"/>).</summary>
+        internal IReadOnlyList<string> UncountedInstalled = new string[0];
     }
 
     internal static class RaceBoardPresentation
@@ -147,6 +151,8 @@ namespace Parsek
                 Disclosure = RaceDisclosure.Of(record.Applied, race),
                 Notes = RacePlayerNotes.Of(record),
             };
+            if (block.Disclosure.SaveMark != null)
+                block.SaveMarkDay = RaceDate.Of(block.Disclosure.SaveMark.Value.UT, calendar);
             block.DisagreesOnLocal = block.Notes.DisagreesOnPlayer == ownPlayerId;
             block.DisagreesOnName = block.DisagreesOnLocal ? null
                 : board.Players.FirstOrDefault(p => p.PlayerId == block.Notes.DisagreesOnPlayer)?.DisplayName;

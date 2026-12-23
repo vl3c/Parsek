@@ -149,6 +149,32 @@ namespace Parsek.Tests
             Assert.Equal("12", saved.GetNode(RaceSharedMark.NodeName).GetValue(RaceSharedMark.KeyThrough));
         }
 
+        private sealed class FailingChild : IRaceScenarioChild
+        {
+            public string ChildNodeName => "RACE_TEST_CHILD";
+            public void Load(ConfigNode child) { throw new FormatException("bad row"); }
+            public void Save(ConfigNode child) { child.AddValue("v", "half"); }
+        }
+
+        /// <summary>Else the next save would write what little it had read over the whole child.</summary>
+        [Fact]
+        public void AHandlerThatFailsToLoad_LeavesTheNodeAsItWas()
+        {
+            ConfigNode loaded = RaceLinkCodecTests.BuildLinkNode();
+            loaded.AddNode(RaceSharedMark.NodeName).AddValue(RaceSharedMark.KeyThrough, "12");
+            loaded.AddNode("RACE_TEST_CHILD").AddValue("v", "from-save");
+            string before = loaded.ToString();
+            ParsekRaceScenario scenario = NewScenario();
+            scenario.AddChildHandlerForTesting(new FailingChild());
+            scenario.OnLoad(loaded);
+            Assert.Contains(logLines, l => l.Contains("[ERROR]") && l.Contains("A child of the mark did not load:") && l.Contains("bad row"));
+            Assert.Contains(logLines, l => l.Contains("Mark held verbatim: reason=child-failed "));
+
+            ConfigNode saved = StockSaveNode(loaded);
+            scenario.OnSave(saved);
+            Assert.Equal(before, saved.ToString());
+        }
+
         [Fact]
         public void HandlerWhoseChildTheSaveLacks_IsNotLoaded_AndAppendsWhatItWrites()
         {

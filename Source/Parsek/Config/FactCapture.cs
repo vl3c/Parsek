@@ -1,8 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
+    /// <summary>Something done in a race save that no recording carries, with its first date.</summary>
+    internal struct SaveMark
+    {
+        internal string Kind;
+        internal string Detail;
+        internal double UT;
+    }
+
     /// <summary>
     /// Whether this session records the facts only a race reads: which tools a flight used, and what
     /// happened to a vessel outside its recording (multiplayer design 7.12, plan R3E-06). The capture
@@ -16,6 +25,10 @@ namespace Parsek
     /// test tools is live in this process, whatever save is loaded, and whether one was live or ran
     /// in the loaded race save (<see cref="TestToolingUsed"/>). A tool can go live before the save
     /// loads (the command seam does at boot), so the arm marks the save with what is live then.</para>
+    ///
+    /// <para>And what the loaded race save's install differs in from its race (plan R3E-25), which the
+    /// flights made meanwhile carry, and the dated marks of the save itself (<see cref="SaveMarks"/>).
+    /// The first goes with the switch, the second with the save.</para>
     /// </summary>
     internal static class FactCapture
     {
@@ -26,6 +39,10 @@ namespace Parsek
         internal const string TestRunnerTool = "in-game-tests";
         internal const string AutorunTool = "autorun";
 
+        /// <summary>The kind of a <see cref="SaveMark"/>: a node bought while the tree was another one;
+        /// the detail is the node's id.</summary>
+        internal const string ResearchUnderOtherTree = "research-under-other-tree";
+
         /// <summary>False until <see cref="ArmForLoadedSave"/> says otherwise, its only writer.</summary>
         internal static bool Armed { get; private set; }
 
@@ -35,6 +52,19 @@ namespace Parsek
         /// <see cref="LiveTestTooling"/>.
         /// </summary>
         internal static bool TestToolingUsed { get; private set; }
+
+        /// <summary>The tree, the physics settings or the planets of this install are not the race's.</summary>
+        internal static bool ContentTreeDiffers { get; private set; }
+        internal static bool ContentPhysicsDiffers { get; private set; }
+        internal static bool ContentPlanetsDiffer { get; private set; }
+
+        /// <summary>
+        /// The counted parts whose values are not the race's, in dot form, and <c>name:variant</c> for one
+        /// whose variant alone is; null when there is none, so that nothing looks at a vessel then.
+        /// </summary>
+        internal static HashSet<string> ChangedPartNames { get; private set; }
+
+        private static List<SaveMark> saveMarks;
 
         // The test tools live in this process. No load ends one: the seam stays armed until the game
         // quits, and a batch runs on across the scene loads its own tests make. No initializers:
@@ -54,7 +84,10 @@ namespace Parsek
             Armed = raceSave;
             ParsekLog.Info(Tag, (raceSave ? "Armed" : "Disarmed") + ": reason=" + (reason ?? "unspecified"));
             if (!raceSave)
+            {
+                ForgetContentDiffers();
                 return;
+            }
             List<string> live = LiveTestTooling();
             if (live != null)
                 NoteTestTooling(string.Join(",", live));
@@ -72,11 +105,80 @@ namespace Parsek
             ParsekLog.Info(Tag, "Test tooling ran in this save: first=" + (what ?? "unspecified"));
         }
 
-        /// <summary>Forgets the save's test-tooling mark (the save-scoped reset). What is live stays
-        /// live, so the arm that follows the reset marks the save again.</summary>
-        internal static void ForgetTestToolingUsed()
+        /// <summary>
+        /// What the install differs in from the loaded save's race. Each call says all of it; only a change
+        /// is logged. Nothing outside a race save.
+        /// </summary>
+        internal static void NoteContentDiffers(bool tree, bool physics, bool planets, IEnumerable<string> changedParts)
         {
+            if (!Armed)
+                return;
+            var changed = changedParts != null ? new HashSet<string>(changedParts, StringComparer.Ordinal) : null;
+            if (changed != null && changed.Count == 0)
+                changed = null;
+            bool same = tree == ContentTreeDiffers && physics == ContentPhysicsDiffers && planets == ContentPlanetsDiffer
+                && (changed == null ? ChangedPartNames == null : ChangedPartNames != null && changed.SetEquals(ChangedPartNames));
+            if (same)
+                return;
+            ContentTreeDiffers = tree;
+            ContentPhysicsDiffers = physics;
+            ContentPlanetsDiffer = planets;
+            ChangedPartNames = changed;
+            ParsekLog.Info(Tag, "Install differs from the race: tree=" + tree + " physics=" + physics
+                + " planets=" + planets + " changedParts="
+                + (changed != null ? changed.Count : 0).ToString(CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>
+        /// Marks the loaded race save, once per (kind, detail) at the least date said; only a change is
+        /// logged. Nothing outside a race save.
+        /// </summary>
+        internal static void NoteSaveMark(string kind, string detail, double ut)
+        {
+            if (!Armed || string.IsNullOrEmpty(kind) || string.IsNullOrEmpty(detail) || double.IsNaN(ut) || double.IsInfinity(ut))
+                return;
+            saveMarks = saveMarks ?? new List<SaveMark>();
+            int at = saveMarks.FindIndex(m => m.Kind == kind && m.Detail == detail);
+            if (at >= 0 && saveMarks[at].UT <= ut)
+                return;
+            var mark = new SaveMark { Kind = kind, Detail = detail, UT = ut };
+            if (at >= 0)
+                saveMarks[at] = mark;
+            else
+                saveMarks.Add(mark);
+            ParsekLog.Info(Tag, "Save marked: kind=" + kind + " detail=" + detail + " ut="
+                + ut.ToString("R", CultureInfo.InvariantCulture));
+        }
+
+        /// <summary>The marks of the loaded race save, by date, then kind, then detail; empty when none.</summary>
+        internal static List<SaveMark> SaveMarks()
+        {
+            var marks = saveMarks != null ? new List<SaveMark>(saveMarks) : new List<SaveMark>();
+            marks.Sort((a, b) =>
+            {
+                int c = a.UT.CompareTo(b.UT);
+                if (c == 0)
+                    c = string.CompareOrdinal(a.Kind, b.Kind);
+                return c != 0 ? c : string.CompareOrdinal(a.Detail, b.Detail);
+            });
+            return marks;
+        }
+
+        private static void ForgetContentDiffers()
+        {
+            ContentTreeDiffers = false;
+            ContentPhysicsDiffers = false;
+            ContentPlanetsDiffer = false;
+            ChangedPartNames = null;
+        }
+
+        /// <summary>Forgets what is known of the save itself (the save-scoped reset). What is live stays
+        /// live, so the arm that follows the reset marks the save again.</summary>
+        internal static void ForgetSaveFacts()
+        {
+            ForgetContentDiffers();
             TestToolingUsed = false;
+            saveMarks = null;
         }
 
         /// <summary>The command seam is armed, from now until the game quits.</summary>
@@ -125,7 +227,7 @@ namespace Parsek
             commandSeamArmed = false;
             batchTool = null;
             batchStillRunning = null;
-            TestToolingUsed = false;
+            ForgetSaveFacts();
         }
     }
 }

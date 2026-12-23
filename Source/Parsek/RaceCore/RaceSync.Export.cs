@@ -79,6 +79,7 @@ namespace Parsek
             }
 
             Standing next = Compose(state, inputs.Look, inputs.Game);
+            next.SaveMarks.AddRange(inputs.SaveMarks);
             AddCarried(next, carried, latest);
             next.Milestones.AddRange(milestones.Rows);
             next.Seq = seq;
@@ -244,6 +245,7 @@ namespace Parsek
                     Prec = rec.PrecName, Ghost = rec.GhostName, FormatVersion = rec.Format, SchemaGeneration = rec.Generation,
                 };
                 row.Tools.AddRange(rec.Tools);
+                row.Uncounted.AddRange(rec.Uncounted);
                 s.Recordings.Add(row);
                 s.VesselNames[rec.Id] = rec.VesselName;
             }
@@ -274,13 +276,16 @@ namespace Parsek
                 latest.Recordings.ForEach(r => before[r.Id] = r);
             carried.Recordings.ForEach(r => before.Remove(r.Id));
             bool other = latest != null && (!SameLook(latest.Look, inputs.Look)
-                || TextOf(latest.Game.Mods) != TextOf(inputs.Game.Mods) || TextOf(latest.Game.Difficulty) != TextOf(inputs.Game.Difficulty));
+                || TextOf(latest.Game.Mods) != TextOf(inputs.Game.Mods) || TextOf(latest.Game.Difficulty) != TextOf(inputs.Game.Difficulty)
+                || latest.Game.TestTooling != inputs.Game.TestTooling || latest.Game.ContentDiffers != inputs.Game.ContentDiffers
+                || !latest.SaveMarks.SequenceEqual(inputs.SaveMarks));
             foreach (PublicRecording rec in state.Recordings)
             {
                 StandingRecording was;
                 if (before.TryGetValue(rec.Id, out was) && was.TreeId == rec.TreeId && was.Prec == rec.PrecName && was.Ghost == rec.GhostName
                     && was.StartUT == rec.StartUT && was.EndUT == rec.EndUT)
-                    other |= NameOf(latest.VesselNames, rec.Id) != rec.VesselName || !was.Tools.SequenceEqual(rec.Tools);
+                    other |= NameOf(latest.VesselNames, rec.Id) != rec.VesselName || !was.Tools.SequenceEqual(rec.Tools)
+                        || !was.Uncounted.SequenceEqual(rec.Uncounted);
                 else
                 {
                     changes.Add(ChangeOf(rec));

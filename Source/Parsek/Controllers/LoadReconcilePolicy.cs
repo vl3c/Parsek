@@ -130,6 +130,9 @@ namespace Parsek
         /// <summary><c>RaceSharedMark</c>: how many of this player's standings were in the shared folder,
         /// in the race scenario module's own node. Absent from every single-player save.</summary>
         RaceSharedMark,
+        /// <summary><c>RaceFactsNode</c>: whether Parsek's test tools ran in the player's save, and its dated
+        /// marks (<c>SAVE_MARK</c>), in the race scenario module's own node. Absent from every single-player save.</summary>
+        RaceFacts,
         /// <summary><c>Recording.TerminalSpawnSupersededByRecordingId</c>: the mark a docking puts on
         /// the committed ship it absorbs, so no replay spawns that ship again; saved on the
         /// recording's row (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).</summary>
@@ -175,6 +178,8 @@ namespace Parsek
         /// target held at its flight entry, owner ruling O2); and the dock marks of a docking the
         /// load undid (<c>ParsekScenario.ClearDockMarksUndoneByLoad</c>).</summary>
         MemoryUndoRevertedFlight,
+        /// <summary>What memory knows and what the loaded save knows, together.</summary>
+        Union,
     }
 
     /// <summary>
@@ -599,6 +604,7 @@ namespace Parsek
                 case LoadStateCategory.RescueAcceptDeferrals:
                 case LoadStateCategory.RaceLink:
                 case LoadStateCategory.RaceSharedMark:
+                case LoadStateCategory.RaceFacts:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -679,6 +685,7 @@ namespace Parsek
                 case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
                 case LoadStateCategory.RaceLink: return DecideRaceLink(kind);
                 case LoadStateCategory.RaceSharedMark: return DecideRaceSharedMark(kind);
+                case LoadStateCategory.RaceFacts: return DecideRaceFacts(kind);
                 case LoadStateCategory.DockSupersedeMarks: return DecideDockSupersedeMarks(kind);
                 case LoadStateCategory.VesselEndedRows: return DecideVesselEndedRows(kind);
             }
@@ -1695,6 +1702,29 @@ namespace Parsek
                 case LoadKind.QuickloadFlight:
                 case LoadKind.InSessionOther:
                     return Today(LoadReconcileAction.Save, RaceSharedMarkFromSave);
+            }
+            throw UnknownKind(kind);
+        }
+
+        internal const string RaceFactsFromSave =
+            "ParsekRaceScenario.OnLoad reads them from the loaded save's race scenario node (RaceFactsNode.Load), and "
+            + "ParsekRaceBoot.TakeFactsOfSave adds them to FactCapture, ";
+
+        private static LoadReconcileDecision DecideRaceFacts(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save, RaceFactsFromSave
+                        + "which ParsekScenario.ResetSaveScopedSessionState has emptied: another save, another history (design 15.7)");
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Union, RaceFactsFromSave
+                        + "which this load leaves as it is: what the player did goes on through it (design 15.7)");
             }
             throw UnknownKind(kind);
         }

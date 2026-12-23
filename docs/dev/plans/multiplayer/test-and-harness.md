@@ -749,8 +749,8 @@ Dropped: replaced by R1-06 (OV-11).
     lane that compares installs (R1-23's rows) sees a difference.
   - **The flights fit the planets:** each takes off from its player's own pad, the ascent ends where its orbit begins, the way past the Mun is one
     computed path in two pieces, and the lander stands where `mun-landing-recorded`'s does.
-  - **Waits:** `noretakes-seen-first` needs the receipts a standing cannot hold yet (R3E-19), and brings its
-    folder with it. The leftovers and the lander's flag are in `rival-station`'s standing since R3E-14. Any change of what the export writes reds the currency cell until the
+  - `noretakes-seen-first` came later, with R6-11: its receipt is put in by `RacePlayerBuilder.Saw`, through the
+    production codec. The leftovers and the lander's flag are in `rival-station`'s standing since R3E-14. Any change of what the export writes reds the currency cell until the
     folders are written again.
 
 ### T-18 Two-machine simulator bound to the ports

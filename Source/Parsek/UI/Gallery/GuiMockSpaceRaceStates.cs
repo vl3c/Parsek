@@ -35,7 +35,7 @@ namespace Parsek.UI.Gallery
             into.Add(New("spacerace.board.mid-race", Milestones,
                 "A race under way: held, late and further dates, two on one day, and every mark.",
                 new[] { "ClaimStatus.Unverified", "ClaimStatus.BadDate", "ClaimStatus.NotCheckedHere", "ClaimStatus.CannotWatchHere",
-                    "ClaimStatus.ToolMarked" },
+                    "ClaimStatus.ToolMarked", "ClaimStatus.UncountedParts", "ClaimStatus.AfterSaveMark" },
                 MidRace));
             into.Add(New("spacerace.dates.mid-race", Dates, "The same race by date.",
                 new[] { "ClaimStatus.Unverified" }, MidRace));
@@ -91,7 +91,10 @@ namespace Parsek.UI.Gallery
                 .Reached("p3", "Mun/Landing", 31, 8045).Claimed("p1", "Mun/Landing", 28, 100)
                 .Reached("p3", "Mun/FlagPlant", 31, 9100).Claimed("p4", "Kerbin/Orbit", double.PositiveInfinity, 0)
                 .Newer("p4").HereWithout("Minmus").Reached("p1", "Minmus/Flyby", 52, 1200).Reached("p1", "Minmus/Orbit", 53, 1200)
-                .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3").WithMod("p3", "MechJeb2");
+                .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3").WithMod("p3", "MechJeb2")
+                .Reached(Own, "Mun/Flyby", 20, 500).WithPart(Own, "mod.engine")
+                .Reached(Own, "Mun/Orbit", 33, 700).SaveMarked(Own, 32).Differs("p1", RaceDisclosure.DiffersInTree)
+                .Lists("LV-X2 Engine", "Mk5 Pod", "Big Tank");
         }
 
         private static RaceInputs AfterTheEnd()
@@ -125,6 +128,7 @@ namespace Parsek.UI.Gallery
             private bool showFinal;
             private string late;
             private string[] bodies;
+            private string[] uncountedInstalled = new string[0];
             private int flights;
 
             internal RaceInputs Player(string id, string name, int look, int site)
@@ -168,6 +172,36 @@ namespace Parsek.UI.Gallery
                 var mods = new ConfigNode("MOD_LIST");
                 mods.AddNode("MOD").AddValue("id", mod);
                 Of(player).Game.Mods = mods;
+                return this;
+            }
+
+            /// <summary>The player's last flight had a part that does not count.</summary>
+            internal RaceInputs WithPart(string player, string part)
+            {
+                StandingRecording last = Of(player).Recordings[Of(player).Recordings.Count - 1];
+                last.Uncounted.Add(new StandingMark { MarkKind = UncountedPathWalk.WhyOutside, Detail = part, UT = last.StartUT });
+                return this;
+            }
+
+            /// <summary>Nothing from this day on scores.</summary>
+            internal RaceInputs SaveMarked(string player, int day)
+            {
+                Of(player).SaveMarks.Add(new StandingMark
+                    { MarkKind = SpaceRaceText.ResearchMark, Detail = "node", UT = (day - 1) * DaySeconds });
+                return this;
+            }
+
+            /// <summary>The player's install is not the race's.</summary>
+            internal RaceInputs Differs(string player, string what)
+            {
+                Of(player).Game.ContentDiffers = what;
+                return this;
+            }
+
+            /// <summary>The installed parts that do not count.</summary>
+            internal RaceInputs Lists(params string[] titles)
+            {
+                uncountedInstalled = titles;
                 return this;
             }
 
@@ -271,7 +305,9 @@ namespace Parsek.UI.Gallery
                 RaceFinal final = RaceFinal.Compute(race, players, bodies, DateTime.UtcNow);
                 if (final != null)
                     RaceFinal.NoteShares(board, end);
-                return RaceBoardPresentation.Build(board, race, Own, player => player != "p4", final, showFinal);
+                SpaceRaceView view = RaceBoardPresentation.Build(board, race, Own, player => player != "p4", final, showFinal);
+                view.UncountedInstalled = uncountedInstalled;
+                return view;
             }
 
             private Standing AtTheEnd(string player)

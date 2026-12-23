@@ -1379,7 +1379,7 @@ namespace Parsek.Tests
             { "RECORDING", ("recordingId vesselName treeId explicitStartUT explicitEndUT terminalState terminalPredicted quietEnd "
                 + "endpointPhase endpointBodyName tOrbInc tOrbEcc tOrbSma tOrbLan tOrbArgPe tOrbMna tOrbEpoch tOrbBody "
                 + "terrainHeightAtEnd recordingFormatVersion recordingSchemaGeneration chainId chainIndex chainBranch isDebris "
-                + "parentAnchorRecordingId splitRuleVersion parentBranchPointId childBranchPointId vesselPersistentId "
+                + "parentAnchorRecordingId recordedVesselGuid splitRuleVersion parentBranchPointId childBranchPointId vesselPersistentId "
                 + "switchSegmentSessionId TERMINAL_POSITION SURFACE_POSITION").Split(' ') },
             { "BRANCH_POINT", "id ut type parentId childId".Split(' ') },
             { "TERMINAL_POSITION", "body lat lon alt rotX rotY rotZ rotW rotationRecorded situation".Split(' ') },
@@ -1388,7 +1388,7 @@ namespace Parsek.Tests
 
         /// <summary>What the save's own writer gives a recording and the exporter cuts. A key in neither list reds.</summary>
         private const string KeptPrivate =
-            "treeOrder recordedVesselGuid terminalRemnantSurvives stockHeldUT "
+            "treeOrder terminalRemnantSurvives stockHeldUT "
             + "ghostSnapshotMode sidecarEpoch precHash vesselHash ghostHash "
             + "loopPlayback loopIntervalSeconds loopTimeUnit loopStartUT loopEndUT loopAnchorPid loopAnchorBodyName "
             + "playbackEnabled hidden parentRecordingId evaCrewName segmentPhase segmentBodyName "
@@ -1443,14 +1443,14 @@ namespace Parsek.Tests
             string[] fields = System.Text.RegularExpressions.Regex.Matches(Text(shared), @"v\d+_(\w+)")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(new[] { "ChainId", "ChildBranchPointId", "EndpointBodyName", "ParentAnchorRecordingId",
-                "ParentBranchPointId", "SwitchSegmentSessionId", "TerminalOrbitBody", "body" }, fields);
+                "ParentBranchPointId", "RecordedVesselGuid", "SwitchSegmentSessionId", "TerminalOrbitBody", "body" }, fields);
 
             Recording back = RecordingTree.Load(TreeNode(shared)).Recordings["full"];
             foreach (string field in ("TerminalStateValue TerminalPredicted QuietDestroyedEnd EndpointPhase EndpointBodyName "
                 + "TerminalOrbitInclination TerminalOrbitEccentricity TerminalOrbitSemiMajorAxis TerminalOrbitLAN "
                 + "TerminalOrbitArgumentOfPeriapsis TerminalOrbitMeanAnomalyAtEpoch TerminalOrbitEpoch TerminalOrbitBody "
                 + "TerminalPosition TerrainHeightAtEnd SurfacePos ChainId ChainIndex ChainBranch IsDebris ParentAnchorRecordingId "
-                + "SplitRuleVersion ParentBranchPointId ChildBranchPointId VesselPersistentId SwitchSegmentSessionId").Split(' '))
+                + "SplitRuleVersion ParentBranchPointId ChildBranchPointId VesselPersistentId RecordedVesselGuid SwitchSegmentSessionId").Split(' '))
             {
                 FieldInfo f = typeof(Recording).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
                 Assert.True(Equals(f.GetValue(rec), f.GetValue(back)), field + " did not survive");
@@ -1485,6 +1485,28 @@ namespace Parsek.Tests
                 }
             }
             return trees;
+        }
+
+        private const int SnapshotParts = 150;
+
+        /// <summary>The career is read without its sidecar files: a big ship for each flight, no part of which counts.</summary>
+        private static void GiveSnapshots()
+        {
+            int next = 0;
+            foreach (Recording rec in RecordingStore.CommittedRecordings)
+            {
+                rec.GhostSnapshotMode = GhostSnapshotMode.Separate;
+                rec.GhostSnapshotHash = (++next).ToString("x16", CultureInfo.InvariantCulture);
+                rec.GhostVisualSnapshot = new ConfigNode("VESSEL");
+                for (int i = 0; i < SnapshotParts; i++)
+                {
+                    ConfigNode part = rec.GhostVisualSnapshot.AddNode("PART");
+                    part.AddValue("name", "made.up" + i.ToString(CultureInfo.InvariantCulture));
+                    part.AddValue("persistentId", (i + 1).ToString(CultureInfo.InvariantCulture));
+                    for (int m = 0; m < 5; m++)
+                        part.AddNode("MODULE").AddValue("name", "ModuleMadeUp");
+                }
+            }
         }
 
         [Theory]
@@ -1551,9 +1573,9 @@ namespace Parsek.Tests
                 : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        private static RaceExportSource Source()
+        private static RaceExportSource Source(RaceContentTable content = null)
         {
-            return new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
+            return new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, content);
         }
 
         /// <summary>What tells playing on from a look (design 7.5).</summary>
@@ -1638,9 +1660,12 @@ namespace Parsek.Tests
         public void APreparedSnapshot_IsTheSame_AndMakesNoTreeFileItself()
         {
             LoadCareer(false);
-            RaceExportSource source = Source();
-            string whole = string.Join("|", source.Snapshot(null).Shared.Trees.Select(Text));
-            int trees = source.Snapshot(null).Shared.Trees.Count;
+            GiveSnapshots();
+            PublicState unprepared = Source(SyntheticRaceContent.Table()).Snapshot(null).Shared;
+            string whole = string.Join("|", unprepared.Trees.Select(Text));
+            int trees = unprepared.Trees.Count;
+            // One that has not looked at a ship yet.
+            RaceExportSource source = Source(SyntheticRaceContent.Table());
             var watch = new Stopwatch();
             double longest = 0;
             int steps = 0;
@@ -1670,8 +1695,10 @@ namespace Parsek.Tests
         public void TheLargestCareer_CostsLittle()
         {
             LoadCareer(false);
-            var source = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
+            GiveSnapshots();
+            RaceExportSource source = Source(SyntheticRaceContent.Table());
             PublicState state = source.Snapshot(null).Shared;
+            Assert.All(state.Recordings, r => Assert.Equal(UncountedPathWalk.MostListed, r.Uncounted.Count));
             var watch = Stopwatch.StartNew();
             const int Rounds = 5;
             for (int i = 0; i < Rounds; i++)
