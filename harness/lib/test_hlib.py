@@ -4301,7 +4301,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "H19-recording-finalization": ("RecordingFinalization", 3, "FLIGHT"),
         "H20-eva-spawn-position":    ("EvaSpawnPosition", 2, "FLIGHT"),
         "H22-ui-complexity-mode":    ("UiComplexityMode", 4, "FLIGHT"),
-        "H23-tracking-station":      ("TrackingStation", 13, "TRACKSTATION"),
+        "H23-tracking-station":      ("TrackingStation", 14, "TRACKSTATION"),
         "H24-ksp-api-sanity":        ("KspApiSanity", 5, "FLIGHT"),
         "H25-serialization":         ("Serialization", 4, "FLIGHT"),
         "H26-log-contracts":         ("LogContracts", 10, "FLIGHT"),
@@ -5254,6 +5254,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-46-part-parity-scansat-stowed ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
     # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
+    # H23-tracking-station RE-ENTERED on 2026-12-23 (todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN: the
+    # TrackingStation category's fourteenth cell, TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed,
+    # `total=14` literal with the split regexed). LEFT the same day (`_1431`), pinned whole 13 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
@@ -32642,7 +32645,7 @@ class KscActionVocabularySourceSyncTests(unittest.TestCase):
     def test_the_actions_mirror_parse_kind_in_order(self):
         labels = re.findall(r'case\s+"([a-z]+(?:-[a-z]+)*)"\s*:\s*return\s+KscActionKind\.\w+\s*;',
                             self._parse_kind_body())
-        self.assertGreaterEqual(len(labels), 21, "the parse matched too little: %r" % labels)
+        self.assertGreaterEqual(len(labels), 22, "the parse matched too little: %r" % labels)
         self.assertEqual(list(hlib.KSCACTION_ACTIONS), labels)
 
     def test_the_cheat_pools_mirror_the_c_sharp_table(self):

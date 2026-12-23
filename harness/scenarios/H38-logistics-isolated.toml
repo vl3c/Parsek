@@ -314,8 +314,8 @@ steps = [
 #
 # NOT CLAIMED, and this is the honest half of the decision:
 #  - D10 `destination-full-gate`. The gate IS reached - `DestinationHasCapacity: route
-#    ingame-m full manifest fits (stopsResolved=1 stopsUnresolved=0)` appears three
-#    times - but ONLY on the permissive branch. `RouteStatus.DestinationFull` /
+#    ingame-m full manifest fits (stopsResolved=1 stopsUnresolved=0)` (worded `some cargo
+#    fits` since 2026-12-23) appears three times - but ONLY on the permissive branch. `RouteStatus.DestinationFull` /
 #    `WaitDestinationFull` never fire in run 2 (zero occurrences of either, and the
 #    only `hold recorded kind=` value in the whole log is `OriginLacksCargo`). A gate
 #    observed exclusively in the "yes" direction is not gated: the unit could stop

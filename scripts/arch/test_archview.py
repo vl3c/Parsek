@@ -4342,6 +4342,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # last hold for the Logistics window, so both join: 509.
         # The table of the orbits a route leg may circle in (CirclingDeparture), which the ladder
         # input carries and which asks the ladder's coast whether an orbit is safe, joins: 510.
+        # Fill until full (DESIGN-REVIEW-2026-12-23, S7-G1): RouteRunCargo reads the route and its
+        # written rows, RouteRunRoom and RouteRunForecast hold it and RouteRunRoomReader asks the
+        # stops for the dispatch gates, so the four join; RouteOriginDebitPlanner, which no longer
+        # reads the route, leaves: 513.
+        # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
+        # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
+        # burst of rows is not worked out again per row, joins: 514.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4691,6 +4698,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (R5-09): 530 -> 489, 489 -> 460, 460 -> 438, 438 -> 417.
         # Main at df272056c2: five more, of which StayCuts and CirclingDeparture go with the ghost playback cut
         # (535 -> 494, 494 -> 463, 463 -> 441, 441 -> 420).
+        # Main at 358d7b1e9f: the run cargo types and PostWalkActionReconciler.PassAnswers.
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.

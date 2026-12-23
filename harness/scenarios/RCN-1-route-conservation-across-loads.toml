@@ -37,8 +37,8 @@ tier = "nightly"
 #   * origin debit       = window 0's transport gain, 354.4 - 200 = 154.4 (the pickup
 #                          writer takes exactly this off B: `Origin debit: requested=`);
 #   * destination credit = window 1's endpoint gain, 400 - 200 = 200 (A's headroom is
-#                          exactly 200, so the all-or-nothing capacity gate passes and
-#                          nothing is clamped);
+#                          exactly 200, so the whole load fits and nothing is
+#                          clamped);
 #   * transport drawdown = C's fill at the first dock minus at the last undock,
 #                          200 - 154.4 = 45.6: the transport's LAUNCH cargo (design
 #                          19.2.2 item 1). Since LOGISTICS-WITHOUT-MONEY it is not

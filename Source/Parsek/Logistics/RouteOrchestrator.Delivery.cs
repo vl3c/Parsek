@@ -153,6 +153,7 @@ namespace Parsek.Logistics
             var deliveryRowEmitter = DeliveryRowEmitterForTesting;
             if (deliveryRowEmitter != null)
             {
+                PayForRecordedDelivery(route, currentUT, env, cycleId, stopIndex);
                 deliveryRowEmitter(route, currentUT, env, cycleId, stopIndex, bumpCompletedCycle);
                 if (bumpCompletedCycle)
                     route.CompletedCycles += 1;
@@ -234,31 +235,37 @@ namespace Parsek.Logistics
             // capacity nor receives the cargo (ROUTE-DELIVERY-INTO-DOCKED-VISITOR).
             EndpointPartScope destinationScope = RouteEndpointPartScope.ForEndpoint(
                 route, stop.Endpoint, destVessel, destinationIsLoaded, "delivery");
-            LiveDeliveryCapacityProbe probe = new LiveDeliveryCapacityProbe(
+            Func<LiveDeliveryCapacityProbe> readRoom = () => new LiveDeliveryCapacityProbe(
                 destVessel, destinationIsLoaded, destinationScope);
 
-            // STEP 4: planner. Pure decision over the resource + inventory
-            // manifest, capacity-clamped per resource and slot-aware for
-            // inventory. The planner is unit-tested in isolation (Phase A).
-            // The supply cap: a delivery never writes more than this cycle's origin
-            // debit and pickups actually put on board (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW).
-            // Read from the persisted route event log, so it holds across a mid-cycle
-            // save / reload. Empty in the common case (no short supply this cycle). The
-            // cargo aboard goes to this stop first; only the part of the shortfall the
-            // later deliveries cannot absorb is held back here.
-            Dictionary<string, double> supplyDeficit = ComputeCycleSupplyDeficit(
-                route, cycleId, stopIndex * SeqStride + 3, RouteEventLog.RowsForCycle(route.Id, cycleId));
-            Dictionary<string, double> supplyHoldback = ComputeDeliveryHoldback(
-                route, stopIndex, supplyDeficit);
-            if (supplyDeficit.Count > 0)
+            // STEP 4: what the stop has room for, then the origin's payment for it, then the
+            // delivery. Pure planner over the resource + inventory manifest, capacity-clamped
+            // per resource and slot-aware for inventory.
+            // A delivery never writes more than is aboard: what this run's rows picked up and
+            // paid less what earlier stops received (RouteRunCargo), so a short supply cannot
+            // create cargo (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW). Read from the persisted route
+            // event log, so it holds across a mid-cycle save / reload. The cargo aboard goes to
+            // this stop first.
+            DeliveryPlan fits = RouteDeliveryPlanner.PrepareDelivery(route, stopIndex, readRoom());
+            Dictionary<string, double> partsThatFit = RouteDeliveryPlanner.PlacedParts(fits);
+            var resourcesThatFit = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (ResourceDeliveryLine line in fits.Resources)
+                resourcesThatFit[line.Name] = line.Available;
+            RouteRunCargo cargo = RouteRunCargo.FromRows(
+                route, cycleId, RouteEventLog.RowsForCycle(route.Id, cycleId));
+            Func<RouteRunCargo.CargoLine, double> taken = line =>
+                (line.IsPart ? partsThatFit : resourcesThatFit).TryGetValue(line.Key, out double amount) ? amount : 0.0;
+            PayOriginShare(route, currentUT, env, cycleId, stopIndex, cargo, taken);
+            string missing = cargo.DescribeMissing(stopIndex, taken);
+            if (missing != null)
             {
                 ParsekLog.Warn(Tag,
                     $"Delivery: route {ShortIdForLog(route)} cycle={cycleId} stop={stopIndex.ToString(IC)} " +
-                    $"supply short this cycle - capping delivery to what was picked up: " +
-                    $"deficit {FormatSupplyDeficit(supplyDeficit)} " +
-                    $"heldBackHere {FormatSupplyDeficit(supplyHoldback)}");
+                    $"supply short this cycle - capping delivery to what is aboard: {missing}");
             }
-            DeliveryPlan plan = RouteDeliveryPlanner.PrepareDelivery(route, stopIndex, probe, supplyHoldback);
+            // Read the room again: the origin may have paid out of this same vessel.
+            DeliveryPlan plan = RouteDeliveryPlanner.PrepareDelivery(
+                route, stopIndex, readRoom(), (key, isPart) => cargo.AboardAt(key, isPart, stopIndex));
 
             // Delivery verification (playtest follow-up): log the resolved
             // destination vessel + which branch (loaded/unloaded) + the planned
@@ -290,6 +297,7 @@ namespace Parsek.Logistics
                 ResourceActualReader = liveWriters.ReadActualResource,
                 InventoryWriter = liveWriters.WriteInventory,
                 InventoryActualCountReader = liveWriters.ReadInventoryActualCount,
+                InventoryActualReader = liveWriters.ReadActualInventory,
                 EventEmitter = RouteEventLog.Add,
                 BumpCompletedCycle = bumpCompletedCycle,
             };
@@ -413,6 +421,31 @@ namespace Parsek.Logistics
                 }
             }
 
+            // Stored parts the same way, per identity hash and without the part's snapshot
+            // (the recorded manifest has it). A route that delivers parts always names them on
+            // the row, stored or fallen short: a row with neither reads as an older build's
+            // (RouteRunCargo.AddRow).
+            List<InventoryPayloadItem> actualParts = null;
+            List<InventoryPayloadItem> requestedParts = null;
+            var countedParts = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; plan.Inventory != null && i < plan.Inventory.Count; i++)
+            {
+                string hash = plan.Inventory[i].Item?.IdentityHash;
+                if (string.IsNullOrEmpty(hash) || !countedParts.Add(hash))
+                    continue;
+                int wanted = 0;
+                foreach (InventoryDeliveryLine line in plan.Inventory)
+                    if (string.Equals(line.Item?.IdentityHash, hash, StringComparison.Ordinal))
+                        wanted += line.Units;
+                int stored = ctx.InventoryActualReader(hash);
+                if (stored > 0)
+                    (actualParts ?? (actualParts = new List<InventoryPayloadItem>()))
+                        .Add(PartForDeliveredRow(plan.Inventory[i].Item, stored));
+                if (stored < wanted)
+                    (requestedParts ?? (requestedParts = new List<InventoryPayloadItem>()))
+                        .Add(PartForDeliveredRow(plan.Inventory[i].Item, wanted));
+            }
+
             // M4a A3 (Horn A): the RouteCargoDelivered row is offset into THIS
             // window's stride block (+3, after dispatch +0 / debit +1 / pickup +2)
             // so a multi-stop cycle's N delivery rows have a TOTAL (UT, Sequence)
@@ -441,6 +474,8 @@ namespace Parsek.Logistics
                 Sequence = deliverySeqBase + 3,
                 RouteResourceManifest = actualManifest,
                 RouteRequestedResourceManifest = requestedManifest,
+                RouteInventoryManifest = actualParts,
+                RouteRequestedInventoryManifest = requestedParts,
             };
             ctx.EventEmitter(action);
 
@@ -466,15 +501,12 @@ namespace Parsek.Logistics
 
             int inventoryActual = ctx.InventoryActualCountReader();
 
-            // Last-partial-delivery report (destination-capacity gate follow-up):
-            // the dispatch gate holds a cycle the destination cannot fully fit,
-            // so a partial HERE means capacity shrank between the gate and this
-            // write - the undelivered remainder is lost (origin already debited,
-            // the transport is a ghost) and the player must be able to see what.
+            // Last-partial-delivery report: the stop filled up, or less was aboard than
+            // recorded, and the player must be able to see what did not arrive.
             // Cycle-scoped: a multi-stop cycle fires several windows under ONE
             // cycle id, so same-cycle partials APPEND into one report and a full
             // window only clears a report from an EARLIER cycle (else window B's
-            // full delivery would erase window A's recorded loss mid-cycle).
+            // full delivery would erase window A's report mid-cycle).
             bool sameCycleReport = string.Equals(
                 route.LastPartialDeliveryCycleId, ctx.CycleId, StringComparison.Ordinal);
             if (plan.IsPartial)
@@ -487,9 +519,9 @@ namespace Parsek.Logistics
                         : summary;
                 route.LastPartialDeliveryUT = ctx.CurrentUT;
                 route.LastPartialDeliveryCycleId = ctx.CycleId;
-                ParsekLog.Warn(Tag,
+                ParsekLog.Info(Tag,
                     $"Delivery: route {ShortIdForLog(route)} cycle={ctx.CycleId} PARTIAL - " +
-                    $"undelivered remainder is lost: {route.LastPartialDeliverySummary}");
+                    $"delivered less than recorded: {route.LastPartialDeliverySummary}");
             }
             else if (!sameCycleReport
                 && (route.LastPartialDeliverySummary != null || route.LastPartialDeliveryUT >= 0.0))
@@ -577,22 +609,14 @@ namespace Parsek.Logistics
                 $"ut={ctx.CurrentUT.ToString("R", IC)}");
         }
 
-        /// <summary>
-        /// Plain-ASCII "Name=amount" list of a supply deficit, ordinal by name, for
-        /// the delivery's supply-cap log line. Pure.
-        /// </summary>
-        internal static string FormatSupplyDeficit(Dictionary<string, double> deficit)
+        /// <summary><paramref name="units"/> of a stored part as a delivered row names it: what
+        /// identifies it, without its snapshot.</summary>
+        private static InventoryPayloadItem PartForDeliveredRow(InventoryPayloadItem item, int units)
         {
-            if (deficit == null || deficit.Count == 0) return "<none>";
-            var names = new List<string>(deficit.Keys);
-            names.Sort(StringComparer.Ordinal);
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < names.Count; i++)
-            {
-                if (i > 0) sb.Append(' ');
-                sb.Append(names[i]).Append('=').Append(deficit[names[i]].ToString("R", IC));
-            }
-            return sb.ToString();
+            InventoryPayloadItem named = item.DeepClone();
+            named.StoredPartSnapshot = null;
+            named.Quantity = units;
+            return named;
         }
 
         /// <summary>
@@ -676,7 +700,7 @@ namespace Parsek.Logistics
                         .Append(line.Units.ToString(IC))
                         .Append('/')
                         .Append(total.ToString(IC))
-                        .Append(" not placed (no room)");
+                        .Append(" not placed");
                 }
             }
 
@@ -955,6 +979,7 @@ namespace Parsek.Logistics
             public Func<string, double> ResourceActualReader;
             public Action<InventoryPayloadItem, InventorySlotAddress, int> InventoryWriter; // (item, slot-address, units)
             public Func<int> InventoryActualCountReader; // total UNITS stored, not lines
+            public Func<string, int> InventoryActualReader; // UNITS stored of one identity hash
             public Action<RouteEvent> EventEmitter;
 
             /// <summary>

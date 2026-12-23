@@ -30,6 +30,7 @@ namespace Parsek.Tests.Generators
         private int chainBranch = -1;
         private bool loopPlayback;
         private double loopIntervalSeconds = 0.0;
+        private double loopEndUT = double.NaN;
         private LoopTimeUnit loopTimeUnit = LoopTimeUnit.Sec;
         private uint loopAnchorVesselId;
         private string loopAnchorBodyName;
@@ -368,6 +369,13 @@ namespace Parsek.Tests.Generators
         {
             loopPlayback = loop;
             loopIntervalSeconds = intervalSeconds;
+            return this;
+        }
+
+        /// <summary>Trims the loop to end at <paramref name="endUT"/>, before the recording does.</summary>
+        public RecordingBuilder WithLoopEndUT(double endUT)
+        {
+            loopEndUT = endUT;
             return this;
         }
 
@@ -1093,6 +1101,8 @@ namespace Parsek.Tests.Generators
             if (!string.IsNullOrEmpty(startSituation))
                 node.AddValue("startSituation", startSituation);
             node.AddValue("loopIntervalSeconds", GetLoopIntervalSeconds().ToString("R", CultureInfo.InvariantCulture));
+            if (!double.IsNaN(loopEndUT))
+                node.AddValue("loopEndUT", loopEndUT.ToString("R", CultureInfo.InvariantCulture));
             if (loopTimeUnit != LoopTimeUnit.Sec)
                 node.AddValue("loopTimeUnit", loopTimeUnit.ToString());
             if (loopAnchorVesselId != 0)
@@ -1337,6 +1347,8 @@ namespace Parsek.Tests.Generators
             if (!string.IsNullOrEmpty(startSituation))
                 node.AddValue("startSituation", startSituation);
             node.AddValue("loopIntervalSeconds", GetLoopIntervalSeconds().ToString("R", CultureInfo.InvariantCulture));
+            if (!double.IsNaN(loopEndUT))
+                node.AddValue("loopEndUT", loopEndUT.ToString("R", CultureInfo.InvariantCulture));
             if (loopTimeUnit != LoopTimeUnit.Sec)
                 node.AddValue("loopTimeUnit", loopTimeUnit.ToString());
             if (loopAnchorVesselId != 0)
@@ -1486,6 +1498,7 @@ namespace Parsek.Tests.Generators
 
         /// <summary>Returns whether loop playback is enabled.</summary>
         public bool GetLoopPlayback() => loopPlayback;
+        public double GetLoopEndUT() => loopEndUT;
         public uint GetLoopAnchorVesselId() => loopAnchorVesselId;
         public string GetLoopAnchorBodyName() => loopAnchorBodyName;
         public string GetLaunchSiteName() => launchSiteName;

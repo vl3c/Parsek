@@ -135,12 +135,16 @@ id = "V27M-rover-route-endpoint-substituted-map-lines"
 # leg count, or (ii) reads `skippedByStatus=1`, the code reading above was wrong and the
 # roadmap's G3b entry gets a finding instead of a closure.
 #
-# THE STATUS AT THE READING EPOCH IS ITSELF A READING. Under `activate` (not `send-once`)
-# the cycle that dispatches at 1600 delivers into `A` and the NEXT cycle may block
-# `DestinationFull` (RVR-18 measured `cycle=cycle-1 BLOCKED kind=DestinationFull` on the
-# send-once shape); `RouteStatusPolicy.GhostDriving` is TRUE for `DestinationFull` and
-# FALSE for `Paused`, so the census line (ii) is the token that says which. H59's own
-# reading on the endpoint-present shape ended `statuses {Active: 1}`.
+# THE RUNS OF THE JUMP. RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that
+# day: a run flies when at least one stop has room for some of its cargo, and is held
+# `DestinationFull` only when nothing fits at any stop) and to warp catch-up (since 2026-12-19
+# a jump flies every run in the skipped time; the reading below is older than both). Under
+# `activate` the jump to 1600 owes twelve runs. `A` starts at 297.6 / 400 LiquidFuel with six
+# cleared slots: run 0 delivers in full (-> 395.2, three parts), run 1 the 4.8 that still fits
+# and three more parts (-> 400, a partial delivery), runs 2 to 11 are held because nothing
+# fits. The save is taken at ~1609, before the next dock at 1628.5: completedCycles 2,
+# skippedCycles 10, status still Active, so the route still ghost-drives. FLOWN GREEN `2026-12-23_1505` (a
+# reading of the routes block with it); last flown green on `2026-11-17_1430`.
 #
 # ID: V27 is reserved in the roadmap's gap register (this lane's commit adds the
 # reservation), `M` because the host observed is the player flight map; the KSC boot is
@@ -235,7 +239,7 @@ id = "V27M-rover-route-endpoint-substituted-map-lines"
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 tier = "nightly"
 instanceProfile = "stock-minimal"
-description = "2026-11-12: THE SUPPLY ROUTE OVERVIEW LINE IS RETIRED (todo ROUTE-LINE-DETACHED-SEGMENTS; a route's ship draws through the ghost polyline pass like any looped mission ghost). This lane keeps the endpoint rebind, the delivery to the rebound endpoint, the route ship's ghost polyline on the flight map (`Polyline frame: ... drawn=1`) and the KSC surface playback; the `showRouteLines` step and the `Route scope` / `Route line` tokens and forbids are removed. Every route-line reading further down is history; RE-FLOWN GREEN 2026-11-12 on the new DLL (run `2026-11-12_2115`, PASS attempt 1, 66 s). AUTHORED 2026-09-07; READING RUN `2026-09-07_1858` (66 s) read every candidate token and classified PARSEK-FAIL only on a harness-side `[Stage]` line that never reaches KSP.log (authoring defect, dropped); ARMED the same day off that run with `[expectations.routes]` GATING: armed re-flight `2026-09-07_1902` PASS attempt 1 with zero mismatches, negative control `2026-09-07_1903` (`Route line build ... legs=1` seeded to `legs=7`, reverted) `PARSEK-FAIL(expectation)` on exactly that one token - a create-time token, so a second control `2026-09-07_1924` inverted the post-rebind draw token (`ownedLegs=1` seeded to `9`, reverted) and red on exactly that one; the pre-PR review found the build line fires at route creation and is never rebuilt by a same-body rebind (signature excludes the stop pid), which the header now records; D10 `route-endpoint-rebind-render` declared in the same commit (H35 CLAIM-IS-NOT-GATE). G3b at a render surface: `rover-route-recorded` with the route's recorded destination vessel (pid 2123618197) REMOVED from FLIGHTSTATE and `A` (pid 2875537755) standing 2 m away, so the dispatch at `TimeJump ut=1600` walks `RouteEndpointResolver` past the pid step to the 500 m surface-proximity fallback and REBINDS the STOP onto `A` (RVR-18's measured chain), and only THEN is the flight map opened and the route overview line, the ghost polyline and the KSC surface resolution read. The class question is whether any render surface consults the rebound endpoint; the code reading says none does (the resolver's six callers are all dispatch / delivery / Logistics-window) and this lane is where that becomes a measured class answer or a finding. Nothing armed on the reading run; candidate armed tokens listed in the header."
+description = "RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop) and for warp catch-up: the jump flies twelve runs, one full delivery, one partial (4.8 LiquidFuel and three parts), ten held, so the produced save reads completedCycles 2 and skippedCycles 10. FLOWN GREEN `2026-12-23_1505`; last green on 2026-11-17_1430. 2026-11-12: THE SUPPLY ROUTE OVERVIEW LINE IS RETIRED (todo ROUTE-LINE-DETACHED-SEGMENTS; a route's ship draws through the ghost polyline pass like any looped mission ghost). This lane keeps the endpoint rebind, the delivery to the rebound endpoint, the route ship's ghost polyline on the flight map (`Polyline frame: ... drawn=1`) and the KSC surface playback; the `showRouteLines` step and the `Route scope` / `Route line` tokens and forbids are removed. Every route-line reading further down is history; RE-FLOWN GREEN 2026-11-12 on the new DLL (run `2026-11-12_2115`, PASS attempt 1, 66 s). AUTHORED 2026-09-07; READING RUN `2026-09-07_1858` (66 s) read every candidate token and classified PARSEK-FAIL only on a harness-side `[Stage]` line that never reaches KSP.log (authoring defect, dropped); ARMED the same day off that run with `[expectations.routes]` GATING: armed re-flight `2026-09-07_1902` PASS attempt 1 with zero mismatches, negative control `2026-09-07_1903` (`Route line build ... legs=1` seeded to `legs=7`, reverted) `PARSEK-FAIL(expectation)` on exactly that one token - a create-time token, so a second control `2026-09-07_1924` inverted the post-rebind draw token (`ownedLegs=1` seeded to `9`, reverted) and red on exactly that one; the pre-PR review found the build line fires at route creation and is never rebuilt by a same-body rebind (signature excludes the stop pid), which the header now records; D10 `route-endpoint-rebind-render` declared in the same commit (H35 CLAIM-IS-NOT-GATE). G3b at a render surface: `rover-route-recorded` with the route's recorded destination vessel (pid 2123618197) REMOVED from FLIGHTSTATE and `A` (pid 2875537755) standing 2 m away, so the dispatch at `TimeJump ut=1600` walks `RouteEndpointResolver` past the pid step to the 500 m surface-proximity fallback and REBINDS the STOP onto `A` (RVR-18's measured chain), and only THEN is the flight map opened and the route overview line, the ghost polyline and the KSC surface resolution read. The class question is whether any render surface consults the rebound endpoint; the code reading says none does (the resolver's six callers are all dispatch / delivery / Logistics-window) and this lane is where that becomes a measured class answer or a finding. Nothing armed on the reading run; candidate armed tokens listed in the header."
 tags = ["V27M", "route", "route-map-lines", "surface-endpoint", "endpoint-resolve",
         "surface-proximity", "endpoint-transfer", "live-state", "landed", "map-view",
         "recorded-fixture", "G3b"]
@@ -246,7 +250,8 @@ injectedRecordings = "none"
 craft              = []
 
 # RVR-18's liveState block verbatim: the recorded destination is removed so the pid step
-# misses; `A` keeps its tanks and gets an empty inventory so the manifest fits once.
+# misses; `A` keeps its tanks (4.8 of fuel room after one run) and gets an
+# empty inventory, which holds the three parts of two runs.
 [[fixture.liveState]]
 pid    = 2123618197
 remove = true
@@ -334,6 +339,9 @@ required  = [
   "Route endpoint transferred: route=[0-9a-f]{8} stop=0 role=destination from=2123618197/'<unknown>' to=2875537755/'A' step=proximity distance=[0-9]+\\.[0-9]{2} body=Kerbin at ut=",
   "Endpoint resolved: step=root-part rootPartUId=3962694490 pid=2875537755 reason=-",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=0",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6(?!;)",
+  "Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=1",
+  "cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
   # ---- the route still ghost-drives after it ----
   "SelectGhostDrivingBackingMissions: ghostDriving=1 skippedByStatus=0 skippedNull=0 skippedByStation=0 totalRoutes=1",
   "\\[Mission\\] Mission loop units rebuilt \\(signature changed\\): committed=5 routeMissions=1",
@@ -357,21 +365,23 @@ forbidden = [
   "Endpoint proximity step: resolved=0",
   "reason=no-candidate-after-transport-exclusion",
   "BLOCKED kind=EndpointLost",
+  "cycle=cycle-[01] BLOCKED",
   "KSC point skipped: recording=.* body=",
   "KSC segment skipped: beforeBody=",
   "RouteGhostPlacement: [^\\r\\n]*verdict=(?!ok)",
 ]
 
-# GATING since the armed re-flight: the measured shape of the reading run's produced save,
-# plus the identity facet that flips if the rebind ever stops persisting.
+# GATING since the armed re-flight: the shape of the reading run's produced save, plus the
+# identity facet that flips if the rebind ever stops persisting. The two run counts were
+# RE-PINNED 2026-12-23 by calculation (header) and were read on that flight.
 [expectations.routes]
 gating                = true
 count                 = { min = 1, max = 1 }
 dormant               = { min = 0, max = 0 }
 stops                 = { min = 1, max = 1 }
 sourceRefs            = { min = 2, max = 2 }
-completedCycles       = { min = 1, max = 1 }
-skippedCycles         = { min = 0, max = 0 }
+completedCycles       = { min = 2, max = 2 }
+skippedCycles         = { min = 10, max = 10 }
 statuses              = { Active = { min = 1, max = 1 } }
 originBodies          = { Kerbin = { min = 1, max = 1 } }
 destinationBodies     = { Kerbin = { min = 1, max = 1 } }

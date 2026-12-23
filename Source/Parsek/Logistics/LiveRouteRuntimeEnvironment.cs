@@ -21,33 +21,20 @@ namespace Parsek.Logistics
     /// <list type="bullet">
     ///   <item><c>OriginHasCargo</c> (M1): KSC origins return <c>true</c>
     ///     unconditionally (a Space Center origin is free). Non-KSC origins resolve the live
-    ///     origin vessel and gate ALL-OR-NOTHING against the route's recorded
-    ///     <c>CostManifest</c> via <see cref="LiveOriginCargoProbe"/> +
+    ///     origin vessel and gate ALL-OR-NOTHING against what a run starting now would take
+    ///     (<see cref="RouteRunCargo.Forecast"/>: the recorded cost as far as the stops have
+    ///     room) via <see cref="LiveOriginCargoProbe"/> +
     ///     <see cref="RouteOriginCargoCheck"/> (design D1/D3/D4); a short
     ///     origin holds the route in <c>WaitingForResources</c> naming the
-    ///     first short resource. Inventory payloads are ALSO gated as of M3
-    ///     Phase 5 (design D7 carve-out lift): a non-KSC route with a non-empty
-    ///     <c>InventoryCostManifest</c> gates all-or-nothing by
+    ///     first short resource. Stored parts are gated the same way by
     ///     <c>IdentityHash</c> (the KIND key) via <see cref="RouteOriginCargoCheck.HasRequiredInventory"/>
     ///     + <see cref="LiveInventoryPickupWriter.CountStored"/>, holding with an
-    ///     <c>inventory:&lt;hash&gt;</c> short token (the retired
-    ///     <c>inventory-origin-debit-unsupported</c> deferral is gone - the origin
-    ///     debit now physically removes the stored part).</item>
-    ///   <item><c>DestinationHasCapacity</c>: ALL-OR-NOTHING (the v0 stub is
-    ///     retired). Every stop's full delivery manifest (resources AND
-    ///     stored-part inventory) must fit its resolved destination, evaluated
-    ///     with the SAME planner+probe the delivery applier uses
-    ///     (<see cref="RouteDeliveryPlanner.PrepareDelivery"/> over
-    ///     <see cref="LiveDeliveryCapacityProbe"/>, via the pure
-    ///     <see cref="RouteDestinationCapacityCheck"/>). A short destination
-    ///     holds the route in <c>DestinationFull</c> naming the first item
-    ///     that does not fit, because dispatch debits the origin for the FULL
-    ///     manifest and a partial delivery would silently lose the remainder
-    ///     (the transport is a ghost). Unresolvable stop vessels fail OPEN
-    ///     (the endpoint gate owns that failure); the apply-time partial fill
-    ///     remains as the backstop for capacity that changes between the gate
-    ///     and the write, recorded in the <c>RouteCargoDelivered</c> route
-    ///     event and surfaced via <c>Route.LastPartialDelivery*</c>.</item>
+    ///     <c>inventory:&lt;hash&gt;</c> short token.</item>
+    ///   <item><c>DestinationHasCapacity</c>: a run fills each stop until it is full, so the
+    ///     route is held in <c>DestinationFull</c> only when no stop has room for any of its
+    ///     cargo (<see cref="RouteDestinationCapacityCheck"/>, owner ruling 2026-12-23). The
+    ///     room is read with the SAME planner+probe the delivery applier uses. Unresolvable
+    ///     stop vessels fail OPEN (the endpoint gate owns that failure).</item>
     /// </list>
     /// </remarks>
     internal sealed class LiveRouteRuntimeEnvironment : IRouteRuntimeEnvironment
@@ -60,6 +47,17 @@ namespace Parsek.Logistics
         // same tick (one per route) all see the same ERS snapshot.
         private Dictionary<string, Recording> ersById;
         private bool ersBuilt;
+
+        // The run OriginHasCargo looked at, kept for the DestinationHasCapacity call that
+        // follows it for the same route in one eligibility check.
+        private Route forecastRoute;
+        private RouteRunForecast forecast;
+
+        /// <summary>What a run of <paramref name="route"/> starting now would take and deliver.</summary>
+        private RouteRunForecast ForecastNewRun(Route route)
+        {
+            return RouteRunRoomReader.Forecast(route, RouteRunCargo.NewRun(route), 0, this, "destination-gate");
+        }
 
         public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason)
         {
@@ -98,23 +96,25 @@ namespace Parsek.Logistics
             // NOT double-count. Gate the origin first (it owns the KSC / harvest
             // early returns), then ALWAYS gate the pickup sources (a KSC-origin or
             // harvest-origin route can still load cargo from a refinery/depot).
-            if (!OriginProvenanceHasCargo(route, out lackingResource, out shortfall))
+            // Both ask for what the stops have room for now, not for the recorded cargo.
+            forecastRoute = route;
+            forecast = ForecastNewRun(route);
+            if (!OriginProvenanceHasCargo(route, forecast.OriginFrom(0), out lackingResource, out shortfall))
                 return false;
 
-            return PickupSourcesHaveCargo(route, out lackingResource, out shortfall);
+            return PickupSourcesHaveCargo(route, forecast, out lackingResource, out shortfall);
         }
 
         /// <summary>
         /// The single docked-origin provenance gate (M1/M2/M3): KSC origin passes
         /// (free), harvest origin passes (no physical source),
         /// otherwise resolve <see cref="Route.Origin"/> and gate all-or-nothing
-        /// against <see cref="Route.CostManifest"/> + <see cref="Route.InventoryCostManifest"/>.
-        /// Unchanged behavior - this is the pre-B1 OriginHasCargo body, extracted so
-        /// the new per-pickup-source gate (<see cref="PickupSourcesHaveCargo"/>) can
-        /// run as an independent provenance after it.
+        /// against <paramref name="due"/>, what the origin pays over the run. The
+        /// per-pickup-source gate (<see cref="PickupSourcesHaveCargo"/>) runs as an
+        /// independent provenance after it.
         /// </summary>
         private bool OriginProvenanceHasCargo(
-            Route route, out string lackingResource, out double shortfall)
+            Route route, RouteCargoAmounts due, out string lackingResource, out double shortfall)
         {
             lackingResource = string.Empty;
             shortfall = 0.0;
@@ -138,8 +138,7 @@ namespace Parsek.Logistics
             }
 
             // M1 un-stub: resolve the live origin vessel and gate
-            // all-or-nothing against the recorded CostManifest (design
-            // D1/D3). The evaluator's step-5 endpoint check normally catches
+            // all-or-nothing (design D1/D3). The evaluator's step-5 endpoint check normally catches
             // a resolution miss first; this is the defensive re-resolve at
             // the cargo gate. A true-with-null-vessel resolution counts as a
             // miss (the probe would have nothing to read).
@@ -170,14 +169,14 @@ namespace Parsek.Logistics
                 route, route.Origin, originVessel, originIsLoaded, "origin-gate");
             var probe = new LiveOriginCargoProbe(originVessel, originIsLoaded, originScope);
             // The origin is a physical store like any pickup source: net what OTHER
-            // in-flight routes reserved on it for a later pickup window, the same net
+            // in-flight routes reserved on it for a later window, the same net
             // PickupSourcesHaveCargo applies (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW).
-            // Without it this route's dispatch debit could drain cargo a competing
-            // multi-stop route reserved here, leaving that route's pickup short.
+            // Without it this route could drain cargo a competing
+            // multi-stop route reserved here, leaving that route short.
             uint originPid = originVessel.persistentId;
             string routeId = route.Id;
             bool covered = RoutePickupSourceGate.OriginCoversNetOfOtherRoutes(
-                route.CostManifest, probe.ProbeResourceStored,
+                due.Resources, probe.ProbeResourceStored,
                 name => RouteStore.OtherRoutesReservedFor(routeId, originPid, name),
                 out string shortResource, out double resourceShortfall,
                 out bool escrowCausedShort, out double rawStored, out double nettedStored);
@@ -208,9 +207,7 @@ namespace Parsek.Logistics
                 // hold token is a legibility string, never parsed for a
                 // magnitude), so thread it out to the caller alongside the name.
                 shortfall = resourceShortfall;
-                double need = 0.0;
-                if (route.CostManifest != null)
-                    route.CostManifest.TryGetValue(shortResource, out need);
+                due.Resources.TryGetValue(shortResource, out double need);
                 double have = need - resourceShortfall;
                 ParsekLog.VerboseRateLimited(Tag, "origin-short-" + route.Id,
                     $"OriginHasCargo: route {ShortIdForRoute(route)} " +
@@ -223,23 +220,15 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            // M3 Phase 5 (design D7 carve-out lift): the M1
-            // inventory-origin-debit-unsupported HOLD is REMOVED - the
-            // LiveInventoryPickupWriter now physically removes STOREDPART
-            // payloads by identity from the origin-dispatch path (ApplyOriginDebit
-            // inventory half), so an origin inventory cost is debitable, not
-            // deferred. Gate it all-or-nothing against the recorded
-            // InventoryCostManifest by IdentityHash (the KIND key), reusing the SAME
-            // per-vessel loaded-gate capture as the resource gate so the count and
-            // the eventual removal read the same loaded/unloaded branch. A
-            // null/empty InventoryCostManifest (the common case, including every
-            // pure-pickup run whose origin cost is empty by construction) passes
-            // trivially.
-            if (route.InventoryCostManifest != null && route.InventoryCostManifest.Count > 0)
+            // Stored parts all-or-nothing by IdentityHash (the KIND key), over the SAME
+            // per-vessel loaded-gate capture as the resource gate so the count and the
+            // eventual removal read the same loaded/unloaded branch.
+            if (due.Parts.Count > 0)
             {
                 var inventoryWriter = new LiveInventoryPickupWriter(originVessel, originIsLoaded, originScope);
                 bool inventoryCovered = RouteOriginCargoCheck.HasRequiredInventory(
-                    route.InventoryCostManifest, inventoryWriter.CountStored,
+                    due.Parts,
+                    hash => PartsNetOfOtherRoutes(routeId, originPid, hash, inventoryWriter.CountStored(hash)),
                     out string shortIdentity, out int shortInventory);
                 if (!inventoryCovered)
                 {
@@ -250,7 +239,7 @@ namespace Parsek.Logistics
                     // identity hash (near-miss: charge / fuel / contents drifted
                     // from the recorded cargo).
                     lackingResource = RouteOriginCargoCheck.BuildInventoryShortToken(
-                        route.InventoryCostManifest, shortIdentity, shortInventory,
+                        due.Parts, shortIdentity, shortInventory,
                         inventoryWriter.CountStoredByPartName, out int stateMismatchCount);
                     ParsekLog.VerboseRateLimited(Tag, "origin-inventory-short-" + route.Id,
                         $"OriginHasCargo: route {ShortIdForRoute(route)} " +
@@ -267,12 +256,20 @@ namespace Parsek.Logistics
             return true;
         }
 
+        /// <summary>The stored parts of one kind a route may rely on: what the vessel holds
+        /// less what other runs in flight reserved there.</summary>
+        private static int PartsNetOfOtherRoutes(string routeId, uint pid, string identityHash, int stored)
+        {
+            return (int)Math.Round(RoutePickupSourceGate.NettedAvailable(stored,
+                RouteStore.OtherRoutesReservedFor(routeId, pid, RouteOrchestrator.PartEscrowKey(identityHash))));
+        }
+
         /// <summary>
         /// M4b Phase B1 (plan D10 / OQ5): the per-PICKUP-SOURCE all-or-nothing
         /// dispatch gate, derived from the route's pickup <see cref="RouteStop"/>s
         /// (NO new persisted Route field). Resolves each pickup stop's endpoint to
         /// a live vessel, GROUPS the stops by resolved pid (one source vessel may
-        /// back several windows - OQ6), SUMS the per-pid pickup manifests, captures
+        /// back several windows - OQ6), SUMS what the run takes there per pid, captures
         /// the loaded-gate (<see cref="RouteOrchestrator.EndpointStoreIsLiveParts(Vessel)"/>) ONCE per resolved
         /// vessel, and gates each source via the pure
         /// <see cref="RoutePickupSourceGate"/>. ALL sources must cover; the FIRST
@@ -280,7 +277,7 @@ namespace Parsek.Logistics
         /// in the hold token. Logs a per-gate summary (sources are few/bounded).
         /// </summary>
         private bool PickupSourcesHaveCargo(
-            Route route, out string lackingResource, out double shortfall)
+            Route route, RouteRunForecast run, out string lackingResource, out double shortfall)
         {
             lackingResource = string.Empty;
             shortfall = 0.0;
@@ -352,12 +349,6 @@ namespace Parsek.Logistics
                         return RoutePickupSourceGate.NettedAvailable(live, reservedByOthers);
                     };
 
-                    // Inventory escrow is the B3 seam (plan D11: "inventory escrow
-                    // only if a multi-window inventory consolidation opens the gap").
-                    // The resource escrow is the primary deliverable; the inventory
-                    // counter passes through unmodified so the symmetry is one
-                    // analogous wrap away if B3 needs it.
-
                     // M6 escrow-hold legibility: thread the RAW (un-netted) reader
                     // plus a reserving-route display-name lookup into the gate so
                     // an escrow-caused short names the competing route instead of
@@ -386,7 +377,7 @@ namespace Parsek.Logistics
                         sourcePid,
                         vessel.vesselName,
                         nettedReader,
-                        inventoryWriter.CountStored,
+                        hash => PartsNetOfOtherRoutes(routeId, sourcePid, hash, inventoryWriter.CountStored(hash)),
                         liveReader,
                         reservingRouteNameLookup)
                         .WithPartScopeKey(EndpointPartScope.KeyOf(sourceScope));
@@ -398,7 +389,7 @@ namespace Parsek.Logistics
             }
 
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                route, Resolver,
+                route, run, Resolver,
                 out List<RoutePickupSourceGate.PickupSourceGroup> groups,
                 out string unresolvedReason);
 
@@ -412,7 +403,12 @@ namespace Parsek.Logistics
             }
 
             if (groups.Count == 0)
-                return true; // delivery-only / no pickup sources - nothing to gate
+            {
+                // Delivery only, or no stop has room for what the sources give.
+                ParsekLog.VerboseRateLimited(Tag, "pickup-source-none-" + route.Id,
+                    $"PickupSourcesHaveCargo: route {ShortIdForRoute(route)} nothing asked of a pickup source - eligible");
+                return true;
+            }
 
             RoutePickupSourceGate.GateResult result = RoutePickupSourceGate.Evaluate(groups);
 
@@ -477,64 +473,18 @@ namespace Parsek.Logistics
 
         public bool DestinationHasCapacity(Route route, out string fullResource)
         {
-            // All-or-nothing destination gate (the v0 always-true stub is
-            // retired): dispatch debits the origin for the FULL manifest, so a
-            // cycle only fires when every stop's full delivery manifest fits
-            // its destination. Fit is evaluated with the SAME planner+probe the
-            // delivery applier uses (RouteDeliveryPlanner over
-            // LiveDeliveryCapacityProbe) via the pure
-            // RouteDestinationCapacityCheck, so the gate cannot drift from
-            // what the write would actually fit. Per-stop resolution failures
-            // fail OPEN (null probe -> stop skipped): the eligibility chain's
-            // earlier endpoint check owns that failure mode, and the
-            // apply-time partial fill remains the backstop.
             fullResource = string.Empty;
             if (route == null)
                 return true;
 
-            int resolvedStops = 0;
-            int unresolvedStops = 0;
-            // One probe per resolved vessel PID AND own-part scope, shared across
-            // stops that deliver to the same destination: the gate accumulates
-            // planned resource amounts per probe instance and the planner's consumed
-            // inventory slots live on the instance, so two windows to one station
-            // are checked against the COMBINED manifest (a fresh probe per stop
-            // would let the combined manifest overflow the tank). The scope is in
-            // the key because two stops on one docked composite can own disjoint
-            // halves of it, and each stop's writer fills only its own half.
-            var probes = new EndpointScopedCache<IDeliveryCapacityProbe>();
-            bool hasCapacity = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route,
-                stopIndex =>
-                {
-                    RouteStop stop = route.Stops[stopIndex];
-                    bool resolved = RouteEndpointResolver.TryResolveEndpoint(
-                        stop.Endpoint, out Vessel vessel, out _);
-                    if (!resolved || vessel == null)
-                    {
-                        unresolvedStops++;
-                        return null; // fail-open: endpoint gate owns this failure
-                    }
-                    resolvedStops++;
-                    // Capture the loaded gate per stop vessel, same contract as the
-                    // delivery applier's destinationIsLoaded, and build the SAME
-                    // per-stop scope the applier builds for this stop.
-                    bool isLoaded = RouteOrchestrator.EndpointStoreIsLiveParts(vessel);
-                    EndpointPartScope destinationScope = RouteEndpointPartScope.ForEndpoint(
-                        route, stop.Endpoint, vessel, isLoaded, "destination-gate");
-                    return probes.GetOrAdd(vessel.persistentId, destinationScope,
-                        () => new LiveDeliveryCapacityProbe(vessel, isLoaded, destinationScope));
-                },
-                out string fullToken,
-                out int fullStopIndex);
-
-            if (hasCapacity)
+            RouteRunForecast run = ReferenceEquals(forecastRoute, route) ? forecast : ForecastNewRun(route);
+            forecastRoute = null;
+            forecast = null;
+            if (RouteDestinationCapacityCheck.HasRoom(run, out string fullToken, out int fullStopIndex))
             {
                 ParsekLog.VerboseRateLimited(Tag,
                     "route-destcap-" + route.Id,
-                    $"DestinationHasCapacity: route {ShortIdForRoute(route)} full manifest fits " +
-                    $"(stopsResolved={resolvedStops.ToString(IC)} " +
-                    $"stopsUnresolved={unresolvedStops.ToString(IC)})");
+                    $"DestinationHasCapacity: route {ShortIdForRoute(route)} some cargo fits");
                 return true;
             }
 
@@ -542,9 +492,7 @@ namespace Parsek.Logistics
             ParsekLog.VerboseRateLimited(Tag,
                 "route-destcap-full-" + route.Id,
                 $"DestinationHasCapacity: route {ShortIdForRoute(route)} destination FULL " +
-                $"stop={fullStopIndex.ToString(IC)} short={fullToken} " +
-                $"(stopsResolved={resolvedStops.ToString(IC)} " +
-                $"stopsUnresolved={unresolvedStops.ToString(IC)}) - holding cycle all-or-nothing");
+                $"stop={fullStopIndex.ToString(IC)} short={fullToken} - nothing fits at any stop, holding the run");
             return false;
         }
 

@@ -836,6 +836,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void MaxProgression_ParsesAndDecides()
+        {
+            const string a = "max-progression";
+            Assert.Equal(KscActionKind.MaxProgression, TestCommandKscAction.ParseKind(a));
+            Assert.Equal("progress-tracking-missing", TestCommandKscAction.Decide(a, "all",
+                new KscActionInputs { ArgPresent = true, TargetResolves = false }).RejectReason);
+            var ok = TestCommandKscAction.Decide(a, "all",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true });
+            Assert.True(ok.Accepted);
+            Assert.Equal("cheat-progression", ok.ManifestKind);
+        }
+
+        [Fact]
         public void IsFirstActiveContractArg_CaseInsensitiveTrimmed()
         {
             Assert.Equal("active-first", TestCommandKscAction.FirstActiveContractArg);

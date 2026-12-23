@@ -43,7 +43,7 @@ else in the suite:
   * THE FIXTURE IS STAGED AT START-OF-CYCLE, AND THE STAGING IS DERIVED FROM THE
     WINDOWS. As harvested the save was written AFTER the relay, so B held 45.6
     LiquidFuel against the window's own 154.4 pickup manifest and A was at 400/400
-    with 6 of 6 inventory slots used - both all-or-nothing gates false, every
+    with 6 of 6 inventory slots used - nothing to give and nowhere to put it, every
     driven cycle blocking and emitting nothing. Builder step 3 restores each
     physical endpoint to the state ITS OWN window recorded at ITS dock (200 / 400
     and three of six slots on both), lifting the STOREDPART bytes verbatim out of
@@ -382,11 +382,11 @@ class RoverRelayCRecordedFixtureDriftTests(unittest.TestCase):
 
         Cycle 0: B holds 200 against a 154.4 pickup manifest (fits), and A has
         exactly 200 of LiquidFuel headroom against a 200 delivery manifest -
-        `RouteDeliveryPlanner` takes `Math.Min(requested, freeCapacity)` and flags
-        partial only when that is SHORT, so an exact fit is a full fit.
-        Cycle 1: B would be down to 45.6 and A back at 400/400, so BOTH
-        all-or-nothing gates fail. That is why RVR-7 drives ONE send-once where
-        RVR-2 drives two, and why it can forbid both hold tokens."""
+        a run is partial only when what fits is SHORT, so an exact fit is a full fit.
+        Cycle 1: A would be at 400/400 with no slot left, so nothing fits and the
+        run is held for the destination (which is looked at first; B, down to 45.6,
+        could not cover the pickup either). That is why RVR-7 drives ONE send-once,
+        and why it can forbid both hold tokens."""
         b = self.builder
         records = {r["pid"]: r for r in b.vessel_records(self.lines)}
         pickup = (float(b.ROUTE_WINDOW_RESOURCE_ROWS[0]["UNDOCK_TRANSPORT_RESOURCES"][1])
@@ -547,9 +547,8 @@ class RoverRelayCSpecFixtureSyncTests(unittest.TestCase):
 
         The repair restores B's cargo and A's headroom so eligibility steps 6 and
         8 - `RouteOriginCargoCheck.HasRequired` and
-        `RouteDestinationCapacityCheck.HasCapacityForAllStops`, both
-        all-or-nothing - pass. Forbidding both hold kinds is what makes a
-        REGRESSION TO THE SPENT STATE red explicitly, and name which end
+        `RouteDestinationCapacityCheck` - pass. Forbidding both hold kinds is what
+        makes a REGRESSION TO THE SPENT STATE red explicitly, and name which end
         regressed, instead of presenting as a missing delivery token."""
         text = self.text["RVR-7-rover-relay-c-dispatch.toml"]
         self.assertIn("BLOCKED kind=OriginLacksCargo", text)
@@ -562,8 +561,8 @@ class RoverRelayCSpecFixtureSyncTests(unittest.TestCase):
         them (B down to 45.6 against a 154.4 manifest, A back at 400/400), so a
         SECOND send-once would block - and blocking is what the two forbids above
         catch. A spec with two send-once steps would therefore contradict its own
-        forbid list. RVR-2 drives two because ITS fixture has headroom for a
-        second partial cycle; this one does not, and
+        forbid list. RVR-2 drives three because ITS fixture has room for a second,
+        partial run; this one does not, and
         `test_one_cycle_fits_and_a_second_would_not` pins that arithmetic."""
         text = self.text["RVR-7-rover-relay-c-dispatch.toml"]
         self.assertEqual(1, text.count('action = "send-once"'))
@@ -644,12 +643,13 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
 
     # The lanes whose product is a BLOCKED cycle. RVR-8 blocks too, but only on
     # its SECOND cycle - its first one delivers - so it is deliberately absent
-    # from the "nothing was written" sweep below.
+    # from the "nothing was written" sweep below. RVR-14 left the list 2026-12-23:
+    # a run is held for the destination only when NOTHING fits at any stop, and
+    # there 100 LiquidFuel and every part fit.
     BLOCKING = ("RVR-10-rover-relay-c-origin-empty.toml",
                 "RVR-11-rover-relay-c-origin-partial.toml",
                 "RVR-12-rover-relay-c-origin-cargo-missing.toml",
-                "RVR-13-rover-relay-c-destination-full.toml",
-                "RVR-14-rover-relay-c-destination-partial.toml")
+                "RVR-13-rover-relay-c-destination-full.toml")
 
     PID_A = 4280917262
     PID_B = 90564594
@@ -747,8 +747,8 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
                              % (name, len(pinned)))
 
     def test_rvr8_pins_the_shortfall_left_by_its_own_first_cycle(self):
-        """RVR-8 declares NO liveState: its second cycle meets whatever the first
-        one left. Both defensible readings of that leftover - the window's own
+        """RVR-8 stages rover A's tank empty and leaves rover B, the source, alone:
+        its second cycle meets whatever the first one left there. Both defensible readings of that leftover - the window's own
         recorded post-pickup endpoint, and the live subtraction `200 - manifest` -
         agree to the pinned digits, so the pin holds under either."""
         need = self._pickup_manifest()
@@ -760,10 +760,19 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
         for got in pinned:
             self.assertTrue(repr(need - recorded_left).startswith(got), got)
             self.assertTrue(repr(need - live_left).startswith(got), got)
-        self.assertEqual([], savepatch.declared_live_state(
-            self.spec[name].get("fixture") or {}),
-            "RVR-8 reaches its edge by PLAYING the fixture forward; a liveState "
-            "block here would make that claim false")
+        self.assertEqual(
+            {self.PID_A: {"LiquidFuel": 0}},
+            {pid: e["resources"] for pid, e in self._live_state(name).items()},
+            "RVR-8 reaches its edge by PLAYING the source empty: staging rover B "
+            "would make that claim false")
+        # The staged room is what lets the second run ask the source at all: one
+        # full delivery and the tank still takes a second. On the unstaged fixture
+        # the first run fills it and the second is held for the destination.
+        manifest = self._delivery_manifest()
+        self.assertGreaterEqual(400.0 - 0.0, 2 * manifest)
+        self.assertAlmostEqual(
+            0.0, 400.0 - self._window_resource(1, "DOCK_ENDPOINT_RESOURCES") - manifest,
+            places=9)
 
     def test_the_spent_origin_tank_pins_accept_both_readings(self):
         """THE TOKEN THE FIRST CENSUS RED ON, and the cell that keeps the fix honest.
@@ -833,24 +842,60 @@ class RoverRelayCEndpointMatrixTests(unittest.TestCase):
 
     def test_the_destination_lanes_stage_the_headroom_they_claim(self):
         """RVR-13 / RVR-14 / RVR-15 sample the destination axis at 0 / 100 / 400
-        units of headroom against the recorded 200 delivery manifest, and RVR-7
-        is the exact fit at 200. The gate refuses whenever headroom < manifest, so
-        the first two must FORBID a delivery and the third must REQUIRE one."""
+        units of fuel room against the recorded 200 delivery manifest, and RVR-7
+        is the exact fit at 200. Since 2026-12-23 a run flies when at least one
+        stop has room for some of its cargo, so only the lane with no room at all,
+        fuel and slots, is held; the others must REQUIRE the write of what fits."""
         manifest = self._delivery_manifest()
         capacity = 400.0
         want = {"RVR-13-rover-relay-c-destination-full.toml": 0.0,
                 "RVR-14-rover-relay-c-destination-partial.toml": 100.0,
                 "RVR-15-rover-relay-c-destination-empty.toml": 400.0}
         for name, headroom in want.items():
-            staged = float(self._live_state(name)[self.PID_A]
-                           ["resources"]["LiquidFuel"])
+            entry = self._live_state(name)[self.PID_A]
+            staged = float(entry["resources"]["LiquidFuel"])
             self.assertAlmostEqual(headroom, capacity - staged, places=9, msg=name)
-            if headroom < manifest:
+            if headroom == 0.0:
+                # A full tank alone would not hold the run: the parts would fit.
+                self.assertEqual(3, entry["fill"]["slots"], name)
                 self.assertIn("Delivery write:", self._forbidden(name), name)
+                self.assertIn("Inventory store:", self._forbidden(name), name)
                 self.assertIn("BLOCKED kind=DestinationFull", self._required(name), name)
             else:
-                self.assertIn("Delivery write:", self._required(name), name)
-                self.assertIn("BLOCKED kind=DestinationFull", self._forbidden(name), name)
+                lands = min(manifest, headroom)
+                self.assertIn(
+                    "requested=%d written=%d tankBefore=%d tankAfter=%d" % (
+                        lands, lands, staged, staged + lands),
+                    self._required(name), name)
+                self.assertIn("BLOCKED kind=", self._forbidden(name), name)
+
+    def test_rvr14_takes_from_the_source_only_what_the_destination_has_room_for(self):
+        """The fill-until-full rule on the source side: the Space Center share of a
+        run (delivery minus pickup) is free and lands first, the source gives the
+        rest of what fits. Recomputed from the two recorded windows and the staged
+        tank; the pinned debit must match that number and reject the recorded one."""
+        name = "RVR-14-rover-relay-c-destination-partial.toml"
+        room = 400.0 - float(self._live_state(name)[self.PID_A]
+                             ["resources"]["LiquidFuel"])
+        free = self._delivery_manifest() - self._pickup_manifest()
+        gives = min(self._delivery_manifest(), room) - free
+        self.assertAlmostEqual(54.4, gives, places=9)
+        before = self._window_resource(0, "DOCK_ENDPOINT_RESOURCES")
+
+        def line(amount):
+            return ("Origin debit: route=r1 origin=B pid=90564594 "
+                    "resource=LiquidFuel requested=%r debited=%r tankBefore=%d "
+                    "tankAfter=%r path=loaded" % (amount, amount, before,
+                                                  before - amount))
+        contracts = self.spec[name]["expectations"]["logContracts"]
+        pins = [p for p in contracts["required"] if p.startswith("Origin debit:")]
+        self.assertEqual(1, len(pins), pins)
+        self.assertRegex(line(gives), pins[0])
+        self.assertNotRegex(line(self._pickup_manifest()), pins[0])
+        over = [p for p in contracts["forbidden"]
+                if p.startswith("Origin debit:")]
+        self.assertTrue(any(re.search(p, line(self._pickup_manifest())) for p in over))
+        self.assertFalse(any(re.search(p, line(gives)) for p in over))
 
     def test_rvr15_pins_the_empty_tank_write_the_fixture_predicts(self):
         """The lane's headline: the SAME manifest into an EMPTY tank, so
