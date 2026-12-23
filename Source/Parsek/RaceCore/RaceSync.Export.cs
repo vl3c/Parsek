@@ -112,6 +112,9 @@ namespace Parsek
             inputs.Mirror.Standings[next.Seq] = RaceHash.Proof256(bytes);
             inputs.Mirror.Latest = back;
             inputs.Mirror.HighestSeq = next.Seq;
+            // They are in the standing now: the same kind of change later is a new one, with its own time.
+            foreach (string change in changes)
+                inputs.Memory.FirstSeenUtc.Remove(change);
             result.Outcome = SyncOutcome.Exported;
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                 "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6}",

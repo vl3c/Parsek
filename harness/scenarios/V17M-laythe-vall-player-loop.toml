@@ -688,7 +688,9 @@ steps = [
   # the cycle-2 step also answered `enterwatchmode initiated: index=0 ... auto=true`, so
   # the ~383 km estimate did not hold and the re-spaced loop puts the ghost inside the
   # 300 km watch-entry cutoff at both cycles. The pin follows the measurement.
-  { cmd = "EnterWatchMode",                                                  expect = "OK" },
+  # 2026-12-22: 229 km here, past the 200 km near-watch entry (300 km until 2026-11-30, which let
+  # it in). The log contract pins that range alone refuses it.
+  { cmd = "EnterWatchMode",                                                  expect = "REJECTED" },
   # M-A7 RENDER-COMPOSITION CAPTURE (Phase 3C, Wave A, 2026-08-26). PLACEMENT IS THE
   # ARGUMENT and it is pinned by `test_every_declarer_exports_immediately_before_teardown`:
   # the recorder accumulates from Awake, so the only thing placement decides is how much of
@@ -821,6 +823,12 @@ required  = [
   # both runs (the +140 s arrival dwell). Same meaning, the V21M form; `body=Vall` stays the
   # negative-control discriminator.
   "shadow .*coverage=InSegment segIdx=10 treatment=StockConic visible=True .*body=Vall",
+  # The first watch, 110 km away: a ghost hidden by distance answers from its own path, not from
+  # the Jool it was last placed at (todo WATCH-REFUSED-ON-STALE-BODY-50-120-KM).
+  "Watch same-body term: rec=#0 .*sameBody=T evidence=trajectory-resolved ghostBody=Vall activeBody=Vall cached=Jool zone=Visual hidden=T",
+  "enterwatchmode complete: index=0",
+  # The second watch: right body, out of range.
+  "enterwatchmode rejected reason=no-watchable-ghost committed=1 .*candidates=\\[0 ghost=T body=T range=F\\]",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
 ]

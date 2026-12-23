@@ -74,6 +74,8 @@ Not released yet.
   below leaves, instead of missing from the start. (B9-SHROUD-RECORDED-AS-THROWN)
 - **DMagic Orbital Science parts unfold, turn and glow on replays;** drills, lasers and sample bays
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
+- **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
+  garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
@@ -100,6 +102,8 @@ Not released yet.
   Space Center.
 - **Watching an older copy of a loop, the camera stays on it when your ship changes,** and the
   Watching box shows its distance. (WATCH-CAMERA-ON-NEWEST-COPY)
+- **A ghost that just reached a new moon or planet can be watched from 50 to 120 km away:** it was
+  taken to be still at its old one. (WATCH-REFUSED-ON-STALE-BODY-50-120-KM)
 - **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
   beside it.
 - **A flight to another planet whose loop you turn off and on again no longer shows its old path**
@@ -370,6 +374,13 @@ Not released yet.
   for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
   (LOGISTICS-LOCKS-CAMERA)
+
+### Launch sites from other mods
+
+- **Launch sites added by Kerbal Konstructs, on any world, now work like the stock ones:**
+  parked ships are put away and routes load there for free. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+- **A space center moved with KSC Switcher is now found where it stands,** so ships left on its
+  pad are put away there. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 
 ### Performance
 

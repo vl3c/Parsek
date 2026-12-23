@@ -609,13 +609,17 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Everything on the ghost that shows by which other parts are still there: a strut or fuel
+        /// line by its target, a base corridor's arms by its neighbours. True when anything changed.
+        /// </summary>
         internal static bool RefreshCompoundPartVisibility(GhostPlaybackState state)
         {
-            if (state == null || state.ghost == null || state.compoundPartInfos == null
-                || state.compoundPartInfos.Count == 0)
-                return false;
+            if (state == null || state.ghost == null) return false;
+            bool changed = GhostAttachedMeshes.Refresh(
+                state.synthesizedMotionInfos?.attachedMeshes, state.logicalPartIds);
+            if (state.compoundPartInfos == null || state.compoundPartInfos.Count == 0) return changed;
 
-            bool changed = false;
             var logicalPartIds = state.logicalPartIds;
             for (int i = 0; i < state.compoundPartInfos.Count; i++)
             {
