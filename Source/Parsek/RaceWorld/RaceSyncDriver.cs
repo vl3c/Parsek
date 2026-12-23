@@ -36,6 +36,7 @@ namespace Parsek
         private const double StepMs = 2.0;
         /// <summary>A game that ends derives at most this many files a second time, and compares as many with the shared ones.</summary>
         private const int FilesPerSave = 64;
+        private const float MessageSeconds = 8f;
 
         private readonly IRaceFolder folder;
         private readonly Stopwatch frame = new Stopwatch();
@@ -100,7 +101,15 @@ namespace Parsek
 
         private bool IsAsking => last != null && last.Outcome == SyncOutcome.Asking;
 
-        private bool HasWork => preparing || derive != null || last != null && !inputs.InFlight && ports.Transport != null && ports.Transport.HasWork;
+        /// <summary>What the last run made has a part to do with the shared folder.</summary>
+        private bool HasFolderWork => last != null && !inputs.InFlight && ports.Transport != null
+            && (ports.Transport.HasWork || last.ImportHold == null
+                && (RaceSync.IsImportDue(ports, inputs, last) || IsImportBegun && inputs.Memory.Rivals.HasWork));
+
+        /// <summary>Of this look at the shared folder, and not of one that a scene change cut off.</summary>
+        private bool IsImportBegun => inputs.Memory.Shared != null && inputs.Memory.Rivals.Poll == inputs.Memory.Shared;
+
+        private bool HasWork => preparing || derive != null || HasFolderWork;
 
         /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
@@ -131,7 +140,7 @@ namespace Parsek
                     PrepareSome();
                 else if (derive != null)
                     DeriveSome();
-                if (!inputs.InFlight && last != null && ports.Transport != null && ports.Transport.HasWork)
+                if (HasFolderWork)
                     CopySome();
                 if (noteSync && !HasWork)
                     NoteSync();
@@ -223,9 +232,65 @@ namespace Parsek
             }
             else
                 RaceSync.CopyOut(ports, inputs, last);
+            ImportSome();
             LogShare();
             if (inputs.Memory.UnsavedFiles >= FilesPerSave || !ports.Transport.HasWork)
                 SaveFiles();
+        }
+
+        private void ImportSome()
+        {
+            if (last.ImportHold != null)
+                return;
+            if (RaceSync.IsImportDue(ports, inputs, last))
+                RaceSync.BeginImport(ports, inputs);
+            if (!IsImportBegun)
+                return;
+            string before = AppliedText();
+            bool wasFirst = RaceSync.ImportSome(inputs, last);
+            if (wasFirst)
+                NoteLocal(RaceManifestCodec.KeyFirstImportDone, "True");
+            int look = last.NewLook;
+            last.NewLook = -1;
+            if (look >= 0)
+            {
+                inputs.Look.Look = look;
+                NoteLocal(RaceManifestCodec.KeyLook, look.ToString(CultureInfo.InvariantCulture));
+            }
+            PostMessages();
+            if (wasFirst || look >= 0)
+            {
+                Run();
+                RaceSync.ImportSome(inputs, last);
+            }
+            else if (AppliedText() != before)
+            {
+                RaceSync.ComputeBoard(inputs, last);
+                memory.Board = last.Board;
+                LogBoard();
+            }
+        }
+
+        /// <summary>The rivals' standings the board stands on; their files change nothing in it.</summary>
+        private string AppliedText()
+        {
+            return string.Join(" ", last.Verdicts.ConvertAll(v => v.PlayerId + ":" + v.AppliedSeq.ToString(CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>The one place where the race puts a message on the screen; never in a flight.</summary>
+        private void PostMessages()
+        {
+            List<string> unposted = inputs.Memory.Unposted;
+            unposted.AddRange(last.Messages);
+            last.Messages.Clear();
+            if (inputs.InFlight || inputs.Leaving)
+                return;
+            foreach (string text in unposted)
+            {
+                ParsekLog.ScreenMessage(text, MessageSeconds);
+                ParsekLog.Info(Tag, "Message posted: " + text);
+            }
+            unposted.Clear();
         }
 
         /// <summary>
@@ -322,6 +387,7 @@ namespace Parsek
                 && inputs.LastStandingDigest != result.Digest && NoteLocal(RaceManifestCodec.KeyLastStandingDigest, result.Digest))
                 inputs.LastStandingDigest = result.Digest;
             LogShare();
+            PostMessages();
             if (result.Outcome != SyncOutcome.Deriving)
             {
                 derivedToken = null;
@@ -453,7 +519,10 @@ namespace Parsek
         {
             string holders = Board == null ? "none" : Board.HoldersText();
             if (Board == null)
-                ParsekLog.Verbose(BoardTag, "No board: the race's file did not read or its ladder is not known");
+            {
+                if (holders != boardSaid)
+                    ParsekLog.Verbose(BoardTag, "No board: the race's file did not read or its ladder is not known");
+            }
             else
             {
                 string line = string.Format(CultureInfo.InvariantCulture, "Board computed: players={0} rows={1} held={2}",

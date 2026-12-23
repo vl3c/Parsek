@@ -88,6 +88,17 @@ namespace Parsek.Tests.Race.Sim
             Alive();
             return folder.Exists(relativePath);
         }
+
+        public string PathOf(string relativePath)
+        {
+            return folder.PathOf(relativePath);
+        }
+
+        public void RepairReplace(string relativePath)
+        {
+            Alive();
+            folder.RepairReplace(relativePath);
+        }
     }
 
     /// <summary>

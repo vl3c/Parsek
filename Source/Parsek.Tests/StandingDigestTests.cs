@@ -115,7 +115,7 @@ namespace Parsek.Tests
             Assert.Equal("Recordings Trees NotReadyTrees FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation", fields(typeof(PublicRecording)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
-            Assert.Equal("TreeId Reason Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
+            Assert.Equal("TreeId Reason CanPass Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));
         }
     }

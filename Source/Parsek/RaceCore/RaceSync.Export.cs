@@ -130,6 +130,16 @@ namespace Parsek
             foreach (string change in changes)
                 inputs.Memory.FirstSeenUtc.Remove(change);
             result.Outcome = SyncOutcome.Exported;
+            // By the missions: a flight of one that was flown again has not left, and neither has one that waits
+            // for its files.
+            var there = new HashSet<string>(StringComparer.Ordinal);
+            next.Trees.ForEach(t => there.Add(t.Id));
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+                there.Add(held.TreeId);
+            int left = latest != null ? latest.Trees.FindAll(t => !there.Contains(t.Id)).Count : 0;
+            if (left > 0)
+                result.Messages.Add(left == 1 ? "1 shared flight left the race"
+                    : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the race");
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                 "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,

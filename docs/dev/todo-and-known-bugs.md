@@ -2746,8 +2746,7 @@ Decided in it:
 - **Install differences are told by name** and refuse nothing, except Making History when the race
   uses the other launch sites.
 
-Owed: R1-27 moves a seated player's own mark to `moveToSlot`; R3E-18 narrows "shared" to a standing
-that lists a flight; once standings carry a look block, starting over must take the name, look and
+Owed: R1-27 moves a seated player's own mark to `moveToSlot`; once standings carry a look block, starting over must take the name, look and
 site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
@@ -2956,13 +2955,51 @@ end with the number of the newest standing kept in the save. An own standing tha
 sharing for as long as a mission is unreadable for good too (R3E-20). The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
 recordings, on the build machine).
 
-Owed: R3E-18 (the import, behind `ImportHold`, with the source gate that no step of it runs in flight); R3E-20 (puts a damaged own standing right from the shared folder); R3E-21 (it
+Owed: R3E-20 (puts a damaged own standing right from the shared folder); R3E-21 (it
 keeps the ids and ends of the flights in the standings it prunes: a flight that no own standing lists counts as new); R4-09 (Sync now, the
 status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
 Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight, a
 flight discarded in its quicksave), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
+
+## MP-IMPORT: the rivals' standings come into the save's race folder, and the race's messages are posted [BUILT 2026-12-23, branch `mp/r3e-18-import`; multiplayer R3E-18 and R3E-22, design 6.3, 7.3, 7.5, 7.6, 7.15; no player-visible change outside a race save]
+
+What: after its own share the exchange goes through the other players' folders. For each it takes the
+highest standing that is complete, copies it into `Parsek/Race/rivals/` and then the files it names, the
+tree files first and then the newest flights (`[RaceSync] rival's standing applied: ...`, `rivals' files:
+receiving done=... of=...`, `rival: player=... outcome=...`). `RaceSyncDriver.PostMessages` is the race's one
+place that puts a message on the screen (`[RaceSync] Message posted: ...`).
+
+Decided in it:
+
+- **A bad file costs its owner alone.** It is refused by its own reason, never gets a name in the cache, and
+  the last good standing stays in effect. All 59 faults of `RaceFolderBuilder` have their row in
+  `RaceSyncImportTests.Expected`.
+- **A file has its name in the cache only with the SHA-256 its owner wrote down**, once it is on the disk.
+  Each is proven again once in a game, after everything new and in the transport's 8 ms a frame, and a damaged
+  one is copied again (`[RaceSync] kept file is damaged, it is copied again: file=...`).
+- **A folder that goes away in the middle of a poll changes nothing:** each poll reads the cache first, so
+  the index and the verdicts keep every rival, and `KeptPrevious` waits for a poll that got its answer.
+- **A wrong file withdraws its standing after the same wrong bytes in three polls**; one that still
+  changes is still arriving.
+- **A game that just joined shares nothing before it has every rival's newest complete standing**
+  (`first-import`). A half-sent one does not hold it, one kept online does until it is here, and a
+  folder that cannot be read does for three polls.
+- **The fifth player shares nothing** (`no-seat`) and is told once.
+- **A look that an earlier joiner has is changed**, in `local.cfg` and in the next standing. A shared space
+  center is only told, once nobody will move.
+- **"N shared flights left the race" counts missions**, so a Re-Fly is none, also while its new files are not
+  ready.
+
+Owed: R3E-19 (`witness.cfg` and the marks; a withdrawal outlives the visit of
+the save; a standing that is changed or gone after it was seen, which nothing notices today, a newer-format one
+included); R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R1-27 (the later joiner's
+move and its message); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
+milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
+takes `RivalCache.ReadVerdicts`.
+
+Gates: `RaceSyncImportTests`, `RivalFileTests`, `RaceFolderBuilderTests`, `RaceMainThreadTransportTests`.
 
 ## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
 
@@ -2989,8 +3026,7 @@ Decided in it:
 - **No file of the shared folder is open during a flight:** every scene request stops the exchange.
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
-Owed: R3E-18 (the first import before the first standing of a
-player with none in the folder; lengths and write times in a listing); R3E-29 (the end of `shared-newer:`
+Owed: R3E-29 (the end of `shared-newer:`
 for a save that lost its history; until then such a seat shares nothing); R3E-20 (`conflict:`, a second
 computer, a file that was changed there while its name stayed, which nothing notices today); R3E-21 (left
 `.parsek-part` files, marks of pruned files); R4-09 (the status text); S8a (whether KSP's mono passes the
@@ -3049,9 +3085,7 @@ Decided in it:
 - **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
   could not be written is tried again at the next poll. Each is a WARN once.
 
-Owed: R3E-18 (a game that just joined must not write before its first
-import; today it does when the folder has no standing of its player);
-R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
+Owed: R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
 about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
 from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).
 

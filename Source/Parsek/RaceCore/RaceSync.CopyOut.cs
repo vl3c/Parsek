@@ -218,9 +218,12 @@ namespace Parsek
             SharedOwnFiles shared = inputs.Memory.Shared;
             foreach (RaceArrival arrival in ports.Transport.Drain())
             {
-                // An answer to a tick before this one says nothing now.
                 if (!shared.Open.Remove(arrival.SharedPath))
+                {
+                    // One of the import's, or an answer to a tick before this one, which says nothing now.
+                    inputs.Memory.Rivals.Take(arrival);
                     continue;
+                }
                 if (arrival.Reason == RaceReadReasons.Offline)
                     shared.Stop = arrival.Reason;
                 else if (arrival.IsListing)
@@ -233,6 +236,7 @@ namespace Parsek
             if (shared.Answered || shared.Open.Count > 0)
                 return;
             shared.Answered = true;
+            shared.IsThisRace |= shared.NoRaceFile && shared.HasPlayerFolder;
             if (shared.Stop == null && shared.NoRaceFile && !shared.HasPlayerFolder)
                 shared.Stop = ReasonNoRace;
         }
@@ -252,6 +256,7 @@ namespace Parsek
             shared.Names.UnionWith(arrival.Names);
             if (arrival.SharedPath != RacePaths.SharedStandings(inputs.PlayerId))
                 return;
+            shared.StandingsListed = true;
             List<int> seqs = OwnMirror.GivenOut(arrival.Names, new List<string>());
             if (seqs.Count > 0)
                 shared.HighestSeq = seqs[seqs.Count - 1];
@@ -273,6 +278,8 @@ namespace Parsek
                 shared.Stop = shared.Stop ?? SharedRacePrefix + reason;
             else if (race.RaceId != inputs.RaceId)
                 shared.Stop = ReasonOtherRace;
+            else
+                shared.IsThisRace = true;
         }
 
         private static void TakeCopy(SyncPorts ports, SyncInputs inputs, RaceArrival arrival)

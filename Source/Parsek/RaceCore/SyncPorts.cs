@@ -58,6 +58,9 @@ namespace Parsek
         /// content is the same again, and yet the player has done something.
         /// </summary>
         internal bool LoadedPending;
+        internal readonly RivalImport Rivals = new RivalImport();
+        /// <summary>The race's messages of a flight: they are put on the screen in the next scene (design 7.5).</summary>
+        internal readonly List<string> Unposted = new List<string>();
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -86,6 +89,10 @@ namespace Parsek
         /// or does not read: otherwise it says for itself what was shared.
         /// </summary>
         internal string LastStandingDigest;
+        /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
+        internal bool? FirstImportDone;
+        /// <summary>Null: the race has no end date.</summary>
+        internal DateTime? EndRealTime;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>
         internal OwnMirrorState Mirror;
         internal SyncMemory Memory;
@@ -138,8 +145,16 @@ namespace Parsek
         /// rival's result could be seen must be out before it is (design 7.5).
         /// </summary>
         internal string ImportHold;
-        /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
+        /// <summary>
+        /// One per rival with a seat, as the import has them now; none while the shared folder is not to be
+        /// read. Their names are as the files have them: whoever shows one cleans it (<see cref="RaceText"/>).
+        /// </summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
+        /// <summary>Of the rivals' files: how many are here, and how many there are with those still to come ("receiving n of m").</summary>
+        internal int FilesDone;
+        internal int FilesTotal;
+        /// <summary>The look this player gets from the next load on, because an earlier joiner has the chosen one; -1 when it stays.</summary>
+        internal int NewLook = -1;
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
         internal RaceBoard Board;
         /// <summary>The race's screen messages, for one poster to say.</summary>

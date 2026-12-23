@@ -15,6 +15,8 @@ namespace Parsek.Tests.Race.Sim
     {
         /// <summary>Lines of one scene: its start and end, each deriving and each way the share can be held.</summary>
         private const int LinesPerScene = 12;
+        /// <summary>Of each other player: his state as the scene finds it, and how his files come in.</summary>
+        private const int LinesPerRival = 2;
         /// <summary>For each thing the player does in it.</summary>
         private const int LinesPerDoing = 4;
         /// <summary>For each standing that is written or goes out.</summary>
@@ -99,7 +101,7 @@ namespace Parsek.Tests.Race.Sim
         {
             Record r = Of(m);
             r.Lines = 0;
-            r.MayWrite = LinesPerScene;
+            r.MayWrite = LinesPerScene + LinesPerRival * (records.Count - 1);
             r.NotShared = null;
             // What the game is told when it asks, which it does not in a flight. What a person renamed or takes away does
             // not count.
@@ -116,7 +118,7 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>All of it once more, over the folder that a flight leaves alone.</summary>
         internal void NoteLeaving(RaceSimMachine m)
         {
-            Of(m).MayWrite += LinesPerScene;
+            Of(m).MayWrite += LinesPerScene + LinesPerRival * (records.Count - 1);
         }
 
         internal void NoteLost(RaceSimMachine m, string ownPath)
@@ -380,13 +382,16 @@ namespace Parsek.Tests.Race.Sim
             newLines.Clear();
             foreach (string line in heard)
             {
-                r.Lines++;
+                // The flights of a run are a few letters long, which the import says once of each file.
+                if (!line.Contains("rival's file not used") && !line.Contains("rival's tree file not read"))
+                    r.Lines++;
                 int reason = line.IndexOf(NotSharedLine, StringComparison.Ordinal);
                 if (reason >= 0)
                     r.NotShared = line.Substring(reason + NotSharedLine.Length);
                 else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
                     r.NotShared = null;
-                if (line.Contains("copied out seq=") || line.Contains("standing passed over"))
+                if (line.Contains("copied out seq=") || line.Contains("standing passed over")
+                    || line.Contains("rival's standing applied"))
                     r.MayWrite += LinesPerStanding;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);

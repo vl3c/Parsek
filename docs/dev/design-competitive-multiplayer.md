@@ -2026,7 +2026,8 @@ the standing alone, so points are right within seconds of a sync, and the ghosts
 copied a little in every frame, not one per poll, so it takes minutes of a running game and not
 hours, and the status text counts them ("receiving 340 of 2100"). Only files a sync program keeps
 online are held to the slower pace of 15.9. A newcomer's own first share waits until each rival's
-newest complete standing is in effect, never for one that is still half sent.
+newest complete standing is in effect, never for one that is still half sent. One that a sync program
+keeps online is waited for until it is here; a folder that cannot be read is given three polls.
 
 One older standing is fetched too: when the race has an end date and a rival's newest standing
 is stamped after it, the copy step also brings the highest-numbered one stamped before it, if

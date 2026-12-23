@@ -357,7 +357,7 @@ namespace Parsek.InGameTests
         private static bool ShareInto(IRaceFolder folder, string playerId, out string why)
         {
             var memory = new SyncMemory();
-            var source = new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf);
+            var source = new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
             var ports = new SyncPorts { Local = folder, Clock = new RaceClock(), Own = source };
             var inputs = new SyncInputs
             {

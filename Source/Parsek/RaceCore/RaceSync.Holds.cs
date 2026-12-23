@@ -82,6 +82,11 @@ namespace Parsek
         /// </summary>
         private static string HoldNewStanding(SyncPorts ports, SyncInputs inputs, PublicState state, Standing next)
         {
+            if (inputs.FirstImportDone == false)
+                return ReasonFirstImport;
+            string seat = inputs.Memory.Rivals.HoldOwn(ports.Local);
+            if (seat != null)
+                return seat;
             SharedOwnFiles shared = inputs.Memory.Shared;
             OwnMirrorState mirror = inputs.Mirror;
             if (shared != null && shared.HighestSeq > mirror.HighestSeq)
@@ -132,6 +137,9 @@ namespace Parsek
                 return HoldNotMerged;
             if (result.Outcome == SyncOutcome.Deriving)
                 return HoldDeriving;
+            // These two end with an import, so they cannot hold it.
+            if (result.Reason == ReasonFirstImport || result.Reason == RivalImport.ReasonNoSeat)
+                return null;
             Dictionary<string, double> newest = EndsOf(inputs.Mirror.Latest);
             foreach (PublicRecording rec in result.PublicState.Recordings)
             {

@@ -2203,9 +2203,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (117 producers)
+### 3.14 Screen messages (118 producers)
 
-The whole non-window notification budget, grouped by trigger class: 117 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 118 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2284,7 +2284,9 @@ inside another game, `Your KSP is not like the stock one, so your flights would 
 a race save only; R1-22's `This flight will not score: <up to three part titles> and <n> more`
 (`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site
 or takes the part on, or as the player's engineer attaches it to any ship, in a running race with a parts table only; and R1-20's own warning as a message
-(`ParsekRaceContentGate.Say`), only where its dialog cannot be shown.
+(`ParsekRaceContentGate.Say`), only where its dialog cannot be shown. One has joined (118,
+2026-12-23, multiplayer R3E-22): the messages of a race's exchange (`RaceSyncDriver.PostMessages`), the
+one site for all of them, in a race save only and never in flight (what a flight's run has to say comes in the next scene).
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2307,6 +2309,7 @@ or takes the part on, or as the player's engineer attaches it to any ship, in a 
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
 | Race progression settings | 1 (`ParsekRaceDifficultyHold`) | set back when the difficulty window closes with one changed; its controls are grey, so it takes another mod or a control that was not found |
 | Flight that will not score | 1 (`RaceWorld/UncountedPartsWarning.cs`) | multiplayer design 7.12: parts outside the game's counted sets, or with other values, on the vessel the player flies; what was aboard when a flight goes on from a save is not named |
+| Race exchange | 1 (`RaceSyncDriver.PostMessages`, 8 s each, `[RaceSync] Message posted: <text>`) | `<n> shared flights left the race` (`1 shared flight ...`), `<name> joined the race`, `<name> already has your look. Yours changes at the next load.`, `<name> has the same space center as you. You both keep it.`, `This game already has four players.`; each once per event, the last two once per race |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |

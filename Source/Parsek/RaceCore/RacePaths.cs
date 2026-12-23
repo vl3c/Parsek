@@ -10,6 +10,8 @@ namespace Parsek
         internal const string OwnPayload = "own/payload";
         internal const string OwnTrees = OwnPayload + "/trees";
         internal const string OwnIndex = "own/index.cfg";
+        /// <summary>This player's own copy of the join record.</summary>
+        internal const string OwnPlayer = "own/" + RaceManifestCodec.PlayerFileName;
 
         /// <summary>Which folder under <c>rivals/</c> is whose (design 6.3).</summary>
         internal const string RivalIndex = "rivals/index.cfg";
@@ -54,6 +56,12 @@ namespace Parsek
         internal static string RivalTrees(string rival)
         {
             return rival + TreesFolder;
+        }
+
+        /// <summary>Where a rival's standing or join record lies until it was judged.</summary>
+        internal static string RivalIncoming(string rival, string fileName)
+        {
+            return rival + "/incoming/" + fileName;
         }
 
         /// <summary>A player's folder in the shared folder.</summary>

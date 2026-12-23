@@ -20,7 +20,7 @@ namespace Parsek
         internal const string Tag = "Race";
 
         /// <summary>This player's own copy of the join record.</summary>
-        internal const string OwnPlayerPath = "own/" + RaceManifestCodec.PlayerFileName;
+        internal const string OwnPlayerPath = RacePaths.OwnPlayer;
 
         internal const string ReasonOtherRace = "other-race";
         internal const string ReasonOtherPlayer = "other-player";
@@ -103,6 +103,8 @@ namespace Parsek
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 LastStandingDigest = Local?.LastStandingDigest,
+                FirstImportDone = Local?.FirstImportDone,
+                EndRealTime = Manifest?.EndRealTime,
                 Memory = memory,
             });
         }
