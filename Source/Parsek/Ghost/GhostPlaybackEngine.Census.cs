@@ -32,7 +32,7 @@ namespace Parsek
         {
             censusNotes = null;
             censusEntryIndex = -1;
-            if (ParsekSettings.Current?.ghostRenderTracing != true)
+            if (ParsekSettings.Current?.ghostRenderTracing != true || !diagnostics.WritesGhostCensus)
             {
                 if (censusLastRows != null) ResetGhostCensus();
                 return;

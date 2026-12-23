@@ -350,5 +350,20 @@ namespace Parsek.Tests
                 new[] { Skip("a", GhostPlaybackSkipReason.PlaybackDisabled, 200) }, At(150));
             Assert.DoesNotContain(logLines, l => l.Contains("[GhostCensus]"));
         }
+
+        /// <summary>A rival's engine beside the player's: two sets of rows under the same index numbers
+        /// would read as one flight's in the harness.</summary>
+        [UnityEntryFact]
+        public void Frame_OfASecondEngine_WritesNothing()
+        {
+            var trajs = new List<IPlaybackTrajectory> { Traj("a", 100, 200) };
+            var flags = new[] { Skip("a", GhostPlaybackSkipReason.HostFiltered, 200) };
+            new GhostPlaybackEngine(new InertPositioner(), new GhostSpawnFrameBudgetTests.NullSink())
+                .UpdatePlayback(trajs, flags, At(150));
+            Assert.Empty(CensusLines());
+
+            Engine().UpdatePlayback(trajs, flags, At(150));
+            Assert.Contains("skipped=1 ", Assert.Single(CensusLines()));
+        }
     }
 }
