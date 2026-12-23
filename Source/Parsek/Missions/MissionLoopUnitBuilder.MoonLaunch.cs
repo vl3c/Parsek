@@ -236,7 +236,8 @@ namespace Parsek
         }
 
         /// <summary>True when any of the recordings was sampled frame by frame, not on rails, for some time
-        /// between the two recorded instants. Pure.</summary>
+        /// between the two recorded instants (or holds samples and no orbit there, which are then what is
+        /// drawn). Pure.</summary>
         internal static bool HasSampledPartIn(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> indices, double fromUT, double toUT)
         {
@@ -246,7 +247,8 @@ namespace Parsek
                 List<TrackSection> sections = indices[m] >= 0 && indices[m] < committed.Count
                     ? committed[indices[m]]?.TrackSections : null;
                 for (int t = 0; sections != null && t < sections.Count; t++)
-                    if (sections[t].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                    if ((sections[t].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                            || (sections[t].frames?.Count > 0 && !(sections[t].checkpoints?.Count > 0)))
                         && Math.Min(sections[t].endUT, toUT) - Math.Max(sections[t].startUT, fromUT) > Touching)
                         return true;
             }

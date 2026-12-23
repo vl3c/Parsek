@@ -68,13 +68,25 @@ namespace Parsek.Tests
         /// loop unit by the real builder.</summary>
         private Built CommitAndBuild(MoonLaunchFixture.Options opt) => CommitAndBuild(ChainOf(opt));
 
-        private Built CommitAndBuild(MoonLaunchFixture.Chain c)
+        private Built CommitAndBuild(MoonLaunchFixture.Chain c, double stageAtUT = double.NaN)
         {
             OptimizerRepeatPassSweepTests.Reset();
             Recording rec = MoonLaunchFixture.BuildRecording(c, "moonlaunch");
             var tree = new RecordingTree
             { Id = "t-moonlaunch", TreeName = "Moon Launch", RootRecordingId = rec.RecordingId, ActiveRecordingId = rec.RecordingId };
             tree.AddOrReplaceRecording(rec);
+            if (!double.IsNaN(stageAtUT))
+            {
+                var stage = new Recording { RecordingId = "stage", VesselName = "Dropped Stage", TreeId = tree.Id, IsDebris = true };
+                Recording.ApplyParentAnchorContract(stage, rec);
+                var frames = new List<TrajectoryPoint>();
+                for (int i = 0; i <= 6; i++)
+                    frames.Add(new TrajectoryPoint { ut = stageAtUT + 10.0 * i, altitude = 1e5, bodyName = c.Opt.Moon, rotation = UnityEngine.Quaternion.identity });
+                stage.Points.AddRange(frames);
+                stage.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoBallistic,
+                    startUT = stageAtUT, endUT = stageAtUT + 60.0, frames = frames });
+                tree.AddOrReplaceRecording(stage);
+            }
             SplitRuleV4.CurrentVersionForTesting = SplitRuleV4.Version;
             rec.TreeId = tree.Id;
             rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionUnset;
@@ -444,6 +456,65 @@ namespace Parsek.Tests
                 "revolution " + pad.RevolutionStartUT + ".." + pad.ParkEndUT + " holds " + before.endUT + ".." + after.startUT);
         }
 
+        // The same for a stage dropped while circling: it rides the ship's clock and shift.
+        // catches: only the ship's own recording asked for samples.
+        [Theory]
+        [InlineData(0.5, true)]
+        [InlineData(3.1, false)]
+        public void AStageDroppedInTheRepeatedRevolution_CountsAsSamples(double atRevs, bool sameWait)
+        {
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt("Minmus", MoonLaunchFixture.Start.Surface));
+            double lastEnd = CommitAndBuild(c).Unit.MoonLaunch.Pad.ParkEndUT;
+            Built b = CommitAndBuild(c, c.MoonParkStartUT + atRevs * c.MoonParkPeriod);
+            if (sameWait)
+                Assert.Equal(lastEnd, b.Unit.MoonLaunch.Pad.ParkEndUT, 3);
+            else
+            {
+                Assert.Null(b.Unit.MoonLaunch);
+                Assert.Contains(logLines, l => l.Contains(MoonLaunchPlanner.DeclineSampledParking));
+            }
+        }
+
+        // An orbit piece that also stores samples is drawn from its orbit, turned with the planet in a loop
+        // so it meets the ground-fixed stretches beside it. Round the launch moon that turn is the wait's,
+        // lap by lap, and no neighbour takes it: the launches are whole days of the moon apart.
+        // catches: the ship drawn 27 degrees further off its orbit on every extra lap.
+        [Fact]
+        public void FromTheGroundOfMinmus_AnOrbitPieceWithSamples_StandsStillInSpaceOnEveryLap()
+        {
+            Built b = CommitAndBuild(Opt("Minmus", MoonLaunchFixture.Start.Surface));
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            var set = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u }, u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
+            List<IPlaybackTrajectory> trajectories = RecordingStore.CommittedRecordings.Cast<IPlaybackTrajectory>().ToList();
+            LoopTurnBackBodies bodies = GhostPlaybackLogic.ResolveLoopTurnBackBodies(new LoopTurnBackBodiesCache(), u.OwnerIndex, trajectories, set);
+            MoonPadWait pad = u.MoonLaunch.Pad;
+            double day = Bodies.RotationPeriod("Minmus"), laps = u.MoonLaunch.WindowAt(1).WaitRevolutions;
+            int turned = 0;
+            for (int lap = 0; lap <= laps; lap++)
+            {
+                double at = pad.ParkEndUT - 0.5 * Rev(pad), live = u.LaunchUTForCycle(1) + at - u.SpanStartUT + lap * Rev(pad);
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u, live, out double loopUT, out _));
+                Assert.Equal(at, loopUT, 2);
+                var state = new GhostPlaybackState();
+                GhostPlaybackLogic.StampLoopTurnBack(state, bodies, live);
+                state.launchCut = u.LaunchCutForCycle(1);
+                double plain = -(live - loopUT);
+                if (Math.Abs(WrapHalf(plain, day)) > day / 36.0) turned++;
+                Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                    GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, loopUT), "Minmus"));
+                Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                    GhostPlaybackLogic.StateLoopTurnBack(state), "Minmus"));
+                Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                    ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, loopUT), "Minmus"));
+                state.launchCut = null;
+                Assert.Equal(plain, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
+                    GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, loopUT), "Minmus"), 6);
+            }
+            Assert.True(turned > 1);
+            double Rev(MoonPadWait p) => p.ParkEndUT - p.RevolutionStartUT;
+        }
+
         // A dropped stage rides the ship's clock and shift, so its samples count too, and a stage left on the
         // ground counts as something on the ground.
         [Fact]
@@ -453,7 +524,11 @@ namespace Parsek.Tests
             ship.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = 0.0, endUT = 1000.0 });
             var stage = new Recording();
             stage.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.Absolute, startUT = 100.0, endUT = 200.0 });
-            var list = new List<Recording> { ship, null, stage };
+            var bare = new Recording();
+            bare.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = 0.0, endUT = 1000.0,
+                frames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 1000.0 } } });
+            var list = new List<Recording> { ship, null, stage, bare };
+            Assert.True(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 3 }, 0.0, 1000.0)); // samples and no orbit
             Assert.False(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 1, 7 }, 0.0, 1000.0));
             Assert.True(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 2 }, 150.0, 1000.0));
             Assert.False(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 2 }, 200.0, 1000.0));

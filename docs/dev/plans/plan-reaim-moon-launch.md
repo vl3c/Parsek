@@ -435,7 +435,7 @@ Every other committed fixture's unit is unchanged to the bit (the digest over al
 behind a supply route (section 10), another flight that starts first, a station visit, a launch from the
 ground of Minmus with no whole recorded revolution round it before the exit
 (`launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit`), with a drop out of warp inside every
-one it has (`no-parking-revolution-at-the-moon-flown-on-rails-all-the-way`) or with a member standing on the ground
+one that could be repeated (`no-parking-revolution-at-the-moon-flown-on-rails-all-the-way`) or with a member standing on the ground
 or in air between that revolution and the exit (`ground-part-after-the-parking-orbit-at-the-moon`), any part in air, near the ground or on it after the moon exit
 (a landing or an aerocapture at the target, an aerobrake at Kerbin), a moon at the target that has to be
 in place, another moon on the way out, a return to the launch moon. A refused flight that did go round the
@@ -456,8 +456,11 @@ window k, `MoonLaunchTiming.WindowAt(k)`:
 - Only a revolution flown on rails all the way is repeated. Samples taken inside it (a drop out of warp,
   the ship's or a dropped stage's) lie over the ground of the recorded lap, and the shift below goes by
   the recorded instant, so it cannot tell one lap from the next: the ghost would stand up to half an
-  orbit off for them on every extra lap. An earlier or later revolution without samples is taken; with
-  none, the flight keeps today's look.
+  orbit off for them on every extra lap. The last revolution of each orbit piece is tried, the latest
+  first, then of each run of pieces; when all of those hold samples, the flight keeps today's look.
+- An orbit piece that also stores samples (the recorder adds them to some long coasts) is drawn from its
+  orbit, turned with the ground in a loop. Round the launch moon it is not turned
+  (`LaunchCutClock.InertialConicBody`): the moon turns under it through the wait, lap by lap.
 - Read by: the span clock and its inverse (`ComputeSpanLoopFrame`, `TryComputeCycleSpanEndLiveUT` through
   `PhaseAnchorForCycle`), the early second copy, the descent trigger, the Missions countdown
   (`LaunchUTForCycle`), the resolver (`DepartureUTForWindow`), the window digest, the watch's own row

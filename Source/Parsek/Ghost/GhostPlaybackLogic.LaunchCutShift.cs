@@ -84,7 +84,8 @@ namespace Parsek
                 }
                 ends[count] = timing.Pad.ParkEndUT;
                 lengths[count] = -window.WaitSeconds;
-                clock = new LaunchCutClock(ends, lengths, shiftEndUT);
+                clock = new LaunchCutClock(ends, lengths, shiftEndUT)
+                    { InertialConicBody = timing.LaunchMoon };
                 byRevolutions[window.WaitRevolutions] = clock;
                 return clock;
             }
@@ -118,6 +119,14 @@ namespace Parsek
         /// </summary>
         internal static double ResolveCopyMarkerShiftSeconds(int index, double headUT, LoopUnitSet units)
             => ResolveLaunchCutOf(index, -1, units, null)?.ShiftAt(headUT) ?? 0.0;
+
+        /// <summary>
+        /// The body whose conics a placement of <paramref name="state"/> leaves as the trajectory hands them
+        /// out (<see cref="LoopTurnBack.TurnedConicBody"/>): a turned later piece's, else the launch moon a
+        /// ground launch waits round. Null for every other ghost. Pure.
+        /// </summary>
+        internal static string TurnedConicBodyOf(GhostPlaybackState state)
+            => state.turnedConicBody ?? state.launchCut?.InertialConicBody;
 
         /// <summary>
         /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time
