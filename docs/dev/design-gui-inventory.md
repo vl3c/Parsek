@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, how sharing stands (multiplayer R4-09, R6-04 and R6-06, todo MP-SETTINGS-SECTION and
+MP-RACE-NOTES): the Multiplayer section of Settings (3.8) gains a line and the button `Sync now`; the hover of a
+player's name in the Space Race window (3.7d) says what is wrong with their shared files, and dates get the mark `<`.
+All of it in a running multiplayer game only. No window, dialog, overlay or message.
+
 SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
 MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
 multiplayer game only. No window, dialog, overlay or control.
@@ -1885,7 +1890,7 @@ Top to bottom:
 | title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
 | the result (only with a final board) | `Ana wins with 14.00 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
 | first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
-| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
@@ -1901,13 +1906,18 @@ is on the same day, and `+2` when the player has two more dates there. The date 
 stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
 `?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
 not checked here, `*` cannot be watched here because this game lacks the body; in a game with "No
-retakes" `s` flown after the player's game had seen a rival's (0 points) and `#` cannot be checked for that; and `>`
-first shared after the end. (SURFACE CHANGE 2026-12-23:
+retakes" `s` flown after the player's game had seen a rival's (0 points) and `#` cannot be checked for that; after
+the end `>` first shared after it, and `<` shared before it but here more than an hour after it (it counts). (SURFACE CHANGE 2026-12-23:
 `!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
 2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
-missing, Parsek other version.`, and a count for what does not fit.
+missing, Parsek other version.`, and a count for what does not fit. Before that it says what is known of their
+shared files (multiplayer R6-06): `Files in Ana's folder were changed: a file is not what it was. The last good share
+counts.` (or `one share has two versions, as from two computers`, `the newest share is gone`, `two shares do not fit
+together`), `Saw another version of Bogdan's share 5 than you.` and `Plays with a newer Parsek: update yours to see
+everything.`; and last `Parts you do not have: ...`, up to ten names. A player whose shares are all refused reads
+`Nothing that can be used yet.`
 
 The hover of a date says all of it in words, with the time of day to the second and why a date counts or not. For
 a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
@@ -1947,7 +1957,7 @@ Layout passes only). A mode switch draws one frame without it, to measure the ot
 |---|---|---|---|
 | 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
 | 2 | Ghosts | always | `Ghost audio` label (85 px), a 0..1 slider and a 35 px percent label |
-| 3 | Multiplayer (since 2026-12-23) | `RaceGate.IsRaceActive`, no `UiSurface` key; both modes (`UI/SettingsRaceSection.cs`) | `Shared folder` with `Check` (greyed without a folder) and `Change`; the end of its path, with up to 71 characters of it in the hover; a status line (`Not checked yet.` in each new scene, `The folder can be reached and holds this game.`, or why not; without a folder, what the player misses, the greyed `Change` beside his name included; `RaceSettingsText`); `You: <name>` with `Change` (greyed without a folder); a swatch of the player color and the suit's name. While a rewatch runs all three buttons are greyed with `Not available while rewatching`. The folder is read when a button is pressed, never while drawing |
+| 3 | Multiplayer (since 2026-12-23) | `RaceGate.IsRaceActive`, no `UiSurface` key; both modes (`UI/SettingsRaceSection.cs`) | `Shared folder` with `Check` (greyed without a folder) and `Change`; with a folder, one line on the sharing (`Up to date, looked 3 minutes ago.`, `Receiving: 120 of 900 files are here.`, `The folder is not there now. Everything goes out when it is back.`, or what else it waits for: `RaceSettingsText.Sync`) and `Sync now` (since 2026-12-23), which looks at the folder at once; the end of its path, with up to 71 characters of it in the hover; a status line (`Not checked yet.` in each new scene, `The folder can be reached and holds this game.`, or why not; without a folder, what the player misses, the greyed `Change` beside his name included; `RaceSettingsText`); `You: <name>` with `Change` (greyed without a folder); a swatch of the player color and the suit's name. While a rewatch runs all four buttons are greyed with `Not available while rewatching`. The folder is read when a button is pressed, never while drawing |
 | 4 | Looping | `SettingsSectionLooping` | `Auto-launch every` label, a 45 px value field, a 40 px unit button |
 | 5 | Recorder Sample Density | `SettingsSectionSampleDensity` | `Low` / `Medium` / `High` pressed toggles of one fixed equal width, plus a summary label |
 | 6 | Diagnostics | `SettingsSectionDiagnostics` | six toggles (` Verbose logging`, ` Ghost render tracing (Warning: huge logs)`, ` Map/TS render tracing (Warning: huge logs)`, ` Ledger apply tracing (Warning: huge logs)`, ` Render probe` (since 2026-12-03, `docs/dev/design-render-probe.md`), ` Write readable .txt recording copies`), `In-Game Test Runner`, `Run Diagnostics Report`, and the `Rewind points on disk: <size> (<n> files)` readout whose hover carries the live / crashed / stable / concluded counts |

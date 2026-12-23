@@ -359,8 +359,14 @@ namespace Parsek.Tests.Race
                 return;
             }
             SettingsRaceButton button = from == TestCommandUiSetup.FromCheck ? SettingsRaceButton.Check
+                : from == TestCommandUiSetup.FromSync ? SettingsRaceButton.SyncNow
                 : from == TestCommandUiSetup.FromFolder ? SettingsRaceButton.ChangeFolder : SettingsRaceButton.ChangePlayer;
             Assert.Null(SettingsRaceSection.WhyGreyed(RaceSession.Current, button));
+            if (button == SettingsRaceButton.SyncNow)
+            {
+                SettingsRaceSection.Press(RaceSession.Current, button);
+                return;
+            }
             if (button != SettingsRaceButton.ChangeFolder)
                 RacePlayerSettings.CheckOwnFolder(RaceSession.Current, p => shared);
             game.Page = button == SettingsRaceButton.Check ? TestCommandUiSetup.PageClosed : button.ToString();
@@ -371,6 +377,8 @@ namespace Parsek.Tests.Race
             RaceSession session = RaceSession.Current;
             return key == TestCommandUiWindowState.RaceFolderKey ? (session.HasFolder ? "set" : "none")
                 : key == TestCommandUiWindowState.RaceStatusKey ? RaceSettingsText.Status(session.HasFolder, session.FolderSeen)
+                : key == TestCommandUiWindowState.RaceSyncKey ? RaceSettingsText.Sync(
+                    new RaceSyncReport { LookedAt = DateTime.UtcNow, Outcome = SyncOutcome.Unchanged, Share = ShareState.UpToDate }, DateTime.UtcNow)
                 : "You: " + RaceText.TypedName(session.DisplayName);
         }
 
@@ -485,7 +493,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(Regex.Matches(Spec, "^  \\{ ", RegexOptions.Multiline).Count, Steps().Count);
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
-            Assert.Equal(16, required.Length);
+            Assert.Equal(17, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
             Assert.DoesNotContain(SharedPath, text);
@@ -536,6 +544,7 @@ namespace Parsek.Tests.Race
         [InlineData("the newer save can be picked", ".*on=\\[Made by a newer Parsek\\.\\].*", "")]
         [InlineData("missing files are not told", "note=\\[Some of its[^\\]]*\\]", "note=[]")]
         [InlineData("the folder is not taken", ".*Folder changed: .*", "")]
+        [InlineData("Sync now does nothing", ".*Sync now requested.*", "")]
         [InlineData("the name is lost", "folder=missing name=Sam", "folder=missing name=")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {
