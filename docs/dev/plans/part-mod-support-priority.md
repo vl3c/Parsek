@@ -65,7 +65,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
 | 7 | Kerbal Planetary Base Systems | 0.95M | Built 2026-12-22 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
-| 9 | SCANsat | 1.45M | Built 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
+| 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Servos stand still on replays; low because stock robotics already replay | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |

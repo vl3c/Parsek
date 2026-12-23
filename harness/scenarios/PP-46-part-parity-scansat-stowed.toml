@@ -41,10 +41,10 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8) Tier: operator. (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED 2026-12-23, NEVER FLOWN (todo SCANSAT-SCANNERS-AND-MAPS): part ghost parity of SCANsat 22.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ScanSatParts batch over its moving scanners."
+# LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134, PASS attempt 1, 181 s).
+description = "LIVE-PROVEN 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS): part ghost parity of SCANsat 22.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ScanSatParts batch over its moving scanners."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-46"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-46", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -98,7 +98,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp46 op=run ok=true label=pp46 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # The seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp46 elapsed=[0-9.]+s label=pp46 done=(true|false) ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ScanSatParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ScanSatParts scene=FLIGHT",
   # A cell skips when no part carries its module; this install carries the mod, so each must pass.
   "PASSED: ScanSatInGameTests\\.EveryScannerUnfoldsAndFolds ",
   "PASSED: ScanSatInGameTests\\.ARealScannerIsReadAndItsGhostMatches ",

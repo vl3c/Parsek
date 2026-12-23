@@ -5226,11 +5226,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
     # PP-46-part-parity-scansat-stowed ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
     # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
-    # without the mod). Not an H-series id. It leaves on its first green flight.
+    # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
-        "PP-46-part-parity-scansat-stowed",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 

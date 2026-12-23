@@ -29,10 +29,10 @@ tier = "operator"
 # (6) No doomed path to retry. (7) Recording count window from the one pad recording.
 # (8) Tier: operator (the install is no nightly one). (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED 2026-12-23, NEVER FLOWN (todo SCANSAT-SCANNERS-AND-MAPS): a SCANsat map across a Rewind-to-Launch on modded-parts: a strip of the Mun scanned at UT 1200, after a pad flight, is off the map at the rewind point and back on it once the clock passes the date it was scanned at."
+# LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138, PASS attempt 1, 163 s).
+description = "LIVE-PROVEN 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS): a SCANsat map across a Rewind-to-Launch on modded-parts: a strip of the Mun scanned at UT 1200, after a pad flight, is off the map at the rewind point and back on it once the clock passes the date it was scanned at."
 instanceProfile = "modded-parts"
-tags = ["SCN-1", "scansat", "mod-progress", "rewind", "rewind-to-launch", "ingame-batch", "modded-parts", "timeline-ops"]
+tags = ["SCN-1", "scansat", "mod-progress", "rewind", "rewind-to-launch", "ingame-batch", "modded-parts", "timeline-ops", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/gloops-airshow"
