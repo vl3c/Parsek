@@ -1,5 +1,7 @@
 # Wave 0910 open decisions (2026-09-11)
 
+> Archived 2026-12-23: the "all open" status below is out of date. Every owning todo entry has been closed (volumes 9 to 13).
+
 A read-only judgment memo written on 2026-09-11 by a Fable reviewer after the 2026-09-10
 harness wave. That wave shipped four PRs, all merged: the claim-gap pass (#1670), cheap
 flights and arming (#1671), the loop-render residue (#1672) and ghost-replay Tier B (#1673).

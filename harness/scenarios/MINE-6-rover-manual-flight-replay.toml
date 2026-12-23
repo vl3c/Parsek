@@ -1,7 +1,7 @@
 schema = 1
 id = "MINE-6-rover-manual-flight-replay"
 tier = "nightly"
-# THE MINING PROGRAM, lane MINE-6 (plan `docs/dev/research/mining-isru-test-program-2026-10-17.md`,
+# THE MINING PROGRAM, lane MINE-6 (plan `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`,
 # closes GS-6r3 if its ghost converter-loop gate goes green). NEVER FLOWN: its first flight is
 # a READING run. Every regex below matches a literal found in C# source (file:line cited where
 # the line is not one the sibling lanes already pin).

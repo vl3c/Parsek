@@ -29,6 +29,7 @@ namespace Parsek
             n += activeReFlyDeferredStateVectorGhostSessions.Count;
             n += vesselPidToRecordingId.Count;
             n += ghostOrbitLoopShiftedPids.Count;
+            n += loopShiftedEdgeSpentPids.Count;
             n += ghostOrbitEpochShift.Count;
             n += ghostIconDrivePropagation.Count;
             n += ghostNoBoundsSuppressLastFrame.Count;

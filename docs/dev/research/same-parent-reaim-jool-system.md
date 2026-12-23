@@ -467,7 +467,7 @@ Re-aim substitutes ONLY the common-ancestor coast with a fresh **centre-to-centr
 splices it onto the recorded escape/capture legs, which end at the SOI shell. The resulting
 discontinuity is of order one SOI radius - measured at Duna as a departure jump of 1.043x Kerbin's
 SOI and an arrival jump of 1.027x Duna's SOI
-(`docs/dev/research/reaim-seam-investigation.md:24-30`).
+(`docs/dev/done/research/reaim-seam-investigation.md:24-30`).
 
 That error is *absolutely* similar at Jool but *relatively* far worse, because the SOI is a much
 larger fraction of the orbit:

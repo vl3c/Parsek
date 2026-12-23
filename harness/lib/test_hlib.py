@@ -2201,7 +2201,8 @@ class SpecValidationRejectTests(unittest.TestCase):
                 # MissionConfig.
                 ("loop-arg-invalid%20loop%3Dyes", "driver-arg"),
                 ("interval-arg-invalid%20intervalSeconds%3D-1", "driver-arg"),
-                ("unit-arg-invalid%20unit%3Dmin", "driver-arg")):
+                ("unit-arg-invalid%20unit%3Dmin", "driver-arg"),
+                ("older-clock-arg-invalid", "driver-arg")):
             with self.subTest(msg=msg):
                 self.assertEqual(expected, hlib.classify_seam_refusal_subkind(msg))
                 self.assertIn(expected, hlib.RETRYABLE_INVALID_SUBKINDS)
@@ -16639,7 +16640,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:864"),
              ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3039")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "

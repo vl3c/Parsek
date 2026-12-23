@@ -428,7 +428,7 @@ After B6 split `AnchorPropagator::Run` (2026-11-14): complexity 611 / 29 / 3
 (612 / 30 / 4 on the tree it started from), and `Run` left the watch band.
 Each of the 773 methods the roots do not reach at 24abf0dba (2026-11-14) carries a verdict
 (test hook, guards live logic, kept by design, really dead ...) in
-`docs/dev/research/test-only-methods-2026-11-14.tsv`, with the regenerate commands in the `.md`
+`docs/dev/done/research/test-only-methods-2026-11-14.tsv`, with the regenerate commands in the `.md`
 beside it (todo DEAD-CODE-TEST-ONLY-METHODS-PARKED).
 
 ### Coverage snapshot
@@ -848,21 +848,21 @@ for instructions, and the leaks of the headless ones (`*`):
 | Core * | 314 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,703 | 12% | 7% |  |
 | Trajectory * | 400 | 16% | 12% | 3% | 27,855 | 19% | 8% | 80 |
-| Missions * | 1,674 | 10% | 4% | 7% | 150,910 | 21% | 3% | 180 |
+| Missions * | 1,705 | 10% | 4% | 7% | 152,857 | 21% | 3% | 180 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,678 | 26% | 0% | 5 |
 | GameActions | 2,938 | 20% | 9% | 10% | 206,367 | 31% | 16% |  |
-| Reaim * | 557 | 10% | 6% | 4% | 39,206 | 31% | 17% | 75 |
+| Reaim * | 555 | 10% | 6% | 4% | 39,174 | 31% | 17% | 75 |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
-| Logistics | 1,711 | 18% | 6% | 12% | 153,139 | 32% | 10% |  |
+| Logistics | 1,711 | 18% | 6% | 12% | 153,173 | 32% | 10% |  |
 | Recording | 4,643 | 22% | 14% | 8% | 364,359 | 33% | 19% |  |
-| MapRender | 852 | 15% | 7% | 8% | 35,864 | 34% | 19% |  |
+| MapRender | 853 | 15% | 7% | 8% | 35,913 | 34% | 19% |  |
 | Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
-| Display | 389 | 23% | 18% | 5% | 34,689 | 48% | 42% |  |
-| Ghost | 4,807 | 33% | 24% | 9% | 371,410 | 56% | 45% |  |
+| Display | 390 | 23% | 18% | 5% | 34,701 | 48% | 42% |  |
+| Ghost | 4,811 | 33% | 24% | 9% | 371,589 | 56% | 45% |  |
 | UI | 2,454 | 36% | 23% | 13% | 137,969 | 56% | 41% |  |
-| Controllers | 5,364 | 42% | 28% | 13% | 399,575 | 63% | 47% |  |
+| Controllers | 5,365 | 42% | 28% | 13% | 399,683 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,290 | 66% | 49% | 17% | 58,337 | 79% | 64% |  |
 At the pin: 354 leaks in 163 methods, 61 seam calls.

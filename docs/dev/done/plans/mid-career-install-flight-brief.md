@@ -1,5 +1,7 @@
 # Flight brief: the mid-career install lanes (MCI-1..MCI-4, PPB-4)
 
+> Archived 2026-12-23: all five lanes are live-proven, MCI-3 and PPB-4 on their re-flights of 2026-12-18.
+
 Five operator lanes, all authored 2026-12-18 on branch `claude/project-thread-qxd6dp`.
 None of them flies a vessel: each is one or two cold loads at the Space Center on the
 `stock-minimal` profile. Expected wall time is about 2 to 5 minutes per lane (MCI-1, MCI-3

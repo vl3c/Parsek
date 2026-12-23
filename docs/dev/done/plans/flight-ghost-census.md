@@ -1,5 +1,7 @@
 # Flight-scene ghost census
 
+> Archived 2026-12-23: built and gating on its lanes; the contract is in `harness/README.md`.
+
 Status: BUILT 2026-12-22 on the owner's go (same day), read on eight lanes and ARMED
 2026-12-23 on GS-8, GS-9, GS-12, GS-13, LDL-1 and SLE-1 (section 4). Written 2026-11-27 with todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL.
 Sections 2 and 3 describe what was built, and section 7 where it differs from the plan.

@@ -57,7 +57,7 @@ namespace Parsek
 
     /// <summary>
     /// Process-lifetime holder for the rewind read-back divergence guard
-    /// (audit recommendation #1, <c>docs/dev/ledger-state-reconstruction-audit.md</c> §8).
+    /// (audit recommendation #1, <c>docs/dev/done/ledger-state-reconstruction-audit.md</c> §8).
     ///
     /// <para>
     /// On a Rewind-to-Separation, <see cref="RewindInvoker.StartInvoke"/> loads a real
@@ -83,7 +83,7 @@ namespace Parsek
     /// <para>
     /// <b>The guard is warn-only and MUST NOT alter any successful rewind.</b> There is no
     /// production switch to abort the patch (operator decision 2026-09-14, recorded at
-    /// <c>docs/dev/ledger-state-reconstruction-audit.md</c> §8 rec #1). An abort would not
+    /// <c>docs/dev/done/ledger-state-reconstruction-audit.md</c> §8 rec #1). An abort would not
     /// be fail-closed: the guard is cleared in <c>RewindInvoker</c>'s <c>finally</c> while
     /// the ReFly marker keeps <c>authoritativeReduction=true</c>, so the next unguarded
     /// recalc writes the identical target. And it would skip

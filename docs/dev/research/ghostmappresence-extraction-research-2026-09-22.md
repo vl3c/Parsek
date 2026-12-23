@@ -4,7 +4,7 @@ Read-only structural study of `GhostMapPresence`, a partial class whose members 
 static: what is in it, what each part touches, who calls it, what is already pure, what
 the tests and gates pin, and which extractions are worth doing in what order. This is evidence plus
 a ranked candidate list, in the vocabulary of
-`docs/dev/research/architecture-opportunities-2026-09-14.md`. Nothing here has been
+`docs/dev/done/research/architecture-opportunities-2026-09-14.md`. Nothing here has been
 started; no file under the repo was modified.
 
 Status note: this study was produced by one read-only research agent and predates the

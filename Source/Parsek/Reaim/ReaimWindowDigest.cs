@@ -64,11 +64,13 @@ namespace Parsek.Reaim
             {
                 h = Mix(h, plan.KeptLeg.ExitUT);
                 h = Mix(h, plan.KeptLeg.BurnUT);
-                h = Mix(h, plan.KeptLeg.TurnsInPlace);
+                h = Mix(h, plan.DepartureTurnInPlace);
                 h = Mix(h, plan.KeptLeg.Orbits.Count);
                 for (int i = 0; i < plan.KeptLeg.Orbits.Count; i++)
                     h = MixSegment(h, plan.KeptLeg.Orbits[i]);
             }
+            else if (plan.DepartureTurnInPlace)
+                h = Mix(h, plan.DepartureTurnInPlace);
 
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);

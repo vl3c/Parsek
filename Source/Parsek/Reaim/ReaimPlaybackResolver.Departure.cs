@@ -308,7 +308,8 @@ namespace Parsek.Reaim
                 ? 0.0
                 : OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
                     plan.DepartureTurnLaunchOffsetSeconds, 0.0, window, schedule.CadenceSeconds, launchDaySeconds);
-            return OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
+            return plan.DepartureTurnInPlace ? raw
+                : OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
         }
     }
 }

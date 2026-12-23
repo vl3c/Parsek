@@ -6,7 +6,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Headless coverage for the KspStatePatcher APPLY BOUNDARY (audit rec #5,
-    /// docs/dev/ledger-state-reconstruction-audit.md §5.1 layer (e) / §5.3 risk 1-3).
+    /// docs/dev/done/ledger-state-reconstruction-audit.md §5.1 layer (e) / §5.3 risk 1-3).
     ///
     /// The live Patch* methods early-return on null KSP singletons under xUnit
     /// (SuppressUnityCallsForTesting), so the compute-delta -> clamp -> no-op / write

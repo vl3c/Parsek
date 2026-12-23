@@ -993,3 +993,5 @@ the source tank.
 interplanetary one, so the fixture UT sets no transfer window (unlike B7).
 RECOMMENDATION: keep the fixture UT as harvested; phasing is handled by launching the
 Interceptor lower and letting the rendezvous AP phase up. No UT tuning needed.
+
+> Archived 2026-12-23: the "design only" status at the top is out of date. The mission was built and flies as the BDOCK lanes (`docs/dev/autotest-status.md`).

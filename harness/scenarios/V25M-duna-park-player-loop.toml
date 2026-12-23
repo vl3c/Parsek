@@ -457,7 +457,10 @@ steps = [
   # It also STAMPS `LoopAnchorUT = currentUT`, which is the referenceUT the whole header
   # section 4 derivation is anchored to, and its Info line echoes the resolved
   # phaseAnchorUt - READ IT WHEN RE-PINNING.
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true" }, expect = "OK" },
+  # olderClock: the loop as a save from before the true transfer windows holds it, which is also the clock a
+  # supply route flies. It keeps the older look of this flight's orbit round the Sun and of its shortened trip, which a loop switched on
+  # now no longer flies on this fixture (LH-3 flies that one).
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
   # STEP 2: "Warp to..." -> ComputeNextRelaunchUT -> FastForwardToEventUT, an
   # INSTANTANEOUS Planetarium clock set (no rails warp to budget). Under the LAUNCH HOLD
   # this lands slightly BEFORE phaseAnchorUt (V8 measured -1,091.3 s on the same

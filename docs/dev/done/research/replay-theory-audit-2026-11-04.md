@@ -1,5 +1,7 @@
 # Parsek against replay theory: traps catalogue and design audit
 
+> Archived 2026-12-23: its findings were filed as todo entries, which are closed (volume 11 on).
+
 Date: 2026-11-04. Code base: main at b2182df. Research only: nothing was built, flown or changed.
 Living copy: https://claude.ai/artifact/Ku6mxeWM3EMLmTtx9vk3p5
 

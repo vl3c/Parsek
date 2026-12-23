@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-2-lab-experiments-processed"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-2 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-2 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-2 experiments into the lab").
 # FLOWN 2026-10-17_2052 PASS (attempt 1, 103 s, automation DLL d0695b37): live-proven; operator.
 #

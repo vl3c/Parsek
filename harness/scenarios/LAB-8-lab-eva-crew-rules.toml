@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-8-lab-eva-crew-rules"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-8 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-8 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-8 EVA crew rules").
 # FLOWN 2026-10-17_2142 PASS (attempt 1, 267 s, automation DLL d0695b37; the first flight
 # 2026-10-17_2136 failed one mis-pinned EVA-branch contract, re-pinned): live-proven; operator.

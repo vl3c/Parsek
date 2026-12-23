@@ -970,7 +970,7 @@ namespace Parsek
                           plan.LaunchPieces.TurnedIds.Length.ToString(CultureInfo.InvariantCulture) +
                           (plan.LaunchPieces.TurnedIds.Length > 0
                               ? $" [{string.Join(",", plan.LaunchPieces.TurnedIds)}]" : "") +
-                          wait + $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
+                          wait + (TurnsInPlace(plan) ? ", turns where it stands" : "") + $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
                         : $"not eligible reason={plan.DepartureTurnDecline}" +
                           (detail != null ? $" at={detail}" : "") +
                           $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look" + wait));
@@ -1044,6 +1044,7 @@ namespace Parsek
                 detail = plan.LaunchPieces.DeclinedPieceId;
             }
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            plan.DepartureTurnInPlace = plan.DepartureTurnEligible && inputs.LaunchOrbitOnly;
             if (schedule.HasValue && schedule.Value.MoonLaunch != null)
                 StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
             return plan;
@@ -1059,7 +1060,9 @@ namespace Parsek
         /// there would cost a tight unit its arrival hold. Returns true when the unit is pad-snapped,
         /// so a window with no turn launches at its nominal start exactly
         /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
-        /// nothing for a unit that neither holds nor may turn, or while the switch is off. Pure.
+        /// nothing for a unit that neither holds nor may turn, or while the switch is off. A unit that turns
+        /// where it stands needs no hold, but one an older loop's clock already holds waits before the exit
+        /// like any other: at the exit the Sun leg is drawn. Pure.
         /// </summary>
         private static bool EngageDepartureTurnClock(
             ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
@@ -1067,7 +1070,7 @@ namespace Parsek
         {
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || !reaimPlan.HasValue
                 || !(launchHoldEngaged || reaimPlan.Value.DepartureTurnEligible)
-                || TurnsInPlace(reaimPlan.Value))
+                || (TurnsInPlace(reaimPlan.Value) && !launchHoldEngaged))
                 return false;
             ReaimMissionPlan plan = reaimPlan.Value;
             launchHoldSoiExitUT = double.IsNaN(plan.DepartureTurnHoldUT)
@@ -1388,7 +1391,7 @@ namespace Parsek
                 && !double.IsInfinity(plan.RecordedSoiExitUT)
                 && plan.RecordedSoiExitUT > spanStartUT
                 && plan.RecordedSoiExitUT < plan.RecordedArrivalUT;
-            bool launchHoldPossible = plan.Supported && soiExitValid;
+            bool launchHoldPossible = plan.Supported && soiExitValid && !TurnsInPlace(plan);
             double baseCadence = pad.Applied ? pad.CadenceSeconds : effectiveCadence;
             double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : phaseAnchorUT;
 
@@ -1417,7 +1420,7 @@ namespace Parsek
             sched.CadenceSeconds = reserve.CadenceSeconds;
             effectiveCadence = Math.Max(span, reserve.CadenceSeconds);
             effectiveOverlapCadence = effectiveCadence;
-            pad = ReaimWindowPlanner.PadAlignLaunch(
+            pad = TurnsInPlace(plan) ? default(ReaimWindowPlanner.PadAlignResult) : ReaimWindowPlanner.PadAlignLaunch(
                 phaseAnchorUT, effectiveCadence,
                 sched.FirstDepartureUT, sched.SynodicPeriodSeconds,
                 spanStartUT, launchRotationPeriod, referenceUT);
@@ -1623,6 +1626,8 @@ namespace Parsek
                         source, StationPhaseLock.RouteFocusFor(mission));
                 if (line != null)
                     ParsekLog.Verbose(StationMeetingDiagnostic.Tag, line);
+                ParsekLog.Verbose("Mission", MissionTrip.FormatLine(
+                    mission, MissionTripReader.Read(tree, memberWindowByIndex, committed)));
             }
             catch (Exception ex)
             {
@@ -2240,13 +2245,6 @@ namespace Parsek
                 double pOrigin = bodyInfo.OrbitPeriod(plan.LaunchBody);
                 double pTarget = bodyInfo.OrbitPeriod(plan.TargetBody);
 
-                if (plan.KeptLeg != null)
-                {
-                    DecideDepartureTurn(
-                        mission, tree, committed, memberIndices, extraction, bodyInfo, plan, supportedMemberIndex,
-                        spanStartUT, spanEndUT, fallMembers, null, out var launchSide, out _);
-                    plan.KeptLeg = plan.KeptLeg.InPlace(launchSide.LaunchOrbitOnly);
-                }
                 List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
                     ? moonCuts
                     : OutsideTheStay(
@@ -2255,6 +2253,22 @@ namespace Parsek
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                     spanStartUT, spanEndUT,
                     FirstDepartureNotBeforeUT(mission, plan, bodyInfo, cuts, spanStartUT, span, referenceUT));
+
+                // A loop on the true windows whose launch turns where it stands has nothing to line up with
+                // the planet's spin: no day of room before its first launch, no pad snap, no early launch. An
+                // older loop keeps its clock and takes the turn alone (StampDepartureTurn).
+                if (sched.Valid && !moonSchedule.HasValue && mission.LoopFliesTrueWindows
+                    && Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn)
+                {
+                    plan.DepartureTurnInPlace = DecideDepartureTurn(
+                        mission, tree, committed, memberIndices, extraction, bodyInfo, plan, supportedMemberIndex,
+                        spanStartUT, spanEndUT, fallMembers, sched, out _, out _).DepartureTurnInPlace;
+                    if (TurnsInPlace(plan))
+                        sched = ReaimWindowPlanner.Plan(
+                            pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
+                            spanStartUT, spanEndUT,
+                            FirstDepartureNotBeforeUT(mission, plan, bodyInfo, cuts, spanStartUT, span, referenceUT));
+                }
 
                 if (sched.Valid)
                 {
@@ -2332,8 +2346,9 @@ namespace Parsek
                     // by the same delta so the window-index <-> launch mapping the resolver uses is
                     // preserved. Identity for a non-rotating launch body.
                     double launchRotationPeriod = bodyInfo.RotationPeriod(plan.LaunchBody);
-                    // A kept first leg launches on the exact best day: the early launch lines it up.
-                    ReaimWindowPlanner.PadAlignResult pad = moonLaunchEngaged || plan.KeptLeg != null
+                    // A kept first leg launches on the exact best day: the early launch lines it up. A launch
+                    // that turns where it stands has no pad.
+                    ReaimWindowPlanner.PadAlignResult pad = moonLaunchEngaged || plan.KeptLeg != null || TurnsInPlace(plan)
                         ? default(ReaimWindowPlanner.PadAlignResult)
                         : ReaimWindowPlanner.PadAlignLaunch(
                             phaseAnchorUT, effectiveCadence,
@@ -2712,7 +2727,7 @@ namespace Parsek
                         UndoLandingCadenceReserve(
                             mission.Name, plan.TargetBody, preReserveSched, preReservePad,
                             preReserveAnchorUT, preReserveCadence,
-                            plan.Supported && soiExitValid, launchRotationPeriod, plan.RecordedSoiExitUT,
+                            plan.Supported && soiExitValid && !TurnsInPlace(plan), launchRotationPeriod, plan.RecordedSoiExitUT,
                             ref sched, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
                             ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT,
                             ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);

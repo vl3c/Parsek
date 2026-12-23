@@ -2,7 +2,7 @@ schema = 1
 id = "MINE-9-rover-real-spawn-and-loaded-jump"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-9 (roadmap MINE-3's remainder; plan
-# `docs/dev/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
+# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
 # flight is a READING run.
 #
 # HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py): V's real

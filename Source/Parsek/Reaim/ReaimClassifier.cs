@@ -104,6 +104,11 @@ namespace Parsek.Reaim
         // it never ran). Diagnostic only.
         public string DepartureTurnDecline;
 
+        // True on an eligible unit that never touches the launch planet's ground or air: nothing there has
+        // to line up with the planet's spin, so the turn moves no launch and nothing waits for it. The
+        // recorded samples take the turn themselves (LaunchSideTurn).
+        public bool DepartureTurnInPlace;
+
         // The same turn on a flight that starts at a moon of the launch planet (MoonLaunchTurns): its
         // launch time carries the turn, not a wait before the exit, so it is a decision of its own.
         // Exclusive with DepartureTurnEligible, which refuses a launch moon.
@@ -394,7 +399,7 @@ namespace Parsek.Reaim
                 && segs[transferStartIdx - 1].bodyName == commonAncestor;
             bool parkingDeparture = sunPredecessor
                 && IsHeliocentricParkingDeparture(segs, transferStartIdx, launchBody, commonAncestor, bodyInfo);
-            KeptFirstLeg keptLeg = sunPredecessor && !parkingDeparture && keepFirstLeg
+            KeptFirstLeg keptLeg = sunPredecessor && keepFirstLeg
                 ? KeptFirstLeg.From(segs, helioIdx, transferStartIdx, arrival.startUT, commonAncestor,
                     bodyInfo.GravParameter(commonAncestor))
                 : null;
@@ -415,7 +420,7 @@ namespace Parsek.Reaim
                 RecordedArrivalUT = arrival.startUT,                    // target SOI entry
                 RecordedTransferTofSeconds = arrival.startUT - transferStart.startUT,
                 RecordedSoiExitUT = segs[helioIdx].startUT,             // launch-body SOI exit -> first heliocentric segment
-                DepartedFromHeliocentricPark = parkingDeparture,
+                DepartedFromHeliocentricPark = parkingDeparture && keptLeg == null,
                 KeptLeg = keptLeg
             };
         }

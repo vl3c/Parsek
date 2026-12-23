@@ -55,16 +55,11 @@ namespace Parsek.Reaim
         /// <summary>The longest stay on one of the orbits, in turns of it.</summary>
         internal double StayTurns { get; }
 
-        /// <summary>True when the flight never touches the launch planet's ground or air. Nothing there has
-        /// to line up with the planet's spin, so the launch does not move and nothing waits: the recorded
-        /// samples take the turn themselves (<c>LaunchSideTurn</c>).</summary>
-        internal bool TurnsInPlace { get; }
-
         /// <summary>How long the whole turns of the stay took, seconds.</summary>
         private readonly double wholeTurnSeconds;
 
         private KeptFirstLeg(IReadOnlyList<OrbitSegment> orbits, double exitUT, double burnUT, double arrivalUT,
-            double stayTurns, double wholeTurnSeconds, bool turnsInPlace)
+            double stayTurns, double wholeTurnSeconds)
         {
             Orbits = orbits;
             ExitUT = exitUT;
@@ -72,11 +67,7 @@ namespace Parsek.Reaim
             ArrivalUT = arrivalUT;
             StayTurns = stayTurns;
             this.wholeTurnSeconds = wholeTurnSeconds;
-            TurnsInPlace = turnsInPlace;
         }
-
-        internal KeptFirstLeg InPlace(bool turnsInPlace)
-            => new KeptFirstLeg(Orbits, ExitUT, BurnUT, ArrivalUT, StayTurns, wholeTurnSeconds, turnsInPlace);
 
         /// <summary>Where in the trip the burn was, 0 at the launch planet's edge, 1 at the target's. Whole
         /// turns round the Sun bring the ship back to where it was, so they are no part of the trip.</summary>
@@ -122,7 +113,7 @@ namespace Parsek.Reaim
                 turns = Math.Max(turns, flown);
                 whole += Math.Floor(flown) * period;
             }
-            return new KeptFirstLeg(orbits, exit, burn, arrivalUT, turns, whole, false);
+            return new KeptFirstLeg(orbits, exit, burn, arrivalUT, turns, whole);
         }
 
         /// <summary>
@@ -233,7 +224,7 @@ namespace Parsek.Reaim
         /// not turn, null when it does. Pure.</summary>
         internal static string FormatLoopLine(
             string missionName, string memberId, KeptFirstLeg leg, string reason, int refusedLaunches,
-            string keepsPlace = null)
+            string keepsPlace = null, bool inPlace = false)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"kept first leg: mission='{missionName}' member={memberId} loop=" +
@@ -243,7 +234,7 @@ namespace Parsek.Reaim
                 $"orbits={leg.Orbits.Count.ToString(ic)}" +
                 (reason != null ? " - today's look"
                     : " arrival=" + (keepsPlace ?? "turned") +
-                        (leg.TurnsInPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
+                        (inPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
                         (refusedLaunches < 0 ? "unknown" : refusedLaunches.ToString(ic)) +
                         "/" + LaunchesAskedAtBuild.ToString(ic));
         }
