@@ -62,6 +62,7 @@ namespace Parsek
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
+            (new[] { "RaceSuitPicker" }, "the multiplayer suit lock"),
         };
 
         /// <summary>
