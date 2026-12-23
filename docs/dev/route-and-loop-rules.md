@@ -72,7 +72,7 @@ Loops and routes that already run take new timing at once, from their next launc
 | **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
 | **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | Same as loops (12-23 21:04). A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
 | **Decided** | | The 2% is "for certain segments like transfers between same-body stations". The new path between two planets is "a special rule", which "can use more or less fuel than what the flown mission did": the two are separate (12-23 19:51). |
-| **Decided** | A flight that went off directly from the launch or landed directly on arrival gets a path between the planets that is aimed for its ground (12-23 20:29). The wait at the edge of a planet's space stays as the last resort: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). | Same as loops (12-23 21:04). "If we can remove the SOI wait then it should be replaced": the ship circles at the planet it leaves and at its target instead (12-23 20:21). |
+| **Decided** | A flight that went off directly from the launch or landed directly on arrival gets a path between the planets that is aimed for its ground (12-23 20:29). Where that cannot be done for a landing, the recorded way in is turned to its place (12-23 21:15). The wait at the edge of a planet's space stays as the last resort: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). For a direct landing the turned way in has since replaced that wait (12-23 21:15). | Same as loops (12-23 21:04). "If we can remove the SOI wait then it should be replaced": the ship circles at the planet it leaves and at its target instead (12-23 20:21). |
 | **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
 
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
@@ -92,13 +92,34 @@ For loops and routes alike (12-23 21:04), the first one that is possible:
    Loops fly whole laps of the orbit as it was flown. Routes may also change the length of a lap, for up to 2% extra fuel.
 4. Aim the new path between the planets, when the recording has no orbit at that end: it leaves or arrives when the ground
    there is in the right spot (12-23 20:23 and 20:29). The flown launch and landing keep their shape and are only turned.
-5. Wait at the edge of the planet's space, as today (12-23 20:21): for Moho, for windows where aiming costs too much, and in
-   loops for the rest of a lap in line 3. Leaving, at most 6 hours (12-22 18:03). A real ship cannot stand still there,
-   so this is only for what lines 1 to 4 cannot solve.
+5. For a landing without an orbit first, where aiming cannot do it (Moho, and windows where it costs too much): turn the
+   recorded way in, from the edge of the target's space down to the ground, until it ends at its landing place. "Rotate the Moho SOI
+   entry trajectory so it aims straight at the landing spot", "basically identical to how it was recorded, but rotated to
+   align" (12-23 21:15). See "A turned way in" below.
+6. Wait at the edge of the planet's space, as today (12-23 20:21): in loops for the rest of a lap in line 3, and when leaving
+   for windows where aiming costs too much, at most 6 hours (12-22 18:03). A real ship cannot stand still there, so this is only
+   for what lines 1 to 5 cannot solve.
 
-A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). So line 5 holds for routes too, although it was
-said for loops: this follows from the design rule and "the same rules", he did not say it about routes. The page still
-draws an orbit there.
+A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). The page still draws one at the start, or before a dock, where aiming cannot do it.
+
+**A turned way in** (how line 5 works out). The path round the Sun is aimed at the point of the edge where the turned
+way in begins, so the ship never waits, and does not jump while the corner is below about 90 degrees. What is left is a
+corner at the edge: the ship comes from one direction and flies on in another. No fuel is charged for it. A separate
+estimate for Moho (12-23, flat orbits, 23 windows, Moho's oval orbit included): the corner is 75 degrees in the median
+window, from 2 to 176, and 38 degrees when the path may cost 300 m/s more than the cheapest one. A real ship would need
+about 3,600 m/s for the median corner.
+
+With a corner above about 90 degrees the ship would have to cross the planet's space first to reach the point where the
+way in begins. Never draw that: "don't accept ones which go through the planet" (12-23 21:21). There the path round the
+Sun ends where it meets the edge, and the icon jumps from there to the point where the turned way in begins: "teleport /
+change the position of the icon to the acceptable place at SOI entry instead of doing the turn while keeping the
+position" (12-23 21:22). At Moho the jump is 13,600 to 19,300 km, the size of its space. It is not a wait, and it is
+only for a turned way in: a ship that leaves a planet still does not jump (12-22 18:03), except past a moon (section 12).
+
+So every window can be flown on its cheapest path. In the estimate above the ship comes from outside in 12 of the 23
+windows and jumps in 11. No fuel is spent to make a corner smaller or to avoid a jump. Decided, 12-23 21:20: the path
+changes there from the Sun's space to the planet's, "there's really no line which continues, so its easy to hide". The
+page (from PR 3594 on) does the same and says so when a corner is above 90 degrees.
 
 Edge cases, by what the recording shows at each end:
 
@@ -110,8 +131,8 @@ Edge cases, by what the recording shows at each end:
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Same as loops (12-23 21:04). The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided, 12-23 20:21. | Laps until the station comes round. Decided, 12-23 20:17. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided, 12-23 20:17 (example 8). |
-| Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: line 5. Decided, 12-23 20:23. See "What aiming costs" below. |
-| Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus, which turns once in 11.2 hours) | Nothing to wait for on arrival from that planet. | The same. |
+| Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: there the recorded way in is turned to the landing place (line 5). Decided, 12-23 20:23 and 21:15. See "What aiming costs" below. |
+| Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus and Gilly, which turn once in 11.2 and 7.8 hours) | Nothing to wait for on arrival from that planet. | The same. |
 | Goes straight to a moon of another planet | Same as routes: the new path is aimed so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |
 | Goes to a moon of another planet, with an orbit round that planet on the way | Keeps that orbit, and waits there until the moon is in place, then flies on as recorded. The windows no longer depend on the moon. Decided, 12-23 20:36. | Keeps that orbit too, and circles there until the moon is in place. Decided, 12-23 20:44 (it replaces 20:36, when a route was to fly straight to the moon). A player who flies straight to Ike saves about 640 m/s against an orbit round Duna on the way (page's model, without air braking). |
 | Passes other planets on the way (a slingshot) | See `fits-no-rule`. | The same as loops. Decided, 12-23 20:44. |
@@ -138,7 +159,7 @@ and both loops and routes still wait at the edge.
 The page (from PR 3594 on) has a switch for the orbit at the start of a route, one for the orbit at its end, and one for an orbit round the
 planet on the way to its moon. They say what the recorded flight did: with the switch on it had that orbit, with the switch
 off it had none. On the page, an aimed path between two planets or two moons may cost at most 100 m/s more than the path with the orbits, or the orbit
-is flown after all; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
+is flown after all, and a landing turns its way in; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
 
@@ -201,7 +222,7 @@ For Minmus see `planet-to-tilted-moon`.
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
 | **Today** | A new path for every transfer window. The ship leaves up to 6 hours early and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
-| **Decided** | Leaves with no jump (12-22 18:03). The wait is laps in an orbit that was flown, or a new path aimed for the ground; the edge, for at most 6 hours, is the last resort (12-23 20:21 and 20:29, see "Where a wait goes"). A flight to a tilted planet may bend slightly on the way (12-22 18:04). Loops keep to the best windows (12-23 12:09), also those that already run (12-23 21:04). | A new path for every launch window, then circling at the target until the station or the landing place fits: confirmed on the simulator from the ground to a Duna station and a Duna base (examples 7 and 8, 12-23 20:17). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). Exact windows, as loops have, for new routes and for those that already run (12-23 21:04). |
+| **Decided** | Leaves with no jump (12-22 18:03). The wait is laps in an orbit that was flown, or a new path aimed for the ground. A direct landing that cannot be aimed turns its recorded way in (12-23 21:15). The edge is the last resort, when leaving for at most 6 hours (12-23 20:21 and 20:29, see "Where a wait goes"). A flight to a tilted planet may bend slightly on the way (12-22 18:04). Loops keep to the best windows (12-23 12:09), also those that already run (12-23 21:04). | A new path for every launch window, then circling at the target until the station or the landing place fits: confirmed on the simulator from the ground to a Duna station and a Duna base (examples 7 and 8, 12-23 20:17). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). Exact windows, as loops have, for new routes and for those that already run (12-23 21:04). |
 
 ## 9. `station-to-planet`: from a station to another planet
 
@@ -270,6 +291,47 @@ about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees a
 | **Today** | Waits until the moon is back at its recorded place, about 50 days. | Same. |
 | **Decided** | Same as routes (12-23 21:04). Not built. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Not built. |
 | **Open** | Same question. | The other tilted or stretched moons (Gilly, Bop, Pol). |
+
+## Coverage check
+
+Done on 12-23 on his request (21:27), by going through every start (ground, orbit, station), every end (the same three) and
+every pair of bodies: the same body, a planet and its moon in both directions, two moons of one planet, two planets, a planet
+and a moon of another planet in both directions, and moons of two different planets. That is 72 kinds of trip, plus trips to
+and from an orbit round the Sun, and chains of trips. Checked by reading this file, not by flying each one.
+
+| Trip | Rule |
+|---|---|
+| Same body | Sections 1 to 5. |
+| Planet and its own moon, both directions | Section 6, Minmus section 16. |
+| Two moons of one planet | Section 7. |
+| Two planets | Sections 8 and 9. |
+| Planet to a moon of another planet | Section 11, from a station with section 9. |
+| Moon to another planet | Section 10. |
+| Moon of one planet to a moon of another | No section. See gap 1. |
+| To or from an orbit round the Sun | No section. See gap 2. |
+| Chains with stops, the way back included | Each trip by its own section, the wait at the stop before (line 2 of "Where a wait goes"). |
+
+These have no line of their own, and follow from the rules above (not rulings):
+
+- A start or an end in an orbit without a station has nothing to meet there: the path is turned as a whole.
+- From a station down to the ground: the ship leaves the real station and waits docked, then in the orbit it flew, until its
+  landing place has turned under it.
+- A stop on the ground can wait like a docked one: the ship stays landed until the next station, moon or window is in place.
+- Undocking and docking again at the same station is one stop (12-20 14:57).
+- A dock or a far moon that a direct path cannot be aimed at: the next window where it can be.
+
+**Gaps, open for his word, each with a proposal:**
+
+1. From a moon of one planet to a moon of another (Mun to Ike). Proposal: sections 10 and 11 together: leave when the first
+   moon is back in place, on a path aimed so that the second one is in place on arrival.
+2. A station or ship in an orbit round the Sun. Proposal: treat it like a planet: a new path for every window.
+3. Two ships of the same mission that part and meet again (a lander and its mother ship). Proposal: they stay together as
+   recorded, and laps are added or trimmed for both at once.
+4. A slingshot past a moon (Tylo on arrival at Jool). Proposal: like a slingshot past a planet, the moon has to be in place too.
+
+Open before this check, in their own sections: a big burn round the Sun (13), how far planets may be off for a slingshot (14),
+stations in a tilted orbit (2), Gilly, Bop and Pol (16), a rest shorter than one lap of Station A (9), a Station A without a
+tank (3), what the 2% is measured on, and the 100 m/s limit for aiming.
 
 ## Where the rules are built
 
