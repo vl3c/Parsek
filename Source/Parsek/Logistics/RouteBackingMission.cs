@@ -1998,6 +1998,7 @@ namespace Parsek.Logistics
                     GridOriginUT = double.NaN,
                     GridOriginKnown = false,
                     CoastLapSeconds = route.LadderNextCoastLapSeconds,
+                    Later = route.LadderNextWaits,
                 };
             }
             if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)

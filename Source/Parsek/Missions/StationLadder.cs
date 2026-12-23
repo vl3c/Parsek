@@ -60,10 +60,9 @@ namespace Parsek
         public double ToleranceSeconds;
         /// <summary>The recorded meeting this station is timed to (the dock, or its approach).</summary>
         public double DockUT;
-        /// <summary>The docked waiting left out before this dock
-        /// (<see cref="StationLadderStay"/>): it comes this many seconds earlier in the run, on
-        /// every launch.</summary>
-        public double StayCutSeconds;
+        /// <summary>How many of the ladder's later places (<see cref="StationLadderInput.Later"/>)
+        /// lie before this dock and move it.</summary>
+        public int LaterPlaces;
     }
 
     /// <summary>
@@ -151,13 +150,14 @@ namespace Parsek
         /// <summary>The coast rung 2 adds laps to; null when the run has none (rungs 1 and 4
         /// only).</summary>
         public StationLadderCoast Coast;
-        /// <summary>The docked wait at the destination and the whole laps of it every run leaves
-        /// out; unset when none is handed in, <see cref="StayReason"/> when no lap can be left
-        /// out.</summary>
+        /// <summary>The docked wait at the destination; unset when none is handed in,
+        /// <see cref="StayReason"/> says why its laps are flown as recorded.</summary>
         public StationLadderStay Stay;
-        public long StayLaps;
-        public double StayCutSeconds;
         public string StayReason;
+        /// <summary>Where a run can wait after its first dock, in recorded order. Never null.</summary>
+        public LadderPlace[] Later = Array.Empty<LadderPlace>();
+        /// <summary>The recorded run's length, not a number while nothing needs it.</summary>
+        public double SpanSeconds = double.NaN;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -189,6 +189,8 @@ namespace Parsek
         /// <summary>The coast lap <see cref="Laps"/> is counted in (seconds); 0 with no changed
         /// lap, and when it is not known (a base saved before the lap was).</summary>
         public double CoastLapSeconds;
+        /// <summary>The waits after the first dock the run was launched with; null for none.</summary>
+        public LadderWait[] Later;
         /// <summary>True when the build derived the base from cursors that counted another clock:
         /// the launches an earlier ladder build announced are then another chain's.</summary>
         public bool Derived;
@@ -226,6 +228,11 @@ namespace Parsek
         public long Laps;
         /// <summary>The coast lap <see cref="Laps"/> is counted in; 0 with no changed lap.</summary>
         public double CoastLapSeconds;
+        /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
+        /// every one is as recorded.</summary>
+        public long[] LaterSteps;
+        /// <summary>The same as the route saves it.</summary>
+        public LadderWait[] Later;
         public StationLadderGrid Grid;
         public long GridK;
         public double GridOriginUT;
@@ -361,23 +368,6 @@ namespace Parsek
         /// this much (seconds) and stay the same launch (4.6 item 3).</summary>
         internal const double CommitmentMoveSlackSeconds = 1e-3;
 
-        // Grid rounding slack, in grid steps: a launch exactly at a bound is on the bound.
-        private const double GridEpsilon = 1e-9;
-
-        /// <summary>The first grid step whose UT is at or after <paramref name="ut"/>
-        /// (<c>origin + k * period &gt;= ut</c>, to rounding). The one ceiling both grids and both
-        /// rungs use. Pure.</summary>
-        internal static long GridCeil(double ut, double origin, double period)
-        {
-            return (long)Math.Ceiling((ut - origin) / period - GridEpsilon);
-        }
-
-        /// <summary>The last grid step whose UT is at or before <paramref name="ut"/>. Pure.</summary>
-        internal static long GridFloor(double ut, double origin, double period)
-        {
-            return (long)Math.Floor((ut - origin) / period + GridEpsilon);
-        }
-
         /// <summary>The route's base token (lock plan 4.6 item 5): <c>floor(baseCycle / 4096)</c>,
         /// "-" without a base. Pure.</summary>
         internal static string BaseToken(long baseCycle)
@@ -431,7 +421,8 @@ namespace Parsek
         /// </summary>
         internal static bool TryBuildInput(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, string tag,
-            out StationLadderInput input, StationLadderCoast coast = null, StationLadderStay stay = default)
+            out StationLadderInput input, StationLadderCoast coast = null, StationLadderStay stay = default,
+            StationLadderCoast coastBack = null)
         {
             input = null;
             if (!IsLadderConstraintSet(constraints) || double.IsNaN(ut0) || double.IsInfinity(ut0))
@@ -473,8 +464,10 @@ namespace Parsek
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
-            if (stay.IsSet)
-                ApplyStay(input, stay);
+            if (coast != null)
+                input.SpanSeconds = coast.SpanSeconds;
+            if (stay.IsSet || coastBack != null)
+                ApplyLaterPlaces(input, stay, coastBack);
             return true;
         }
 
@@ -497,20 +490,20 @@ namespace Parsek
         /// is the first-play floor; <paramref name="ladderBase"/> the route's chain base;
         /// <paramref name="committedLaunches"/> the previous build's announced launches;
         /// <paramref name="buildUT"/> the game UT of the build (NaN: none), which no launch derived
-        /// in place of an announced one may precede; <paramref name="stay"/> the docked wait the runs
-        /// shorten. False when the input is degenerate. Pure apart from one Verbose line.
+        /// in place of an announced one may precede; <paramref name="stay"/> and
+        /// <paramref name="coastBack"/> where a run can wait after its first dock. False when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildSchedule(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches,
             StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
-            double buildUT = double.NaN, StationLadderStay stay = default)
+            double buildUT = double.NaN, StationLadderStay stay = default, StationLadderCoast coastBack = null)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return false;
-            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay))
+            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay, coastBack))
                 return false;
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
@@ -528,13 +521,14 @@ namespace Parsek
                     $"biasD={input.DestinationBiasSeconds.ToString("F2", ic)}s " +
                     $"tolD={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s strict={input.Strict.Length.ToString(ic)} " +
                     $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
-                    (stay.IsSet
-                        ? $"stay=[{stay} skipped={input.StayLaps.ToString(ic)} why={input.StayReason ?? "fits"}] "
-                        : "") +
+                    (stay.IsSet ? $"stay=[{stay} {input.StayReason ?? "used"}] " : "") +
+                    (stay.IsSet || coastBack != null ? $"later=[{string.Join("; ", input.Later)}] " : "") +
                     $"cap={input.CapSeconds.ToString("F0", ic)}s floor={floorUT.ToString("F2", ic)} " +
                     $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
                     $"firstCycle={first.Cycle.ToString(ic)} firstLaunch={first.LaunchUT.ToString("F2", ic)} " +
-                    $"firstRung={first.Rung.ToString(ic)} firstLaps={first.Laps.ToString(ic)} kept={candidate.CommittedLaunchesKept.ToString(ic)} " +
+                    $"firstRung={first.Rung.ToString(ic)} firstLaps={first.Laps.ToString(ic)} " +
+                    (input.Later.Length > 0 ? $"firstWaits=[{FormatWaits(first.Later)}] " : "") +
+                    $"kept={candidate.CommittedLaunchesKept.ToString(ic)} " +
                     $"buildUT={buildUT.ToString("F2", ic)}");
             }
             return true;

@@ -6,7 +6,8 @@ namespace Parsek
     // (docs/dev/plans/plan-one-wait-schedule.md sections 3 and 4): a run is an ordered list of
     // places where it can wait and an ordered list of meetings it has to be on time for.
     // Every number is relative to the recorded flight: no change at any place is the recording.
-    // Nothing in production builds one yet.
+    // The station ladder builds one for a run that can wait after its first dock
+    // (StationLadder.ToWaitPlan).
 
     /// <summary>Where a run can wait. The order of the members is the tie-break of the search
     /// (plan section 4 step 5): between two choices that reach the same pass of the object met,
@@ -50,7 +51,7 @@ namespace Parsek
     /// <summary>Which launch wins when several meet everything.</summary>
     internal enum WaitOrder : byte
     {
-        /// <summary>The station ladder's rule (<see cref="LadderLaunchRule.DocksSoonest"/>).</summary>
+        /// <summary>The station ladder's rule: the launch that docks soonest.</summary>
         DocksSoonest = 0,
         /// <summary>The first launch that fits, then the fewest changed laps (the pad's rule).</summary>
         FirstLaunchFewestLaps = 1,

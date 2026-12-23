@@ -725,6 +725,10 @@ namespace Parsek.Logistics
         /// before it was kept.</summary>
         public double LadderBaseCoastLapSeconds;
 
+        /// <summary>The waits after the first dock the base launch flies (laps docked at the
+        /// destination, laps of the coast back); null for none. A run under way keeps them.</summary>
+        internal LadderWait[] LadderBaseWaits;
+
         /// <summary>
         /// The ladder launch announced after the base (4.6 item 4): seeds the schedule's
         /// commitment after a load, so an announced launch keeps its cycle, rung and UT while it
@@ -745,6 +749,9 @@ namespace Parsek.Logistics
         /// <summary>The coast lap <see cref="LadderNextLaps"/> is counted in (see
         /// <see cref="LadderBaseCoastLapSeconds"/>).</summary>
         public double LadderNextCoastLapSeconds;
+
+        /// <summary>The same of the announced launch (see <see cref="LadderBaseWaits"/>).</summary>
+        internal LadderWait[] LadderNextWaits;
 
         /// <summary>True when the route stores a ladder base: a cycle, a known rung, and a
         /// finite UT (a virtual base carries its floor UT).</summary>
@@ -796,6 +803,8 @@ namespace Parsek.Logistics
             LadderNextRung = from.LadderNextRung;
             LadderNextLaps = from.LadderNextLaps;
             LadderNextCoastLapSeconds = from.LadderNextCoastLapSeconds;
+            LadderBaseWaits = from.LadderBaseWaits;
+            LadderNextWaits = from.LadderNextWaits;
         }
 
         /// <summary>Forgets the ladder base and the announced launch (the cursors were reset,
@@ -807,6 +816,7 @@ namespace Parsek.Logistics
             LadderBaseRung = 0;
             LadderBaseLaps = 0;
             LadderBaseCoastLapSeconds = 0.0;
+            LadderBaseWaits = null;
             ClearLadderNext();
         }
 
@@ -818,6 +828,7 @@ namespace Parsek.Logistics
             LadderNextRung = 0;
             LadderNextLaps = 0;
             LadderNextCoastLapSeconds = 0.0;
+            LadderNextWaits = null;
         }
 
         /// <summary>

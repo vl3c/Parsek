@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 
 namespace Parsek
 {
@@ -54,10 +53,6 @@ namespace Parsek
             }
             launchUT = why == null ? search.LaunchUT : double.NaN;
             choice = search.Describe(why);
-            if (why == BudgetSpent && !MissionPeriodicity.SuppressLogging)
-                ParsekLog.InfoRateLimited("MissionPeriodicity", "wait-plan-budget." + input.Tag,
-                    "wait plan: mission=" + input.Tag + " due=" + dueUT.ToString("F2", CultureInfo.InvariantCulture)
-                    + " no launch: " + MaxTries.ToString(CultureInfo.InvariantCulture) + " tries spent", 60.0);
             return why == null;
         }
 
@@ -341,7 +336,7 @@ namespace Parsek
             private long LastStep(double from, double origin)
             {
                 double until = from + input.CapSeconds;
-                return Finite(until) ? StationLadder.GridFloor(until, origin, gridStep) : long.MaxValue;
+                return Finite(until) ? PhaseGrid.Floor(until, origin, gridStep) : long.MaxValue;
             }
 
             // A launch the ladder could take, with every later wait.
@@ -518,7 +513,7 @@ namespace Parsek
                         return false;
                     double at = sum + leg.RestSeconds + laps.Seconds;
                     double arg = at + (m.BiasSeconds - gridBias);
-                    double number = Math.Round((arg - MissionPeriodicity.SignedPhaseWrap(arg, m.PeriodSeconds)) / m.PeriodSeconds);
+                    double number = Math.Round((arg - PhaseGrid.SignedWrap(arg, m.PeriodSeconds)) / m.PeriodSeconds);
                     if (pass.Count > 0 && number != passNumber)
                     {
                         if (TakeFromPass(index, leg, sum, pass, double.NaN))
@@ -605,7 +600,7 @@ namespace Parsek
 
             private double ErrorAt(double sum, in WaitMeeting m)
             {
-                return MissionPeriodicity.SignedPhaseWrap(sum + (m.BiasSeconds - gridBias), m.PeriodSeconds);
+                return PhaseGrid.SignedWrap(sum + (m.BiasSeconds - gridBias), m.PeriodSeconds);
             }
 
             private double FirstWait(Leg leg, double sum)
@@ -807,8 +802,8 @@ namespace Parsek
         // a number).
         private static long FirstStep(double from, double afterUT, double origin, double step)
         {
-            long k = StationLadder.GridCeil(from, origin, step);
-            return Finite(afterUT) ? Math.Max(k, StationLadder.GridFloor(afterUT, origin, step) + 1) : k;
+            long k = PhaseGrid.Ceil(from, origin, step);
+            return Finite(afterUT) ? Math.Max(k, PhaseGrid.Floor(afterUT, origin, step) + 1) : k;
         }
 
         private static bool IsCounted(WaitKind kind)

@@ -83,6 +83,7 @@ namespace Parsek.Logistics
                 Rung = route.LadderBaseRung,
                 Laps = route.LadderBaseLaps,
                 CoastLapSeconds = route.LadderBaseCoastLapSeconds,
+                Later = route.LadderBaseWaits,
             };
         }
 
@@ -202,6 +203,7 @@ namespace Parsek.Logistics
                     Rung = newest.Rung,
                     Laps = newest.Laps,
                     CoastLapSeconds = newest.CoastLapSeconds,
+                    Later = newest.Later,
                 };
             }
             else

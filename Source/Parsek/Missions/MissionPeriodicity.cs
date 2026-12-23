@@ -1228,17 +1228,7 @@ namespace Parsek
         /// degenerate period or a non-finite delta. Pure.
         /// </summary>
         internal static double SignedPhaseWrap(double deltaSeconds, double period)
-        {
-            if (double.IsNaN(period) || double.IsInfinity(period) || period <= 0.0
-                || double.IsNaN(deltaSeconds) || double.IsInfinity(deltaSeconds))
-                return double.NaN;
-            double m = deltaSeconds % period;
-            if (m < 0.0)
-                m += period;
-            if (m > 0.5 * period)
-                m -= period;
-            return m;
-        }
+            => PhaseGrid.SignedWrap(deltaSeconds, period);
 
         // === Zero-drift per-window reschedule solver (plan section 2) ===========================
 
@@ -1652,7 +1642,8 @@ namespace Parsek
             string ladderTag = null,
             StationLadderCoast ladderCoast = null,
             double ladderBuildUT = double.NaN,
-            StationLadderStay ladderStay = default)
+            StationLadderStay ladderStay = default,
+            StationLadderCoast ladderCoastBack = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1667,7 +1658,8 @@ namespace Parsek
             if (StationLadder.IsLadderConstraintSet(constraints))
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
-                    committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay);
+                    committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay,
+                    ladderCoastBack);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -3330,6 +3322,10 @@ namespace Parsek
         /// <summary>Station ladder only: the lap of the coast <see cref="ShiftRevs"/> counts, 0
         /// when it counts none or a launch seeded from the save does not know it.</summary>
         public double CoastLapSeconds;
+
+        /// <summary>Station ladder only: the launch's waits after its first dock, null for
+        /// none.</summary>
+        public LadderWait[] Later;
     }
 
     /// <summary>
@@ -4068,41 +4064,52 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> staticCuts, double spanSeconds,
             long d, double residualSeconds, bool withinTolerance, double holdUT = double.NaN)
         {
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = staticCuts;
-            LoopInsert[] inserts = null;
-            if (d < 0)
+            List<GhostPlaybackLogic.LoopCut> cuts = null;
+            List<LoopInsert> inserts = null;
+            AddLapChange(runStartUT, runEndUT, periodSeconds, holdUT, d, ref cuts, ref inserts);
+            if (cuts != null && staticCuts != null)
             {
-                var merged = new List<GhostPlaybackLogic.LoopCut>(
-                    (staticCuts?.Count ?? 0) + 1);
-                if (staticCuts != null)
-                    merged.AddRange(staticCuts);
-                merged.Add(new GhostPlaybackLogic.LoopCut
-                {
-                    StartUT = runStartUT,
-                    LengthSeconds = -d * periodSeconds,
-                });
-                // The clock walks the cuts in recorded order; a ladder's docked wait lies after
-                // the coast.
-                merged.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
-                cuts = merged;
+                cuts.AddRange(staticCuts);
+                // The clock walks the cuts in recorded order.
+                cuts.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             }
-            else if (d > 0)
+            return MakeTimingEntry(
+                recordedRevs + d, residualSeconds, withinTolerance, cuts ?? staticCuts, inserts, spanSeconds);
+        }
+
+        // One place's changed laps: whole laps left out from the start of its stretch, or the
+        // stretch's last lap repeated (with a `holdUT` the clock waits there instead: no lap was
+        // recorded to repeat).
+        private static void AddLapChange(
+            double startUT, double endUT, double lapSeconds, double holdUT, long laps,
+            ref List<GhostPlaybackLogic.LoopCut> cuts, ref List<LoopInsert> inserts)
+        {
+            if (laps < 0)
+            {
+                cuts = cuts ?? new List<GhostPlaybackLogic.LoopCut>();
+                cuts.Add(new GhostPlaybackLogic.LoopCut { StartUT = startUT, LengthSeconds = -laps * lapSeconds });
+            }
+            else if (laps > 0)
             {
                 bool holds = !double.IsNaN(holdUT);
-                inserts = new[]
+                inserts = inserts ?? new List<LoopInsert>();
+                inserts.Add(new LoopInsert
                 {
-                    new LoopInsert
-                    {
-                        AtUT = holds ? holdUT : runEndUT - periodSeconds,
-                        Seconds = d * periodSeconds,
-                        LapSeconds = periodSeconds,
-                        Holds = holds,
-                    },
-                };
+                    AtUT = holds ? holdUT : endUT - lapSeconds,
+                    Seconds = laps * lapSeconds,
+                    LapSeconds = lapSeconds,
+                    Holds = holds,
+                });
             }
+        }
+
+        private static LaunchTimingEntry MakeTimingEntry(
+            long keptRevs, double residualSeconds, bool withinTolerance,
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, IReadOnlyList<LoopInsert> inserts, double spanSeconds)
+        {
             return new LaunchTimingEntry
             {
-                KeptRevs = recordedRevs + d,
+                KeptRevs = keptRevs,
                 ResidualSeconds = residualSeconds,
                 WithinTolerance = withinTolerance,
                 Cuts = cuts,
@@ -4118,13 +4125,13 @@ namespace Parsek
 
         /// <summary>True when launch <paramref name="cycleIndex"/> flies more or fewer laps than
         /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
-        /// and a station ladder launch with extra laps or a shortened docked wait. The body-fixed shift is computed only
+        /// and a station ladder launch that changes the laps of a coast or of its docked wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || ladderStayCuts != null));
+                    && (l.Laps != 0 || l.Later != null));
         }
 
         /// <summary>
@@ -4137,8 +4144,7 @@ namespace Parsek
         internal bool TryGetLaunchTiming(long cycleIndex, out LaunchTimingEntry entry)
         {
             entry = default;
-            // A station ladder has an entry only for a launch with extra or fewer laps (rung 2), or
-            // for every launch when the docked waiting is shortened.
+            // A station ladder has an entry only for a launch that changes a wait.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
                     && ladderTimings.TryGetValue(cycleIndex, out entry);

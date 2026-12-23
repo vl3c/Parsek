@@ -1,17 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
 {
-    // The docked wait a round trip between two orbiting stations leaves out
-    // (docs/dev/plans/plan-route-instant-docks.md step 3): the ship leaves the start station A,
-    // docks at the destination B, waits there, flies back and docks at A. Whole laps of B keep
-    // the ghost where it was, but the way back also needs A in place, so the laps left out are the
-    // most that bring A back inside its tolerance at the return dock. A launch sits on A's own
-    // grid, so the return error does not depend on which launch it is and one number, solved when
-    // the schedule is built, holds for every launch.
+    // The waits a round trip between two orbiting stations can change after its first dock
+    // (docs/dev/plans/plan-one-wait-schedule.md, commit 3): the ship leaves the start station A,
+    // docks at the destination B, waits there, flies back and docks at A. Whole laps docked at B
+    // and whole laps of the coast back keep the ghost where it was, but the way back also needs A
+    // in place, so every launch takes the soonest pass of A they reach.
     //
-    // Nothing hands a stay in yet: with none, every schedule is what it was without this file.
+    // Nothing hands them in yet: with none, every schedule is what it was without this file.
 
     /// <summary>
     /// The one unbroken stretch on rails of a docked wait at a ladder's destination, in recorded
@@ -51,36 +50,34 @@ namespace Parsek
     internal static partial class StationLadder
     {
         internal const string StayUnusable = "stay-unusable";
+        internal const string StayNoWholeLap = "no-whole-lap";
         internal const string StayNotAtDestination = "not-at-the-destination";
         internal const string StayOverlapsCoast = "overlaps-the-coast";
         internal const string StayDockInside = "dock-inside-the-stay";
         internal const string StayOtherStationAfter = "other-station-after";
         internal const string StayReturnNotTimed = "return-not-timed";
-        internal const string StayNoLapFits = "no-lap-fits";
 
-        // A dock this close to the stretch's edge is outside it.
+        /// <summary>The most whole laps a run stays docked beyond the recording.</summary>
+        internal const long MaxExtraDockedLaps = 1024;
+
+        // A dock this close to a stretch's edge is outside it.
         private const double StayEdgeSeconds = 1e-3;
 
         /// <summary>
-        /// How many whole laps of <paramref name="stay"/> a run of <paramref name="input"/> leaves
-        /// out: the most that keep the start station inside its tolerance at every later dock, the
-        /// run flown with no extra laps. 0 with a <paramref name="reason"/> when none does or the
-        /// stay cannot be judged: no later dock at the start station is timed (the way back would
-        /// meet it anywhere), or a later dock is at another station (its lap says nothing about
-        /// this one's, so stay and launch need one search). Pure.
+        /// Why no lap of <paramref name="stay"/> can be changed, null when they can. Refused: no
+        /// whole lap, no later dock at the start station is timed (the way back would meet it
+        /// anywhere), a later dock at another station, or a wait at another station than the
+        /// destination. Pure.
         /// </summary>
-        internal static long SolveStayLaps(StationLadderInput input, in StationLadderStay stay, out string reason)
+        internal static string RefuseStay(StationLadderInput input, in StationLadderStay stay)
         {
-            reason = null;
-            long most = stay.RecordedLaps;
-            if (double.IsNaN(stay.StartUT) || double.IsInfinity(stay.StartUT) || !(stay.SpanSeconds > 0.0)
+            if (!IsFinite(stay.StartUT) || !IsFinite(stay.EndUT) || !IsFinite(stay.LapSeconds) || !(stay.SpanSeconds > 0.0)
                 || stay.EndUT - stay.StartUT >= stay.SpanSeconds)
-                reason = StayUnusable;
-            else if (input.Coast != null && input.Coast.EndUT > stay.StartUT + StayEdgeSeconds)
-                reason = StayOverlapsCoast;
-            if (reason != null)
-                return 0;
-
+                return StayUnusable;
+            if (stay.RecordedLaps == 0)
+                return StayNoWholeLap;
+            if (input.Coast != null && input.Coast.EndUT > stay.StartUT + StayEdgeSeconds)
+                return StayOverlapsCoast;
             bool atDestination = false;
             int returns = 0;
             for (int j = 0; j < input.Strict.Length; j++)
@@ -92,55 +89,73 @@ namespace Parsek
                     continue;
                 }
                 if (!(s.DockUT >= stay.EndUT - StayEdgeSeconds))
-                    reason = StayDockInside; // a dock time that is not a number included
-                else if (s.Role != StationRole.Return)
-                    reason = StayOtherStationAfter;
-                else
-                    returns++;
-                if (reason != null)
-                    return 0;
+                    return StayDockInside; // a dock time that is not a number included
+                if (s.Role != StationRole.Return)
+                    return StayOtherStationAfter;
+                returns++;
             }
-            if (!atDestination)
-                reason = StayNotAtDestination;
-            else if (returns == 0)
-                reason = StayReturnNotTimed;
-            if (reason != null)
-                return 0;
-
-            for (long n = most; n > 0; n--)
-                if (StayLapsFit(input, stay, n))
-                    return n;
-            reason = StayNoLapFits;
-            return 0;
+            return !atDestination ? StayNotAtDestination : returns == 0 ? StayReturnNotTimed : null;
         }
 
-        private static bool StayLapsFit(StationLadderInput input, in StationLadderStay stay, long laps)
+        // The coast back is flown after the destination dock and the docked wait and before the
+        // return dock, and nothing docks inside it.
+        private static bool IsCoastBack(StationLadderInput input, StationLadderCoast back)
         {
-            for (int j = 0; j < input.Strict.Length; j++)
+            double after = input.Strict[0].DockUT;
+            if (input.Coast != null)
+                after = Math.Max(after, input.Coast.EndUT);
+            for (int i = 0; i < input.Later.Length; i++)
+                after = Math.Max(after, input.Later[i].EndUT);
+            if (!(back.StartUT >= after - StayEdgeSeconds) || !(back.PeriodSeconds > 0.0) || back.MaxExtraLaps < back.MinExtraLaps)
+                return false;
+            int returns = 0;
+            for (int j = 1; j < input.Strict.Length; j++)
             {
                 StationLadderStrict s = input.Strict[j];
-                if (s.DockUT <= stay.StartUT + StayEdgeSeconds)
+                if (s.DockUT <= back.StartUT + StayEdgeSeconds)
                     continue;
-                double err = MissionPeriodicity.SignedPhaseWrap(
-                    s.BiasSeconds - input.OriginBiasSeconds - laps * stay.LapSeconds, s.PeriodSeconds);
-                if (double.IsNaN(err) || Math.Abs(err) > s.ToleranceSeconds)
+                if (s.Role != StationRole.Return || !(s.DockUT >= back.EndUT - StayEdgeSeconds))
                     return false;
+                returns++;
             }
-            return true;
+            return returns > 0;
         }
 
-        // Sets what the stay leaves out on the input: the laps, their seconds, and those seconds on
-        // every strict station docked after the stay, whose dock comes that much earlier.
-        private static void ApplyStay(StationLadderInput input, in StationLadderStay stay)
+        // Puts the places a run can wait at after its first dock on the input, in recorded order,
+        // and tells every strict station how many of them lie before it.
+        private static void ApplyLaterPlaces(StationLadderInput input, in StationLadderStay stay, StationLadderCoast back)
         {
-            input.Stay = stay;
-            input.StayLaps = SolveStayLaps(input, stay, out input.StayReason);
-            input.StayCutSeconds = input.StayLaps * stay.LapSeconds;
-            if (input.StayLaps == 0)
+            var places = new List<LadderPlace>();
+            if (stay.IsSet)
+            {
+                input.Stay = stay;
+                input.StayReason = RefuseStay(input, stay);
+                if (input.StayReason == null)
+                    places.Add(new LadderPlace
+                    {
+                        Kind = WaitKind.DockedLaps, StartUT = stay.StartUT, EndUT = stay.EndUT, LapSeconds = stay.LapSeconds,
+                        RecordedLaps = stay.RecordedLaps, MinSteps = -stay.RecordedLaps, MaxSteps = MaxExtraDockedLaps,
+                        HoldUT = double.NaN,
+                    });
+                input.Later = places.ToArray();
+            }
+            if (back != null && IsCoastBack(input, back))
+                places.Add(new LadderPlace
+                {
+                    Kind = WaitKind.CoastLaps, StartUT = back.StartUT, EndUT = back.EndUT, LapSeconds = back.PeriodSeconds,
+                    RecordedLaps = back.RecordedLaps, MinSteps = back.MinExtraLaps, MaxSteps = back.MaxExtraLaps,
+                    HoldUT = back.HoldUT,
+                });
+            input.Later = places.ToArray();
+            if (places.Count == 0)
                 return;
+            input.SpanSeconds = stay.IsSet && stay.SpanSeconds > 0.0 ? stay.SpanSeconds : back.SpanSeconds;
             for (int j = 0; j < input.Strict.Length; j++)
-                if (input.Strict[j].DockUT > stay.StartUT + StayEdgeSeconds)
-                    input.Strict[j].StayCutSeconds = input.StayCutSeconds;
+                for (int i = 0; i < places.Count; i++)
+                    if (input.Strict[j].DockUT > places[i].StartUT + StayEdgeSeconds)
+                        input.Strict[j].LaterPlaces = i + 1;
         }
+
+        private static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
     }
 }

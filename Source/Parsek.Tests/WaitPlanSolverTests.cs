@@ -317,31 +317,22 @@ namespace Parsek.Tests
 
         // ---------------- today's docked wait ----------------
 
-        // The table of StationLadderStayTests: the same laps left out as the core on this branch.
+        // The table of StationLadderStayTests: the laps the old closed-form core left out.
         [Theory]
-        [InlineData(1957.1, 1894.8, 1)]
-        [InlineData(1957.1, 1894.8, 2)]
-        [InlineData(1957.1, 1894.8, 10)]
-        [InlineData(1958.0, 2349.0, 1)]
-        [InlineData(1958.0, 2349.0, 2)]
-        [InlineData(1958.0, 2349.0, 10)]
-        [InlineData(1958.0, 1957.5, 1)]
-        [InlineData(1958.0, 1957.5, 2)]
-        [InlineData(1958.0, 1957.5, 10)]
-        public void ALoneDockedWait_LeavesOutWhatTheStayCoreDoes(double tA, double tB, int days)
+        [InlineData(1957.1, 1894.8, 1, 0)]
+        [InlineData(1957.1, 1894.8, 2, 0)]
+        [InlineData(1957.1, 1894.8, 10, 94)]
+        [InlineData(1958.0, 2349.0, 1, 5)]
+        [InlineData(1958.0, 2349.0, 2, 15)]
+        [InlineData(1958.0, 2349.0, 10, 25)]
+        [InlineData(1958.0, 1957.5, 1, 11)]
+        [InlineData(1958.0, 1957.5, 2, 22)]
+        [InlineData(1958.0, 1957.5, 10, 32)]
+        public void ALoneDockedWait_LeavesOutTheMostLapsThatFit(double tA, double tB, int days, long left)
         {
             double docked = days * KerbinDay, tol = MissionPeriodicity.ComputeStationToleranceSeconds(tA, NaN);
-            var ladder = new StationLadderInput
-            {
-                OriginPeriodSeconds = tA, OriginBiasSeconds = 40.0, Strict = new[]
-                {
-                    new StationLadderStrict { Role = StationRole.Destination, StationPid = 200u, PeriodSeconds = tB, ToleranceSeconds = tB, DockUT = 3000.0 },
-                    new StationLadderStrict { Role = StationRole.Return, StationPid = 100u, PeriodSeconds = tA, BiasSeconds = 40.0, ToleranceSeconds = tol, DockUT = docked + 7000.0 },
-                },
-            };
-            var stay = new StationLadderStay { StationPid = 200u, StartUT = 3000.0, EndUT = 3000.0 + docked, LapSeconds = tB, SpanSeconds = docked + 8000.0 };
-            long left = StationLadder.SolveStayLaps(ladder, stay, out _);
-            WaitPlanInput input = Plan(0.0, new[] { Grid(tA, 40.0), Laps(WaitKind.DockedLaps, tB, stay.RecordedLaps, -stay.RecordedLaps, 1024) },
+            long recorded = (long)Math.Floor(docked / tB);
+            WaitPlanInput input = Plan(0.0, new[] { Grid(tA, 40.0), Laps(WaitKind.DockedLaps, tB, recorded, -recorded, 1024) },
                 new[] { Meet(0, tB, tB, role: WaitRole.Destination), Meet(1, tA, tol, 40.0, WaitRole.Return) });
             for (int k = 0; k < 5; k++)
                 Assert.Equal(-left, Solve(input, k * 100000.0, out _).Steps[1]);
@@ -425,7 +416,7 @@ namespace Parsek.Tests
         // ---------------- the budget ----------------
 
         // Four docks after the launch, the last leg with 1027 x 11 choices: solved well inside the
-        // budget, and, with a last station nothing reaches, ended by it with one line.
+        // budget, and, with a last station nothing reaches, ended by it.
         [Fact]
         public void FourDocks_AreFoundInTheBudget_AndAChainThatNeverFitsEndsAtIt()
         {
@@ -442,13 +433,10 @@ namespace Parsek.Tests
             });
             WaitChoice c = Solve(Chain(16.7, 77.7), 10000.0, out _);
             Assert.True(c.Within);
-            Assert.DoesNotContain(logLines, l => l.Contains("wait plan:"));
 
             // Every other number is a whole number of hundredths, so no sum closes a half one.
             WaitChoice none = Refused(Chain(1e-3, 77.705), WaitPlanSolver.BudgetSpent, 10000.0);
             Assert.Equal(WaitPlanSolver.MaxTries, none.Tries);
-            Assert.Contains("[MissionPeriodicity] wait plan: mission=m-wait due=10000.00 no launch: 200000 tries spent",
-                Assert.Single(logLines, l => l.Contains("wait plan:")));
         }
 
         // ---------------- what cannot be used (section 7) ----------------
