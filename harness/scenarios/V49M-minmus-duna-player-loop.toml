@@ -38,12 +38,14 @@ id = "V49M-minmus-duna-player-loop"
 #      it was a jump of one sphere radius), and both windows say `departure turn engaged ... moon=Minmus`.
 #   3. It meets Duna: the transfer ends at the turned recorded arrival (`arriveAnchor=shell`) and the
 #      crossing Sun to Duna is clean.
+#   4. The ship moves through its capture burn at Duna, on the path turned with the window (one stop
+#      inside the burn, added 2026-12-23, never flown). The line needs the turn and a placed ghost.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane loops this host.   2 waits: explicit-UT, maxRate=1.
 #   3 dwells: 12 s, sized above.              4/5 not applicable.
 #   6 fail fast: retry "none", deterministic. 7 windows: exact recording count.
-#   8 tier: operator; expected wall about 230 s (132 s of 1x dwell, boot and load).
+#   8 tier: operator; expected wall about 230 s (144 s of 1x dwell, boot and load).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
@@ -88,6 +90,9 @@ steps = [
   # 180 s after it, around Duna.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6277817}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6277829}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # In the capture burn at Duna (218 s long), 100 s after it starts.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6326275}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6326287}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 1, 60 s before leaving Minmus.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19551680}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19551692}", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -121,6 +126,8 @@ required = [
   "MissionLoopUnit: mission='[^']*' moon turn ELIGIBLE \\(Minmus, about its own orbit\\): window 0 turn=-?[0-9.]+deg launchShift=",
   "departure turn engaged member=\\S+ window=0 psiD=-?[0-9.]+ left=[0-9.]+ moon=Minmus offBest=",
   "departure turn engaged member=\\S+ window=1 psiD=-?[0-9.]+ left=[0-9.]+ moon=Minmus offBest=",
+  # The ship flies its capture burn on the turned path (todo REAIM-MAP-LEG-TURN-LEFTOVERS); it stood still.
+  "Orbit-turned re-aim ghost placed on its recorded section: rec=\\S+ ut=[0-9.]+ section=\\d+ \\[[^\\]]*\\] body=Duna ",
   # The moon is in place on both launches, no jump at Kerbin's edge on either, and Duna is met.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Minmus to=Kerbin verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Duna verdict=clean ",

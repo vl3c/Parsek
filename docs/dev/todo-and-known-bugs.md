@@ -454,11 +454,23 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet a map line can be drawn off its orbit or for the previous window [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
+## ~~REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet the ship stands still in its capture burn, and a map line can be drawn off its orbit or for the previous window~~ DONE 2026-12-23, RE-FLIGHT OWED [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
-- MAP2-1: `ResolveLandingTurnedMapOrbitSegments` returns nothing for an orbit arrival, so a burn between two target orbits is anchored to the unturned ones. MAP2-2: the anchor slides a long leg on a tilted orbit. ~~MAP2-3: two caches key a window by number only, so a loop turned off and on shows the old path.~~ DONE 2026-12-22 (branch `claude/review-small-b`): the Director's chain key and the run arcs' key carry the window's plan digest (`GhostMapPresence.ResolveReaimWindowDigest`), for a turned later piece its transfer member's, in orbit and in landing loops; tests `ReaimWindowCacheKeyTests`.
-- Left from REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS: the 3D ghost of an orbit arrival stands still during the capture burn.
-- Proof: tests `MAP2-1`, `MAP2-2`. Fix: return the turned list for every turned window and turn the leg before anchoring (one change).
+Measured headless on the recorded flights to other planets, windows 0 to 2, through the real unit builder, resolver, positioner and map leg code. All three still happened.
+
+| what | before | after |
+|---|---|---|
+| the ghost of an orbit arrival stands still in its capture burn | 666.5 s moho, 565.0 dres, 242.5 duna-direct, 524.0 eeloo, 816.5 eve, 469.0 jool, 218.5 minmus-duna, 219.0 minmus-kpark, 96.0 mun-duna | 0 s; within 5 m of the recorded path turned with the window |
+| MAP2-1: a burn at the target is drawn on the map at the orbits before the turn | duna-direct 960 to 2,824 km, minmus-kpark 919 to 1,696 km, mun-duna 780 to 1,456 km | within 20 m of the turned path |
+| MAP2-2: a burn between two turned orbits slides off its path | up to 16.3 km jool, 10.8 km duna-direct-landing, 10.5 km duna-direct, 8.9 km eeloo, 3.4 km moho | at most 12 m |
+
+- Cause: an orbit arrival turns its orbits by the window's angle, but nothing carried that angle to the samples recorded over the ground. The flight positioner refused them, and the map returned the turned orbits only for a landing. The anchor also read the turn as motion along the orbit, so on a tilted orbit it slid the leg.
+- Fix, one source for flight, map, Tracking Station and Space Center: the loop unit's clock (`LaunchCutClock`) carries the window's arrival turn (`LaunchSideTurn.AtArrival`, from `MissionLoopUnitBuilder.ArrivalOrbitTurnOf`) next to the launch turn, and `TurnAt` answers for the recorded time read. The recorded sections of an orbit arrival are named as a landing's are (`ReaimPlaybackResolver.MayTurnArrival`), and the map returns the turned orbits for both. `AnchorPoleTurnDegrees` turns a leg about the pole before it is anchored. A later piece that already hands out turned samples (`TurnedConicBody`) does not take the angle twice.
+- Bit-identical: a window with no turn, a landing (it waits instead) and every faithful loop carry no arrival turn (`OnlyATurnedOrbitArrival_CarriesAnArrivalTurn`, `ReaimLandingCensusTests`).
+- Tests `ReaimTurnedArrivalBurnTests` (35 cases), each red with its part of the fix taken out (six mutations).
+- MAP2-3 (two caches keyed a window by number only, so a loop turned off and on showed the old path): DONE 2026-12-22, the Director's chain key and the run arcs' key carry the plan digest (`GhostMapPresence.ResolveReaimWindowDigest`); tests `ReaimWindowCacheKeyTests`.
+- Not changed, a general rule of the map: a line that has no orbit on both sides, ahead of the ship, is drawn over the ground and is exact at the ship only.
+- Owed: V49M, which now stops inside the capture burn at Duna and requires `Orbit-turned re-aim ghost placed on its recorded section: ... body=Duna`.
 
 ---
 

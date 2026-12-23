@@ -601,7 +601,7 @@ namespace Parsek.Display
             if (rec == null || body == null || m < 2 || leg.scratchScaledSpace == null) return false;
 
             // The bracket, the seam conics and the diagnostics all index ONE list: the window's
-            // turned list for a target-body leg of a landing-turned window
+            // turned list for a target-body leg of an arrival-turned window
             // (SelectLegAnchorSegments), the recording's own segments otherwise.
             List<OrbitSegment> segs = anchorSegments ?? rec.OrbitSegments;
             FindBracketingOrbitSegments(

@@ -358,7 +358,7 @@ namespace Parsek.Display
             // conic seam so the leg CONNECTS the loiter/hyperbola lines instead of drawing
             // ~96 deg off under the loop shift. No-op for legs not bracketed both sides (launch
             // ascent / descent-to-surface) and where body-fixed already matches the conic.
-            // A target-body leg of a landing-turned re-aim window anchors on the window's turned conics
+            // A target-body leg of an arrival-turned re-aim window anchors on the window's turned conics
             // (anchorSegments, SelectLegAnchorSegments); null = the recording's own segments.
             bool anchored = TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);
             // Persist this draw's anchor outcome so the marker-ride fallback knows whether the drawn line

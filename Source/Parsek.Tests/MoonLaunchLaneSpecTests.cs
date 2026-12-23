@@ -101,7 +101,14 @@ namespace Parsek.Tests
                     (Off: launch1 + Off(moonExitUT) + 60.0, Body: "Kerbin", Cycle: 1L),
                     (Off: launch1 + Off(planetExitUT) - 20000.0, Body: "Kerbin", Cycle: 1L),
                     (Off: launch1 + Off(planetExitUT) + 600.0, Body: "Sun", Cycle: 1L),
-                };
+                }.ToList();
+                // V49M also stops inside the capture burn, where the ghost stood still.
+                if (id.StartsWith("V49M", StringComparison.Ordinal))
+                {
+                    const double captureBurnUT = 11604675.489;
+                    Assert.Contains(u.Committed.SelectMany(r => r.OrbitSegments), s => Math.Abs(s.endUT - captureBurnUT) < 0.01);
+                    want.Insert(7, (Off: Off(captureBurnUT) + 100.0, Body: "Duna", Cycle: 0L));
+                }
                 output.WriteLine(id + ": " + string.Join(" ", want.Select(w => Math.Round(w.Off).ToString("F0", IC))));
 
                 string spec = Spec(id);
@@ -110,7 +117,7 @@ namespace Parsek.Tests
                 Assert.Equal(want.Select(w => (long)Math.Round(w.Off)), jumps);
                 Assert.Equal(jumps.Select(j => j + 12), dwells);
                 List<OrbitSegment> legs = u.Committed.SelectMany(r => r.OrbitSegments).ToList();
-                for (int i = 0; i < want.Length; i++)
+                for (int i = 0; i < want.Count; i++)
                 {
                     foreach (long at in new[] { jumps[i], dwells[i] })
                     {
@@ -138,7 +145,7 @@ namespace Parsek.Tests
                     Crossing(targetRec, "u0", "Sun", "Duna", "clean"),
                     Crossing(moonRec, "u1", moon, "Kerbin", "clean"),
                 };
-                string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:" }; // written by the seam and the resolver
+                string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:", "Orbit-turned re-aim ghost placed" }; // written by the seam, the resolver and the positioner
                 List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
                 Assert.True(required.Count >= 7);
                 foreach (string p in required.Where(p => !flightOnly.Any(p.StartsWith)))

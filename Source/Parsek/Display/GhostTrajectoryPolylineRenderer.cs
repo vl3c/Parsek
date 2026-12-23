@@ -1551,7 +1551,7 @@ namespace Parsek.Display
                 // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredBodyFixedShiftFor).
                 public LoopTurnBack turnBack;
                 // The segment list the conic anchor and the head publish bracket the leg with: a
-                // landing-turned re-aim window's turned list for a leg on its target body (todo
+                // arrival-turned re-aim window's turned list for a leg on its target body (todo
                 // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), a departure-turned one's for
                 // a leg on its launch planet, null (the recording's own
                 // segments) for every other leg.

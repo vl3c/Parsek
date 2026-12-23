@@ -64,7 +64,7 @@ namespace Parsek
             if (!foundSegment)
             {
                 // No segment covers the UT. A re-aim window flies its recorded launch there, and a
-                // landing-turned one names the member's own recorded sections; anything else leaves
+                // arrival-turned one names the member's own recorded sections; anything else leaves
                 // the model where it is.
                 if (!TryPositionRecordedLaunch(index, traj, state, ut))
                     TryPositionLandingTurnSection(index, traj, state, ut);
