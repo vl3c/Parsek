@@ -174,9 +174,11 @@ namespace Parsek
             const string outside = "0 points: flown with parts outside this game's list: ", changed = "0 points: flown with changed values: ";
             int outsideCount, changedCount;
             List<string> outsideNames = PartsFor(entry, false, out outsideCount), changedNames = PartsFor(entry, true, out changedCount);
-            int changedAtLeast = Some(changed, changedNames, changedCount, 0).Length;
-            text.Append(Some(outside, outsideNames, outsideCount, HoverMost - text.Length - changedAtLeast));
-            text.Append(Some(changed, changedNames, changedCount, HoverMost - text.Length));
+            // A flight's list ends there, whatever else was aboard.
+            string end = entry.Uncounted.Count >= UncountedPathWalk.MostListed ? " or more" : "";
+            int changedAtLeast = Some(changed, changedNames, changedCount, 0, end).Length;
+            text.Append(Some(outside, outsideNames, outsideCount, HoverMost - text.Length - changedAtLeast, end));
+            text.Append(Some(changed, changedNames, changedCount, HoverMost - text.Length, end));
         }
 
         /// <summary>The first few parts there were on the way by the date; a player's file can list thousands.</summary>
@@ -430,16 +432,16 @@ namespace Parsek
         /// A space, <paramref name="label"/> and as many of the names as <paramref name="room"/> holds, the rest
         /// of <paramref name="count"/> as a number; the number alone when not even one fits. Empty for no name.
         /// </summary>
-        private static string Some(string label, List<string> names, int count, int room)
+        private static string Some(string label, List<string> names, int count, int room, string end = "")
         {
             for (int named = names.Count; named > 0; named--)
             {
                 string text = " " + label + string.Join(", ", names.GetRange(0, named))
-                    + (named < count ? " +" + (count - named).ToString(Ic) : "") + ".";
+                    + (named < count ? " +" + (count - named).ToString(Ic) : "") + end + ".";
                 if (text.Length <= room)
                     return text;
             }
-            return count == 0 ? "" : " " + label + count.ToString(Ic) + ".";
+            return count == 0 ? "" : " " + label + count.ToString(Ic) + end + ".";
         }
 
         /// <summary>Real time, in days of 24 hours. The other PC's clock may be ahead of this one.</summary>

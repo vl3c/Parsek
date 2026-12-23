@@ -53,6 +53,13 @@ namespace Parsek
         internal const string WhyOutside = "outside";
         internal const string WhyChanged = "changed";
 
+        /// <summary>
+        /// So many parts are listed for a recording, the earliest: the first date decides what scores. Each
+        /// recording of a ship repeats its list, and a standing has room for only so many rows
+        /// (<see cref="StandingCodec.MaxRows"/>).
+        /// </summary>
+        internal const int MostListed = 4;
+
         private readonly Dictionary<string, StandingMark> noMarks = new Dictionary<string, StandingMark>();
         private readonly HashSet<string> noNames = new HashSet<string>();
         private readonly RaceContentTable table;
@@ -79,8 +86,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// By recording id, one mark per part name at its earliest date on the way, ordered by date and name.
-        /// A recording with none is not in it. A parent that is not among <paramref name="nodes"/> is passed
+        /// By recording id, one mark per part name at its earliest date on the way, ordered by date and name, and
+        /// the first <see cref="MostListed"/> of them. A recording with none is not in it. A parent that is not among <paramref name="nodes"/> is passed
         /// over, and so is one that is its own ancestor.
         /// </summary>
         internal Dictionary<string, List<StandingMark>> Run(IEnumerable<PathNode> nodes)
@@ -126,6 +133,8 @@ namespace Parsek
                     int byDate = a.UT.CompareTo(b.UT);
                     return byDate != 0 ? byDate : string.CompareOrdinal(a.Detail, b.Detail);
                 });
+                if (rows.Count > MostListed)
+                    rows.RemoveRange(MostListed, rows.Count - MostListed);
                 result[node.Id] = rows;
             }
             return result;

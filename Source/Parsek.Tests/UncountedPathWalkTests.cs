@@ -177,6 +177,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void OnlyTheEarliestFewAreListed_EachForItself()
+        {
+            PathNode ship = Node("a", Enumerable.Range(0, 40).Select(p => Part("mod.part" + p.ToString("D2"), 1000 - p)).ToArray());
+            var marks = Run(ship, After(Node("b", Part("aa", 5)), 963, "a"));
+            Assert.Equal("outside mod.part39@961, outside mod.part38@962, outside mod.part37@963, outside mod.part36@964", Text(marks, "a"));
+            Assert.Equal("outside aa@5, outside mod.part39@961, outside mod.part38@962, outside mod.part37@963", Text(marks, "b"));
+        }
+
+        [Fact]
         public void AChainOfThousands_CostsLittle_AndFillsNoStack()
         {
             var nodes = new List<PathNode>();

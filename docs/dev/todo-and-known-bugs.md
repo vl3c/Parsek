@@ -1693,8 +1693,8 @@ counts the installed parts that do not count. The debug actions that mark a save
 
 ## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R3E-25, design 7.12; the import check is open; not seen in game]
 
-Each flight a player shares lists the parts on the way to its vessel that are outside the race's part sets or
-have changed values, each from its first date (`RaceCore/UncountedPathWalk.cs`,
+Each flight a player shares lists the four earliest parts on the way to its vessel that are outside the race's
+part sets or have changed values, each from its first date (`RaceCore/UncountedPathWalk.cs`,
 `RaceExport/RaceExportSource.Uncounted.cs`). A flight recorded while the tree, the physics settings or the
 planets differ carries a `ContentDiffers` tool use, and a node bought under another tree marks the save.
 Single player records none of it. As built: `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-25.
@@ -2817,7 +2817,7 @@ Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends
 
 Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
 
-## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [BUILT 2026-12-23, branch `mp/r6-04-notes`; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
+## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [MERGED 2026-12-23, PR 3574; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
 
 What: at a player's name, after a `!`: files in the folder were changed and how it was noticed, who saw another version of
 whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). On a date

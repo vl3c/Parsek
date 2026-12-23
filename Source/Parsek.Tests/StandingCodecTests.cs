@@ -297,6 +297,18 @@ namespace Parsek.Tests
             Assert.Equal("too-many-rows", Refusal(Career(StandingCodec.MaxRows - 4)));
         }
 
+        /// <summary>The window reads these words out, so the longest text there can be must cost nothing.</summary>
+        [Fact]
+        public void WhatAGameDiffersIn_HasALength()
+        {
+            ConfigNode file = Node(5, new byte[] { 1 }), disclosure = file.GetNode("STANDING").GetNode("DISCLOSURE");
+            string most = new string('a', StandingCodec.MaxContentDiffers);
+            disclosure.SetValue("contentDiffers", most, true);
+            Assert.Equal(most, Read(Bytes(file)).Game.ContentDiffers);
+            disclosure.SetValue("contentDiffers", most + "a", true);
+            Assert.Equal("bad-value:contentDiffers", Refusal(Bytes(file)));
+        }
+
         /// <summary>STANDING, LOOK, RECORDINGS, LATER and its row, and <paramref name="recs"/> recordings.</summary>
         private static byte[] Career(int recs)
         {

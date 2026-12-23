@@ -790,9 +790,9 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               (name, ut, why) per part outside the game's counted
                               part sets, or counted with changed values, that was
                               on the path to this recording's vessel, ut = the
-                              earliest game date it was on that path (7.12); every
-                              game checks the names against the payload when the
-                              payload has arrived. A TOOL, UNCOUNTED or SAVE_MARK
+                              earliest game date it was on that path (7.12), the
+                              four earliest at most; every game checks them
+                              against the payload when the payload has arrived. A TOOL, UNCOUNTED or SAVE_MARK
                               kind a build does not know still marks the date, so
                               an older Parsek never scores what a newer one does
                               not
@@ -2674,7 +2674,8 @@ when they differ from the race's:
   list as today (13.B).
   The exporter writes the result into the standing: per recording, one `UNCOUNTED` child per such
   part on its path, with the earliest game date it was there and why (outside the sets, or changed
-  values). The board reads only the standing. Every game that imports the standing checks the part
+  values), but never more than the four earliest: the first date alone decides what scores, and each
+  stage of a ship repeats the ship's parts. The board reads only the standing. Every game that imports the standing checks the part
   names against the payload it copied (the ghost snapshots, the attach events and the tree file); a
   part's values are not in the payload, so a "changed values" child is the writer's own finding. A
   mismatch is treated like a changed file (7.15): that standing is not applied, the last good state

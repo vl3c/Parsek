@@ -351,7 +351,7 @@ went.
 | R4-06 | Rows this install cannot fully read | S | R4-05 | - | - | - | no | R4-05 | 7 (merged #3536) |
 | R4-07 | Holder-change events, message text and posting | S | R4-04, R1-08, R3E-04 | - | - | r4 Q2 (answered: a) | no | - | merged #3525 |
 | R4-08 | Shared table-window chrome (A6) | S | go | - | - | - | lanes (optional census) | - | merged #2710 |
-| R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | 7 (merged #3536; Sync now built, branch `mp/r6-04-notes`) |
+| R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | 7 (merged #3536; Sync now merged #3574) |
 | R4-10 | The row model and the drawn board | M | R4-09, R4-05, R4-06, R5-07, R1-10, R2-01 | - | - | - | in-game (R4-13) | - | 8 (merged #3536) |
 | R4-11 | Click to watch | S | R4-10 | - | camera half: P3b-04, R3W-26 (deferred) | camera half deferred | in-game (camera half) | - | 9 (hover half built, branch `mp/r4-04-board`) |
 | R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | 9 (merged #3536) |
@@ -360,9 +360,9 @@ went.
 | R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 8 (built, branch `mp/r6-01-tool-marks`; debug completions owed with R3E-09) |
 | R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | 9 (merged #3568) |
 | R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | 10 (merged #3568) |
-| R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R6-03 | 10 (built, branch `mp/r6-04-notes`) |
+| R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R6-03 | 10 (merged #3574) |
 | R6-05 (mods, settings and test tooling built 2026-12-23, with R3E-15; the debug completions wait for R3E-09) | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 9 |
-| R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R6-05 | 9 (built, branch `mp/r6-04-notes`) |
+| R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R6-05 | 9 (merged #3574) |
 | R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | 11 (merged #3568) |
 | R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | 11 (merged #3568) |
 | R6-09 | The no-retakes preview for the Join dialog | - | dropped: R1-17's Join page shows the sentence | - | - | - | - | - | - |

@@ -1923,7 +1923,8 @@ the end `>` first shared after it, and `<` shared before it but here more than a
 `!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01; `p` and `m`, multiplayer R6-12:
 `0 points: flown with parts outside this game's list: mod.engine.`, `0 points: flown with changed values: fuelTank.` and
 `0 points: after research under another tech tree on day 15.`, or `after a debug action outside a flight`. The parts are
-named as far as the strip holds them, the rest is a count.)
+named as far as the strip holds them, the rest is a count; a flight's list holds the four earliest parts, so a full
+one ends with `or more`.)
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
 2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR

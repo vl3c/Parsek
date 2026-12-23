@@ -2119,6 +2119,11 @@ made while it differs; a node bought while it differs marks the save from its da
     joins the tree as a child of the kerbal, and did not come from him. Every other type is followed.
   - A merge whose branch point names ONE parent (the other vessel was in no recording of the mission) is
     followed like a split, whichever vessel the parent was: it is the only flight of this mission that led there.
+  - A recording lists its four earliest parts (`UncountedPathWalk.MostListed`), not all: with all of them a long
+    career with part mods passes `StandingCodec.MaxRows`, and then the player could share nothing any more. The
+    board needs the first date only. So the import check may hold a name the standing does not list against a
+    player only when the list is shorter than that, or when the part was there before the last one listed.
+  - `contentDiffers` has at most 200 characters (`StandingCodec.MaxContentDiffers`), because the window reads it out.
   - A part attached by an engineer sits in the one ghost snapshot of the whole recording, which each piece of a
     later optimizer cut has, and the event is in one piece only. So the first attach or detach of a part is looked
     up over its whole chain: attached first, it counts from the attach; detached first, from the start. What is
