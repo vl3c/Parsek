@@ -181,8 +181,14 @@ namespace Parsek.InGameTests
             {
                 uint pid = GrappleCaptureInGameTest.SpawnSinglePartVessel(
                     what, "parsektest-scan-far", VesselType.Probe, FlightGlobals.ActiveVessel, 60000.0,
-                    part => part.GetNodes("MODULE").First(m => m.GetValue("name") == ModuleName)
-                        .SetValue(StateField, scanning.ToString(), true));
+                    part =>
+                    {
+                        // A made-up part node holds no module; a satellite saved in flight has this one.
+                        ConfigNode module = part.AddNode("MODULE");
+                        module.AddValue("name", ModuleName);
+                        module.AddValue("isEnabled", "True");
+                        module.AddValue(StateField, scanning.ToString());
+                    });
                 Vessel far = FlightGlobals.Vessels.Find(v => v != null && v.persistentId == pid);
                 if (pid == 0 || far == null) InGameAssert.Skip(what + " could not be spawned");
                 try
