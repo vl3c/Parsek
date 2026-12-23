@@ -71,8 +71,7 @@ namespace Parsek
             double day = atPlanet ? planetDaySeconds : moonDaySeconds;
             double rotation = (atPlanet ? axis.PlanetInitialRotationDeg : axis.MoonInitialRotationDeg)
                 + (day != 0.0 ? 360.0 * (ut / day) : 0.0);
-            turn = TrajectoryMath.AxisTurn.About(
-                TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -rotation).Rotate(axis.Normal), Degrees);
+            turn = axis.Turn(Degrees, bodyName).InFrameAt(rotation);
             return true;
         }
 

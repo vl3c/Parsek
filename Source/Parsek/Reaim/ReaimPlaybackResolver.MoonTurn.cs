@@ -17,21 +17,23 @@ namespace Parsek.Reaim
 
         // Answers by (member, digest of the unturned unit, departure UT): the flight, the map and the
         // Missions window each build their own unit of one mission and ask the same instants.
-        private readonly Dictionary<(string memberId, ulong digest, double departureUT), MoonTurnAnswer> moonTurnAnswers
-            = new Dictionary<(string memberId, ulong digest, double departureUT), MoonTurnAnswer>();
+        private readonly Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed), MoonTurnAnswer> moonTurnAnswers
+            = new Dictionary<(string memberId, ulong digest, double departureUT, bool exitFixed), MoonTurnAnswer>();
         private const int MaxMoonTurnAnswers = 512;
 
         /// <summary>
         /// The departure turn window geometry asks for when the ship leaves the planet at
         /// <paramref name="departureUT"/>: the whole window build at that instant, so the angle is the one
-        /// the window built for that launch time turns by. Never throws. Logs nothing: the window that is
+        /// the window built for that launch time turns by. With <paramref name="exitFixed"/> the turn is where
+        /// the moon stands then, and the question is only whether the window solves from there. Never throws. Logs nothing: the window that is
         /// flown logs its own build.
         /// </summary>
         internal MoonTurnAnswer SolveMoonTurnAt(
             in ReaimMemberKey member, IReadOnlyList<OrbitSegment> segments,
-            ReaimMissionPlan plan, ReaimWindowPlanner.ReaimWindowSchedule schedule, double departureUT)
+            ReaimMissionPlan plan, ReaimWindowPlanner.ReaimWindowSchedule schedule, double departureUT,
+            bool exitFixed = false)
         {
-            var key = (member.MemberId, member.Digest, departureUT);
+            var key = (member.MemberId, member.Digest, departureUT, exitFixed);
             if (moonTurnAnswers.TryGetValue(key, out MoonTurnAnswer known))
                 return known;
             ReaimWindowPlanner.ReaimWindowSchedule trial = schedule;
@@ -39,7 +41,8 @@ namespace Parsek.Reaim
             trial.FirstDepartureUT = departureUT;
             // The unturned launches are whole moon orbits from the recorded one, so this is where the moon
             // stands past its recorded place.
-            if (plan.MoonTurnAxis != null && schedule.MoonLaunch != null)
+            plan.MoonTurnFixed = exitFixed;
+            if ((plan.MoonTurnAxis != null || exitFixed) && schedule.MoonLaunch != null)
                 plan.MoonStandsDegrees = 360.0
                     * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.MoonPeriodSeconds % 1.0);
             var answer = new MoonTurnAnswer();
@@ -118,6 +121,34 @@ namespace Parsek.Reaim
                 detail = ex.GetType().Name;
                 return MoonTurnNoBodies;
             }
+        }
+
+        /// <summary>
+        /// <paramref name="axis"/> for a flight that starts on the ground of <paramref name="moonName"/>, from
+        /// where the ship was recorded round the planet (<paramref name="atPlanet"/>) when it left the moon at
+        /// <paramref name="exitUT"/>; null when either orbit cannot be read there. The stored element frame
+        /// throughout: its answer turns stored elements and depends on no live angle. Never throws.
+        /// </summary>
+        internal static LaunchTurnAxis MoonTurnAxisFromGround(
+            LaunchTurnAxis axis, string moonName, string planetName, double exitUT, OrbitSegment atPlanet)
+        {
+            CelestialBody moon = FindBody(moonName), planet = FindBody(planetName);
+            if (axis == null || moon == null || moon.orbit == null || planet == null)
+                return null;
+            Orbit o = moon.orbit;
+            var moonOrbit = new OrbitSegment
+            {
+                bodyName = planetName, inclination = o.inclination, eccentricity = o.eccentricity,
+                semiMajorAxis = o.semiMajorAxis, longitudeOfAscendingNode = o.LAN,
+                argumentOfPeriapsis = o.argumentOfPeriapsis, meanAnomalyAtEpoch = o.meanAnomalyAtEpoch, epoch = o.epoch,
+            };
+            if (!BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    moonOrbit, planet.gravParameter, out BallisticExtrapolator.TwoBodyOrbit moonPath)
+                || !BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    atPlanet, planet.gravParameter, out BallisticExtrapolator.TwoBodyOrbit shipPath))
+                return null;
+            Vector3d moonAt = moonPath.GetPositionAtUT(exitUT);
+            return axis.FromGround(moonName, moonAt, shipPath.GetPositionAtUT(exitUT) - moonAt);
         }
 
         /// <summary>The line a turned window of a moon launch prints once, at its build: the departure

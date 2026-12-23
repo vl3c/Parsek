@@ -244,11 +244,11 @@ namespace Parsek
                 DescentCaptureShiftSource = descentCaptureShiftSource;
                 LaunchCutShiftEndUT = launchCutShiftEndUT;
                 LaunchCut = BuildLaunchCutClock(loiterCuts, launchCutShiftEndUT);
-                moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
-                    ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT)
-                    : null;
-                moonTurnClocks = moonWaitClocks == null && MoonLaunch?.Turns != null && launchSideTurnOf != null
+                moonTurnClocks = MoonLaunch?.Turns != null && launchSideTurnOf != null
                     ? new MoonTurnClocks(MoonLaunch, launchSideTurnOf, loiterCuts, launchCutShiftEndUT, LaunchCut)
+                    : null;
+                moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
+                    ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT, moonTurnClocks)
                     : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null ? new ArrivalTurnClocks(arrivalOrbitTurnOf) : null;
             }

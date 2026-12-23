@@ -82,6 +82,16 @@ namespace Parsek.Reaim
                     h = Mix(h, plan.MoonTurnAxis.Normal.x);
                     h = Mix(h, plan.MoonTurnAxis.Normal.y);
                     h = Mix(h, plan.MoonTurnAxis.Normal.z);
+                    if (plan.MoonTurnAxis.GroundMoon != null)
+                    {
+                        h = Mix(h, plan.MoonTurnAxis.GroundMoon);
+                        foreach (Vector3d at in new[] { plan.MoonTurnAxis.MoonAtExit, plan.MoonTurnAxis.ShipAtExit })
+                        {
+                            h = Mix(h, at.x);
+                            h = Mix(h, at.y);
+                            h = Mix(h, at.z);
+                        }
+                    }
                 }
                 h = Mix(h, schedule.MoonLaunch.Turns != null);
                 MoonPadWait pad = schedule.MoonLaunch.Pad;

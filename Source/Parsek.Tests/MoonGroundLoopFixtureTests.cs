@@ -19,7 +19,7 @@ namespace Parsek.Tests
     public class MoonGroundLoopFixtureTests : IDisposable
     {
         internal const string Fixture = "minmus-ground-duna-recorded";
-        private const long Windows = 10;
+        private const long Windows = 20;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
         private readonly List<string> lines = new List<string>();
@@ -95,6 +95,13 @@ namespace Parsek.Tests
                 ReaimMemberKey key = unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
                 CelestialBody minmus = stock["Minmus"], kerbin = stock["Kerbin"], duna = stock["Duna"], sun = stock["Sun"];
                 OrbitSegment lap = u.Committed.SelectMany(r => r.OrbitSegments).Single(s => Math.Abs(s.endUT - pad.ParkEndUT) < 1e-3);
+                bool turns = unit.MoonLaunch.Turns != null;
+                double Bend(OrbitSegment a, CelestialBody of, double rec, double live, OrbitSegment b, CelestialBody parent, double recB)
+                {
+                    Vector3d V(OrbitSegment s, CelestialBody c, double ut) => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis,
+                        s.longitudeOfAscendingNode, s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, c).getOrbitalVelocityAtUT(ut);
+                    return OrbitDepartureTurn.AngleDeg(V(a, of, rec), V(b, parent, recB) - of.orbit.getOrbitalVelocityAtUT(live));
+                }
                 double kerbinExit = u.Plan.RecordedSoiExitUT, dunaEntry = u.Plan.RecordedArrivalUT;
                 double worstEdge = 0, worstDuna = 0, worstJump = 0, worstPoint = 0, worstKerbin = 0, worstOff = 0;
                 var revs = new List<long>();
@@ -104,7 +111,7 @@ namespace Parsek.Tests
                     MoonWindow w = unit.MoonLaunch.WindowAt(k);
                     revs.Add(w.WaitRevolutions);
                     double launch = unit.LaunchUTForCycle(k), days = (launch - unit.SpanStartUT) / pad.PadDaySeconds;
-                    Assert.Equal(Math.Round(days), days, 9);
+                    if (!turns) Assert.Equal(Math.Round(days), days, 9);
                     double Live(double rec) => launch + (rec - unit.SpanStartUT) + (rec > pad.ParkEndUT ? w.WaitSeconds : 0.0);
 
                     // Standing, climbing, and every burn and drop out of warp up to Kerbin's edge: how far from
@@ -121,7 +128,8 @@ namespace Parsek.Tests
                             if (p.ut < pad.ParkEndUT)
                                 Assert.Equal(0.0, back);
                             CelestialBody b = stock[p.bodyName];
-                            double turned = OrbitArrivalTurn.Wrap180((live - p.ut - back) / b.rotationPeriod * 360.0);
+                            if (turns && p.bodyName != "Minmus") continue;
+                            double turned = turns ? OrbitArrivalTurn.Wrap180((live - p.ut) / b.rotationPeriod * 360.0 - w.TurnDegrees) : OrbitArrivalTurn.Wrap180((live - p.ut - back) / b.rotationPeriod * 360.0);
                             worstPoint = Math.Max(worstPoint, Math.Abs(turned) * Math.PI / 180.0 * (b.Radius + p.altitude));
                         }
 
@@ -157,6 +165,10 @@ namespace Parsek.Tests
                     worstKerbin = Math.Max(worstKerbin, kerbinGap);
                     worstDuna = Math.Max(worstDuna, dunaGap);
                     worstOff = Math.Max(worstOff, Math.Abs(unit.MoonLaunch.OffBestSeconds(k)));
+                    double moonBend = Bend(drawn.Last(s => s.bodyName == "Minmus"), minmus, pad.MoonExitUT, exitLive,
+                        drawn.First(s => s.bodyName == "Kerbin"), kerbin, pad.MoonExitUT);
+                    double kerbinBend = Bend(drawn.Last(s => s.bodyName == "Kerbin"), kerbin, kerbinExit, kerbinExit - shift, legs[0], sun, kerbinExit);
+                    output.WriteLine(string.Format(IC, "   theta {0:F2} bend at Minmus {1:F2} at Kerbin {2:F2} days {3:R}", w.TurnDegrees, moonBend, kerbinBend, days));
                     output.WriteLine(string.Format(IC, "{0}: launch {1:F0}, {2} revolutions more, Minmus {3:F3} SOI off, Kerbin edge {4:F0} km, Duna edge {5:F0} m, off best {6:F1} d",
                         at, launch, w.WaitRevolutions, edge, kerbinGap / 1000.0, dunaGap, unit.MoonLaunch.OffBestSeconds(k) / 21600.0));
                 }

@@ -406,6 +406,8 @@ namespace Parsek.Reaim
             /// turned about the pole. False: at its centre <see cref="R1"/>. The one-arc solve here
             /// reads none of the three.</summary>
             public bool TurnDeparture;
+            /// <summary><see cref="OrbitDepartureTurn.Inputs.ExitFixed"/>.</summary>
+            public bool ExitFixed;
             public Vector3d ExitPos;
             /// <summary>Launch planet centre position (parent-relative) at any UT.</summary>
             public Func<double, Vector3d> LaunchPositionAtUT;

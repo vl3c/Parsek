@@ -319,11 +319,16 @@ namespace Parsek.Tests
         public void ATiltedTurn_NeedsAFlightThatTouchesNeitherBody()
         {
             string Asked(params string[] touched) => MoonLaunchPlanner.DecideTiltedTurnDecline(
-                new HashSet<string>(touched), "Minmus", "Kerbin", out string body) + " " + body;
+                new HashSet<string>(touched), "Minmus", "Kerbin", false, out string body) + " " + body;
             Assert.Equal(" ", Asked());
             Assert.Equal(" ", Asked("Duna"));
             Assert.Equal("touches-ground-a-tilted-turn-would-move Minmus", Asked("Minmus", "Kerbin"));
             Assert.Equal("touches-ground-a-tilted-turn-would-move Kerbin", Asked("Kerbin", "Duna"));
+            // Timed to Minmus's own ground, that ground may be touched; Kerbin's still may not.
+            string From(params string[] touched) => MoonLaunchPlanner.DecideTiltedTurnDecline(
+                new HashSet<string>(touched), "Minmus", "Kerbin", true, out string body) + " " + body;
+            Assert.Equal(" ", From("Minmus", "Duna"));
+            Assert.Equal("touches-ground-a-tilted-turn-would-move Kerbin", From("Minmus", "Kerbin"));
         }
 
         // The launch from Minmus's ground waits round Minmus and is counted in whole orbits of it: nothing
@@ -382,7 +387,7 @@ namespace Parsek.Tests
                 OrbitArrivalTurnFixtureTests.LoadedUnit none = off;
                 none.Plan.MoonTurnEligible = true;
                 none.Schedule.MoonLaunch = off.Schedule.MoonLaunch.WithTurns(off.Schedule.MoonLaunch.TurnsFrom(
-                    off.Schedule.FirstDepartureUT, ut => new MoonTurnAnswer { Decline = "some-reason", Detail = "why" }));
+                    off.Schedule.FirstDepartureUT, (ut, fixedExit) => new MoonTurnAnswer { Decline = "some-reason", Detail = "why" }));
                 Recording t = none.Committed[none.TransferMemberIndex];
                 ReaimMemberKey key = ReaimMemberKey.Compute(t.RecordingId, t.OrbitSegments, none.Plan, none.Schedule);
                 Listen();
@@ -488,7 +493,7 @@ namespace Parsek.Tests
             const double first = 5.0e6;
             int asked = 0;
             double third = first + 3 * 19645699.0 + whole.DepartureOffsetSeconds(3);
-            var turns = whole.TurnsFrom(first, ut =>
+            var turns = whole.TurnsFrom(first, (ut, fixedExit) =>
             {
                 asked++;
                 return Math.Abs(ut - third) < 1.0 ? new MoonTurnAnswer { Decline = "x" } : new MoonTurnAnswer { PsiDeg = 36.0 };
