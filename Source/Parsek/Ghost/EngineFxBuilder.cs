@@ -1313,7 +1313,8 @@ namespace Parsek
             Part prefab, uint persistentId, string partName,
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
-            Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize)
+            Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize,
+            HashSet<int> waterfallPlumeModules = null)
         {
             // Find all ModuleEngines on the part
             int midx = 0;
@@ -1425,7 +1426,14 @@ namespace Parsek
                 // injection compose like a stock install.
                 int scannedEntryCount = modelFxEntries.Count + prefabFxEntries.Count;
                 bool waterfallPart = WaterfallCompat.PartHasWaterfallModule(prefab);
-                if (WaterfallCompat.ShouldAttemptPristineFxFallback(scannedEntryCount, waterfallPart))
+                // A module whose own Waterfall plume the ghost draws needs none of the stand-ins below;
+                // what the install's EFFECTS still names plays beside the plume, as on the real engine.
+                bool hasPlume = waterfallPlumeModules != null && waterfallPlumeModules.Contains(moduleIndex);
+                if (hasPlume)
+                    LogHotPathVerbose($"waterfall-plume-{partName}-{moduleIndex}",
+                        $"'{partName}' midx={moduleIndex}: Waterfall plume drawn, no particle stand-in " +
+                        $"(EFFECTS entries kept={scannedEntryCount})");
+                else if (WaterfallCompat.ShouldAttemptPristineFxFallback(scannedEntryCount, waterfallPart))
                 {
                     TryApplyPristineEngineFxFallback(
                         prefab, engine, moduleIndex, partName,
@@ -1482,7 +1490,7 @@ namespace Parsek
 
                 // RAPIER: a white flame core when no FX of the module draws a flame. The trail the
                 // config names stays as it is (see IsRapierOwnTrail).
-                if (isRapierPart && !TuningStandsDown("RAPIER plume forcing") &&
+                if (isRapierPart && !hasPlume && !TuningStandsDown("RAPIER plume forcing") &&
                     TryAddRapierWhiteFlame(
                         prefabFxEntries, modelFxEntries.Count, HasNamedTransform,
                         engine != null ? engine.thrustVectorTransformName : null,
@@ -1493,7 +1501,7 @@ namespace Parsek
                         $"added Vector-style white flame on '{rapierFlameTransform}'");
                 }
 
-                if (modelFxEntries.Count == 0 && prefabFxEntries.Count == 0 && waterfallPart)
+                if (modelFxEntries.Count == 0 && prefabFxEntries.Count == 0 && waterfallPart && !hasPlume)
                 {
                     // Waterfall-patched part with no pristine recovery either: the config
                     // pack deleted the legacy fx_* keys, so the legacy prefab-children path
@@ -1544,6 +1552,12 @@ namespace Parsek
                     // Only process once per part — legacy FX are shared, not per-module.
                     if (moduleIndex > 0)
                     {
+                        if (hasPlume)
+                        {
+                            info.fxSource = EngineFxSource.Waterfall;
+                            result.Add(info);
+                            continue;
+                        }
                         ParsekLog.VerboseRateLimited("GhostVisual",
                             $"engine-legacy-handled-{partName}-{moduleIndex}",
                             $"    Engine '{partName}' midx={moduleIndex}: legacy FX already handled by midx=0",
@@ -1558,6 +1572,11 @@ namespace Parsek
                     {
                         info.legacySystemCount = info.particleSystems.Count;
                         info.fxSource = ClassifyEngineFxSource(0, 0, info.legacySystemCount);
+                        result.Add(info);
+                    }
+                    else if (hasPlume)
+                    {
+                        info.fxSource = EngineFxSource.Waterfall;
                         result.Add(info);
                     }
                     else
@@ -1591,7 +1610,9 @@ namespace Parsek
                 info.fxSource = ClassifyEngineFxSource(
                     info.effectsNodeSystemCount, info.supplementSystemCount, 0);
 
-                if (info.particleSystems.Count > 0)
+                if (info.particleSystems.Count == 0 && hasPlume)
+                    info.fxSource = EngineFxSource.Waterfall;
+                if (info.particleSystems.Count > 0 || hasPlume)
                     result.Add(info);
             }
 
