@@ -6239,12 +6239,24 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 **Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
 and the shared folder without a window to look at.
 
-**Grammar.** `cmd=RaceCommand action=status`. `action=` required (`missing-arg`), exact and
-case-sensitive (`unknown-action`); both are driver-arg. `status` is the only action; `set-folder`
-(T-12) and `sync`, `offline`, `online` (T-19) are planned. The first action that changes anything
-takes the verb off `NonMutatingVerbs` and makes its hlib tail role world-mutating.
+**Grammar.** `cmd=RaceCommand action=status`, or `cmd=RaceCommand action=set-folder path=<absolute
+path>`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
+driver-arg, and so is `missing-arg path`. `sync`, `offline` and `online` are planned (T-19).
+SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
+`set-folder` writes; `recording` post-mission role.
 
-**Behavior.** Read-only and SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. It reads the
+**`set-folder`.** In a running race it names the shared folder again, as the player will in Settings
+(R1-18), through the same checks (`RacePlayerSettings.TrySetFolder`): the path rules, a folder that
+takes a write, and this very race in it. It writes this save's `Parsek/Race/local.cfg` whole in
+place of the old one and touches nothing shared. The session uses the new folder at once. OK
+payload: `action raceId folder` (`ok`) `changed` (whether it is another path than before); the log
+line is `racecommand set-folder:` and the same fields. REJECTED: `racecommand-no-race` (no race
+runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
+`folder-characters`, `folder-path-too-long`, `folder-missing`, `folder-not-writable`,
+`folder-no-race`, `race-unreadable`, `race-format-newer`, `file-not-readable`, `race-frozen`).
+ERROR: `local-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+
+**`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
 writes nothing. A save that is no race answers OK with `mark=false`. No path is printed: a path
 holds the player's PC user name.
@@ -6258,6 +6270,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `raceId` `playerId` `slot` | with a readable mark | the race mark's ids and this save's site, 0 to 3 |
 | `session` | always | whether a race session is attached; false ends the payload |
 | `race` | session | the race's name from the local `race.cfg` copy |
+| `testGame` | session | whether the race is a test game, from the same copy (`none` without one) |
 | `name` `look` | session | this player's display name and look (0 to 3, -1 unknown) |
 | `lastSync` | session | the stamp of the last sync |
 | `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); `missing` and `other-race` end the payload |
@@ -6276,8 +6289,8 @@ OK payload, in this order; a field with nothing to say reads `none`:
 This player's own seat shows the save's site and the name and look he has now, not the ones of
 his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure
 half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, xUnit
-`TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
-(`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
+`TestCommandRaceCommandTests`, `RaceSessionTests` and `RacePlayerSettingsTests`, mirrored by `RaceCommandSourceSyncTests`
+(`RACECOMMAND_*`, `validate_race_command_step`).
 
 #### RaceSetup (additive; a multiplayer race created or joined with its save)
 
@@ -6298,6 +6311,11 @@ refuses while a player's record has not arrived), `as=` as above. To start over 
 `startOverPlayerId=<player id>` takes the place of `name=` and `look=`: the seat keeps its own, so
 either beside it is `racesetup-arg-invalid`. The race file gives the mode, the difficulty, the part
 sets and the sites, and the site is the first free one of 1 to 3 (0 is the creator's).
+
+**Test game.** Every race this verb creates is one (`testGame = True` in `race.cfg`, multiplayer
+R1-23): its flights score although a tool flew them, and every player sees "- Test game" after its
+name. There is no argument for it, and nothing a player can reach sets it
+(`GrepAuditTests.RaceTestGame_OnlyTheAutomationSeamAsksForOne`).
 
 **Behavior.** TWO-PHASE on `NewGame`'s machinery, `RequiresGameLoaded`, 300 s. At the Space Center
 it asks the race's own checks first, so a refusal leaves the loaded game alone, and then `NewGame`'s

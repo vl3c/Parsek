@@ -52,7 +52,8 @@ namespace Parsek.Tests
             Assert.Equal("Vera", request.DisplayName);
             Assert.Equal("C:\\rs\\0", request.SharedFolderPath);
             Assert.Equal(0, request.Look);
-            Assert.False(request.AlternateSites || request.NoRetakes);
+            // The applier sets TestGame, so that one file in the mod does (GrepAuditTests).
+            Assert.False(request.AlternateSites || request.NoRetakes || request.TestGame);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             // None, not the installed ones: a lane never depends on its install by accident.

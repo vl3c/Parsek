@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-22, the Start New window and the race setup dialog (owner rulings
+2026-11-14 and 2026-12-22, multiplayer plan R1-14, todo MP-START-NEW-WINDOW): Start New in the main
+menu opens a stock popup that asks Singleplayer or Multiplayer, in front of stock's own new game
+window; Multiplayer opens the race setup dialog, one stock popup per page (Multiplayer and Continue a
+Multiplayer Game so far; the Create and Join pages come with R1-15 and R1-17). So the dialog
+population is **24** (was 22; 3.12), from 21 production spawn sites for 23 production dialogs. They
+are the owner's explicit exceptions to the no-new-UI-surfaces rule (section 8), not a precedent.
+
 SURFACE CHANGE 2026-12-22, both saves are kept (todo REWATCH-PUT-BACK-KEEP-BOTH,
 `docs/dev/design-mission-rewatch.md` 6.4): no producer, window, dialog or control joins; the main
 menu's rewatch messages (3.14) name a save where they named a folder. `'<save>' was played on after an
@@ -1951,10 +1959,10 @@ Pictures: `ksc-testrunner-advanced` (GUI-1); `cek-testrunner-idle-advanced`,
 `career-earned-ksc`). No picture: a FAILED row (the red error row that expands out of its
 `Height(0)` collapse), the `Run+` isolated path, and either window MID-RUN.
 
-### 3.12 Dialogs (22)
+### 3.12 Dialogs (24)
 
 All are stock `PopupDialog` / `MultiOptionDialog` on `HighLogic.UISkin`, so all are invisible
-to `DumpGuiTree` (PNG only). The population is the 21 production dialogs below, raised from 20
+to `DumpGuiTree` (PNG only). The population is the 23 production dialogs below, raised from 21
 spawn sites (`PopupDialog.SpawnPopupDialog(` outside `InGameTests/` and `TestCommands/`; the
 Tracking Station ghost popup and the flight map ghost marker menu share the one in
 `Controllers/GhostMarkerPopup.cs`, each passing its own `MultiOptionDialog`), plus the in-game
@@ -1992,6 +2000,8 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Delete Route` | `ParsekLogisticsDeleteRouteConfirm` | `LogisticsWindowUI` | Delete on an Active or Paused route | 2: `Delete`, `Cancel` |
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
 | `Confirm: Update depot configuration` (owner request 2026-12-12) | `ParsekLogisticsUpdatePartsConfirm` | `LogisticsWindowUI.SpawnUpdatePartsConfirmation` | `Add docked modules` on a route (3.6); the body lists what the press would change from a dry run that stores nothing | 2: `Update` (refused in a rewatch; re-reads the route and its in-flight gate, then presses again), `Cancel`; 1: `Close` when nothing would change or be stored |
+| `Start New Game` (stock's own title; owner ruling 2026-12-22) | `ParsekRaceSetupStartNew` | `RaceSetupDialog.Show` (host `Controllers/ParsekRaceMenu.cs`) | Start New in the main menu | the choice Singleplayer / Multiplayer with a picture box, then `Cancel`, `Next`; Escape cancels |
+| the race setup dialog: `Multiplayer`, `Continue a Multiplayer Game` (owner rulings 2026-11-14, 2026-12-22) | `ParsekRaceSetupMultiplayer`, `ParsekRaceSetupContinue` | the same `RaceSetupDialog.Show` | `Next` with Multiplayer picked; `Continue a game` | `Create a game` and `Join a game` (both greyed until R1-15 and R1-17, `Not available yet.` beside them), `Continue a game`, `Back`, `Cancel`; the list of multiplayer saves (name, player and game type, last played; a save that cannot be opened is greyed with its reason), `Back`, `Cancel`, `Load` |
 
 Two seam facts that shape any dialog lane: `AnswerMergeDialog` finds the live popup by
 `MergeDialog.DialogName` and picks buttons by ORDER, and it is HARD-GATED on
@@ -2948,3 +2958,6 @@ annotation exception (D1) stays in CLAUDE.md in full. A new exception is added t
 - **Exception: the Mission Rewatch entry curtain** (owner approval 2026-12-01 17:14Z, `docs/dev/design-mission-rewatch.md` 11 item 18). A black screen over the rewatch visit's flight from its first frame until the pad framing is on screen (at most 20 s; `FarWatchController.DrawRewatchCurtain`), so the camera drone's parking orbit is never seen. It carries no information and is not a precedent for other overlays.
 - **Exception: the main menu version line** (owner request 2026-12-14, `docs/dev/design-gui-inventory.md` 3.13). On the main menu, `<version> Parsek ` is appended as the last line of stock's own version readout (`VersionReadout`, the KSP build line and one line per installed DLC; `UI/MainMenuVersionAddon.cs` over the pure `UI/MainMenuVersionLine.cs`), in stock's font, size, colour and alignment, under the last DLC line and above the copyright line; the version is the assembly's. It is not a precedent for other main menu text.
 - **Exception: the Parsek menus key row** (owner request 2026-12-14, todo PARSEK-MENUS-KEY, `docs/dev/design-gui-inventory.md` "SURFACE CHANGE 2026-12-14"). The stock main-menu Settings Input page that holds Toggle UI carries one group "Parsek" with one stock key row "Show/Hide Parsek" (`Patches/StockInputSettingsPatches.cs`: added to stock's own `SettingsInput.inputSettings`, accessor pointed at `ParsekKeyBindings.TOGGLE_MENUS`), drawn, captured, applied and reset by stock; the key (Y by default) opens and closes the Parsek windows like the toolbar button (`ParsekToggleKeyInput`). It is not a precedent for other rows on stock screens.
+- **Exception: the Start New window** (owner, 2026-12-22: "we will need a new window to pick between multiplayer and singleplayer, before career type selection"; `docs/dev/design-competitive-multiplayer.md` 7.1). Start New in the main menu opens a stock popup in the skin, width and parts of stock's own new game window (`UI/RaceSetupDialog.cs`, page `StartNew`; `Controllers/ParsekRaceMenu.cs` replaces what the button calls and keeps what it called): the choice Singleplayer or Multiplayer, a picture box with one white explanation per choice, `Cancel` and `Next`, with stock's keyboard navigation. Singleplayer calls the kept callback, so stock's window opens unchanged; Multiplayer opens the race setup dialog. It holds the menu's input lock while it is open and gives it back on every way out. If it cannot be built, stock's window opens in its place. It is the one multiplayer surface a single-player player meets, and nothing hides it. It is not a precedent for other main menu windows.
+- **Exception: the race setup dialog** (owner rulings 2026-11-14 and 2026-12-22; `docs/dev/design-competitive-multiplayer.md` 7.2). The pages behind Multiplayer in the Start New window, one stock popup each, in the same look ("the multiplayer UI will have to be visually similar to stock ksp UI"): `Multiplayer` (create, join or continue a game) and `Continue a Multiplayer Game` (this PC's multiplayer saves by name and date, last played first; `Load` runs the code behind stock's Resume Saved, which lists them too). The Create and Join pages are the plan's R1-15 and R1-17; until each lands its button is greyed and says `Not available yet.`. It is not a precedent for other new dialogs.
+- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a race save, the table of milestones by player. NOT BUILT YET: the multiplayer plan's R4-09 builds it and completes this entry. It is not a precedent for other new windows.

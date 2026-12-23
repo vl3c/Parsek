@@ -177,6 +177,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AWriteOver_ReplacesTheFileWhole()
+        {
+            var folder = new RaceFolder(root);
+            string path = Path.Combine(root, "local.cfg"), reason;
+            Assert.True(folder.SafeWriteOver("local.cfg", new byte[] { 9, 9, 9, 9 }, out reason), reason);
+            Assert.True(folder.SafeWriteOver("local.cfg", Bytes, out reason), reason);
+            Assert.Null(reason);
+            Assert.Equal(Bytes, File.ReadAllBytes(path));
+            Assert.Equal(new[] { "local.cfg" }, Entries());
+
+            Assert.False(folder.SafeWriteOver("../local.cfg", Bytes, out reason));
+            Assert.Equal("unsafe-path", reason);
+            rewatching = true;
+            Assert.False(folder.SafeWriteOver("local.cfg", new byte[] { 7 }, out reason));
+            Assert.StartsWith("frozen:", reason);
+            rewatching = false;
+            File.Delete(path);
+            Directory.CreateDirectory(path);
+            Assert.False(folder.SafeWriteOver("local.cfg", Bytes, out reason));
+            Assert.False(string.IsNullOrEmpty(reason));
+            Assert.Equal(new[] { "local.cfg" }, Entries());
+        }
+
+        [Fact]
         public void NothingIsWritten_WhileFrozen_OrOutsideTheFolder()
         {
             RaceSharedFolder shared = RaceSharedFolder.Open(root);

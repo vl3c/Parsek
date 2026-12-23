@@ -1,0 +1,79 @@
+schema = 1
+id = "RACE-21-start-new-window"
+tier = "operator"
+# =====================================================================================
+# THE START NEW WINDOW (multiplayer R1-14, docs/dev/plans/multiplayer/r1-mode-and-setup.md).
+# AUTHORED 2026-12-22. First flight 2026-12-22_2300 PARSEK-FAIL: the cell counted stock's own
+# "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed, the re-flight is owed.
+#
+# WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
+# window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
+# the page with Create and Join greyed (R1-15, R1-17) and Continue live; Continue lists the
+# multiplayer saves (three the cell writes and removes: a good one, one without its files,
+# one of a newer Parsek); Back, Cancel, Escape and a mod closing every popup each leave the
+# menu awake with no lock behind; every page fits 1280x720 at UI scale 1, 1.5 and 2.
+#
+# FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r114-start-new-* beside
+# r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white
+# explanations?), r114-multiplayer, r114-continue (three readable rows; the game's name shows
+# its angle brackets as typed), and the -scale-1-5 / -scale-2 ones (nothing cut off).
+#
+# It sits beside RACE-19 (T-43), which drives the finished pages through the seam: this lane
+# is the window's own proof until then.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane with the tag `race` goes to the
+# main menu, and MMV-1 (which does) is a single-player lane that may log no race line;
+# (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0}; (8) operator, as
+# every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "The window behind Start New (multiplayer R1-14, no green flight yet): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer and Continue pages, every way out and UI scale 1.5 and 2, each page photographed."
+instanceProfile = "stock-minimal"
+tags = ["race", "RACE-21", "main-menu", "ui", "screenshots", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                          expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "RaceSetupMenu" },                   expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceSetupMenu scene=MAINMENU",
+  "\\[RaceSetupMenuInGame\\] PagesOpenAndCloseCleanly: every page opened and every way out woke the menu",
+  "\\[StartNew\\] Setup page: from=StartNew to=Closed act=Singleplayer",
+  "\\[StartNew\\] Setup page: from=StartNew to=Multiplayer act=Multiplayer",
+  "\\[StartNew\\] Setup page: from=Multiplayer to=Continue act=Continue",
+  "\\[Race\\] Continue: saves=[0-9]+ rows=[0-9]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "could not be shown, stock's new game window opens",
+  "Start New not found on the main menu",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

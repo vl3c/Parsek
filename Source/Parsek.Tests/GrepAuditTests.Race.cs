@@ -71,6 +71,10 @@ namespace Parsek.Tests
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
         internal static readonly string[] RaceLogTags = { "Race", "RaceExport", "RaceLooks", "RaceSites", "RaceSync", "RivalLane" };
 
+        /// <summary>The tag of the main menu window every session passes, a single-player one too. Not
+        /// a race tag: a single-player log may hold it.</summary>
+        internal const string StartNewLogTag = "StartNew";
+
         internal const string RaceNoWriterAllowlist = "race-no-writer-allowlist.txt";
 
         private static readonly Regex RaceAliasUsing = new Regex(
@@ -1717,7 +1721,8 @@ namespace Parsek.Tests
         public void RaceLogTags_EveryRaceLogCallUsesAListedTag()
         {
             RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
-            List<string> violations = RaceLogTagViolations(scan.Files, RaceLogTags);
+            List<string> violations = RaceLogTagViolations(scan.Files,
+                RaceLogTags.Concat(new[] { StartNewLogTag }).ToArray());
             Assert.True(violations.Count == 0,
                 "a race file logs under a tag that is not in GrepAuditTests.RaceLogTags (plan OV-57: one plain "
                 + "tag per subsystem; a task that first logs under a new tag adds it there):\n"
@@ -1897,6 +1902,59 @@ namespace Parsek.Tests
                 new RaceGateReader("Source/Parsek/UI/E.cs", "HasRaceMark", " "),
                 new RaceGateReader("Source/Parsek/UI/Gone.cs", "HasRaceMark", "gone"),
             }).ToArray());
+        }
+
+        // ------------------------------------------------------------------ the test game key (R1-23)
+
+        /// <summary>
+        /// Every place in <paramref name="files"/> that gives a <c>TestGame</c> member a value: an
+        /// assignment (a statement or an object initializer; <c>==</c> is a read) or an <c>out</c> / <c>ref</c>
+        /// argument, as <c>file: text</c>.
+        /// </summary>
+        internal static List<string> RaceTestGameSetters(IEnumerable<KeyValuePair<string, string>> files)
+        {
+            var set = new Regex(
+                @"(?<![A-Za-z0-9_])@?TestGame\s*(?:[|&^]?=(?![=>])[^;,}]*|(?=\s*[,)])(?<=(?:out|ref)\s+[A-Za-z0-9_.@]*))",
+                RegexOptions.CultureInvariant);
+            var found = new List<string>();
+            foreach (var file in files)
+            {
+                if (!file.Value.Contains("TestGame") && !file.Value.Contains("\\u")) continue;
+                foreach (Match m in set.Matches(RaceLexFile(file.Key, "", file.Value).MaskedText))
+                    found.Add(file.Key.Substring("Source/Parsek/".Length) + ": " + Regex.Replace(m.Value, @"\s+", " ").Trim());
+            }
+            found.Sort(StringComparer.Ordinal);
+            return found;
+        }
+
+        [Fact]
+        public void RaceTestGame_OnlyTheAutomationSeamAsksForOne()
+        {
+            // A test game's flights score although a tool flew them (design 7.12), so no window a
+            // player can reach may make one.
+            Assert.Equal(new[]
+            {
+                "RaceCore/RaceCreatePlan.cs: TestGame = request.TestGame",
+                "RaceCore/RaceManifest.cs: TestGame",
+                "TestCommands/ParsekTestCommandAddon.RaceSetup.cs: TestGame = true",
+            }, RaceTestGameSetters(RaceProductionSources()).ToArray());
+        }
+
+        [Fact]
+        public void RaceTestGame_PlantedSetters_AreFound()
+        {
+            var files = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Source/Parsek/UI/A.cs",
+                    "// r.TestGame = true;\nclass A { string s = \"TestGame = true\"; bool x = m.TestGame == true; bool TestGame => m.TestGame; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/B.cs", "class B { void F() { r.@TestGame\n= true; } }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/C.cs", "class C { object o = new R { TestGame = x, Look = 1 }; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/D.cs", "class D { void F() { Read(out r.TestGame, 1); r.TestGame |= y; G(m.TestGame); } }\n"),
+            };
+            Assert.Equal(new[]
+            {
+                "UI/B.cs: @TestGame = true", "UI/C.cs: TestGame = x", "UI/D.cs: TestGame", "UI/D.cs: TestGame |= y",
+            }, RaceTestGameSetters(files).ToArray());
         }
 
         // ------------------------------------------------------------------ the freeze gate (R1-25)

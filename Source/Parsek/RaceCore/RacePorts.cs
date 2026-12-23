@@ -23,6 +23,12 @@ namespace Parsek
         bool SafeWriteNew(string relativePath, byte[] bytes, out string reason);
 
         /// <summary>
+        /// Writes a file whole in place of the one that may be there, which stays until then. The save's
+        /// own folder only: nothing in the shared one is ever replaced this way.
+        /// </summary>
+        bool SafeWriteOver(string relativePath, byte[] bytes, out string reason);
+
+        /// <summary>
         /// The names (no paths) of every file and folder directly in <paramref name="relativeDirectory"/>,
         /// sorted ordinally. False with a reason when it cannot be listed or holds more than
         /// <paramref name="maxEntries"/>.

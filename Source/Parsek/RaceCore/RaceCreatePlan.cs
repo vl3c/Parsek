@@ -16,6 +16,8 @@ namespace Parsek
         /// <summary>UTC; null: the race never ends.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
+        /// <summary>Set by the automation seam and by nothing a player can reach (design 7.12).</summary>
+        internal bool TestGame { get; set; }
         /// <summary>Null: made from the two names. The automation seam names it in advance.</summary>
         internal string SaveName;
     }
@@ -42,12 +44,17 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceCreatePlan : RaceSavePlan
     {
-        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look)
+        private readonly bool testGame;
+
+        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool testGame)
             : base(link, saveName, sharedFolderPath, look)
         {
+            this.testGame = testGame;
         }
 
         internal override string Action => "Create";
+
+        internal override string LogTail => " testGame=" + (testGame ? "true" : "false");
 
         // race.cfg last: it is what makes the folder a race.
         internal override KeyValuePair<string, byte[]>[] SharedFiles => new[]
@@ -94,6 +101,7 @@ namespace Parsek
                 AlternateSites = request.AlternateSites,
                 EndRealTime = request.EndRealTime,
                 NoRetakes = request.NoRetakes,
+                TestGame = request.TestGame,
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                 PartSets = partSets,
                 ParsekVersion = install.ParsekVersion,
@@ -112,7 +120,7 @@ namespace Parsek
                 install.UtcNow, race.RaceId);
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
-                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look);
+                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame);
 
             // Each file has to read back through the codec every player's game uses, and say the same.
             ConfigNode node;

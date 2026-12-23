@@ -4385,6 +4385,8 @@ added here in the same commit.
 
 `RaceSetupSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandRaceSetup.cs` (the `RaceSetup` verb, its keys and tokens), `Source/Parsek/RaceCore/RaceSetupReasons.cs` (every reason a race create or join can give, in order; `hlib.RACESETUP_REASONS` mirrors it) and the `RaceSetupSeconds` budget in `TestCommandDispatcher.cs`.
 
+`RaceCommandSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandRaceCommand.cs` (the `RaceCommand` verb, its actions and keys), `Source/Parsek/RaceWorld/RaceSession.cs` (`ReasonOtherRace`) and `Source/Parsek/RaceWorld/RacePlayerSettings.cs` (`LocalNotWritten`).
+
 `LoadGamePlayerLoadSourceSyncTests` (`harness/lib/test_hlib.py`) also reads outside `harness/`: `TestCommandLoadGame.cs`, the dispatcher, the applier `ParsekTestCommandAddon.cs` and `Source/Parsek/LogIO/NewSaveStarter.cs`, which holds the `LoadGame` verb's load-and-start steps (`LoadSave`, the one `GamePersistence.LoadGame(` of the verb, declared under that file in `KnownLoadInitiators`; `FirePlayerLoad`, the mod's one `onGameStatePostLoad` fire; `PrepareSpaceCenterStart`, the SPACECENTER persist; xUnit `NewSaveStarterWiringTests` pins their order). The applier calls `FirePlayerLoad` only under `playerLoad` and before every scene request, and keeps every `loadgame` log line; move a step or a line and it reds.
 
 `test_collect_logs_race.py` reads `Source/Parsek/Recording/RaceDirectoryKeep.cs` for the `Race` folder name `scripts/collect-logs.py` lists instead of copying.

@@ -24,6 +24,8 @@ namespace Parsek
         /// <summary>Null: the race has no end date.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
+        /// <summary>Made by the test tools; a file without the key is a normal game (design 7.12).</summary>
+        internal bool TestGame;
         internal string SiteTableId;
         /// <summary>The counted part sets beside the base one (<see cref="RacePartSets"/>), as read: a newer build may know more.</summary>
         internal string[] PartSets;
@@ -31,6 +33,9 @@ namespace Parsek
         internal string ParsekVersion;
         /// <summary>The <c>MOD_LIST</c> node as read, informational; null when absent.</summary>
         internal ConfigNode ModList;
+
+        /// <summary>The name every player sees: a test game's says so.</summary>
+        internal string Title => TestGame ? Name + " - Test game" : Name;
     }
 
     /// <summary>
@@ -116,6 +121,7 @@ namespace Parsek
         internal const string KeyCreatedRealTime = "createdRealTime";
         internal const string KeyEndRealTime = "endRealTime";
         internal const string KeyNoRetakes = "noRetakes";
+        internal const string KeyTestGame = "testGame";
         internal const string KeyParsekVersion = "parsekVersion";
         internal const string NodeDifficulty = "DIFFICULTY";
         /// <summary>One <see cref="KeySet"/> per counted part set; absent counts the base game's parts only.</summary>
@@ -162,6 +168,8 @@ namespace Parsek
                 return false;
             if (m.GameMode != "SANDBOX" && m.GameMode != "SCIENCE_SANDBOX" && m.GameMode != "CAREER")
                 return Bad(RaceLinkCodec.KeyGameMode, out reason);
+            if (HasValue(node, KeyTestGame) && !RaceLinkCodec.TryReadBool(node, KeyTestGame, out m.TestGame, out reason))
+                return false;
             if (HasValue(node, KeyEndRealTime))
             {
                 DateTime end;
@@ -274,6 +282,7 @@ namespace Parsek
             if (race.EndRealTime.HasValue)
                 node.AddValue(KeyEndRealTime, RaceTimestamp.Format(race.EndRealTime.Value));
             node.AddValue(KeyNoRetakes, Text(race.NoRetakes));
+            node.AddValue(KeyTestGame, Text(race.TestGame));
             node.AddValue(RaceLinkCodec.KeySiteTableId, race.SiteTableId);
             node.AddValue(KeyParsekVersion, race.ParsekVersion);
             race.Difficulty.CopyTo(node.AddNode(NodeDifficulty));
@@ -303,7 +312,7 @@ namespace Parsek
         {
             var node = new ConfigNode();
             AddIfSet(node, KeySharedFolderPath, local.SharedFolderPath);
-            node.AddValue(KeyDisplayName, local.DisplayName);
+            AddIfSet(node, KeyDisplayName, local.DisplayName);
             node.AddValue(KeyLook, Text(local.Look));
             AddIfSet(node, KeyLastSyncRealTime, local.LastSyncRealTime);
             AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);

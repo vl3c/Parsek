@@ -96,6 +96,16 @@ namespace Parsek.Tests.Generators
             return true;
         }
 
+        public bool SafeWriteOver(string relativePath, byte[] bytes, out string reason)
+        {
+            Writes.Add(relativePath);
+            reason = !RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
+                : relativePath == FailWriteTo ? FailWriteWith : null;
+            if (reason == null)
+                Files[relativePath] = (byte[])bytes.Clone();
+            return reason == null;
+        }
+
         public bool Exists(string relativePath)
         {
             return RacePathRules.CheckRelative(relativePath) && Files.ContainsKey(relativePath);

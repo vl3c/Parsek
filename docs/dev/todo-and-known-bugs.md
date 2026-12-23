@@ -1851,6 +1851,48 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
+
+What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
+Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
+Which page follows which button is pure (`RaceCore/RaceSetupFlow.cs`), and so is the list on the
+Continue page (`RaceCore/RaceSaveListing.cs`; `RaceWorld/RaceSaveScan.cs` reads one save per frame).
+
+Decided in it:
+
+- **A failure opens stock's window.** Every new single-player game now passes through this one, so a
+  page that cannot be built is logged and the kept callback runs.
+- **One input lock for all pages, given back in `Press`,** because stock's `OnDismiss` runs on Escape
+  only. A window something else closes gives it back too.
+- **A button whose page has not landed is greyed** by the flow itself: `RaceSetupFlow.Next` answers
+  the same page. R1-15 and R1-17 add their page there and nowhere else.
+- **The window logs under `StartNew`, not `Race`.** Every harness lane boots through the main menu, and
+  a race line in a single-player lane reds `run_index.py race-leaks` and RACE-20. Only the Continue
+  page logs under `Race`.
+- **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
+  version without it greys `Load` and points at Resume Saved.
+- **Names other players typed are never read as text styles.**
+
+Fixed after the review and the first flight of RACE-21 (`2026-12-22_2300`, PARSEK-FAIL "locks after
+Cancel", build c09702588), not flown again yet:
+
+- A greyed save could be loaded: Unity's `ToggleGroup.Start` turns its first toggle on when none is,
+  greyed or not. A row that does not load is never picked, and a group with nothing picked stays so.
+- With no or one folder in `saves/` the search ended inside stock's `SpawnPopupDialog` (it updates the
+  new window before it returns it) and left a window whose buttons were dead. It now waits for the
+  window's next update.
+- The search window stayed open when the list after it could not be built.
+- The list opened part way down: stock scrolls a new list to its top before the rows have their size.
+- The red itself was the test's: it counted stock's own lock `MenuNavigation`, which every window with
+  keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
+  compares the names of the locks without that one and `applicationFocus`, and prints them.
+
+Left for R1-26: whether the shared folder is there and when it was last shared, the note for a copied
+save whose sharing is paused, and the ` - Test game` suffix.
+
+Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
+`RaceSetupMenu` (RACE-21, not flown).
+
 ## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
 
 What: `Controllers/ParsekRaceSetup.cs` makes a race from a `RaceCreateRequest`, a game mode and the
@@ -1935,6 +1977,30 @@ R3E-11 has to handle:
 
 Gates: `LadderStandard1Tests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`. Owed: the
 in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), hosted by RACE-9 (T-29).
+
+## MP-RACE-TEST-GAME: a race the test tools make is a test game and says so [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer R1-23, design 7.12; no player-visible change until a lane's folder is shared]
+
+What: `race.cfg` has the key `testGame`, fixed at creation; a file without it is a normal game, so
+the golden race and every race made before it stay normal. `RaceSetup action=create` sets it,
+nothing else in the mod does, and a join copies the file. `RaceManifest.Title` puts ` - Test game`
+after the name, on the Continue page already; the Join page (R1-17) and the Space Race window
+(R4-09) use the same member. The rule that needs it, scoring a flight the test tools flew, is R6-01.
+
+Gates: `RaceManifestWriteTests`, `RaceCreatePlanTests`, `RaceSaveListingTests`,
+`FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Owed: the first flight of lane
+RACE-1-setup-create-join (T-13, authored 2026-12-22), which reads it in the game.
+
+## MP-RACE-SET-FOLDER: a running race's shared folder can be named again [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer T-12, design 6.1, 7.2; no player-visible change: only the seam verb `RaceCommand action=set-folder` reaches it until the Settings section (R1-18)]
+
+What: `RaceWorld/RacePlayerSettings.TrySetFolder` checks the path with the setup dialog's rules, wants
+a folder that takes a write and holds this very race, and writes `local.cfg` whole in place of the old
+one. The running session uses the folder at once. Whatever is refused changes nothing.
+
+Left for R1-18: an empty folder (the race moves there), a folder without `race.cfg` that holds this
+player's own record, the name and the look.
+
+Gates: `RacePlayerSettingsTests`, `RaceFolderWriteTests`, `TestCommandRaceCommandTests`, harness
+`RaceCommandSourceSyncTests`. Owed: the first flight of lane RACE-1-setup-create-join (T-13).
 
 ## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
 

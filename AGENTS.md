@@ -26,6 +26,9 @@ This file (`.claude/CLAUDE.md`) is canonical. The repo-root `AGENTS.md` (read na
     - The watch warp cap message (2026-12-13).
     - The main menu version line (2026-12-14).
     - The Parsek menus key row in stock's Settings Input page (2026-12-14).
+    - The Start New window, Singleplayer or Multiplayer, in front of stock's own new game window (2026-12-22).
+    - The race setup dialog behind its Multiplayer choice (2026-11-14, 2026-12-22): one stock popup per page.
+    - The Space Race window (2026-11-14), in FLIGHT and SPACECENTER of a race save only.
 - **House style for docs and comments: plain ASCII, no em dashes, no emoji.** Comments explain constraints, not history.
 - **Never write output files to the umbrella root (or into the repo tree).** A captured console (`provision.py` / `run.py` / unittest stdout), a mutation-sweep report, a decompile dump or any other ad-hoc output goes under `<umbrella>/logs/<kind>/`: console captures in `logs/console/<YYYY-MM-DD>/<label>.log` (from a worktree's `harness/`: `mkdir -p ../../logs/console/$(date +%F) && python run.py --id X > ../../logs/console/$(date +%F)/X-run1.log 2>&1`), whole-run snapshots in `logs/flights/<label>/`, others in `logs/mutation/`, `logs/decompile/`. `> ../../x.log` from `harness/` lands in the umbrella root itself.
 - **Keep going between steps.** When the next step needs no input from Vlad, take it and put status notes in the same message as the action. Stop and ask only when you cannot continue without him, or before anything destructive or outward-facing (force-push, deleting data). Lane flights and leased provisioning are NOT in that set: Vlad has standing approval for them (the "Harness flights" paragraph under "The autotest harness runs a DIFFERENT KSP instance" below).

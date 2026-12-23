@@ -1193,6 +1193,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceCommand action=status, any scene with a loaded game, SINGLE-PHASE and read-only:
     #     the race gate (`mark= active= reason=`), the race session and the seats of the
     #     race's shared folder. OK also in a save that is no race (`mark=false`).
+    #   RaceCommand action=set-folder path=${raceShared} (T-12), in a running race: the shared
+    #     folder named again, as in Settings. SINGLE-PHASE; writes the save's own local.cfg.
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -1899,9 +1901,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
     "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
-    # RaceCommand has only `status`, which reads the race's files and logs one line. The first
-    # action that changes anything (set-folder) turns this row world-mutating.
-    "RaceCommand": TAIL_ROLE_INERT,
+    # RaceCommand action=set-folder writes the save's own local.cfg (status only reads).
+    "RaceCommand": TAIL_ROLE_WORLD_MUTATING,
     # RaceSetup writes the shared folder and a new save and leaves the loaded world.
     "RaceSetup": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
@@ -6615,12 +6616,20 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status",)
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder")
+# Each action's own args; every one of them is REQUIRED.
+RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",)}
+RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
+# set-folder's own refusals beside RACESETUP_REASONS: no race runs, or the folder is another's.
+RACECOMMAND_REASONS: Tuple[str, ...] = (RACECOMMAND_NO_RACE_REASON, "other-race")
+# An ERROR: the choice was taken and local.cfg could not be written.
+RACECOMMAND_ERROR_REASON = "local-not-written"
 
 
 def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``RaceCommand`` step: ``action=`` REQUIRED and one the seam
-    knows, no other key."""
+    knows, that action's own args and no other key. What ``path=`` may be is
+    ``race_shared_arg_problems``'s."""
     errors: List[str] = []
     action = step_args.get("action")
     if action is None or str(action) == "":
@@ -6630,8 +6639,13 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args.action: %r must be one of %s; the seam answers "
                       "REJECTED unknown-action"
                       % (index, action, " or ".join(repr(v) for v in RACECOMMAND_ACTIONS)))
+    own = RACECOMMAND_ACTION_KEYS.get(action, ()) if isinstance(action, str) else ()
+    for key in own:
+        if not step_args.get(key):
+            errors.append("driver.steps[%d].args.%s: %s action=%s REQUIRES it; the seam answers "
+                          "REJECTED missing-arg" % (index, key, RACECOMMAND_VERB, action))
     for key in sorted(step_args):
-        if key != "action":
+        if key != "action" and key not in own:
             errors.append("driver.steps[%d].args.%s: %s does not read it"
                           % (index, key, RACECOMMAND_VERB))
     return errors
@@ -16808,6 +16822,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "newgame-switch-segment-session": "driver-gate",
     "newgame-merge-journal": "driver-gate",
     "newgame-as-arg-invalid": "driver-arg",
+    # RaceCommand action=set-folder; its other refusals are RaceSetup's, below.
+    "racecommand-no-race": "driver-gate",
+    "other-race": "driver-gate",
     # RaceSetup (RACESETUP_REASONS less the five that come after the first write). A choice
     # the spec makes is the arg's fault; the folder, the install and the saves are the state's.
     "racesetup-arg-invalid": "driver-arg",

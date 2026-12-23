@@ -30,7 +30,7 @@ namespace Parsek
         internal readonly RaceSyncDriver Sync;
 
         /// <summary>Null when <c>local.cfg</c> did not read.</summary>
-        internal readonly RaceLocal Local;
+        internal RaceLocal Local { get; private set; }
 
         /// <summary>The local copy of <c>race.cfg</c>; null when it did not read or is another race's.</summary>
         internal readonly RaceManifest Manifest;
@@ -42,7 +42,7 @@ namespace Parsek
         internal readonly int Look = -1;
 
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
-        internal readonly bool HasFolder;
+        internal bool HasFolder { get; private set; }
 
         /// <summary>The name, look and site as they are shared.</summary>
         internal StandingLook PublicLook
@@ -109,6 +109,16 @@ namespace Parsek
             return session;
         }
 
+        /// <summary>
+        /// <c>local.cfg</c> was written again with <paramref name="local"/>. The race mark, the name and
+        /// the look are fixed for the scene.
+        /// </summary>
+        internal void UseLocal(RaceLocal local)
+        {
+            Local = local;
+            HasFolder = RacePathRules.CheckRoot(local.SharedFolderPath);
+        }
+
         internal void Attach()
         {
             Current = this;
@@ -121,7 +131,7 @@ namespace Parsek
                 Current = null;
         }
 
-        private static bool TryReadNode(IRaceFolder folder, string relativePath, out ConfigNode node, out string reason)
+        internal static bool TryReadNode(IRaceFolder folder, string relativePath, out ConfigNode node, out string reason)
         {
             node = null;
             byte[] bytes;

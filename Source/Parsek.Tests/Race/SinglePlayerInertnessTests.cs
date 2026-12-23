@@ -31,6 +31,7 @@ namespace Parsek.Tests.Race
         {
             originalScene = HighLogic.LoadedScene;
             HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            RaceSites.Reconcile(SitesState.Stock, "test");
             SaveWriterDriver.ResetAllStores();
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -44,6 +45,7 @@ namespace Parsek.Tests.Race
         public void Dispose()
         {
             RaceSession.Current?.Detach();
+            RaceSites.Reconcile(SitesState.Stock, "test");
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
@@ -143,6 +145,21 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "ParsekRaceMenu.Start", new Entry
+                {
+                    Ungated = "puts the Singleplayer / Multiplayer window behind Start New at the main menu; no game exists",
+                    // What it waits for; the button itself needs the game.
+                    Invoke = v => Assert.True(ParsekRaceMenu.IsStillEmpty(null)),
+                }
+            },
+            {
+                "ParsekRaceMenu.OnDestroy", new Entry
+                {
+                    Ungated = "closes that window when the main menu goes away",
+                    Invoke = v => new ParsekRaceMenu().OnDestroy(),
+                }
+            },
+            {
                 "ParsekRaceScenario.OnAwake", new Entry
                 {
                     Ungated = "stock builds this module only from a race mark's proto; makes an empty list",
@@ -187,7 +204,7 @@ namespace Parsek.Tests.Race
                     Invoke = v =>
                     {
                         Assert.Null(RaceRuntime.Current);
-                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatStatusLine(
+                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatLine(
                             TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
                                 RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
@@ -670,7 +687,7 @@ namespace Parsek
         }
 
         /// <summary>The strings of one <c>[expectations.logContracts]</c> list.</summary>
-        private static string[] Patterns(string spec, string key)
+        internal static string[] Patterns(string spec, string key)
         {
             Match list = Regex.Match(spec, @"^" + key + @" = \[\r?\n(.*?)^\]", RegexOptions.Multiline | RegexOptions.Singleline);
             Assert.True(list.Success, "no " + key + " list in the lane");
