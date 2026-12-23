@@ -29,8 +29,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 192 |
 | seam-only lanes | 776 |
-| LIVE-PROVEN date in status row | 852 |
-| no LIVE-PROVEN date | 116 |
+| LIVE-PROVEN date in status row | 853 |
+| no LIVE-PROVEN date | 115 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -157,7 +157,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RC | 3 | - | 2 | 1 | - | - | 3 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
-| RDK | 7 | - | - | 7 | - | 4 | 6 |
+| RDK | 7 | - | - | 7 | - | 4 | 7 |
 | REV | 1 | - | - | 1 | - | - | 1 |
 | RF | 32 | - | 3 | 29 | - | 13 | 30 |
 | RFF | 6 | - | - | 6 | - | - | 6 |
@@ -481,7 +481,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 666 | 158 | 597 | PP 36, QL 30, FW 29, RF 29, RW 29, B 28, V 28, EVA 23 +137 |
+| Kerbin | 666 | 158 | 598 | PP 36, QL 30, FW 29, RF 29, RW 29, B 28, V 28, EVA 23 +137 |
 | Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 20 | 7 | 16 | V 8, B 7, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2338,7 +2338,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RDK-3-origin-redock-record | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-22 |
 | RDK-4-station-flown-redock-record | operator | station-pair-rcs-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-22 |
 | RDK-5-origin-redock-route | operator | bdock-origin-redock-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-23 |
-| RDK-6-station-flown-redock-route | operator | bdock-station-flown-recorded | seam | Kerbin | save, time-jump | - | PARSEK-FAIL ON ITS FIRST FLIGHT 2026-12-2... |
+| RDK-6-station-flown-redock-route | operator | bdock-station-flown-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-23 |
 
 ### REV (1)
 
