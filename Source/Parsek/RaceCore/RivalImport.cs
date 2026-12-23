@@ -394,7 +394,8 @@ namespace Parsek
             RivalFile file = RivalFile.Named(row.File, row.FileProof);
             RaceFileName before;
             RaceFileNames.TryParse(row.File, out before, out _);
-            if (file != null && !rival.Asked.Contains(file.Name))
+            // A standing in effect needs its own bytes of a tree file, and one that names it with others does not take them away.
+            if (file != null && !rival.Asked.Contains(file.Name) && !WantsOther(rival.Shared, file) && !WantsOther(rival.BeforeEnd, file))
                 AskFile(rival, file, then);
             else if (file != null)
                 then(false);
@@ -403,6 +404,11 @@ namespace Parsek
                 then(true);
             else
                 Reread(rival, before.Seq, (proof, bytes, reason) => then(proof == row.FileProof));
+        }
+
+        private static bool WantsOther(Standing standing, RivalFile file)
+        {
+            return standing != null && file.IsTree && RivalFile.Of(standing).Exists(f => f.Name == file.Name && f.Proof != file.Proof);
         }
 
         /// <summary>
