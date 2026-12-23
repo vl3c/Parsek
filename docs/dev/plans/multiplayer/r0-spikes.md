@@ -889,8 +889,9 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
     `LiquidEngineLV-T91` bottom 8 cm, `liquidEngine` bottom 4 cm; computed from the part files, not
     measured in the game); 11 engines can also be surface attached; `Size4.EngineAdapter.01` has
     switchable nodes in place of four fixed ones; `HeatShield0` gains a node and the three kv pods an
-    airlock node; `InflatableAirlock` gains a decoupler; the Clydesdale booster has a second gimbal entry
-    (range 1); 16 engines swivel with a delay. ReStock+ adds 124 parts and also changes stock ones:
+    airlock node; `InflatableAirlock` gains a decoupler; the `Thoroughbred` booster's gimbal range goes
+    from 2 to 1 (the dumps of 2026-12-23; the Clydesdale is the same with and without ReStock); 16 engines
+    swivel with a delay. ReStock+ adds 124 parts and also changes stock ones:
     `miniFuelTank` (cost 70 to 18, less fuel and mass), `LiquidEngineLV-T91` (gimbal 4 to 2) and a
     decoupler on `LaunchEscapeSystem`. 61 parts have variants that change cost, mass, nodes or modules
     with ReStock+, 36 in stock. Players may mix: both versions count (owner, 2026-12-22, Q-27).

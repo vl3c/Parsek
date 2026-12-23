@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # THE SPACE CENTER'S RACE CATEGORIES, RUN IN A REAL RACE SAVE AT SLOT 1
 # (multiplayer T-29, docs/dev/plans/multiplayer/test-and-harness.md). LIVE-PROVEN
-# 2026-12-23 at c8b362f65 with its first fourteen cells (13 passed, 1 skipped). The twenty below have
-# not flown together yet.
+# 2026-12-23: all twenty cells below green at 422c41a58 (`2026-12-23_1006`) and, compared with the
+# content table race-content-1, `2026-12-23_1139` (57 s).
 #
 # WHAT IT IS. The host of every in-game race category whose scene is the Space Center. Most of
 # their cells need a race save and skip in any other, so the lane makes one: Ana creates a test
@@ -29,10 +29,8 @@ tier = "operator"
 #   RaceLooks     2 cells. The crew wears each of the four looks, and Bob's before that; stock's suit
 #                 window offers no other suit under a race mark and every suit without one.
 #
-# PREDICTED: 9 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 20
-# passed 19. Until all twenty have flown the split is interim
-# (`MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS`) and the cells' own lines stand in for it:
-# each of the 19 is required below, so any other skipped cell is red already.
+# MEASURED (`2026-12-23_1139`): 9 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`),
+# multi:5 total 20 passed 19, every line pinned whole; each of the 19 cells' own line is required too.
 #
 # A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
 # and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
@@ -113,12 +111,12 @@ required = [
 
   # ---- the batch, INTERIM until its first flight ----
   "runtests start category=RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks isolated=false strict=false multi=5",
-  "BATCH_COMPLETE v1 total=9 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceMode scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSites scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRace scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceLooks scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=20 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=RaceMode scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceExchange scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpaceRace scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceLooks scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=20 passed=19 failed=0 skipped=1 category=multi:5 scene=SPACECENTER",
 
   # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
   "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",
@@ -128,7 +126,7 @@ required = [
   "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=True",
   "SettingsPagesOpenAndClose: folder=ok",
   "ProgressionSettingsHeld: controls grey, nine values held mode=CAREER",
-  "ContentProbeMatchesRnD: nodes=[1-9][0-9]* parts=[1-9][0-9]* physics=66 planets=17 table=",
+  "ContentProbeMatchesRnD: nodes=[1-9][0-9]* parts=[1-9][0-9]* physics=66 planets=17 table=race-content-[0-9]+",
   "PhysicsChangeIsNamed: KSP's physics settings \\(DragMultiplier [0-9.]+, stock [0-9.]+\\)",
 
   # ---- RaceSites: the last site's ground, Bob's own site, and a copy that stands where it should ----

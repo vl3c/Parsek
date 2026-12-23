@@ -1611,16 +1611,15 @@ three dumps need the owner's PC ("Making the table" below).
     longer does for its player what it does for everyone else. Other values in it are one too
     (`changed:<module>`).
   - **One more module of a kind the version has is a change** (`added:<module>`), equal to the first
-    or not: a second gimbal turns the engine further. ReStock's second gimbal of the Clydesdale is no
-    change, because its dump makes it part of ReStock's version; with another range the part is
-    nobody's.
+    or not: a second gimbal turns the engine further.
   - **A module of a kind the version does not have at all is named and is no change,** whatever it does
     (design 7.15, known limit).
   - A variant is judged alone: with values the version does not know it makes the part "changed" only
     for a flight that flew that variant. A missing variant is less choice and no change.
-  - So `InflatableAirlock` with ReStock's decoupler and the Clydesdale with its second gimbal are
-    ReStock's version, and stock's where ReStock is not; ReStock+'s `miniFuelTank` and
-    `LaunchEscapeSystem` and its `LiquidEngineLV-T91` with half the gimbal range are its own version.
+  - So `InflatableAirlock` with ReStock's decoupler and the `Thoroughbred` with half the gimbal range
+    are ReStock's version, and stock's where ReStock is not; ReStock+'s `miniFuelTank`,
+    `LaunchEscapeSystem`, `LiquidEngineLV-T91` and its five boosters with a gimbal are its own version.
+    The Clydesdale is the same in all three installs.
   - Only KSP's own modules are in a table. The tools of the install a dump is made on (MechJeb), or a
     module of ReStock's plugin, would otherwise be asked of every player.
 - **The table is a file inside the DLL,** `RaceCore/ContentTables/<id>.cfg`, embedded by a wildcard in
@@ -1631,9 +1630,10 @@ three dumps need the owner's PC ("Making the table" below).
   names). The base set also has the kerbal EVA parts in every suit, `flag` and the asteroid and comet
   parts. `RaceContentTables` answers `IsKnown(id)`, `TryGet(id)` and `CurrentId`, the highest number.
   A table is never edited once a committed game can name it: a change is a new id (design 7.2, 15.10).
-- **Until the first table is committed no id exists to name.** `CurrentId` is null and Create writes
-  no `contentTableId`; a race without the key is compared with nothing, for good. The day the file
-  lands, new games name it, with no code change. A race made before keeps loading.
+- **The first table is `race-content-1`** (made 2026-12-23 from dumps of build 422c41a58b): 63 nodes, 10
+  resources, 598 parts (353 base, 69 `making-history`, 52 `breaking-ground`, 124 `restock-plus`) with 690
+  versions, 145 KB. Every new game names it. A race made before it has no `contentTableId` and is
+  compared with nothing, for good; it keeps loading.
 - **The dump:** in-game test `RaceDevTests.DumpRaceContent` (category `RaceDev`, MAINMENU) writes
   `<KSP root>/race-content-dump.cfg` through `RaceContentDump`: the `GameData` folders, the database
   `TechTree` nodes and the stock tree file read raw, upgrades, experiments, bodies, resources, the physics
@@ -1647,7 +1647,9 @@ three dumps need the owner's PC ("Making the table" below).
   another install's, more than one tree, a tree that is not the raw stock file's, three dumps that
   disagree about the tree, upgrades, experiments, bodies, resources, physics or planets, a kind of line that is missing or
   that the dump tool does not write, a dump of an older format, a part of no set, a set with no part, names
-  twice or with an underscore, and an id whose table exists.
+  twice or with an underscore, two variants of one name with different values in one part, and an id whose
+  table exists. A variant listed twice with the same values is read once: ReStock+ does it with "Medium" in
+  five structural tubes. The game's check reads both and finds each to be the table's one.
 - **The keys** `contentTableId` and `allowUnscoredPlay` (design 6.1) in `race.cfg` and the race mark,
   both optional: absent reads as null and as allowed, so games made before load as they did.
   `RaceInstallCheck` refuses a table this build does not ship (`content-table-unknown`). The seam's
@@ -1684,19 +1686,21 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
    included. First run `Get-ChildItem <copy>\GameData\ReStockPlus -Recurse -Filter *.cfg |
    Select-String B9PartSwitch`. A hit in a part's patch other than plumes (a tank switch) would be
    missing from the table: stop and report it.
-6. Delete `ReStock` and `ReStockPlus` from `<copy>\GameData`, then
+6. Take `ReStock` and `ReStockPlus` out of `<copy>\GameData` again, then
    `python tools\ksp_lease.py release` in `harness`.
 7. `python scripts\race\build_content_table.py --id race-content-1 --stock <stock.cfg> --restock
-   <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; about
-   20 resources, LiquidFuel among them; 66 physics lines, 17 world lines, `DragMultiplier` 8, Kerbin
-   600000; two or
-   more `values` lines for `InflatableAirlock`, `Clydesdale`, `miniFuelTank`, `LaunchEscapeSystem` and
-   `LiquidEngineLV-T91`; parts without a node only among the EVA, flag, asteroid, comet and test
-   parts. A long list of ReStock versions that S6 did not measure means the value list reads something
-   it should not: stop.
+   <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; 10
+   resources, LiquidFuel among them; 66 physics lines, 17 world lines, `DragMultiplier` 8, Kerbin
+   600000; two `values` lines for `InflatableAirlock`, `miniFuelTank`, `LaunchEscapeSystem` and
+   `LiquidEngineLV-T91`, one for the Clydesdale; no part without a node but `PotatoComet` and
+   `PotatoRoid`. The list of ReStock versions is long and right: ReStock changes 79 stock parts, 52 of
+   them in their drag shapes (35 in nothing else), because KSP works those out from the models; the other
+   27 differ in a module, a scale or a variant, among them the `Thoroughbred`, whose gimbal range goes
+   from 2 to 1. ReStock+ changes 89: the same 79 and ten more, and gives five boosters a gimbal
+   (`MassiveBooster`, `Pollux`, `solidBooster.sm.v2`, `solidBooster.v2`, `solidBooster1-1`).
 8. `python -m unittest discover -s scripts/race -q`, and in `Source\Parsek.Tests`
    `dotnet test --filter "FullyQualifiedName~RaceContentTableTests"`.
-9. Commit the four new files. From then on new games name `race-content-1` and it is frozen.
+9. Commit the four new files. From then on new games name the id and it is frozen.
 10. Optional: build and provision again and fly the lane once more. It must log
     `Race content compare: table=race-content-1 changedParts=0 treeLines=0`.
 11. Optional: rename `Physics.cfg` in `<copy>`, fly the lane, compare the same log line, and put the file
@@ -1751,8 +1755,8 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   refuses when unscored play is off. A difference that was found decides as before.
 - **What cannot be read differs** (`Unreadable`), so a race never scores on an unknown install; a
   dialog that cannot be built lets the save load, with the text as a screen message.
-- **Until a table is committed no game names one,** so nothing is compared. `ContentProbeMatchesRnD`
-  therefore checks the probe against stock's tree only.
+- **A game made before the first table names none,** so nothing is compared. `ContentProbeMatchesRnD`
+  checks the probe against stock's tree and, now that there is a table, wants no difference from it.
 
 
 - **Change:**

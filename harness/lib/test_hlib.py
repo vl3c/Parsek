@@ -8264,9 +8264,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
-    # RACE-9 ENTERED 2026-12-23 (multiplayer T-29): every constituent. It flew green that day with
-    # fourteen cells, and four categories have grown since; it leaves on a green flight with all twenty.
-    INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
+    # RACE-9 ENTERED on 2026-12-23 (multiplayer T-29) and LEFT the same day on its green flight
+    # with all twenty cells (2026-12-23_1139), pinned whole.
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
