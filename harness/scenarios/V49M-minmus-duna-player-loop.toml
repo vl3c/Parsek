@@ -14,7 +14,7 @@ id = "V49M-minmus-duna-player-loop"
 #
 # RE-AUTHORED 2026-12-23 for the turned launches (plan sections 6 and 13): each launch goes when Minmus
 # stands where the whole climb and escape, turned with it about Minmus's own tilted orbit, point the ship
-# at the window's Sun leg. RE-FLIGHT OWED.
+# at the window's Sun leg. GREEN `2026-12-23_0827` (235 s).
 #
 # HOST: B49's `minmus-duna-recorded`: straight from Minmus, one recording; the classifier alone
 # refuses it.
@@ -42,7 +42,7 @@ id = "V49M-minmus-duna-player-loop"
 #   4. The ship moves through its capture burn at Duna, on the path turned with the window: a far watch
 #      from 20 s before the burn to 40 s into it. The line needs the turn and a placed ghost. Flight
 #      `2026-12-23_0810` stopped inside the burn with no watch and was red on that line alone: the game
-#      does not place a ship nobody can see (`hiddenByZone`). NEVER FLOWN with the watch.
+#      does not place a ship nobody can see (`hiddenByZone`). GREEN with the watch: `2026-12-23_0827`.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane loops this host.   2 waits: explicit-UT, maxRate=1.
@@ -52,9 +52,9 @@ id = "V49M-minmus-duna-player-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B49's recorded flight from Minmus to Duna (minmus-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus and Kerbin exits of launch 1: each launch goes when Minmus stands where its climb points the ship at the window's Sun leg, so the drawn path joins at Minmus, at Kerbin's edge and at Duna. Green 2026-12-23 on whole Minmus orbits; the turned launches flew clean 2026-12-23, the watched capture burn is owed."
+description = "Loops B49's recorded flight from Minmus to Duna (minmus-duna-recorded) and stops at every sphere change of launch 0 and at the Minmus and Kerbin exits of launch 1: each launch goes when Minmus stands where its climb points the ship at the window's Sun leg, so the drawn path joins at Minmus, at Kerbin's edge and at Duna. Green 2026-12-23 on whole Minmus orbits; green 2026-12-23 on the turned launches with the watched capture burn."
 instanceProfile = "stock-minimal"
-tags = ["V49M", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["V49M", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-duna-recorded"

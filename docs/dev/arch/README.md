@@ -853,18 +853,18 @@ for instructions, and the leaks of the headless ones (`*`):
 | GameActions | 2,921 | 20% | 9% | 10% | 205,565 | 31% | 16% |  |
 | Reaim * | 497 | 10% | 5% | 5% | 35,578 | 31% | 16% | 63 |
 | SwitchIntent | 95 | 25% | 5% | 20% | 9,174 | 32% | 1% |  |
-| Logistics | 1,611 | 18% | 6% | 12% | 145,745 | 32% | 10% |  |
-| Recording | 4,599 | 22% | 14% | 8% | 361,092 | 32% | 19% |  |
+| Logistics | 1,625 | 18% | 6% | 12% | 146,265 | 32% | 10% |  |
+| Recording | 4,633 | 22% | 14% | 8% | 363,640 | 33% | 19% |  |
 | MapRender | 846 | 15% | 7% | 9% | 35,540 | 34% | 19% |  |
-| Rewind | 1,416 | 20% | 8% | 12% | 123,382 | 34% | 12% |  |
-| Crew | 391 | 24% | 17% | 7% | 31,527 | 38% | 22% |  |
+| Rewind | 1,438 | 21% | 8% | 13% | 124,918 | 35% | 12% |  |
+| Crew | 408 | 25% | 18% | 7% | 32,721 | 38% | 22% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
-| Display | 384 | 23% | 18% | 5% | 34,037 | 47% | 42% |  |
-| Ghost | 4,540 | 34% | 24% | 9% | 353,410 | 56% | 45% |  |
-| UI | 2,444 | 36% | 23% | 13% | 137,095 | 57% | 41% |  |
-| Controllers | 5,296 | 42% | 28% | 13% | 393,766 | 63% | 47% |  |
+| Display | 388 | 23% | 18% | 5% | 34,610 | 48% | 42% |  |
+| Ghost | 4,651 | 34% | 25% | 9% | 362,403 | 56% | 45% |  |
+| UI | 2,447 | 36% | 23% | 13% | 137,367 | 57% | 41% |  |
+| Controllers | 5,322 | 42% | 28% | 13% | 396,020 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,288 | 66% | 49% | 17% | 58,056 | 79% | 65% |  |
+| Patches | 1,289 | 66% | 49% | 17% | 58,256 | 79% | 65% |  |
 At the pin: 342 leaks in 156 methods, 48 seam calls.
 The live things leaked to most: `CelestialBody` 62, `UnityEngine.Object` 54, `Orbit` 53, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 

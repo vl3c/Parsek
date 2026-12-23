@@ -403,7 +403,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet the ship stands still in its capture burn, and a map line can be drawn off its orbit or for the previous window~~ DONE 2026-12-23, RE-FLIGHT OWED [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
+## ~~REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet the ship stands still in its capture burn, and a map line can be drawn off its orbit or for the previous window~~ DONE 2026-12-23 [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 Measured headless on the recorded flights to other planets, windows 0 to 2, through the real unit builder, resolver, positioner and map leg code. All three still happened.
 
@@ -419,7 +419,7 @@ Measured headless on the recorded flights to other planets, windows 0 to 2, thro
 - Tests `ReaimTurnedArrivalBurnTests` (35 cases), each red with its part of the fix taken out (six mutations).
 - MAP2-3 (two caches keyed a window by number only, so a loop turned off and on showed the old path): DONE 2026-12-22, the Director's chain key and the run arcs' key carry the plan digest (`GhostMapPresence.ResolveReaimWindowDigest`); tests `ReaimWindowCacheKeyTests`.
 - Not changed, a general rule of the map: a line that has no orbit on both sides, ahead of the ship, is drawn over the ground and is exact at the ship only.
-- Flown 2026-12-23 (V49M `2026-12-23_0810`, build 9ae535b76f): red on `Orbit-turned re-aim ghost placed on its recorded section: ... body=Duna` alone. The lane stopped inside the burn with nothing watching the ship, and a ship out of sight is not placed at all (`hiddenByZone`), so the line could not come. The lane now watches it from 20 s before the burn to 40 s into it; owed: that flight.
+- Flown 2026-12-23 (V49M `2026-12-23_0810`, build 9ae535b76f): red on `Orbit-turned re-aim ghost placed on its recorded section: ... body=Duna` alone. The lane stopped inside the burn with nothing watching the ship, and a ship out of sight is not placed at all (`hiddenByZone`), so the line could not come. The lane now watches it from 20 s before the burn to 40 s into it: `2026-12-23_0827` PASS, the ship moves through the burn on the turned path.
 - The landing's clock is unchanged; its burns between two turned orbits on the map are drawn right too now (eve3-landing-stock: 198 km off before, 0.9 m after).
 
 ---
@@ -749,7 +749,7 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 - Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is DONE 2026-12-22: the lanes B49, B49K and B50 (mission `b49_moon_kerbin_planet`) flew green and their saves are the fixtures `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`; their loop lanes are V49M, V49K and V50M.
 - Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
 - Tests: `MoonLaunchTiltReadTests` (every reader of a tilted turn beside an independent sum), `AxisTurnTests` (the rotation itself), `ReaimMoonTurnTests` (the turned launches: the joins at the moon, Kerbin and Duna, every clock reader, the burns, the pad on the Mun, the declined units and windows bit for bit), `ReaimMoonLaunchLoopTests` (the recorded flights, windows 0 to 20, and the planner's rules), `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`: timed or declined with its reason, the root body as the game names it, the descent trigger per window, the planner table, the W3g answers, the wait round Minmus window by window in every clock reader), `LoneMoonHoldInGameTest` (the same reading against the live bodies), `ReaimLandingCensusTests` (every fixture's unit), `MoonLaunchLaneSpecTests` (the lanes' stops and log patterns).
-- Flown on the turned launches 2026-12-23: V50M `_0630`, V49M `_0640`, V49K `_0643`, each PARSEK-FAIL on one thing only: Kerbin's edge read `unmeasured`, because the lanes stopped 20,600 s apart around it and the census measures a re-aimed crossing within 600 s. No jump was read and none was ruled out; the stops were moved. The three on 9ae535b76f: V50M `2026-12-23_0806` and V49K `_0813` PASS, V49M `_0810` red on the capture-burn line alone (REAIM-MAP-LEG-TURN-LEFTOVERS); all fifteen crossings clean, Kerbin's edge at 8.3 to 24.3 km on both launches (it was 84,160 km).
+- Flown on the turned launches 2026-12-23: V50M `_0630`, V49M `_0640`, V49K `_0643`, each PARSEK-FAIL on one thing only: Kerbin's edge read `unmeasured`, because the lanes stopped 20,600 s apart around it and the census measures a re-aimed crossing within 600 s. No jump was read and none was ruled out; the stops were moved. The three on 9ae535b76f: V50M `2026-12-23_0806` and V49K `_0813` PASS, V49M `_0810` red on the capture-burn line alone (REAIM-MAP-LEG-TURN-LEFTOVERS) and PASS `_0827`; all fifteen crossings clean, Kerbin's edge at 8.3 to 24.3 km on both launches (it was 84,160 km).
 
 ---
 

@@ -721,26 +721,12 @@ namespace Parsek.Display
             // sma/ecc + applied rotation angles so a future mismatch is self-evident without cross-grep.
             float residStart = Vector3.Distance(leg.scratchScaledSpace[0], cBefore) * sf / 1000f;
             float residEnd = Vector3.Distance(leg.scratchScaledSpace[m - 1], cAfter) * sf / 1000f;
-<<<<<<< HEAD
-            ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
-                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Anchor leg: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=true basis=inertial " +
-                    "before=seg{4}(ecc={5:F3} sma={6:F0}) " +
-                    "after=seg{7}(ecc={8:F3} sma={9:F0}) residualStart={10:F0}km residualEnd={11:F0}km " +
-                    "rotAngleStart={12:F1} rotAngleEnd={13:F1} windowTurn={14:F1}",
-                    rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                    beforeIdx, segB.eccentricity, segB.semiMajorAxis,
-                    afterIdx, segA.eccentricity, segA.semiMajorAxis, residStart, residEnd,
-                    Quaternion.Angle(Quaternion.identity, rotStart),
-                    Quaternion.Angle(Quaternion.identity, rotEnd), poleTurn),
-=======
             ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
                 System.Globalization.CultureInfo.InvariantCulture,
                 $"Anchor leg: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=true basis=inertial " +
                 $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) " +
                 $"after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0}) residualStart={residStart:F0}km residualEnd={residEnd:F0}km " +
-                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1}",
->>>>>>> origin/main
+                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1} windowTurn={poleTurn:F1}",
                 2.0);
             return true;
         }
