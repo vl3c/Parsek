@@ -143,6 +143,17 @@ namespace Parsek.Tests
             Assert.Equal("Toggle", r.Cases[0].StateOption.Action);
             Assert.Empty(r.Exclusions); // the linked module is the bay's, never "not-polled"
 
+            // A second animation is a deploy of its own, unless the part has another handler too.
+            r = Enumerate(Part("garageSide", "", Mod(0, "ModuleAnimateGeneric", null, "animationName", "Left"),
+                Mod(1, "ModuleAnimateGeneric", null, "animationName", "Right"),
+                Mod(2, "ModuleCargoBay", null, "DeployModuleIndex", "0")));
+            Assert.Equal(new[] { ("open", 0), ("deployed", 1) }, r.Cases.Select(c => (c.StateOption.State, c.StateOption.ModuleIndex)));
+            Assert.Empty(r.Exclusions);
+            r = Enumerate(Part("garageSide", "", Mod(0, "ModuleAnimateGeneric", null, "animationName", "Left"),
+                Mod(1, "ModuleAnimateGeneric", null, "animationName", "Right"),
+                Mod(2, "ModuleCargoBay", null, "DeployModuleIndex", "0"), Mod(3, "ModuleRobotArmScanner")));
+            Assert.Contains(r.Exclusions, e => e.Reason == "not-polled");
+
             r = Enumerate(Part("fairingSize1", "", Mod(0, "ModuleProceduralFairing"),
                 Mod(1, "ModuleCargoBay", null, "DeployModuleIndex", "0")));
             Assert.Equal(new[] { "stowed/fgv-1-plain-capped", "deployed/fgv-1-plain-capped",
@@ -785,7 +796,8 @@ namespace Parsek.Tests
                 "string.Equals(module.moduleName, \"ModuleAnimationGroup\", StringComparison.Ordinal)" }, false };
             yield return new object[] { "PollCargoBays", new[] { "p.FindModuleImplementing<ModuleCargoBay>()",
                 "int deployIdx = cargo.DeployModuleIndex;", "p.Modules[deployIdx] as ModuleAnimateGeneric" }, null };
-            yield return new object[] { "PollAnimateGeneric", new[] { "if (FlightRecorder.HasDedicatedAnimateHandler(p)) continue;",
+            yield return new object[] { "PollAnimateGeneric", new[] { "if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) continue;",
+                "m == bayModuleIndex) continue;",
                 "p.Modules[m] as ModuleAnimateGeneric", "if (string.IsNullOrEmpty(animateModule.animationName)) continue;" }, false };
             yield return new object[] { "PollAeroSurfaces", new[] {
                 "string.Equals(module.moduleName, \"ModuleAeroSurface\", StringComparison.Ordinal)" }, false };
@@ -827,8 +839,10 @@ namespace Parsek.Tests
         {
             string text = string.Join("\n", Directory.GetFiles(RecordingDir(), "FlightRecorder*.cs")
                 .Select(f => StripComments(SourceTextCache.ReadAllText(f))));
-            string body = MethodBody(text, "internal static bool HasDedicatedAnimateHandler(Part p)");
-            Assert.True(body != null, "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
+            string bay = MethodBody(text, "internal static bool HasDedicatedAnimateHandler(Part p)");
+            string body = MethodBody(text, "private static bool HasDedicatedAnimateHandlerBesideBay(Part p)");
+            Assert.True(bay != null && body != null, "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
+            body += bay;
             var types = System.Text.RegularExpressions.Regex.Matches(body, @"FindModuleImplementing<(?:\w+\.)*(\w+)>")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
             var names = System.Text.RegularExpressions.Regex.Matches(body, @"moduleName, ""(\w+)""")
