@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
@@ -71,9 +70,10 @@ namespace Parsek
 
         private static ConfigNode FindModule(ConfigNode part)
         {
-            List<ConfigNode> modules = GhostVisualBuilder.SnapshotModulesNamed(
-                part, ModPartModuleTable.FirespitterTweakModuleName);
-            return modules.Count > 0 ? modules[0] : null;
+            if (part == null) return null;
+            foreach (ConfigNode module in part.GetNodes("MODULE"))
+                if (module.GetValue("name") == ModPartModuleTable.FirespitterTweakModuleName) return module;
+            return null;
         }
 
         private static void ReadName(ConfigNode config, string key, ref string name)
