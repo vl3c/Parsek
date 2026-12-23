@@ -827,6 +827,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # SITES-2-sites-restore): the question a race asks on an install whose tech tree or parts are not its own;
 # RACE-15 (T-41) adds the flight with a part no race counts. `refused-load` (multiplayer T-42, claimed by
 # RACE-16-refused-load-modded-kerbin): a race save an install cannot play stays closed and unchanged.
+# `two-saves` and `quickload-drop` (multiplayer T-39, claimed by RACE-6-two-saves-in-turn): two saves of
+# one race exchange a flight through the shared folder, and the flight leaves the race when its player
+# loads a save from before it and plays on.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check", "refused-load"]
+          "content-check", "refused-load", "two-saves", "quickload-drop"]

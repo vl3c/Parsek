@@ -3138,6 +3138,50 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
+
+`RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
+commits a flight in which stock pays her the first orbit of Kerbin, Bob joins, receives it and has her date on
+his board, Ana loads her save from before the flight and plays on, and the flight and the date leave the race.
+`RaceCommand action=sync` waits for the exchange instead of a dwell. `Race6LaneLogTests` plays the lane on two
+saves and a shared folder on the disk.
+
+She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
+date carries the teleport's mark, so nobody holds the row and it gives no points.
+
+**Next:** its first flight. The sharing code it needs is in `multiplayer` (pull request #3525).
+
+**FOLLOW-UP, the rest of the second form (T-28).** Each step waits for what it reads:
+
+- Ana's ghost in Bob's game, starting at site 0 (`ListHandles kind=rivals` in the flight scene): R3W-22, which
+  hands an imported flight to the ghosts.
+- A row that somebody holds, its points, and the loss of both: a flight with no other tool than the seam's own,
+  which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
+- Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
+- A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
+- The structure facets of the race evaluator (T-21).
+- `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
+
+## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [OPEN, found 2026-12-23 with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
+
+Both are pinned as they are today by a `Today_...` test in `RaceSyncImportTests.Joined.cs`, to be turned round
+with the fix.
+
+1. **"N shared flights left the race" is shown in a flight.** `RaceSync.Export.cs` adds it whenever a new own
+   standing without them is written, and `RaceSyncDriver.Post` shows every message in every scene. A player who
+   loads a quicksave in flight and commits there reads it during the flight, while the shared folder still has
+   the flights until the flight scene ends. Design 7.5: told once, after the load.
+   **Fix:** keep it in the result until a run outside a flight, or until the standing is copied out.
+2. **A commit whose files are saved later waits.** `EffectiveState.ContentToken` reads ids, ends and ledger
+   rows, not `Recording.FilesDirty`. A flight held as `files-dirty` is therefore not looked at again when the save
+   clears it: at the Space Center it waits for the next minute's poll, and holds the import so long
+   (`own-flight:files-dirty`); in a flight, which has no polls, until something else changes or the scene ends.
+   It loses nothing. **Fix:** let the token count the unsaved flights.
+
+Three more were found and are right in the joined code, each now with a test there: a newcomer or a fifth player
+who flew before the first import still gets it, an import that a scene cut off does not keep `Leave` busy, and a run
+without an import keeps the rivals on the board.
+
 ## MP-SYNC-TICKS: a flight goes out as soon as it is committed, and a look at an old save changes nothing [BUILT 2026-12-23, branch `mp/r3e-17-sync-ticks`; multiplayer R3E-17, design 7.5; no player-visible change: race saves only, and no rival is shown yet]
 
 What: `RaceSyncDriver` works for as long as a scene of a race save lasts. It shares at the scene's start,
