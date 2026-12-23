@@ -191,13 +191,33 @@ namespace Parsek.Tests.Race
             race.Of(Bogdan).Game.ContentDiffers = differs;
             Assert.Equal(BogdanLands, Held(race.Board()));
             RacePlayerBlock player = View(race).Players[1];
-            Assert.Equal(notScoring ? "at day 61, not scoring" : "at day 61", SpaceRaceText.Frontier(player));
+            Assert.Equal(notScoring ? "day 61, not scoring" : "at day 61", SpaceRaceText.Frontier(player));
             Assert.Equal("How far the player's own game has come."
                 + (notScoring ? " Flights recorded in it now get 0 points: it has " + words + "." : ""), SpaceRaceText.FrontierHover(player));
             Assert.Equal(words != null ? "! Bogdan" : "Bogdan", SpaceRaceText.HeaderName(player));
             Assert.EndsWith(words != null ? " Has " + words + "." : " from the next scene on.", NameHoverUnshared(player));
             player.Frontier = default(RaceDate);
             Assert.Equal(notScoring ? "not scoring" : "", SpaceRaceText.Frontier(player));
+        }
+
+        /// <summary>Nothing that such a game records from now on can score, so its player reads like one with another install.</summary>
+        [Fact]
+        public void AGameThatHasComeToItsSaveMark_IsNotScoring()
+        {
+            BoardFixture race = Race();
+            race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "n", Day(61)));
+            race.Of(Bogdan).FrontierUT = Day(61) - 1;
+            RacePlayerBlock player = View(race).Players[1];
+            Assert.DoesNotContain("not scoring", SpaceRaceText.Frontier(player));
+            Assert.Equal(SpaceRaceText.FrontierIs, SpaceRaceText.FrontierHover(player));
+            race.Of(Bogdan).FrontierUT = Day(61);
+            player = View(race).Players[1];
+            Assert.Equal("day 61, not scoring", SpaceRaceText.Frontier(player));
+            Assert.Equal("How far the player's own game has come. Nothing scores from day 61 on: research under another tech tree.",
+                SpaceRaceText.FrontierHover(player));
+            race.Of(Bogdan).Game.ContentDiffers = "tree";
+            Assert.Equal("How far the player's own game has come. Flights recorded in it now get 0 points: it has another tech tree."
+                + " Nothing scores from day 61 on: research under another tech tree.", SpaceRaceText.FrontierHover(View(race).Players[1]));
         }
 
         /// <summary>A file can say anything.</summary>

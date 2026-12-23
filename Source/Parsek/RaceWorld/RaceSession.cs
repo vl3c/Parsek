@@ -108,8 +108,10 @@ namespace Parsek
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
         /// <param name="saveFolder">The loaded save's folder name.</param>
         /// <param name="saveMarks"><see cref="SyncInputs.SaveMarks"/>; null for none.</param>
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            StandingGame game, bool inFlight, bool loadedSave, string saveFolder, IReadOnlyList<StandingMark> saveMarks = null)
+            StandingGame game, bool inFlight, bool loadedSave, string saveFolder, IReadOnlyList<StandingMark> saveMarks = null,
+            IPayloadPathNodes payload = null)
         {
             string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory, RaceSaveScan.Read);
             isSharing = true;
@@ -133,7 +135,7 @@ namespace Parsek
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,
                 Memory = memory,
-            });
+            }, payload);
         }
 
         private RaceSession(RaceLink link, IRaceFolder folder)

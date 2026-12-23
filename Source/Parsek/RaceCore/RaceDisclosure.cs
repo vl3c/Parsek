@@ -24,13 +24,20 @@ namespace Parsek
         internal string[] ContentDiffers = new string[0];
 
         /// <summary>
-        /// No flight that this game records now scores (design 7.2). Parts with other values alone keep only
-        /// the flights with one of them from it.
+        /// No flight that this game records now scores (design 7.2): the install is not the race's, or the game has come
+        /// to its <see cref="SaveMark"/>. Parts with other values alone keep only the flights with one of them from it.
         /// </summary>
-        internal bool NotScoring => Array.Exists(ContentDiffers, d => d != DiffersInParts);
+        internal bool NotScoring => IsPastSaveMark || HasOtherGame;
+
+        /// <summary>It differs in more than the values of parts.</summary>
+        internal bool HasOtherGame => Array.Exists(ContentDiffers, d => d != DiffersInParts);
 
         /// <summary>The first mark on the whole save: nothing from its date on scores. Null with none.</summary>
         internal StandingMark? SaveMark;
+
+        /// <summary>The player's game had come to the date of the <see cref="SaveMark"/>. After a rewind to before it,
+        /// it may not have.</summary>
+        internal bool IsPastSaveMark;
 
         internal bool IsAny => TestTooling || SaveMark != null || Settings.Count + Mods.Count + ContentDiffers.Length > 0;
 
@@ -43,6 +50,7 @@ namespace Parsek
                 return found;
             found.TestTooling = standing.Game.TestTooling;
             found.SaveMark = RaceBoard.First(standing.SaveMarks);
+            found.IsPastSaveMark = found.SaveMark != null && found.SaveMark.Value.UT <= standing.FrontierUT;
             if (standing.Game.ContentDiffers != null)
                 found.ContentDiffers = standing.Game.ContentDiffers.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             if (standing.Game.Mods != null && race.ModList != null)

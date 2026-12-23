@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -45,7 +46,7 @@ namespace Parsek.Tests
         }
 
         /// <param name="parts"><c>name</c>, or <c>name:MODULE</c>, or <c>name[stowed]</c>; the ids count up from 1.</param>
-        private static ConfigNode Craft(params string[] parts)
+        internal static ConfigNode Craft(params string[] parts)
         {
             var vessel = new ConfigNode("VESSEL");
             for (int i = 0; i < parts.Length; i++)
@@ -255,6 +256,38 @@ namespace Parsek.Tests
             a.VesselSnapshot = Craft("mod.engine");
             AddTree(a);
             Assert.Equal(new[] { "a: outside mod.engine@10" }, Shared(Source()));
+        }
+
+        /// <summary>The craft's snapshot can be dropped from memory, and it is what the rivals get as the ghost.</summary>
+        [Fact]
+        public void ASnapshotThatIsNoLongerInMemory_IsReadFromItsFile()
+        {
+            string save = Path.Combine(Path.GetTempPath(), "parsek-race-stored-" + Path.GetRandomFileName());
+            string rootBefore = RecordingPaths.SaveRootOverrideForTesting;
+            Directory.CreateDirectory(save);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            try
+            {
+                string path = Path.Combine(save, RecordingPaths.BuildVesselSnapshotRelativePath("a"));
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, SnapshotSidecarCodec.Encode(Craft("probeCore", "mod.engine")));
+                Recording a = Rec("a", 10, 20);
+                a.GhostVisualSnapshot = null;
+                a.GhostSnapshotHash = null;
+                a.GhostSnapshotMode = GhostSnapshotMode.AliasVessel;
+                a.VesselSnapshotHash = SidecarContentHash.ComputeFile(path);
+                AddTree(a);
+                Assert.Equal(new[] { "a: outside mod.engine@10" }, Shared(Source()));
+                // It cannot be read: the mission is held back, for its ghost can be shared already and shows the part.
+                File.Delete(path);
+                Assert.Equal(PublicPayloadJob.ReasonFileMissing, Assert.Single(Source().Snapshot(null).Shared.NotReadyTrees).Reason);
+                Assert.Empty(Source(false).Snapshot(null).Shared.NotReadyTrees);
+            }
+            finally
+            {
+                RecordingPaths.SaveRootOverrideForTesting = rootBefore;
+                Directory.Delete(save, true);
+            }
         }
     }
 }

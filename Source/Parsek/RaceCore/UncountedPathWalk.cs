@@ -60,6 +60,9 @@ namespace Parsek
         /// </summary>
         internal const int MostListed = 4;
 
+        /// <summary>More than the parts of any install.</summary>
+        private const int MostNamesKept = 20000;
+
         private readonly Dictionary<string, StandingMark> noMarks = new Dictionary<string, StandingMark>();
         private readonly HashSet<string> noNames = new HashSet<string>();
         private readonly RaceContentTable table;
@@ -80,6 +83,9 @@ namespace Parsek
                 return false;
             if (outsideByName.TryGetValue(name, out outside))
                 return outside;
+            // A rival's files can hold any number of names, and no two alike.
+            if (outsideByName.Count >= MostNamesKept)
+                outsideByName.Clear();
             List<FlownPart> uncounted;
             UncountedParts.Classify(new[] { new FlownPart { Name = name } }, table, partSets, noNames, out uncounted, out _);
             return outsideByName[name] = uncounted.Count > 0;

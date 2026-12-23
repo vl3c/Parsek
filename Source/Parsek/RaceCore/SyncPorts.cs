@@ -18,6 +18,8 @@ namespace Parsek
         internal IPublicStateSource Own;
         /// <summary>To the shared folder; null while the player has named none that can be used.</summary>
         internal IRaceTransport Transport;
+        /// <summary>For the check of the parts a rival's flights had; null in a race without a content table.</summary>
+        internal IPayloadPathNodes Payload;
     }
 
     /// <summary>

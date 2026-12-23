@@ -1111,19 +1111,22 @@ S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 ## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
 
 A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
-hover says why. A player whose tech tree, physics settings or planets are not the game's reads "not scoring", and the header
-counts the installed parts that do not count. The debug actions that mark a save come with R3E-09. As built:
+hover says why. A player whose tech tree, physics settings or planets are not the game's, or whose game has come to a mark
+on the save, reads "not scoring", and the header counts the installed parts that do not count. The debug actions that mark a save come with R3E-09. As built:
 `docs/dev/plans/multiplayer/r4-r6-board-and-rules.md`, R6-12.
 
-## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R3E-25, design 7.12; the import check is open; not seen in game]
+## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`, the import check branch `mp/r3e-25-import-check`; multiplayer R3E-25, design 7.12; not seen in game]
 
 Each flight a player shares lists the four earliest parts on the way to its vessel that are outside the race's
 part sets or have changed values, each from its first date (`RaceCore/UncountedPathWalk.cs`,
 `RaceExport/RaceExportSource.Uncounted.cs`). A flight recorded while the tree, the physics settings or the
 planets differ carries a `ContentDiffers` tool use, and a node bought under another tree marks the save.
 Single player records none of it. As built: `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-25.
-- Open: a rival's game does not check the list against the files it copied. The plan says what that check
-  cannot see (stowed parts, replaced flights).
+A rival's game walks the same way over the files it copied (`RaceCore/RivalImport.Parts.cs`,
+`RaceExport/PayloadPathNodes.cs`). When they show a part before the first date the standing lists for that flight,
+the standing is withdrawn and the player gets the "files were changed" note until the next right share.
+- Not seen by that check: stowed parts, replaced flights, changed values, and the craft of a flight whose chain of
+  recordings is not all there. The plan names each case.
 - Open: a launch clamp of a mod whose module is not named `LaunchClamp` counts as a part of the ship in the list,
   though the warning before the flight knows it by its class.
 
@@ -3103,7 +3106,10 @@ one. The rest is deleted once per look at the shared folder, never in a flight, 
 Nothing of a rival goes while one of the shares that decide cannot be read. The board gets the older shares
 with it, which "no retakes" and the final board read. A PC that never had them fetches them.
 
-Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`.
+A share that got here as the scene or the game ended was never judged, and nothing asked for it again: it stayed in
+`rivals/<id>/incoming/` for good. It goes at the next look now (2026-12-23, branch `mp/r3e-21-incoming`).
+
+Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`, `rival's stray copy deleted: player=.. file=..`.
 
 Gates: `RaceSyncImportTests`, `SameFilesSameBoardPropertyTests`; the simulator's `LongRace` runs, in which weeks pass, look for old files on every PC.
 

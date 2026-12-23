@@ -1206,7 +1206,8 @@ game differs shows "not scoring"; the header counts the installed parts that do 
     what `FactCapture` marks the flights with, so the two agree, and a change of it is a new share.
   - "Not scoring" stands behind the frontier while the tree, the physics settings or the planets differ. Parts with other
     values alone do not bring it: only a flight with one of them gets 0 points, and the hover of the name says it.
-  - A save mark also says so at the name ("Nothing scores from day 15 on"), because it lasts when the mod is gone.
+  - A save mark also says so at the name ("Nothing scores from day 15 on"), because it lasts when the mod is gone. Once
+    the player's game has come to that date it reads "not scoring" too (branch `mp/r3e-25-import-check`).
   - The parts of the header are those under one of the editor's tabs and under a tech node, without launch clamps
     (`RaceRuntime.UncountedInstalledParts`), with those with changed values; worked out once per session. The line is short,
     "12 parts do not count", because its column is 190 pixels wide.

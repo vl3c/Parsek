@@ -86,6 +86,8 @@ namespace Parsek
         // Of the race save last entered, until the main menu.
         private SyncMemory syncMemory;
         private RaceExportSource exportSource;
+        /// <summary>Of the same race; null when it has no content table.</summary>
+        private PayloadPathNodes payloadNodes;
         private string syncKey;
         private IRaceTransport transport;
         private string transportKey;
@@ -251,6 +253,7 @@ namespace Parsek
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
                     OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets);
+                payloadNodes = content != null ? new PayloadPathNodes(content, session.Link.PartSets) : null;
                 syncKey = key;
             }
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
@@ -261,7 +264,7 @@ namespace Parsek
                 transportKey = key;
             }
             session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed, ContentDiffers()), inFlight, loadedSave,
-                saveFolder, SaveMarks());
+                saveFolder, SaveMarks(), payloadNodes);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>

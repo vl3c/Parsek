@@ -2695,7 +2695,11 @@ when they differ from the race's:
   names against the payload it copied (the ghost snapshots, the attach events and the tree file); a
   part's values are not in the payload, so a "changed values" child is the writer's own finding. A
   mismatch is treated like a changed file (7.15): that standing is not applied, the last good state
-  stays, and the folder gets the neutral mark. A standing this build cannot read (a newer race
+  stays, and the folder gets the neutral mark. A mismatch is one thing only: the files show such a part on the
+  way to a recording before the first date the standing lists for it. A listed part that the files do not show is
+  none, because they lack stowed cargo and every flight that was replaced. Where the files leave open from when a
+  part was aboard, where one cannot be read, and in a race without a content table there is no finding; the
+  board counts the standing's own rows until the check is done. A standing this build cannot read (a newer race
   format, 7.8 "not checked here") counts as its children state.
   As with a tool, a later clean flight does not score a milestone a marked flight already reached,
   because stock records a milestone once; only a rewind and an earlier clean arrival scores it
@@ -2795,7 +2799,8 @@ Station (owner, 2026-11-15).
   for a counted part whose values differ. A date that fails the test of 7.8 for several
   reasons lists every one. A player whose game differs from the race content table, in a
   race that allows play without scoring, shows "not scoring" in their header block, with
-  what differs in its hover (7.2). A points column shows what the row is worth.
+  what differs in its hover (7.2). So does a player whose game has come to a mark on the whole
+  save, because nothing from its date on scores. A points column shows what the row is worth.
 - **Parts that do not count here:** the header says how many installed parts do not count
   in this game ("12 installed parts do not count"), and its hover names them (the first
   ten and a count), so a player can see them before building with them.
