@@ -149,6 +149,7 @@ namespace Parsek.InGameTests
             string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-isolation-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(scratch);
             ParsekFlightRivalLane lane = null;
+            var poses = new PosesAtTheDate();
             try
             {
                 double start = Planetarium.GetUniversalTime() - 10.0;
@@ -157,6 +158,8 @@ namespace Parsek.InGameTests
                 ParsekFlight host = ParsekFlight.Instance;
                 lane = ParsekFlightRivalLane.ForTesting(host, race, RivalStore.ForTesting(flight.Header.PlayerId,
                     new StandingLook { DisplayName = "Rival", Look = 2 }, new[] { flight }));
+                poses.Map = lane.Map;
+                GhostMapVessels.RegisterForeignPoseProvider(poses);
                 yield return new WaitForSecondsRealtime(IsolationSettleSeconds);
                 string before = OwnGame();
 
@@ -168,6 +171,7 @@ namespace Parsek.InGameTests
                 foreach (double after in dates)
                 {
                     double ut = start + after;
+                    poses.UT = ut;
                     // The map looks every quarter of a second.
                     for (float end = Time.realtimeSinceStartup + IsolationStepSeconds; Time.realtimeSinceStartup < end;)
                     {
@@ -188,8 +192,7 @@ namespace Parsek.InGameTests
                         kinds.Add(kind);
                 }
                 string went = string.Join(">", bodies.ToArray()) + " " + string.Join(">", kinds.ToArray());
-                InGameAssert.IsTrue(landing ? went.EndsWith("Orbit>Sample>Leftover", StringComparison.Ordinal)
-                    : went.StartsWith(home.bodyName + ">" + moon.bodyName + " ", StringComparison.Ordinal), "It went where it was sent, got " + went);
+                InGameAssert.AreEqual(home.bodyName + ">" + moon.bodyName + (landing ? " Orbit>Sample>Leftover" : " Orbit"), went, "It went where it was sent");
 
                 lane.Dispose();
                 lane = null;
@@ -202,8 +205,21 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                GhostMapVessels.UnregisterForeignPoseProvider(poses);
                 lane?.Dispose();
                 Directory.Delete(scratch, true);
+            }
+        }
+
+        /// <summary>The icon placement asks for the game's date; the cell's flight is played at dates of the cell.</summary>
+        private sealed class PosesAtTheDate : IForeignGhostPose
+        {
+            internal RivalMapPresence Map;
+            internal double UT;
+
+            public bool TryGetPose(GhostMapVesselOwner owner, double gameUT, out ForeignGhostPose pose)
+            {
+                return Map.TryGetPose(owner, UT, out pose);
             }
         }
 

@@ -85,21 +85,19 @@ namespace Parsek.Tests.Race.Sim
         }
 
         /// <summary>
-        /// The standing of a rival that a PC goes by, asked after each frame of its game. Until the import
-        /// (R3E-18) is there, a plain reader of the shared folder answers. This line is the whole seam: with
-        /// <see cref="RivalStandingVerdict.Shared"/> of the machine's last verdict of that rival in its place,
-        /// every run is a test of the import.
+        /// The standing of a rival that a PC goes by, asked after each frame of its game: what its import has in
+        /// effect, so every run is a test of that.
         /// </summary>
-        internal static Standing Rival(FakeSyncedStore store, RaceSimMachine machine, string rivalId)
+        internal static Standing Rival(RaceSimMachine machine, string rivalId)
         {
-            return PlainRivalReader.Newest(store, machine.Name, rivalId);
+            return machine.VerdictOf(rivalId)?.Shared;
         }
 
         private Standing RivalAsTaken(RaceSimMachine machine, string rivalId)
         {
             return plant == SimPlant.OlderStandingShown && step > Steps
                 ? PlainRivalReader.Newest(store, machine.Name, rivalId, 1)
-                : Rival(store, machine, rivalId);
+                : Rival(machine, rivalId);
         }
 
         /// <summary>One run. Its failure says the shape, the number and what happened last.</summary>
@@ -627,6 +625,7 @@ namespace Parsek.Tests.Race.Sim
                 m.Files.Files.Remove(path);
             if (all)
                 m.Files.With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
+            m.LoseRivals();
             checks.LoseDirectory(m);
             trace.Add("the race directory of " + m.Name + " is gone" + (all ? "" : ", but for local.cfg"));
         }

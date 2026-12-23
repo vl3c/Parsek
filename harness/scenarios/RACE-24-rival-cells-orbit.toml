@@ -11,9 +11,11 @@ tier = "operator"
 # WHAT ONLY THIS HOST SHOWS. LeftoverStaysInOrbit: what a rival left in orbit, 10 km ahead of the ship.
 # RivalCoastIsBridged: a coast that was not recorded is flown on its orbit, not through the planet.
 #
-# PREDICTED: RaceRivalLane 14 or 15 passed of 20 (skipped: LeftoverStandsOnSurface, RivalFlagIsNotAVessel,
-# RivalPlaqueOpensStockDialog, RivalStageEndsQuietly, LandedMapVesselIsInert and maybe one that finds no
-# fitting flight), the Tracking Station cell 1 of 1. The split is interim until the first flight.
+# FIRST FLIGHT `2026-12-23_1633`: RaceRivalLane 14 passed 6 skipped of 20 (LeftoverStandsOnSurface,
+# RivalFlagIsNotAVessel, RivalPlaqueOpensStockDialog, RivalStageEndsQuietly and LandedMapVesselIsInert need a
+# landed ship, RivalLaneFrameCost found no ghost near it), then INVALID (driver-gate): the way out of the flight
+# would have asked whether to merge the save's own mission. The lane now switches automatic merging on. The
+# split and the Tracking Station cell (1 of 1) stay interim until a flight reaches the end.
 #
 # TIME. 76 s with eighteen cells, without the Tracking Station.
 # =====================================================================================
@@ -32,6 +34,8 @@ steps = [
   { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent" },              expect = "OK", budget = 300 },
   { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },          expect = "OK" },
   { cmd = "SetSetting",   args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  # The save opens with a mission under way: without this the way out asks whether to merge it.
+  { cmd = "SetSetting",   args = { name = "autoMerge", value = "true" },                    expect = "OK" },
   { cmd = "RunTests",     args = { category = "RaceRivalLane" },                               expect = "OK", budget = 540 },
   { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },

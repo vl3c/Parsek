@@ -8,7 +8,8 @@ namespace Parsek
     /// Reads what this PC keeps of the rivals (<c>rivals/</c>, design 6.3), with no shared folder at
     /// hand: a scene load has nothing else to ask. The import puts a standing there only when it is
     /// whole and every file it names was in the shared folder, so the newest one that was not refused is in
-    /// effect. It writes nothing, and no content of the folder stops it.
+    /// effect. It writes nothing, and no content of the folder stops it. What other players say of a rival
+    /// (<see cref="RivalStandingVerdict.Disagreements"/>) is the import's to find: it changes no board.
     /// </summary>
     internal static class RivalCache
     {
@@ -18,24 +19,10 @@ namespace Parsek
         /// <summary>The rival's folder under <c>rivals/</c>, a <see cref="RaceIds.ShortId"/>.</summary>
         internal const string KeyFolder = "folder";
 
-        /// <summary>
-        /// In <c>witness.cfg</c>: a standing that is not used, by its number and the proof of its bytes,
-        /// with the reason that is the player's mark. Other bytes under the number are judged anew.
-        /// </summary>
-        internal const string NodeRefused = "REFUSED";
-        internal const string KeyReason = "reason";
-
         internal const string ReasonOtherVersion = "other-version";
         internal const string ReasonBadRow = "bad-row";
 
         private const string LogTag = "RivalStore";
-
-        private struct RefusedStanding
-        {
-            internal int Seq;
-            internal string Proof;
-            internal string Reason;
-        }
 
         /// <summary>
         /// One verdict per rival of <c>rivals/index.cfg</c>, in its order. A rival of whom nothing has
@@ -91,7 +78,6 @@ namespace Parsek
                 CacheDir = rival,
                 Outcome = RivalStandingOutcome.KeptPrevious,
                 Manifest = ReadManifest(folder, playerId, rival, passedOver),
-                Marks = new List<string>(),
                 Disagreements = new List<string>(),
             };
             List<RefusedStanding> refused = ReadRefusals(folder, rival, passedOver);
@@ -123,9 +109,7 @@ namespace Parsek
             // Every row that is there marks the player, whatever its number: an old standing whose bytes were
             // changed is refused while the good copy of it here stays in effect. Whoever writes the rows
             // takes one away when it is settled.
-            foreach (RefusedStanding row in refused)
-                if (!verdict.Marks.Contains(row.Reason))
-                    verdict.Marks.Add(row.Reason);
+            verdict.Marks = WitnessLog.MarksOf(refused);
             if (newerFormat)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;
             else if (verdict.Shared == null)
@@ -148,20 +132,14 @@ namespace Parsek
 
         private static List<RefusedStanding> ReadRefusals(IRaceFolder folder, string rival, List<string> passedOver)
         {
-            var refused = new List<RefusedStanding>();
-            string path = rival + "/" + RacePaths.WitnessFileName, reason;
+            string path = rival + "/" + RacePaths.WitnessFileName;
             ConfigNode node;
             if (!TryReadCfg(folder, path, StandingCodec.MaxBytes, StandingCodec.MaxLines, out node, passedOver))
-                return refused;
-            foreach (ConfigNode row in node.GetNodes(NodeRefused))
-            {
-                var refusal = new RefusedStanding { Proof = row.GetValue(StandingCodec.KeyProof), Reason = row.GetValue(KeyReason) };
-                if (!RaceLinkCodec.TryReadInt(row, StandingCodec.KeySeq, out refusal.Seq, out reason)
-                    || !RaceHash.IsProof256(refusal.Proof) || string.IsNullOrEmpty(refusal.Reason))
-                    passedOver.Add(path + ":" + ReasonBadRow);
-                else
-                    refused.Add(refusal);
-            }
+                return new List<RefusedStanding>();
+            int badRows;
+            List<RefusedStanding> refused = WitnessLog.ReadRefused(node, out badRows);
+            for (int i = 0; i < badRows; i++)
+                passedOver.Add(path + ":" + ReasonBadRow);
             return refused;
         }
 

@@ -2,7 +2,8 @@
 
 Multiplayer plan task T-05 (``docs/dev/plans/multiplayer/test-and-harness.md``). The
 ``raceParse`` verifier row (T-38, ``evaluate_race_parse`` at the end of this file, called by
-``run.py``) and the structure facets (T-21) build on this module.
+``run.py``), its witness facet (R3E-19, ``read_witness``: what the save noted and refused
+of each rival, report-only) and the structure facets (T-21) build on this module.
 
 Two questions about a produced race save, both answered from what is on disk:
 
@@ -469,11 +470,12 @@ def read_save_tree(save_dir: str,
     """``(files, problems)``: the produced save as ``{relative path: bytes}`` and every
     directory or file that could not be listed or read. ``Parsek/Race/`` files are listed
     with empty bytes when ``skip_race`` (the scan and the diff never read them, and a
-    rival cache can be large), so their count still shows."""
+    rival cache can be large), so their count still shows; only the few small files the
+    witness facet reads (``is_witness_path``) come with their bytes."""
     rels, problems = walk_folder(save_dir)
     files: Dict[str, bytes] = {}
     for rel in rels:
-        if skip_race and is_race_path(rel):
+        if skip_race and is_race_path(rel) and not is_witness_path(rel):
             files[rel] = b""
             continue
         try:
@@ -870,6 +872,137 @@ def is_harness_written_path(rel_path: str) -> bool:
     return any(path.startswith(prefix) for prefix in HARNESS_WRITTEN_DIRS)
 
 
+# ---------------------------------------------------------------------------
+# The witness facet (R3E-19): Parsek/Race/rivals/<short>/witness.cfg, design 6.1.
+# ---------------------------------------------------------------------------
+
+# Mirrored from Source/Parsek/RaceCore (WitnessLog, StandingCodec, RivalCache, RacePaths);
+# WitnessSourceSyncTests compares them.
+RIVALS_DIR = RACE_DIR + "rivals/"
+WITNESS_FILE = "witness.cfg"
+RIVAL_INDEX_FILE = "index.cfg"
+RIVAL_INDEX_NODE = "RIVAL"
+RIVAL_INDEX_FOLDER_KEY = "folder"
+WITNESS_SEEN_NODE = "SEEN_STANDING"
+WITNESS_REFUSED_NODE = "REFUSED"
+WITNESS_SEQ_KEY = "seq"
+WITNESS_PROOF_KEY = "proof"
+WITNESS_REASON_KEY = "reason"
+WITNESS_FILE_KEY = "file"
+WITNESS_MARK_PREFIX = "files-changed:"
+
+_PROOF_RE = re.compile(r"^[0-9a-f]{64}$")
+_SEQ_RE = re.compile(r"^[1-9][0-9]{0,8}$")
+_STANDING_PATH_RE = re.compile(r"^%s/([^/]+)/standings/([0-9]{6,9})\.pstd$" % PLAYERS_DIR)
+
+
+def is_witness_path(rel_path: str) -> bool:
+    """True for a rival's ``witness.cfg`` and for the index that names the rivals."""
+    path = _norm_path(rel_path)
+    if not path.startswith(RIVALS_DIR):
+        return False
+    rest = path[len(RIVALS_DIR):].split("/")
+    return rest == [RIVAL_INDEX_FILE] or (len(rest) == 2 and rest[1] == WITNESS_FILE)
+
+
+@dataclass(frozen=True)
+class WitnessReport:
+    """What one save noted of one rival. ``highest_seen`` is the newest standing that was
+    ever in effect there and ``newest_in_folder`` the newest the shared folder holds (0:
+    none); ``refused`` has ``(seq, mark, file at fault or "")`` per refusal."""
+
+    folder: str
+    player: Optional[str]
+    seen: int = 0
+    highest_seen: int = 0
+    newest_in_folder: int = 0
+    refused: Tuple[Tuple[int, str, str], ...] = ()
+    problems: Tuple[str, ...] = ()
+
+    @property
+    def marks(self) -> Tuple[str, ...]:
+        return tuple(dict.fromkeys(reason for _, reason, _ in self.refused))
+
+    def to_dict(self) -> Dict:
+        return {"folder": self.folder, "player": self.player, "seen": self.seen,
+                "highestSeen": self.highest_seen, "newestInFolder": self.newest_in_folder,
+                "marks": list(self.marks),
+                "refused": [{"seq": seq, "reason": reason, "file": name}
+                            for seq, reason, name in self.refused[:ROW_FINDINGS_CAP]],
+                "refusedCount": len(self.refused), "problems": list(self.problems)}
+
+
+def _cfg_root(data: bytes) -> Tuple[Optional[saveparse.SfsNode], str]:
+    parsed = saveparse.parse_sfs(data.decode("utf-8", errors="replace").lstrip("\ufeff"))
+    return (parsed.root, "") if parsed.ok else (None, "does not parse (%s)" % parsed.error)
+
+
+def _rival_folders(files: Mapping[str, bytes]) -> Dict[str, str]:
+    data = files.get(RIVALS_DIR + RIVAL_INDEX_FILE)
+    root = _cfg_root(data)[0] if data else None
+    rows = root.nodes_named(RIVAL_INDEX_NODE) if root is not None else []
+    return {row.value(RIVAL_INDEX_FOLDER_KEY) or "": row.value(RACE_MARK_PLAYER_KEY) or ""
+            for row in rows}
+
+
+def _newest_standing(folder_listing: Sequence[str], player: Optional[str]) -> int:
+    found = (_STANDING_PATH_RE.match(_norm_path(p)) for p in folder_listing)
+    return max((int(m.group(2)) for m in found if m and m.group(1) == player), default=0)
+
+
+def _read_one_witness(folder: str, player: Optional[str], data: bytes,
+                      newest: int) -> WitnessReport:
+    root, problem = _cfg_root(data)
+    if root is None:
+        return WitnessReport(folder, player, newest_in_folder=newest, problems=(problem,))
+    problems: List[str] = [] if player else ["no %s row names the folder" % RIVAL_INDEX_FILE]
+
+    def rows(kind: str) -> List[Tuple[int, saveparse.SfsNode]]:
+        out = []
+        for i, row in enumerate(root.nodes_named(kind)):
+            seq = row.value(WITNESS_SEQ_KEY) or ""
+            if _SEQ_RE.match(seq) and _PROOF_RE.match(row.value(WITNESS_PROOF_KEY) or ""):
+                out.append((int(seq), row))
+            else:
+                problems.append("%s row %d has no sound %s or %s"
+                                % (kind, i + 1, WITNESS_SEQ_KEY, WITNESS_PROOF_KEY))
+        seqs = [seq for seq, _ in out]
+        if seqs != sorted(set(seqs)):
+            problems.append("%s rows are not one per number in order" % kind)
+        return out
+
+    seen = rows(WITNESS_SEEN_NODE)
+    refused = []
+    for seq, row in rows(WITNESS_REFUSED_NODE):
+        reason = row.value(WITNESS_REASON_KEY) or ""
+        # The one neutral mark (design 7.15): a reason of any other kind accuses somebody.
+        if not reason.startswith(WITNESS_MARK_PREFIX):
+            problems.append("%s seq=%d has the reason %r" % (WITNESS_REFUSED_NODE, seq, reason))
+        refused.append((seq, reason, row.value(WITNESS_FILE_KEY) or ""))
+    return WitnessReport(folder, player, seen=len(seen),
+                         highest_seen=max((seq for seq, _ in seen), default=0),
+                         newest_in_folder=newest, refused=tuple(refused),
+                         problems=tuple(problems))
+
+
+def read_witness(files: Mapping[str, bytes],
+                 folder_listing: Sequence[str]) -> Tuple[WitnessReport, ...]:
+    """The witness log of every rival of one save, by folder name. It says what is there
+    and moves no status: a mark is evidence for a lane that changed a file, and a lane that
+    did not can hold ``marks`` against empty (T-37)."""
+    names = {_norm_path(p): data for p, data in files.items()}
+    players = _rival_folders(names)
+    out = []
+    for path in sorted(names):
+        if not is_witness_path(path) or not path.endswith("/" + WITNESS_FILE):
+            continue
+        folder = path[len(RIVALS_DIR):].split("/")[0]
+        player = players.get(folder) or None
+        out.append(_read_one_witness(folder, player, names[path],
+                                     _newest_standing(folder_listing, player)))
+    return tuple(out)
+
+
 @dataclass(frozen=True)
 class RaceSaveInput:
     """One produced save as the shell read it: ``files`` from ``read_save_tree``
@@ -891,6 +1024,7 @@ class RaceSaveReport:
     files_skipped_harness: int = 0
     findings: Tuple[LeakFinding, ...] = ()
     errors: Tuple[str, ...] = ()
+    witness: Tuple[WitnessReport, ...] = ()
 
     def to_dict(self) -> Dict:
         return {"save": self.label, "status": self.status, "ownPlayer": self.own_player,
@@ -899,7 +1033,8 @@ class RaceSaveReport:
                 "filesSkippedHarness": self.files_skipped_harness,
                 "findingCount": len(self.findings),
                 "findings": [f.describe() for f in self.findings[:ROW_FINDINGS_CAP]],
-                "errors": list(self.errors)}
+                "errors": list(self.errors),
+                "witness": [w.to_dict() for w in self.witness]}
 
 
 @dataclass(frozen=True)
@@ -954,7 +1089,8 @@ def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSa
                           ids_scanned=res.ids_scanned, files_scanned=res.files_scanned,
                           files_skipped_race=res.files_skipped_race,
                           files_skipped_harness=len(files) - len(scanned),
-                          findings=res.findings, errors=res.errors)
+                          findings=res.findings, errors=res.errors,
+                          witness=read_witness(files, folder_listing))
 
 
 def evaluate_race_parse(expectations: Optional[Mapping],
