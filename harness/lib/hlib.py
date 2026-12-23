@@ -3964,7 +3964,8 @@ KSCACTION_ACTIONS: Tuple[str, ...] = (
     "demolish-building", "repair-facility", "activate-strategy", "deactivate-strategy",
     "accept-contract", "decline-contract", "cancel-contract", "sack-kerbal",
     "press-strategy", "purchase-part", "purchase-all", "assign-crew", "define-upgrade",
-    "purchase-upgrade", "gift-tech", "cheat-currency", "debug-complete-contract")
+    "purchase-upgrade", "gift-tech", "cheat-currency", "debug-complete-contract",
+    "max-progression")
 
 # `KscAction action=cheat-currency pool=`: the three pools the C# `CheatPoolArgs` names
 # (the Alt+F12 cheat menu's Career buttons: AddFunds / CheatAddScience / AddReputation,
@@ -15443,6 +15444,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "amount-arg-invalid": "driver-arg",
     "cheat-not-applied": "driver-gate",
     "complete-not-applied": "driver-gate",
+    # KscAction max-progression (the cheat menu's Max Progression, left click): no
+    # ProgressTracking in this game, or no progress node completed by the call.
+    "progress-tracking-missing": "driver-gate",
+    "progression-not-applied": "driver-gate",
     # R12 (design "> Update (R12)"). Both verbs ship a TYPED refusal taxonomy; without
     # these rows every one of them collapses to the coarse driver-verdict-mismatch and the
     # taxonomy is decorative on the harness side. Same retryability either way - these

@@ -4269,12 +4269,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # last hold for the Logistics window, so both join: 509.
         # The table of the orbits a route leg may circle in (CirclingDeparture), which the ladder
         # input carries and which asks the ladder's coast whether an orbit is safe, joins: 510.
+        # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
+        # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
+        # burst of rows is not worked out again per row, joins: 511.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [510, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [511, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4558,10 +4561,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (507 -> 471, 471 -> 441, 441 -> 418, 418 -> 396).
         # SavedFlightHold and RouteLostEnd do too (509 -> 473, 473 -> 443, 443 -> 420, 420 -> 398).
         # CirclingDeparture goes with the ghost playback cut (510 -> 474, 474 -> 443).
+        # PostWalkActionReconciler.PassAnswers sits on the uncut side of all four
+        # (511 -> 475, 475 -> 444, 444 -> 421, 421 -> 399).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 510)
-        self.assertEqual(first["sizeAfter"], 474)
+        self.assertEqual(first["sizeBefore"], 511)
+        self.assertEqual(first["sizeAfter"], 475)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4569,8 +4574,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 474)
-        self.assertEqual(second["sizeAfter"], 443)
+        self.assertEqual(second["sizeBefore"], 475)
+        self.assertEqual(second["sizeAfter"], 444)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
