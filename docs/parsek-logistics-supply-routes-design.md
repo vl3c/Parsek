@@ -1168,9 +1168,11 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 
 ### 8.2a How timing rules are decided (owner, 2026-12-23)
 
-- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, kept in `docs/dev/route-and-loop-rules.md` (one entry per situation, loops and routes apart), then written here, then built.
+- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, kept in `docs/dev/route-and-loop-rules.md` (one entry per situation), then written here, then built.
 - **A route flies the mission that the player flew, optimized** (owner, 2026-12-23 20:44). The launch, the landing, the docks and every orbit, slingshot or air braking on the way stay, in the same order. Parsek turns each part to fit, trims waits and aims the arcs between the parts so that everything is in place on arrival; between stations the ship may circle, for up to 2% extra fuel. Parsek never leaves a part out and never invents another route: a player who wants more frequent deliveries flies a better mission. There is no choice of method per route (owner, 20:45). The player has to see the time between two deliveries when he creates a route. Partly built: 8.3 and 8.5 are; 8.4 and the aimed arcs are planned.
-- A looped mission follows the same rule without paying fuel, and without circling between stations, so a rule of 8.3 or 8.4 is not a rule for loops unless that file says so (owner, 2026-12-23 19:11 to 19:15).
+- Looped missions follow the same timing rules in every situation (owner, 2026-12-23 21:04). Kept apart, for routes only: circling between stations for up to 2% extra fuel (8.3), stops of 10 seconds, and one ship at a time.
+- A route that already runs takes new timing at once, from its next launch, so its dates can shift once (owner, 2026-12-23 21:04).
+- A wasteful flight up to a station is repeated as it was flown (owner, 2026-12-23 21:05): for a faster coast the player flies it again.
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place
 
@@ -1200,7 +1202,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.
 3. It circles round B's body until the real Station B is in place, and docks.
-4. Circling is free at both ends, or costs at most 2%. The path between two planets is not held to the 2% (owner, 2026-12-23 19:51). Its extra fuel is only for a trip that starts or ends at a moon of another planet: it may leave a little early or late so that the moon is in its place too.
+4. Between two moons of one planet a new path is aimed too, as between planets (owner, 2026-12-23 21:05), so a tour such as Laythe to Bop can launch often. Circling is free at both ends, or costs at most 2%. The path between two planets is not held to the 2% (owner, 2026-12-23 19:51). Its extra fuel is only for a trip that starts or ends at a moon of another planet: it may leave a little early or late so that the moon is in its place too.
 5. A trip that takes longer than the wait for its next window leaves at every window, so several ships are under way at once (owner ruling 2026-12-20).
 
 ### 8.5 From the ground to a station round the same body: the ship leaves when the station passes
