@@ -50,6 +50,7 @@ class _Box(unittest.TestCase):
         os.makedirs(os.path.join(self.um, "automation"))
         self.clock = _Clock()
         self.prefs = []
+        self.ksps = []   # the machine's KSP processes, (pid, exe path or None)
         self.worktrees = {}
         for name in ("a", "b", "c"):
             wt = os.path.join(self.um, "Parsek-%s" % name)
@@ -66,7 +67,8 @@ class _Box(unittest.TestCase):
             pid_alive_fn=alive,
             prefs_begin_fn=lambda um, log: self.prefs.append(("begin", wt)) or "snapshot",
             prefs_end_fn=lambda um, log: self.prefs.append(("end", wt)) or "restored",
-            sleep_fn=lambda s: setattr(self.clock, "t", self.clock.t + s), out=out)
+            sleep_fn=lambda s: setattr(self.clock, "t", self.clock.t + s),
+            ksp_processes_fn=lambda: list(self.ksps), out=out)
         return ctx
 
     def run_cli(self, wt, *argv, alive=lambda pid: True):
@@ -201,6 +203,74 @@ class ClaimReleaseTests(_Box):
                 self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
 
 
+class RunningKspTests(_Box):
+    """The cap counts the copies in use: leased, or with a KSP running from them."""
+
+    def fly(self, folder, pid):
+        self.ksps.append((pid, os.path.join(self.um, *(folder + ("KSP_x64.exe",)))))
+
+    def test_a_running_copy_no_lease_accounts_for_takes_a_place(self):
+        # 2026-12-23: three copies in use, one of them on a profile the claiming
+        # checkout did not know, and --cap 3 still handed out a fourth.
+        for slot in ("stock-minimal", "stock-minimal-2", "stock-minimal-3"):
+            _provision_copy(self.um, slot)
+        self.assertEqual(0, self.run_cli("a", "claim", "--owner", "a", "--cap", "3")[0])
+        self.assertEqual(0, self.run_cli("b", "claim", "--owner", "b", "--cap", "3")[0])
+        self.fly(("automation", "stock-minimal"), 1)       # leased: counted once
+        self.fly(("automation", "future-pack"), 2)         # no lease, unknown profile
+        code, out = self.run_cli("c", "claim", "--owner", "c", "--cap", "3")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("cap-reached", out)
+        self.assertIn("slot=future-pack KSP running, no lease", out)
+        code, out = self.run_cli("c", "status")
+        self.assertIn("KSP running from future-pack with no live lease", out)
+        self.assertIn("copies in use: 3", out)
+        code, out = self.run_cli("c", "status", "--json")
+        self.assertEqual(["future-pack"], json.loads(out)["flyingWithoutLease"])
+        self.ksps.pop()
+        self.assertEqual(0, self.run_cli("c", "claim", "--owner", "c", "--cap", "3")[0])
+
+    def test_the_owners_own_game_is_never_counted(self):
+        _provision_copy(self.um, "stock-minimal")
+        self.ksps.append((1, os.path.join(self.um, "steamapps", "common",
+                                          "Kerbal Space Program", "KSP_x64.exe")))
+        self.fly(("Kerbal Space Program",), 2)
+        self.fly(("automation-old", "stock-minimal"), 3)
+        self.ksps.append((4, None))
+        code, out = self.run_cli("a", "status")
+        self.assertIn("copies in use: 0", out)
+        code, out = self.run_cli("a", "claim", "--owner", "a", "--cap", "1")
+        self.assertEqual(0, code, out)
+
+    def test_a_copy_somebody_flies_without_a_lease_is_not_handed_out(self):
+        _provision_copy(self.um, "stock-minimal")
+        _provision_copy(self.um, "stock-minimal-2")
+        self.fly(("automation", "stock-minimal"), 1)
+        code, out = self.run_cli("a", "claim", "--owner", "a", "--copy", "1")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("slot-flying", out)
+        code, out = self.run_cli("a", "claim", "--owner", "a")
+        self.assertEqual(0, code, out)
+        self.assertEqual("stock-minimal-2", self.ref("a")["slot"])
+
+    def test_a_probe_that_fails_warns_and_the_leases_still_bound_the_claim(self):
+        _provision_copy(self.um, "stock-minimal")
+        self.run_cli("a", "claim", "--owner", "a")
+        ctx = self.ctx("b")
+        ctx.ksp_processes_fn = lambda: 1 // 0
+        code = ksp_lease.main(["claim", "--owner", "b", "--cap", "1"], ctx=ctx)
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code)
+        self.assertIn("counting leases only", ctx.out.getvalue())
+
+    def test_the_default_probe_is_the_provisioners(self):
+        import provision
+        self.assertIsInstance(provision._list_ksp_processes(), list)
+        ctx = self.ctx("a")
+        ctx.ksp_processes_fn = None
+        self.assertEqual([], ctx.flying_slots())
+        self.assertNotIn("WARN", ctx.out.getvalue())
+
+
 class AcquireMachineTests(_Box):
 
     def acquire(self):
@@ -252,6 +322,51 @@ class AcquireMachineTests(_Box):
         self.assertIsNone(path)
         self.assertEqual(leaseio.REFUSED_SLOT_HELD, reason)
         self.assertFalse(os.path.exists(machinelock.lock_path_for(self.um)))
+
+    def _write_unknown_profile_lease(self, renewed_at, ttl=3600, slot="future-pack-2"):
+        payload = {"schema": leases.LEASE_SCHEMA, "slot": slot, "token": "t",
+                   "owner": "newer-branch", "worktree": self.worktrees["b"],
+                   "claimedAt": renewed_at, "claimedIso": "iso", "renewedAt": renewed_at,
+                   "ttlSeconds": ttl, "dllSha256": None, "dllSource": None, "pinnedIso": None}
+        path = os.path.join(self.um, "automation", ".ksp-lease-%s.json" % slot)
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(payload, fh)
+
+    def test_a_lease_on_a_profile_this_checkout_does_not_know_counts(self):
+        # A sibling worktree on a newer branch leased a copy of a profile that is
+        # not in this checkout's slots.PROFILE_PORT_BASE.
+        _provision_copy(self.um, "stock-minimal")
+        self._write_unknown_profile_lease(self.clock.t)
+        path, reason, _holder = self.acquire()
+        self.assertEqual((None, leaseio.REFUSED_LEASED), (path, reason))
+        code, out = self.run_cli("a", "claim", "--owner", "x", "--cap", "1")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("cap-reached", out)
+        code, out = self.run_cli("a", "status")
+        self.assertEqual(0, code, out)
+        self.assertIn("LIVE slot=future-pack-2 owner=newer-branch", out)
+        self.assertIn("profile unknown to this checkout", out)
+        # Its worktree, switched to this older checkout, is told so and holds nothing new.
+        code, out = self.run_cli("b", "claim", "--owner", "x", "--cap", "3")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("holds-another-slot", out)
+        self.assertIn("unknown to this checkout", out)
+        # It ends with its own time to live, like every other lease.
+        self.clock.t += 3601
+        path, reason, _holder = self.acquire()
+        self.assertIsNotNone(path, reason)
+        machinelock.release(path)
+
+    def test_a_live_slot_lock_of_an_unknown_profile_keeps_its_expired_lease_and_refuses(self):
+        lock = os.path.join(self.um, "automation", ".ksp-slot-future-pack-2.lock")
+        with open(lock, "w", encoding="utf-8") as fh:
+            json.dump({"pid": 4242, "timestamp": self.clock.t, "worktree": "w",
+                       "selection": "X1", "startedIso": "iso"}, fh)
+        path, reason, _holder = self.acquire()
+        self.assertEqual((None, leaseio.REFUSED_SLOT_HELD), (path, reason))
+        self._write_unknown_profile_lease(self.clock.t - 7200)
+        path, reason, _holder = self.acquire()
+        self.assertEqual((None, leaseio.REFUSED_LEASED), (path, reason))
 
     def test_an_unreadable_lease_file_fails_closed_until_it_is_too_old(self):
         path = os.path.join(self.um, "automation", leases.lease_file_name("stock-minimal"))

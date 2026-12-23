@@ -25,7 +25,7 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             LaunchSiteOnlyGhost.ResetForTesting();
             LaunchSiteOnlyGhost.RetirementForTesting = PadRetirement;
-            LaunchSiteOnlyGhost.HomeRadiusForTesting = HomeRadius;
+            LaunchSiteOnlyGhost.BodyRadiusForTesting = HomeRadius;
         }
 
         public void Dispose()

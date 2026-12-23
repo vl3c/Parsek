@@ -576,19 +576,18 @@ class V15CalibrationSeedTests(unittest.TestCase):
             self.assertIn(r"Orbital\(Gilly\) same-parent", req)
             self.assertIn("support=Supported", req)
 
-    def test_only_v15m_arms_the_seam_endpoint_value(self):
-        """The asymmetry is MEASURED, not stylistic. V15M reaches the lens
-        (`evaluated=1 outsideSoi=0`) so it can arm the value as a GS-3-style
-        regression floor; V15T's TS dwell parks the drive clock inside the
+    def test_v15m_arms_the_crossing_value_and_v15t_only_the_endpoint_presence(self):
+        """The asymmetry is MEASURED, not stylistic. V15M watches both cycles
+        cross into Gilly's sphere, so it arms the crossing census as a VALUE
+        (two measured, none jumped); the endpoint lens cannot serve it since
+        #3427, which skips the frame right after a clock jump, the only one it
+        measured there. V15T's TS dwell parks the drive clock inside the
         recording's LAST segment and reads the structural `evaluated=0
-        skip.no-cross-body-successor=1`, so it may only pin presence. Swapping
-        either way would gate on the wrong thing - V15T would red on a
-        legitimate structural zero, and V15M would stop guarding the one
-        quantity this program exists to watch."""
+        skip.no-cross-body-successor=1`, so it may only pin presence."""
         m_req = self.m["expectations"]["logContracts"]["required"]
         t_req = self.t["expectations"]["logContracts"]["required"]
-        self.assertIn(r"seam-endpoint summary evaluated=[1-9]\d* outsideSoi=0",
-                      m_req)
+        self.assertIn("seam-crossing census crossings=2 measured=2 jumps=0 "
+                      "phaseLocked=0 clean=2 unmeasured=0", m_req)
         self.assertIn(r"seam-endpoint summary evaluated=\d+ outsideSoi=\d+",
                       t_req)
 

@@ -324,8 +324,8 @@ namespace Parsek
                 : destText;
             leg.OriginShort = LogisticsRoutePresentation.FormatOriginShort(
                 route.IsKscOrigin, route.IsHarvestOrigin,
-                route.IsKscOrigin || route.IsHarvestOrigin
-                    ? null
+                route.IsKscOrigin ? route.OriginSiteName
+                    : route.IsHarvestOrigin ? null
                     : (TryResolveLiveVesselName(route.Origin.VesselPersistentId) ?? FormatEndpointPlace(route.Origin)));
             leg.FromToText = LogisticsRoutePresentation.FormatFromTo(leg.OriginShort, destShort);
             leg.FromToTooltip = "From " + FormatOrigin(route) + " to " + destText
@@ -587,7 +587,8 @@ namespace Parsek
 
             string originVesselName = route.IsKscOrigin || route.IsHarvestOrigin
                 ? null : TryResolveLiveVesselName(route.Origin.VesselPersistentId);
-            string originPlace = route.IsKscOrigin ? "KSC"
+            string originPlace = route.IsKscOrigin
+                ? RouteCreationFormatters.FormatLaunchSiteOrigin(route.OriginSiteName)
                 : route.IsHarvestOrigin ? "Harvested en route"
                 : FormatEndpointPlace(route.Origin);
             System.Func<int, RouteStop> stopAt = index =>
