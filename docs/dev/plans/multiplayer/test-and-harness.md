@@ -843,6 +843,12 @@ Dropped: replaced by R1-06 (OV-11).
 - **Registers:** seam doc, hlib.
 - **Size:** S. **Depends on:** T-12, R3E-17, R3E-18. **PC:** through T-24.
 - **Risk:** low.
+- **As built (2026-12-23, branch `mp/t-28-race-6`, `sync` only):** the verb starts nothing. It gives the
+  exchange its frames and answers when the poll of this scene has gone through the folder, nothing is
+  at work and at least 1.5 s have passed (the host looks once a second for what the player did). It
+  answers `lastSync=`, `ownSeq=`, `ownFlights=`, `rivals=` and per rival `rival<i>=<id>,<seq>,<flights>,<files
+  here>/<files named>`; reasons and refusals are in the log's own `[RaceSync]` lines. Refused in a flight
+  (`racecommand-in-flight`), where the folder is not touched. `offline|online` is not built.
 
 ### T-20 `ListHandles kind=rivals`
 
@@ -964,7 +970,8 @@ Dropped: replaced by R3W-29 (OV-20).
 ### T-28 Lane RACE-6-two-saves-in-turn
 
 Split on 2026-11-15: T-39 lands the same spec's first form (exchange through the seam only,
-no ghost, no board line) three waves earlier; this task completes it.
+no ghost, no board line) three waves earlier; this task completes it. What each remaining step waits
+for: todo MP-RACE6-SECOND-FORM.
 
 - **Change:** operator, tag `race`. A creates (a test game, R1-23), quicksaves, flies the
   campaign's first flight shape: the stock Jumping Flea launched from the VAB with `GoToEditor` /
@@ -975,7 +982,8 @@ no ghost, no board line) three waves earlier; this task completes it.
   (a test game, so A's flight scores; `ListHandles kind=board`), B's ledger untouched (`RunTests
   LedgerGroundTruth`). Then A loads the pre-flight quicksave and exports: R3E-22's message "1
   shared flight left the race" is logged once on A's side (`[RaceSync] Message posted:`); B syncs:
-  the ghost and the row are gone. Then A opens a Mission Rewatch of that flight and issues
+  the ghost and the row are gone. (Since R3E-17 a loaded save takes a flight back only once the player
+  has done something in it, so A upgrades a building between the load and the export: T-39.) Then A opens a Mission Rewatch of that flight and issues
   `RaceCommand action=sync`: nothing is shared or imported while it runs and the log names the
   reason (R1-25); after leaving it, the next sync works and the share number has not gone back.
   Design 11's first and third lanes in one spec, per "reuse a host's flight". From R4-04 on, its
@@ -1262,6 +1270,17 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Size:** M. **Depends on:** R3E-17, R3E-18, T-03, T-04, T-38, R1-11. **PC:** yes.
 - **Risk:** medium; it is the first lane in which a real exporter feeds a real importer, so
   it is where the exchange's first defects show.
+- **As built (2026-12-23, branch `mp/t-28-race-6`, never flown),** where it differs from the above:
+  - The flight is not flown: a Flea recorded for 3 s on the pad, put into orbit by `CheatTeleport
+    op=orbit-direct` and committed there, so no kRPC and about 115 to 145 s. Stock pays the first orbit, and the
+    row goes to both boards; the teleport's mark keeps it from scoring, so it has no holder.
+  - After the load of the save from before the flight there are two steps, because R3E-17 holds a
+    withdrawal until the player does something: a sync that must change nothing (`reason=withdrawal`), then
+    a Tracking Station upgrade and the sync that takes the flight out. The race is created with stock's Easy
+    funds, which pay for it.
+  - `RaceCommand action=sync` prints the share numbers, so no `status` step. `kind=board` is read for the
+    players, their share numbers and the row, which must be gone after the withdrawal.
+  - `Race6LaneLogTests` plays the lane on real files through the real exporter, transport and importer.
 
 ### T-40 Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark
 
@@ -2079,7 +2098,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-2-import-generator-folder | T-24 | operator | yes | 70 s | Import with every refusal of 7.15, rival map objects in the TS |
 | RACE-3-rival-ghosts-flight | T-26 | operator | no (launch) | 150 s | Rival ghosts in flight are no vessel, collider or CommNet node (seam view); a rewind keeps them |
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
-| RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (kRPC flight) | 700 s | Real exporter to real importer; quickload drops a shared flight |
+| RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
 | RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
 | RACE-8-export-self-heal-offline | T-25 | operator | yes | 70 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |

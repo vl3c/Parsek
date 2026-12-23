@@ -31,7 +31,8 @@ namespace Parsek.Tests
         [InlineData(null, "missing-arg")]
         [InlineData("", "missing-arg")]
         [InlineData("Status", "unknown-action")]
-        [InlineData("sync", "unknown-action")]
+        [InlineData("sync", null)]
+        [InlineData("offline", "unknown-action")]
         public void ParseAction(string action, string reason)
         {
             Assert.Equal(reason, TestCommandRaceCommand.ParseAction(action));
@@ -63,6 +64,48 @@ namespace Parsek.Tests
             Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(RacePlayerSettings.LocalNewer));
             foreach (string refused in new[] { "racecommand-no-race", "missing-arg path", "other-race", "folder-missing" })
                 Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(refused));
+        }
+
+        [Theory]
+        [InlineData(false, false, false, null, "racecommand-no-race")]
+        [InlineData(true, false, true, null, "folder-missing")]
+        [InlineData(true, true, true, "rewatch", "racecommand-in-flight")]
+        [InlineData(true, true, false, "rewatch", "race-frozen rewatch")]
+        [InlineData(true, true, false, null, null)]
+        public void Sync_IsRefusedWhereNoExchangeCanEnd(bool session, bool folder, bool inFlight, string frozen, string reason)
+        {
+            Assert.Equal(reason, TestCommandRaceCommand.DecideSyncStart(session, folder, inFlight, frozen));
+        }
+
+        /// <summary>The first look of the scene is over, another was taken since the verb began, and nothing is at work.</summary>
+        [Theory]
+        [InlineData(null, null, 9, false, false)]
+        [InlineData("t1", "t1", 9, false, false)]
+        [InlineData("t1", null, 9, false, false)]
+        [InlineData("t1", "t2", 1.4, false, false)]
+        [InlineData("t1", "t2", 9, true, false)]
+        [InlineData("t1", "t2", 1.5, false, true)]
+        [InlineData(null, "t1", 1.5, false, true)]
+        public void Sync_IsDoneWhenNothingIsLeftToDo(string before, string now, double seconds, bool works, bool done)
+        {
+            Assert.Equal(done, TestCommandRaceCommand.IsSyncDone(before, now, seconds, works));
+        }
+
+        [Fact]
+        public void Sync_SaysWhereEveryPlayerStands()
+        {
+            var own = new Standing { Seq = 3 };
+            own.Recordings.Add(new StandingRecording { Id = "a" });
+            Assert.Equal("racecommand sync: lastSync=2026-12-23T20:00:00Z ownSeq=3 ownFlights=1 rivals=2 rival1="
+                + PlayerId('1') + ",2,1,2/3 rival2=" + PlayerId('2') + ",0,0,0/0",
+                TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload("2026-12-23T20:00:00Z", own,
+                    new List<RivalStandingVerdict>
+                    {
+                        new RivalStandingVerdict { PlayerId = PlayerId('1'), AppliedSeq = 2, Shared = own, FilesDone = 2, FilesTotal = 3 },
+                        new RivalStandingVerdict { PlayerId = PlayerId('2') },
+                    })));
+            Assert.EndsWith(" ownSeq=0 ownFlights=0 rivals=0", TestCommandRaceCommand.FormatLine(
+                TestCommandRaceCommand.BuildSyncPayload("t", null, new List<RivalStandingVerdict>())));
         }
 
         private const string Marked = "racecommand status: mark=true active=true reason=race raceId=" + RaceId

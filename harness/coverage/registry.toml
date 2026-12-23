@@ -825,6 +825,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `launch-rules` (multiplayer R2-14, claimed by SITES-3-launch-rules): where a race lets a player launch
 # from, with and without the other launch sites. `content-check` (multiplayer R1-20, claimed by
 # SITES-2-sites-restore): the question a race asks on an install whose tech tree or parts are not its own.
+# `two-saves` and `quickload-drop` (multiplayer T-39, claimed by RACE-6-two-saves-in-turn): two saves of
+# one race exchange a flight through the shared folder, and the flight leaves the race when its player
+# loads a save from before it and plays on.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check"]
+          "content-check", "two-saves", "quickload-drop"]

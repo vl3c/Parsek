@@ -11394,6 +11394,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-24-rival-cells-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `bdock-recorded`: RaceRivalLane with the player in orbit, then RaceRivalLaneTrackingStation in the Tracking Station (multiplayer T-35, T-36). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the splits",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "RACE-6-two-saves-in-turn.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the creator's short pad flight goes through the folder into the save of a second player, and out of the race again after the creator loads her save from before it and plays on (multiplayer T-39, the first form of T-28's lane). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with its first fourteen cells; owed: a flight with all twenty, which pins the split",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, first flight, before the pictures)",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_0648`, 3 of 3 cells, 67 s; the first flight red on the cell's own lock count)",
@@ -20835,6 +20836,16 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         # An ERROR names no refusal: the verb acted and failed.
         self.assertEqual("", hlib.classify_seam_refusal_subkind(hlib.RACECOMMAND_ERROR_REASON))
 
+    def test_the_sync_reasons_mirror_the_c_sharp(self):
+        with open(self.PATH, encoding="utf-8-sig") as fh:
+            consts = dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
+        self.assertEqual("sync", consts["ActionSync"])
+        self.assertEqual(hlib.RACECOMMAND_IN_FLIGHT_REASON, consts["InFlightReason"])
+        self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(consts["InFlightReason"]))
+        # An ERROR names no refusal: the verb waited in vain.
+        self.assertEqual(hlib.RACECOMMAND_SYNC_TIMEOUT_REASON, consts["SyncTimeoutReason"])
+        self.assertEqual("", hlib.classify_seam_refusal_subkind(consts["SyncTimeoutReason"]))
+
     def test_the_role_is_the_changing_actions(self):
         self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
         self.assertFalse(hlib.post_mission_step_gates("RaceCommand"))
@@ -20842,6 +20853,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
     def test_the_step_check(self):
         check = hlib.validate_race_command_step
         self.assertEqual([], check(3, {"action": "status"}))
+        self.assertEqual([], check(3, {"action": "sync"}))
+        self.assertIn("args.path", check(3, {"action": "sync", "path": "${raceShared}"})[0])
         self.assertIn("missing-arg", check(3, {})[0])
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
         self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])
@@ -33636,6 +33649,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
 
     # The committed race lanes on a race folder of their own (`[fixture.race]`).
     RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
+                         "RACE-6-two-saves-in-turn.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
                          "SITES-3-launch-rules.toml"}
@@ -33891,6 +33905,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
 
     # The committed specs that name second saves, with how many.
     SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
+                            "RACE-6-two-saves-in-turn.toml": 2,
                             "RACE-19-setup-screens.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
@@ -34154,7 +34169,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # reads that roster out of this file's source by name).
     # RACE-1 (T-13): authored 2026-12-22, never flown.
     # RACE-9 (T-29): first flown green 2026-12-23.
-    RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
+    # RACE-6 (T-39): authored 2026-12-23, never flown.
+    RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
+                             "RACE-9-sc-batch.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
     # The SITES lanes (R2-12 to R2-14) hold no rival data, so there is nothing to scan for either.
