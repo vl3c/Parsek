@@ -169,6 +169,8 @@ Not released yet.
   (DATE-LINE-LONGITUDE-AVERAGED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
+- **When your ship and another ship of the flight break up in the same moment,** each piece is
+  recorded once, so none shows two ghosts. (REC2-3)
 - **W, A and D no longer drive your parked rover** while you watch a nearby ghost. (S10-G1)
 - **A kerbal on a spacewalk wears their backpack, jetpack and parachute pack in the replay,** in
   flights you already recorded too. (GHOST-EVA-KERBAL-HAS-NO-PACKS)
@@ -296,6 +298,8 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+- **Switching away from a ship that did nothing no longer loses a separation another ship of the
+  flight had meanwhile:** it keeps its pieces and can still be flown again. (GAP3-2)
 - **Leaving a flight right as a stage separates, by any exit, keeps the separated ship's recording**
   and its Re-Fly point. (LEAVING-RIGHT-AT-A-DECOUPLE)
 - **The Re-Fly question now says what really happens:** the date you go back to, the ship you fly,
