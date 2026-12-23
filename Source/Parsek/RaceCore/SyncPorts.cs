@@ -50,6 +50,7 @@ namespace Parsek
         /// <summary>The names of the bodies of the running game; null when they could not be read.</summary>
         internal ICollection<string> KnownBodies;
         internal StandingLook Look;
+        internal StandingGame Game;
         /// <summary>
         /// The digest of the last standing this PC wrote. Asked only when the own mirror holds no
         /// standing: with one, the newest says for itself what was shared.

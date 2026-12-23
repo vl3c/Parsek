@@ -250,7 +250,7 @@ namespace Parsek
                 syncKey = key;
             }
             if (SharesIn(scene))
-                session.StartSync(exportSource, syncMemory, LiveBodyNames());
+                session.StartSync(exportSource, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning());
             else
                 session.Sync.Recall(syncMemory);
         }

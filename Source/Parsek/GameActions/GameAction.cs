@@ -755,6 +755,25 @@ namespace Parsek
         /// <summary>True for a row the uninstall gap takeover filed.</summary>
         internal bool IsGapTakeoverRow => !string.IsNullOrEmpty(TakeoverId);
 
+        /// <summary>
+        /// Set on a milestone row whose flight was discarded or retired: the row stays, because KSP
+        /// paid it, and names no flight, but another flight that covers its date must not be taken for the
+        /// one that earned it. Only a multiplayer save records it (<see cref="FactCapture"/>), so false says
+        /// nothing in any other. Additive key <see cref="FlightGoneKey"/>, written only when set; no schema
+        /// bump.
+        /// </summary>
+        public bool FlightGone;
+
+        /// <summary>ConfigNode key for <see cref="FlightGone"/>; absent reads false.</summary>
+        internal const string FlightGoneKey = "flightGone";
+
+        /// <summary>Sets <see cref="FlightGone"/> where a race reads it.</summary>
+        internal void NoteFlightGone()
+        {
+            if (FactCapture.Armed && Type == GameActionType.MilestoneAchievement)
+                FlightGone = true;
+        }
+
         // ---- Derived fields (recalculated, NOT serialized) ----
 
         /// <summary>
@@ -1657,6 +1676,8 @@ namespace Parsek
                 node.AddValue(IncomeReasonKey, IncomeReason);
             if (!string.IsNullOrEmpty(TakeoverId))
                 node.AddValue(TakeoverIdKey, TakeoverId);
+            if (FlightGone)
+                node.AddValue(FlightGoneKey, FlightGone.ToString());
 
             switch (Type)
             {
@@ -1864,6 +1885,9 @@ namespace Parsek
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
             string takeoverStr = node.GetValue(TakeoverIdKey);
             a.TakeoverId = string.IsNullOrEmpty(takeoverStr) ? null : takeoverStr;
+            string flightGoneStr = node.GetValue(FlightGoneKey);
+            if (flightGoneStr != null)
+                bool.TryParse(flightGoneStr, out a.FlightGone);
 
             switch (a.Type)
             {

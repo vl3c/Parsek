@@ -27,9 +27,12 @@ namespace Parsek
         /// <summary>The layout of the SHARED trajectory file, whatever layout the save's own has.</summary>
         internal readonly int Format;
         internal readonly int Generation;
+        /// <summary>The cheat, debug and test tools used while it was flown, each with its first date.</summary>
+        internal readonly IReadOnlyList<StandingMark> Tools;
 
         internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName, bool parentAnchored,
-            string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation)
+            string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation,
+            IReadOnlyList<StandingMark> tools)
         {
             Id = id;
             TreeId = treeId;
@@ -44,6 +47,7 @@ namespace Parsek
             GhostName = ghostName;
             Format = format;
             Generation = generation;
+            Tools = tools;
         }
     }
 
@@ -88,16 +92,20 @@ namespace Parsek
         /// <summary>Sorted by id.</summary>
         internal readonly IReadOnlyList<PublicTree> Trees;
         internal readonly IReadOnlyList<PublicTreeNotReady> NotReadyTrees;
+        /// <summary>As the ledger has them, of every flight (<see cref="MilestoneTable"/> picks).</summary>
+        internal readonly IReadOnlyList<PublicMilestone> Milestones;
         /// <summary>The last moment any shared flight covers; 0 with none.</summary>
         internal readonly double FrontierUT;
 
-        internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees)
+        internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees,
+            List<PublicMilestone> milestones)
         {
             recordings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             trees.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             Recordings = recordings.AsReadOnly();
             Trees = trees.AsReadOnly();
             NotReadyTrees = notReadyTrees.AsReadOnly();
+            Milestones = milestones.AsReadOnly();
             foreach (PublicRecording rec in recordings)
             {
                 if (rec.EndUT > FrontierUT)

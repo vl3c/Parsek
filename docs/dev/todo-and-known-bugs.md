@@ -2666,7 +2666,7 @@ Owed:
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
 - `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
 - the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
-- real dates (see MP-RACE-BOARD).
+- the rivals' dates (see MP-RACE-BOARD).
 
 Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
 `ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
@@ -2688,11 +2688,77 @@ The player's rules it builds:
   is marked and counts all the same.
 - With a ladder or a race file this build cannot read there is no board; sharing goes on.
 
-Owed: real dates. No standing carries milestones before R3E-11, and no rival's is read before R3E-18, so
-in a game every board is empty until both are in; the messages (R4-07) wait for the same.
+Owed: no rival's standing is read before R3E-18, so in a game the board holds only the player's own
+dates until then (MP-MILESTONE-DATES); the messages (R4-07) wait for the same.
 
 Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
 `ListHandlesSourceSyncTests`.
+
+## MP-OTHER-MODS-AND-SETTINGS: the Space Race window names what a player's game differs in [BUILT 2026-12-23, branch `mp/r3e-15-disclosure`; multiplayer R3E-15 and R6-05, their mods and settings; design 7.12]
+
+The player's rules it builds:
+
+- Every share says which mods the player's game has and what its difficulty settings are now.
+- A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
+  made with, and the hover names them. It blocks nothing and changes no points.
+- Only stock's difficulty settings count, never those of Parsek or another mod.
+
+Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones completed from the debug menu
+(R3E-09), parts this game does not have and a newer Parsek (R6-06, after the import).
+
+Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
+
+## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12; nothing notes a tool yet]
+
+The player's rules it builds:
+
+- From the moment a tool was first used, every milestone the mission reaches is on the board with a `!`
+  and worth nothing, also after the tool is switched off. What the mission had reached before still counts.
+- Such a date does not hold the first either: the next player with a clean date gets it.
+- In a test game the test tools alone take nothing away. Any other tool does there too.
+- A tool only a newer Parsek knows counts as a tool.
+
+Owed: noting the tools as they are used (R3E-08, R3E-09), so until then no flight carries one, and the
+milestones completed from the debug menu (with R3E-09).
+
+Gates: `FlightToolsTests`, `RaceExportSourceTests`, `RaceSyncExportTests`, `TestCommandBoardReadbackTests`,
+`TooltipEchoBudgetTests`, harness `ListHandlesSourceSyncTests`.
+
+## MP-MILESTONE-DATES: what a player shares says when each milestone was reached [BUILT 2026-12-23, branch `mp/r3e-11-milestones`; multiplayer R3E-11, design 6.1, 7.8, 7.11; the Space Race window shows the player's own dates by it]
+
+What: a standing holds one row per date a once-ever stock milestone was reached at
+(`MILESTONES { M { id ut recordingId since } }`), on the race's ladder or not. `MilestoneTable` makes them
+of the effective ledger rows and the shared flights; `[RaceSync] exported ... milestones=N withoutFlight=N
+leftOut=N` counts them.
+
+The player's rules it builds:
+
+- After a rewind and an earlier flight that got there again both dates are shared; the board takes the
+  earlier one that counts.
+- A date the ledger books to no flight takes the flight that was being recorded then. One reached while
+  Parsek was not installed never does, and scores nothing. Nor does one of a flight that was discarded:
+  a race save marks such a ledger row (`flightGone`), else a landing the player threw away would score as
+  the landing of an earlier flight that was still under way.
+- A date goes with its flight: while a mission waits for its files, or after it was taken back, its dates
+  are not shared either.
+- **Since when a date is shared stays.** Looking into yesterday's save takes the later dates out of the
+  next standing and coming back puts them in again with the number they had, so nobody loses a first
+  under "no retakes" by that. Every standing the player keeps is asked, not the newest alone.
+
+Tried on four real career ledgers (T-52, `RealLedgerBoardTests`): every ladder step they flew scores,
+and the five dates of the largest one that name no flight stay without one.
+
+Owed: a mission shared as it was last shared (R3E-27) has to bring its dates along.
+
+Open (MP-MILESTONE-UNREADABLE-FLIGHT): the mark is not set when a mission is dropped at a cold load
+because the file of its first or active flight cannot be read while the save names the mission twice
+(committed and active). `KeepRowsOfRecordingsThatFailedToLoad` clears the flight from the rows while the
+race-only facts are still off (`FactCapture`, armed after `ParsekScenario.OnLoad`), so another flight that
+covers the date can take it. Rare, and it needs a damaged file. A fix has to know during `OnLoad` that
+the save is a running race, which `RaceGate` does.
+
+Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `StandingCodecTests`,
+`GameActionSaveRoundTripTests`, `StandingCodecRoundTripTests`, `StandingDigestTests`.
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 

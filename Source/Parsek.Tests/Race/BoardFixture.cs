@@ -18,6 +18,7 @@ namespace Parsek.Tests.Race
         /// <summary>Null: the bodies are not known.</summary>
         internal string[] Bodies;
         internal string Ladder = RaceFormat.LadderStandard1;
+        internal bool TestGame;
 
         internal static double Day(int day)
         {
@@ -51,6 +52,13 @@ namespace Parsek.Tests.Race
             return this;
         }
 
+        /// <summary>The player's flight flown last was flown with a tool.</summary>
+        internal BoardFixture With(string player, ToolKind tool, double ut)
+        {
+            Of(player).Recordings.Last().Tools.Add(new StandingMark { MarkKind = tool.ToString(), UT = ut });
+            return this;
+        }
+
         internal BoardFixture Claims(string player, string milestone, double ut, string recording)
         {
             Of(player).Milestones.Add(new StandingMilestone { MilestoneId = milestone, UT = ut, RecordingId = recording, Since = 1 });
@@ -61,7 +69,7 @@ namespace Parsek.Tests.Race
         {
             IEnumerable<RivalStandingVerdict> rivals = standings.Where(s => s.Key != local)
                 .Select(s => new RivalStandingVerdict { PlayerId = s.Key, Shared = s.Value });
-            return RaceBoard.Compute(Ladder, RacePlayerRecords.Build(rivals, local, Of(local).Look, Of(local)), Bodies);
+            return RaceBoard.Compute(new RaceManifest { LadderId = Ladder, TestGame = TestGame }, RacePlayerRecords.Build(rivals, local, Of(local).Look, Of(local)), Bodies);
         }
 
         /// <summary>The held rows: <c>Mun/Landing: Ana @32400 3.00</c>, the points being each holder's.</summary>

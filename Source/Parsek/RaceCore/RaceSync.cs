@@ -14,7 +14,7 @@ namespace Parsek
             result.Reason = Export(ports, inputs, result);
             if (inputs.Race != null)
             {
-                result.Board = RaceBoard.Compute(inputs.Race.LadderId,
+                result.Board = RaceBoard.Compute(inputs.Race,
                     RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest),
                     inputs.KnownBodies);
             }
