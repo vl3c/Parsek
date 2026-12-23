@@ -13,6 +13,10 @@ namespace Parsek
     /// <para>A moon whose orbit is tilted (Minmus) does not go round the planet's pole, so there the turn
     /// is about the moon's own orbit normal, for both bodies: no number of seconds of spin says it, and the
     /// samples take it as a rotation (<see cref="TiltOf"/>). Plain numbers.</para>
+    ///
+    /// <para>The turn of a window that ends in orbit round its target (<see cref="AtArrival"/>) is one too:
+    /// nothing waits for the target to spin there, so a recorded ground-fixed sample drawn at its recorded
+    /// place in space has to take the turn its orbits took.</para>
     /// </summary>
     internal sealed class LaunchSideTurn
     {
@@ -21,6 +25,9 @@ namespace Parsek
         private readonly LaunchTurnAxis axis;
 
         internal double Degrees { get; }
+        /// <summary>The recorded instant the turn begins: the arrival at the target on a turn made
+        /// <see cref="AtArrival"/>, else the start of the flight.</summary>
+        internal double StartUT { get; private set; } = double.NegativeInfinity;
         /// <summary>The recorded instant the ship leaves the planet's SOI: nothing is turned from here on.</summary>
         internal double EndUT { get; }
 
@@ -35,6 +42,18 @@ namespace Parsek
             this.moonDaySeconds = moonDaySeconds;
             this.axis = axis;
         }
+
+        /// <summary>The turn of the orbits round <paramref name="target"/> from
+        /// <paramref name="arrivalUT"/> on, about that body's pole. Pure.</summary>
+        internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, null, 0.0)
+                { StartUT = arrivalUT };
+
+        /// <summary>True when the turn's (first) body is <paramref name="bodyName"/>. Pure.</summary>
+        internal bool IsAt(string bodyName) => string.Equals(bodyName, planet, StringComparison.Ordinal);
+
+        /// <summary>True on a turn made <see cref="AtArrival"/>.</summary>
+        internal bool IsArrival => !double.IsNegativeInfinity(StartUT);
 
         /// <summary>True when the turn is about the moon's tilted orbit normal, not the pole.</summary>
         internal bool Tilts => axis != null;
@@ -93,10 +112,26 @@ namespace Parsek
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
         internal LaunchSideTurn Turn { get; set; }
 
-        /// <summary><see cref="Turn"/> when recorded time <paramref name="recordedUT"/> is before its end,
-        /// else null. Pure.</summary>
+        /// <summary>The turn the window's orbits round its target took, null on every window but one that
+        /// ends in orbit there and turned.</summary>
+        internal LaunchSideTurn ArrivalTurn { get; private set; }
+
+        /// <summary>The window's turn at recorded time <paramref name="recordedUT"/>: <see cref="Turn"/>
+        /// before its end, <see cref="ArrivalTurn"/> from its start on, else null. Pure.</summary>
         internal LaunchSideTurn TurnAt(double recordedUT)
-            => Turn != null && recordedUT < Turn.EndUT ? Turn : null;
+            => Turn != null && recordedUT < Turn.EndUT ? Turn
+                : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn : null;
+
+        /// <summary>This clock (or, for a null one, a clock that shifts nothing) with
+        /// <paramref name="arrivalTurn"/>. Pure.</summary>
+        internal static LaunchCutClock WithArrivalTurn(LaunchCutClock clock, LaunchSideTurn arrivalTurn)
+            => new LaunchCutClock(clock?.cutEnds ?? new double[0], clock?.cutLengths ?? new double[0],
+                clock?.EndUT ?? double.NegativeInfinity)
+            {
+                InertialConicBody = clock?.InertialConicBody,
+                Turn = clock?.Turn,
+                ArrivalTurn = arrivalTurn,
+            };
 
         /// <summary><paramref name="cutEnds"/> and <paramref name="cutLengths"/> are one entry a cut.
         /// Plain numbers, so the ghost state can hold this without naming the playback logic.</summary>

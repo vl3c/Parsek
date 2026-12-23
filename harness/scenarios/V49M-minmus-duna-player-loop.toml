@@ -27,7 +27,8 @@ id = "V49M-minmus-duna-player-loop"
 # 13,000,000 s before the first launch, so the first jump is long. Launch 1 is off its even step by
 # its own turn (114 degrees of a Minmus orbit, launch 0 has 64).
 # 12 s at 1x at each stop: the crossing is read on the frame it is drawn and the census line comes
-# every 5 s. No stop is close before Kerbin's edge (LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP).
+# every 5 s. A crossing is measured only between two
+# stops under 600 s apart (`SeamCrossingTracker.MaxReadPastLegSeconds`).
 #
 # WHAT IT PROVES:
 #   1. The build says so: `moon launch Minmus->Kerbin->Duna TIMED to the moon`, and the engaged line
@@ -38,12 +39,14 @@ id = "V49M-minmus-duna-player-loop"
 #      it was a jump of one sphere radius), and both windows say `departure turn engaged ... moon=Minmus`.
 #   3. It meets Duna: the transfer ends at the turned recorded arrival (`arriveAnchor=shell`) and the
 #      crossing Sun to Duna is clean.
+#   4. The ship moves through its capture burn at Duna, on the path turned with the window (one stop
+#      inside the burn, added 2026-12-23, never flown). The line needs the turn and a placed ghost.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: no other lane loops this host.   2 waits: explicit-UT, maxRate=1.
 #   3 dwells: 12 s, sized above.              4/5 not applicable.
 #   6 fail fast: retry "none", deterministic. 7 windows: exact recording count.
-#   8 tier: operator; expected wall about 230 s (132 s of 1x dwell, boot and load).
+#   8 tier: operator; expected wall about 230 s (144 s of 1x dwell, boot and load).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
@@ -76,29 +79,32 @@ steps = [
   # And 60 s after, around Kerbin.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+12471}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+12483}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # On the last orbit at Kerbin, 20,000 s before its edge.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+258123}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+258135}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # 600 s after Kerbin's edge, around the Sun.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+278723}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+278735}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Kerbin's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+278063}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+278075}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # And 180 s after, around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+278303}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+278315}", maxRate = "1" }, expect = "OK", budget = 120 },
   # 60 s before Duna's edge.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6277577}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6277589}", maxRate = "1" }, expect = "OK", budget = 120 },
   # 180 s after it, around Duna.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6277817}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6277829}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # In the capture burn at Duna (218 s long), 100 s after it starts.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6326275}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6326287}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 1, 60 s before leaving Minmus.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19551680}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19551692}", maxRate = "1" }, expect = "OK", budget = 120 },
   # And 60 s after, around Kerbin.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19551800}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19551812}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # On its last orbit at Kerbin, then 600 s after Kerbin's edge, around the Sun.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19797452}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19797464}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19818052}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19818064}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Kerbin's edge, then 180 s after it, around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19817392}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19817404}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19817632}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19817644}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -121,6 +127,8 @@ required = [
   "MissionLoopUnit: mission='[^']*' moon turn ELIGIBLE \\(Minmus, about its own orbit\\): window 0 turn=-?[0-9.]+deg launchShift=",
   "departure turn engaged member=\\S+ window=0 psiD=-?[0-9.]+ left=[0-9.]+ moon=Minmus offBest=",
   "departure turn engaged member=\\S+ window=1 psiD=-?[0-9.]+ left=[0-9.]+ moon=Minmus offBest=",
+  # The ship flies its capture burn on the turned path (todo REAIM-MAP-LEG-TURN-LEFTOVERS); it stood still.
+  "Orbit-turned re-aim ghost placed on its recorded section: rec=\\S+ ut=[0-9.]+ section=\\d+ \\[[^\\]]*\\] body=Duna ",
   # The moon is in place on both launches, no jump at Kerbin's edge on either, and Duna is met.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Minmus to=Kerbin verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Duna verdict=clean ",

@@ -88,7 +88,7 @@ namespace Parsek
             if (!turnBack.IsActive)
                 return 0.0;
             if (turnBack.TurnedConicBody != null
-                && (turnBack.LaunchTurn != null // a turned launch piece hands out both its bodies' turned
+                && ((turnBack.LaunchTurn != null && !turnBack.LaunchTurn.IsArrival) // a turned launch piece hands out both its bodies' turned
                     || string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal)))
                 return 0.0;
             // The conic stands in space as it was recorded, so a launch turn that tilts is read with the

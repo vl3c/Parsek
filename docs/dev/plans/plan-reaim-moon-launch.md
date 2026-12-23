@@ -381,7 +381,7 @@ and runs each log pattern over the lines the code writes.
 
 | Lane | Stops | Must prove |
 |---|---|---|
-| `V49M-minmus-duna-player-loop` | launch 0: after the launch, 60 s before and after the Minmus exit, 20,000 s before and 600 s after the Kerbin exit, 60 s before and 180 s after the Duna entry; launch 1: 60 s before and after the Minmus exit | `moon launch Minmus->Kerbin->Duna TIMED to the moon`, `ENGAGED re-aim Kerbin->Duna via Sun` with `moon launch: moon=Minmus`; the crossing census reads `from=Minmus to=Kerbin verdict=clean` on launches 0 and 1 and `from=Sun to=Duna verdict=clean`; no `PAD-ALIGN` |
+| `V49M-minmus-duna-player-loop` | launch 0: after the launch, 60 s before and after the Minmus exit, 20,000 s before and 600 s after the Kerbin exit, 60 s before and 180 s after the Duna entry, 100 s into the capture burn (added 2026-12-23, todo REAIM-MAP-LEG-TURN-LEFTOVERS); launch 1: 60 s before and after the Minmus exit | `moon launch Minmus->Kerbin->Duna TIMED to the moon`, `ENGAGED re-aim Kerbin->Duna via Sun` with `moon launch: moon=Minmus`; the crossing census reads `from=Minmus to=Kerbin verdict=clean` on launches 0 and 1 and `from=Sun to=Duna verdict=clean`; no `PAD-ALIGN` |
 | `V49K-minmus-kerbin-park-duna-player-loop` | the same | the same |
 | `V50M-mun-duna-player-loop` | the same for the Mun | the same with `moon=Mun` |
 

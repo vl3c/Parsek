@@ -65,6 +65,8 @@ namespace Parsek.Tests
 
         internal CelestialBody this[string name] => bodies[name];
 
+        internal bool Has(string name) => name != null && bodies.ContainsKey(name);
+
         internal static void SetZup(double angleDeg)
             => Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, angleDeg, ref Planetarium.Zup);
 

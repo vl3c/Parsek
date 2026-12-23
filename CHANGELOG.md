@@ -140,8 +140,8 @@ Not released yet.
   taken to be still at its old one. (WATCH-REFUSED-ON-STALE-BODY-50-120-KM)
 - **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
   beside it.
-- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
-  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
+- **A looped ship no longer stands still in its capture burn at another planet,** and the map draws
+  its burns on their orbits, also after a loop is turned off and on. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)

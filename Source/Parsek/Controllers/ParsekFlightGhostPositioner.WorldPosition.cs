@@ -249,7 +249,7 @@ namespace Parsek
             {
                 return true;
             }
-            // No assembled segment covers the UT: a landing-turned re-aim window presents no points
+            // No assembled segment covers the UT: an arrival-turned re-aim window presents no points
             // or sections of its own, so read the recorded section the draw places it on.
             if (TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos, knobShift))
                 return true;
@@ -292,7 +292,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Where <see cref="TryPositionLandingTurnSection"/> draws a landing-turned re-aim window
+        /// Where <see cref="TryPositionLandingTurnSection"/> draws an arrival-turned re-aim window
         /// between its conics, read without placing anything (todo
         /// FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS): the recorded Absolute section the window names,
         /// through the same section frames, under the loop turn-back every other point read here

@@ -315,7 +315,7 @@ namespace Parsek.Tests
                             - onTheGround).magnitude, 0.0, 1.0);
                         Assert.InRange((GhostTrajectoryPolylineRenderer.LegDrawPosition(leg, i, turn, turnBack, ownUT - headUT, body)
                             - inSpace).magnitude, 0.0, 1.0);
-                        GhostTrajectoryPolylineRenderer.LegAnchorPlace(leg, i, ownUT, turnBack, out double lat, out double lon);
+                        GhostTrajectoryPolylineRenderer.LegAnchorPlace(leg, i, ownUT, turnBack, 0.0, out double lat, out double lon);
                         Vector3d anchor = body.GetWorldSurfacePosition(lat, lon + GroundAngle(body, ownUT) - GroundAngle(body, live), leg.alts[i]);
                         Assert.InRange((anchor - inSpace).magnitude, 0.0, 1.0);
                         read++;

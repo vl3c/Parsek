@@ -93,15 +93,22 @@ namespace Parsek.Tests
                     (Off: 60.0, Body: moon, Cycle: 0L),
                     (Off: Off(moonExitUT) - 60.0, Body: moon, Cycle: 0L),
                     (Off: Off(moonExitUT) + 60.0, Body: "Kerbin", Cycle: 0L),
-                    (Off: Off(planetExitUT) - 20000.0, Body: "Kerbin", Cycle: 0L),
-                    (Off: Off(planetExitUT) + 600.0, Body: "Sun", Cycle: 0L),
+                    (Off: Off(planetExitUT) - 60.0, Body: "Kerbin", Cycle: 0L),
+                    (Off: Off(planetExitUT) + 180.0, Body: "Sun", Cycle: 0L),
                     (Off: Off(targetEntryUT) - 60.0, Body: "Sun", Cycle: 0L),
                     (Off: Off(targetEntryUT) + 180.0, Body: "Duna", Cycle: 0L),
                     (Off: launch1 + Off(moonExitUT) - 60.0, Body: moon, Cycle: 1L),
                     (Off: launch1 + Off(moonExitUT) + 60.0, Body: "Kerbin", Cycle: 1L),
-                    (Off: launch1 + Off(planetExitUT) - 20000.0, Body: "Kerbin", Cycle: 1L),
-                    (Off: launch1 + Off(planetExitUT) + 600.0, Body: "Sun", Cycle: 1L),
-                };
+                    (Off: launch1 + Off(planetExitUT) - 60.0, Body: "Kerbin", Cycle: 1L),
+                    (Off: launch1 + Off(planetExitUT) + 180.0, Body: "Sun", Cycle: 1L),
+                }.ToList();
+                // V49M also stops inside the capture burn, where the ghost stood still.
+                if (id.StartsWith("V49M", StringComparison.Ordinal))
+                {
+                    const double captureBurnUT = 11604675.489;
+                    Assert.Contains(u.Committed.SelectMany(r => r.OrbitSegments), s => Math.Abs(s.endUT - captureBurnUT) < 0.01);
+                    want.Insert(7, (Off: Off(captureBurnUT) + 100.0, Body: "Duna", Cycle: 0L));
+                }
                 output.WriteLine(id + ": " + string.Join(" ", want.Select(w => Math.Round(w.Off).ToString("F0", IC))));
 
                 string spec = Spec(id);
@@ -109,8 +116,13 @@ namespace Parsek.Tests
                 List<long> jumps = Stops(spec, "TimeJump"), dwells = Stops(spec, "WarpToUT");
                 Assert.Equal(want.Select(w => (long)Math.Round(w.Off)), jumps);
                 Assert.Equal(jumps.Select(j => j + 12), dwells);
+                // A crossing is measured only between two drawn frames this close (V49M / V49K / V50M of
+                // 2026-12-23 stopped 20,600 s apart at Kerbin's edge and read `reaimed-seam-instant-unknown`).
+                for (int i = 1; i < want.Count; i++)
+                    if (want[i].Body != want[i - 1].Body && want[i].Cycle == want[i - 1].Cycle)
+                        Assert.True(jumps[i] - dwells[i - 1] < Parsek.MapRender.SeamCrossingTracker.MaxReadPastLegSeconds, id + " stop " + jumps[i].ToString(IC));
                 List<OrbitSegment> legs = u.Committed.SelectMany(r => r.OrbitSegments).ToList();
-                for (int i = 0; i < want.Length; i++)
+                for (int i = 0; i < want.Count; i++)
                 {
                     foreach (long at in new[] { jumps[i], dwells[i] })
                     {
@@ -138,7 +150,7 @@ namespace Parsek.Tests
                     Crossing(targetRec, "u0", "Sun", "Duna", "clean"),
                     Crossing(moonRec, "u1", moon, "Kerbin", "clean"),
                 };
-                string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:" }; // written by the seam and the resolver
+                string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:", "Orbit-turned re-aim ghost placed" }; // written by the seam, the resolver and the positioner
                 List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
                 Assert.True(required.Count >= 7);
                 foreach (string p in required.Where(p => !flightOnly.Any(p.StartsWith)))

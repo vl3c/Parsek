@@ -27,7 +27,8 @@ id = "V49K-minmus-kerbin-park-duna-player-loop"
 # 13,000,000 s before the first launch, so the first jump is long. Launch 1 is off its even step by
 # its own turn (114 degrees of a Minmus orbit, launch 0 has 65).
 # 12 s at 1x at each stop: the crossing is read on the frame it is drawn and the census line comes
-# every 5 s. No stop is close before Kerbin's edge (LINE-BLINK-JUMP-STRADDLE-DETECTOR-GAP).
+# every 5 s. A crossing is measured only between two
+# stops under 600 s apart (`SeamCrossingTracker.MaxReadPastLegSeconds`).
 #
 # WHAT IT PROVES:
 #   1. The build says so: `moon launch Minmus->Kerbin->Duna TIMED to the moon`, and the engaged line
@@ -76,12 +77,12 @@ steps = [
   # And 60 s after, around Kerbin.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+12456}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+12468}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # On the last orbit at Kerbin, 20,000 s before its edge.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+323120}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+323132}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # 600 s after Kerbin's edge, around the Sun.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+343720}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+343732}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Kerbin's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+343060}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+343072}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # And 180 s after, around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+343300}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+343312}", maxRate = "1" }, expect = "OK", budget = 120 },
   # 60 s before Duna's edge.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6362146}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6362158}", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -94,11 +95,11 @@ steps = [
   # And 60 s after, around Kerbin.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19550523}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19550535}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # On its last orbit at Kerbin, then 600 s after Kerbin's edge, around the Sun.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19861187}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19861199}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19881787}" },         expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19881799}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Kerbin's edge, then 180 s after it, around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19881127}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19881139}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19881367}" },         expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19881379}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
