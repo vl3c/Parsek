@@ -345,6 +345,12 @@ Not released yet.
   takes no crew place, and you can dismiss him for good. (STAND-IN-WHO-FLEW-IS-DELETED)
 - **After a rewind, a stand-in is booked for a mission he flew, like the kerbal he covers;**
   another stand-in is offered meanwhile. (STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT)
+- **A kerbal who is back home is free again,** also while his stand-in is still out on a flight.
+  (S4-G1)
+- **No free stand-in for a kerbal you have not hired yet:** after a rewind to before the hire, he
+  gets one from the hire date on. (S4-G4)
+- **The Timeline and the Kerbals window name the kerbal who really flew:** a stand-in's flight or
+  death is no longer shown as the original kerbal's. (S4-G5)
 - **A kerbal is free again when his stand-in died in a part that broke off the ship;** before, he
   stayed reserved with no end.
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
