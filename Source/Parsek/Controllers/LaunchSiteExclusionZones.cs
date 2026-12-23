@@ -82,7 +82,7 @@ namespace Parsek
         /// Where stock starts a plane while the KSC Runway stands at its first or second level.
         /// Not part of the KSC pair: on a higher level these are places in the middle of the
         /// runway, where a plane that taxied there is an ordinary parked ship, so each one counts
-        /// only for a recording that began on it (<see cref="WithOwnRunwayStart"/>).
+        /// only for a flight that began on it (<see cref="WithOwnRunwayStart"/>).
         /// </summary>
         private static readonly LaunchSiteCircle[] LowerLevelRunwayStarts =
         {
@@ -203,42 +203,70 @@ namespace Parsek
 
         /// <summary>
         /// <paramref name="circles"/> plus the lower-level runway start spot
-        /// <paramref name="rec"/> began on; the same list when it began on none. The recording's own
-        /// start decides, not the level that stands now: the runway may have been upgraded since the
-        /// flight, and the answer for a committed flight must not change with it. Only while the KSC
-        /// stands at its stock position: on a moved one these spots are open ground.
+        /// <paramref name="rec"/>'s flight began on, when <paramref name="rec"/> itself began on one
+        /// too; the same list otherwise. Where the flight began decides, not the level that
+        /// stands now: the runway may have been upgraded since, and the answer for a committed flight
+        /// must not change with it. Only while the KSC stands at its stock position: on a moved one
+        /// these spots are open ground.
         /// </summary>
         internal static IList<LaunchSiteCircle> WithOwnRunwayStart(
             IList<LaunchSiteCircle> circles, Recording rec, bool bodyIsHomeWorld, string bodyName, double bodyRadius)
         {
-            if (!bodyIsHomeWorld || rec == null || rec.Points == null || rec.Points.Count == 0
-                || LiveHomeSpaceCenter.Current.Version != 0)
+            if (!bodyIsHomeWorld || LiveHomeSpaceCenter.Current.Version != 0)
                 return circles;
-            // The first flat point of a parent-anchored recording is an offset in metres.
-            if (FlatPointFrameDispatch.Classify(rec.TrackSections, rec.Points[0], out TrajectoryPoint start)
-                    == FlatPointFrame.RelativeNoShadow
-                || !string.Equals(start.bodyName, bodyName, StringComparison.Ordinal))
+            if (LowerLevelRunwayStartOf(rec, bodyName, bodyRadius) < 0)
                 return circles;
-            // The nearest one: the two circles overlap (the spots are 32 m apart).
-            int own = -1;
-            double ownDistance = SpawnCollisionDetector.DefaultKscExclusionRadiusMeters;
-            for (int i = 0; i < LowerLevelRunwayStarts.Length; i++)
-            {
-                double distance = LaunchAreaGeometry.SurfaceDistanceMeters(
-                    start.latitude, start.longitude,
-                    LowerLevelRunwayStarts[i].Latitude, LowerLevelRunwayStarts[i].Longitude, bodyRadius);
-                if (distance < ownDistance)
-                {
-                    own = i;
-                    ownDistance = distance;
-                }
-            }
+            // The last recording of a flight can begin in mid-flight (an EVA, an undock): a plane that
+            // taxied to one of these spots and let a kerbal out there began somewhere else.
+            int own = LowerLevelRunwayStartOf(FlightStartRecording(rec), bodyName, bodyRadius);
             if (own < 0)
                 return circles;
             var extended = new List<LaunchSiteCircle>((circles?.Count ?? 0) + 1) { LowerLevelRunwayStarts[own] };
             if (circles != null)
                 extended.AddRange(circles);
             return extended;
+        }
+
+        /// <summary>
+        /// The recording <paramref name="rec"/>'s flight began with, its committed tree's root.
+        /// Without a tree it is <paramref name="rec"/> itself, or null when that one continues
+        /// another recording.
+        /// </summary>
+        private static Recording FlightStartRecording(Recording rec)
+        {
+            RecordingTree tree = RecordingStore.FindCommittedTreeOf(rec);
+            if (tree == null)
+                return string.IsNullOrEmpty(rec.ParentBranchPointId) && rec.ChainIndex <= 0 ? rec : null;
+            return tree.Recordings != null && !string.IsNullOrEmpty(tree.RootRecordingId)
+                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root) ? root : null;
+        }
+
+        /// <summary>
+        /// Index of the lower-level runway start spot <paramref name="rec"/> began on, or -1. The
+        /// nearest one: the two circles overlap (the spots are 32 m apart).
+        /// </summary>
+        private static int LowerLevelRunwayStartOf(Recording rec, string bodyName, double bodyRadius)
+        {
+            // The first flat point of a parent-anchored recording is an offset in metres.
+            if (rec == null || rec.Points == null || rec.Points.Count == 0
+                || FlatPointFrameDispatch.Classify(rec.TrackSections, rec.Points[0], out TrajectoryPoint start)
+                    == FlatPointFrame.RelativeNoShadow
+                || !string.Equals(start.bodyName, bodyName, StringComparison.Ordinal))
+                return -1;
+            int nearest = -1;
+            double nearestDistance = SpawnCollisionDetector.DefaultKscExclusionRadiusMeters;
+            for (int i = 0; i < LowerLevelRunwayStarts.Length; i++)
+            {
+                double distance = LaunchAreaGeometry.SurfaceDistanceMeters(
+                    start.latitude, start.longitude,
+                    LowerLevelRunwayStarts[i].Latitude, LowerLevelRunwayStarts[i].Longitude, bodyRadius);
+                if (distance < nearestDistance)
+                {
+                    nearest = i;
+                    nearestDistance = distance;
+                }
+            }
+            return nearest;
         }
 
         /// <summary>

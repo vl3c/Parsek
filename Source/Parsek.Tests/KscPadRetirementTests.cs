@@ -354,6 +354,42 @@ namespace Parsek.Tests
                 MakeParked("rec-taxied", lat, lon, startLat: startLat, startLon: startLon)).Retire);
         }
 
+        // The recording that is judged starts where a kerbal stepped out, not where the flight began:
+        // taxied to the spot on a full runway and stepped out there, the ship and its crew stay;
+        // stepped out on the first-level start spot itself, the ship is put away.
+        [Theory]
+        [InlineData(-0.048600, -74.724472, false)]
+        [InlineData(Level1Lat, Level1Lon, true)]
+        public void Evaluate_KerbalSteppedOutOnALowerLevelRunwayStart_FollowsWhereTheFlightBegan(
+            double launchLat, double launchLon, bool retired)
+        {
+            var parent = MakeParked("rec-before-eva", Level1Lat, Level1Lon,
+                startLat: launchLat, startLon: launchLon, terminal: null, endUT: 150.0);
+            parent.ChildBranchPointId = "bp-eva";
+            var ship = MakeParked("rec-after-eva", Level1Lat, Level1Lon, startUT: 150.0, crew: "Jebediah Kerman");
+            ship.ParentBranchPointId = "bp-eva";
+            var tree = new RecordingTree { Id = "tree-taxi", TreeName = "Taxi", RootRecordingId = parent.RecordingId };
+            var bp = new BranchPoint { Id = "bp-eva", UT = 150.0, Type = BranchPointType.EVA };
+            bp.ParentRecordingIds.Add(parent.RecordingId);
+            bp.ChildRecordingIds.Add(ship.RecordingId);
+            tree.BranchPoints.Add(bp);
+            foreach (Recording rec in new[] { parent, ship })
+            {
+                rec.TreeId = tree.Id;
+                rec.VesselPersistentId = 4242u;
+                tree.Recordings[rec.RecordingId] = rec;
+                RecordingStore.AddCommittedInternal(rec);
+            }
+            // Before its tree is committed the ship's own start proves nothing.
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(ship).Retire);
+
+            RecordingStore.AddCommittedTreeForTesting(tree);
+
+            Assert.True(GhostPlaybackLogic.IsFinalSpawnSegment(ship));
+            Assert.Equal(retired, VesselSpawner.IsKscRetiredFinalFlight(ship));
+            Assert.Equal(retired, VesselSpawner.TryRetireEndedFlightAtKsc(ship, 1));
+        }
+
         [Fact]
         public void Evaluate_RolledOffALowerLevelRunwayStart_IsNotRetired()
         {
