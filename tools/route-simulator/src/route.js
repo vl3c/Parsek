@@ -250,7 +250,7 @@ function runsNew(R0, N = 12) {
 function lost(l, F, sh) {
   const c = l.c;
   if (l.kind != "cross") return false;
-  if (c.m1 || c.m2) return true;
+  if (l !== F && (c.m1 || c.m2)) return true;
   if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
   const m = c.k1 || c.k2;
   return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
@@ -394,7 +394,8 @@ function runsOld(R, N = 12) {
       at = parked;
       if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
-        hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
+        // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
+        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -519,7 +520,7 @@ function runsOld(R, N = 12) {
       const T = l.Y.o.T,
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
-      const aim = l === F && hold > 1;
+      const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
         : l.kind == "hop" || aim
@@ -534,6 +535,12 @@ function runsOld(R, N = 12) {
           (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
             ? ((Math.abs(u) * TAU) / X.o.T) * (X.g ? O[X.b].R : X.o.r)
             : 0;
+      }
+      // a trip from a moon to another planet leaves where the moon was
+      if (l === F && l.c.anc == "Sun" && l.c.m1) {
+        const m = O[l.c.m1],
+          u = (Math.abs(near(r.L - l.s0, m.T)) * TAU * m.a) / m.T;
+        if (u > m.soi) r.miss0 = u;
       }
       return r;
     });

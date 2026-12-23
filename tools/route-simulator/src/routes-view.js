@@ -27,17 +27,53 @@ const nm = (p) => "stop " + p.o.no,
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
+  KS = (h = 150) => OR("Kerbin", h),
+  MS = () => OR("Mun", 20),
+  MB = () => GD("Mun", 10, 20),
+  NS = () => OR("Minmus", 20),
+  NB = () => GD("Minmus", 0, 10),
+  DS = () => OR("Duna", 60),
+  DB = () => GD("Duna", 10, 40),
+  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
   EXR = [
-    ["Space Center to station", () => [[ksc(), OR("Kerbin", 150)], false]],
-    ["Same, but the flight waited 5 laps", () => [[{ ...ksc(), wl: 5 }, OR("Kerbin", 150)], false]],
-    ["Three stations in a row", () => [[OR("Kerbin", 100), OR("Kerbin", 250), OR("Kerbin", 500)], false]],
-    ["Station, Mun station, Mun base", () => [[OR("Kerbin", 100), OR("Mun", 20), GD("Mun", 10, 20)], false]],
-    ["Mun base to Mun station", () => [[GD("Mun", 5, 30), OR("Mun", 20)], false]],
-    ["Space Center, station, Minmus base", () => [[ksc(), OR("Kerbin", 100), GD("Minmus", 0, 10)], false]],
-    ["Space Center to Duna base", () => [[ksc(), GD("Duna", 10, 40)], false]],
-    ["Duna and Ike tour", () => [[ksc(), OR("Kerbin", 100), OR("Duna", 60), GD("Ike", 0, 0)], false]],
-    ["Laythe base to Vall station", () => [[GD("Laythe", 5, 60), OR("Laythe", 70), OR("Vall", 20)], false]],
-    ["Kerbin hop", () => [[ksc(), GD("Kerbin", 20, 10)], false]],
+    ["From the Space Center (KSC)"],
+    ["KSC to Kerbin station", () => [ksc(), KS()]],
+    ["KSC to Kerbin base", () => [ksc(), GD("Kerbin", 20, 10)]],
+    ["KSC to Mun station", () => [ksc(), MS()]],
+    ["KSC to Mun base", () => [ksc(), MB()]],
+    ["KSC to Minmus station", () => [ksc(), NS()]],
+    ["KSC to Minmus base", () => [ksc(), NB()]],
+    ["KSC to Duna station", () => [ksc(), DS()]],
+    ["KSC to Duna base", () => [ksc(), DB()]],
+    ["KSC to Ike station", () => [ksc(), OR("Ike", 20)]],
+    ["From a Kerbin station at 150 km"],
+    ["Kerbin station to a higher station", () => [KS(), KS(500)]],
+    ["Kerbin station to a lower station", () => [KS(), KS(100)]],
+    ["Kerbin station to KSC", () => [KS(), ksc()]],
+    ["Kerbin station to Mun station", () => [KS(), MS()]],
+    ["Kerbin station to Mun base", () => [KS(), MB()]],
+    ["Kerbin station to Minmus station", () => [KS(), NS()]],
+    ["Kerbin station to Minmus base", () => [KS(), NB()]],
+    ["Kerbin station to Duna station", () => [KS(), DS()]],
+    ["Kerbin station to Duna base", () => [KS(), DB()]],
+    ["From other places"],
+    ["Mun base to Mun station", () => [MB(), MS()]],
+    ["Mun station to Mun base", () => [MS(), MB()]],
+    ["Mun station to Kerbin station", () => [MS(), KS()]],
+    ["Mun station to Minmus station", () => [MS(), NS()]],
+    ["Minmus base to Kerbin station", () => [NB(), KS()]],
+    ["Minmus station to Duna station", () => [NS(), DS()]],
+    ["Laythe base to Vall station", () => [GD("Laythe", 5, 60), OR("Vall", 20)]],
+    ["With stops on the way"],
+    ["KSC, Kerbin station, higher station", () => [ksc(), KS(), KS(500)]],
+    ["Three Kerbin stations", () => [KS(), KS(250), KS(500)]],
+    ["KSC, Kerbin station, Mun station", () => [ksc(), KS(), MS()]],
+    ["KSC, Mun station, Mun base", () => [ksc(), MS(), MB()]],
+    ["KSC, Minmus station, Minmus base", () => [ksc(), NS(), NB()]],
+    ["KSC, Kerbin station, Mun station, Mun base", () => [ksc(), KS(), MS(), MB()]],
+    ["KSC, Duna station, Duna base", () => [ksc(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Duna base", () => [ksc(), KS(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Ike base", () => [ksc(), KS(), DS(), GD("Ike", 0, 0)]],
   ];
 // ---- why a wait happens
 const inPlace = (l) => {
@@ -62,7 +98,7 @@ function why2(p) {
       : l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
   if (p.k == "circ2")
     return r.hold
-      ? "today the ship is held far out until the landing site is under it"
+      ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
       : Y.g
         ? "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
@@ -410,7 +446,7 @@ function one() {
           ms =
             mo == "old" && k && z.miss
               ? `<br><b>${z.miss >= 1e9 ? `${The(z.l.c.k2 || z.l.c.k1 || z.l.Y.b)} is somewhere else` : `${cap(nm(z.l.Y))} is ${km(Math.round(z.miss / 1e3))} away`}</b>`
-              : mo == "old" && !j && z.miss0
+              : mo == "old" && z.miss0 && (!j || r.ph[j - 1].r !== z)
                 ? `<br><b>${cap(nm(z.l.X))} is ${km(Math.round(z.miss0 / 1e3))} away</b>`
                 : "";
         return `<tr data-j="${j}"><td class="l"><button type="button" class="ln">${what(p)}</button>${w ? `<br><small>${w}</small>` : ""}${ms}</td><td>${ck(p.a - T0)}</td><td>${dur(p.b - p.a)}</td></tr>`;
@@ -743,15 +779,24 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-E("rex").innerHTML = EXR.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join("");
+{
+  let n = 0;
+  E("rex").innerHTML =
+    EXR.map(([t, f], i) =>
+      f
+        ? `<button type="button" data-i="${i}">${++n}. ${t}</button>`
+        : `${i ? "</div></div>" : ""}<div><p class="l">${t}</p><div class="exg">`,
+    ).join("") + "</div></div>";
+}
 function load(i) {
-  [ST, BK] = EXR[i][1]();
+  ST = EXR[i][1]();
+  BK = false;
   vw = "auto";
   solve();
   edit();
   E("rex")
     .querySelectorAll("button")
-    .forEach((b, j) => b.setAttribute("aria-pressed", i == j));
+    .forEach((b) => b.setAttribute("aria-pressed", i == b.dataset.i));
 }
 E("rex").onclick = (e) => {
   const b = e.target.closest("button");
@@ -785,7 +830,7 @@ seg(
   "r",
   view,
 );
-load(2);
+load(1);
 {
   const p = K()[1].ph.find((z) => z.k == "trip");
   T = p.a + 0.45 * (p.b - p.a);

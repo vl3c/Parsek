@@ -656,7 +656,20 @@ select:focus-visible {
   height: 22px;
   accent-color: var(--ship);
 }
-#rex,
+#rex {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 20px;
+  margin-top: 6px;
+}
+.exg {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.exg button {
+  text-align: left;
+}
 #rvw {
   display: flex;
   flex-wrap: wrap;
@@ -2919,7 +2932,7 @@ function runsNew(R0, N = 12) {
 function lost(l, F, sh) {
   const c = l.c;
   if (l.kind != "cross") return false;
-  if (c.m1 || c.m2) return true;
+  if (l !== F && (c.m1 || c.m2)) return true;
   if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
   const m = c.k1 || c.k2;
   return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
@@ -3063,7 +3076,8 @@ function runsOld(R, N = 12) {
       at = parked;
       if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
-        hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
+        // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
+        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -3188,7 +3202,7 @@ function runsOld(R, N = 12) {
       const T = l.Y.o.T,
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
-      const aim = l === F && hold > 1;
+      const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
         : l.kind == "hop" || aim
@@ -3203,6 +3217,12 @@ function runsOld(R, N = 12) {
           (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
             ? ((Math.abs(u) * TAU) / X.o.T) * (X.g ? O[X.b].R : X.o.r)
             : 0;
+      }
+      // a trip from a moon to another planet leaves where the moon was
+      if (l === F && l.c.anc == "Sun" && l.c.m1) {
+        const m = O[l.c.m1],
+          u = (Math.abs(near(r.L - l.s0, m.T)) * TAU * m.a) / m.T;
+        if (u > m.soi) r.miss0 = u;
       }
       return r;
     });
@@ -3225,13 +3245,13 @@ const HOW = {
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
-    plan: "The same.",
-    st: "Built.",
+    plan: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    st: "Built for the first two trips of a route round one body.",
   },
   "next-station": {
-    old: "Waits docked, then circles until the next station is in place.",
-    plan: "The same, also for every stop after it.",
-    st: "Built for the first two trips.",
+    old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    plan: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    st: "Built for the first two trips of a route round one body.",
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
@@ -3239,12 +3259,12 @@ const HOW = {
     st: "Not built.",
   },
   "planet-to-own-moon": {
-    old: "Waits until the moon is back at its recorded place. The station it leaves is not timed.",
+    old: "Waits until the moon is back at its recorded place.",
     plan: "Turns the whole path to where the moon is now.",
     st: "Not built.",
   },
   "planet-to-tilted-moon": {
-    old: "Waits until the moon is back at its recorded place. The station it leaves is not timed.",
+    old: "Waits until the moon is back at its recorded place.",
     plan: "Waits for the moon too, and circles until the stations are in place, with up to 2% extra fuel.",
     st: "Not decided: this moon's orbit is tilted or stretched.",
   },
@@ -3254,18 +3274,28 @@ const HOW = {
     st: "Not decided.",
   },
   "planet-to-planet": {
-    old: "A new path for every launch window, rounded to whole Kerbin days. Waits far out from the target until the place there fits.",
+    old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
     plan: "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
     st: "Not built.",
   },
   "station-to-planet": {
-    old: "A new path for every launch window. The station it leaves is not timed.",
+    old: "A new path for every launch window. Waits far out from the target until the place there fits.",
     plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
     st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel.",
   },
+  "moon-to-planet": {
+    old: "A new path for every launch window. The place of the moon it leaves is not timed.",
+    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided.",
+  },
+  "planet-to-far-moon": {
+    old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
+    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided.",
+  },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
-    plan: "The same.",
+    plan: "Leaves at once, as recorded.",
     st: "Built.",
   },
 };
@@ -3274,32 +3304,41 @@ function situation(l, i) {
   if (l.kind == "hop") return "ground-to-ground";
   if (l.kind == "same")
     return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
-  if (c.anc == "Sun") return X.g ? "planet-to-planet" : "station-to-planet";
+  if (c.anc == "Sun")
+    return c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
   if (c.turn) return "moon-to-moon";
   return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
 }
-// today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
-// between stations. The rest is flown as recorded.
-function methods(R) {
-  const X = R.legs[0].X,
-    ti = R.P.findIndex((s, i) => i && !s.g && s.o != X.o && s.b == X.b),
-    both = (l) => l.kind == "same" && !l.X.g && !l.Y.g,
+// Today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
+// between stations. The rest is flown as recorded. This says for one trip what runsOld does.
+function today(R, l, i, text) {
+  const l0 = R.legs[0],
+    X = l0.X,
     F = R.legs[R.cr],
-    st1 = R.P.find((s, i) => i && !s.g && s.o != X.o),
-    // on a trip to a moon the launch also waits for the first station and for every other ground (runsOld, fits)
-    also = (Y) => F && F.c.anc != "Sun" && (Y.g ? !(X.g && Y.b == X.b) : Y === st1 && !(Y.b == X.b && !X.g));
+    both = (l) => l.kind == "same" && !l.X.g && !l.Y.g,
+    none = "As recorded, not timed.",
+    // on a trip to a moon the launch waits for the first station and for every ground elsewhere too (fits in runsOld)
+    st1 = R.P.find((s, j) => j && !s.g && s.o != X.o),
+    fits = (p) => F.c.anc != "Sun" && (p.g ? !(X.g && p.b == X.b) : p === st1 && !(p.b == X.b && !X.g));
+  if (l.kind == "hop")
+    return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
+  if (F) {
+    if (l === F)
+      return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
+    return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
+  }
+  if (both(l0)) return i < 2 && both(l) ? text : none;
+  const ti = R.P.findIndex((s, j) => j && !s.g && s.o != X.o && s.b == X.b);
+  if (ti < 0) return !X.g && l.Y.g ? (i ? "The launch also waits for this ground." : text) : none;
+  if (i < ti - 1) return `As recorded. The launch waits until ${ti < 9 ? "stop " + R.P[ti].o.no : "a later stop"} is in place.`;
+  if (i == ti - 1)
+    return X.g ? text : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
+  return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
+}
+function methods(R) {
   return R.legs.map((l, i) => {
-    const id = situation(l, i),
-      timed =
-        l.kind == "hop" ||
-        (R.cr >= 0 ? i == R.cr : both(R.legs[0]) ? i < 2 && both(l) : ti > 0 ? i == ti - 1 || (i == ti && both(l) && !X.g) : !i);
-    return { l, id, ...HOW[id], ...(timed
-        ? {}
-        : {
-            old: also(l.Y)
-              ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.`
-              : "As recorded, not timed.",
-          }) };
+    const id = situation(l, i);
+    return { l, id, ...HOW[id], old: today(R, l, i, HOW[id].old) };
   });
 }
 
@@ -3332,17 +3371,53 @@ const nm = (p) => "stop " + p.o.no,
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
+  KS = (h = 150) => OR("Kerbin", h),
+  MS = () => OR("Mun", 20),
+  MB = () => GD("Mun", 10, 20),
+  NS = () => OR("Minmus", 20),
+  NB = () => GD("Minmus", 0, 10),
+  DS = () => OR("Duna", 60),
+  DB = () => GD("Duna", 10, 40),
+  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
   EXR = [
-    ["Space Center to station", () => [[ksc(), OR("Kerbin", 150)], false]],
-    ["Same, but the flight waited 5 laps", () => [[{ ...ksc(), wl: 5 }, OR("Kerbin", 150)], false]],
-    ["Three stations in a row", () => [[OR("Kerbin", 100), OR("Kerbin", 250), OR("Kerbin", 500)], false]],
-    ["Station, Mun station, Mun base", () => [[OR("Kerbin", 100), OR("Mun", 20), GD("Mun", 10, 20)], false]],
-    ["Mun base to Mun station", () => [[GD("Mun", 5, 30), OR("Mun", 20)], false]],
-    ["Space Center, station, Minmus base", () => [[ksc(), OR("Kerbin", 100), GD("Minmus", 0, 10)], false]],
-    ["Space Center to Duna base", () => [[ksc(), GD("Duna", 10, 40)], false]],
-    ["Duna and Ike tour", () => [[ksc(), OR("Kerbin", 100), OR("Duna", 60), GD("Ike", 0, 0)], false]],
-    ["Laythe base to Vall station", () => [[GD("Laythe", 5, 60), OR("Laythe", 70), OR("Vall", 20)], false]],
-    ["Kerbin hop", () => [[ksc(), GD("Kerbin", 20, 10)], false]],
+    ["From the Space Center (KSC)"],
+    ["KSC to Kerbin station", () => [ksc(), KS()]],
+    ["KSC to Kerbin base", () => [ksc(), GD("Kerbin", 20, 10)]],
+    ["KSC to Mun station", () => [ksc(), MS()]],
+    ["KSC to Mun base", () => [ksc(), MB()]],
+    ["KSC to Minmus station", () => [ksc(), NS()]],
+    ["KSC to Minmus base", () => [ksc(), NB()]],
+    ["KSC to Duna station", () => [ksc(), DS()]],
+    ["KSC to Duna base", () => [ksc(), DB()]],
+    ["KSC to Ike station", () => [ksc(), OR("Ike", 20)]],
+    ["From a Kerbin station at 150 km"],
+    ["Kerbin station to a higher station", () => [KS(), KS(500)]],
+    ["Kerbin station to a lower station", () => [KS(), KS(100)]],
+    ["Kerbin station to KSC", () => [KS(), ksc()]],
+    ["Kerbin station to Mun station", () => [KS(), MS()]],
+    ["Kerbin station to Mun base", () => [KS(), MB()]],
+    ["Kerbin station to Minmus station", () => [KS(), NS()]],
+    ["Kerbin station to Minmus base", () => [KS(), NB()]],
+    ["Kerbin station to Duna station", () => [KS(), DS()]],
+    ["Kerbin station to Duna base", () => [KS(), DB()]],
+    ["From other places"],
+    ["Mun base to Mun station", () => [MB(), MS()]],
+    ["Mun station to Mun base", () => [MS(), MB()]],
+    ["Mun station to Kerbin station", () => [MS(), KS()]],
+    ["Mun station to Minmus station", () => [MS(), NS()]],
+    ["Minmus base to Kerbin station", () => [NB(), KS()]],
+    ["Minmus station to Duna station", () => [NS(), DS()]],
+    ["Laythe base to Vall station", () => [GD("Laythe", 5, 60), OR("Vall", 20)]],
+    ["With stops on the way"],
+    ["KSC, Kerbin station, higher station", () => [ksc(), KS(), KS(500)]],
+    ["Three Kerbin stations", () => [KS(), KS(250), KS(500)]],
+    ["KSC, Kerbin station, Mun station", () => [ksc(), KS(), MS()]],
+    ["KSC, Mun station, Mun base", () => [ksc(), MS(), MB()]],
+    ["KSC, Minmus station, Minmus base", () => [ksc(), NS(), NB()]],
+    ["KSC, Kerbin station, Mun station, Mun base", () => [ksc(), KS(), MS(), MB()]],
+    ["KSC, Duna station, Duna base", () => [ksc(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Duna base", () => [ksc(), KS(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Ike base", () => [ksc(), KS(), DS(), GD("Ike", 0, 0)]],
   ];
 // ---- why a wait happens
 const inPlace = (l) => {
@@ -3367,7 +3442,7 @@ function why2(p) {
       : l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
   if (p.k == "circ2")
     return r.hold
-      ? "today the ship is held far out until the landing site is under it"
+      ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
       : Y.g
         ? "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
@@ -3715,7 +3790,7 @@ function one() {
           ms =
             mo == "old" && k && z.miss
               ? `<br><b>${z.miss >= 1e9 ? `${The(z.l.c.k2 || z.l.c.k1 || z.l.Y.b)} is somewhere else` : `${cap(nm(z.l.Y))} is ${km(Math.round(z.miss / 1e3))} away`}</b>`
-              : mo == "old" && !j && z.miss0
+              : mo == "old" && z.miss0 && (!j || r.ph[j - 1].r !== z)
                 ? `<br><b>${cap(nm(z.l.X))} is ${km(Math.round(z.miss0 / 1e3))} away</b>`
                 : "";
         return `<tr data-j="${j}"><td class="l"><button type="button" class="ln">${what(p)}</button>${w ? `<br><small>${w}</small>` : ""}${ms}</td><td>${ck(p.a - T0)}</td><td>${dur(p.b - p.a)}</td></tr>`;
@@ -4048,15 +4123,24 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-E("rex").innerHTML = EXR.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join("");
+{
+  let n = 0;
+  E("rex").innerHTML =
+    EXR.map(([t, f], i) =>
+      f
+        ? `<button type="button" data-i="${i}">${++n}. ${t}</button>`
+        : `${i ? "</div></div>" : ""}<div><p class="l">${t}</p><div class="exg">`,
+    ).join("") + "</div></div>";
+}
 function load(i) {
-  [ST, BK] = EXR[i][1]();
+  ST = EXR[i][1]();
+  BK = false;
   vw = "auto";
   solve();
   edit();
   E("rex")
     .querySelectorAll("button")
-    .forEach((b, j) => b.setAttribute("aria-pressed", i == j));
+    .forEach((b) => b.setAttribute("aria-pressed", i == b.dataset.i));
 }
 E("rex").onclick = (e) => {
   const b = e.target.closest("button");
@@ -4090,7 +4174,7 @@ seg(
   "r",
   view,
 );
-load(2);
+load(1);
 {
   const p = K()[1].ph.find((z) => z.k == "trip");
   T = p.a + 0.45 * (p.b - p.a);
