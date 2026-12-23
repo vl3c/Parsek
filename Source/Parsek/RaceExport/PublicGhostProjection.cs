@@ -83,6 +83,10 @@ namespace Parsek
                 // Engines, propellers, robotics.
                 "thrustPercentage", "independentThrottle", "runningPrimary", "targetExtension", "targetAngle",
                 "mirrorRotation", "reverseThrust", "inverted", "servoTransformPosition", "servoTransformRotation",
+                // Infernal Robotics: how a joint stands and the part's size.
+                InfernalRoboticsServo.SwapKey, InfernalRoboticsServo.CommandedPositionKey,
+                InfernalRoboticsServo.Correction0Key, InfernalRoboticsServo.Correction1Key,
+                InfernalRoboticsServo.SizeFactorKey,
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
             .With("XSECTION", new PublicKeys("h", "r"))
@@ -90,7 +94,12 @@ namespace Parsek
                 "preDeploymentAnimation", "deploymentAnimation", "preDeploymentSpeed", "deploymentSpeed",
                 "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
                 "referenceDiameter", "canopyCount", "depState"))
-            .With("CHUTE", new PublicKeys("chuteID", "modelID"));
+            .With("CHUTE", new PublicKeys("chuteID", "modelID"))
+            .With(StoredParts, new PublicKeys().With("STOREDPART", new PublicKeys("partName")));
+
+        /// <summary>What an inventory holds. Kept of a kerbal alone, whose packs are drawn by it
+        /// (<c>GhostVisualBuilder.ResolveEvaPackModels</c>); a craft's cargo stays at home.</summary>
+        private const string StoredParts = "STOREDPARTS";
 
         internal static readonly PublicKeys Vessel = new PublicKeys("type", "lastUT", "root").PlacedBy("CoM")
             .With("CTRLSTATE", new PublicKeys("mainThrottle"))
@@ -117,6 +126,8 @@ namespace Parsek
         private int nameStart, nameLength;
         private bool named;
         private bool closed;
+        /// <summary>The part being read is a kerbal.</summary>
+        private bool kerbal;
         private readonly HashSet<string> partNames = new HashSet<string>(StringComparer.Ordinal);
 
         internal PublicGhostProjection(byte[] snapshotText)
@@ -195,7 +206,13 @@ namespace Parsek
             else if (open.Count == 1)
                 frame.Keys = Vessel;
             else if (open[open.Count - 1].Keys != null)
-                open[open.Count - 1].Keys.Nodes.TryGetValue(Text(nameStart, nameStart + nameLength), out frame.Keys);
+            {
+                string name = Text(nameStart, nameStart + nameLength);
+                if (name != StoredParts || kerbal)
+                    open[open.Count - 1].Keys.Nodes.TryGetValue(name, out frame.Keys);
+                if (frame.Keys == Part)
+                    kerbal = false;
+            }
             if (frame.Keys != null)
             {
                 Write(open.Count, nameStart, nameLength);
@@ -257,8 +274,10 @@ namespace Parsek
             {
                 // A number behind the name is the part's own, not the name's.
                 int line = value.LastIndexOf('_');
-                partNames.Add(line > 0 && uint.TryParse(value.Substring(line + 1), NumberStyles.None,
-                    CultureInfo.InvariantCulture, out _) ? value.Substring(0, line) : value);
+                string part = line > 0 && uint.TryParse(value.Substring(line + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out _) ? value.Substring(0, line) : value;
+                partNames.Add(part);
+                kerbal = RaceLookTable.IsKerbalEvaPartName(part);
             }
             Write(open.Count, start, keyEnd - start, valueStart, end - valueStart);
         }

@@ -204,6 +204,34 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void RunnerRestore_ARaceFolderHeldForAMoment_IsTriedAgain()
+        {
+            Write(Path.Combine(parsekDir, "state.txt"), "baseline");
+            Write(Path.Combine(parsekDir, "Race", "local.cfg"), "race-now");
+            string snapshot = InGameTestRunner.CaptureBatchFlightParsekSaveSnapshot("pt-slot");
+            Write(Path.Combine(parsekDir, "state.txt"), "mutated");
+            string race = Path.Combine(parsekDir, "Race");
+            int aside = 2, back = 2, waits = 0;
+
+            using (var staged = InGameTestRunner.CreateBatchFlightParsekSaveSnapshotStaging(parsekDir, snapshot))
+            {
+                staged.Wait = ms => waits++;
+                staged.MoveDirectory = (from, to) =>
+                {
+                    if (from == race && aside-- > 0 || to == race && back-- > 0)
+                        throw new UnauthorizedAccessException("Access to the path is denied.");
+                    Directory.Move(from, to);
+                };
+                staged.Activate();
+            }
+
+            Assert.Equal(4, waits);
+            Assert.Equal("baseline", File.ReadAllText(Path.Combine(parsekDir, "state.txt")));
+            Assert.Equal("race-now", File.ReadAllText(Path.Combine(race, "local.cfg")));
+            Assert.Equal(new[] { "Parsek", "pt-slot-parsek" }, SaveDirChildren());
+        }
+
+        [Fact]
         public void RunnerRestore_SinglePlayerSave_IsUnchanged()
         {
             Write(Path.Combine(parsekDir, "state.txt"), "baseline");

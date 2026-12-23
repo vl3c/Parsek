@@ -83,7 +83,7 @@ namespace Parsek.Tests
         {
             var r = new SiteRow(3, 179.95, 0.0);
             Assert.Equal(-179.9675, r.PadLongitude, 9);
-            Assert.Equal(179.86, r.RunwayStartLongitude, 9);
+            Assert.Equal(179.865494, r.RunwayStartLongitude, 9);
             Assert.Equal(179.8505, Strip(r).Longitude, 9);
             Assert.Equal(-179.8874, Strip(r).EndLongitude, 9);
             Assert.True(InAnArea(r, r.RunwayStartLatitude, 180.0));

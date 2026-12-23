@@ -195,14 +195,16 @@ namespace Parsek.InGameTests
                 // The snapshot holds no Parsek/Race/ (it is not the batch's to revert), so
                 // the live one is moved out before the swap and back after it, whether the
                 // swap lands or rolls back.
-                string raceAside = RaceDirectoryKeep.MoveAside(currentParsekSaveDirectory);
+                string raceAside = RaceDirectoryKeep.MoveAside(currentParsekSaveDirectory,
+                    (from, to) => MoveHeldDirectory("move the race folder aside", from, to));
                 try
                 {
                     ActivateSwap();
                 }
                 finally
                 {
-                    RaceDirectoryKeep.MoveBack(currentParsekSaveDirectory, raceAside);
+                    RaceDirectoryKeep.MoveBack(currentParsekSaveDirectory, raceAside,
+                        (from, to) => MoveHeldDirectory("move the race folder back", from, to));
                 }
             }
 
