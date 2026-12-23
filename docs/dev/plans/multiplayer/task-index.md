@@ -142,7 +142,7 @@ went.
 | S4b | Move the working KSC | M | - | S4a | - | - | spike | - | done 2026-12-22 |
 | S5 | KSC copies as scenery, cost, terrain parity | M | - | S4a, S4b | - | - | spike | - | done 2026-12-22 |
 | S6 | The Start New window, create a save, difficulty panel, skin copy, content table | M | - | S0 | - | - | spike | - | done 2026-12-22 |
-| S7 | Flag replica with the stock plaque dialog | S | - | S0, S4b | - | - | spike | - | 0 |
+| S7 | Flag replica with the stock plaque dialog | S | - | S0, S4b | - | - | spike | - | done 2026-12-23 |
 | S8a | File access cost on sync clients (no game) | S | T-28 (runs last, after the end-to-end race on a plain folder) | S0 | - | r0 Q1 (asked at the end, before S8) | spike (no KSP) | - | 9 |
 | S8b | A blocking read in KSP versus a worker thread | S | - | S8a | - | - | spike | - | 10 |
 | S9 | Which debug actions a mod can observe | M | - | S0 | - | - | spike | - | 0 |
@@ -1058,7 +1058,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | S1b | Finer terrain scan of the three spots | tool merged #3510, places merged #3530 |
 | S2 | KSC science at a moved site, and none from... | 0 |
 | S3 | The four looks, replacement sets, a missing... | done 2026-12-23 |
-| S7 | Flag replica with the stock plaque dialog | 0 |
+| S7 | Flag replica with the stock plaque dialog | done 2026-12-23 |
 | S9 | Which debug actions a mod can observe | 0 |
 | S10a | Count the relative stretches and their body... | 0 |
 | S11 | Ghost cost per frame at race scale (new) | done 2026-12-23 |
