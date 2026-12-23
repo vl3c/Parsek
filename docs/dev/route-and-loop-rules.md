@@ -44,7 +44,7 @@ adjust and add/remove parameters, correction burns, orbit loiter counts, wait ti
 |---|---|---|
 | Launch and landing | When it happens, and the direction the whole part is turned to | The recorded path over the ground |
 | Orbit on the way | The number of laps, down to flying on without a full lap | That the orbit is there, and its height and shape |
-| Transfer | The aim, and a small correction burn on the way, added or left out | From where to where it goes |
+| Transfer | The aim, and a small correction burn on the way, added or left out. For routes also laps between the two halves of the departure burn (up to 2% extra fuel) | From where to where it goes |
 | Slingshot, air braking | When it happens, and the direction it is turned to | The recorded path near the planet |
 | Dock and stop | The wait before it and the time spent there | The place and the docking as recorded |
 
