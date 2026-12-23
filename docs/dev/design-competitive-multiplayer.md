@@ -3676,7 +3676,7 @@ library, thin I/O shell), applied to the whole feature.
 | Port (declared in `RaceCore`) | Real adapter | Test double |
 |------|------|------|
 | `IRaceFolder`: list, read, safe-write and delete files under the LOCAL race directory (the own mirror and the rival cache) | `RaceWorld`, on `FileIOUtils` | an in-memory folder; also the synthetic shared-folder fixture builder |
-| `IRaceTransport`: ask for files to be copied between the shared folder and the local race directory, ask for the listing of a shared directory (copy-out needs the folder's highest seq, import the list of standings) and for the proof of a shared file (to heal it), and report what has arrived. A file that is to have a known proof gets its name only when it has it | `RaceWorld`, the copy step of 15.9: a main-thread transport first, the copy worker if allowed. Both keep their own small copy routine, because `FileIOUtils` logs through `ParsekLog` and has no retry | an in-memory copy that completes at once, or on demand to test half-synced states |
+| `IRaceTransport`: ask for files to be copied between the shared folder and the local race directory, ask for the listing of a shared directory (copy-out needs the folder's highest seq, import the list of standings) and for the proof of a shared file (to heal it), and report what has arrived. A file that is to have a known proof gets its name only when it has it, and one whose proof is not known only when it has the hash in its name | `RaceWorld`, the copy step of 15.9: a main-thread transport first, the copy worker if allowed. Both keep their own small copy routine, because `FileIOUtils` logs through `ParsekLog` and has no retry | an in-memory copy that completes at once, or on demand to test half-synced states |
 | `IRaceClock`: real time in UTC | `RaceWorld`, system clock | a settable clock |
 | `IPublicStateSource`: the player's public state as one immutable `PublicState`, and the files its flights are shared as, derived in small steps (the trajectory from the save's sidecar version, the ghost; 6.3), never a file of the save | `RaceExport`, `RaceExportSource` | a hand-built `PublicState` |
 | `IRacePayload`: the content hash and the local path of a rival recording's files by id | `RaceWorld`, over the rival cache | byte arrays |
@@ -4033,7 +4033,7 @@ draft's budgeted main-thread steps:
   online only, Parsek sets Windows' own "always keep on this device" mark on the race folder
   and on those files, once per session, so a program that obeys it downloads them by itself,
   without a stall (spike S8 checks which ones do);
-- a file still online only after a few polls is opened, because opening makes the program
+- a file still online only after a few polls, counted over scenes, is opened, because opening makes the program
   download it, at an import outside flight, with the time the open took logged. The time budget
   of the poll alone limits how many: one per poll would take a late joiner days.
 

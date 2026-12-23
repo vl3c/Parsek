@@ -135,10 +135,13 @@ namespace Parsek
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
             if (!inputs.HoldWithdrawal || latest == null)
                 return null;
+            // Judged by the ids: an older save also holds older versions of the flights it still has, and
+            // flights that were replaced since. Those were listed once, so they are no new ones.
+            if (!next.Recordings.TrueForAll(r => inputs.Mirror.Flights.Contains(r.Id)))
+                return null;
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            latest.Recordings.ForEach(r => ids.Add(r.Id));
-            // Judged by the ids: an older save also holds older versions of the flights it still has.
-            return next.Recordings.TrueForAll(r => ids.Remove(r.Id)) && ids.Count > 0 ? ReasonWithdrawal : null;
+            next.Recordings.ForEach(r => ids.Add(r.Id));
+            return latest.Recordings.TrueForAll(r => ids.Contains(r.Id)) ? null : ReasonWithdrawal;
         }
 
         /// <summary>Takes the oldest standing that is not out yet. False when there is none.</summary>
@@ -183,7 +186,8 @@ namespace Parsek
             {
                 SharedPath = (isTree ? RacePaths.SharedTrees(inputs.PlayerId) : RacePaths.SharedPayload(inputs.PlayerId)) + "/" + name,
                 LocalPath = (isTree ? RacePaths.OwnTrees : RacePaths.OwnPayload) + "/" + name,
-                MaxBytes = MaxPayloadBytes, Proof = proof ?? inputs.Memory.Files.ProofOf(name),
+                // Without the index nothing else says what the file must hold, and it is never replaced there.
+                MaxBytes = MaxPayloadBytes, Proof = proof ?? inputs.Memory.Files.ProofOf(name), Name64 = hash,
             });
         }
 

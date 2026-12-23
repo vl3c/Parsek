@@ -32,6 +32,8 @@ namespace Parsek
         private SyncResult last;
         /// <summary>The deriving under way; null when there is none.</summary>
         private Func<bool> derive;
+        /// <summary>The own index could not be written in this scene.</summary>
+        private bool indexFailed;
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
@@ -132,6 +134,7 @@ namespace Parsek
             if (inputs == null)
                 return;
             LetGo();
+            indexFailed = false;
             if (RaceFreeze.WritesAllowed(out _))
                 SaveFiles();
         }
@@ -216,17 +219,26 @@ namespace Parsek
                 ParsekLog.Info(Tag, "own index not used, reason=" + reason);
         }
 
+        /// <summary>
+        /// A failure is left alone until the scene ends: this is asked in every frame, and the index only
+        /// saves work.
+        /// </summary>
         private void SaveFiles()
         {
             SyncMemory memory = inputs.Memory;
-            if (memory.UnsavedFiles == 0)
+            if (memory.UnsavedFiles == 0 || indexFailed)
                 return;
             byte[] bytes;
             string reason;
             if (memory.Files.TryWrite(out bytes, out reason) && folder.Replace(RacePaths.OwnIndex, bytes, out reason))
+            {
                 memory.UnsavedFiles = 0;
-            else
-                ParsekLog.Warn(Tag, "own index not written, reason=" + reason);
+                return;
+            }
+            indexFailed = true;
+            reason = "own index not written, reason=" + reason;
+            if (memory.Warned.Add(reason))
+                ParsekLog.Warn(Tag, reason);
         }
 
         /// <summary>Notes in <c>local.cfg</c> what was shared last. Whatever else the file holds stays.</summary>

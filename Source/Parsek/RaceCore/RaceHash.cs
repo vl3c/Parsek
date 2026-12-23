@@ -43,6 +43,13 @@ namespace Parsek
             return Hex(sha.Hash, ProofLength);
         }
 
+        /// <summary><see cref="EndProof"/> for the hash in a name.</summary>
+        internal static string EndName(SHA1 sha)
+        {
+            sha.TransformFinalBlock(new byte[0], 0, 0);
+            return Hex(sha.Hash, NameLength);
+        }
+
         internal static bool IsName64(string text)
         {
             return IsHex(text, NameLength);

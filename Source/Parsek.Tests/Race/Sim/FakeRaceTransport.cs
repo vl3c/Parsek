@@ -7,8 +7,8 @@ namespace Parsek.Tests.Race.Sim
     /// <summary>
     /// The transport of one simulated machine (multiplayer R3E-16): between its view of a
     /// <see cref="FakeSyncedStore"/> and its race folder in memory, by the rules of the port. A file the
-    /// store lists as a placeholder is read in the fourth poll that asks for it, as the real one does
-    /// with a sync program that does not bring it by itself.
+    /// store lists as a placeholder is read from the fourth poll on, counted from the one in which a step
+    /// first looked at it, as the real one does with a sync program that does not bring it by itself.
     /// </summary>
     internal sealed class FakeRaceTransport : IRaceTransport
     {
@@ -18,6 +18,8 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>In the order asked for.</summary>
         private readonly List<KeyValuePair<string, Action>> open = new List<KeyValuePair<string, Action>>();
         private readonly Dictionary<string, int> asleepSince = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>The open requests for a placeholder that a step looked at in this poll.</summary>
+        private readonly HashSet<string> looked = new HashSet<string>(StringComparer.Ordinal);
         private List<RaceArrival> arrivals = new List<RaceArrival>();
         private int poll;
 
@@ -42,9 +44,10 @@ namespace Parsek.Tests.Race.Sim
         public void BeginPoll()
         {
             poll++;
+            looked.Clear();
         }
 
-        public bool HasWork => arrivals.Count > 0 || open.Any(o => !IsAsleep(o.Key));
+        public bool HasWork => arrivals.Count > 0 || open.Any(o => !IsAsleep(o.Key) || !looked.Contains(o.Key));
 
         public void RequestListing(string directory, int maxEntries)
         {
@@ -102,7 +105,8 @@ namespace Parsek.Tests.Race.Sim
         private static string Check(RaceCopyRequest request, byte[] bytes)
         {
             return bytes.Length > request.MaxBytes ? RaceReadReasons.TooLarge
-                : request.Proof != null && request.Proof != RaceHash.Proof256(bytes) ? RaceReadReasons.OtherBytes : null;
+                : (request.Proof != null ? request.Proof != RaceHash.Proof256(bytes)
+                    : request.Name64 != null && request.Name64 != RaceHash.Name64(bytes)) ? RaceReadReasons.OtherBytes : null;
         }
 
         private static void Assert(bool ok, string why)
@@ -113,11 +117,13 @@ namespace Parsek.Tests.Race.Sim
 
         public void Step()
         {
+            foreach (KeyValuePair<string, Action> request in open)
+                Look(request.Key);
             foreach (KeyValuePair<string, Action> request in open.Where(o => !IsAsleep(o.Key)).Take(PerStep).ToArray())
             {
                 string key = request.Key;
                 open.Remove(request);
-                string path = key.Substring(key.IndexOf(' ') + 1), reason;
+                string path = PathOf(key), reason;
                 if (Missing || Fails.TryGetValue(path, out reason))
                     Answer(new RaceArrival { SharedPath = path, IsListing = key.StartsWith("list "), Reason = Missing ? RaceReadReasons.Offline : Fails[path] });
                 else
@@ -125,14 +131,30 @@ namespace Parsek.Tests.Race.Sim
             }
         }
 
-        private bool IsAsleep(string key)
+        private void Look(string key)
         {
-            string path = key.Substring(key.IndexOf(' ') + 1);
-            if (Missing || key.StartsWith("list ") || !store.List(machine, "").Any(f => f.Path == path && f.IsPlaceholder))
-                return false;
+            string path = PathOf(key);
+            if (!IsPlaceholder(key))
+                return;
+            looked.Add(key);
             if (!asleepSince.ContainsKey(path))
                 asleepSince.Add(path, poll);
-            return poll - asleepSince[path] < RaceMainThreadTransport.PinPolls;
+        }
+
+        private bool IsAsleep(string key)
+        {
+            int since;
+            return IsPlaceholder(key) && (!asleepSince.TryGetValue(PathOf(key), out since) || poll - since < RaceMainThreadTransport.PinPolls);
+        }
+
+        private bool IsPlaceholder(string key)
+        {
+            return !Missing && !key.StartsWith("list ") && store.List(machine, "").Any(f => f.Path == PathOf(key) && f.IsPlaceholder);
+        }
+
+        private static string PathOf(string key)
+        {
+            return key.Substring(key.IndexOf(' ') + 1);
         }
 
         private void Answer(RaceArrival arrival)
@@ -150,6 +172,7 @@ namespace Parsek.Tests.Race.Sim
         public void Stop()
         {
             open.Clear();
+            looked.Clear();
             arrivals.Clear();
         }
     }

@@ -19,6 +19,8 @@ namespace Parsek
         internal int MaxBytes;
         /// <summary>The SHA-256 the bytes must have, or nothing gets the name; null when it is not known.</summary>
         internal string Proof;
+        /// <summary>The 64-bit hash in the file's own name, which the bytes must have where <see cref="Proof"/> is null; null when that is not known either.</summary>
+        internal string Name64;
     }
 
     /// <summary>The answer to one request.</summary>

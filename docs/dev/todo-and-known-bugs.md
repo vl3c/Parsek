@@ -2105,14 +2105,19 @@ file it names (`[RaceSync] copied out seq=...`, `shared folder: state=...`).
 Decided in it:
 
 - **Nothing in the shared folder is ever written over, and a copy is there whole or not at all.** It is written to a
-  `.parsek-part` file, checked against its proof, flushed and then renamed.
+  `.parsek-part` file, checked against its proof (without one, against the hash in its name), flushed and
+  then renamed.
 - **What is out is read from the folder at every tick**, with a mark in the own index to spare the comparing. So a
   copy that is cut off anywhere goes on from what is there.
 - **A new standing is held** while the folder has a higher number of this player than the own mirror
-  (`shared-newer:`), and while it would only take flights back (`withdrawal`). The own mirror does not get
-  it either. Only one written while the folder was away can have a number that is taken.
+  (`shared-newer:`), and while it would only take flights back (`withdrawal`): some of the last standing's
+  are gone and each it has was in some own standing before. The own mirror does not get it either. Only one
+  written while the folder was away can have a number that is taken.
 - **Another race's folder, and one that says nothing of the race or of this player, gets nothing.** An unplugged
-  drive is `offline`, one WARN, and is never made anew as an empty folder.
+  drive is `offline`, one WARN, and is never made anew as an empty folder, also when it goes away in the
+  middle of a copy.
+- **A file kept online is opened in the fourth poll that finds it so**, counted over scenes: a scene that
+  ends drops the requests and not the count.
 - **No file of the shared folder is open during a flight:** every scene request stops the exchange.
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
@@ -2152,8 +2157,8 @@ Decided in it:
 
 Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
 sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which MP-COPY-OUT
-holds more broadly than it has to); R3E-18 (a game that just joined must not write before its first import; today it
-does when the folder has no standing of its player);
+holds by a rule that is too broad in one way and too narrow in another); R3E-18 (a game that just joined must not write before its first
+import; today it does when the folder has no standing of its player);
 R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
 about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
 from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).

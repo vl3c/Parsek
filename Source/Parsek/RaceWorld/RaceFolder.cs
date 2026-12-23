@@ -111,7 +111,7 @@ namespace Parsek
                     reason = RaceReadReasons.NotFound;
                     return false;
                 }
-                MakeDirectories(Path.GetDirectoryName(to), null);
+                MakeDirectories(Path.GetDirectoryName(to), null, null);
                 File.Move(from, to);
                 return true;
             }
@@ -188,7 +188,7 @@ namespace Parsek
                     reason = RaceReadReasons.AlreadyExists;
                     return false;
                 }
-                MakeDirectories(Path.GetDirectoryName(path), trail?.Directories);
+                MakeDirectories(Path.GetDirectoryName(path), trail?.Directories, trail?.Root);
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     stream.Write(bytes, 0, bytes.Length);
@@ -214,11 +214,22 @@ namespace Parsek
             }
         }
 
-        internal static void MakeDirectories(string directory, List<string> made)
+        /// <summary>Makes a folder and the ones above it, or throws.</summary>
+        /// <param name="made">Takes the ones it made, outermost first; may be null.</param>
+        /// <param name="root">
+        /// A shared folder, which is never made itself: where its drive went away it would come back empty,
+        /// in another place. Null: every level may be made.
+        /// </param>
+        internal static void MakeDirectories(string directory, List<string> made, string root)
         {
             if (Directory.Exists(directory))
                 return;
-            MakeDirectories(Path.GetDirectoryName(directory), made);
+            // Above a drive or a network share there is nothing.
+            if (string.IsNullOrEmpty(directory))
+                throw new IOException("No drive or folder to make it in.");
+            MakeDirectories(Path.GetDirectoryName(directory), made, root);
+            if (root != null && !Directory.Exists(root))
+                throw new IOException("The shared folder is gone.");
             // Noted first: a folder can report a failure for a step that happened.
             made?.Add(directory);
             Directory.CreateDirectory(directory);

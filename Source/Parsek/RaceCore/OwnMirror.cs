@@ -12,6 +12,9 @@ namespace Parsek
         /// <summary>The SHA-256 of every standing file that reads as this player's, by its number.</summary>
         internal readonly SortedDictionary<int, string> Standings = new SortedDictionary<int, string>();
 
+        /// <summary>The ids of the flights in every one of <see cref="Standings"/>.</summary>
+        internal readonly HashSet<string> Flights = new HashSet<string>(StringComparer.Ordinal);
+
         /// <summary>The newest of <see cref="Standings"/>; null when there is none.</summary>
         internal Standing Latest;
 
@@ -36,6 +39,14 @@ namespace Parsek
 
         /// <summary><c>name:reason</c> of every standing that could not be used.</summary>
         internal readonly List<string> Refused = new List<string>();
+
+        /// <summary>Takes one more standing, newer than every other.</summary>
+        internal void Add(Standing standing, string proof)
+        {
+            Standings[standing.Seq] = proof;
+            standing.Recordings.ForEach(r => Flights.Add(r.Id));
+            Latest = standing;
+        }
     }
 
     /// <summary>
@@ -96,8 +107,7 @@ namespace Parsek
                     continue;
                 }
                 CheckLink(state, proofs, standing);
-                state.Standings[seq] = proofs[seq];
-                state.Latest = standing;
+                state.Add(standing, proofs[seq]);
             }
             return state;
         }

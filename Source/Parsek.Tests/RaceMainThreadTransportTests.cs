@@ -24,6 +24,8 @@ namespace Parsek.Tests
             internal readonly List<string> Pins = new List<string>(), Opened = new List<string>();
             internal readonly Dictionary<string, double> OpenTakes = new Dictionary<string, double>();
             internal double CallTakes;
+            /// <summary>Happens before the next open.</summary>
+            internal Action BeforeOpen;
 
             private static string NameOf(string path)
             {
@@ -45,6 +47,7 @@ namespace Parsek.Tests
 
             internal override Stream OpenRead(string path)
             {
+                BeforeOpen?.Invoke();
                 double takes;
                 Test.ms += OpenTakes.TryGetValue(NameOf(path), out takes) ? takes : CallTakes;
                 Opened.Add(NameOf(path));
@@ -150,7 +153,7 @@ namespace Parsek.Tests
         {
             byte[] one = Bytes(300, 1), two = Bytes(300, 2);
             string proof = RaceHash.Proof256(one);
-            var ownFiles = new Dictionary<string, byte[]> { { "own/new", one }, { "own/same", one }, { "own/other", one }, { "own/longer", one }, { "own/bad", two } };
+            var ownFiles = new Dictionary<string, byte[]> { { "own/new", one }, { "own/same", one }, { "own/other", one }, { "own/longer", one }, { "own/bad", two }, { "own/named", one }, { "own/misnamed", two } };
             var sharedFiles = new Dictionary<string, byte[]> { { "p/same", one }, { "p/other", two }, { "p/longer", one.Concat(two).ToArray() }, { "race", one } };
             IRaceTransport port;
             Func<string, byte[]> readShared, readLocal;
@@ -178,6 +181,9 @@ namespace Parsek.Tests
             port.BeginPoll();
             foreach (string name in new[] { "new", "new", "same", "other", "longer", "bad", "gone" })
                 port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToShared, SharedPath = "p/" + name, LocalPath = "own/" + name, MaxBytes = 1000, Proof = proof });
+            // No proof is known, and the hash in the name is.
+            foreach (string name in new[] { "named", "misnamed" })
+                port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToShared, SharedPath = "p/" + name, LocalPath = "own/" + name, MaxBytes = 1000, Name64 = RaceHash.Name64(one) });
             foreach (string name in new[] { "race", "none" })
                 port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = name, LocalPath = "in/" + name, MaxBytes = 300 });
             port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = "p/longer", LocalPath = "in/longer", MaxBytes = 599 });
@@ -189,26 +195,28 @@ namespace Parsek.Tests
                 all.AddRange(port.Drain());
                 ms += 16;
             }
-            Assert.Equal("p/new:ok p/same:ok p/other:already-exists p/longer:already-exists p/bad:other-bytes p/gone:not-found race:ok none:not-found "
+            Assert.Equal("p/new:ok p/same:ok p/other:already-exists p/longer:already-exists p/bad:other-bytes p/gone:not-found p/named:ok p/misnamed:other-bytes race:ok none:not-found "
                 + "p/longer:too-large p/other:other-bytes", Said(all));
             Assert.All(all, a => Assert.Equal(a.Reason == null ? proof : null, a.Proof));
             Assert.Equal(one, readShared("p/new"));
             Assert.Equal(two, readShared("p/other"));
             Assert.Null(readShared("p/bad"));
+            Assert.Equal(one, readShared("p/named"));
+            Assert.Null(readShared("p/misnamed"));
             Assert.Equal(one, readLocal("in/race"));
             Assert.Null(readLocal("in/longer"));
             Assert.Null(readLocal("in/other"));
 
-            port.RequestListing("p", 4);
-            port.RequestListing("players/x", 4);
-            port.RequestListing("p", 4);
+            port.RequestListing("p", 5);
+            port.RequestListing("players/x", 5);
+            port.RequestListing("p", 5);
             port.Step();
             List<RaceArrival> listed = port.Drain();
-            Assert.Equal(new[] { "longer", "new", "other", "same" }, listed[0].Names);
+            Assert.Equal(new[] { "longer", "named", "new", "other", "same" }, listed[0].Names);
             Assert.Empty(listed[1].Names);
             Assert.Equal(2, listed.Count);
             Assert.All(listed, l => Assert.True(l.IsListing && l.Reason == null));
-            port.RequestListing("p", 3);
+            port.RequestListing("p", 4);
             port.Step();
             Assert.Equal("p:too-many-entries", Said(port.Drain()));
 
@@ -222,6 +230,62 @@ namespace Parsek.Tests
             Assert.Equal("p:offline p/new:offline", Said(port.Drain()));
             Assert.False(port.HasWork);
             Assert.False(Directory.Exists(shared) && !fake);
+        }
+
+        /// <summary>
+        /// Every scene that ends stops the transport, and until R3E-17 each scene is one poll. A file that is
+        /// kept online for good still arrives in the fourth poll that looks at it.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ThePort_CountsThePollsOfAFileKeptOnline_AcrossAStop(bool fake)
+        {
+            IRaceTransport port = transport;
+            if (fake)
+            {
+                var store = new FakeSyncedStore(SimSchedule.FromSeed(1));
+                store.AddMachine("m");
+                store.Policy("m").PlaceholderPerMille = 1000;
+                store.ForeignEdit("race", Bytes(300));
+                store.DeliverDue();
+                Assert.True(store.List("m", "").Single().IsPlaceholder);
+                port = new FakeRaceTransport(store, "m", new InMemoryRaceFolder());
+            }
+            else
+            {
+                Put(shared, "race", Bytes(300));
+                files.Online.Add("race");
+            }
+            Action ask = () =>
+            {
+                port.BeginPoll();
+                port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = "race", LocalPath = "in/race", MaxBytes = 300 });
+                Assert.True(port.HasWork);
+            };
+            // Two scenes that ended before a frame of them came: nobody has looked at the file.
+            for (int scene = 0; scene < 2; scene++)
+            {
+                ask();
+                port.Stop();
+            }
+            for (int scene = 0; scene < RaceMainThreadTransport.PinPolls; scene++)
+            {
+                ask();
+                while (port.HasWork)
+                    port.Step();
+                Assert.Empty(port.Drain());
+                port.Stop();
+                Assert.False(port.HasWork);
+            }
+            ask();
+            while (port.HasWork)
+            {
+                port.Step();
+                if (port.Drain().Any(a => a.SharedPath == "race" && a.Reason == null))
+                    return;
+            }
+            Assert.True(false, "it never arrives");
         }
 
         [Fact]
@@ -438,6 +502,62 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] opened a file kept online: ms=20 file=far0"));
             transport.BeginPoll();
             Assert.Equal("far3:ok far4:ok", Said(Run()));
+        }
+
+        /// <summary>A new job looks like one of a file that is here until it was looked at.</summary>
+        [Fact]
+        public void InANewScene_OnesThatHadTheirPolls_StillComeAfterWhatIsHere_WithinThePollsTime()
+        {
+            Action ask = () =>
+            {
+                for (int i = 0; i < 5; i++)
+                    In("far" + i);
+            };
+            for (int i = 0; i < 5; i++)
+            {
+                Put(shared, "far" + i, Bytes(10));
+                files.Online.Add("far" + i);
+                files.OpenTakes["far" + i] = 20;
+            }
+            for (int poll = 0; poll < 3; poll++)
+            {
+                ask();
+                Assert.Empty(Run());
+                transport.Stop();
+                transport.BeginPoll();
+            }
+            Put(shared, "here", Bytes(10));
+            ask();
+            In("here");
+            Assert.Equal("here:ok far0:ok far1:ok far2:ok", Said(Run()));
+            // Asked for once, the folder and each of them.
+            Assert.Equal(6, files.Pins.Count);
+        }
+
+        // ------------------------------------------------------------------ a folder that goes away
+
+        [Fact]
+        public void AFolderThatGoesAwayInTheMiddleOfACopy_IsNotMadeAnew()
+        {
+            string drive = Path.Combine(top, "drive"), root = Path.Combine(drive, "sync");
+            Directory.CreateDirectory(root);
+            Put(local, "own/a", Bytes(10));
+            foreach (string gone in new[] { root, drive })
+            {
+                transport = new RaceMainThreadTransport(root, new RaceFolder(local), files, () => ms);
+                transport.BeginPoll();
+                Out("a");
+                files.BeforeOpen = () => Directory.Move(gone, gone + "-away");
+                transport.Step();
+                files.BeforeOpen = null;
+                Assert.False(Directory.Exists(gone));
+                Assert.Equal("p/a:offline", Said(Run()));
+                Assert.False(Directory.Exists(gone));
+                Directory.Move(gone + "-away", gone);
+                Assert.Empty(FilesIn(drive));
+            }
+            Out("a");
+            Assert.Equal("p/a:ok", Said(Run()));
         }
 
         [Fact]

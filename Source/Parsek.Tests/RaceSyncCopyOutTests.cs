@@ -268,6 +268,31 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "000001.pstd" }, SharedStandings());
         }
 
+        /// <summary>
+        /// An older standing's file is not made again by the export, so with the index lost nothing but its
+        /// name says what it must hold. Under that name it would stay there for good.
+        /// </summary>
+        [Theory]
+        [InlineData(".prec")]
+        [InlineData("_ghost.craft")]
+        public void WithoutItsIndex_ADamagedFileOfAnOlderStanding_IsNotSent(string suffix)
+        {
+            transport.Missing = true;
+            Session();
+            string old = folder.Files.Keys.Single(p => p.EndsWith(suffix));
+            a.Version = 2;
+            Session();
+            folder.Files[old] = new byte[folder.Files[old].Length];
+            folder.Files.Remove("own/index.cfg");
+            StartGame();
+            transport.Missing = false;
+            Session();
+            Assert.DoesNotContain(transport.Sent, p => p.EndsWith(old.Substring("own/".Length)));
+            Assert.Contains(logLines, l => l.Contains("standing passed over: seq=1 file=" + old.Substring("own/payload/".Length) + " reason=other-bytes"));
+            Assert.Equal(new[] { "000002.pstd" }, SharedStandings());
+            AssertState("UpToDate left=0");
+        }
+
         [Fact]
         public void AFileThatIsGoneThere_GoesOutAgainBeforeTheNextStandingThatNamesIt()
         {
@@ -411,6 +436,39 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "a", "c" }, OwnMirror.Scan(folder, Me).Latest.Recordings.Select(r => r.Id));
         }
 
+        /// <summary>The older save holds a flight that a merged Re-Fly has replaced since.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AFlightThatWasReplacedSince_IsNoNewOne(bool inANewGame)
+        {
+            holdWithdrawal = true;
+            source.Flights.Add(b);
+            Session();
+            source.Flights.Remove(b);
+            source.Flights.Add(c);
+            Session();
+            Assert.Equal(new[] { "000001.pstd", "000002.pstd" }, SharedStandings());
+
+            if (inANewGame)
+                StartGame();
+            source.Flights.Remove(c);
+            source.Flights.Add(b);
+            for (int scene = 0; scene < 2; scene++)
+            {
+                Session();
+                Assert.Contains(logLines, l => l.Contains("not shared: reason=withdrawal"));
+                Assert.Empty(transport.Sent);
+                Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
+            }
+
+            // Playing on in it is meant.
+            source.Flights.Add(new FakePublicState.Flight { Id = "d", Tree = "t4" });
+            Session();
+            Assert.Equal(new[] { "000001.pstd", "000002.pstd", "000003.pstd" }, SharedStandings());
+            Assert.Equal(new[] { "a", "b", "d" }, OwnMirror.Scan(folder, Me).Latest.Recordings.Select(r => r.Id));
+        }
+
         [Fact]
         public void WhileTheExportIsHeld_TheStateNeverReadsUpToDate()
         {
@@ -502,6 +560,33 @@ namespace Parsek.Tests
             Session();
             AssertState("Held reason=shared-list:io:IOException left=1");
             Assert.Equal(2, OwnMirror.Scan(folder, Me).Latest.Seq);
+        }
+
+        /// <summary>It is asked for in every frame at the end of a tick, and once more as the scene ends.</summary>
+        [Fact]
+        public void AnIndexThatCannotBeWritten_IsLeftAloneUntilTheSceneEnds()
+        {
+            // More files than one save of the index waits for.
+            for (int i = 0; i < 80; i++)
+                source.Flights.Add(new FakePublicState.Flight { Id = "f" + i, Tree = "t2" });
+            folder.FailWriteTo = "own/index.cfg";
+            transport.PerStep = 1;
+            for (int scene = 0; scene < 2; scene++)
+            {
+                folder.Writes.Clear();
+                Session();
+                Assert.Equal(2, folder.Writes.Count(w => w == "own/index.cfg"));
+                Assert.Equal(1 - scene, logLines.Count(l => l.Contains("[WARN][RaceSync] own index not written, reason=io:IOException")));
+                Assert.Equal(1 - scene, Warnings());
+                Assert.Equal(scene + 1, SharedStandings().Length);
+                source.Flights.Add(new FakePublicState.Flight { Id = "g" + scene, Tree = "t3" });
+            }
+            folder.FailWriteTo = null;
+            Session();
+            StartGame();
+            Session();
+            Assert.Empty(transport.Compared);
+            Assert.Equal(0, source.Derived);
         }
 
         /// <summary>With no standing to ask, the digest in local.cfg would say for good that it was shared.</summary>

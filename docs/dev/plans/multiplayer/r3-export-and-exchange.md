@@ -1176,10 +1176,15 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     setup's members for nothing. The two share `RaceFolder`'s path checks and listing.
   - **The port:** `BeginPoll()`, `RequestListing(directory, maxEntries)`,
     `RequestCopy(RaceCopyRequest)`, `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
-    bytes it takes and the proof the file must have; the proof is checked before the file gets its
-    name, so a file under its name is whole and right. A copy to the shared folder never writes over a
+    bytes it takes and the proof the file must have, or, where that is not known, the 64-bit hash in its
+    name (`Name64`); it is checked before the file gets its name, so a file under its name is whole and
+    right. The second is for a flight's file of an older standing after `own/index.cfg` was lost: the
+    export makes only the newest standing's files again, so nothing else has their proofs.
+    A copy to the shared folder never writes over a
     file: with the same bytes it was done, else `already-exists`. A copy to the PC replaces what is
-    there. A folder that is not there answers everything with `offline` and is never made. A listing has names only; R3E-18 adds
+    there. A folder that is not there answers everything with `offline` and is never made, not even when
+    it goes away in the middle of a copy: `RaceFolder.MakeDirectories` asks for the shared root again
+    before each level it makes. A listing has names only; R3E-18 adds
     lengths and write times when it judges by them.
   - **One tick:** the driver asks for `race.cfg` and the four listings of the own folder first, then
     exports, then copies out. The export waits for that answer (its files are derived after it). So
@@ -1198,10 +1203,15 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
       wrote. A number BELOW the own highest that the own mirror lacks holds nothing, or a pruned mirror
       would wait for good.
     - `withdrawal`: every flight in the new standing was in the last one and at least one is gone, by id.
-      `SyncInputs.HoldWithdrawal` turns it on, and `RaceSession.StartSync` does. It holds more than
-      R3E-17 will: a merged Re-Fly or an optimizer merge that only takes ids away waits for the next
-      new flight too, and a change that is no flight (a milestone, a name) does not release it.
-      **R3E-17** replaces it with its change token, and drops the input.
+      A flight is new when NO own standing lists its id (`OwnMirrorState.Flights`), not when the last one
+      does not: an older save holds flights that a merged Re-Fly has replaced since.
+      `SyncInputs.HoldWithdrawal` turns it on, and `RaceSession.StartSync` does. It is not R3E-17's rule,
+      and misses it on both sides. It holds more: a merged Re-Fly or an optimizer merge that only takes ids
+      away waits for the next new flight too, and a change that is no flight (a milestone, a name) does not
+      release it. It holds less: a look at an older save is taken for playing on when that save has a
+      flight no own standing lists, because the flight was never shared or because R3E-21 pruned every
+      standing that listed it. **R3E-17** replaces it with its change token, and drops the input; if
+      R3E-21 lands first, its prune has to keep the ids.
   - **Whose folder it is** is asked at every tick: another race's `race.cfg` (`other-race`), one that
     does not read (`shared-race:<reason>`), or neither that file nor the own `players/<id>/`
     (`no-race`: a wrong folder, or an empty mount point) gets nothing.
@@ -1219,7 +1229,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     its cell of a first sync that counts up.
   - **A file kept online** is asked for when it is wanted, not when it is seen in a listing: the own
     payload of a year is not downloaded again for nothing. It is opened in the fourth poll that finds
-    it so. One that is open is read to its end, over the 50 ms if need be. Until R3E-17 a poll is a scene.
+    it so. The transport counts per file and not per request, because `Stop` drops the requests at every
+    scene request, and until R3E-17 a poll is a scene. A request's first look at such a file never opens it,
+    so it comes after what is on this PC and within the 50 ms. One that is open is read to its end, over the 50 ms if need be.
   - **When:** the driver works in every scene but FLIGHT, and `ParsekRaceBoot` stops it at each scene
     request, so nothing of the folder is open in a flight. The transport lives as long as its folder, in
     `ParsekRaceBoot`: it remembers what it asked to be kept, and R3E-17's poll calls `BeginPoll`.
@@ -1227,6 +1239,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     in the own folder. The name grammar ignores them.
   - **Not proven here:** whether KSP's mono hands the pinned bit through `File.SetAttributes`, and what
     a sync program does with it. S8a looks at both. A refusal is logged and costs the mark alone.
+  - **`own/index.cfg` that cannot be written** is one WARN per reason and visit of the save. It is tried
+    again as the scene ends and then in the next one, never in the next frame.
   - **Repaired on the way:** R3E-04's driver noted the digest in `local.cfg` even when the standing could not be
     written, and with an empty own mirror that player's first share would never have been made.
 

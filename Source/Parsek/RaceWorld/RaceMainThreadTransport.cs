@@ -41,10 +41,12 @@ namespace Parsek
             internal int NotBeforePoll;
             /// <summary>Only its name was on this PC when it was last looked at.</summary>
             internal bool Online;
-            internal int OnlineSince, LookedAt;
+            internal int LookedAt;
 
             internal Stream Input, Output;
             internal SHA256 Sha;
+            /// <summary>Null when the file's proof is known, or nothing is.</summary>
+            internal SHA1 NameSha;
             internal int Read;
             internal bool HasPart;
             /// <summary>The name is taken, so nothing is written: the two files are compared.</summary>
@@ -66,7 +68,11 @@ namespace Parsek
         private readonly List<Job> jobs = new List<Job>();
         private readonly HashSet<string> open = new HashSet<string>(StringComparer.Ordinal);
         private List<RaceArrival> arrivals = new List<RaceArrival>();
-        private readonly HashSet<string> pinned = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>
+        /// The poll in which each file was first seen to be kept online, and asked for. Not on its job: a
+        /// scene that ends stops every job, and a file whose polls were counted anew then would never be opened.
+        /// </summary>
+        private readonly Dictionary<string, int> onlineSince = new Dictionary<string, int>(StringComparer.Ordinal);
         private readonly HashSet<string> restedOnce = new HashSet<string>(StringComparer.Ordinal);
         private int poll;
         private double onlineMs;
@@ -136,7 +142,12 @@ namespace Parsek
         /// </summary>
         private bool MayTouchOnline(Job job)
         {
-            return job.IsOpen || job.LookedAt < poll || poll - job.OnlineSince >= PinPolls && onlineMs < PollMs;
+            return job.IsOpen || job.LookedAt < poll || MayOpenOnline(job);
+        }
+
+        private bool MayOpenOnline(Job job)
+        {
+            return poll - onlineSince[job.Path] >= PinPolls && onlineMs < PollMs;
         }
 
         public void Step()
@@ -237,33 +248,37 @@ namespace Parsek
             job.LocalProof = null;
             if (!BeginRead(job, toShared ? job.LocalFile : job.SharedFile) || job.Compares)
                 return;
-            RaceFolder.MakeDirectories(Path.GetDirectoryName(job.PartFile), null);
+            RaceFolder.MakeDirectories(Path.GetDirectoryName(job.PartFile), null, toShared ? sharedRoot : null);
             job.HasPart = true;
             job.Output = new FileStream(job.PartFile, FileMode.Create, FileAccess.Write, FileShare.None);
         }
 
-        /// <summary>Whether the shared file is opened now. One that is kept online only is asked for the first time it is seen so.</summary>
+        /// <summary>
+        /// Whether the shared file is opened now. One that is kept online only is asked for the first time
+        /// it is seen so. A job's first look never opens one: until then the job passed for a file that is
+        /// here, before those that are and outside the poll's budget.
+        /// </summary>
         private bool MayOpen(Job job, bool online)
         {
-            if (online && !job.Online)
-            {
-                job.OnlineSince = poll;
-                AskToKeep(job);
-            }
+            bool isKnown = job.Online;
             job.Online = online;
             job.LookedAt = poll;
-            return !online || poll - job.OnlineSince >= PinPolls && onlineMs < PollMs;
+            if (!online)
+                return true;
+            if (!onlineSince.ContainsKey(job.Path))
+                AskToKeep(job);
+            return isKnown && MayOpenOnline(job);
         }
 
         private void AskToKeep(Job job)
         {
-            if (pinned.Count == 0)
+            if (onlineSince.Count == 0)
             {
                 ParsekLog.Info(Tag, "files are kept online only, their sync program is asked to keep them on this PC: first=" + job.Path);
                 files.Pin(sharedRoot);
             }
-            if (pinned.Add(job.Path))
-                files.Pin(job.SharedFile);
+            onlineSince.Add(job.Path, poll);
+            files.Pin(job.SharedFile);
         }
 
         private bool BeginRead(Job job, string path)
@@ -274,6 +289,7 @@ namespace Parsek
                 ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                     "opened a file kept online: ms={0:F0} file={1}", nowMs() - before, job.Path));
             job.Sha = SHA256.Create();
+            job.NameSha = job.LocalProof == null && job.Copy.Proof == null && job.Copy.Name64 != null ? SHA1.Create() : null;
             job.Read = 0;
             if (job.Input.Length <= job.Copy.MaxBytes)
                 return true;
@@ -293,6 +309,7 @@ namespace Parsek
                 }
                 job.Read += got;
                 job.Sha.TransformBlock(buffer, 0, got, null, 0);
+                job.NameSha?.TransformBlock(buffer, 0, got, null, 0);
                 job.Output?.Write(buffer, 0, got);
                 // The download was the slow part. Once it is over the rest is like any other file.
                 int attributes;
@@ -307,7 +324,8 @@ namespace Parsek
                 bool same = proof == job.LocalProof;
                 Finish(job, same ? null : RaceReadReasons.AlreadyExists, null, same ? proof : null);
             }
-            else if (job.Copy.Proof != null && proof != job.Copy.Proof)
+            else if (job.Copy.Proof != null && proof != job.Copy.Proof
+                || job.NameSha != null && RaceHash.EndName(job.NameSha) != job.Copy.Name64)
                 Finish(job, RaceReadReasons.OtherBytes);
             else if (job.Compares)
             {
@@ -400,8 +418,10 @@ namespace Parsek
                 // The last bytes did not fit or the drive is gone; whoever needed them asks again.
             }
             job.Sha?.Dispose();
+            job.NameSha?.Dispose();
             job.Input = job.Output = null;
             job.Sha = null;
+            job.NameSha = null;
         }
     }
 }
