@@ -293,15 +293,17 @@ namespace Parsek
         /// (<see cref="ArrivalCutShift"/>), or null (today's look) with <paramref name="reason"/>: no cut there
         /// (<c>no-cut-at-target</c>); a clock that does not stand the planet right for the landing after the
         /// cut (<c>descent-trigger</c>, whose landing is timed on its own, or <c>no-rotation-hold</c>); or
-        /// something drawn on this clock, a dropped stage included, in the air, on the ground or low over the
-        /// ground of the target or its moons before the last cut ends (<c>ground-before-cut</c>), which stays on
-        /// its recorded ground. A recording that has data then near another body the mission touches is left out
+        /// something drawn on this clock, a dropped stage included, in the air or on the ground of the
+        /// target or its moons before the last cut ends, or low over it unless it is the target's own and the
+        /// recording does not come down there before that (<c>ground-before-cut</c>), which stays on its recorded
+        /// ground; or a clock that stands the planet right for a part before that end
+        /// (<paramref name="clockSetForUT"/>, NaN when unknown; <c>clock-set-before-cut</c>). A recording that has data then near another body the mission touches is left out
         /// by its index. Pure.
         /// </summary>
         internal static ArrivalCutShift DecideArrivalCutShift(
             IReadOnlyList<LoopCut> cuts, double arrivalUT, string target, bool descentTrigger, bool holdsForTheGround,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, Func<string, string> referenceBodyOf,
-            out double removedSeconds, out string reason)
+            out double removedSeconds, out string reason, double clockSetForUT = double.NaN)
         {
             removedSeconds = 0.0;
             reason = "no-cut-at-target";
@@ -349,10 +351,13 @@ namespace Parsek
                     string body = SectionBody(section);
                     if (body == null)
                         continue; // holds nothing that is drawn
-                    if (string.Equals(body, target, StringComparison.Ordinal)
+                    bool atTarget = string.Equals(body, target, StringComparison.Ordinal);
+                    if (atTarget
                         || string.Equals(referenceBodyOf?.Invoke(body), target, StringComparison.Ordinal))
                     {
-                        if (!IsSurfaceCoupledEnvironment(section.environment))
+                        if (!IsSurfaceCoupledEnvironment(section.environment)
+                            || (atTarget && section.environment == SegmentEnvironment.Approach
+                                && !ComesDownBy(rec, lastEnd)))
                             continue;
                         reason = "ground-before-cut rec=" + rec.RecordingId + " env=" + section.environment
                             + " at=" + section.startUT.ToString("F0", CultureInfo.InvariantCulture);
@@ -362,10 +367,20 @@ namespace Parsek
                         (untouched ?? (untouched = new HashSet<int>())).Add(i);
                 }
             }
+            if (clockSetForUT < lastEnd)
+            {
+                reason = "clock-set-before-cut at=" + clockSetForUT.ToString("F0", CultureInfo.InvariantCulture);
+                return null;
+            }
             return new ArrivalCutShift(arrivalUT, ends.ToArray(), lengths.ToArray(), untouched);
         }
 
-        private static string SectionBody(in TrackSection section)
+        // A recording that ends on the ground, crashed or landed, no later than ut.
+        private static bool ComesDownBy(Recording rec, double ut)
+            => rec.EndUT <= ut && (rec.TerminalStateValue == TerminalState.Destroyed
+                || rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed);
+
+        internal static string SectionBody(in TrackSection section)
             => section.frames != null && section.frames.Count > 0 ? section.frames[0].bodyName
                 : section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0 ? section.bodyFixedFrames[0].bodyName
                 : section.checkpoints != null && section.checkpoints.Count > 0 ? section.checkpoints[0].bodyName : null;

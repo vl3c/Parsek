@@ -26,14 +26,19 @@ namespace Parsek.Tests
         /// time still to be cut: the drawn ghost, a position read at another time or with no ghost, the map
         /// marker, the Tracking Station and the Space Center. Nothing before the arrival or after the cut is.</summary>
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void TheCaptureBurn_IsShiftedByTheTimeStillToBeCut_ForEveryReader(bool cut)
+        [InlineData((int)AirFlight.ParkThenLands, false)]
+        [InlineData((int)AirFlight.ParkThenLands, true)]
+        [InlineData((int)AirFlight.AirlessParkThenLands, false)]
+        [InlineData((int)AirFlight.AirlessParkThenLands, true)]
+        [InlineData((int)AirFlight.AirlessBurnOnThenLands, false)]
+        public void TheCaptureBurn_IsShiftedByTheTimeStillToBeCut_ForEveryReader(int flight, bool cut)
         {
-            Fly(AirFlight.ParkThenLands, cut);
+            Fly((AirFlight)flight, cut);
+            string target = chain.Opt.Target;
             Assert.True(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
             double length = CutAtTheTarget(), end = unit.LoiterCuts.Max(c => c.EndUT);
-            Assert.InRange(length, 50000.0, 55000.0); // 5 of 6 revolutions, 80% of a Duna day
+            if (target == "Duna") Assert.InRange(length, 50000.0, 55000.0); // 5 of 6 revolutions, 80% of a Duna day
+            else Assert.InRange(length, 64000.0, 64500.0); // 2 of 6 revolutions, 1.84 Dres days
             Assert.Contains(logLines, l => l.Contains("target parking orbit cut by " + length.ToString("F1", IC)
                 + "s: recorded samples before it shifted to stay on their orbit from arrival="));
             foreach ((double ut, double shift) in new[] { (chain.ArrivalUT - 1.0, 0.0), (chain.ArrivalUT + 1.0, length),
@@ -44,13 +49,13 @@ namespace Parsek.Tests
                         double live = LiveAt(k, ut);
                         GhostPlaybackState state = Stamped(k, live);
                         state.bodyFixedShiftSeconds = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, ut, k);
-                        Assert.Equal(shift, GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut).BodyFixedShiftFor("Duna").Seconds);
+                        Assert.Equal(shift, GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, ut).BodyFixedShiftFor(target).Seconds);
                         state.bodyFixedShiftSeconds = -1.0; // a read asks its own time, not the frame's
-                        Assert.Equal(shift, ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, ut).BodyFixedShiftFor("Duna").Seconds);
+                        Assert.Equal(shift, ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, ut).BodyFixedShiftFor(target).Seconds);
                         Assert.Equal(shift, ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, ut,
                             unstampedCut: GhostPlaybackLogic.ResolveLaunchCutOf(index, -1, set, () => live)).KnobShiftSeconds);
                         Assert.Equal(shift, GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                            index, live, ut, all, set, new LoopTurnBackBodiesCache()).BodyFixedShiftFor("Duna").Seconds);
+                            index, live, ut, all, set, new LoopTurnBackBodiesCache()).BodyFixedShiftFor(target).Seconds);
                         Assert.Equal(shift, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(index, live, ut, set));
                         Assert.Equal(shift, GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(index, ut, set));
                     }
@@ -71,6 +76,63 @@ namespace Parsek.Tests
             Assert.False(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
             CutAtTheTarget();
             TheMapsLegs_LieOnTheOrbits();
+        }
+
+        // How far the planet stands turned at recorded time ut, past what the window's turn asks, degrees.
+        private double OffAt(long window, double ut)
+            => Math.Abs(OrbitArrivalTurn.Wrap180(360.0 * ((LiveAt(window, ut) - ut) / stock[chain.Opt.Target].rotationPeriod % 1.0)
+                - Decision(window).OrbitArrivalTurnDeg));
+
+        /// <summary>A capture burn low over a planet with no air is the first part flown over its ground, but the
+        /// planet stands right for the landing after the cut. (At the burn it is off by the cut, 57 degrees,
+        /// which <see cref="TheCaptureBurn_IsShiftedByTheTimeStillToBeCut_ForEveryReader"/> takes back.)</summary>
+        [Theory]
+        [InlineData((int)AirFlight.AirlessParkThenLands, false)]
+        [InlineData((int)AirFlight.AirlessParkThenLands, true)]
+        [InlineData((int)AirFlight.AirlessBurnOnThenLands, false)]
+        public void ALowCaptureBurn_DoesNotSetTheLandingsClock(int flight, bool cut)
+        {
+            Fly((AirFlight)flight, cut);
+            CutAtTheTarget();
+            Assert.Contains(logLines, l => l.Contains("destination loiter re-timed for the landing at=")
+                && l.Contains(", not the part over the ground of Dres before its cut at="));
+            for (long k = 0; k <= 5; k++)
+            {
+                Assert.Equal(0.0, OffAt(k, chain.AirStartUTs[0]), 3);
+                Assert.InRange(OffAt(k, CaptureUT), 56.0, 57.0);
+            }
+        }
+
+        /// <summary>With no landing after the cut, or a stage that fell to the ground in the burn, the clock stays
+        /// on the burn and nothing is shifted: the look of before.</summary>
+        [Theory]
+        [InlineData(false, "no-ground-part-after-cut")]
+        [InlineData(true, "ground-before-cut rec=crashed env=Approach at=")]
+        public void ALowCaptureBurn_KeepsItsClock_WhereTheLandingCannotBeServed(bool crash, string reason)
+        {
+            Fly(AirFlight.AirlessParkThenLands, false, mutate: c =>
+            {
+                if (crash)
+                {
+                    Beside(c, "crashed", true, SegmentEnvironment.Approach, "Dres", CaptureUT, CaptureUT + 100.0)
+                        .TerminalStateValue = TerminalState.Destroyed;
+                    return;
+                }
+                for (int i = 0; i < c[0].TrackSections.Count; i++)
+                {
+                    TrackSection s = c[0].TrackSections[i];
+                    if (s.startUT < chain.AirStartUTs[0]) continue;
+                    s.environment = SegmentEnvironment.ExoPropulsive;
+                    c[0].TrackSections[i] = s;
+                }
+                c[0].TerminalStateValue = TerminalState.Orbiting;
+            });
+            CutAtTheTarget();
+            Assert.Contains(logLines, l => l.Contains("destination loiter re-timed for the first part over the ground of Dres")
+                && l.Contains(" reason=" + reason) && l.EndsWith(": today's look"));
+            Assert.Null(unit.LaunchCut.ArrivalCut);
+            double turn = 360.0 * ((LiveAt(0, CaptureUT) - CaptureUT) / stock["Dres"].rotationPeriod % 1.0);
+            Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(turn - (crash ? Decision(0).OrbitArrivalTurnDeg : 0.0)), 3);
         }
 
         private Recording Beside(List<Recording> committed, string id, bool debris, SegmentEnvironment env, string body,
@@ -158,6 +220,8 @@ namespace Parsek.Tests
                         continue;
                     units++;
                     Assert.Equal(fx == "duna-long-park-landing-recorded", built.LaunchCut?.ArrivalCut != null);
+                    // No committed flight brakes low over a planet with no air: none is re-timed for another part.
+                    Assert.DoesNotContain(logLines, l => l.Contains("destination loiter re-timed for the "));
                     string line = logLines.FirstOrDefault(l => l.Contains("target parking orbit cut by "));
                     if (line != null)
                         cutThere.Add(fx + " " + (built.LaunchCut?.ArrivalCut != null ? "shifted" : line.Substring(line.IndexOf("(", StringComparison.Ordinal))));

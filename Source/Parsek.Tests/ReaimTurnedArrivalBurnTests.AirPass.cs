@@ -25,23 +25,25 @@ namespace Parsek.Tests
 
         /// <summary>The flights: a pass with its captured ellipse, three passes, a raised orbit after the
         /// pass, that orbit left again for a landing, and the first and the last of these after a capture burn
-        /// and 6.5 times round on a parking orbit; and a landing straight from that orbit.</summary>
-        internal enum AirFlight { OnePass, ThreePasses, RaisedPark, LandsLater, ParkThenPass, ParkThenPassLandsLater, ParkThenLands }
+        /// and 6.5 times round on a parking orbit; and a landing straight from that orbit, at Duna and at Dres, which has no
+        /// air: its capture burn is low over the ground.</summary>
+        internal enum AirFlight { OnePass, ThreePasses, RaisedPark, LandsLater, ParkThenPass, ParkThenPassLandsLater, ParkThenLands, AirlessParkThenLands, AirlessBurnOnThenLands }
 
         private static bool Lands(AirFlight f)
-            => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater || f == AirFlight.ParkThenLands;
+            => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater || f >= AirFlight.ParkThenLands;
 
         private void Fly(AirFlight flight, bool cut, double parkRevs = 3.3, Action<List<Recording>> mutate = null)
         {
             StandUpTheBodies();
+            string target = flight >= AirFlight.AirlessParkThenLands ? "Dres" : "Duna";
             var opt = new MoonLaunchFixture.Options
             {
-                Moon = "Mun", Target = "Duna", StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,
+                Moon = "Mun", Target = target, TargetGroundAtZeroDeg = GroundAtZero[target], StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,
                 ArriveBy = MoonLaunchFixture.Arrival.Aerocapture,
-                AirPasses = flight == AirFlight.ThreePasses ? 3 : flight == AirFlight.ParkThenLands ? 0 : 1,
+                AirPasses = flight == AirFlight.ThreePasses ? 3 : flight >= AirFlight.ParkThenLands ? 0 : 1,
                 RaisedParkRevs = flight == AirFlight.RaisedPark || Lands(flight) ? parkRevs : 0.0,
                 ParkFirstRevs = flight >= AirFlight.ParkThenPass ? 6.5 : 0.0,
-                LandInTheEnd = Lands(flight),
+                LandInTheEnd = Lands(flight), BurnsOnInOrbit = flight == AirFlight.AirlessBurnOnThenLands,
             };
             chain = MoonLaunchFixture.BuildChain(opt);
             // Only the flight from the low Kerbin orbit on: the arrival is what is measured.
@@ -167,7 +169,7 @@ namespace Parsek.Tests
         public void AnAirCapture_JoinsAtTheEdge_AndFliesOverItsRecordedGround(int flight, bool cut)
         {
             Fly((AirFlight)flight, cut);
-            CelestialBody target = stock["Duna"];
+            CelestialBody target = stock[chain.Opt.Target];
             double[] edges = Enumerable.Range(0, 6).Select(k => GapAtTheEdge(k)).ToArray();
             Assert.True(edges.All(e => e < 100.0), "edge gaps, m: " + string.Join(" ", edges.Select(e => e.ToString("F0", IC))));
             Assert.True(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
@@ -212,7 +214,7 @@ namespace Parsek.Tests
 
         private void TheMapsLegs_LieOnTheOrbits()
         {
-            CelestialBody target = stock["Duna"];
+            CelestialBody target = stock[chain.Opt.Target];
             double worst = 0.0;
             for (long k = 0; k <= 5; k++)
             {
@@ -224,9 +226,9 @@ namespace Parsek.Tests
                     double liveAir = LiveAt(k, chain.AirStartUTs[0] + 1.0);
                     List<OrbitSegment> map = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                         index, member.RecordingId, member.OrbitSegments, liveAir, set, out string _) ?? member.OrbitSegments;
-                    foreach (OrbitSegment recorded in member.OrbitSegments.Where(s => s.bodyName == "Duna"))
+                    foreach (OrbitSegment recorded in member.OrbitSegments.Where(s => s.bodyName == target.bodyName))
                     {
-                        OrbitSegment shown = map.Single(s => s.bodyName == "Duna" && s.startUT == recorded.startUT);
+                        OrbitSegment shown = map.Single(s => s.bodyName == target.bodyName && s.startUT == recorded.startUT);
                         Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(
                             shown.longitudeOfAscendingNode - recorded.longitudeOfAscendingNode - psi), 6);
                         orbits++;
@@ -234,7 +236,7 @@ namespace Parsek.Tests
                     foreach (GhostTrajectoryPolylineRenderer.LegPolyline leg
                         in GhostTrajectoryPolylineRenderer.BuildLegsForRecording(member))
                     {
-                        if (leg.bodyName != "Duna") continue;
+                        if (leg.bodyName != target.bodyName) continue;
                         for (int i = 0; i < leg.PointCount; i++)
                         {
                             double ut = leg.recordedUTs[i];
@@ -393,12 +395,12 @@ namespace Parsek.Tests
         {
             List<OrbitSegment> segs = Assert.IsType<ReaimedTrajectory>(ReaimPlaybackResolver.Shared.ResolveForFrame(
                 unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec, u.Plan, u.Schedule, window, out long _)).OrbitSegments;
-            OrbitSegment sun = segs.Last(s => s.bodyName == "Sun"), arrival = segs.First(s => s.bodyName == "Duna");
+            OrbitSegment sun = segs.Last(s => s.bodyName == "Sun"), arrival = segs.First(s => s.bodyName == chain.Opt.Target);
             double arr = u.Plan.RecordedArrivalUT, live = LiveAt(window, arr - 1e-3);
-            CelestialBody duna = stock["Duna"], star = stock["Sun"];
+            CelestialBody body = stock[chain.Opt.Target], star = stock["Sun"];
             StandAt(live);
-            Vector3d planet = duna.orbitDriver.orbit.getPositionAtUT(live) - star.position;
-            return (OnOrbit(star, sun, arr - 1e-3) - planet - OnOrbit(duna, arrival, arr)).magnitude;
+            Vector3d planet = body.orbitDriver.orbit.getPositionAtUT(live) - star.position;
+            return (OnOrbit(star, sun, arr - 1e-3) - planet - OnOrbit(body, arrival, arr)).magnitude;
         }
     }
 }

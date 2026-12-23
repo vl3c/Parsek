@@ -297,7 +297,7 @@ so no plain orbit arrival; an end in orbit, so no landing.
 | A pass of a moon of the target | `moon-pass`, today's look (owner ruling) |
 | Burned up, docked, or left the planet again after the pass | `not-landing`, today's look |
 | Landed, then lifted off to orbit | `not-landing`, today's look; not covered here |
-| Low pass over an airless planet (no air section) | not covered: still between the two rules when its samples read as a landing |
+| Low pass over an airless planet (no air section) | not covered: still between the two rules when its samples read as a landing (a low capture burn too, todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP) |
 | Straight from the Mun or Minmus with no Kerbin parking orbit | not aimed at all, as a landing there is not (`surface-part-at-<target>`, section 12) |
 
 **The parking orbit beside a pass.** The re-timer (`DestinationLoiterTrim`) lines the clock up on the first
@@ -314,7 +314,10 @@ ends in orbit or lands (`KeepLoiterAfterAirPassWhole`); the cadence already keep
 has no room, a flight that stays in orbit keeps today's look (`cut-at-target`: any cut after the arrival)
 and a landing keeps the answer it had. No committed fixture's loop changes. A landing with no air pass
 before it still cuts its parking orbit, and what was recorded before the cut is turned back by the time cut,
-so its burn stays on its orbit (todo REAIM-LANDING-CAPTURE-BURN-STEP, fixed 2026-12-23).
+so its burn stays on its orbit (todo REAIM-LANDING-CAPTURE-BURN-STEP, fixed 2026-12-23). Over a planet with
+no air a low capture burn is itself a part over the ground and came first, so the clock served it and not the
+landing; the re-timer now serves the part after the cut there, with the same turn back before it (todo
+REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK, fixed 2026-12-23).
 
 **Measured** (`ReaimTurnedArrivalBurnTests.AirPass`; synthetic Kerbin to Duna: one pass, three passes, a
 raised orbit, a landing after it, and the first and last of these after an engine capture and a parking
