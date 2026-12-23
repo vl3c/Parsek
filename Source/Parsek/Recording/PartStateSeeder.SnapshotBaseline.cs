@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -166,6 +167,10 @@ namespace Parsek
         /// <paramref name="modPosesInStockPlace"/> (<see cref="ModPartModulePoll.PosesInStockPlace"/>,
         /// from the prefab too): the part's cargo bay or deployable moves nothing and a covered mod
         /// module poses it, so their saved state is no opinion and the mod module's is.
+        ///
+        /// <paramref name="animateGenericStop"/> (<see cref="AnimateGenericStops"/>, from the prefab
+        /// too): the deploy-limit stop of a standalone <c>ModuleAnimateGeneric</c>, by its MODULE index
+        /// and saved node; null on a part with no limited one.
         /// </summary>
         internal static SnapshotPartBaseline TryParseSnapshotPartBaseline(
             ConfigNode partNode,
@@ -173,7 +178,8 @@ namespace Parsek
             int cargoDeployModuleIndex = -1,
             bool cargoAllowDeployLimit = false,
             bool cargoRevClampPercent = false,
-            bool modPosesInStockPlace = false)
+            bool modPosesInStockPlace = false,
+            Func<int, ConfigNode, float?> animateGenericStop = null)
         {
             if (partNode == null)
                 return null;
@@ -393,17 +399,19 @@ namespace Parsek
             else if (!hasDedicatedAnimateHandler && firstAnimateGeneric != null
                 && TryParseSnapshotFloat(firstAnimateGeneric.GetValue("animTime"), out float animTime))
             {
-                FlightRecorder.ClassifyLadderState(animTime, out bool agExtended, out bool agRetracted);
+                FlightRecorder.ClassifyAnimateGenericTime(animTime,
+                    animateGenericStop?.Invoke(Array.IndexOf(modules, firstAnimateGeneric), firstAnimateGeneric),
+                    out bool agExtended, out bool agRetracted);
                 if (agExtended || agRetracted)
                     baseline.animateGenericDeployed = agExtended;
             }
             if (!hasDedicatedAnimateHandler)
-                ReadSnapshotAnimateGenericModules(modules, baseline);
+                ReadSnapshotAnimateGenericModules(modules, baseline, animateGenericStop);
             else if (!hasHandlerBesideBay && cargoDeployModuleIndex >= 0 && cargoDeployModuleIndex < modules.Length
                 && IsSavedAnimateGeneric(modules[cargoDeployModuleIndex]))
                 // The part's animations beside the one its bay names
                 // (FlightRecorder.SkipsStandaloneAnimateGeneric).
-                ReadSnapshotAnimateGenericModules(modules, baseline, cargoDeployModuleIndex);
+                ReadSnapshotAnimateGenericModules(modules, baseline, animateGenericStop, cargoDeployModuleIndex);
 
             // Mirror PartStateSeeder.SeedLights: a ColorChanger only stands in for a
             // cabin light on parts that carry no ModuleLight, so the two never
@@ -440,7 +448,7 @@ namespace Parsek
         /// (<paramref name="bayModuleIndex"/>) is left to the bay.
         /// </summary>
         private static void ReadSnapshotAnimateGenericModules(
-            ConfigNode[] modules, SnapshotPartBaseline baseline, int bayModuleIndex = -1)
+            ConfigNode[] modules, SnapshotPartBaseline baseline, Func<int, ConfigNode, float?> stop, int bayModuleIndex = -1)
         {
             int count = 0;
             for (int i = 0; i < modules.Length; i++)
@@ -451,7 +459,8 @@ namespace Parsek
             {
                 if (i == bayModuleIndex || !IsSavedAnimateGeneric(modules[i])
                     || !TryParseSnapshotFloat(modules[i].GetValue("animTime"), out float animTime)) continue;
-                FlightRecorder.ClassifyLadderState(animTime, out bool extended, out bool retracted);
+                FlightRecorder.ClassifyAnimateGenericTime(
+                    animTime, stop?.Invoke(i, modules[i]), out bool extended, out bool retracted);
                 if (extended || retracted)
                     baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(i, extended));
             }
@@ -658,6 +667,32 @@ namespace Parsek
             return FlightRecorder.ResolveCargoBayDeployLimitStop(
                 allowDeployLimit, deployPercent, revClampPercent, closedPosition);
         }
+
+        /// <summary>
+        /// The deploy-limit stops of a part's standalone <c>ModuleAnimateGeneric</c> modules, asked by
+        /// MODULE index and saved node: the persisted <c>deployPercent</c> with the config-only flags of
+        /// <paramref name="part"/>'s own module. Null when no module of the part has a limit.
+        /// </summary>
+        internal static Func<int, ConfigNode, float?> AnimateGenericStops(Part part)
+        {
+            if (part == null || part.Modules == null) return null;
+            bool limited = false;
+            for (int i = 0; i < part.Modules.Count && !limited; i++)
+                limited = part.Modules[i] is ModuleAnimateGeneric g && g.allowDeployLimit;
+            if (!limited) return null;
+            return (index, saved) =>
+                index >= 0 && index < part.Modules.Count && part.Modules[index] is ModuleAnimateGeneric g
+                    ? ResolveSnapshotAnimateGenericStop(saved, g.allowDeployLimit, g.revClampPercent, g.revClampSpeed)
+                    : null;
+        }
+
+        /// <summary>Pure half of <see cref="AnimateGenericStops"/>, for one saved module.</summary>
+        internal static float? ResolveSnapshotAnimateGenericStop(
+            ConfigNode saved, bool allowDeployLimit, bool revClampPercent, bool revClampSpeed)
+            => saved != null && TryParseSnapshotFloat(saved.GetValue("deployPercent"), out float deployPercent)
+                ? FlightRecorder.ResolveAnimateGenericDeployLimitStop(
+                    allowDeployLimit, deployPercent, revClampPercent, revClampSpeed)
+                : null;
 
         /// <summary>
         /// The two animation times a cargo bay's ghost poses are sampled at: stowed at the

@@ -226,7 +226,7 @@ namespace Parsek.TestCommands
                         mn.SetValue("runningPrimary", string.Equals(o.EngineId, primary, StringComparison.Ordinal) ? "True" : "False", true);
                 }
             });
-            PartParityCaseAuthoring.AuthorScale(subject, info.partPrefab, wc.SkinOption, wc.CaseId);
+            PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             Orbit src = anchor.orbit;
             var placeholder = new Orbit(src.inclination, src.eccentricity, src.semiMajorAxis, src.LAN,
                 src.argumentOfPeriapsis, src.meanAnomalyAtEpoch, src.epoch, src.referenceBody);

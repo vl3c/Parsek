@@ -731,12 +731,21 @@ namespace Parsek
                 Recording rec = committed[idx];
                 if (rec == null || string.IsNullOrEmpty(rec.ChainId))
                     continue;
-                double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
-                    idx, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
-                bool loopReplay = renderHidden || effUT != currentUT || rec.LoopPlayback;
-                if (!ShouldDeferTrackingStationChainRemoval(
-                        rec, effUT, loopReplay, HasLaterUntrackedChainMember(rec, committed)))
+                try
+                {
+                    double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                        idx, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
+                    bool loopReplay = renderHidden || effUT != currentUT || rec.LoopPlayback;
+                    if (!ShouldDeferTrackingStationChainRemoval(
+                            rec, effUT, loopReplay, HasLaterUntrackedChainMember(rec, committed)))
+                        continue;
+                }
+                catch (System.Exception ex)
+                {
+                    // Not deferred: its removal goes on now (todo PAT-3).
+                    ContainTrackingStationRecordingFailure("tracking-station-chain-removal", idx, rec, ex);
                     continue;
+                }
                 if (deferred == null) deferred = new List<(int idx, string reason)>();
                 deferred.Add(toRemove[i]);
                 toRemove.RemoveAt(i);
