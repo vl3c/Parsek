@@ -29,7 +29,7 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 453, reachMethods = 3, directMethods = 0, instructions = 22714, reachInstructions = 288, directInstructions = 0, leaks = 0 },
+    { name = "RaceCore", headless = true, methods = 453, reachMethods = 3, directMethods = 0, instructions = 22718, reachInstructions = 288, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 316, reachMethods = 16, directMethods = 6, instructions = 15865, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 317, reachMethods = 27, directMethods = 17, instructions = 12849, reachInstructions = 1534, directInstructions = 987 },
     { name = "RaceExport", headless = false, methods = 103, reachMethods = 8, directMethods = 1, instructions = 6206, reachInstructions = 1027, directInstructions = 14 },
@@ -41,7 +41,7 @@ modules = [
     { name = "Logistics", headless = false, methods = 1538, reachMethods = 261, directMethods = 99, instructions = 139902, reachInstructions = 42865, directInstructions = 14662 },
     { name = "Recording", headless = false, methods = 4592, reachMethods = 984, directMethods = 641, instructions = 360963, reachInstructions = 112040, directInstructions = 67101 },
     { name = "SwitchIntent", headless = false, methods = 94, reachMethods = 24, directMethods = 5, instructions = 9073, reachInstructions = 2904, directInstructions = 115 },
-    { name = "RaceWorld", headless = false, methods = 327, reachMethods = 91, directMethods = 66, instructions = 17209, reachInstructions = 5801, directInstructions = 4076 },
+    { name = "RaceWorld", headless = false, methods = 327, reachMethods = 91, directMethods = 66, instructions = 17211, reachInstructions = 5803, directInstructions = 4078 },
     { name = "MapRender", headless = false, methods = 846, reachMethods = 129, directMethods = 57, instructions = 35478, reachInstructions = 11964, directInstructions = 6859 },
     { name = "Rewind", headless = false, methods = 1394, reachMethods = 281, directMethods = 113, instructions = 121908, reachInstructions = 42016, directInstructions = 14169 },
     { name = "Crew", headless = false, methods = 372, reachMethods = 86, directMethods = 63, instructions = 30168, reachInstructions = 11157, directInstructions = 6454 },
