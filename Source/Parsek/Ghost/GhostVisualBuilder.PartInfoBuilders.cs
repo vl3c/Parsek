@@ -701,9 +701,15 @@ namespace Parsek
                         // PollCargoBays emits once the doors settle at an end or the deploy-limit
                         // stop, the end of stock's clip (Toggle, speed 1); a limited bay travels
                         // only the share of the clip up to its stop.
+                        // The bay clip's own length: the part's key holds whichever clip was sampled
+                        // last, and a second door is sampled after the bay.
                         if (deployableInfo != null)
+                        {
+                            deployableInfo.clipLengthSeconds = ResolveDeployableClipSeconds(
+                                ClipLengthKey(prefab.partInfo?.name ?? prefab.name, animModule.animationName));
                             StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "CargoBay", 1f, 1f,
                                 CargoBayMotionTravel(cargoBay.closedPosition, deployLimitStop));
+                        }
 
                         if (deployableInfo != null)
                         {
@@ -721,6 +727,12 @@ namespace Parsek
                             }
 
                         }
+
+                        // A door or lamp the bay does not name follows its own events.
+                        List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
+                        if (several != null)
+                            deployableInfo = BuildDeployClips(
+                                prefab, several, modelNodeTransform, persistentId, partName, deployableInfo);
                     }
                 }
             }
