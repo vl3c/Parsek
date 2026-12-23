@@ -1715,7 +1715,8 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 
 - **Colors (S3a).** Light purple (0xE0B0FF) for the white base suit (owner, 2026-12-23; white before), green (0x4FA83A) for the slim suit, whose cloth is a dark
   olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
-  picker, kept apart in hue and for color-blind players.
+  picker, kept apart in hue. Light purple is close to the blue for a red-blind player, so a rival's
+  name stands beside the color.
 - **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
   one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
   lists both and the base game holds their textures. No art is made, nothing ships.
@@ -2420,7 +2421,7 @@ Decided in it:
   folder is read again before the question, since the player can have shared a flight meanwhile.
 - **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
-- **The colors come from `RaceLookTable` alone,** each with a dark edge: near-white and green show on
+- **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
 

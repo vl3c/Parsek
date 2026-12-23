@@ -1024,7 +1024,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   and the engine's optional constructor argument; R5-03, R5-04 and R5-05 own the sites (the
   fallback sphere, the map vessel name and orbit color, the Parsek-drawn overlays). This
   task adds `RaceWorld/RivalStyleSource.cs : IPlaybackStyleSource`, which maps a flight to
-  its player and returns one style per player: `LabelPrefix = "<display name> - "` (the one
+  its player and returns one style per player: `LabelPrefix = "<display name>: "` (the one
   prefix format, a designer choice, OV-45; display name from the rival store, which holds
   it from the verdict's manifest, R3W-05) and the color of that rival's look, a neutral
   grey placeholder until R5-07's `RaceLookTable` provides the colors. It is handed to the rival
@@ -1823,7 +1823,7 @@ Changed by the review of 2026-12-22 (the merged main read against this plan):
    only chain ghosts have one. Options: (a) yes, within the existing label range; (b) no
    label until R5. Recommendation: (a), so a player can tell whose ghost is beside them.
    Assumed until the owner says otherwise: (a) yes, with one prefix format (a designer
-   choice, to be listed in design 13.B): `LabelPrefix = "<display name> - "`, so the
+   choice, to be listed in design 13.B): `LabelPrefix = "<display name>: "`, so the
    floating label in flight reads `Ana - Kerbal X` and the map and Tracking Station name
    `Ghost: Ana - Kerbal X`. Merged with r5's label question (OV-45, OV-58).
    Answered (owner, 2026-11-15): (a), the owner's name and color on the label and the
