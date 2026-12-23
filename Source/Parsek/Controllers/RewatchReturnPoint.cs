@@ -92,14 +92,18 @@ namespace Parsek
 
         /// <summary>
         /// A later start may still put the save back from this folder's return point: its marker is
-        /// in phase Ready or Restoring and no recovery gave it up (6.4). An unreadable marker is no:
-        /// the recovery keeps it and restores nothing from it.
+        /// in phase Ready or Restoring and no recovery gave it up (6.4). A marker another program
+        /// holds is yes, because the recovery waits for it. Any other unreadable marker is no: the
+        /// recovery keeps it and restores nothing from it.
         /// </summary>
         internal static bool WillBePutBack(string root, string folder, string saveDir)
         {
-            RewatchMarker marker = string.IsNullOrEmpty(folder) ? null : ReadMarker(PointDirFor(root, folder));
-            return marker != null
-                && (marker.Phase == RewatchMarkerPhase.Ready || marker.Phase == RewatchMarkerPhase.Restoring)
+            if (string.IsNullOrEmpty(folder))
+                return false;
+            RewatchMarker marker = ReadMarker(PointDirFor(root, folder), out bool held);
+            if (marker == null)
+                return held && !UndatedSkipNoteCovers(saveDir, long.MinValue);
+            return (marker.Phase == RewatchMarkerPhase.Ready || marker.Phase == RewatchMarkerPhase.Restoring)
                 && !IsSkipped(saveDir, marker);
         }
 
