@@ -208,6 +208,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **Switching to another ship while you watch shows it the right way up at once,** with no camera
+  turn after the switch. (REWATCH-SHIP-SWITCH-CAMERA-TURNS)
 - **After a crash in a rewatch, your save opens only once it is really put back;** a message says
   which file another program is using. (REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START)
 - **What you played on after a crash in a rewatch is kept, and so is your save from before it:**
