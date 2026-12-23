@@ -375,7 +375,7 @@ class RaceSourceSyncTests(unittest.TestCase):
 
     def test_the_names_of_a_standing(self):
         text = "".join(map(self._source, ("StandingCodec.cs", "RaceManifest.cs", "RaceLink.cs",
-                                          "../RaceExport/RaceExportSource.cs")))
+                                          "RaceTreeFile.cs")))
         names = set(re.findall(r'const string (?:Key|Node)\w+\s*=\s*"([^"]*)"', text))
         with open(rs.__file__, encoding="utf-8") as fh:
             reader = fh.read()

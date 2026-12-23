@@ -889,7 +889,8 @@ keeps the structure facets.
   - RACE-2 (T-24), over `three-rivals-faults` with the lane's own player at slot 3: slot 0
     `latestComplete = 2, links = 1, unusable = 0`; slot 1 `latestSeq = 2, latestComplete = 1,
     behind = 1, unusable = 1`; slot 2 `latestSeq = 3, latestComplete = 2, brokenLinks = 1,
-    unusable = 1`. That is the folder unchanged by the import. See T-24 for the leak scan.
+    unusable = 1`. That is the folder unchanged by the import. The leak scan reads PASS
+    over it (T-24).
   - RACE-8 (T-25): `gaps = 0`, `brokenLinks = 0`, `latestSeq` exact (nothing exported by the
     second sync), and after the heal `changedFiles = 0`, `missingFiles = 0`, `mirrorDiffs = 0`.
   - RACE-6 (T-28): slots 0 and 1, the same five and `links = { min = 1 }`; `mirrorDiffs`
@@ -934,10 +935,10 @@ Dropped: replaced by R3W-29 (OV-20).
   the last good state kept; `ListHandles kind=rivals`. R3W-20's pull request adds the
   Tracking Station step (`LoadGame scene=trackstation` with the rival map objects present
   and guarded), so the refusals fly three waves earlier.
-- **Proof:** lane; `raceParse` structure windows armed (T-21 lists them). The leak scan
-  cannot be armed over this folder as T-38 stands (found 2026-12-23): Ada's conflict copies
-  red `race-folder-leak` as `file`, and Bela's half standing is an error. The lane leaves it
-  report-only, or T-38's scan learns to pass over what the lane staged itself.
+- **Proof:** lane; `raceParse` structure windows armed (T-21 lists them), and the leak scan
+  armed too: over this folder it reads PASS, with Bela's half standing and Cora's newer
+  standing noted as `unread` and Ada's conflict copies read like the files they are copies of
+  (T-38, `test_the_fixture_with_every_fault_has_no_leak`).
 - **Registers:** catalog, D19 `import`, `refusal`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-20, T-21; soft: R3W-20 (the Tracking Station
   step). **PC:** yes.
@@ -1262,6 +1263,13 @@ so it is flown last, and only in such a window (2026-12-22).
     (R3E-16) are in it already. Until R3E-16 a lane's folder holds `race.cfg` and
     `player.cfg` alone, so the standing and payload rules have only the golden folders and
     T-16's builder behind them.
+  - Corrected after review (2026-12-23): only what the build under test wrote is held to the
+    lists. A sync program's files and conflict copies do not red by name; a leftover is judged
+    as the file it would have become; a torn standing is T-21's; the harness's own edit
+    comment is taken off; a rival's newer keys and formats are notes (`unjudged`, `unread`);
+    a mission that was committed and is `isActive` again after a quickload does not red; a
+    folder without the standing that a save says it shared is an error; and no finding
+    prints the value it found.
   - Lanes: every spec with `[fixture.race]` has the extended row. Armed: RACE-1, RACE-9.
     Report-only: SITES-1 (arms at its next flight), SITES-3 (removes the first race's files,
     so that race's save has no rival to look for), RACE-19 (spoils its save's race section)

@@ -4824,9 +4824,12 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
     rp = raceparse.evaluate_race_parse(expectations, folder, folder_errors, saves,
                                        _machine_names())
     logger.info("Verify", "verify raceParse status=%s gating=%s leaked=%s folder=%s "
-                          "folderFindings=%d folderFiles=%d saves=%s unrecognised=%d"
+                          "folderFindings=%d folderUnread=%d folderUnjudged=%d folderFiles=%d "
+                          "saves=%s unrecognised=%d"
                 % (rp.status, rp.gating, rp.leaked, rp.folder.status if rp.folder else "-",
-                   len(rp.folder.findings) if rp.folder else 0, rp.folder_files,
+                   len(rp.folder.findings) if rp.folder else 0,
+                   len(rp.folder.unread) if rp.folder else 0,
+                   len(rp.folder.unjudged) if rp.folder else 0, rp.folder_files,
                    ",".join("%s:%s:own=%s:ids=%d:files=%d:findings=%d"
                             % (r.label, r.status, r.own_player or "-", r.ids_scanned,
                                r.files_scanned, len(r.findings)) for r in rp.saves) or "-",

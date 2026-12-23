@@ -1358,7 +1358,12 @@ def _folder_plants(folder_files: Dict[str, bytes], saves) -> List[Tuple[str, str
     folder, each in a place and shape that only the check of its class can see."""
     import racefolder
     import raceparse
-    records = sorted(p for p in folder_files if racefolder.classify_file(p)[0] == racefolder.KIND_PLAYER)
+    facts = [f for f in map(raceparse.save_facts_of, saves) if f is not None]
+    ours = {f.player for f in facts}
+    # First a player who has a save here: the lists of keys judge the files of no other.
+    records = sorted((p for p in folder_files
+                      if racefolder.classify_file(p)[0] == racefolder.KIND_PLAYER),
+                     key=lambda p: (p.split("/")[1] not in ours, p))
     if not records:
         return []
     record, text = records[0], folder_files[records[0]]
@@ -1376,11 +1381,11 @@ def _folder_plants(folder_files: Dict[str, bytes], saves) -> List[Tuple[str, str
         (racefolder.LEAK_PATH, "a Windows path", with_value("C:\\Users\\somebody\\Race")),
     ]
     if saves and len(saves[0].label) >= racefolder.MIN_WORD_LENGTH:
-        plants.append((racefolder.LEAK_SAVE_NAME, "the save name %s" % saves[0].label,
+        plants.append((racefolder.LEAK_SAVE_NAME, "the name of a save",
                        with_value(saves[0].label)))
-    kerbals = sorted({k for s in saves for k in getattr(raceparse.save_facts_of(s), "kerbals", ())})
+    kerbals = sorted({k for f in facts for k in f.kerbals})
     if kerbals:
-        plants.append((racefolder.LEAK_NAME, "the kerbal %s" % kerbals[0], with_value(kerbals[0])))
+        plants.append((racefolder.LEAK_NAME, "the name of a kerbal", with_value(kerbals[0])))
     if len(records) > 1:
         plants.append((racefolder.LEAK_RIVAL, "another player's id", with_value(records[1].split("/")[1])))
     return plants

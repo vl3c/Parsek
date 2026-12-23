@@ -805,7 +805,7 @@ class RaceParseRowTests(unittest.TestCase):
 
     def test_a_scan_that_cannot_prove_anything_is_unevaluable(self):
         own_only = {p: d for p, d in SHARED_FILES.items() if RIVAL not in p}
-        torn = dict(SHARED_FILES, **{"players/%s/standings/000001.pstd" % OWN: b"STANDING\n{\n"})
+        torn = dict(SHARED_FILES, **{"players/%s/player.cfg" % OWN: b"DIFFICULTY\n{\n"})
         cases = {
             "folder": rp.evaluate_race_parse(self.ARMED, None, ("cannot list x",),
                                              [rp.RaceSaveInput("a", _marked(_base_save(), OWN))]),
@@ -823,6 +823,31 @@ class RaceParseRowTests(unittest.TestCase):
                 self.assertFalse(res.leaked)
                 self.assertTrue(res.mismatches)
         self.assertEqual(rp.STATUS_VACUOUS, cases["vacuous"].status)
+
+    def test_a_folder_without_the_standing_a_save_says_it_shared_proves_nothing(self):
+        # The folder of a lane whose Parsek wrote race.cfg and nothing else, or into another place.
+        files = _marked(_base_save(), OWN)
+        files["Parsek/Race/own/index.cfg"] = b"indexVersion = 1\ncopiedOut = 000001.pstd\n"
+        self.assertEqual(rp.STATUS_PASS, self.evaluate(("a", files)).status)
+        bare = {p: d for p, d in SHARED_FILES.items() if OWN not in p or "standings" not in p}
+        res = self.evaluate(("a", files), folder=bare)
+        self.assertEqual(rp.STATUS_ERROR, res.status)
+        self.assertTrue(rp.verdict_flags(res)[rp.FLAG_UNEVALUABLE])
+        self.assertIn("are shared, and the folder has none", " ".join(res.mismatches))
+
+    def test_a_sync_programs_files_name_no_rival(self):
+        ids = rp.collect_rival_ids(["players/desktop.ini", "players/.stfolder/x",
+                                    "players/%s/desktop.ini" % RIVAL,
+                                    "players/%s/player (1).cfg" % RIVAL], OWN)
+        self.assertEqual((RIVAL,), ids.player_ids)
+        self.assertEqual((4, ()), (len(ids.ignored), ids.unrecognised))
+
+    def test_an_unrecognised_path_is_shown_without_private_names(self):
+        files = dict(SHARED_FILES, **{"players/%s/payload/of somebody3.txt" % RIVAL: b"x"})
+        res = rp.evaluate_race_parse(self.ARMED, files, (), [
+            rp.RaceSaveInput("a", _marked(_base_save(), OWN))], ("somebody3",))
+        self.assertEqual(1, len(res.unrecognised))
+        self.assertNotIn("somebody3", repr(res.unrecognised) + repr(res.mismatches))
 
     def test_a_read_problem_beside_readable_files_makes_the_save_unevaluable(self):
         # A save that was read in part: every file that read is clean, but one could

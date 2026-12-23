@@ -137,7 +137,8 @@ class RivalIds:
     recording_ids: Tuple[str, ...] = ()
     tree_ids: Tuple[str, ...] = ()
     # Paths under a rival's subtree that fit no part of the folder grammar (reported, not
-    # guessed at), and safe-write leftovers the grammar ignores.
+    # guessed at), and what the grammar ignores: safe-write leftovers and the files and copies
+    # of a sync program.
     unrecognised: Tuple[str, ...] = ()
     ignored: Tuple[str, ...] = ()
 
@@ -190,6 +191,11 @@ def collect_rival_ids(folder_listing: Iterable[str],
         parts = [p for p in path.split("/") if p]
         if len(parts) < 2 or parts[0] != PLAYERS_DIR:
             continue
+        beside = racefolder.classify_file(path)[0] in (racefolder.KIND_SYNC,
+                                                       racefolder.KIND_CONFLICT)
+        if beside and not racefolder.PLAYER_ID_RE.match(parts[1]):
+            ignored.append(path)
+            continue
         player = parts[1]
         if own and player == own:
             continue
@@ -198,7 +204,7 @@ def collect_rival_ids(folder_listing: Iterable[str],
         if not rest:
             continue
         name = rest[-1]
-        if _is_safe_write_leftover(name):
+        if beside or _is_safe_write_leftover(name):
             ignored.append(path)
             continue
         if rest[0] != PAYLOAD_DIR:
@@ -949,7 +955,7 @@ class RaceParseResult:
         if self.folder is not None:
             out.extend("private in the race folder: %s" % f.describe()
                        for f in self.folder.findings)
-            out.extend("race folder unreadable: %s" % e for e in self.folder.errors)
+            out.extend("race folder: %s" % e for e in self.folder.errors)
             if self.folder.status == STATUS_VACUOUS:
                 out.append("race folder: no race in it")
         return out
@@ -979,12 +985,19 @@ def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSa
 def save_facts_of(save: RaceSaveInput) -> Optional[racefolder.SaveFacts]:
     """What this save keeps private; None for one that does not read, which its own
     report already names."""
-    sfs = {_norm_path(p): d for p, d in (save.files or {}).items()}.get(SAVE_FILE)
+    files = {_norm_path(p): d for p, d in (save.files or {}).items()}
+    sfs = files.get(SAVE_FILE)
     text = None if sfs is None else sfs.decode("utf-8", errors="replace")
     own, problem = own_player_id(text)
     if problem:
         return None
-    return racefolder.save_facts(save.label, own, saveparse.parse_sfs(text).root)
+    return racefolder.save_facts(save.label, own, saveparse.parse_sfs(text).root, own_mirror(files))
+
+
+def own_mirror(files: Mapping[str, bytes]) -> Dict[str, bytes]:
+    """The save's own copy of what it shares, by the path below ``Parsek/Race/own/``."""
+    return {p[len(OWN_MIRROR_DIR):]: data for p, data in files.items()
+            if p.startswith(OWN_MIRROR_DIR)}
 
 
 def _structure_of(expectations: Optional[Mapping], folder_files: Optional[Mapping[str, bytes]],
@@ -997,9 +1010,8 @@ def _structure_of(expectations: Optional[Mapping], folder_files: Optional[Mappin
         if report.own_player is None or save.problems:
             unread.append(save.label)
         else:
-            mirrors.append(racestructure.MirrorInput(save.label, report.own_player, {
-                p[len(OWN_MIRROR_DIR):]: data for p, data in files.items()
-                if p.startswith(OWN_MIRROR_DIR)}))
+            mirrors.append(racestructure.MirrorInput(save.label, report.own_player,
+                                                     own_mirror(files)))
     block = expectations.get(RACE_BLOCK) if isinstance(expectations, Mapping) else None
     return racestructure.evaluate(block, folder_files, folder_errors, mirrors, unread)
 
@@ -1026,7 +1038,8 @@ def evaluate_race_parse(expectations: Optional[Mapping],
     reports = tuple(_scan_one_save(s, folder_listing) for s in saves)
     folder = racefolder.scan_folder(
         folder_files, [f for f in map(save_facts_of, saves) if f is not None], machine_names)
-    unrecognised = tuple(collect_rival_ids(folder_listing, None).unrecognised)
+    unrecognised = tuple(folder.shown.get(p, p)
+                         for p in collect_rival_ids(folder_listing, None).unrecognised)
     if not reports:
         errors = errors + ("no produced save to scan",)
     statuses = [r.status for r in reports] + [folder.status]

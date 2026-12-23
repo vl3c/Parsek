@@ -1754,28 +1754,49 @@ The row also reads the shared folder itself for what must never cross (design 4.
 exchange and every node and key one its writer shares, trajectories and ghost
 snapshots included (both are unpacked), so a new shared key reds until
 `racefolder.py` lists it. Allowed values are then held against the lane's saves.
-Each finding has a class:
+A finding names the file, the key and its class, never the value, because result
+JSONs and logs are passed on. The classes:
 
 | Class | What it is |
 |---|---|
-| `file` | not a file of the exchange (`local.cfg`, a vessel snapshot, a save file) |
+| `file` | not a file of the exchange (`local.cfg`, a vessel snapshot, a save file), nor a sync program's |
 | `key` | a key, node or comment that no writer of that file shares |
 | `money` | funds, science or reputation, as a key or as a value other than zero in a trajectory's points |
 | `counter` | a trajectory with the save's own write counter or in another layout: the save's file, not the shared copy |
 | `text` | the note of a flight event that no replay reads (a crew transfer names a kerbal) |
 | `path` | a path of a PC: a drive, a network share, a home folder |
-| `name` | a kerbal of the lane's saves anywhere but on a flag, or the PC's account or computer name; the name a player chose is public |
+| `name` | a kerbal of the lane's saves anywhere but on a flag, or the PC's account or computer name in any case and with any separator (four letters or more, no everyday word); the name a player chose is public |
 | `save-name` | the name of a save of the lane |
 | `recording` | a flight that the player's own save says is not committed |
 | `rival` | another player's id, flight or mission in a player's folder |
 
-A shared file that does not read whole is an error, never a pass; leftovers of a
-write that was cut off are no finding, but their text is searched. What it cannot
-tell: whether a flight in an OLDER standing was taken back since, a rescued
-kerbal's first name in a ship's name, and a kerbal's name inside a name the player
-typed (it goes out as typed). A lane that shares a flight and then loads an older
-save in which that flight is still open would red `recording`; such a lane stays
-report-only.
+A shared file that does not read whole is an error, never a pass. So is a folder
+with no standing of a player whose save says it put one there (the `copiedOut`
+notes of `Parsek/Race/own/index.cfg`).
+
+Not everything in the folder is this build's own work:
+
+- **A sync program's files** (`desktop.ini`, `.stfolder`, `.stversions`, `.dropbox`,
+  `.dropbox.cache`, OneDrive's and Google Drive's temporary files) and its conflict
+  copies do not red by name. They are searched, a copy by the rules of the file it is
+  a copy of.
+- **A leftover** (`.tmp`, `.parsek-part`, `.bak.*`) is judged as the file it would have
+  become, so a whole private trajectory reds under any such name, and `local.cfg.tmp`
+  reds `file`.
+- **A torn standing** is a fault of the structure facets, not of this scan.
+- **The harness's own `raceFolder op=edit`** appends one comment
+  (`hlib.RACE_FOLDER_EDIT_BYTES`); exactly those bytes are taken off first.
+- **A rival with no save in the lane** may fly another Parsek. His files are searched
+  for money, paths, names, ids and the save's own counter, but a key, node or file the
+  lists lack is only noted, and a file of a newer format is noted as unread. The same
+  file from a player who has a save in the lane reds or is an error.
+
+`unread` and `unjudged` in the row hold those notes; they move no verdict. What the
+scan cannot tell: whether a flight in an OLDER standing was taken back since; which
+flights of a mission were committed, once a quickload put the mission back to
+`isActive` (its `MISSION` row says that it was committed once, so its flights are
+`unjudged`); a rescued kerbal's first name in a ship's name; and a kerbal's name
+inside a name the player typed (it goes out as typed).
 
 Arming the leak scan: `[expectations.race] gating = true` (`[expectations.race]`
 needs `[fixture.race]`, and a race lane that leaves it unarmed validates with a
@@ -4534,7 +4555,7 @@ added here in the same commit.
 
 `test_raceparse.RaceMarkSourceSyncTests` reads `Source/Parsek/RaceCore/RaceFormat.cs` and `RaceLink.cs` (comment-stripped) so `raceparse.RACE_MARK_SCENARIO` / `RACE_MARK_PLAYER_KEY` stay `RaceFormat.ScenarioModuleName` / `RaceLinkCodec.KeyPlayerId`; rename either and it reds instead of every race row reading no mark.
 
-`test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. A new shared key is added there in the same commit.
+`test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. It also reads the format numbers, `CreatorSlot`, the `copiedOut` note of `OwnMirrorIndex.cs` and the `MISSION` / `treeId` names the scan goes by. A new shared key is added there in the same commit.
 
 `test_racestructure.RaceSourceSyncTests` reads `StandingCodec*.cs`, `RaceManifest.cs`, `RaceLink.cs`, `RaceFormat.cs`, `RaceFileNames.cs`, `OwnMirror.cs` and `RaceLookTable.cs` under `Source/Parsek/RaceCore/` and `RaceExport/RaceExportSource.cs` for the names and limits `racestructure.py` reads a standing by; its other cells read the race and the save of `Source/Parsek.Tests/Fixtures/FormatGolden/v5`. A new race format updates the reader in the same commit.
 

@@ -166,7 +166,8 @@ class GoldenFolderTests(unittest.TestCase):
         text = files["persistent.sfs"].decode("utf-8")
         own, problem = rp.own_player_id(text)
         self.assertEqual("", problem)
-        return rf.save_facts("format-golden-save", own, saveparse.parse_sfs(text).root)
+        return rf.save_facts("format-golden-save", own, saveparse.parse_sfs(text).root,
+                             rp.own_mirror(files))
 
     def test_the_golden_shared_folder_is_clean_against_its_own_save(self):
         files, problems = rp.read_save_tree(os.path.join(GOLDEN, "v5", "shared"), skip_race=False)
@@ -212,7 +213,7 @@ class GoldenFolderTests(unittest.TestCase):
                   "rb") as fh:
             private = fh.read()
         (path,) = [p for p in files if name in p and p.endswith("_ghost.craft")]
-        report = rf.scan_folder(dict(files, **{path: private}), [])
+        report = rf.scan_folder(dict(files, **{path: private}), [self._golden_facts()])
         self.assertIn(rf.LEAK_KEY, {f.leak for f in report.findings})
 
     def test_the_create_and_join_folder_of_r1_12_is_clean(self):
@@ -227,8 +228,8 @@ class GoldenFolderTests(unittest.TestCase):
         self.assertEqual(rf.STATUS_PASS, report.status, report)
 
 
-class PlantedLeakTests(unittest.TestCase):
-    """One leak at a time in a clean folder; each reds under its own class and no other."""
+class _FolderCase(unittest.TestCase):
+    """A clean folder with something put into it."""
 
     def scan(self, planted=None, saves=None, machine=("somebody3", "GAMING-PC")):
         files = folder()
@@ -252,6 +253,10 @@ class PlantedLeakTests(unittest.TestCase):
         return {ANA_RECORD: folder()[ANA_RECORD].replace(
             b"2026-12-22T18:30:05Z", value.encode("utf-8"))}
 
+
+class PlantedLeakTests(_FolderCase):
+    """One leak at a time in a clean folder; each reds under its own class and no other."""
+
     def test_the_clean_folder_passes(self):
         report = self.scan()
         self.assertEqual((rf.STATUS_PASS, (), ()),
@@ -264,7 +269,7 @@ class PlantedLeakTests(unittest.TestCase):
         for line in ("funds = 25000", "sci = 12", "reputation = 3", "StartingFunds = 1"):
             with self.subTest(line=line):
                 self.assert_only(rf.LEAK_MONEY, self.scan(self.with_line(ANA_RECORD, line)),
-                                 ANA_RECORD, line)
+                                 ANA_RECORD, line.split(" ")[0])
         self.assert_only(rf.LEAK_MONEY, self.scan(
             {ANA_STANDING: standing(extra="\tscienceEarned = 4\n")}), ANA_STANDING)
 
@@ -300,7 +305,7 @@ class PlantedLeakTests(unittest.TestCase):
 
     def test_the_note_of_an_event_no_replay_reads_reds(self):
         self.assert_only(rf.LEAK_TEXT, self.scan(
-            {ANA_PREC: trajectory(events=((4, "moved to pod"),))}), ANA_PREC, "moved to pod")
+            {ANA_PREC: trajectory(events=((4, "moved to pod"),))}), ANA_PREC, "event of type 4")
         replayed = trajectory(events=((8, "jump"), (11, "pose"), (4, None)))
         self.assertEqual(rf.STATUS_PASS, self.scan({ANA_PREC: replayed}).status)
 
@@ -314,7 +319,7 @@ class PlantedLeakTests(unittest.TestCase):
                            (ANA_PREC, trajectory(strings=("Kerbin", "of " + kerbal))),
                            (ANA_GHOST, ghost(part="\t\t\tflag = %s\n" % kerbal))):
             with self.subTest(path=path):
-                self.assert_only(rf.LEAK_NAME, self.scan({path: data}), path, kerbal)
+                self.assert_only(rf.LEAK_NAME, self.scan({path: data}), path, "a kerbal's name")
         self.assert_only(rf.LEAK_NAME, self.scan(self.with_value("for " + kerbal)), ANA_RECORD)
         flag = trajectory(flags=(("Flag", kerbal, kerbal + " was here"),),
                           events=((9, "taken by " + kerbal),))
@@ -432,7 +437,7 @@ class PlantedLeakTests(unittest.TestCase):
     def test_a_cut_off_write_is_no_finding_but_its_text_is_searched(self):
         path = ANA_RECORD + ".12345678.tmp"
         self.assertEqual(rf.STATUS_PASS, self.scan({path: b"raceFormat = 1"}).status)
-        self.assert_only(rf.LEAK_PATH, self.scan({path: b"x = C:\\Race"}), path)
+        self.assert_only(rf.LEAK_PATH, self.scan({path: b"raceFormat = 1\nkind = C:\\Race"}), path)
 
     def test_an_unlisted_key_node_or_comment_reds(self):
         for path, data, needle in (
@@ -458,7 +463,7 @@ class PlantedLeakTests(unittest.TestCase):
                            (ANA_PREC, _with_hidden_tail(whole[ANA_PREC])),
                            (ANA_PREC, trajectory(tail=b"secret")), (ANA_PREC, trajectory(crc_off=1)),
                            (ANA_GHOST, whole[ANA_GHOST][:30]), (ANA_RECORD, b"\xff\xfe"),
-                           (ANA_TREE, whole[ANA_TREE][:60]), (ANA_STANDING, b"STANDING\nseq = 1\n"),
+                           (ANA_TREE, whole[ANA_TREE][:60]),
                            (ANA_TREE, b"RECORDING_TREE {\n}\n"), (ANA_TREE, b"}\n"),
                            (ANA_TREE, b"{\n}\n")):
             with self.subTest(path=path, size=len(data)):
@@ -477,7 +482,375 @@ class PlantedLeakTests(unittest.TestCase):
             self.assertEqual((rf.STATUS_VACUOUS, ()), (report.status, report.findings))
 
 
+BOB_FACTS = facts("other-career", BOB, kerbals=("Bill Kerman",), committed=(BOBS_FLIGHT, BOBS_MISSION))
+BOB_RECORD = ANA_RECORD.replace(ANA, BOB)
+BOB_STANDING = ANA_STANDING.replace(ANA, BOB)
+BOB_TREE = "players/%s/payload/trees/%s.%s.cfg" % (BOB, BOBS_MISSION, HASH)
+BOB_PREC = "players/%s/payload/%s.%s.prec" % (BOB, BOBS_FLIGHT, HASH)
+BOB_GHOST = "players/%s/payload/%s.%s_ghost.craft" % (BOB, BOBS_FLIGHT, HASH)
+GUID = "7a0b1c2d-1111-2222-3333-444455556666"
+
+
+class FilesOfOthersTests(_FolderCase):
+    """What a sync program, a cut-off write, the harness and a newer rival leave in a folder."""
+
+    def assert_clean(self, report):
+        self.assertEqual((rf.STATUS_PASS, (), ()), (report.status, report.findings, report.errors))
+
+    # ----- a sync program's own files and copies -----
+
+    def test_a_sync_programs_own_files_do_not_red(self):
+        ini = b"\xff\xfe" + ("[.ShellClassInfo]\r\nIconResource=C:\\Program Files\\Google\\"
+                             "Drive File Stream\\GoogleDriveFS.exe,26\r\n").encode("utf-16-le")
+        home = "players/%s/" % ANA
+        for path, data in (
+                ("desktop.ini", ini), (home + "desktop.ini", ini), (home + "desktop (1).ini", ini),
+                ("players/desktop.ini", ini), ("Thumbs.db", bytes(range(256)) * 8),
+                (".DS_Store", b"\0\0\0\1Bud1"), (home + "._player.cfg", b"\0\5\x16\7"),
+                (".dropbox", b'{"tag": "dropbox", "ns": 1234567}'), (".dropbox.attr", b"\n"),
+                (".dropbox.cache/2026-12-22/player (deleted 0a1b).cfg", whole_record()),
+                (".stfolder/syncthing-folder-a1b2c3.txt", b"# This directory is a Syncthing marker\n"),
+                (".stfolder", b""), (".stignore", b"*.bak\n"),
+                (".stversions/players/%s/player~20261222-183005.cfg" % ANA, whole_record()),
+                (home + "~syncthing~player.cfg.tmp", whole_record()[:60]),
+                (home + "standings/.syncthing.000001.pstd.tmp", standing()[:90]),
+                (home + "." + GUID, b"\0" * 40), (".tmp.drivedownload/1234", b""),
+                (".sync/ID", b"\1\2\3")):
+            with self.subTest(path=path):
+                report = self.scan({path: data}, machine=("somebody3", "googledrivefs-pc"))
+                self.assert_clean(report)
+                self.assertEqual(1, report.files_by_kind[rf.KIND_SYNC])
+
+    def test_a_sync_programs_own_files_are_searched(self):
+        for path, data, leak in (
+                ("desktop.ini", "\ufeffInfoTip=C:\\Users\\someone\\Race".encode("utf-16"), rf.LEAK_PATH),
+                (".dropbox", b'{"path": "/home/someone/Dropbox"}', rf.LEAK_PATH),
+                (".dropbox", b'{"host": "Gaming_PC"}', rf.LEAK_NAME),
+                ("Thumbs.db", b"\0\1\2\3" * 40 + b"of Jebediah Kerman" + b"\0\1\2" * 40, rf.LEAK_NAME),
+                (".stversions/notes.txt", b"funds = 25000\n", rf.LEAK_MONEY),
+                (".stversions/players/%s/local.cfg" % ANA, b"look = 1\n", rf.LEAK_FILE),
+                (".stversions/players/%s/player~20261222-183005.cfg" % ANA,
+                 whole_record() + b"playTime = 4\n", rf.LEAK_KEY),
+                (".dropbox.cache/x.bin", trajectory(counter=3), rf.LEAK_COUNTER)):
+            with self.subTest(path=path, leak=leak):
+                self.assert_only(leak, self.scan({path: data}), path)
+
+    CONFLICT_NAMES = (
+        "%s (1)%s", "%s (Ana's conflicted copy 2026-12-22)%s", "%s (Case Conflict)%s",
+        "%s (conflicted copy 2026-12-22 200000)%s", "%s-conflict-20261222-200000%s",
+        "%s.sync-conflict-20261222-200000-ABCDEF1%s", "%s-DESKTOP-4F2A%s", "%s - Copy%s",
+        "%s_conflict-20261222-200000%s")
+
+    def test_a_conflict_copy_is_judged_as_the_file_it_is_a_copy_of(self):
+        whole = folder()
+        for original in (ANA_RECORD, ANA_STANDING, ANA_PREC, ANA_GHOST, ANA_TREE, "race.cfg"):
+            at = original.rindex(".")
+            for pattern in self.CONFLICT_NAMES:
+                path = pattern % (original[:at], original[at:])
+                with self.subTest(path=path):
+                    report = self.scan({path: whole[original]})
+                    self.assert_clean(report)
+                    self.assertEqual(1, report.files_by_kind[rf.KIND_CONFLICT])
+                    self.assertEqual((rf.KIND_CONFLICT, None), rf.classify_file(path)[::2])
+        path = "players/%s (1)/player.cfg" % ANA
+        self.assert_clean(self.scan({path: whole[ANA_RECORD]}))
+
+    def test_a_conflict_copy_with_private_data_reds(self):
+        at = "players/%s/payload/%s.%s (1)" % (ANA, FLIGHT, HASH)
+        for path, data, leak in (
+                (at + ".prec", trajectory(flat=points(funds=(5.0, 5.0))), rf.LEAK_MONEY),
+                (at + ".prec", trajectory(layout=1), rf.LEAK_COUNTER),
+                (at + "_ghost.craft", ghost(part="\t\t\tcrew = Someone\n"), rf.LEAK_KEY),
+                (ANA_RECORD.replace(".cfg", " (1).cfg"), whole_record() + b"funds = 4\n", rf.LEAK_MONEY)):
+            with self.subTest(path=path, leak=leak):
+                self.assert_only(leak, self.scan({path: data}))
+
+    def test_a_copy_of_a_file_that_is_none_of_a_race_reds(self):
+        for name in ("local (1).cfg", "persistent (Ana's conflicted copy).sfs", "notes (1).txt"):
+            path = "players/%s/%s" % (ANA, name)
+            with self.subTest(path=path):
+                self.assert_only(rf.LEAK_FILE, self.scan({path: b"look = 1\n"}))
+
+    def test_a_conflict_copy_that_does_not_read_is_unread(self):
+        path = ANA_PREC.replace(".prec", " (1).prec")
+        report = self.scan({path: folder()[ANA_PREC][:-3]})
+        self.assert_clean(report)
+        self.assertEqual(1, len(report.unread))
+
+    def test_the_fixture_with_every_fault_has_no_leak(self):
+        # The conflict copies, the torn standing and the newer format that T-21 plants.
+        files, problems = rp.read_save_tree(os.path.join(REPO, "harness", "fixtures", "race",
+                                                         "three-rivals-faults"), skip_race=False)
+        self.assertEqual((), problems)
+        report = rf.scan_folder(files, [facts()], ("somebody3",))
+        self.assert_clean(report)
+        self.assertEqual(6, report.files_by_kind[rf.KIND_CONFLICT])
+        self.assertEqual(["000002.pstd", "000003.pstd"],
+                         sorted(u.split("/")[-1].split(":")[0] for u in report.unread))
+
+    # ----- a standing that is half there -----
+
+    def test_a_torn_standing_is_unread_and_still_searched(self):
+        whole = standing()
+        for data in (whole[:len(whole) // 2], whole[:40], b"STANDING\nseq = 1\n", b"", whole[:-20]):
+            with self.subTest(size=len(data)):
+                report = self.scan({ANA_STANDING: data})
+                self.assert_clean(report)
+        self.assertIn(ANA_STANDING, self.scan({ANA_STANDING: whole[:40]}).unread[0])
+        torn = standing(extra="\tscienceEarned = 4\n")
+        self.assert_only(rf.LEAK_MONEY, self.scan({ANA_STANDING: torn[:len(torn) // 2]}), ANA_STANDING)
+        self.assert_only(rf.LEAK_KEY, self.scan(
+            {ANA_STANDING: b"STANDING\n{\n\tplayTime = 5\n\tseq = 1\n"}), ANA_STANDING)
+        self.assert_only(rf.LEAK_PATH, self.scan(
+            {ANA_STANDING: b"STANDING\nx\nat = C:\\Race\n"}), ANA_STANDING)
+
+    # ----- the harness's own edit -----
+
+    def test_exactly_what_the_harness_appends_is_accepted(self):
+        import hlib
+        self.assertEqual(hlib.RACE_FOLDER_EDIT_BYTES, rf.HARNESS_EDIT_BYTES)
+        for path, data in folder().items():
+            with self.subTest(path=path):
+                self.assert_clean(self.scan({path: data + rf.HARNESS_EDIT_BYTES}))
+                self.assert_clean(self.scan({path: data + 2 * rf.HARNESS_EDIT_BYTES}))
+        for data in (whole_record() + rf.HARNESS_EDIT_BYTES.replace(b"edit", b"edit 25000"),
+                     whole_record() + rf.HARNESS_EDIT_BYTES + b"look = 0\n",
+                     whole_record() + rf.HARNESS_EDIT_BYTES.strip()[:-2] + b"\n"):
+            self.assert_only(rf.LEAK_KEY, self.scan({ANA_RECORD: data}), ANA_RECORD, "a comment")
+
+    # ----- leftovers -----
+
+    LEFTOVERS = ("%s.parsek-part", "%s.tmp", "%s.0a1b2c3d.tmp", "%s.bak." + "0a" * 16,
+                 "%s.interrupted-tmp." + "0a" * 16)
+
+    def test_a_leftover_is_judged_as_the_file_it_would_have_become(self):
+        whole = folder()
+        for pattern in self.LEFTOVERS:
+            for original, private, leak in (
+                    (ANA_PREC, trajectory(layout=1), rf.LEAK_COUNTER),
+                    (ANA_PREC, trajectory(counter=7), rf.LEAK_COUNTER),
+                    (ANA_PREC, trajectory(flat=points(funds=(9.0, 9.0))), rf.LEAK_MONEY),
+                    (ANA_PREC, trajectory(events=((4, "moved"),)), rf.LEAK_TEXT),
+                    (ANA_GHOST, ghost(part="\t\t\tcrew = Someone\n"), rf.LEAK_KEY),
+                    (ANA_TREE, tree() + b"CREW\n{\n}\n", rf.LEAK_KEY),
+                    (ANA_RECORD, whole_record() + b"funds = 4\n", rf.LEAK_MONEY)):
+                path = pattern % original
+                with self.subTest(path=path, leak=leak):
+                    self.assert_clean(self.scan({path: whole[original]}))
+                    self.assertEqual(rf.KIND_LEFTOVER, rf.classify_file(path)[0])
+                    self.assert_only(leak, self.scan({path: private}), path)
+
+    def test_a_leftover_that_was_cut_off_is_unread_and_what_is_there_is_judged(self):
+        for original, data in ((ANA_PREC, trajectory()[:-9]), (ANA_GHOST, ghost()[:-9]),
+                               (ANA_RECORD, whole_record()[:55]), (ANA_TREE, tree()[:70]),
+                               (ANA_PREC, b""), (ANA_GHOST, b"PSN0")):
+            with self.subTest(path=original):
+                self.assert_clean(self.scan({original + ".parsek-part": data}))
+        self.assert_only(rf.LEAK_COUNTER, self.scan(
+            {ANA_PREC + ".parsek-part": trajectory(counter=3)[:-9]}), ANA_PREC + ".parsek-part")
+        crew = ghost(part="".join("\t\t\tcrew = Someone\n\t\t\tx%d = %s\n" % (i, "%x" % (i * 7919))
+                                  for i in range(200)))
+        report = self.scan({ANA_GHOST + ".parsek-part": crew[:len(crew) // 2]})
+        self.assertEqual({rf.LEAK_KEY}, {f.leak for f in report.findings})
+
+    def test_a_leftover_of_a_private_file_reds_with_its_content(self):
+        home = "players/%s/" % ANA
+        for name, data, leaks in (
+                ("local.cfg.tmp", b"funds = 25000\n", {rf.LEAK_FILE, rf.LEAK_MONEY}),
+                ("local.cfg.tmp", b"look = 1\n", {rf.LEAK_FILE}),
+                ("persistent.sfs.parsek-part", b"GAME\n{\n\tfunds = 4", {rf.LEAK_FILE, rf.LEAK_MONEY}),
+                ("payload/%s.prec.parsek-part" % FLIGHT, trajectory(counter=3),
+                 {rf.LEAK_FILE, rf.LEAK_COUNTER}),
+                ("payload/x.tmp", trajectory(flat=points(funds=(9.0, 9.0))), {rf.LEAK_FILE, rf.LEAK_MONEY})):
+            with self.subTest(name=name, size=len(data)):
+                report = self.scan({home + name: data})
+                self.assertEqual(leaks, {f.leak for f in report.findings}, report.findings)
+
+    def test_an_uncommitted_flight_under_any_name_reds(self):
+        saves = [facts(uncommitted=("99" * 16,))]
+        for path in ("players/%s/payload/%s.%s.prec.parsek-part" % (ANA, "99" * 16, HASH),
+                     "players/%s/payload/%s.%s (1).prec" % (ANA, "99" * 16, HASH)):
+            with self.subTest(path=path):
+                self.assert_only(rf.LEAK_RECORDING, self.scan({path: trajectory("99" * 16)}, saves=saves))
+        report = self.scan({"players/%s/payload/x.tmp" % ANA: trajectory("99" * 16)}, saves=saves)
+        self.assertEqual({rf.LEAK_FILE, rf.LEAK_RECORDING}, {f.leak for f in report.findings})
+
+    # ----- a rival with a newer Parsek -----
+
+    def test_a_rivals_newer_keys_and_files_are_noted_and_do_not_red(self):
+        rival = {BOB_RECORD: player_file(BOB, "Bob") + b"badge = 4\n// made by 1.2\n",
+                 BOB_STANDING: standing(BOB, BOBS_FLIGHT, BOBS_MISSION, extra="\tROUTES\n\t{\n\t}\n"),
+                 BOB_TREE: tree(BOBS_MISSION, BOBS_FLIGHT) + b"CREW\n{\n}\n",
+                 BOB_PREC: trajectory(BOBS_FLIGHT, events=((13, "new"),)),
+                 BOB_GHOST: ghost(part="\t\t\ttint = 4\n"),
+                 "players/%s/payload/routes/r1.cfg" % BOB: b"a = 1\n"}
+        for path, data in rival.items():
+            with self.subTest(path=path):
+                report = self.scan({path: data})
+                self.assert_clean(report)
+                self.assertTrue(report.unjudged and report.unjudged[0].startswith(path), report.unjudged)
+                # The same from the build under test is not on its own list.
+                self.assertEqual(rf.STATUS_FAIL, self.scan({path: data}, saves=[facts(), BOB_FACTS]).status)
+
+    def test_a_rivals_private_values_red_all_the_same(self):
+        for path, data, leak in (
+                (BOB_RECORD, player_file(BOB, "Bob") + b"funds = 5\n", rf.LEAK_MONEY),
+                (BOB_RECORD, player_file(BOB, "Bob") + b"badge = C:\\Race\n", rf.LEAK_PATH),
+                (BOB_PREC, trajectory(BOBS_FLIGHT, counter=2), rf.LEAK_COUNTER),
+                (BOB_PREC, trajectory(BOBS_FLIGHT, layout=1), rf.LEAK_COUNTER),
+                (BOB_PREC, trajectory(BOBS_FLIGHT, events=((4, "x"),)), rf.LEAK_TEXT),
+                ("players/%s/local.cfg" % BOB, b"look = 1\n", rf.LEAK_FILE),
+                ("players/%s/payload/%s_vessel.craft" % (BOB, BOBS_FLIGHT), b"x = 1\n", rf.LEAK_FILE)):
+            with self.subTest(path=path, leak=leak):
+                self.assert_only(leak, self.scan({path: data}), path)
+
+    def newer(self, player, flight, mission):
+        generation = tree(mission, flight).replace(b"\tid =", b"\trecordingSchemaGeneration = 5\n\tid =", 1)
+        return {
+            "players/%s/player.cfg" % player:
+                player_file(player, "Bob").replace(b"raceFormat = 1", b"raceFormat = 2") + b"funds = 1\n",
+            "players/%s/standings/000001.pstd" % player:
+                standing(player, flight, mission).replace(b"raceFormat = 1", b"raceFormat = 2"),
+            "players/%s/payload/trees/%s.%s.cfg" % (player, mission, HASH): generation + b"CREW\n{\n}\n",
+            "players/%s/payload/%s.%s.prec" % (player, flight, HASH): trajectory(flight, layout=3),
+            "players/%s/payload/%s.%s_ghost.craft" % (player, flight, HASH):
+                ghost()[:4] + struct.pack("<i", 1) + ghost()[8:]}
+
+    def test_a_rivals_file_of_a_newer_format_is_unread_and_not_a_leak(self):
+        for path, data in self.newer(BOB, BOBS_FLIGHT, BOBS_MISSION).items():
+            with self.subTest(path=path):
+                report = self.scan({path: data})
+                self.assert_clean(report)
+                self.assertIn("%s: a newer format than this scan reads" % path, report.unread)
+        path = BOB_RECORD
+        data = self.newer(BOB, BOBS_FLIGHT, BOBS_MISSION)[path] + b"at = C:\\Race\n"
+        self.assert_only(rf.LEAK_PATH, self.scan({path: data}), path)
+
+    def test_a_newer_format_of_this_build_proves_nothing(self):
+        for path, data in self.newer(ANA, FLIGHT, MISSION).items():
+            with self.subTest(path=path):
+                report = self.scan({path: data})
+                self.assertIn(report.status, (rf.STATUS_ERROR, rf.STATUS_FAIL))
+        race = RACE_FILE.replace(b"raceFormat = 1", b"raceFormat = 2")
+        self.assertEqual(rf.STATUS_ERROR, self.scan({"race.cfg": race}).status)
+
+    def test_the_race_file_is_judged_when_its_creator_has_a_save(self):
+        whole = folder()
+        whole[BOB_RECORD] = whole[BOB_RECORD].replace(b"siteSlot = 0", b"siteSlot = 1")
+        whole["race.cfg"] = RACE_FILE + b"badge = 1\n"
+        self.assertEqual(rf.STATUS_FAIL, rf.scan_folder(whole, [facts()]).status)
+        report = rf.scan_folder(whole, [BOB_FACTS])
+        self.assert_clean(report)
+        self.assertIn("race.cfg", report.unjudged[0])
+
+    # ----- account names -----
+
+    def test_an_account_name_is_found_however_it_is_written(self):
+        for text, name in (("VLAD3_pc", "vlad3"), ("VLAD3_pc", "Vlad"), ("VLAD3_pc", "vlad3-pc"),
+                           ("VLAD3_pc", "VLAD3PC"), ("vlad3pc", "VLAD3_PC"), ("by vlad 3", "vlad3"),
+                           ("a/vlad.smith/b", "VladSmith"), ("vlad smith", "vlad.smith"), ("nova", "NOVA")):
+            with self.subTest(text=text, name=name):
+                self.assert_only(rf.LEAK_NAME, self.scan(self.with_value(text), machine=(name,)), ANA_RECORD)
+
+    def test_an_account_name_is_not_found_in_other_words(self):
+        for text, name in (("vlad30", "vlad3"), ("Vladivostok", "vlad"), ("Kerbal X", "kerbalx"),
+                           ("a nova", "anov"), ("rocket engine", "engine"), ("Mun", "mun"),
+                           ("ann", "ann"), ("1234", "1234"), ("beef0123456789abcdef", "beef"),
+                           ("a-b-c", "abcd"), ("The Kerbals", "kerbal")):
+            with self.subTest(text=text, name=name):
+                self.assert_clean(self.scan(self.with_value(text), machine=(name,)))
+
+    def test_an_account_name_inside_a_chosen_one_is_public(self):
+        record = whole_record().replace(b"displayName = Ana", b"displayName = VLAD3_pc") + b"kind = VLAD3\n"
+        self.assert_clean(self.scan({ANA_RECORD: record}, machine=("vlad3", "vlad")))
+
+    # ----- a mission that is flown on -----
+
+    def test_a_shared_flight_of_a_mission_flown_on_is_noted(self):
+        flown_on = rf.SaveFacts("s", ANA, flown_on=frozenset((FLIGHT, MISSION)))
+        report = self.scan(saves=[flown_on])
+        self.assert_clean(report)
+        self.assertEqual(3, len(report.unjudged), report.unjudged)
+
+    # ----- what a finding prints -----
+
+    def test_no_finding_prints_the_private_value(self):
+        secrets = ("Jebediah", "Verhat", "Kerman", "somebody3", "GAMING", "fresh-career", "25000",
+                   "C:\\Hidden", "moved to pod", "SecretKey", "Ana's", "DESKTOP-4F2A")
+        path = "C:\\Hidden\\somebody3"
+        value = "Jebediah Kerman of GAMING-PC in fresh-career-a at " + path
+        planted = {
+            ANA_RECORD: whole_record() + ("funds = 25000\nkind = %s\nJebediah Kerman = 1\n"
+                                          "somebody3 = 2\n// %s\n" % (value, value)).encode(),
+            ANA_STANDING: standing(vessel=value), ANA_TREE: tree(name=value),
+            ANA_PREC: trajectory(strings=(value,), counter=3, events=((4, "moved to pod"),)),
+            ANA_GHOST: ghost(part="\t\t\tcrew = Verhat Kerman\n"),
+            "players/%s/player (Ana's conflicted copy).cfg" % ANA: b"Jebediah Kerman\nSecretKey",
+            "players/%s/player-DESKTOP-4F2A.cfg" % ANA: whole_record() + b"funds = 25000\n",
+            "players/%s-DESKTOP-4F2A/player.cfg" % ANA: whole_record() + b"funds = 25000\n",
+            "players/%s/notes of Jebediah Kerman.txt" % ANA: value.encode(),
+            "saves/fresh-career-a/somebody3.cfg": b"funds = 25000\n",
+            "local.cfg.tmp": ("Verhat Kerman = 25000\nfunds = 25000\n%s" % value).encode(),
+            BOB_TREE: b"RECORDING_TREE\nJebediah Kerman\n",
+            BOB_STANDING: standing(BOB, BOBS_FLIGHT, BOBS_MISSION, vessel="Verhat Kerman"),
+            "desktop-DESKTOP-4F2A.ini": b"funds = 25000\n"}
+        files = dict(folder(), **planted)
+        report = rf.scan_folder(files, [facts()], ("somebody3", "GAMING-PC"))
+        self.assertEqual(rf.STATUS_FAIL, report.status)
+        self.assertGreater(len(report.findings), 25)
+        printed = repr(report.to_dict(10 ** 6)) + repr([f.describe() for f in report.findings])
+        for secret in secrets:
+            with self.subTest(secret=secret):
+                self.assertNotIn(secret, printed)
+        # Still, each names a file of the folder, or what is shown for one.
+        self.assertLessEqual({f.path for f in report.findings}, set(files) | set(report.shown.values()))
+        self.assertEqual(len(report.shown), len(set(report.shown.values())))
+
+    # ----- a folder with less in it than a save says -----
+
+    def test_a_folder_without_the_flights_a_save_shared_is_no_pass(self):
+        shared = rf.SaveFacts("s", ANA, shared=2)
+        bare = {"race.cfg": RACE_FILE}
+        for files in (bare, dict(bare, **{ANA_RECORD: whole_record()}),
+                      dict(bare, **{BOB_STANDING: standing(BOB)}),
+                      dict(bare, **{ANA_STANDING.replace(".pstd", " (1).pstd"): standing()})):
+            with self.subTest(files=sorted(files)):
+                report = rf.scan_folder(files, [shared])
+                self.assertEqual((rf.STATUS_ERROR, ()), (report.status, report.findings))
+                self.assertIn(ANA, report.errors[0])
+        self.assert_clean(rf.scan_folder(dict(bare, **{ANA_STANDING: standing()}), [shared]))
+        self.assert_clean(rf.scan_folder(bare, [rf.SaveFacts("s", ANA)]))
+
+
+def whole_record() -> bytes:
+    return player_file(ANA, "Ana")
+
+
 class SaveFactsTests(unittest.TestCase):
+    def test_the_shared_standings_are_the_notes_of_the_index(self):
+        rows = b"indexVersion = 1\ncopiedOut = 000001.pstd\ncopiedOut = 000002.pstd\n" \
+               b"copiedOut = %s.%s.prec\ncopiedOut = 000002.pstd\n" % (FLIGHT.encode(), HASH.encode())
+        mirror = {"standings/000001.pstd": b"", "standings/000001.pstd.tmp": b"", "player.cfg": b""}
+        self.assertEqual(2, rf.shared_standings(dict(mirror, **{"index.cfg": rows})))
+        self.assertEqual(0, rf.shared_standings(dict(mirror, **{"index.cfg": b"indexVersion = 1\n"})))
+        # Without an index that reads, whatever the save keeps counts.
+        self.assertEqual(1, rf.shared_standings(mirror))
+        self.assertEqual(1, rf.shared_standings(dict(mirror, **{"index.cfg": b"FILE\n{\n"})))
+        self.assertEqual(0, rf.shared_standings({}))
+
+    def test_a_mission_that_was_committed_and_is_flown_on(self):
+        row = "MISSIONS\n{\nMISSION\n{\nid = m\ntreeId = t2\n}\n}\n"
+        for mark in ("isActive = True", "isPending = True"):
+            with self.subTest(mark=mark):
+                got = self._facts(self._tree("t2", "r2", mark) + row)
+                self.assertEqual({"t2", "r2"}, got.flown_on)
+                self.assertEqual((frozenset(), frozenset()), (got.committed, got.uncommitted))
+                # An open Re-Fly inside it was never shared, and no row means no commit.
+                got = self._facts(self._tree("t2", "r2", mark, "NotCommitted") + row)
+                self.assertEqual({"r2"}, got.uncommitted)
+                got = self._facts(self._tree("t3", "r3", mark) + row)
+                self.assertEqual({"t3", "r3"}, got.uncommitted)
+
     def _facts(self, trees):
         text = ("GAME\n{\n\tROSTER\n\t{\n\t\tKERBAL\n\t\t{\n\t\t\tname = Bob Kerman\n\t\t}\n\t}\n"
                 "\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n%s\t}\n}\n" % trees)
@@ -562,11 +935,9 @@ class WriterSourceSyncTests(unittest.TestCase):
         block = text[text.index("Shared = new"):text.index("internal static void Cut")]
         found = set(re.findall(r'"(\w+)"', block)) | set(
             re.findall(r'"(\w+)"', text[text.index("HashSet<string> Position"):]))
-        found |= set(self._constants(text, "Node").values())
-        self.assertEqual(self._names(rf.TREE), found | {"PROOFS", "P", "prec", "ghost"})
-        proofs = self._source("RaceExport", "RaceExportSource.cs")
-        self.assertIn('NodeProofs = "PROOFS"', proofs)
-        self.assertIn('NodeProof = "P"', proofs)
+        nodes = set(self._constants(text, "Node").values())
+        self.assertLessEqual({"PROOFS", "P"}, nodes)
+        self.assertEqual(self._names(rf.TREE), found | nodes | {"prec", "ghost"})
 
     def test_the_ghost_snapshot(self):
         text = self._source("RaceExport", "PublicGhostProjection.cs")
@@ -585,6 +956,28 @@ class WriterSourceSyncTests(unittest.TestCase):
         found.add(self._constants(table, "PanelKept")["PanelKeptKey"])
         self.assertEqual(self._names(rf.GHOST) - {"SNAPSHOT_SIDECAR", "VESSEL"}, found)
 
+    def test_the_marks_of_a_mission_that_is_flown_on(self):
+        text = self._find("ParsekScenario.TreeRestore.cs")
+        self.assertIn("RecordingStore.RemoveCommittedTreeById(", text)
+        self.assertRegex(self._find("TreeCommitService.cs"),
+                         r"MissionStore\.EnsureDefaultForCommittedTree\(")
+        missions = self._find("MissionStore.cs") + self._find("Mission.cs")
+        self.assertIn('"MISSION"', missions)
+        self.assertIn('"treeId"', missions)
+        index = self._find("OwnMirrorIndex.cs")
+        self.assertIn('"copiedOut"', index)
+
+    def test_the_format_numbers(self):
+        for name, pattern, value in (
+                ("RaceFormat.cs", r"const int Current\s*=\s*(\d+)", rf.RACE_FORMAT),
+                ("RecordingSchema.cs", r"CurrentRecordingSchemaGeneration\s*=\s*(\d+)",
+                 rf.SCHEMA_GENERATION),
+                ("SnapshotSidecarCodec.cs", r"CurrentFormatVersion\s*=\s*(\d+)", rf.SNAPSHOT_FORMAT),
+                ("RaceSlots.cs", r"const int CreatorSlot\s*=\s*(\d+)", int(rf.CREATOR_SLOT)),
+                ("RecordingTree.cs", r"CurrentTreeFormatVersion\s*=\s*(\d+)", 0)):
+            with self.subTest(name=name):
+                self.assertEqual([str(value)], re.findall(pattern, self._find(name)))
+
     def _find(self, name):
         (path,) = glob.glob(os.path.join(SOURCE, "*", name))
         return self._source(*os.path.relpath(path, SOURCE).split(os.sep))
@@ -593,6 +986,7 @@ class WriterSourceSyncTests(unittest.TestCase):
         self.assertIn("RecordingLayout = %d" % rf.SHARED_LAYOUT,
                       self._source("RaceCore", "RaceFormat.cs"))
         types = dict(re.findall(r"(\w+)\s*=\s*(\d+)", self._find("SegmentEvent.cs")))
+        self.assertEqual(rf.LAST_EVENT_TYPE, max(map(int, types.values())))
         projection = self._source("RaceExport", "PublicTrajectoryProjection.cs")
         block = projection[projection.index("bool IsReplayed"):]
         kept = {int(types[k]) for k in re.findall(r"SegmentEventType\.(\w+)", block[:block.index("}")])}

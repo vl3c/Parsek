@@ -12295,7 +12295,7 @@ RACE_FOLDER_OP_EDIT = "edit"
 RACE_FOLDER_OP_DELETE = "delete"
 RACE_FOLDER_OPS: Tuple[str, ...] = (RACE_FOLDER_OP_REPLACE, RACE_FOLDER_OP_EDIT,
                                     RACE_FOLDER_OP_DELETE)
-RACE_FOLDER_EDIT_BYTES = b"\n// parsek harness raceFolder edit\n"
+RACE_FOLDER_EDIT_BYTES = b"\n// parsek harness raceFolder edit\n"     # racefolder.HARNESS_EDIT_BYTES
 RACE_FOLDER_PATH_MAX_CHARS = 200
 RACE_FOLDER_PATH_MAX_SEGMENTS = 16
 # One path segment: starts with a letter, digit or underscore (so never `.`, `..`

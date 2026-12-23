@@ -9803,6 +9803,31 @@ class RaceParseRowSmokeTests(unittest.TestCase):
                 self.assertEqual((False, True), (row["leaked"], row["folderLeaked"]))
                 self.assertEqual([leak], row["folder"]["leaks"], row["folder"]["findings"])
 
+    def test_what_others_leave_in_the_folder_passes_an_armed_scan(self):
+        # A sync program's files, a standing that is half there and the harness's own edit.
+        record = self.folder["players/%s/player.cfg" % self.PLAYER_A].decode("utf-8")
+        files = self._shared("player.cfg", record + hlib.RACE_FOLDER_EDIT_BYTES.decode("ascii"))
+        files.update(self._shared("desktop.ini", "[.ShellClassInfo]\n"))
+        files.update(self._shared("player (1).cfg", record))
+        files.update(self._shared("player.cfg.parsek-part", record[:40]))
+        files["rs/0/players/%s/standings/000002.pstd" % self.PLAYER_B] = "STANDING\n{\n"
+        result = self._attempt(self._spec(), files)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        folder = result["verifiers"]["raceParse"]["folder"]
+        self.assertEqual((0, 2), (folder["findingCount"], folder["unreadCount"]), folder)
+        self.assertEqual((1, 1, 1), tuple(folder["filesByKind"][k]
+                                          for k in ("sync", "conflict", "leftover")))
+
+    def test_a_standing_the_save_shared_and_the_folder_lacks_is_no_pass(self):
+        files = {"saves/%s/Parsek/Race/own/index.cfg" % self.RUN_SAVE:
+                 "indexVersion = 1\ncopiedOut = 000001.pstd\n"}
+        self.assertEqual(hlib.VERDICT_PASS, self._attempt(self._spec(), files)["verdict"])
+        gone = os.path.join(self.fixtures, self.FIXTURE, "players", self.PLAYER_A, "standings")
+        shutil.rmtree(gone)
+        result = self._attempt(self._spec(), files)
+        self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
+
     def test_an_unarmed_folder_leak_is_reported_and_moves_no_verdict(self):
         result = self._attempt(self._spec(gating=False), self._shared("local.cfg", "look = 1\n"))
         self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))

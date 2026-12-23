@@ -63,7 +63,7 @@ STATUS_PASS = saveparse.STATUS_PASS
 STATUS_FAIL = saveparse.STATUS_FAIL
 STATUS_ERROR = "ERROR"
 
-RACE_FORMAT = 1                        # RaceFormat.Current
+RACE_FORMAT = racefolder.RACE_FORMAT
 MAX_SEQ = 999999999                    # RaceFileNames.MaxSeq
 MAX_SEQ_STEP = 1000000                 # OwnMirror.MaxSeqStep: no game gave out a number beyond it
 PROOF_LINE_PREFIX = b"// parsek-proof "  # StandingCodec.ProofLinePrefix
@@ -366,7 +366,7 @@ def _exchange_files(player: str, files: Mapping[str, bytes]) -> Dict[str, bytes]
     """The files of one player that are part of the exchange: no conflict copy, no cut-off write."""
     return {path: data for path, data in files.items()
             if racefolder.classify_file("players/%s/%s" % (player, path))[0]
-            not in (racefolder.KIND_UNKNOWN, racefolder.KIND_LEFTOVER)}
+            in racefolder.EXCHANGE_KINDS}
 
 
 def _named_files(player: str, files: Mapping[str, bytes]) -> set:
