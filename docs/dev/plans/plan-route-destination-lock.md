@@ -766,6 +766,9 @@ Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
   into propellant by the rocket equation over the carrier's recorded mass and engines, in the
   recorded propellant ratio, and charged to the route's source per run (a per-run addition to the
   `CostManifest` draw and its `RouteEventLog` row; held like any short source). Design pass first.
+  3b DESIGNED 2026-12-23, not built: `plan-route-catch-up-hop.md`. It repairs a drift of about 13 degrees
+  (1 Kerbin day of circling) to 36 degrees (30 laps) at 5 m/s; two owner questions are open there (how long a
+  catch-up may take, a source with no tank for the fuel). The 20% flight time proposal fits no phasing lap.
 
 Save format: step 2b adds the route's sparse ladder keys (4.6 item 4; additive, no format bump
 under `docs/dev/design-save-format-policy.md`; a save without them takes the first-build rule).
