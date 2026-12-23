@@ -40,6 +40,10 @@ namespace Parsek.Tests.Generators
             internal double SearchFromUT = 5.0e6;
             /// <summary>Aerocapture: how often the ship flies through the air before it stays out of it.</summary>
             internal int AirPasses = 1;
+            /// <summary>Aerocapture: above zero, the ship brakes into orbit with its engine first (periapsis
+            /// 80 km at Duna), goes round this many times, and lowers its periapsis into the air at an
+            /// apoapsis for the first pass.</summary>
+            internal double ParkFirstRevs;
             /// <summary>Aerocapture: above zero, the periapsis is raised out of the air at the first apoapsis
             /// after the last pass, and the ship goes round this many times on that orbit.</summary>
             internal double RaisedParkRevs;
@@ -298,7 +302,8 @@ namespace Parsek.Tests.Generators
             var moonEscape = default(BallisticExtrapolator.TwoBodyOrbit);
             double moonParkR = mb.Radius + 15000.0;
             double targetPe = opt.ArriveBy == Arrival.Orbit ? tb.Radius + tb.AtmosphereDepth + 50000.0
-                : opt.ArriveBy == Arrival.Aerocapture ? tb.Radius + 0.25 * tb.AtmosphereDepth : tb.Radius - 20000.0;
+                : opt.ArriveBy != Arrival.Aerocapture ? tb.Radius - 20000.0
+                : opt.ParkFirstRevs > 0.0 ? tb.Radius + tb.AtmosphereDepth + 30000.0 : AirPassRadius(tb);
             for (int pass = 0; pass < 12; pass++)
             {
                 if (!Lambert(rK + exitPos, vK, rT + entryPos, tof, out v1, out Vector3d v2))
@@ -404,6 +409,13 @@ namespace Parsek.Tests.Generators
             {
                 // On rails to the top of the air, then flown.
                 double topR = tb.Radius + tb.AtmosphereDepth;
+                if (opt.ArriveBy == Arrival.Aerocapture)
+                    c.TargetArcs = new List<Arc> { new Arc { Orbit = arrival, FromUT = arr } };
+                if (opt.ArriveBy == Arrival.Aerocapture && opt.ParkFirstRevs > 0.0)
+                {
+                    AddParkBeforeThePass(c, arrival, arrPeriUT, targetPe, topR, muT, tb);
+                    return c;
+                }
                 var mirror = Conic(arrival.GetPositionAtUT(arrPeriUT), -1.0 * StateVel(arrival, arrPeriUT), muT, 0.0);
                 double topSpan = OutboundUT(mirror, 0.0, topR);
                 c.Segments.Add(Seg(arrival, target, arr, arrPeriUT - topSpan));
@@ -414,13 +426,37 @@ namespace Parsek.Tests.Generators
             return c;
         }
 
+        private static double AirPassRadius(SplitRuleV4.Body target) => target.Radius + 0.25 * target.AtmosphereDepth;
+
+        // A capture burn over the air into an ellipse (apoapsis 1.5 Mm), the parking orbit, and a burn at an
+        // apoapsis that drops the periapsis into the air.
+        private static void AddParkBeforeThePass(Chain c, BallisticExtrapolator.TwoBodyOrbit arrival, double periUT,
+            double rp, double topR, double mu, SplitRuleV4.Body body)
+        {
+            string target = c.Opt.Target;
+            c.Segments.Add(Seg(arrival, target, c.ArrivalUT, periUT));
+            double ra = 1.5e6, a = 0.5 * (ra + rp);
+            var park = Conic(arrival.GetPositionAtUT(periUT),
+                Unit(StateVel(arrival, periUT)) * Math.Sqrt(mu * (2.0 / rp - 1.0 / a)), mu, periUT);
+            double lower = periUT + (Math.Floor(c.Opt.ParkFirstRevs) + 0.5) * 2.0 * Math.PI * Math.Sqrt(a * a * a / mu);
+            c.TargetArcs.Add(new Arc { Orbit = park, FromUT = periUT });
+            c.Segments.Add(Seg(park, target, periUT, lower));
+            park.GetStateAtUT(lower, out Vector3d high, out Vector3d slow);
+            double low = AirPassRadius(body), aDip = 0.5 * (ra + low);
+            var dip = Conic(high, Unit(slow) * Math.Sqrt(mu * (2.0 / ra - 1.0 / aDip)), mu, lower);
+            double halfDip = Math.PI * Math.Sqrt(aDip * aDip * aDip / mu);
+            double air = lower + InboundOffset(dip, lower, halfDip, topR);
+            c.TargetArcs.Add(new Arc { Orbit = dip, FromUT = lower });
+            c.Segments.Add(Seg(dip, target, lower, air));
+            AddAerocapture(c, dip, lower + halfDip, air, low, topR, mu);
+        }
+
         // Out of the air into an ellipse (apoapsis 2 Mm, periapsis in the air until raised), each further pass
         // taking the apoapsis down by a quarter.
         private static void AddAerocapture(Chain c, BallisticExtrapolator.TwoBodyOrbit arrival, double periUT,
             double airUT, double rp, double topR, double mu)
         {
             string target = c.Opt.Target;
-            c.TargetArcs = new List<Arc> { new Arc { Orbit = arrival, FromUT = c.ArrivalUT } };
             c.AirStartUTs.Add(airUT);
             Vector3d pr = arrival.GetPositionAtUT(periUT), along = Unit(StateVel(arrival, periUT));
             double ra = 2.0e6;

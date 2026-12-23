@@ -13,10 +13,11 @@ namespace Parsek.Reaim
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
-        /// <summary>A parking stretch after the first air pass is cut from the loop: from the cut on the
-        /// planet no longer stands under the ship as recorded, so what is recorded over the ground there
-        /// (a burn, a later pass, a dropped stage) would leave the turned orbits.</summary>
-        internal const string ReasonCutAfterAirPass = "cut-after-air-pass";
+        /// <summary>A parking stretch at the target is cut from the loop of an arrival that ends in orbit
+        /// after an air pass: the planet stands under the ship as recorded on one side of the cut only, so
+        /// what is recorded over the ground on the other (a burn, a pass, a dropped stage) would leave the
+        /// turned orbits.</summary>
+        internal const string ReasonCutAtTarget = "cut-at-target";
 
         /// <summary>
         /// True when the vessel line (<paramref name="tm"/> and its later <paramref name="pieces"/>) flies
@@ -131,11 +132,11 @@ namespace Parsek.Reaim
             return body ?? EndBodyOf(rec);
         }
 
-        /// <summary>True when one of the loop's cuts ends after <paramref name="firstTouchUT"/>. Pure.</summary>
-        internal static bool AnyCutEndsAfter(IReadOnlyList<double> cutEndUTs, double firstTouchUT)
+        /// <summary>True when one of the loop's cuts ends after <paramref name="ut"/>. Pure.</summary>
+        internal static bool AnyCutEndsAfter(IReadOnlyList<double> cutEndUTs, double ut)
         {
             for (int c = 0; cutEndUTs != null && c < cutEndUTs.Count; c++)
-                if (cutEndUTs[c] > firstTouchUT)
+                if (cutEndUTs[c] > ut)
                     return true;
             return false;
         }

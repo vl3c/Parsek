@@ -156,7 +156,7 @@ namespace Parsek.Reaim
         /// orbit there after an air pass (<see cref="LineEndsInOrbitAfterAirPass"/>); a
         /// destination station; Drop mode; a loop anchor on any member; no plain single-period
         /// rotation hold of the target's day at the recorded SOI entry; the descent trigger; for the
-        /// line that ends in orbit, a loiter cut that ends after its first air pass;
+        /// line that ends in orbit, a loiter cut that ends after the arrival;
         /// no room for a whole extra target day (<c>compressedSpan + T_rot (+ T_launch) &gt;
         /// cadence</c>); a moon pass (a constrained moon, or line data on a moon of the target after
         /// the arrival); line data after the arrival off the destination system; a later piece of
@@ -204,9 +204,8 @@ namespace Parsek.Reaim
             string target = i.TargetBody;
             double arr = i.RecordedArrivalUT;
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
-            double firstTouchUT = double.NaN;
             bool endsOnTheGround = LineEndsOnTargetSurface(tm, pieces, target);
-            if (!endsOnTheGround && !LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out firstTouchUT))
+            if (!endsOnTheGround && !LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out _))
                 return ReasonNotLanding;
             if (i.HasStation)
                 return ReasonStation;
@@ -224,8 +223,8 @@ namespace Parsek.Reaim
                 return ReasonNoRotationHold;
             if (i.DescentTriggerEngaged)
                 return ReasonDescentTrigger;
-            if (!endsOnTheGround && AnyCutEndsAfter(i.LoiterCutEndUTs, firstTouchUT))
-                return ReasonCutAfterAirPass;
+            if (!endsOnTheGround && AnyCutEndsAfter(i.LoiterCutEndUTs, arr))
+                return ReasonCutAtTarget;
             if (!HasRoomForATargetDay(i))
                 return ReasonNoRoom;
 

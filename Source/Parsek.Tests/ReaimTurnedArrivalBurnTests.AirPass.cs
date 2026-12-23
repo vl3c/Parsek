@@ -24,8 +24,11 @@ namespace Parsek.Tests
         public ReaimTurnedArrivalBurnTests(ITestOutputHelper output) { this.output = output; Reset(); }
 
         /// <summary>The flights: a pass with its captured ellipse, three passes, a raised orbit after the
-        /// pass, and that orbit left again for a landing.</summary>
-        internal enum AirFlight { OnePass, ThreePasses, RaisedPark, LandsLater }
+        /// pass, that orbit left again for a landing, and the first and the last of these after a capture burn
+        /// and 6.5 times round on a parking orbit.</summary>
+        internal enum AirFlight { OnePass, ThreePasses, RaisedPark, LandsLater, ParkThenPass, ParkThenPassLandsLater }
+
+        private static bool Lands(AirFlight f) => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater;
 
         private void Fly(AirFlight flight, bool cut, double parkRevs = 3.3, Action<List<Recording>> mutate = null)
         {
@@ -35,8 +38,9 @@ namespace Parsek.Tests
                 Moon = "Mun", Target = "Duna", StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,
                 ArriveBy = MoonLaunchFixture.Arrival.Aerocapture,
                 AirPasses = flight == AirFlight.ThreePasses ? 3 : 1,
-                RaisedParkRevs = flight == AirFlight.RaisedPark || flight == AirFlight.LandsLater ? parkRevs : 0.0,
-                LandInTheEnd = flight == AirFlight.LandsLater,
+                RaisedParkRevs = flight == AirFlight.RaisedPark || Lands(flight) ? parkRevs : 0.0,
+                ParkFirstRevs = flight == AirFlight.ParkThenPass || flight == AirFlight.ParkThenPassLandsLater ? 6.5 : 0.0,
+                LandInTheEnd = Lands(flight),
             };
             chain = MoonLaunchFixture.BuildChain(opt);
             // Only the flight from the low Kerbin orbit on: the arrival is what is measured.
@@ -128,6 +132,15 @@ namespace Parsek.Tests
         private IEnumerable<double> TargetInstants()
         {
             double from = chain.ArrivalUT + 2.0;
+            // The burns before the first pass, stepped into, through and out of.
+            foreach (MoonLaunchFixture.Arc arc in chain.TargetArcs.Skip(1).Where(a => a.FromUT < chain.AirStartUTs[0]))
+            {
+                double on = arc.FromUT - MoonLaunchFixture.BurnHalfSeconds, off = arc.FromUT + MoonLaunchFixture.BurnHalfSeconds;
+                yield return on - 0.01;
+                for (double ut = on + 0.01; ut < off; ut += 4.0) yield return ut;
+                yield return off - 0.01;
+                yield return off + 0.01;
+            }
             for (int i = 0; i < chain.AirStartUTs.Count; i++)
             {
                 double down = chain.AirStartUTs[i], up = chain.AirEndUTs[i];
@@ -234,9 +247,10 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The parking orbit after a pass is played whole: a cut there would leave the planet standing
-        /// elsewhere under everything recorded over the ground after it, the landing included. Where the
-        /// loop has no room in one window the cadence takes the next.
+        /// A parking orbit is played whole on either side of a pass: a cut there would leave the planet
+        /// standing elsewhere under everything recorded over the ground on its other side, a capture burn
+        /// before it and the landing after it included. Where the loop has no room in one window the cadence
+        /// takes the next.
         /// </summary>
         [Theory]
         [InlineData(3, 40.3, true)]
@@ -245,16 +259,20 @@ namespace Parsek.Tests
         [InlineData(2, 40.3, false)]
         [InlineData(2, 890.3, true)]
         [InlineData(2, 890.3, false)]
-        public void TheParkAfterAPass_IsPlayedWhole_WhereThereIsRoom(int flight, double revs, bool cut)
+        [InlineData(4, 0.0, true)]
+        [InlineData(4, 0.0, false)]
+        [InlineData(5, 40.3, true)]
+        [InlineData(5, 40.3, false)]
+        public void TheParkBesideAPass_IsPlayedWhole_WhereThereIsRoom(int flight, double revs, bool cut)
         {
             Fly((AirFlight)flight, cut, parkRevs: revs);
             double pass = chain.AirStartUTs[0];
-            Assert.DoesNotContain(unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>(), c => c.EndUT > pass);
+            Assert.DoesNotContain(unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>(), c => c.EndUT > chain.ArrivalUT);
             Assert.True(ReaimPlaybackResolver.ShouldSolveLandingTurn(u.Plan));
-            // The planet stands under every sample after the pass as it stood when it was flown, turned by
+            // The planet stands under every sample at the target as it stood when it was flown, turned by
             // the window's one angle.
             for (long k = 0; k <= 5; k++)
-                foreach (double ut in new[] { pass, chain.AirEndUTs[0], chain.EndUT - 60.0 })
+                foreach (double ut in new[] { chain.ArrivalUT + 1.0, chain.TargetArcs[1].FromUT, pass, chain.AirEndUTs[0], chain.EndUT - 60.0 })
                     Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(360.0 * ((LiveAt(k, ut) - ut) / stock["Duna"].rotationPeriod % 1.0)
                         - Decision(k).OrbitArrivalTurnDeg), 3);
         }

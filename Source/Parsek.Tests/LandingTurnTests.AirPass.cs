@@ -57,9 +57,19 @@ namespace Parsek.Tests
             foreach (TerminalState end in new[] { TerminalState.Destroyed, TerminalState.Docked })
                 Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, DecideAir(AirCapture(cut), r => r.TerminalStateValue = end));
             Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, DecideAir(AirCapture(cut), r => r.TerminalOrbitBody = "Sun"));
-            // Stood on the ground and lifted off again.
+            // Stood on the ground and lifted off again: straight out of the pass, and after an orbit in
+            // between (pass, orbit, land, lift off, orbit), which is an air pass back to space all the same.
             Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, DecideAir(AirCapture(cut),
                 r => r.TrackSections.Add(Env(SegmentEnvironment.SurfaceStationary, "Duna", 1550.0, 1560.0))));
+            Line again = AirCapture(cut);
+            again.Descent.TrackSections.Add(Env(SegmentEnvironment.Atmospheric, "Duna", 2000.0, 2100.0));
+            again.Descent.TrackSections.Add(Env(SegmentEnvironment.SurfaceStationary, "Duna", 2100.0, 2200.0));
+            again.Descent.TrackSections.Add(Env(SegmentEnvironment.Atmospheric, "Duna", 2200.0, 2300.0));
+            again.Descent.OrbitSegments.Add(Seg("Duna", 2300.0, 2600.0));
+            Assert.True(OrbitArrivalTurn.TryFindAirPassBackToSpace(again.Tm,
+                ReferenceEquals(again.Tm, again.Descent) ? null : new[] { again.Descent }, "Duna", Arr, out double touch));
+            Assert.Equal(1500.0, touch);
+            Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, DecideAir(again));
             // A capture with no air at all is the orbit turn's.
             Assert.Equal(OrbitArrivalTurn.ReasonNotLanding, DecideAir(AirCapture(cut), r => r.TrackSections.Clear()));
         }
@@ -69,10 +79,12 @@ namespace Parsek.Tests
         [InlineData(true)]
         public void AirCapture_KeepsTheLandingsOtherReasons(bool cut)
         {
-            // A cut before the pass moves nothing after it; one that ends after it does.
-            Assert.Null(DecideAir(AirCapture(cut), also: (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.LoiterCutEndUTs = new[] { 900.0, 1500.0 }));
-            Assert.Equal(OrbitArrivalTurn.ReasonCutAfterAirPass, DecideAir(AirCapture(cut),
-                also: (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.LoiterCutEndUTs = new[] { 900.0, 1700.0 }));
+            // A cut before the arrival (the launch side) moves nothing at Duna; any cut there does, before the
+            // pass too: the capture burn in front of it is recorded over the ground.
+            Assert.Null(DecideAir(AirCapture(cut), also: (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.LoiterCutEndUTs = new[] { 900.0, Arr }));
+            foreach (double end in new[] { Arr + 100.0, 1500.0, 1700.0 })
+                Assert.Equal(OrbitArrivalTurn.ReasonCutAtTarget, DecideAir(AirCapture(cut),
+                    also: (ref OrbitArrivalTurn.LandingEligibilityInputs x) => x.LoiterCutEndUTs = new[] { 900.0, end }));
             // The landing after such a pass keeps the answer it had.
             Assert.Null(DecideAir(AirCapture(cut), r =>
             {

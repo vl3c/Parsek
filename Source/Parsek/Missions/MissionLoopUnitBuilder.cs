@@ -2441,9 +2441,10 @@ namespace Parsek
                         TrySolveDestinationLoiterTrim(
                             extraction, plan, loiterRuns, launchSideCuts, phaseAnchorUT,
                             spanStartUT, span, transitedBodyRotationMode, bodyInfo);
-                    // The re-timer cuts the parking orbit BEFORE the descent. After an air pass that went back
-                    // to space its cut would come after recorded ground flight (OrbitArrivalTurn.AirPass.cs), so
-                    // the parking orbit stays whole there where the cadence has room for it.
+                    // The re-timer lines the planet up from its cut on. A flight that goes through the air and
+                    // back to space is drawn over the ground on both sides of any cut
+                    // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
+                    // has room for it.
                     if (KeepLoiterAfterAirPassWhole(
                             mission.Name, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
                             loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,

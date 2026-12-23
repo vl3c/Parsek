@@ -279,12 +279,14 @@ so no plain orbit arrival; an end in orbit, so no landing.
   all, as before), so the planet stands turned by psi. The pass is recorded over the ground and needs no
   change; the approach, the coasts between passes and the captured orbit get psi on their node. After the
   edge recorded-to-live time is ONE constant, so the whole scene is the recorded one turned about the
-  pole, and every orbit still meets its pass. No written rule collides.
+  pole, and every orbit still meets its pass. No written rule collides. The constant holds because nothing
+  flown at the target is cut (below): the turn declines any loop that cuts there.
 
 | Shape | What happens |
 |---|---|
 | Several passes | the same constant; each pass over its recorded ground, the coasts between them turned |
 | The pass and what follows cut into their own row at the commit | later piece, use `landing` |
+| Engine capture and a parking orbit first, then the pass | the same; the parking orbit is played WHOLE (below) |
 | Orbit raised after the pass, then a parking orbit | the same; the parking orbit is played WHOLE (below) |
 | Capture in the air, a landing later | a landing as before, parking orbit whole |
 | A heat shield or stage dropped in the air or left in orbit there | the landing's rider rule, unchanged |
@@ -294,20 +296,28 @@ so no plain orbit arrival; an end in orbit, so no landing.
 | Low pass over an airless planet (no air section) | not covered: still between the two rules when its samples read as a landing |
 | Straight from the Mun or Minmus with no Kerbin parking orbit | not aimed at all, as a landing there is not (`surface-part-at-<target>`, section 12) |
 
-**The parking orbit after a pass.** The re-timer (`DestinationLoiterTrim`) lines the clock up on the first
+**The parking orbit beside a pass.** The re-timer (`DestinationLoiterTrim`) lines the clock up on the first
 part flown over the target's ground, which here is the pass, and then cut whole revolutions AFTER it. From
 that cut on the planet stood elsewhere under everything recorded over the ground: on the synthetic flight
 that captures, circles 3.3 times and lands, stored in one row, the ship was 2,169 km off its place at the
-next burn, before this change too (rows cut at the pass by the current commit rules were not re-timed). Such a loiter now stays whole (`KeepLoiterAfterAirPassWhole`); the cadence
-already keeps room for it. If it ever has no room, a flight that stays in orbit keeps today's look
-(`cut-after-air-pass`) and a landing keeps the answer it had.
+next burn, before this change too (rows cut at the pass by the current commit rules were not re-timed). A
+parking orbit flown BEFORE the pass is the same fault the other way round: until its cut ends the planet
+stands off by the cut's rotation, and the capture burn in front of it is recorded over the ground. With a
+capture burn at 80 km, 6.5 revolutions, the periapsis lowered and one pass, the ghost stepped 452 km into
+that burn and 452 km out of it (found in review 2026-12-23, fixed the same day). Every parking orbit of a
+flight that goes through the air and back to space now stays whole, on either side of the pass, whether it
+ends in orbit or lands (`KeepLoiterAfterAirPassWhole`); the cadence already keeps room for it. If it ever
+has no room, a flight that stays in orbit keeps today's look (`cut-at-target`: any cut after the arrival)
+and a landing keeps the answer it had. No committed fixture's loop changes. A landing with no air pass
+before it still cuts its parking orbit and has the same step (todo REAIM-LANDING-CAPTURE-BURN-STEP).
 
 **Measured** (`ReaimTurnedArrivalBurnTests.AirPass`; synthetic Kerbin to Duna: one pass, three passes, a
-raised orbit, a landing after it; in one row and cut by the real commit; windows 0 to 5): the gap at
-Duna's edge goes from 47,922 km (one SOI radius) to at most 5 m; the ship is within 55 m of its recorded
-ground track between samples 5 s apart, within 6 m of the turned path in space, and the map's legs within
-0.1 m. Four recorded arrivals whose capture burn is read as an air pass (Duna direct, Minmus to Duna over
-Kerbin, Jool, Eve) join their turned approach within 100 m and stay on their ground track.
+raised orbit, a landing after it, and the first and last of these after an engine capture and a parking
+orbit; in one row and cut by the real commit; windows 0 to 5): the gap at Duna's edge goes from 47,922 km
+(one SOI radius) to at most 5 m; the ship is within 55 m of its recorded ground track between samples 5 s
+apart, within 6 m of the turned path in space, and the map's legs within 0.1 m. Four recorded arrivals whose
+capture burn is read as an air pass (Duna direct, Minmus to Duna over Kerbin, Jool, Eve) join their turned
+approach within 100 m and stay on their ground track.
 
 **Owed live.** No recording of the shape exists. A lane needs a new mission, not a variation of B17: every
 mission here refuses to warp with the periapsis in the air and captures with a burn at the periapsis. It

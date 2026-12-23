@@ -5,15 +5,17 @@ using Parsek.Reaim;
 namespace Parsek
 {
     // An arrival that brakes in the target's air and goes back to space (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP):
-    // the hold at the SOI edge puts the planet under the first pass, and holds for everything after it only
-    // while nothing in between is cut.
+    // the hold at the SOI edge puts the planet under the whole recorded arrival only while nothing flown at the
+    // target is cut, before the pass (a capture burn is recorded over the ground too) or after it.
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>
         /// The arrival hold with the destination loiter whole
-        /// (<see cref="RetryPlainHoldKeepingDestinationLoiterWhole"/>) for a unit whose re-timed loiter cut
-        /// (<paramref name="destTrim"/>) ends after an air pass that went back to space. False, and the
-        /// re-timed cut stands, for every other unit and where the cadence has no room for the whole loiter.
+        /// (<see cref="RetryPlainHoldKeepingDestinationLoiterWhole"/>) for a unit that flies through the target's
+        /// air and goes back to space, whether its re-timed loiter cut (<paramref name="destTrim"/>) comes
+        /// before the pass or after it: until a cut ends the planet stands off by the cut's rotation. False,
+        /// and the re-timed cut stands, for every other unit and where the cadence has no room for the whole
+        /// loiter.
         /// Pure apart from the log.
         /// </summary>
         private static bool KeepLoiterAfterAirPassWhole(
@@ -38,8 +40,7 @@ namespace Parsek
             Recording tm = committed[transferMemberIndex];
             if (tm == null || !OrbitArrivalTurn.TryFindAirPassBackToSpace(
                     tm, OrbitArrivalTurn.LaterLinePieces(tm, members, plan.RecordedArrivalUT),
-                    plan.TargetBody, plan.RecordedArrivalUT, out double firstTouchUT)
-                || destTrim.DestinationCut.EndUT <= firstTouchUT)
+                    plan.TargetBody, plan.RecordedArrivalUT, out double _))
                 return false;
             hold = RetryPlainHoldKeepingDestinationLoiterWhole(
                 missionName, extraction, plan, hold, loiterCuts, launchSideCuts, mode, phaseAnchorUT, spanStartUT,

@@ -441,11 +441,19 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 - Was: the loop is aimed and the pass goes over its recorded ground, but the orbit-arrival turn declines (`landing`) and so did the landing turn (`not-landing`), so the ship and its map line jumped one SOI radius (47,922 km at Duna) at the edge, in every window.
 - Fix: the landing turn takes it (`Reaim/OrbitArrivalTurn.AirPass.cs`). The clock waits the window's turn at the edge, the pass replays over its recorded ground, and the approach, the coasts between passes and the captured orbit turn by the same angle and meet it. The later rows of the ship after a cut at the pass are landing pieces. Trace of the two answers and every shape: `docs/dev/plans/plan-reaim-moon-launch.md` section 9.
-- Also fixed: after an air pass the re-timer cut whole revolutions of the parking orbit, which moved the planet under everything flown over the ground later. A flight stored in one row that captures in the air, circles and then lands was 2,169 km off its place at the next burn (a flight cut at the pass by the current commit rules was not). The parking orbit is played whole there (`MissionLoopUnitBuilder.AirPass.cs`).
-- Log: `landing turn ELIGIBLE` ends with ` airPassUT=<recorded UT>` for this shape; the one new decline is `cut-after-air-pass`.
-- Tests: `ReaimTurnedArrivalBurnTests.AirPass` (synthetic and recorded flights, windows 0 to 5: the gap at the edge, before, in and after each pass, the map legs, the whole parking orbit, a dropped heat shield and stage), `LandingTurnTests.AirPass` (the gate), `ReaimMoonLaunchTests`.
+- Also fixed: after an air pass the re-timer cut whole revolutions of the parking orbit, which moved the planet under everything flown over the ground later. A flight stored in one row that captures in the air, circles and then lands was 2,169 km off its place at the next burn (a flight cut at the pass by the current commit rules was not). A parking orbit flown before the pass was cut too, and the ghost stepped 452 km into and out of its capture burn (review, fixed 2026-12-23). A parking orbit on either side of a pass is played whole (`MissionLoopUnitBuilder.AirPass.cs`).
+- Log: `landing turn ELIGIBLE` ends with ` airPassUT=<recorded UT>` for this shape; the one new decline is `cut-at-target` (the loop had no room for the whole parking orbit).
+- Tests: `ReaimTurnedArrivalBurnTests.AirPass` (synthetic and recorded flights, windows 0 to 5: the gap at the edge, before, in and after each pass, the map legs, the capture burn before a first parking orbit, the whole parking orbits, a dropped heat shield and stage), `LandingTurnTests.AirPass` (the gate), `ReaimMoonLaunchTests`.
 - Not covered, all keep the old look: a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, a flight straight from the Mun or Minmus (not aimed when it touches air or ground at the target).
 - Left: a recorded aerocapture and its loop lane. It needs a new mission (plan section 9 says what it must fly and pin).
+
+---
+
+## REAIM-LANDING-CAPTURE-BURN-STEP: a looped ship that brakes into orbit with its engine, circles and then lands steps hundreds of km into and out of that braking burn [FILED 2026-12-23, found beside REAIM-AEROCAPTURE-ARRIVAL-JUMP; missions, re-aim, medium]
+
+- The re-timer cuts whole revolutions of the parking orbit so that the planet stands right for the landing. Until that cut ends the planet is off by the cut's rotation, and the capture burn before it is recorded over the ground, while the orbits on both sides of it are turned for the landing.
+- Measured on the synthetic Kerbin to Duna flight (capture burn at 80 km, 6.5 revolutions, landing with no air pass before it, landing turn eligible, `keepRevs=1/6 cutLen=52990s`), windows 0 to 3: 452.8 km into the burn, 452.0 km out of it; the lowering burn and the descent join within 25 m.
+- Not fixed: the cure used beside an air pass (play the parking orbit whole) would lengthen the run of every looped landing that parks first (and may take the next launch window). The other way is to draw the burns before the cut where the turned orbits are.
 
 ---
 
