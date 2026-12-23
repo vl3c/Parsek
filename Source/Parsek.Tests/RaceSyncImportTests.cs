@@ -179,7 +179,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>So many looks at the shared folder, each stayed in until everything is done.</summary>
-        private void Poll(int polls = 1)
+        private void Poll(int polls = 1, int secondsApart = 60)
         {
             for (int i = 0; i < polls; i++)
             {
@@ -192,7 +192,7 @@ namespace Parsek.Tests
                 }
                 last = RaceSimMachine.ResultOf(driver);
                 driver.Stop();
-                clock.AdvanceReal(TimeSpan.FromMinutes(1));
+                clock.AdvanceReal(TimeSpan.FromSeconds(secondsApart));
                 AssertCacheIsSound();
                 Assert.DoesNotContain(logLines, l => l.Contains("[ERROR]"));
             }
@@ -883,6 +883,65 @@ namespace Parsek.Tests
             Poll();
             Assert.Equal(8, VerdictOf(Ana).AppliedSeq);
             Assert.Equal(3, VerdictOf(Ana).Kept(3).Seq);
+        }
+
+        /// <summary>
+        /// The newest is withdrawn for a wrong file in the look in which the older ones come: they were asked for its
+        /// dates, and none of them may come into effect without its own files.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void OlderStandings_ThatComeAfterTheNewestIsWithdrawn_AreNotTaken(bool hasOneBefore)
+        {
+            AnaReachesSixFirsts();
+            if (hasOneBefore)
+            {
+                WriteShared();
+                foreach (int seq in Enumerable.Range(3, 5))
+                    store.Delete(Pc, "players/" + Ana + "/standings/" + RaceFileNames.Standing(seq));
+                store.RunUntilQuiet();
+                Poll();
+                Assert.Equal(2, VerdictOf(Ana).AppliedSeq);
+                AnaReachesSixFirsts();
+                race.Players[0].Fly(RaceFolderBuilder.Flight("a2", 300, 999)).Share("2026-12-22T19:00:00Z");
+            }
+            WriteShared();
+            Standing newest = race.Players[0].Newest;
+            var named = new HashSet<string>(RivalFile.Of(newest).Select(f => f.Name));
+            foreach (string path in store.List(Pc, "players/" + Ana).Select(f => f.Path).ToArray())
+            {
+                string name = path.Split('/').Last();
+                if (name.StartsWith("a2.") && !named.Contains(name))
+                    store.Delete(Pc, path);
+                else if (path.Contains("/standings/") && name != RaceFileNames.Standing(newest.Seq))
+                    PutOnline(path, SharedBytes(path));
+            }
+            Put("players/" + Ana + "/payload/" + RaceFileNames.Payload("a6", newest.Recordings.Single(r => r.Id == "a6").Prec, ".prec"), new byte[] { 1, 2, 3 });
+            // The third look that counts is the fourth one, in which the files kept online are opened.
+            Poll(1, 20);
+            Poll(6);
+            Assert.Contains(logLines, l => l.Contains("rival's standing withdrawn: player=" + Ana));
+            if (hasOneBefore)
+                Assert.StartsWith("KeptPrevious 2 ", Said(Ana));
+        }
+
+        /// <summary>The one before the newest was changed, and "no retakes" asks for it too: it is not taken for its dates.</summary>
+        [Fact]
+        public void AChangedOneBeforeTheNewest_ThatADateNames_IsStillNoticed()
+        {
+            race = new RaceFolderBuilder();
+            race.Manifest.NoRetakes = true;
+            RacePlayerBuilder ana = race.Player("Ana").Fly(RaceFolderBuilder.Flight("a1", 100, 150)).Share("2026-12-22T10:00:00Z")
+                .Fly(RaceFolderBuilder.Flight("a2", 200, 250)).Reaches("Kerbin/Orbit", 220, "a2").Share("2026-12-22T11:00:00Z")
+                .Fly(RaceFolderBuilder.Flight("a3", 300, 350)).Share("2026-12-22T12:00:00Z");
+            ana.With(RaceFault.EditedOlder);
+            WriteShared();
+            Poll(2);
+            Assert.Equal(3, VerdictOf(Ana).AppliedSeq);
+            Assert.Null(VerdictOf(Ana).Kept(2));
+            Poll(2);
+            Assert.Equal(new[] { WitnessLog.Mark(WitnessLog.WordChain) }, VerdictOf(Ana).Marks);
         }
 
         /// <summary>The board is there without it, but what the rule could still take back is not told.</summary>

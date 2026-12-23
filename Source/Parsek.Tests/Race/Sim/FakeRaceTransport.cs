@@ -164,7 +164,8 @@ namespace Parsek.Tests.Race.Sim
             System.Threading.Thread.Sleep(StepMs);
             foreach (KeyValuePair<string, Action> request in open)
                 Look(request.Key);
-            foreach (KeyValuePair<string, Action> request in open.Where(o => !IsAsleep(o.Key)).Take(PerStep).ToArray())
+            // What is on this PC goes first, as in RaceMainThreadTransport.
+            foreach (KeyValuePair<string, Action> request in open.Where(o => !IsAsleep(o.Key)).OrderBy(o => IsPlaceholder(o.Key)).Take(PerStep).ToArray())
             {
                 string key = request.Key;
                 open.Remove(request);

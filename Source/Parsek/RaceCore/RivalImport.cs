@@ -445,6 +445,12 @@ namespace Parsek
             byte[] bytes;
             Standing standing;
             firstOnesAnswered = true;
+            // The newest one can have been withdrawn since: then this one is the walk's, which asks for its files.
+            if (!IsFirstOfADate(rival, seq))
+            {
+                Discard(path);
+                return;
+            }
             // Other bytes than the one in effect proves are looked into by CheckAgain.
             bool isContradicted = rival.Shared.PrevSeq == seq && rival.Shared.PrevHash != proof;
             // The same bytes as before are no news.
