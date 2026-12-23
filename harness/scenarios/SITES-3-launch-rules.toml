@@ -97,20 +97,20 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # ---- without the other launch sites ----
-  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceLaunch scene=SPACECENTER[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=RaceLaunch scene=EDITOR[\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceLaunch scene=SPACECENTER[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=RaceLaunch scene=EDITOR[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceEditor scene=EDITOR[\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
   "\\[Race\\] Launch rules: launch refused site=Desert_Launch_Site reason=alternate-off alternateSites=False",
   "OtherSitesOptionHeld: switch grey, tooltip set, value held",
   "EditorListsOwnSitesOnly: sites=LaunchPad[\\r\\n]",
   "launchfromeditor refused reason=launchfromeditor-site-invalid gate=SiteInvalid [^\\n]*site=Desert_Launch_Site ",
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?launchsiteprobe start path=editor scene=EDITOR answer=abort site=LaunchPad obstructing=1 first=Jumping_Flea[\\s\\S]*?launchsiteprobe complete path=editor site=LaunchPad dialog=TestWarning buttons=2 proceedOffered=1 proceedInteractable=1 pressed=abort outcome=stayed obstructingBefore=1 obstructingAfter=1 firstAfter=Jumping_Flea [\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
 
-  "ACraftInTheWorldCountsInTheEditor: ships=[1-9][0-9]* live=[0-9]+ ownVessel=True[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceEditor scene=EDITOR",
+  "ACraftInTheWorldCountsInTheEditor: ships=[1-9][0-9]* live=[0-9]+ ownVessel=True",
 
   # ---- with them ----
   "MISSIONMARK label=sites3-own-pads [\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=Desert_Launch_Site situation=PRELAUNCH [\\s\\S]*?MISSIONMARK label=sites3-open-sites ",
 ]
 batchVacuityOptOut = true
-batchVacuityOptOutReason = "RaceLaunch runs twice, its two Space Center cells and its editor cell; the first pattern pins both tallies whole, in order; a cell of the other scene counts as skipped. RaceEditor's one cell is pinned whole by its own pattern"
+batchVacuityOptOutReason = "RaceLaunch runs twice, its two Space Center cells and its editor cell; the first pattern pins both tallies whole, in order; a cell of the other scene counts as skipped; then RaceEditor's one cell"
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",

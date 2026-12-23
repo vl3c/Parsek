@@ -3576,7 +3576,7 @@ Twelve lanes were MERGED 2026-12-22 (lane review, `docs/dev/research/lane-review
 `EVA-7` into EVA-6, `RB-2` into RB-3, `RF-1` into RB-4, `RF-18` into RF-20, `S0.8` into S0.16, `S4.3` into AJ-1, `RH-1` into CI-2, `LSD-0` into LSD-2, `V9` into V10 and `V31M` / `V32M` / `V33M` into `V31T` / `V32T` / `V33T`. Their rows moved to the second uncounted "Absorbed" table.
 The "Parsek surface verified" column is the reason the case exists.
 
-### Live-proven (797)
+### Live-proven (800)
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
