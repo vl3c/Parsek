@@ -32,6 +32,10 @@ namespace Parsek
         private readonly Dictionary<string, GameAction> latestReachedRosterRow =
             new Dictionary<string, GameAction>(StringComparer.Ordinal);
 
+        /// <summary>Kerbal -> his earliest roster row still ahead of the ledger's now.</summary>
+        private readonly Dictionary<string, GameAction> nextRosterRow =
+            new Dictionary<string, GameAction>(StringComparer.Ordinal);
+
         /// <summary>Chain names that stand in for nobody any more (<see cref="LeavesChain"/>).</summary>
         private readonly HashSet<string> leftChain = new HashSet<string>(StringComparer.Ordinal);
 
@@ -48,6 +52,7 @@ namespace Parsek
             kerbalsNamedByRows = null;
             seatedFlightEndUT.Clear();
             latestReachedRosterRow.Clear();
+            nextRosterRow.Clear();
             leftChain.Clear();
         }
 
@@ -121,27 +126,33 @@ namespace Parsek
 
         /// <summary>Notes the roster rows of the whole walk before any flight is judged: a flight
         /// of a stand-in who is gone holds nobody of his name.</summary>
-        private void NoteReachedRosterRows(IReadOnlyList<GameAction> actions)
+        private void NoteRosterRows(IReadOnlyList<GameAction> actions)
         {
             string joined;
             for (int i = 0; actions != null && i < actions.Count; i++)
                 if (actions[i] != null && (actions[i].Type == GameActionType.KerbalDismissal
                         || TryGetRosterCreatedKerbalName(actions[i], out joined)))
-                    NoteReachedRosterRow(actions[i]);
+                    NoteRosterRow(actions[i]);
         }
 
         /// <summary>
         /// Keeps the latest roster row the ledger's now has reached for its kerbal
         /// (<see cref="RecalculationEngine.CompareWalkOrder"/>, as in the pass that makes reached
-        /// dismissals).
+        /// dismissals), and the earliest one still ahead of it.
         /// </summary>
-        private void NoteReachedRosterRow(GameAction action)
+        private void NoteRosterRow(GameAction action)
         {
             if (string.IsNullOrEmpty(action.KerbalName)) return;
             double nowUT = LedgerHeldWindow.ResolveLedgerNowUT(walkClockUT);
-            if (action.UT > nowUT) return;
             if (!string.IsNullOrEmpty(action.RecordingId) && !recordingMeta.ContainsKey(action.RecordingId)) return;
             GameAction held;
+            if (action.UT > nowUT)
+            {
+                if (!nextRosterRow.TryGetValue(action.KerbalName, out held)
+                    || RecalculationEngine.CompareWalkOrder(action, held) < 0)
+                    nextRosterRow[action.KerbalName] = action;
+                return;
+            }
             if (!latestReachedRosterRow.TryGetValue(action.KerbalName, out held)
                 || RecalculationEngine.CompareWalkOrder(action, held) > 0)
                 latestReachedRosterRow[action.KerbalName] = action;
@@ -159,6 +170,19 @@ namespace Parsek
             return latestReachedRow == GameActionType.KerbalHire
                 || latestReachedRow == GameActionType.KerbalRescue
                 || (latestReachedRow == GameActionType.KerbalDismissal && !reservedNow && !flightAhead);
+        }
+
+        /// <summary>
+        /// Whether the kerbal is not on the crew yet: the next roster row of his name is the hire
+        /// that brings him. One who is on the crew now has a dismissal, or nothing, ahead of him.
+        /// An unknown clock answers false.
+        /// </summary>
+        private bool IsHireStillAhead(string kerbalName, out double hireUT)
+        {
+            GameAction next;
+            bool ahead = nextRosterRow.TryGetValue(kerbalName, out next) && next.Type == GameActionType.KerbalHire;
+            hireUT = ahead ? next.UT : double.NaN;
+            return ahead;
         }
 
         /// <summary>
@@ -346,6 +370,7 @@ namespace Parsek
                     OwnerName = kvp.Value.OwnerName,
                     OwnerTrait = kvp.Value.OwnerTrait,
                     OwnerPermanentlyGone = kvp.Value.OwnerPermanentlyGone,
+                    OwnerNotOnCrewYet = kvp.Value.OwnerNotOnCrewYet,
                     Chain = kvp.Value.Chain.FindAll(name => !HasLeftChain(name))
                 };
             }

@@ -374,6 +374,8 @@ When Parsek takes a reserved kerbal out of a craft you launched and seats his st
 
 A recorded flight holds the kerbal who flew it. A stand-in's mission holds the stand-in, not the kerbal he covers: once that kerbal is home he can fly, also while the stand-in is still out. (A flight recorded by an older version that did not note who sat in the seat still holds the original kerbal.)
 
+Nobody stands in for a kerbal who is not on your crew yet. When you rewind to before you hired him, he gets a stand-in (if a recorded flight needs one) from the hire date on.
+
 When the original kerbal is back, a stand-in who never flew leaves. One who flew a recorded mission stays in the Astronaut Complex as `Retired`: he cannot fly, takes no crew place, and does not make the next hire dearer. Dismiss him there whenever you like. He leaves for good: he does not join the applicants, so you cannot hire him back. The dismissal stays on your timeline: rewind to before it and he is back until that date.
 
 In the Astronaut Complex and the VAB/SPH crew dialog, a reserved kerbal's row and tooltip use the same words as this window.

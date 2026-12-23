@@ -381,7 +381,7 @@ namespace Parsek
         internal static int ResolveActiveChainIndex(
             string slotOwnerName, KerbalSlot slot, Func<string, bool> isReserved)
         {
-            if (slot != null && slot.OwnerPermanentlyGone)
+            if (slot != null && (slot.OwnerPermanentlyGone || slot.OwnerNotOnCrewYet))
                 return NoActiveChainOccupant;
 
             if (isReserved == null || !isReserved(slotOwnerName))
@@ -415,7 +415,7 @@ namespace Parsek
             if (slot == null || chainIndex < 0 || chainIndex >= slot.Chain.Count)
                 return false;
 
-            if (slot.OwnerPermanentlyGone)
+            if (slot.OwnerPermanentlyGone || slot.OwnerNotOnCrewYet)
                 return true;
 
             int activeIndex = GetActiveChainIndex(slot);

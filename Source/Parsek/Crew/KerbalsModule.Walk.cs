@@ -141,7 +141,7 @@ namespace Parsek
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + TakeCrewNameCacheCounts());
 
-            NoteReachedRosterRows(actions);
+            NoteRosterRows(actions);
 
             // The holds and what ends them are resolved per kerbal who flew. A row an older build
             // filed under the owner of the seat is read as the stand-in who sat in it.
@@ -868,7 +868,10 @@ namespace Parsek
             // Permanent-loss state is derived from the current reservation walk, not
             // sticky historical state. Rebuild it each pass from the current timeline.
             foreach (var slot in slots.Values)
+            {
                 slot.OwnerPermanentlyGone = false;
+                slot.OwnerNotOnCrewYet = false;
+            }
 
             // 0. A respawn-on death merged with an open-ended co-row is a permanent loss
             // (decided on the merged set, so it never depends on row order).
@@ -882,6 +885,7 @@ namespace Parsek
             int slotsCreated = 0;
             int touristHolds = 0;
             int rescueHolds = 0;
+            int hireHolds = 0;
             foreach (var kvp in reservations)
             {
                 if (kvp.Value.IsPermanent)
@@ -961,6 +965,7 @@ namespace Parsek
                             kvp.Value.RowTreeEndUT.Keys))
                     {
                         rescueHolds++;
+                        KeepSeatClosed(kvp.Key);
                         ParsekLog.Verbose(Tag,
                             $"Rescued kerbal hold: '{kvp.Key}' stranded until the flight that rescued " +
                             $"him ends (tree '{rescueTreeId}' endUT={FormatClockUT(rescueEndUT)} " +
@@ -975,6 +980,21 @@ namespace Parsek
                 if (IsHeldAsStandIn(kvp.Key))
                 {
                     standInHolds++;
+                    continue;
+                }
+
+                // A kerbal hired later (after a rewind to before his hire): his seat does not
+                // exist yet, so a stand-in there would be a free hired kerbal, as for a tourist
+                // and a rescued kerbal. Crossing the hire row recalculates, and he gets one then.
+                double hireUT;
+                if (IsHireStillAhead(kvp.Key, out hireUT))
+                {
+                    hireHolds++;
+                    KeepSeatClosed(kvp.Key);
+                    ParsekLog.Verbose(Tag,
+                        $"Not hired yet: '{kvp.Key}' held until {FormatClockUT(kvp.Value.ReservedUntilUT)}, " +
+                        $"no stand-in before his hire (hireUT={FormatClockUT(hireUT)} " +
+                        $"walkClockUT={FormatClockUT(walkClockUT)})");
                     continue;
                 }
 
@@ -1027,12 +1047,23 @@ namespace Parsek
                 + (rescueHolds > 0
                     ? " rescueHolds=" + rescueHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
+                + (hireHolds > 0
+                    ? " hireHolds=" + hireHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
                 + (standInHolds > 0
                     ? " standInHolds=" + standInHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + " nextReleaseUT=" + FormatClockUT(nextReservationReleaseUT));
+        }
+
+        /// <summary>A slot from later on the timeline (a plain rewind keeps them) offers nobody while
+        /// its owner is not on the crew yet.</summary>
+        private void KeepSeatClosed(string ownerName)
+        {
+            KerbalSlot slot;
+            if (slots.TryGetValue(ownerName, out slot)) slot.OwnerNotOnCrewYet = true;
         }
 
         /// <summary>

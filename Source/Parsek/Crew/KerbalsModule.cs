@@ -591,6 +591,10 @@ namespace Parsek
             // No stand-in covers him, matching stock (a dead or missing kerbal is not
             // replaced); a respawn clears it on the walk that releases the hold.
             public bool OwnerPermanentlyGone;
+            // Derived each walk: the owner is held and not on the crew yet (his hire, or the end
+            // of the flight that rescued him, is still ahead). His seat does not exist, so nobody
+            // stands in for him; the chain waits with its names.
+            public bool OwnerNotOnCrewYet;
             public List<string> Chain = new List<string>(); // stand-in names, ordered by depth
         }
 
