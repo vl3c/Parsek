@@ -1417,6 +1417,12 @@ so it is flown last, and only in such a window (2026-12-22).
   second pull request of this task, after both). **PC:** yes, for the flown folder.
 - **Risk:** low; the scale folder is the largest committed fixture of the race work, so its
   size is checked when it is written.
+- **As built** (branch `mp/t-47-coast-and-quiet-end`): the two in-game cells, with the flights made in the cell
+  instead of a flown folder. That a coast without a record and `quietEnd` come through the exported file is held headless
+  (`RivalFlightLoaderPayloadTests` over flown saves, `RivalFlightLoaderHeaderTests`, `RaceExportSourceTests`); what was open is what
+  the game shows of them. No other folder is waited for: `RivalEvaGhostInRivalLook` (R5-09), the missing-part test of R3W-21,
+  the leftover cells (R3W-11) and the cost cell (R3W-32) make their own rivals. Written when a lane needs it: the look
+  change at a later standing (edge 29) and the scale folder.
 
 ### T-48 Race overlay at staging (`[fixture.raceOverlay]`)
 

@@ -439,7 +439,7 @@ went.
 | T-44 | Single-player negative contract and lane RACE-20-single-player-hosts | S | R1-04, R1-06 | - | - | - | flight | - | merged #3448 |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | S | go | - | - | - | no | - | merged #2643 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | S | T-07, R2-01 | - | - | - | no | - | 1 |
-| T-47 | Rival fixture content for hosted cells | M | T-16 | - | T-59, R3W-09 (the flown folder, a second pull request) | - | in-game (the flown folder) | - | 5 |
+| T-47 | Rival fixture content for hosted cells | M | T-16 | - | T-59, R3W-09 (the flown folder, a second pull request) | - | in-game (the flown folder) | - | PRNUM |
 | T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 3 (staging half merged #3483) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 7 |
@@ -1313,7 +1313,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3E-13 | Record a vessel's end outside a recording (... | merged #3525 |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | merged #3561 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
-| T-47 | Rival fixture content for hosted cells | 5 |
+| T-47 | Rival fixture content for hosted cells | PRNUM |
 | R3W-27 | Grep gates: rival store names and the loade... | merged #3533 |
 | T-27 | Lane RACE-4-isolation-whole-save | 7 |
 | R3W-10 | Lazy open budget and payload lifetime | merged #3533 |
