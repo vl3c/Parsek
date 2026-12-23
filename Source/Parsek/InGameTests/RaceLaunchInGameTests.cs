@@ -51,6 +51,8 @@ namespace Parsek.InGameTests
         public IEnumerator OtherSitesOptionHeld()
         {
             RequireRaceWithoutOtherSites();
+            if (!LaunchSiteExclusionZones.IsMakingHistoryInstalled())
+                InGameAssert.Skip("requires Making History: stock shows the switch only with it");
             Game game = HighLogic.CurrentGame;
             GameParameters before = game.Parameters;
             GameParameters.Preset preset = before.preset;
@@ -73,7 +75,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(!tooltip.RequireInteractable && tooltip.textString == RaceLaunchRules.OptionTooltip,
                     "the switch's tooltip reads '" + tooltip.textString + "'");
 
-                // What a preset button does to the window's values.
+                // As a mod's own button could: the window edits the live values while it is open.
                 game.Parameters.Difficulty.AllowOtherLaunchSites = true;
                 closed = true;
                 Close(close, menu, true);
@@ -100,7 +102,7 @@ namespace Parsek.InGameTests
         [InGameTest(Category = "RaceLaunch", Scene = GameScenes.EDITOR,
             Description = "In a race created without the other launch sites, the editor's launch site list "
                 + "holds the player's own launch pad and runway only, even with the option on: neither Making "
-                + "History's sites nor the ones stock offers after a visit.")]
+                + "History's sites nor, in a sandbox game, the ones a career offers after a visit.")]
         public void EditorListsOwnSitesOnly()
         {
             RequireRaceWithoutOtherSites();

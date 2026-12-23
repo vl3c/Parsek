@@ -17,7 +17,8 @@ namespace Parsek
     /// scenario module has loaded, so the race scenario's load is early enough. The difficulty
     /// window (<c>DifficultyOptionsMenu</c>) edits the live parameters while it is open and hands
     /// them to its opener's callback in <c>Dismiss</c>, which then fires
-    /// <c>OnDifficultySettingsDismiss</c>: a preset button can still have switched the option on.</para>
+    /// <c>OnDifficultySettingsDismiss</c>. Its switch is grey by then, so the hold at that event only
+    /// answers a switch that was not found or a mod's own button.</para>
     /// </summary>
     internal static class ParsekRaceLaunchHold
     {
@@ -59,6 +60,9 @@ namespace Parsek
         internal static void GreyOption()
         {
             if (!RaceGate.HasRaceMark || !RaceLaunchRules.AlternateSitesBlocked(RaceGate.CurrentLink))
+                return;
+            // Stock leaves the switch out without Making History.
+            if (!LaunchSiteExclusionZones.IsMakingHistoryInstalled())
                 return;
             DialogGUIToggle option = FindOption();
             if (option == null)

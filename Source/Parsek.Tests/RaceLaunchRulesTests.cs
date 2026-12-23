@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.Serialization;
 using Parsek.Patches;
 using Xunit;
 
@@ -26,6 +27,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            FactCapture.ArmForLoadedSave(false, "test");
             RaceGate.Clear(out _);
             ParsekLog.ResetTestOverrides();
         }
@@ -63,7 +65,7 @@ namespace Parsek.Tests
         [Fact]
         public void AlternateSites_AreTheOnesTheSiteTableKnows()
         {
-            Assert.Equal(LaunchSiteExclusionZones.StockLaunchSiteNames.OrderBy(n => n, StringComparer.Ordinal),
+            Assert.Equal(LaunchSiteRegistry.StockNames.OrderBy(n => n, StringComparer.Ordinal),
                 RaceLaunchRules.AlternateSiteNames.Concat(new[] { "LaunchPad", "Runway" })
                     .OrderBy(n => n, StringComparer.Ordinal));
         }
@@ -120,6 +122,33 @@ namespace Parsek.Tests
             Assert.Equal(after, difficulty.AllowOtherLaunchSites);
             Assert.Equal(before != after ? 1 : 0,
                 logLines.Count(l => l.Contains("[Race]") && l.Contains("switched off again at=test")));
+        }
+
+        [Fact]
+        public void RaceScenarioLoad_SwitchesTheOptionOff()
+        {
+            HighLogic previous = HighLogic.fetch;
+            try
+            {
+                // HighLogic.CurrentGame lives on HighLogic.fetch, which is null without the game.
+                HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
+                var game = (Game)FormatterServices.GetUninitializedObject(typeof(Game));
+                game.Parameters = (GameParameters)FormatterServices.GetUninitializedObject(typeof(GameParameters));
+                game.Parameters.Difficulty = new GameParameters.DifficultyParams { AllowOtherLaunchSites = true };
+                HighLogic.CurrentGame = game;
+                ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
+                node.SetValue(RaceLinkCodec.KeyAlternateSites, "False");
+                var scenario = new ParsekRaceScenario();
+                scenario.OnAwake();
+                scenario.OnLoad(node);
+                scenario.OnDestroy();
+                Assert.False(game.Parameters.Difficulty.AllowOtherLaunchSites);
+                Assert.Single(logLines, l => l.Contains("switched off again at=load"));
+            }
+            finally
+            {
+                HighLogic.fetch = previous;
+            }
         }
 
         [Fact]

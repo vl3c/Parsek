@@ -99,12 +99,14 @@ namespace Parsek
 
         private void HandleDifficultyShown(DifficultyOptionsMenu menu)
         {
-            ParsekRaceLaunchHold.GreyOption();
+            if (RaceGate.HasRaceMark)
+                ParsekRaceLaunchHold.GreyOption();
         }
 
         private void HandleDifficultyClosed(DifficultyOptionsMenu menu, bool applied)
         {
-            ParsekRaceLaunchHold.Hold("difficulty-window");
+            if (RaceGate.HasRaceMark)
+                ParsekRaceLaunchHold.Hold("difficulty-window");
         }
 
         private void OnSceneRequest(GameScenes scene)

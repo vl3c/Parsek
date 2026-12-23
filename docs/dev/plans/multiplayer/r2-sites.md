@@ -769,7 +769,7 @@ Logging (tag `RaceSites`, design section 10):
     after its callback. `Controllers/ParsekRaceLaunchHold.cs` finds the switch by its label key and
     sets stock's own `OptionInteractableCondition` and `tooltipText`.
   - The value is held when the race scenario loads (before `CommNetScenario.Start` reads it for the
-    ground stations) and when the window closes, applied or not: a preset button can switch it on.
+    ground stations) and when the window closes, applied or not. The second is a backstop behind the grey switch.
   - In a race that does use the other sites the option stays the player's own; turning it off costs
     only them.
   - The in-game cells are one category of their own, `RaceLaunch` (two at the Space Center, one in
