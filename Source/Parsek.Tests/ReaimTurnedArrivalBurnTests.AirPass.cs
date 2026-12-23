@@ -25,10 +25,11 @@ namespace Parsek.Tests
 
         /// <summary>The flights: a pass with its captured ellipse, three passes, a raised orbit after the
         /// pass, that orbit left again for a landing, and the first and the last of these after a capture burn
-        /// and 6.5 times round on a parking orbit.</summary>
-        internal enum AirFlight { OnePass, ThreePasses, RaisedPark, LandsLater, ParkThenPass, ParkThenPassLandsLater }
+        /// and 6.5 times round on a parking orbit; and a landing straight from that orbit.</summary>
+        internal enum AirFlight { OnePass, ThreePasses, RaisedPark, LandsLater, ParkThenPass, ParkThenPassLandsLater, ParkThenLands }
 
-        private static bool Lands(AirFlight f) => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater;
+        private static bool Lands(AirFlight f)
+            => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater || f == AirFlight.ParkThenLands;
 
         private void Fly(AirFlight flight, bool cut, double parkRevs = 3.3, Action<List<Recording>> mutate = null)
         {
@@ -37,9 +38,9 @@ namespace Parsek.Tests
             {
                 Moon = "Mun", Target = "Duna", StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,
                 ArriveBy = MoonLaunchFixture.Arrival.Aerocapture,
-                AirPasses = flight == AirFlight.ThreePasses ? 3 : 1,
+                AirPasses = flight == AirFlight.ThreePasses ? 3 : flight == AirFlight.ParkThenLands ? 0 : 1,
                 RaisedParkRevs = flight == AirFlight.RaisedPark || Lands(flight) ? parkRevs : 0.0,
-                ParkFirstRevs = flight == AirFlight.ParkThenPass || flight == AirFlight.ParkThenPassLandsLater ? 6.5 : 0.0,
+                ParkFirstRevs = flight >= AirFlight.ParkThenPass ? 6.5 : 0.0,
                 LandInTheEnd = Lands(flight),
             };
             chain = MoonLaunchFixture.BuildChain(opt);
@@ -206,6 +207,11 @@ namespace Parsek.Tests
         public void TheMapsAirPass_LiesBetweenTheTurnedOrbits(int flight, bool cut)
         {
             Fly((AirFlight)flight, cut);
+            TheMapsLegs_LieOnTheOrbits();
+        }
+
+        private void TheMapsLegs_LieOnTheOrbits()
+        {
             CelestialBody target = stock["Duna"];
             double worst = 0.0;
             for (long k = 0; k <= 5; k++)
@@ -217,7 +223,7 @@ namespace Parsek.Tests
                     Recording member = u.Committed[index];
                     double liveAir = LiveAt(k, chain.AirStartUTs[0] + 1.0);
                     List<OrbitSegment> map = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
-                        index, member.RecordingId, member.OrbitSegments, liveAir, set, out string _);
+                        index, member.RecordingId, member.OrbitSegments, liveAir, set, out string _) ?? member.OrbitSegments;
                     foreach (OrbitSegment recorded in member.OrbitSegments.Where(s => s.bodyName == "Duna"))
                     {
                         OrbitSegment shown = map.Single(s => s.bodyName == "Duna" && s.startUT == recorded.startUT);
@@ -231,7 +237,9 @@ namespace Parsek.Tests
                         if (leg.bodyName != "Duna") continue;
                         for (int i = 0; i < leg.PointCount; i++)
                         {
-                            double ut = leg.recordedUTs[i], live = LiveAt(k, ut);
+                            double ut = leg.recordedUTs[i];
+                            if (ut >= chain.EndUT - 0.01) continue; // the loop starts over at that instant
+                            double live = LiveAt(k, ut);
                             StandAt(live);
                             double off = (HeadOn(index, member, leg, target, ut, live, out bool _, out List<OrbitSegment> _)
                                 - InSpace(target, leg.lats[i], leg.lons[i], leg.alts[i], ut, live, psi)).magnitude;

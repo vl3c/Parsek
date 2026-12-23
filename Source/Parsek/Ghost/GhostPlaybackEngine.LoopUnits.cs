@@ -1403,7 +1403,7 @@ namespace Parsek
             }
 
             sec.bodyFixedShiftSeconds = launchCutShift;
-            sec.launchCut = unit.LaunchCutForCycle(secondaryCycle);
+            sec.launchCut = unit.LaunchCutForCycle(secondaryCycle)?.ForIndex(index);
             PositionBoundaryOverlapSecondaryAt(index, traj, ctx, sec, secondaryLoopUT, suppressVisualFx);
         }
 

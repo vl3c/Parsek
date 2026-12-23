@@ -38,7 +38,8 @@ namespace Parsek.Tests.Generators
             internal double MoonParkRevs = 3.4;
             internal Arrival ArriveBy = Arrival.Orbit;
             internal double SearchFromUT = 5.0e6;
-            /// <summary>Aerocapture: how often the ship flies through the air before it stays out of it.</summary>
+            /// <summary>Aerocapture: how often the ship flies through the air before it stays out of it. 0 with
+            /// <see cref="ParkFirstRevs"/> and <see cref="LandInTheEnd"/>: it lands from its parking orbit.</summary>
             internal int AirPasses = 1;
             /// <summary>Aerocapture: above zero, the ship brakes into orbit with its engine first (periapsis
             /// 80 km at Duna), goes round this many times, and lowers its periapsis into the air at an
@@ -47,7 +48,7 @@ namespace Parsek.Tests.Generators
             /// <summary>Aerocapture: above zero, the periapsis is raised out of the air at the first apoapsis
             /// after the last pass, and the ship goes round this many times on that orbit.</summary>
             internal double RaisedParkRevs;
-            /// <summary>Aerocapture with a raised orbit: come down from it in the end and land.</summary>
+            /// <summary>Aerocapture with a raised orbit (or no air pass): come down in the end and land.</summary>
             internal bool LandInTheEnd;
             /// <summary>Stock's rotation angle of the target at UT 0, which puts the air samples over the
             /// ground they were flown over.</summary>
@@ -441,6 +442,11 @@ namespace Parsek.Tests.Generators
             double lower = periUT + (Math.Floor(c.Opt.ParkFirstRevs) + 0.5) * 2.0 * Math.PI * Math.Sqrt(a * a * a / mu);
             c.TargetArcs.Add(new Arc { Orbit = park, FromUT = periUT });
             c.Segments.Add(Seg(park, target, periUT, lower));
+            if (c.Opt.AirPasses == 0)
+            {
+                AddLanding(c, park, lower, topR, mu);
+                return;
+            }
             park.GetStateAtUT(lower, out Vector3d high, out Vector3d slow);
             double low = AirPassRadius(body), aDip = 0.5 * (ra + low);
             var dip = Conic(high, Unit(slow) * Math.Sqrt(mu * (2.0 / ra - 1.0 / aDip)), mu, lower);
@@ -493,18 +499,25 @@ namespace Parsek.Tests.Generators
                 c.EndUT = leave;
                 if (!c.Opt.LandInTheEnd)
                     return;
-                raised.GetStateAtUT(leave, out Vector3d dr, out Vector3d dv);
-                double r0 = Len(dr), low = topR - SplitRuleV4.BodyOf(target).AtmosphereDepth - 20000.0;
-                var fall = Conic(dr, Unit(dv) * Math.Sqrt(mu * (2.0 / r0 - 2.0 / (r0 + low))), mu, leave);
-                double halfFall = Math.PI * Math.Sqrt(Math.Pow(0.5 * (r0 + low), 3) / mu);
-                double air = leave + InboundOffset(fall, leave, halfFall, topR);
-                c.TargetArcs.Add(new Arc { Orbit = fall, FromUT = leave });
-                c.Segments.Add(Seg(fall, target, leave, air));
-                c.AirStartUTs.Add(air);
-                c.AirEndUTs.Add(leave + InboundOffset(fall, leave, halfFall, low + 20000.0));
-                c.EndUT = c.AirEndUTs[c.AirEndUTs.Count - 1] + 30.0;
+                AddLanding(c, raised, leave, topR, mu);
                 return;
             }
+        }
+
+        // A burn at leave that drops the periapsis under the ground, the fall, and the descent.
+        private static void AddLanding(Chain c, BallisticExtrapolator.TwoBodyOrbit orbit, double leave, double topR, double mu)
+        {
+            string target = c.Opt.Target;
+            orbit.GetStateAtUT(leave, out Vector3d dr, out Vector3d dv);
+            double r0 = Len(dr), low = topR - SplitRuleV4.BodyOf(target).AtmosphereDepth - 20000.0;
+            var fall = Conic(dr, Unit(dv) * Math.Sqrt(mu * (2.0 / r0 - 2.0 / (r0 + low))), mu, leave);
+            double halfFall = Math.PI * Math.Sqrt(Math.Pow(0.5 * (r0 + low), 3) / mu);
+            double air = leave + InboundOffset(fall, leave, halfFall, topR);
+            c.TargetArcs.Add(new Arc { Orbit = fall, FromUT = leave });
+            c.Segments.Add(Seg(fall, target, leave, air));
+            c.AirStartUTs.Add(air);
+            c.AirEndUTs.Add(leave + InboundOffset(fall, leave, halfFall, low + 20000.0));
+            c.EndUT = c.AirEndUTs[c.AirEndUTs.Count - 1] + 30.0;
         }
 
         // Seconds after fromUT at which the falling conic is down at radius, before its low point.

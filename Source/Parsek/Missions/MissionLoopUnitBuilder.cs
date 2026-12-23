@@ -800,7 +800,10 @@ namespace Parsek
                 launchOrbitTurnOf: LaunchOrbitTurnOf(
                     committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
                 launchSideMemberIndices: SelectLaunchSideMembers(
-                    committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo));
+                    committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo),
+                arrivalCutShift: ResolveArrivalCutShift(
+                    mission, committed, memberIndices, reaimPlan, loiterCuts, arrivalHold,
+                    descentMemberIndices != null, bodyInfo));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -875,6 +878,35 @@ namespace Parsek
                             + end.ToString("F1", CultureInfo.InvariantCulture)
                         : "drawn as before (" + reason + ")"));
             return end;
+        }
+
+        /// <summary>
+        /// The shift of a re-aimed landing's samples before the cut of its parking orbit at the target
+        /// (<see cref="GhostPlaybackLogic.DecideArrivalCutShift"/>), null on every other unit. One Info line per
+        /// build of a unit that cuts a parking orbit there.
+        /// </summary>
+        private static ArrivalCutShift ResolveArrivalCutShift(
+            Mission mission, IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
+            ReaimMissionPlan? plan, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts,
+            in ArrivalHoldPlanner.ArrivalHoldResult hold, bool descentTrigger, IBodyInfo bodyInfo)
+        {
+            if (!plan.HasValue || bodyInfo == null)
+                return null;
+            string target = plan.Value.TargetBody;
+            bool holdsForTheGround = hold.Applied && !hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
+                && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(target);
+            ArrivalCutShift shift = GhostPlaybackLogic.DecideArrivalCutShift(
+                cuts, plan.Value.RecordedArrivalUT, target, descentTrigger, holdsForTheGround, committed,
+                memberIndices, bodyInfo.ReferenceBodyName, out double removed, out string reason);
+            if (removed > 0.0 && !SuppressLogging)
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{mission.Name}' target parking orbit cut by " +
+                    removed.ToString("F1", CultureInfo.InvariantCulture) + "s: recorded samples before it " +
+                    (reason == null
+                        ? "shifted to stay on their orbit from arrival="
+                            + shift.StartUT.ToString("F1", CultureInfo.InvariantCulture)
+                        : "drawn as before (" + reason + ")"));
+            return shift;
         }
 
         /// <summary>

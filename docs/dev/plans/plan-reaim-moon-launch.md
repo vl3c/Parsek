@@ -313,7 +313,8 @@ flight that goes through the air and back to space now stays whole, on either si
 ends in orbit or lands (`KeepLoiterAfterAirPassWhole`); the cadence already keeps room for it. If it ever
 has no room, a flight that stays in orbit keeps today's look (`cut-at-target`: any cut after the arrival)
 and a landing keeps the answer it had. No committed fixture's loop changes. A landing with no air pass
-before it still cuts its parking orbit and has the same step (todo REAIM-LANDING-CAPTURE-BURN-STEP).
+before it still cuts its parking orbit, and what was recorded before the cut is turned back by the time cut,
+so its burn stays on its orbit (todo REAIM-LANDING-CAPTURE-BURN-STEP, fixed 2026-12-23).
 
 **Measured** (`ReaimTurnedArrivalBurnTests.AirPass`; synthetic Kerbin to Duna: one pass, three passes, a
 raised orbit, a landing after it, and the first and last of these after an engine capture and a parking
