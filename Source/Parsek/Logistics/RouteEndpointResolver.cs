@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek.Logistics
@@ -25,12 +26,17 @@ namespace Parsek.Logistics
     /// recorded coordinates. Both need to know which route owns the endpoint, which is why
     /// that lookup happens on this step and nowhere earlier.</para>
     ///
-    /// <para>The proximity step is SKIPPED while the recorded endpoint is hidden by the Ghost
-    /// Chain Rule (<see cref="RouteEndpointChainHold"/>): the endpoint is then temporarily
-    /// missing, not lost, and a transfer would hand the route to a neighbour for good.</para>
+    /// <para>BEFORE ANY "NOT FOUND" (a miss of the identity steps) two questions are asked,
+    /// <see cref="FindReturnedShip"/> and <see cref="RouteEndpointChainHold"/>: is the ship back
+    /// under a new identity, and is it held back for a saved flight. A held ship is not lost, so
+    /// the proximity step does not run and no neighbour takes the route over.</para>
     /// </summary>
     internal static class RouteEndpointResolver
     {
+        /// <summary>The "not found" reason of an end with no surface to search (one in orbit), where
+        /// no nearby vessel can take its place. Hold presentation keys on it.</summary>
+        internal const string NoSurfaceFallbackReason = "pid-miss-no-surface-fallback";
+
         /// <summary>
         /// Minimal POCO surface used by <see cref="TrySurfaceFallbackPure"/>.
         /// Production callers convert the live <c>Vessel</c> list to this shape
@@ -405,23 +411,16 @@ namespace Parsek.Logistics
                 // EndpointResolutionStep.SurfaceProximity - the last step, so it returns
                 // either way.
                 //
-                // NOT WHILE THE ENDPOINT IS CHAIN-GHOSTED. A base a committed dock claims is
-                // despawned by a flight load after a rewind (and stays gone in every scene)
-                // until its chain tip respawns it with its identity;
-                // the two identity steps above miss for exactly that span, and proximity would
-                // REBIND the route to a craft parked nearby - permanently, since the neighbour's
-                // root part then wins the first step once the base is back
-                // (ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND). The endpoint is held as
-                // temporarily missing instead; a genuinely lost endpoint (no chain, or a
-                // terminated one) is not held and still transfers below.
-                double holdUT = ReadUniversalTime();
-                if (RouteEndpointChainHold.IsEndpointHeldLive(endpoint, holdUT,
-                        out RouteEndpointChainHold.ChainClaim holdingChain))
-                {
-                    RouteEndpointChainHold.LogHold(endpoint, holdingChain, holdUT);
-                    reason = RouteEndpointChainHold.HoldReason;
+                // NOT WHILE THE SHIP IS HELD for a saved flight: it is out of the world until
+                // that flight ends, the two identity steps above miss for exactly that span, and
+                // proximity would REBIND the route to a craft parked nearby - permanently, since
+                // the neighbour's root part then wins the first step once the ship is back
+                // (ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND). A ship no saved flight brings
+                // back is not held and still transfers below. And once the ship is back under a
+                // new identity it is the only candidate, wherever its neighbours stand.
+                Vessel returnedBase = FindReturnedShip(endpoint);
+                if (returnedBase == null && IsHeldForSavedFlight(endpoint, out reason))
                     return false;
-                }
 
                 CelestialBody body = ResolveBodyByName(endpoint.BodyName);
                 if (body == null)
@@ -434,7 +433,8 @@ namespace Parsek.Logistics
                     endpoint.Latitude, endpoint.Longitude, endpoint.Altitude);
 
                 List<SurfaceVesselSnapshot> snapshots = BuildSurfaceSnapshots(
-                    FlightGlobals.Vessels, endpoint.BodyName);
+                    returnedBase != null ? new List<Vessel> { returnedBase } : FlightGlobals.Vessels,
+                    endpoint.BodyName);
 
                 // THE ROUTE CONTEXT, resolved only on this step. Two things need it and
                 // nothing earlier does: the TRANSPORT EXCLUSION (a route must never pay or
@@ -512,11 +512,72 @@ namespace Parsek.Logistics
                         true,
                         ReadUniversalTime());
                 }
+                else if (returnedBase != null)
+                {
+                    // Back, but standing elsewhere: still the ship, like one that drove away.
+                    vessel = returnedBase;
+                    reason = string.Empty;
+                    return true;
+                }
                 return resolved;
             }
 
-            reason = "pid-miss-no-surface-fallback";
+            // An end with no surface to search (an orbital station): the same two questions
+            // before it reads as lost.
+            vessel = FindReturnedShip(endpoint);
+            if (vessel != null)
+                return true;
+            if (IsHeldForSavedFlight(endpoint, out reason))
+                return false;
+            reason = NoSurfaceFallbackReason;
             return false;
+        }
+
+        // The identities FindReturnedShip looks for, kept across calls so each logs the ship it
+        // found once per change and reads the link rows once per link-row version.
+        private static readonly LiveStationIdentityCache returnedShips =
+            new LiveStationIdentityCache("Logistics", "route-endpoint");
+
+        /// <summary>
+        /// The live vessel that IS the endpoint's ship under another identity, or null. The end of
+        /// a saved flight spawns its ship with a new guid, pid and part flightIDs
+        /// (<c>VesselSpawner.RegenerateVesselIdentity</c>), and only the identity link row it writes
+        /// names the ship it continues, so the root-part and pid steps cannot find it. The
+        /// persisted endpoint is NOT rebound: the recorded identity finds the ship again after
+        /// another rewind too, while two spawns of one ship are not linked to each other. A vessel
+        /// another endpoint of the same route is bound to is never the answer.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Vessel FindReturnedShip(RouteEndpoint endpoint)
+        {
+            if (VesselLaunchIdentity.KnownGuidOrNull(endpoint.LaunchGuid) == null) return null;
+            Vessel v = LiveStationVessels.Find(
+                returnedShips.For(endpoint.VesselPersistentId, endpoint.LaunchGuid), out _, out _);
+            if (v == null) return null;
+            bool otherEnd = RouteEndpointTransfer.IsOtherRouteEndpoint(
+                v.persistentId, RouteEndpointTransfer.TryReadLaunchGuid(v), ResolveRootPartFlightId(v),
+                RouteEndpointTransfer.CollectOtherEndpointIdentities(
+                    RouteEndpointTransfer.FindOwnersLive(endpoint), endpoint), out _);
+            ParsekLog.VerboseRateLimited("Logistics",
+                "endpoint-returned-ship-" + EndpointLogKey(endpoint) + "-"
+                + v.persistentId.ToString(CultureInfo.InvariantCulture) + (otherEnd ? "-other" : ""),
+                "Endpoint ship is back under a new identity: recordedPid="
+                + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
+                + " livePid=" + v.persistentId.ToString(CultureInfo.InvariantCulture)
+                + " vessel='" + (v.vesselName ?? "<none>") + "'"
+                + (otherEnd ? " - refused, another endpoint of the route is bound to it" : " - endpoint not rebound"));
+            return otherEnd ? null : v;
+        }
+
+        private static bool IsHeldForSavedFlight(RouteEndpoint endpoint, out string reason)
+        {
+            reason = string.Empty;
+            double nowUT = ReadUniversalTime();
+            if (!RouteEndpointChainHold.IsEndpointHeldLive(endpoint, nowUT, out SavedFlightHold.Answer hold))
+                return false;
+            RouteEndpointChainHold.LogHold(endpoint, hold, nowUT);
+            reason = RouteEndpointChainHold.FormatReason(hold.UntilUT);
+            return true;
         }
 
         /// <summary>

@@ -408,7 +408,7 @@ namespace Parsek
         /// format). Built once per ~1 Hz cache refresh, read by route.Id while drawing, so
         /// no IMGUI frame recomputes them. In-memory only; nothing persists.
         /// </summary>
-        private struct RouteLegibility
+        internal struct RouteLegibility
         {
             // Countdown: the branch and seconds (the Next sort key), the run-scheduled gate
             // (a Paused route not armed by Send shows "-"), and the rendered cell, hover and
@@ -460,6 +460,11 @@ namespace Parsek
             public string HoldText;
             public string HoldShort;
             public string HoldCellText;
+            // A running route has lost an end (RouteLostEnd.TryGet): the Status cell reads
+            // "Broken: destination lost" in red although the route's status stays Active.
+            // OriginLost: the lost end is the origin.
+            public bool EndLost;
+            public bool OriginLost;
 
             // The dated last-partial-delivery report; null when the latest delivery was
             // full or none happened. Shown on every status: it reports a past loss.

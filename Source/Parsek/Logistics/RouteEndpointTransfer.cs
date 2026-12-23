@@ -977,6 +977,13 @@ namespace Parsek.Logistics
                 }
 
                 rebound++;
+                // The end is found again, so a loss a run recorded for it is over: a running
+                // route must not keep reading as broken until its next run.
+                if (owner.Route.Status != RouteStatus.EndpointLost
+                    && RouteLostEnd.IsLoss(owner.Route.LastHoldKind, owner.Route.LastHoldDetail)
+                    && RouteLostEnd.NamesEnd(owner.Route.LastHoldDetail,
+                        owner.Role == EndpointRole.Origin, owner.StopIndex))
+                    owner.Route.ClearHold("endpoint-transferred");
                 ParsekLog.Info(Tag, FormatTransferLine(
                     owner.Route.Id, owner.Role, owner.StopIndex,
                     recorded.VesselPersistentId, oldName,

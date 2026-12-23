@@ -803,6 +803,20 @@ namespace Parsek.Tests
             Assert.False(RouteStationOrbitGate.TryParseStationCause("stop-1-endpoint-station-off-orbit:Match", out _, out _));
         }
 
+        // catches (GAP4-1): the window's standing station hold written to a copy of the row's
+        // values, so the reason the route is held for reached the row only at the next crossing.
+        [Fact]
+        public void WindowRow_ShowsTheStandingStationHoldAtOnce()
+        {
+            Route route = StationRoute();
+            BuildBacking(DockFixture(MovedStation()), route);
+            var leg = new LogisticsWindowUI.RouteLegibility();
+            LogisticsWindowUI.ApplyStandingEndpointHold(route, ref leg, 1100.0,
+                (RouteEndpoint e, out string reason) => { reason = string.Empty; return true; }, null);
+            Assert.Equal("Held: " + LogisticsHoldClauses.CompactDestinationStationMoved, leg.HoldCellText);
+            Assert.Equal("Held: " + LogisticsHoldClauses.DestinationStationMovedOffOrbit + ".", leg.HoldText);
+        }
+
         // catches: the off-orbit hold reading as the generic "destination lost" text (which
         // points the player at Re-scan or Delete), or the token drifting from what the
         // presentation keys on.

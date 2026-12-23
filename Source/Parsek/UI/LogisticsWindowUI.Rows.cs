@@ -173,7 +173,8 @@ namespace Parsek
                 WrapStatusStyleFor(leg.Status.Color), GUILayout.Width(ColW_Status));
 
             DrawRouteInteractCell(route, section, sendingOnce, pausingAfterRun,
-                LogisticsRoutePresentation.BrokenShortReason(leg.Status), leg);
+                RouteStatusPolicy.Broken(route.Status)
+                    ? LogisticsRoutePresentation.BrokenShortReason(leg.Status) : null, leg);
 
             GUILayout.EndHorizontal();
             CaptureRevealRow(route);
