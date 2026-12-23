@@ -14,15 +14,12 @@ Not released yet.
   your color and your suit. (MP-SETTINGS-SECTION)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
+- **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
+  flown. You can only see them. (MP-RIVALS-IN-FLIGHT)
 
 ## 1.0.6
 
 Not released yet.
-
-### Multiplayer
-
-- **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
-  flown. You can only see them. (MP-RIVALS-IN-FLIGHT)
 
 ### Ghosts
 
