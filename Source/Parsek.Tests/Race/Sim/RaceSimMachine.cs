@@ -149,7 +149,7 @@ namespace Parsek.Tests.Race.Sim
             PublicStateResult result = own.Snapshot(sharedFlights);
             if (LeavesHeldOut && result.Shared != null)
                 result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>(),
-                    result.Shared.Milestones.ToList());
+                    result.Shared.Milestones.ToList(), null, null, result.Shared.SaveMarks, result.Shared.DebugCompletions);
             return result;
         }
 

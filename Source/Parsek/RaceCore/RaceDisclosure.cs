@@ -12,6 +12,9 @@ namespace Parsek
         /// <summary>The words of <see cref="StandingGame.ContentDiffers"/>; a newer Parsek may have more.</summary>
         internal const string DiffersInTree = "tree", DiffersInPhysics = "physics", DiffersInPlanets = "planets", DiffersInParts = "parts";
 
+        /// <summary>The detail of a save mark that a contract's reward left, beside the three of <see cref="ToolUseDecision"/>.</summary>
+        internal const string CheatedContract = "contract";
+
         internal RaceModDiff Mods = new RaceModDiff();
 
         /// <summary>The <see cref="RaceDifficulty.Keys"/> with another value.</summary>
@@ -32,7 +35,10 @@ namespace Parsek
         /// <summary>The first mark on the whole save: nothing from its date on scores. Null with none.</summary>
         internal StandingMark? SaveMark;
 
-        internal bool IsAny => TestTooling || SaveMark != null || Settings.Count + Mods.Count + ContentDiffers.Length > 0;
+        /// <summary>How many milestone dates the player's debug menu made. The board has none of them.</summary>
+        internal int DebugCompleted;
+
+        internal bool IsAny => TestTooling || DebugCompleted > 0 || SaveMark != null || Settings.Count + Mods.Count + ContentDiffers.Length > 0;
 
         /// <summary>What one of the two does not say is no difference.</summary>
         /// <param name="standing">Null for a player who has shared nothing yet.</param>
@@ -43,6 +49,7 @@ namespace Parsek
                 return found;
             found.TestTooling = standing.Game.TestTooling;
             found.SaveMark = RaceBoard.First(standing.SaveMarks);
+            found.DebugCompleted = standing.DebugCompletions.Count;
             if (standing.Game.ContentDiffers != null)
                 found.ContentDiffers = standing.Game.ContentDiffers.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             if (standing.Game.Mods != null && race.ModList != null)

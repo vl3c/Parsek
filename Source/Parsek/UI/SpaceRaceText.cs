@@ -268,8 +268,17 @@ namespace Parsek
 
         private static string SaveMarkWords(StandingMark mark)
         {
-            return mark.MarkKind == ResearchMark ? "research under another tech tree"
-                : "a debug action outside a flight";
+            if (mark.MarkKind == ResearchMark)
+                return "research under another tech tree";
+            // These come from the ledger, whether a flight was recorded or not.
+            switch (mark.MarkKind == FactCapture.DebugProgression ? mark.Detail : null)
+            {
+                case ToolUseDecision.FundsDetail:
+                case ToolUseDecision.ScienceDetail:
+                case ToolUseDecision.ReputationDetail: return "cheated " + mark.Detail;
+                case RaceDisclosure.CheatedContract: return "a contract from the debug menu";
+                default: return "a debug action outside a flight";
+            }
         }
 
         private static string DayLength(GameCalendar calendar)
@@ -372,6 +381,7 @@ namespace Parsek
             int modsAtLeast = Some("Other mods: ", mods, modCount, 0).Length;
             int differencesAtLeast = modsAtLeast + Some("Other settings: ", settings, settings.Count, 0).Length;
             text = WithIfItFits(text, SaveMarkSentence(player), 0);
+            text = WithIfItFits(text, DebugCompletedSentence(player), 0);
             text = WithIfItFits(text, differs.ContentDiffers.Length > 0 ? " Has " + Differs(differs) + "." : null, 0);
             text = WithIfItFits(text, FilesChangedSentence(player), 0);
             text = WithIfItFits(text, DisagreesSentence(player), differencesAtLeast);
@@ -414,6 +424,13 @@ namespace Parsek
         {
             return player.Disclosure.SaveMark == null ? null
                 : " Nothing scores from " + RaceText.Day(player.SaveMarkDay) + " on: " + SaveMarkWords(player.Disclosure.SaveMark.Value) + ".";
+        }
+
+        private static string DebugCompletedSentence(RacePlayerBlock player)
+        {
+            int count = player.Disclosure.DebugCompleted;
+            return count == 0 ? null : count == 1 ? " One milestone from the debug menu is left out."
+                : " " + count.ToString(Ic) + " milestones from the debug menu are left out.";
         }
 
         private static string DisagreesSentence(RacePlayerBlock player)

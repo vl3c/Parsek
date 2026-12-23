@@ -110,11 +110,16 @@ namespace Parsek
         /// <summary>What the flights of <see cref="Recordings"/> left standing, in the order of a standing.</summary>
         internal readonly IReadOnlyList<StandingLeftover> Leftovers;
         internal readonly IReadOnlyList<StandingFlag> Flags;
+        /// <summary><see cref="Standing.SaveMarks"/>, in one order.</summary>
+        internal readonly IReadOnlyList<StandingMark> SaveMarks;
+        /// <summary><see cref="Standing.DebugCompletions"/>, in one order.</summary>
+        internal readonly IReadOnlyList<StandingDebugCompletion> DebugCompletions;
         /// <summary>The last moment any shared flight covers; 0 with none.</summary>
         internal readonly double FrontierUT;
 
         internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees,
-            List<PublicMilestone> milestones, List<StandingLeftover> leftovers = null, List<StandingFlag> flags = null)
+            List<PublicMilestone> milestones, List<StandingLeftover> leftovers = null, List<StandingFlag> flags = null,
+            IReadOnlyList<StandingMark> saveMarks = null, IReadOnlyList<StandingDebugCompletion> debugCompletions = null)
         {
             leftovers = leftovers ?? new List<StandingLeftover>();
             flags = flags ?? new List<StandingFlag>();
@@ -122,6 +127,8 @@ namespace Parsek
             flags.Sort(StandingFlag.Compare);
             Leftovers = leftovers.AsReadOnly();
             Flags = flags.AsReadOnly();
+            SaveMarks = saveMarks ?? new StandingMark[0];
+            DebugCompletions = debugCompletions ?? new StandingDebugCompletion[0];
             recordings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             trees.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             Recordings = recordings.AsReadOnly();

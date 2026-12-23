@@ -97,6 +97,7 @@ namespace Parsek
                 session.SharedThrough = shared.Through;
                 session.TestToolingInSave = facts.TestTooling;
                 session.SaveMarksInSave = facts.SaveMarks;
+                session.DebugCompletionsInSave = facts.DebugCompletions;
                 ParsekRaceBoot.TakeFactsOfSave(session);
             }
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
@@ -155,7 +156,7 @@ namespace Parsek
         {
             bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
             shared.Note(RaceSession.Current?.Sync.SharedThrough ?? 0);
-            facts.Note(ParsekRaceBoot.TestToolingUsed, ParsekRaceBoot.SaveMarks());
+            facts.Note(ParsekRaceBoot.TestToolingUsed, ParsekRaceBoot.SaveMarks(), RaceExportSource.DebugCompletions());
             int handlerWritten;
             int written = RaceScenarioChildren.WriteBack(
                 keptNode, node, verbatim ? null : childHandlers, out handlerWritten);

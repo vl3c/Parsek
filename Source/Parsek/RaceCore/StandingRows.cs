@@ -62,6 +62,14 @@ namespace Parsek
         internal double UT;
     }
 
+    /// <summary>A milestone date that a button or a command of KSP's debug menu made (<c>DEBUG_COMPLETION</c>). The board drops it.</summary>
+    internal struct StandingDebugCompletion
+    {
+        /// <summary>As <see cref="StandingMilestone.MilestoneId"/>.</summary>
+        internal string MilestoneId;
+        internal double UT;
+    }
+
     /// <summary>A vessel a flight left in the world, and how long it stood there (<c>L</c>). One row at most for a flight.</summary>
     internal struct StandingLeftover
     {

@@ -131,7 +131,7 @@ namespace Parsek
 
         /// <summary>
         /// The tools already on when a recording starts, noted at its start: changed gravity, the
-        /// test tooling live at that moment and an install that is not the race's (design 7.12).
+        /// test tooling live at that moment, KSP's cheat switches and an install that is not the race's (design 7.12).
         /// </summary>
         internal void NoteToolsOnAtStart(string gravityDetail, double startUT)
         {
@@ -140,12 +140,9 @@ namespace Parsek
             List<string> live = FactCapture.LiveTestTooling();
             for (int i = 0; live != null && i < live.Count; i++)
                 NoteToolUse(ToolKind.TestTooling, live[i], startUT);
-            if (FactCapture.ContentTreeDiffers)
-                NoteToolUse(ToolKind.ContentDiffers, ToolUseDecision.TreeDetail, startUT);
-            if (FactCapture.ContentPhysicsDiffers)
-                NoteToolUse(ToolKind.ContentDiffers, ToolUseDecision.PhysicsDetail, startUT);
-            if (FactCapture.ContentPlanetsDiffer)
-                NoteToolUse(ToolKind.ContentDiffers, ToolUseDecision.PlanetsDetail, startUT);
+            foreach (string leftOn in DebugActions.LeftOn())
+                NoteToolUse(ToolKind.DebugAction, leftOn, startUT);
+            BeginToolLooks(startUT);
         }
 
         /// <summary>

@@ -68,6 +68,8 @@ namespace Parsek.Tests.Generators
 
         /// <summary>What the player did beside flying: hired, built, bought.</summary>
         internal int Booked;
+        internal StandingMark[] SaveMarks = new StandingMark[0];
+        internal StandingDebugCompletion[] DebugCompletions = new StandingDebugCompletion[0];
         /// <summary>A mission is flown, or waits for its merge.</summary>
         internal bool Pending;
         /// <summary>How many of them the player threw away.</summary>
@@ -146,7 +148,8 @@ namespace Parsek.Tests.Generators
                 recs.AddRange(rows);
             }
             return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList(),
-                Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList()) };
+                Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList(),
+                SaveMarks, DebugCompletions) };
         }
 
         /// <summary>The mission and, once all its flights' files are there, their proofs.</summary>

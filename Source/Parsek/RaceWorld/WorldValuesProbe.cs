@@ -36,6 +36,12 @@ namespace Parsek
             return reading;
         }
 
+        /// <summary>The settings alone, which is little enough to do once a second.</summary>
+        internal static double[] ReadSettings()
+        {
+            return RaceWorldValues.Settings.Select(name => Convert.ToDouble(Property(name).GetValue(null, null))).ToArray();
+        }
+
         internal static PropertyInfo Property(string name)
         {
             return typeof(PhysicsGlobals).GetProperty(name, BindingFlags.Public | BindingFlags.Static)

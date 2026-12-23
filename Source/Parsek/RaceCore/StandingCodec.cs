@@ -42,6 +42,7 @@ namespace Parsek
         internal const string NodeMissionName = "MISSION";
         internal const string NodeDisclosure = "DISCLOSURE";
         internal const string NodeSaveMark = "SAVE_MARK";
+        internal const string NodeDebugCompletion = "DEBUG_COMPLETION";
         internal const string KeyTestTooling = "testTooling";
         internal const string KeyContentDiffers = "contentDiffers";
         internal const string NodeSeen = "SEEN";
@@ -106,6 +107,7 @@ namespace Parsek
                 || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
                 || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason)
+                || !TryReadDebugCompletions(node, read, out reason)
                 || !TryReadSeen(node, read, out reason))
             {
                 // What a newer format may hold is not known here, so a value is not bad for it.
@@ -274,6 +276,20 @@ namespace Parsek
                     || !TryReadNumber(row, KeyUT, out mark.UT, out reason))
                     return false;
                 marks.Add(mark);
+            }
+            return true;
+        }
+
+        private static bool TryReadDebugCompletions(ConfigNode node, Standing s, out string reason)
+        {
+            reason = null;
+            foreach (ConfigNode row in Rows(node.GetNode(NodeDisclosure), NodeDebugCompletion))
+            {
+                var completion = new StandingDebugCompletion();
+                if (!RaceLinkCodec.TryReadString(row, KeyId, out completion.MilestoneId, out reason)
+                    || !TryReadNumber(row, KeyUT, out completion.UT, out reason))
+                    return false;
+                s.DebugCompletions.Add(completion);
             }
             return true;
         }

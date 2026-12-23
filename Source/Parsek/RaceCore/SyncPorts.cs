@@ -125,8 +125,6 @@ namespace Parsek
         internal ICollection<string> KnownBodies;
         internal StandingLook Look;
         internal StandingGame Game;
-        /// <summary><see cref="Standing.SaveMarks"/>, in one order.</summary>
-        internal IReadOnlyList<StandingMark> SaveMarks = new StandingMark[0];
         /// <summary>
         /// The digest of the last standing this PC wrote. Asked only when that one does not read, else it says for
         /// itself what was shared. Null: this player never shared (<see cref="RaceSync.DigestNotKnown"/>).

@@ -60,6 +60,8 @@ namespace Parsek
         /// <summary>The same of its <see cref="RaceFactsNode"/>.</summary>
         internal bool TestToolingInSave;
         internal IReadOnlyList<StandingMark> SaveMarksInSave = new StandingMark[0];
+        /// <summary>The milestones a debug button completed, as the loaded save holds them.</summary>
+        internal IReadOnlyList<StandingDebugCompletion> DebugCompletionsInSave = new StandingDebugCompletion[0];
 
         /// <summary>
         /// How this install's tech tree and parts differ from the race's: what the player accepted to
@@ -107,9 +109,8 @@ namespace Parsek
         /// <param name="inFlight">The scene is a flight.</param>
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
         /// <param name="saveFolder">The loaded save's folder name.</param>
-        /// <param name="saveMarks"><see cref="SyncInputs.SaveMarks"/>; null for none.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            StandingGame game, bool inFlight, bool loadedSave, string saveFolder, IReadOnlyList<StandingMark> saveMarks = null)
+            StandingGame game, bool inFlight, bool loadedSave, string saveFolder)
         {
             string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory, RaceSaveScan.Read);
             isSharing = true;
@@ -128,7 +129,6 @@ namespace Parsek
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 Game = game,
-                SaveMarks = saveMarks ?? new StandingMark[0],
                 LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,

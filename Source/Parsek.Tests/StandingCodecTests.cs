@@ -98,6 +98,7 @@ namespace Parsek.Tests
             Assert.Empty(s.Recordings);
             Assert.Empty(s.Trees);
             Assert.Empty(s.SaveMarks);
+            Assert.Empty(s.DebugCompletions);
             Assert.Empty(s.Leftovers);
             Assert.Empty(s.Flags);
         }

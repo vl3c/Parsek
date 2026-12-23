@@ -636,6 +636,10 @@ namespace Parsek
             ScreenMessage("Recording STARTED (auto)", 2f);
         }
 
+        void OnDifficultySettingsShown(DifficultyOptionsMenu menu) => recorder?.NoteSettingsWindow(true);
+
+        void OnDifficultySettingsDismissed(DifficultyOptionsMenu menu, bool applied) => recorder?.NoteSettingsWindow(false);
+
         void OnVesselWasModified(Vessel v)
         {
             if (v == null || GhostMapPresence.IsGhostOrDroneVessel(v.persistentId))

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using UnityEngine;
 
@@ -92,6 +93,7 @@ namespace Parsek
         public void Awake()
         {
             DontDestroyOnLoad(gameObject);
+            FactCapture.ContentLook = LookAtContentAgain;
             RaceFreeze.Install(RewatchHooks.CallIsRunning);
             RaceFreeze.InstallReturnPoint(ReadReturnPointOpen);
             // Instance handlers: stock's event delegate throws on a static one.
@@ -258,7 +260,7 @@ namespace Parsek
                 transportKey = key;
             }
             session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed, ContentDiffers()), inFlight, loadedSave,
-                saveFolder, SaveMarks());
+                saveFolder);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>
@@ -343,8 +345,37 @@ namespace Parsek
         /// </summary>
         private static void NoteContentOf(RaceSession session)
         {
+            settingsSeen = null;
             RaceContentDiff differs = session.Link.ContentTableId != null ? session.ContentDiff : RaceContentDiff.None;
             FactCapture.NoteContentDiffers(differs.TreeDiffers, differs.PhysicsDiffers, differs.PlanetsDiffer, differs.Changed);
+        }
+
+        // PhysicsGlobals at the last look; null when it is the first after a load, and one may have moved in between.
+        private static double[] settingsSeen;
+        internal static Func<double[]> ReadSettingsForTesting;
+
+        /// <summary>
+        /// Asked at a recording's start and end and once a second between (<see cref="FactCapture.ContentLook"/>): a
+        /// slider of the debug menu's Physics page has no event. The whole comparison runs only when a setting moved.
+        /// </summary>
+        internal static void LookAtContentAgain()
+        {
+            RaceSession session = RaceSession.Current;
+            if (session == null || session.Link.ContentTableId == null)
+                return;
+            double[] now;
+            try
+            {
+                now = ReadSettingsForTesting != null ? ReadSettingsForTesting() : WorldValuesProbe.ReadSettings();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited(Tag, "physics-look", "Physics settings not read during a flight: " + ex.Message);
+                return;
+            }
+            if (settingsSeen == null || !now.SequenceEqual(settingsSeen))
+                NoteContentOf(session);
+            settingsSeen = now;
         }
 
         /// <summary><see cref="StandingGame.ContentDiffers"/> of this game.</summary>
@@ -367,7 +398,7 @@ namespace Parsek
         /// <summary>The save's dated marks as a race file holds them.</summary>
         internal static List<StandingMark> SaveMarks()
         {
-            return FactCapture.SaveMarks().ConvertAll(m => new StandingMark { MarkKind = m.Kind, Detail = m.Detail, UT = m.UT });
+            return RaceExportSource.KeptSaveMarks();
         }
 
         /// <summary>
@@ -380,6 +411,8 @@ namespace Parsek
                 FactCapture.NoteTestTooling("in-save");
             foreach (StandingMark mark in session.SaveMarksInSave)
                 FactCapture.NoteSaveMark(mark.MarkKind, mark.Detail, mark.UT);
+            foreach (StandingDebugCompletion completion in session.DebugCompletionsInSave)
+                FactCapture.NoteDebugCompletion(completion.MilestoneId, completion.UT);
         }
 
         /// <summary>

@@ -12,6 +12,14 @@ namespace Parsek
         internal double UT;
     }
 
+    /// <summary>A milestone that a debug button completed, and when.</summary>
+    internal struct DebugCompletion
+    {
+        /// <summary>As the ledger names it (<see cref="GameStateRecorder.QualifyMilestoneId"/>).</summary>
+        internal string MilestoneId;
+        internal double UT;
+    }
+
     /// <summary>
     /// Whether this session records the facts only a race reads: which tools a flight used, and what
     /// happened to a vessel outside its recording (multiplayer design 7.12, plan R3E-06). The capture
@@ -28,7 +36,8 @@ namespace Parsek
     ///
     /// <para>And what the loaded race save's install differs in from its race (plan R3E-25), which the
     /// flights made meanwhile carry, and the dated marks of the save itself (<see cref="SaveMarks"/>).
-    /// The first goes with the switch, the second with the save.</para>
+    /// The first goes with the switch, the second with the save, and so do the milestones a debug button
+    /// completed (<see cref="DebugCompletions"/>, plan R3E-09).</para>
     /// </summary>
     internal static class FactCapture
     {
@@ -42,6 +51,14 @@ namespace Parsek
         /// <summary>The kind of a <see cref="SaveMark"/>: a node bought while the tree was another one;
         /// the detail is the node's id.</summary>
         internal const string ResearchUnderOtherTree = "research-under-other-tree";
+
+        /// <summary>The kind of a <see cref="SaveMark"/>: a debug button that adds technology or progress,
+        /// pressed while no flight was recorded; the detail is the action's name.</summary>
+        internal const string DebugProgression = "debug-progression";
+
+        /// <summary>One left click on Max Progression completes 392 milestones; a save that rewinds and does it
+        /// again and again must not grow without end.</summary>
+        internal const int MaxDebugCompletions = 2000;
 
         /// <summary>False until <see cref="ArmForLoadedSave"/> says otherwise, its only writer.</summary>
         internal static bool Armed { get; private set; }
@@ -65,6 +82,7 @@ namespace Parsek
         internal static HashSet<string> ChangedPartNames { get; private set; }
 
         private static List<SaveMark> saveMarks;
+        private static Dictionary<string, DebugCompletion> debugCompletions;
 
         // The test tools live in this process. No load ends one: the seam stays armed until the game
         // quits, and a batch runs on across the scene loads its own tests make. No initializers:
@@ -130,6 +148,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Looks again whether the install is the race's; the race host sets it. A slider of KSP's debug menu can
+        /// move a physics setting in the middle of a flight.
+        /// </summary>
+        internal static Action ContentLook;
+
+        internal static void LookAtContentAgain()
+        {
+            if (Armed && ContentLook != null)
+                ContentLook();
+        }
+
+        /// <summary>
         /// Marks the loaded race save, once per (kind, detail) at the least date said; only a change is
         /// logged. Nothing outside a race save.
         /// </summary>
@@ -164,6 +194,43 @@ namespace Parsek
             return marks;
         }
 
+        /// <summary>
+        /// Keeps that a debug button completed a milestone, each (id, date) once. False when nothing was added.
+        /// Nothing outside a race save. It writes no log line: one press completes hundreds, and its caller says so once.
+        /// </summary>
+        internal static bool NoteDebugCompletion(string milestoneId, double ut)
+        {
+            if (!Armed || string.IsNullOrEmpty(milestoneId) || double.IsNaN(ut) || double.IsInfinity(ut))
+                return false;
+            debugCompletions = debugCompletions ?? new Dictionary<string, DebugCompletion>(StringComparer.Ordinal);
+            string key = ut.ToString("R", CultureInfo.InvariantCulture) + " " + milestoneId;
+            if (debugCompletions.ContainsKey(key))
+                return false;
+            if (debugCompletions.Count >= MaxDebugCompletions)
+            {
+                ParsekLog.WarnRateLimited(Tag, "debug-completions-full", "Debug completion not kept, the list is full: "
+                    + "limit=" + MaxDebugCompletions.ToString(CultureInfo.InvariantCulture) + " id=" + milestoneId);
+                return false;
+            }
+            debugCompletions.Add(key, new DebugCompletion { MilestoneId = milestoneId, UT = ut });
+            return true;
+        }
+
+        /// <summary>The milestones debug buttons completed in the loaded race save, by date, then id; empty when none.</summary>
+        internal static List<DebugCompletion> DebugCompletions()
+        {
+            var all = debugCompletions != null ? new List<DebugCompletion>(debugCompletions.Values) : new List<DebugCompletion>();
+            all.Sort((a, b) =>
+            {
+                int c = a.UT.CompareTo(b.UT);
+                return c != 0 ? c : string.CompareOrdinal(a.MilestoneId, b.MilestoneId);
+            });
+            return all;
+        }
+
+        /// <summary>How many <see cref="SaveMarks"/> and <see cref="DebugCompletions"/> there are.</summary>
+        internal static int KeptCount => (saveMarks?.Count ?? 0) + (debugCompletions?.Count ?? 0);
+
         private static void ForgetContentDiffers()
         {
             ContentTreeDiffers = false;
@@ -179,6 +246,7 @@ namespace Parsek
             ForgetContentDiffers();
             TestToolingUsed = false;
             saveMarks = null;
+            debugCompletions = null;
         }
 
         /// <summary>The command seam is armed, from now until the game quits.</summary>

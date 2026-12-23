@@ -106,7 +106,7 @@ namespace Parsek
                 flags.Add(kept);
             }
             return new PublicState(state.Recordings.ToList(), state.Trees.ToList(), state.NotReadyTrees.ToList(),
-                state.Milestones.ToList(), leftovers, flags);
+                state.Milestones.ToList(), leftovers, flags, state.SaveMarks, state.DebugCompletions);
         }
 
         private static double? First(double? a, double? b)
