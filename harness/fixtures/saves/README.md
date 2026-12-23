@@ -497,6 +497,14 @@ nothing in the harness requires it (H71 flew green without it). Drift-gated by
 `harness/lib/test_career_earned_ksc.py` (`--check` byte identity, shape, and the pad
 sibling's ledger extending this one by exactly its accept row).
 
+## career-earned-ksc-jeb-home (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
+
+`career-earned-ksc` plus ONE `KerbalRecovered` ledger row (type 34, UT 348.08, tagged to
+`5436a7e8...`), the RW-29 host. The base was harvested before a crewed recovery wrote that row,
+so its Jebediah Kerman reads held for ever; here he is home, as in every career since 1.0.
+Built by `harness/tools/build_career_earned_ksc_jeb_home.py` and drift-gated by
+`harness/lib/test_career_earned_ksc_jeb_home.py`.
+
 ## career-earned-ksc-retired-milestone (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
 
 `career-earned-ksc` plus ONE `LEDGER_TOMBSTONES` entry (the ParsekScenario node's last

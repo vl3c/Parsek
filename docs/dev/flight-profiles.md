@@ -221,7 +221,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 187 hosts serve 925 lanes.
+The host is the leaf of `fixture.saveTemplate`. 188 hosts serve 925 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -251,10 +251,10 @@ The host is the leaf of `fixture.saveTemplate`. 187 hosts serve 925 lanes.
 | jool-orbit-recorded | 8 | B 6, V 2 |
 | mun-orbit-recorded | 8 | FW 2, TP 2, V 2, GUI 1, H 1 |
 | bdock-redock-transfer-recorded | 7 | LSD 5, IR 1, RDK 1 |
-| career-earned-ksc | 7 | GUI 2, H 1, KB 1, QL 1, RW 1, ST 1 |
 | duna-direct-recorded | 7 | V 5, B 1, GUI 1 |
 | duna-park-recorded | 7 | TP 2, AT 1, FAR 1, LH 1, V 1, WL 1 |
 | miner-rover-watched | 7 | MINE 7 |
+| career-earned-ksc | 6 | GUI 2, H 1, KB 1, QL 1, ST 1 |
 | career-gs1-two-stage-pad | 6 | RF 2, L 1, MV 1, QL 1, STR 1 |
 | jool-park-nerv | 6 | B 5, S 1 |
 | lab-lko-seeded-transmit | 6 | LAB 3, RF 2, RC 1 |
@@ -334,6 +334,7 @@ The host is the leaf of `fixture.saveTemplate`. 187 hosts serve 925 lanes.
 | bdock-relative-recorded | 1 | LSD 1 |
 | bdock-station-pad | 1 | BDOCK 1 |
 | bop-orbit-recorded | 1 | V 1 |
+| career-earned-ksc-jeb-home | 1 | RW 1 |
 | career-earned-ksc-retired-milestone | 1 | TL 1 |
 | career-earned-pad-oldgen | 1 | GC 1 |
 | career-idless-same-name-pad | 1 | L 1 |
@@ -2477,7 +2478,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RW-26-takeback-survives-f5-f9 | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | ORDER CLAUSE ADDED 2026-12-05, NOT YET RE... |
 | RW-27-facility-upgrade-earlier | operator | career-pad-craft | seam | Kerbin | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-07 |
 | RW-28-cheat-rows-kept-on-rewind | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-12 |
-| RW-29-standin-retired-dismissed-across-rewind | nightly | career-earned-ksc | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| RW-29-standin-retired-dismissed-across-rewind | nightly | career-earned-ksc-jeb-home | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | RW-3-save-reload-takeback | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | RW-4-claimed-vessel-disposal | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
 | RW-5-rewind-refly-discard | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, save +2 | LedgerGroundTruth | LIVE-PROVEN 2026-10-28 |
