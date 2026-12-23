@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.Reaim
+{
+    // Looped flights to another planet that START AT A MOON of the launch planet (todo
+    // REAIM-MOON-LAUNCH, docs/dev/plans/plan-reaim-moon-launch.md). The planets line up once a
+    // synodic period; the moon is at its recorded place round its planet once a moon orbit. The two
+    // never coincide, so the launch goes at the whole moon orbit nearest the window (owner ruling
+    // 2026-12-22: the ship leaves "when Minmus is back in place"): the climb out of the moon's SOI and
+    // the fall past the planet replay on the recorded path, and the planet departure is off the best
+    // day by at most half a moon orbit. The window's transfer is solved for the day it is flown on.
+    // From the ground of a moon that turns under its pad (Minmus) the launch is on a whole moon day and
+    // the ship circles the moon a few times more until the moon is in place.
+    //
+    // PURE: plain doubles and recorded segments, no Unity.
+
+    /// <summary>
+    /// What a launch from the ground of a moon that turns under its pad needs besides the moon's place
+    /// (<see cref="MoonLaunchTiming"/>): the moon's day, and the recorded parking orbit there that the
+    /// ship can circle a few times more.
+    /// </summary>
+    internal sealed class MoonPadWait
+    {
+        /// <summary>The moon's rotation period: the pad is back under the recorded climb once a day.</summary>
+        internal double PadDaySeconds { get; }
+        /// <summary>One revolution of the recorded parking orbit.</summary>
+        internal double ParkPeriodSeconds { get; }
+        /// <summary>The recorded end of the parking orbit. The wait repeats the whole revolution before
+        /// it, so the ghost is on the orbit it flew and goes round to where it already is.</summary>
+        internal double ParkEndUT { get; }
+        /// <summary>The recorded instant the ship leaves the moon's SOI.</summary>
+        internal double MoonExitUT { get; }
+
+        internal double RevolutionStartUT => ParkEndUT - ParkPeriodSeconds;
+
+        internal MoonPadWait(double padDaySeconds, double parkPeriodSeconds, double parkEndUT, double moonExitUT)
+        {
+            PadDaySeconds = padDaySeconds;
+            ParkPeriodSeconds = parkPeriodSeconds;
+            ParkEndUT = parkEndUT;
+            MoonExitUT = moonExitUT;
+        }
+    }
+
+    /// <summary>When one window of a moon launch flies (<see cref="MoonLaunchTiming.WindowAt"/>).</summary>
+    internal struct MoonWindow
+    {
+        /// <summary>What the launch adds to the even step <c>k * cadence</c>.</summary>
+        public double LaunchOffsetSeconds;
+        /// <summary>Whole extra revolutions in the parking orbit at the moon; 0 without a pad wait.</summary>
+        public long WaitRevolutions;
+        /// <summary>The same as time.</summary>
+        public double WaitSeconds;
+        /// <summary>What the planet departure adds to the even step: the wait of window 0 is part of the
+        /// schedule's first departure, so this is the launch's offset plus the change of the wait.</summary>
+        public double DepartureOffsetSeconds;
+    }
+
+    /// <summary>
+    /// The per-window launches of a moon launch. Window k launches at
+    /// <c>anchor + k * cadence + LaunchOffsetSeconds(k)</c>; the offset moves the moon exit onto a whole
+    /// number of moon orbits from the recorded one. From the ground of a moon that turns under its pad
+    /// the launch itself is on a whole number of that moon's days, the last one early enough, and the
+    /// time left before the moon is in place is spent in whole revolutions of the recorded parking orbit
+    /// (<see cref="Pad"/>); the exit then misses the whole moon orbit by at most half a revolution.
+    /// <see cref="WindowAt"/> is the one answer every reader takes. Immutable; null on every other unit
+    /// and schedule, which keeps their arithmetic bit-identical.
+    /// </summary>
+    internal sealed class MoonLaunchTiming
+    {
+        internal string LaunchMoon { get; }
+        internal double MoonPeriodSeconds { get; }
+        internal double CadenceSeconds { get; }
+
+        /// <summary>The first window's best departure minus the departure at the whole moon orbit nearest
+        /// it, in +-half a moon orbit.</summary>
+        internal double FirstWindowBestMinusFlownSeconds { get; }
+
+        /// <summary>The pad and parking orbit of a launch from the ground of a turning moon, else null.</summary>
+        internal MoonPadWait Pad { get; }
+
+        /// <summary>Whole moon orbits (seconds) from the recorded moon exit to window 0's; read only
+        /// with a <see cref="Pad"/>.</summary>
+        internal double FirstExitShiftSeconds { get; }
+
+        private readonly double firstLaunchShift;
+        private readonly double firstWait;
+
+        internal MoonLaunchTiming(
+            string launchMoon, double moonPeriodSeconds, double cadenceSeconds,
+            double firstWindowBestMinusFlownSeconds,
+            MoonPadWait pad = null, double firstExitShiftSeconds = 0.0)
+        {
+            LaunchMoon = launchMoon;
+            MoonPeriodSeconds = moonPeriodSeconds;
+            CadenceSeconds = cadenceSeconds;
+            FirstWindowBestMinusFlownSeconds = firstWindowBestMinusFlownSeconds;
+            Pad = pad;
+            FirstExitShiftSeconds = firstExitShiftSeconds;
+            if (pad != null)
+                firstLaunchShift = PadLaunchShiftSeconds(pad, firstExitShiftSeconds, out _, out firstWait);
+        }
+
+        /// <summary>
+        /// The launch of a pad on a turning moon whose exit should be <paramref name="exitShiftSeconds"/>
+        /// after the recorded one: whole moon days (returned) and the whole parking revolutions that make
+        /// up the rest. The last day that leaves room is taken: an earlier one could land closer to a
+        /// whole revolution, for days more of circling. Pure.
+        /// </summary>
+        internal static double PadLaunchShiftSeconds(
+            MoonPadWait pad, double exitShiftSeconds, out long revolutions, out double waitSeconds)
+        {
+            double launchShift = Math.Floor(exitShiftSeconds / pad.PadDaySeconds + 1e-9) * pad.PadDaySeconds;
+            revolutions = (long)Math.Max(0.0,
+                Math.Round((exitShiftSeconds - launchShift) / pad.ParkPeriodSeconds));
+            waitSeconds = revolutions * pad.ParkPeriodSeconds;
+            return launchShift;
+        }
+
+        /// <summary>When window <paramref name="window"/> launches, how long it waits at the moon and when
+        /// it leaves the planet. Launch and wait of window 0 are the unit's anchor and first departure, so
+        /// its two offsets are 0. Pure.</summary>
+        internal MoonWindow WindowAt(long window)
+        {
+            double even = window * CadenceSeconds;
+            double toWholeOrbits = 0.0;
+            if (window != 0)
+                toWholeOrbits = Math.Round((FirstWindowBestMinusFlownSeconds + even) / MoonPeriodSeconds)
+                    * MoonPeriodSeconds - even;
+            if (Pad == null)
+                return new MoonWindow { LaunchOffsetSeconds = toWholeOrbits, DepartureOffsetSeconds = toWholeOrbits };
+            if (window == 0)
+            {
+                PadLaunchShiftSeconds(Pad, FirstExitShiftSeconds, out long firstRevolutions, out _);
+                return new MoonWindow { WaitRevolutions = firstRevolutions, WaitSeconds = firstWait };
+            }
+            double launchOffset = PadLaunchShiftSeconds(
+                Pad, FirstExitShiftSeconds + (even + toWholeOrbits), out long revolutions, out double wait)
+                - firstLaunchShift - even;
+            return new MoonWindow
+            {
+                LaunchOffsetSeconds = launchOffset,
+                WaitRevolutions = revolutions,
+                WaitSeconds = wait,
+                DepartureOffsetSeconds = launchOffset + (wait - firstWait),
+            };
+        }
+
+        /// <summary>What window <paramref name="window"/>'s launch adds to the even step
+        /// <c>k * cadence</c>: at most one moon orbit (and one moon day) either way, 0 for window 0. Pure.</summary>
+        internal double LaunchOffsetSeconds(long window) => WindowAt(window).LaunchOffsetSeconds;
+
+        /// <summary>What window <paramref name="window"/>'s planet departure adds to the even step. Pure.</summary>
+        internal double DepartureOffsetSeconds(long window) => WindowAt(window).DepartureOffsetSeconds;
+
+        /// <summary>How far window <paramref name="window"/>'s planet departure is from the window's
+        /// best one (positive: late): within half a moon orbit, and half a parking revolution more with a
+        /// <see cref="Pad"/>. Pure.</summary>
+        internal double OffBestSeconds(long window)
+        {
+            double off = DepartureOffsetSeconds(window) - FirstWindowBestMinusFlownSeconds;
+            return Pad == null ? off : off + (firstLaunchShift + firstWait - FirstExitShiftSeconds);
+        }
+
+        /// <summary>
+        /// The newest window launched <paramref name="elapsedSeconds"/> after the first launch; false
+        /// before the first. An offset is under one moon orbit (and one moon day with a pad) and the
+        /// cadence is longer than that (<see cref="MoonLaunchPlanner.Plan"/>), so only the even step's own window and its two
+        /// neighbours can be the answer. Pure.
+        /// </summary>
+        internal bool TryResolveWindow(double elapsedSeconds, out long window)
+        {
+            window = 0;
+            if (double.IsNaN(elapsedSeconds) || double.IsInfinity(elapsedSeconds) || elapsedSeconds < 0.0)
+                return false;
+            long even = (long)(elapsedSeconds / CadenceSeconds);
+            for (long k = even + 1; k >= Math.Max(0L, even - 1); k--)
+            {
+                if (k * CadenceSeconds + LaunchOffsetSeconds(k) <= elapsedSeconds)
+                {
+                    window = k;
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>The live UT of the first launch at or after <paramref name="nowUT"/>, for a unit
+        /// whose window 0 launches at <paramref name="phaseAnchorUT"/>. Pure.</summary>
+        internal double NextLaunchUT(double phaseAnchorUT, double nowUT)
+        {
+            if (!TryResolveWindow(nowUT - phaseAnchorUT, out long window))
+                return phaseAnchorUT;
+            double launchUT = phaseAnchorUT + (window * CadenceSeconds + LaunchOffsetSeconds(window));
+            if (launchUT >= nowUT - 1e-6)
+                return launchUT;
+            window++;
+            return phaseAnchorUT + (window * CadenceSeconds + LaunchOffsetSeconds(window));
+        }
+
+        internal string Describe()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "moon launch: moon=" + LaunchMoon
+                + " moonOrbit=" + MoonPeriodSeconds.ToString("F1", ic)
+                + "s cadence=" + CadenceSeconds.ToString("F1", ic)
+                + "s offBest0=" + OffBestSeconds(0).ToString("F1", ic)
+                + "s maxOffBest=" + (MoonPeriodSeconds * 0.5).ToString("F1", ic) + "s"
+                + (Pad == null ? string.Empty
+                    : " padDay=" + Pad.PadDaySeconds.ToString("F1", ic)
+                        + "s parkOrbit=" + Pad.ParkPeriodSeconds.ToString("F1", ic)
+                        + "s waitRevs0=" + WindowAt(0).WaitRevolutions.ToString(ic)
+                        + " parkEnd=" + Pad.ParkEndUT.ToString("R", ic));
+        }
+    }
+
+    /// <summary>The recorded moon departure of a moon launch (<see cref="ReaimClassifier.ClassifyMoonLaunch"/>).</summary>
+    internal struct MoonLaunchShape
+    {
+        /// <summary>True when the flight starts at a moon of the planet it leaves the Sun-side SOI of.</summary>
+        public bool Found;
+        /// <summary>Why not, or null: also null when the flight does not start at a moon at all.</summary>
+        public string Reason;
+        public string LaunchMoon;
+        /// <summary>The body the launch moon goes round; null when the flight does not start at a moon.</summary>
+        public string Planet;
+        /// <summary>The first other body the ship reaches after its leg round the star; null when it
+        /// never flies to one. Set whether or not the shape is Found, so a refusal can be named.</summary>
+        public string FlownTo;
+        /// <summary>The recorded instant the ship is first in the planet's SOI.</summary>
+        public double MoonExitUT;
+        /// <summary>The re-aim plan read from the planet on (LaunchBody = the planet).</summary>
+        public ReaimMissionPlan Plan;
+    }
+
+    internal static class MoonLaunchPlanner
+    {
+        /// <summary>Off until a recorded flight from Minmus's ground has flown its loop lane (plan
+        /// section 11): such a mission keeps today's look, <see cref="DeclineGroundUnproven"/>. On, it is
+        /// timed with a wait round the moon. A launch from orbit or from the Mun's ground does not ask.</summary>
+        internal const bool GroundWaitSwitch = false;
+
+        /// <summary>Test-only: turns the wait after a launch from the ground on.</summary>
+        internal static bool GroundWaitOnForTesting;
+
+        internal static bool IsGroundWaitOn => GroundWaitSwitch || GroundWaitOnForTesting;
+
+        internal const string DeclineGroundUnproven = "launch-from-the-ground-of-a-turning-moon-not-switched-on";
+        internal const string DeclineRoute = "supply-route";
+        internal const string DeclineEarlierFlight = "another-flight-starts-first";
+        internal const string DeclineStation = "meets-a-station";
+        internal const string DeclineNoParkingOrbit = "launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit";
+        internal const string DeclineSampledParking = "no-parking-revolution-at-the-moon-flown-on-rails-all-the-way";
+        internal const string DeclineGroundAfterParking = "ground-part-after-the-parking-orbit-at-the-moon";
+        internal const string DeclineSurface = "surface-part-at-";
+        internal const string DeclineAirOrGround = "air-or-ground-part-after-the-moon";
+        internal const string DeclineOtherBody = "timed-to-";
+        internal const string DeclineSchedule = "no-schedule: ";
+
+        /// <summary>
+        /// Why a moon launch keeps today's look, or null when it may be timed to the moon.
+        /// <paramref name="constraints"/> are the mission's extracted timing constraints: a moon launch
+        /// moves the launch by whole moon orbits and nothing else, so any other part that needs its own
+        /// time (a landing, a station, a moon at the target) declines. A ground launch from a moon that
+        /// always shows its planet the same face turns with its orbit, so it is timed by the same whole
+        /// orbits; <paramref name="groundLaunch"/> then says so, because the wait between that launch and
+        /// the moon exit has to keep its recorded length. From any other moon the pad needs that moon's
+        /// day as well: <paramref name="needsPadDay"/> asks the caller for a parking orbit to spend the
+        /// difference in (<c>MissionLoopUnitBuilder.FindParkingRevolution</c>). Pure.
+        /// </summary>
+        internal static string DecideDecline(
+            bool isRouteMission, double spanStartUT, double lineStartUT,
+            string launchMoon, string planet, string target,
+            double moonPeriodSeconds, double moonRotationSeconds,
+            IReadOnlyList<PhaseConstraint> constraints, out bool groundLaunch, out bool needsPadDay)
+        {
+            groundLaunch = false;
+            needsPadDay = false;
+            if (isRouteMission)
+                return DeclineRoute;
+            if (spanStartUT < lineStartUT - 1.0)
+                return DeclineEarlierFlight;
+            if (constraints == null)
+                return null;
+            for (int i = 0; i < constraints.Count; i++)
+            {
+                PhaseConstraint c = constraints[i];
+                if (c.Kind == ConstraintKind.VesselOrbital)
+                    return DeclineStation;
+                if (c.Kind == ConstraintKind.Rotation)
+                {
+                    if (c.BodyName != launchMoon)
+                        return DeclineSurface + c.BodyName;
+                    groundLaunch = true;
+                    needsPadDay = !TurnsWithItsOrbit(moonRotationSeconds, moonPeriodSeconds);
+                }
+                else if (c.BodyName != launchMoon && c.BodyName != planet && c.BodyName != target)
+                    return DeclineOtherBody + c.BodyName;
+            }
+            return null;
+        }
+
+        /// <summary>The one line a build logs about a flight that starts at a moon: timed to it, or not
+        /// and why. Harness lanes match it, so the wording is a contract. Pure.</summary>
+        internal static string FormatDecision(
+            string mission, string moon, string planet, string target, double moonExitUT,
+            string decline, MoonLaunchTiming timing)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            string head = "MissionLoopUnit: mission='" + mission + "' moon launch " + moon + "->"
+                + (planet ?? "?") + "->" + (target ?? "?");
+            return decline == null
+                ? head + " TIMED to the moon (moonExit=" + moonExitUT.ToString("R", ic) + "): " + timing.Describe()
+                : head + " keeps today's look: reason=" + decline;
+        }
+
+        /// <summary>True when the body's day equals its orbit (it keeps one face to its planet) to one
+        /// part in a million, about 20 s over 20 Kerbin-Duna windows for the Mun. Pure.</summary>
+        internal static bool TurnsWithItsOrbit(double rotationSeconds, double orbitSeconds)
+        {
+            double rot = Math.Abs(rotationSeconds);
+            return orbitSeconds > 0.0 && rot > 0.0 && Math.Abs(rot - orbitSeconds) <= 1e-6 * orbitSeconds;
+        }
+
+        /// <summary>
+        /// The schedule of a moon launch. Window j's best planet departure is the recorded one plus j
+        /// synodic periods; the flown one is the nearest that keeps the moon exit a whole number of moon
+        /// orbits from the recorded exit (the exact instant, no quantizing to the planet's day: nothing
+        /// in the flight is fixed to the planet's ground). The first window is the first whose flown
+        /// departure is at or after <paramref name="referenceUT"/>. The cadence is the smallest synodic
+        /// multiple with room for the recorded span and one moon orbit, so a launch that slides by its
+        /// offset never starts before the previous one has ended. <see cref="ReaimWindowPlanner.ReaimWindowSchedule.PhaseAnchorUT"/>
+        /// already carries the loiter cuts. Pure.
+        /// </summary>
+        /// <param name="cutBeforeDepartureSeconds">All loiter-cut time before the planet departure.</param>
+        /// <param name="cutAfterMoonExitSeconds">The part of it after the moon exit.</param>
+        /// <param name="pad">The pad and parking orbit of a launch from the ground of a turning moon,
+        /// null for every other start. Nothing may be cut before the moon exit then.</param>
+        internal static ReaimWindowPlanner.ReaimWindowSchedule Plan(
+            string launchMoon, double moonPeriodSeconds,
+            double planetPeriodSeconds, double targetPeriodSeconds,
+            double recordedDepartureUT, double recordedTofSeconds,
+            double cutBeforeDepartureSeconds, double cutAfterMoonExitSeconds,
+            double spanStartUT, double spanEndUT, double referenceUT, MoonPadWait pad = null)
+        {
+            ReaimWindowPlanner.ReaimWindowSchedule even = ReaimWindowPlanner.Plan(
+                planetPeriodSeconds, targetPeriodSeconds, recordedDepartureUT, recordedTofSeconds,
+                spanStartUT, spanEndUT, referenceUT);
+            if (!even.Valid)
+                return even;
+            if (!(moonPeriodSeconds > 0.0) || double.IsInfinity(moonPeriodSeconds))
+                return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate moon orbit period");
+            if (!(cutBeforeDepartureSeconds >= 0.0) || !(cutAfterMoonExitSeconds >= 0.0)
+                || !(spanEndUT > spanStartUT))
+                return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate span or cuts");
+            if (pad != null && (!(pad.PadDaySeconds > 0.0) || !(pad.ParkPeriodSeconds > 0.0)
+                || double.IsInfinity(pad.PadDaySeconds) || double.IsInfinity(pad.ParkPeriodSeconds)
+                || !(pad.RevolutionStartUT >= spanStartUT) || !(pad.ParkEndUT <= pad.MoonExitUT)
+                || cutBeforeDepartureSeconds != cutAfterMoonExitSeconds))
+                return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_("degenerate pad wait");
+
+            double synodic = even.SynodicPeriodSeconds;
+            // A pad launch slides by up to one more moon day, and its wait is up to a day (and half a
+            // revolution) long.
+            double room = pad == null ? moonPeriodSeconds
+                : moonPeriodSeconds + 2.0 * pad.PadDaySeconds + pad.ParkPeriodSeconds;
+            double cadence = Math.Max(1.0,
+                Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)) * synodic;
+            // The departure the recorded moon exit leads to once the parking after it is cut.
+            double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
+            double j = Math.Max(0.0, Math.Floor((referenceUT - moonPeriodSeconds - recordedDepartureUT) / synodic));
+            double flownUT, bestUT, exitShift, wait = 0.0, departureUT;
+            do
+            {
+                bestUT = recordedDepartureUT + j * synodic;
+                exitShift = Math.Round((bestUT - baseDepartureUT) / moonPeriodSeconds) * moonPeriodSeconds;
+                flownUT = baseDepartureUT + exitShift;
+                departureUT = flownUT;
+                if (pad != null)
+                    departureUT = baseDepartureUT
+                        + (MoonLaunchTiming.PadLaunchShiftSeconds(pad, exitShift, out _, out wait) + wait);
+                j += 1.0;
+            }
+            while (departureUT < referenceUT);
+
+            even.FirstDepartureUT = departureUT;
+            even.CadenceSeconds = cadence;
+            even.PhaseAnchorUT = departureUT - (recordedDepartureUT - spanStartUT) + cutBeforeDepartureSeconds;
+            if (pad != null)
+                even.PhaseAnchorUT -= wait;
+            even.MoonLaunch = new MoonLaunchTiming(
+                launchMoon, moonPeriodSeconds, cadence, bestUT - flownUT, pad, exitShift);
+            return even;
+        }
+    }
+}

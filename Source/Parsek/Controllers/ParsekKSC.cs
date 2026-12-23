@@ -1315,7 +1315,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
 
             // Cycle-wrap / camera-handoff diagnostics: the first member to run this frame observes
             // the unit-wide transition and logs it once (rate-limited per unit owner).
@@ -2679,7 +2679,8 @@ namespace Parsek
             LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
-                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
+                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
+                    CoastLeadClock.Plain)
                 : default(LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,

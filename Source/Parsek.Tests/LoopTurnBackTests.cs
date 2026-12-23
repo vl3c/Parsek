@@ -338,8 +338,8 @@ namespace Parsek.Tests
             Assert.True(turnBack.IsActive);
             Assert.Equal(LoopOffsetSeconds, turnBack.ShiftFor("Minmus", -50.0));
             Assert.Equal(-50.0, turnBack.ShiftFor("Kerbin", -50.0));
-            Assert.Equal(LoopOffsetSeconds, turnBack.TurnBackOnlyFor("Minmus"));
-            Assert.Equal(0.0, turnBack.TurnBackOnlyFor("Kerbin"));
+            Assert.Equal(LoopOffsetSeconds, turnBack.BodyFixedShiftFor("Minmus"));
+            Assert.Equal(0.0, turnBack.BodyFixedShiftFor("Kerbin"));
         }
 
         [Fact]

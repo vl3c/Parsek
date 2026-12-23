@@ -956,8 +956,9 @@ namespace Parsek.Logistics
         /// (<see cref="RouteAnalysisResult.EndWindowDerived"/>). A stop start's own depot
         /// ends at the span's start and starts before it, so it is outside, as are the
         /// docks after the end. <paramref name="dockedRows"/> gets their indices. 0 for a
-        /// null or refused preview. Pure. The route still replays this time until the
-        /// follow-up todo ROUTE-DOCKED-TIME-IN-RUN.
+        /// null or refused preview. When the preview knows what the loop does with the docked
+        /// time (<see cref="RouteTrimPreview.KeptStays"/>), only the stays it plays as recorded
+        /// count. Pure.
         /// </summary>
         internal static double DockedSecondsInsideSpan(List<RouteTrimSection> sections,
             RouteTrimPreview preview, List<int> dockedRows)
@@ -975,10 +976,45 @@ namespace Parsek.Logistics
                 if (row.StartUT < preview.SpanStartUT - eps
                     || row.StartUT + duration > preview.SpanEndUT + eps)
                     continue;
+                if (preview.KeptStays != null)
+                {
+                    duration = KeptSecondsIn(row, preview);
+                    if (!(duration > 0.0))
+                        continue;
+                }
                 total += duration;
                 dockedRows?.Add(i);
             }
             return total;
+        }
+
+        /// <summary>The docked seconds of a "Docked at" row that the previewed route's loop plays
+        /// as recorded (a row can hold several docks at one vessel); 0 when there is none or it is
+        /// not known. Pure.</summary>
+        internal static double KeptSecondsIn(RouteTrimSection row, RouteTrimPreview preview)
+        {
+            double total = 0.0;
+            for (int i = 0; preview?.KeptStays != null && i < preview.KeptStays.Count; i++)
+                if (IsInRow(row, preview.KeptStays[i].DockUT))
+                    total += preview.KeptStays[i].StaySeconds;
+            return total;
+        }
+
+        /// <summary>The docked seconds of a "Docked at" row that the previewed route's loop leaves
+        /// out; 0 when there is none or it is not known. Pure.</summary>
+        internal static double LeftOutSecondsIn(RouteTrimSection row, RouteTrimPreview preview)
+        {
+            double total = 0.0;
+            for (int i = 0; preview?.LeftOut != null && i < preview.LeftOut.Count; i++)
+                if (IsInRow(row, preview.LeftOut[i].StartUT))
+                    total += preview.LeftOut[i].LengthSeconds;
+            return total;
+        }
+
+        private static bool IsInRow(RouteTrimSection row, double ut)
+        {
+            const double eps = 1e-6;
+            return row != null && ut >= row.StartUT - eps && ut <= row.StartUT + Math.Max(0.0, row.DurationSeconds) + eps;
         }
 
         // The last cargo window: the Tail's (it starts at the last dock), else the last

@@ -451,7 +451,8 @@ namespace Parsek
         /// concurrently with no conflict.) Enabling also stamps <see cref="Mission.LoopAnchorUT"/>
         /// to <paramref name="currentUT"/> so the span clock phases from this moment: every enable
         /// (including the first, and every re-enable after a disable) restarts the looped mission
-        /// from the recording's start instead of resuming mid-phase. Disabling only clears the
+        /// from the recording's start instead of resuming mid-phase. The same stamp asks for the true
+        /// transfer windows (<see cref="Mission.LoopTrueWindowsFromUT"/>). Disabling only clears the
         /// target's flag and leaves the stale anchor in place (the next enable overwrites it).
         /// </summary>
         internal static void SetLoopEnabled(Mission target, bool on, double currentUT,
@@ -465,6 +466,7 @@ namespace Parsek
                     out int clearedCrossTree, "SetLoopEnabled");
                 target.LoopPlayback = true;
                 target.LoopAnchorUT = currentUT;
+                target.LoopTrueWindowsFromUT = currentUT;
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop ON for '{target.Name}' (tree={target.TreeId}); " +

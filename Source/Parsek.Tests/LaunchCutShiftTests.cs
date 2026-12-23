@@ -58,8 +58,8 @@ namespace Parsek.Tests
         [InlineData(900.0, 0.0)]
         public void TheShift_IsMinusTheTimeCutBefore_UntilTheExit(double loopUT, double expected)
         {
-            Assert.Equal(expected, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(Unit(), loopUT));
-            Assert.Equal(0.0, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(Unit(double.NaN), loopUT));
+            Assert.Equal(expected, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(Unit(), loopUT, 0));
+            Assert.Equal(0.0, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(Unit(double.NaN), loopUT, 0));
         }
 
         // It is the M4b knob's own formula on the launch side: live time since the launch minus the
@@ -75,7 +75,7 @@ namespace Parsek.Tests
                 double live = 5000.0 + 1000.0 + phase;
                 Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double loopUT, out long cycle));
                 Assert.Equal(1, cycle);
-                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT);
+                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, 0);
                 Assert.Equal(GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(live, 6000.0, loopUT, 0.0), shift, 6);
                 Assert.Equal(shift, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(0, live, loopUT, units));
             }
@@ -148,7 +148,7 @@ namespace Parsek.Tests
                         && p.ut < b.Plan.RecordedSoiExitUT).Take(1))
                     {
                         double live = ReaimLaunchPieceTests.LiveAt(b.Unit, 1, 0.0, pt.ut);
-                        double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut);
+                        double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut, 0);
                         double Gap(double seconds, double clockUT) => (ReaimLaunchPieceTests.Over(conic, pt.ut, clockUT)
                             - GhostCoastAttitudePlan.BodyLocalPosition(pt.latitude,
                                 pt.longitude - 360.0 * seconds / ReaimLaunchPieceTests.Day, pt.altitude, 600000.0)).magnitude;

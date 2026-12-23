@@ -697,8 +697,11 @@ namespace Parsek
 
             // Wheel robotics (suspension / steering / motor) are continuous-motion
             // families with no meaningful persisted pose: deliberately no baseline.
+            // An Infernal Robotics servo's pose is a sum of saved fields, read by
+            // InfernalRoboticsServo.TryReadSaved, so it has no one key either.
             if (!FlightRecorder.IsRoboticModuleName(moduleName)
-                || FlightRecorder.IsWheelRoboticModuleName(moduleName))
+                || FlightRecorder.IsWheelRoboticModuleName(moduleName)
+                || InfernalRoboticsServo.IsServoModuleName(moduleName))
                 return false;
 
             if (string.Equals(moduleName, "ModuleRoboticServoRotor", System.StringComparison.Ordinal))
@@ -734,6 +737,14 @@ namespace Parsek
             pose = 0f;
             if (moduleNode == null)
                 return false;
+
+            if (InfernalRoboticsServo.IsServoModuleName(moduleName))
+            {
+                if (!InfernalRoboticsServo.TryReadSaved(moduleNode, out InfernalRoboticsServoState ir))
+                    return false;
+                pose = ir.JointValue;
+                return true;
+            }
 
             if (!TryResolveSnapshotRoboticPoseKey(moduleName, out string persistedKey))
                 return false;

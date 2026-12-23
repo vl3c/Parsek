@@ -5,8 +5,10 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // Parts riding a Breaking Ground servo's moving half. Every ghost part stays a direct
-    // child of the part container (pid lookups, visibility walks, the camera pivot and the
+    // Parts riding a servo's moving half (Breaking Ground), or a whole moving servo part and what
+    // hangs below it (Infernal Robotics, through the joint frame the builder gives it). Every
+    // ghost part stays a direct child of the part container (pid lookups, visibility walks, the
+    // camera pivot and the
     // loop rewind all assume that), so a follower is not re-parented: its local pose is
     // recomputed from the servo transform's chain each time the servo transform is written
     // (an event, a spawn / loop baseline, a rotor step). Cost is per servo write, O(followers),
@@ -73,16 +75,25 @@ namespace Parsek
             int missingServo = 0;
             int missingPart = 0;
             int notUnderContainer = 0;
-            var followerByPid = new Dictionary<uint, ServoFollower>();
-            for (int i = 0; i < plan.links.Count; i++)
+            // A servo carried by another: its part rides it (Breaking Ground), or its joint's
+            // pivot does (Infernal Robotics, whose own part rides the joint itself).
+            var carrierByServoPid = new Dictionary<uint, RoboticGhostInfo>();
+            int linkCount = plan.links.Count + plan.carriedJointLinks.Count;
+            for (int i = 0; i < linkCount; i++)
             {
-                ServoFollowerLink link = plan.links[i];
+                bool carriesJoint = i >= plan.links.Count;
+                ServoFollowerLink link = carriesJoint
+                    ? plan.carriedJointLinks[i - plan.links.Count]
+                    : plan.links[i];
                 if (!servoByPid.TryGetValue(link.servoPid, out RoboticGhostInfo servo))
                 {
                     missingServo++;
                     continue;
                 }
-                Transform part = GhostVisualBuilder.FindGhostPartTransform(state.ghost, link.followerPid);
+                servoByPid.TryGetValue(link.followerPid, out RoboticGhostInfo carried);
+                Transform part = carriesJoint
+                    ? carried?.infernalJoint?.pivot
+                    : GhostVisualBuilder.FindGhostPartTransform(state.ghost, link.followerPid);
                 if (part == null || part.parent != container)
                 {
                     missingPart++;
@@ -107,7 +118,7 @@ namespace Parsek
                 };
                 if (servo.followers == null) servo.followers = new List<ServoFollower>();
                 servo.followers.Add(follower);
-                followerByPid[link.followerPid] = follower;
+                if (carried != null && carried != servo) carrierByServoPid[link.followerPid] = servo;
                 bound++;
             }
 
@@ -119,21 +130,14 @@ namespace Parsek
 
             // A servo whose part rides another servo re-poses its own followers after the
             // carrier's followers (its own part among them) have moved.
-            var carrierByFollowerPid = new Dictionary<uint, RoboticGhostInfo>();
-            for (int i = 0; i < plan.links.Count; i++)
-                carrierByFollowerPid[plan.links[i].followerPid] = servoByPid.TryGetValue(
-                    plan.links[i].servoPid, out RoboticGhostInfo c) ? c : null;
             int nested = 0;
             foreach (var kvp in servoByPid)
             {
-                if (kvp.Value.followers == null || !followerByPid.ContainsKey(kvp.Key)) continue;
-                if (carrierByFollowerPid.TryGetValue(kvp.Key, out RoboticGhostInfo carrier)
-                    && carrier != null && carrier != kvp.Value)
-                {
-                    if (carrier.nestedServos == null) carrier.nestedServos = new List<RoboticGhostInfo>();
-                    carrier.nestedServos.Add(kvp.Value);
-                    nested++;
-                }
+                if (kvp.Value.followers == null
+                    || !carrierByServoPid.TryGetValue(kvp.Key, out RoboticGhostInfo carrier)) continue;
+                if (carrier.nestedServos == null) carrier.nestedServos = new List<RoboticGhostInfo>();
+                carrier.nestedServos.Add(kvp.Value);
+                nested++;
             }
 
             // The baseline re-pose below is not playback: mark every servo as already logged so
@@ -145,7 +149,7 @@ namespace Parsek
             {
                 if (kvp.Value.followers == null) continue;
                 carryingServos++;
-                if (!followerByPid.ContainsKey(kvp.Key))
+                if (!carrierByServoPid.ContainsKey(kvp.Key))
                     PropagateServoFollowers(kvp.Value);
             }
             // Re-arm: the next re-pose comes from playback.

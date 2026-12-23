@@ -12330,6 +12330,25 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// The <c>old-ground-route</c> preset behind <c>RVR-28-old-route-drops-docked-wait</c>:
+        /// adds a supply route an older build saved in the middle of a run
+        /// (<see cref="Logistics.OldGroundRouteLaneTests"/>) to the host's own ParsekScenario.
+        /// Never cleans the save and never purges a sidecar, so
+        /// <c>PARSEK_INJECT_CLEAN_START</c> is ignored.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("old-ground-route-fixture")]
+        public void InjectOldGroundRoute()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "old-ground-route-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string saveDir = Path.Combine(ResolveKspRoot(), "saves", saveName);
+            Logistics.OldGroundRouteLaneTests.AddOldRouteToSave(saveDir, targetSave);
+        }
+
+        /// <summary>
         /// Injects <see cref="RescanSubstituteRecording"/> (the <c>rescan-substitute</c> preset
         /// behind <c>RS-1-relay-route-endpoint-lost-rescan</c>) by APPENDING one committed
         /// single-recording tree to the host's existing ParsekScenario: the relay's three

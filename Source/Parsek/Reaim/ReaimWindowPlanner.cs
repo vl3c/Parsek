@@ -53,6 +53,9 @@ namespace Parsek.Reaim
             public double PhaseAnchorUT;       // absolute UT mapping to spanStartUT for window 0
             public double CadenceSeconds;      // relaunch cadence = smallest synodic multiple >= span
             public bool Prograde;              // Lambert short-way direction (prograde planets => true)
+            // The per-window launch offsets of a flight that starts at a moon (MoonLaunchPlanner.Plan);
+            // null on every other schedule, whose two clocks below stay the even step.
+            public MoonLaunchTiming MoonLaunch;
 
             internal static ReaimWindowSchedule Invalid_(string reason)
             {
@@ -71,7 +74,9 @@ namespace Parsek.Reaim
             /// this is byte-identical to the old D0 + k*synodic. Pure.</summary>
             internal double DepartureUTForWindow(long k)
             {
-                return FirstDepartureUT + k * CadenceSeconds;
+                return MoonLaunch == null
+                    ? FirstDepartureUT + k * CadenceSeconds
+                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
             }
 
             /// <summary>The absolute UT at which the loop ENGINE actually relaunches the ghost for window
@@ -87,7 +92,9 @@ namespace Parsek.Reaim
             /// aimed at the SAME UT, it also reaches the target's live position. Pure.</summary>
             internal double RelaunchUTForWindow(long k)
             {
-                return FirstDepartureUT + k * CadenceSeconds;
+                return MoonLaunch == null
+                    ? FirstDepartureUT + k * CadenceSeconds
+                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
             }
         }
 
@@ -256,6 +263,30 @@ namespace Parsek.Reaim
             return r;
         }
 
+        /// <summary>How long after the whole launch-planet day the first launch of a loop on the true
+        /// windows is set. Its advance is that remainder; at exactly a whole day rounding could read it
+        /// as a day less a hair, a launch a day early. A pad moves 0.2 m in it at Kerbin.</summary>
+        internal const double TrueWindowFirstLaunchSlackSeconds = 0.001;
+
+        /// <summary>
+        /// The true transfer windows of a loop the pad snap would give whole-day spacing
+        /// (<paramref name="pad"/>; todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the snapped first launch
+        /// and departure, at most half a day off, with the spacing left at the synodic period, so
+        /// window k stays that far off instead of k rounding errors more. The later launches then need
+        /// the launch hold, as a loop that flies every Nth window does; the returned result is not
+        /// applied, which is what engages it. Pure.
+        /// </summary>
+        internal static PadAlignResult KeepTrueWindows(PadAlignResult pad, double synodicPeriodSeconds)
+        {
+            pad.PhaseAnchorUT += TrueWindowFirstLaunchSlackSeconds;
+            pad.FirstDepartureUT += TrueWindowFirstLaunchSlackSeconds;
+            pad.DeltaSeconds += TrueWindowFirstLaunchSlackSeconds;
+            pad.SynodicPeriodSeconds = synodicPeriodSeconds;
+            pad.CadenceSeconds = synodicPeriodSeconds;
+            pad.Applied = false;
+            return pad;
+        }
+
         /// <summary>The largest window multiple a landing's room reserve may raise the cadence to
         /// (<see cref="ReserveLandingHoldRoom"/>): past it the mission keeps today's cadence and look.</summary>
         internal const int MaxReservedCadenceMultiple = 4;
@@ -365,7 +396,8 @@ namespace Parsek.Reaim
                 return $"invalid({s.Reason})";
             return $"D0={s.FirstDepartureUT.ToString("R", ic)} synodic={s.SynodicPeriodSeconds.ToString("R", ic)} " +
                    $"tof={s.TofSeconds.ToString("R", ic)} anchor={s.PhaseAnchorUT.ToString("R", ic)} " +
-                   $"cadence={s.CadenceSeconds.ToString("R", ic)}";
+                   $"cadence={s.CadenceSeconds.ToString("R", ic)}" +
+                   (s.MoonLaunch == null ? string.Empty : " " + s.MoonLaunch.Describe());
         }
 
         /// <summary>

@@ -1104,6 +1104,42 @@ namespace Parsek.Logistics
                 || situation == Vessel.Situations.PRELAUNCH;
         }
 
+        /// <summary>
+        /// The live vessel the endpoint names by IDENTITY alone, or null: the root part and the
+        /// guid-gated pid steps of <see cref="TryResolveEndpoint"/> in the same order, without the
+        /// positional step (which rebinds the route), the docked-composite pass (a merged craft
+        /// carries another name) or the log lines. For display names
+        /// (<see cref="RouteEndpointNames"/>); a delivery resolves through TryResolveEndpoint.
+        /// </summary>
+        internal static Vessel FindByIdentity(RouteEndpoint endpoint)
+        {
+            HashSet<uint> ghostPids = GhostMapPresence.GhostOrDronePidSet();
+            EndpointResolutionStep step = EndpointResolutionStep.None;
+            while ((step = NextEndpointStep(step, endpoint.RootPartUId != 0u,
+                       endpoint.VesselPersistentId != 0u, proximityEligible: false))
+                   != EndpointResolutionStep.None)
+            {
+                if (step == EndpointResolutionStep.RootPart)
+                {
+                    List<Vessel> vessels = FlightGlobals.Vessels;
+                    for (int i = 0; vessels != null && i < vessels.Count; i++)
+                    {
+                        Vessel v = vessels[i];
+                        if (v != null && ResolveRootPartFlightId(v) == endpoint.RootPartUId
+                            && !ghostPids.Contains(v.persistentId))
+                            return v;
+                    }
+                    continue;
+                }
+                Vessel byPid = ResolveByPid(endpoint.VesselPersistentId);
+                bool usable = byPid != null && !ghostPids.Contains(byPid.persistentId);
+                string liveGuid = usable ? RouteEndpointTransfer.TryReadLaunchGuid(byPid) : null;
+                if (DecidePidStep(usable, endpoint.LaunchGuid, liveGuid) == PidStepOutcome.Accept)
+                    return byPid;
+            }
+            return null;
+        }
+
         private static Vessel ResolveByPid(uint pid)
         {
             try

@@ -346,6 +346,7 @@ namespace Parsek.TestCommands
             PartParityStateRules.ExcludeGroundDeploy, PartParityStateRules.ExcludeNoPose,
             PartParityStateRules.ExcludeFairingBay, PartParityStateRules.ExcludeBayDeployNotAnimated,
             PartParityStateRules.ExcludeNoAnimation, PartParityStateRules.ExcludeAutoDeploy,
+            PartParityStateRules.ExcludeNoControl,
         };
 
         // ----- the frame schedule (H.2) -----

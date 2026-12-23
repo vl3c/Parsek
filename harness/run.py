@@ -205,6 +205,9 @@ RP_SIDECAR_BY_PRESET = {
     "launch-site-claim": None,
     # RS-1's substitute: one committed tree APPENDED to a recorded host, no RP.
     "rescan-substitute": None,
+    # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
+    # recording and no RP.
+    "old-ground-route": None,
     # RSC-2's leaves-departure recording: one committed single-recording tree, no RP.
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
@@ -239,6 +242,8 @@ INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 # construction, so the proof is the preset's own tree id in the staged persistent.sfs.
 SAVE_TOKEN_BY_METADATA_ONLY_PRESET = {
     "drill-harvest-route": "tree-drill-harvest-m2",
+    # No recording at all: the route's own id (OldGroundRouteLaneTests.RouteId).
+    "old-ground-route": "0c1d9b7a4e5f46d2a3b8c7e6f5041327",
 }
 
 # Presets that APPEND a tree to a RECORDED host, whose own Parsek/Recordings/ is
