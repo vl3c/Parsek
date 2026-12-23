@@ -307,8 +307,8 @@ and from an orbit round the Sun, and chains of trips. Checked by reading this fi
 | Two planets | Sections 8 and 9. |
 | Planet to a moon of another planet | Section 11, from a station with section 9. |
 | Moon to another planet | Section 10. |
-| Moon of one planet to a moon of another | No section. See gap 1. |
-| To or from an orbit round the Sun | No section. See gap 2. |
+| Moon of one planet to a moon of another | Case 1 below. |
+| To or from an orbit round the Sun | Case 2 below. |
 | Chains with stops, the way back included | Each trip by its own section, the wait at the stop before (line 2 of "Where a wait goes"). |
 
 These have no line of their own, and follow from the rules above (not rulings):
@@ -320,15 +320,16 @@ These have no line of their own, and follow from the rules above (not rulings):
 - Undocking and docking again at the same station is one stop (12-20 14:57).
 - A dock or a far moon that a direct path cannot be aimed at: the next window where it can be.
 
-**Four gaps, each with a proposal.** Owner, 12-23 21:33: "sounds good, but i need to see them in the ideal animations". They are
-examples 35 to 38 on the page (from PR 3594 on); final once he has seen them. Not built in the game.
+**Four cases that had no rule.** Decided, 12-23 21:33 "sounds good" and 21:49 "35-38 look good", after he had seen them as
+examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not built.
 
-1. From a moon of one planet to a moon of another (Mun to Ike). Proposal: sections 10 and 11 together: leave when the first
-   moon is back in place, on a path aimed so that the second one is in place on arrival.
-2. A station or ship in an orbit round the Sun. Proposal: treat it like a planet: a new path for every window.
-3. Two ships of the same mission that part and meet again (a lander and its mother ship). Proposal: they stay together as
-   recorded, and laps are added or trimmed for both at once.
-4. A slingshot past a moon (Tylo on arrival at Jool). Proposal: like a slingshot past a planet, the moon has to be in place too.
+1. From a moon of one planet to a moon of another (Mun to Ike, example 35): sections 10 and 11 together. The ship leaves when
+   the first moon is back in place, on a path aimed so that the second one is in place on arrival.
+2. A station or ship in an orbit round the Sun (example 36): it is timed like a planet, with a new path for every window.
+3. Two ships of the same mission that part and meet again, such as a lander and its mother ship (example 37): they stay
+   together as recorded, and laps are added or trimmed for both at once.
+4. A slingshot past a moon (Tylo on arrival at Jool, example 38): like a slingshot past a planet, so the moon has to be in
+   place too. The page draws the bend at the moon in a simple form.
 
 Open before this check, in their own sections: a big burn round the Sun (13), how far planets may be off for a slingshot (14),
 stations in a tilted orbit (2), Gilly, Bop and Pol (16), a rest shorter than one lap of Station A (9), a Station A without a
