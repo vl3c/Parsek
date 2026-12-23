@@ -116,41 +116,17 @@ namespace Parsek
                 : ReferenceEquals(bodyAfter, bodyBefore) && beforeShadowAnchor == null
                     ? shiftBefore
                     : ResolveBodyFixedShiftSeconds(bodyAfter);
-            // A window's tilted launch turn moves the drawn point as a whole (ResolvePointPairPosition).
-            bool turnWhole = shiftBefore.Tilts && shiftBefore == shiftAfter && ReferenceEquals(bodyBefore, bodyAfter);
-            double latBeforeTurned = before.latitude, lonBeforeTurned = before.longitude;
-            double latAfterTurned = after.latitude, lonAfterTurned = after.longitude;
-            if (!turnWhole)
-            {
-                shiftBefore.TurnPlace(ref latBeforeTurned, ref lonBeforeTurned, bodyBefore);
-                shiftAfter.TurnPlace(ref latAfterTurned, ref lonAfterTurned, bodyAfter);
-            }
-            Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                latBeforeTurned, lonBeforeTurned, effectiveAltBefore);
-            Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                latAfterTurned, lonAfterTurned, effectiveAltAfter);
-
             // What LateUpdate redraws this pair from. The arc below is marked on it and drawn from
             // it, so the two passes cannot be told different things.
-            var entry = new ParsekFlight.GhostPosEntry
-            {
-                ghost = ghost,
-                mode = ParsekFlight.GhostPosMode.PointInterp,
-                recordingId = recordingId,
-                bodyBefore = bodyBefore,
-                bodyAfter = bodyAfter,
-                latBefore = latBeforeTurned, lonBefore = lonBeforeTurned, altBefore = effectiveAltBefore,
-                latAfter = latAfterTurned, lonAfter = lonAfterTurned, altAfter = effectiveAltAfter,
-                pairTurn = turnWhole ? shiftBefore : default(BodyFixedTurn),
-                t = t,
-                pointUT = targetUT,
-                pointDeltaTimeSeconds = after.ut - before.ut,
-                velocityBefore = before.velocity,
-                velocityAfter = after.velocity,
-            };
+            ParsekFlight.GhostPosEntry entry = BuildPointPairEntry(
+                bodyBefore, before, effectiveAltBefore, shiftBefore,
+                bodyAfter, after, effectiveAltAfter, shiftAfter, t, out Vector3d posBefore, out Vector3d posAfter);
+            entry.ghost = ghost;
+            entry.recordingId = recordingId;
+            entry.pointUT = targetUT;
 
             Vector3d rawLerpPos = Vector3d.Lerp(posBefore, posAfter, t);
-            Vector3d interpolatedPos = turnWhole ? ResolvePointPairPosition(entry) : rawLerpPos;
+            Vector3d interpolatedPos = rawLerpPos;
             Quaternion interpolatedRot = Quaternion.Slerp(before.rotation, after.rotation, t);
 
             interpolatedRot = TrajectoryMath.SanitizeQuaternion(interpolatedRot);
@@ -391,10 +367,45 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The two ends of a sample pair as they are drawn, and the entry LateUpdate redraws them from.
+        /// The coast arc reads the body's spin about its pole, so a window's tilted launch turn both ends
+        /// take is left out of the entry's ends and moves its drawn point as a whole (<c>pairTurn</c>).
+        /// </summary>
+        internal static ParsekFlight.GhostPosEntry BuildPointPairEntry(
+            CelestialBody bodyBefore, TrajectoryPoint before, double altBefore, BodyFixedTurn shiftBefore,
+            CelestialBody bodyAfter, TrajectoryPoint after, double altAfter, BodyFixedTurn shiftAfter,
+            float t, out Vector3d posBefore, out Vector3d posAfter)
+        {
+            double latBefore = before.latitude, lonBefore = before.longitude;
+            double latAfter = after.latitude, lonAfter = after.longitude;
+            shiftBefore.TurnPlace(ref latBefore, ref lonBefore, bodyBefore);
+            shiftAfter.TurnPlace(ref latAfter, ref lonAfter, bodyAfter);
+            posBefore = bodyBefore.GetWorldSurfacePosition(latBefore, lonBefore, altBefore);
+            posAfter = bodyAfter.GetWorldSurfacePosition(latAfter, lonAfter, altAfter);
+            bool turnWhole = shiftBefore.Tilts && shiftBefore == shiftAfter && ReferenceEquals(bodyBefore, bodyAfter);
+            return new ParsekFlight.GhostPosEntry
+            {
+                mode = ParsekFlight.GhostPosMode.PointInterp,
+                bodyBefore = bodyBefore,
+                bodyAfter = bodyAfter,
+                latBefore = turnWhole ? before.latitude : latBefore,
+                lonBefore = turnWhole ? before.longitude : lonBefore,
+                altBefore = altBefore,
+                latAfter = turnWhole ? after.latitude : latAfter,
+                lonAfter = turnWhole ? after.longitude : lonAfter,
+                altAfter = altAfter,
+                pairTurn = turnWhole ? shiftBefore : default(BodyFixedTurn),
+                t = t,
+                pointDeltaTimeSeconds = after.ut - before.ut,
+                velocityBefore = before.velocity,
+                velocityAfter = after.velocity,
+            };
+        }
+
+        /// <summary>
         /// Where the pair in <paramref name="entry"/> is drawn now: its two ends read on the body as
         /// it stands, joined by the coast arc or the straight line, then turned whole when the pair
-        /// carries a turn (<c>pairTurn</c>). Update (for the arc and such a turn) and LateUpdate both
-        /// call it.
+        /// carries a turn (<c>pairTurn</c>). Update (for the arc) and LateUpdate both call it.
         /// </summary>
         internal static Vector3d ResolvePointPairPosition(in ParsekFlight.GhostPosEntry entry)
         {
