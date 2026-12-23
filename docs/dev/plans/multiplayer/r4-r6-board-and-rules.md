@@ -87,9 +87,8 @@ which writes `local.cfg` through the `RaceLocal` codec (read side R1-08, write s
   Parsek's table chrome, drawn with a skin copied from stock (R4-09).
 - **Spikes:** S6 is done (2026-12-22): the skin copy of R4-09 works. S3 (the four look colors) before R4-10
   draws final colors (final since 2026-12-23, R5-07's table); S8a, S8b before R6-10 (all
-  three run last, after the end-to-end race T-28); S9 before R6-01 is final (it fixes the tool list
-  A3 captures and which debug completions R3E-09 can observe; the check itself does not depend on
-  the list).
+  three run last, after the end-to-end race T-28); S9 is done (2026-12-23): R3E-09 has the tool
+  list, and every debug completion can be observed.
 
 ## 3. What the code looks like today
 
@@ -836,8 +835,11 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   (R3E-09's save-level debug-completion fact, wire form `DISCLOSURE` rows
   `DEBUG_COMPLETION`, persisted through R3E-15's race facts child) is dropped from the
   board, so it holds nothing and blocks nothing, and the player is marked (a per-player
-  `DebugCompleted` mark with the count, shown with the disclosure marks, R6-05). A
-  completion S9 shows a mod cannot observe is out of reach (design 7.12). A mark lasts as long as
+  `DebugCompleted` mark with the count, shown with the disclosure marks, R6-05). Every
+  way to complete a milestone from the debug menu is seen (S9), so none is out of reach. The match is
+  by id and UT alone: a cheated milestone's events do not tell it from a real one (a right click on
+  Max Progression and the console's `b4d455` fire no Achieved event, a left click does), and one left
+  click brings 392 rows. A mark lasts as long as
   what it marks: a rewind that keeps a cheat keeps its mark (R3E-09, R3E-15), so the board needs
   no rule of its own for it. What can still make a tool mark (2026-12-22): Parsek refuses stock's
   hack gravity switch, and the stock teleport buttons lead into the teleport test mode, which
@@ -861,7 +863,7 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   too, as an edit to R3E's codec file, since this check is its first production caller
   (A1); its codec cells (two uses, none) move with it.
 - **Size:** S. **Depends on:** R4-05, R3E-07, R3E-09, R3E-10, R1-23 (the test game key,
-  read through R1-08's manifest codec). **PC:** no. **Spikes:** S9.
+  read through R1-08's manifest codec). **PC:** no. **Spikes:** S9 (done).
   **Risk:** low.
 
 - **As built** (2026-12-23, branch `mp/r6-01-tool-marks`, with R3E-10; todo id `MP-TOOL-MARKS`):

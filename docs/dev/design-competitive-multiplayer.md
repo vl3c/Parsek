@@ -115,8 +115,8 @@ These are binding. Quotes are the owner's words.
   2026-11-14).
 - A milestone completed with the debug menu (Max Progression, the debug console) does not
   score either, by the ruling on debug tools above (decision D3): the race drops such
-  completions from the board and marks the player as having used a debug tool. Which of them
-  a mod can observe is spike S9's finding (question Q-26; 7.12).
+  completions from the board and marks the player as having used a debug tool. A mod can
+  observe every one of them (spike S9, 2026-12-23; question Q-26; 7.12).
 - The refactored base build ships as version 1.0.2. Where this document says "1.1" (the 1.1
   code, the 1.1.x build) it names that code structure, not a version (2026-11-14).
 - Multiplayer ships in version 1.1.0 (2026-11-14), and version 1.1.0 holds multiplayer only
@@ -849,8 +849,8 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               which settings differ from the manifest's (7.12);
                               testTooling: Parsek's test tooling ran in this save
                               (7.12); one DEBUG_COMPLETION row (milestone id, ut)
-                              per milestone completed with a debug action a mod
-                              can observe (spike S9; 7.12); one SAVE_MARK row
+                              per milestone completed with a debug action
+                              (7.12); one SAVE_MARK row
                               (kind, detail, ut) per save-wide dated mark: a debug
                               action that adds science, funds or reputation or
                               unlocks technology used while no flight was recorded,
@@ -2543,9 +2543,12 @@ when they differ from the race's:
     what is left is another mod calling the action directly; in Science and Career, the ones that
     add science, funds or reputation or unlock technology or progress (max tech, max facilities,
     max experience, repair, the console's funds, science and reputation sets); and the debug menu's
-    Physics, Difficulty, Kerbal and contract screens, comets and the object thrower. Spike S9
-    settles which of these a mod can observe; one that cannot is listed in this document as out of
-    reach (7.15);
+    Physics, Difficulty, Kerbal and contract screens, the heat switch of its Resources screen,
+    comets and the object thrower. Spike S9 (2026-12-23) saw them once per press and nothing in
+    ordinary play. Two exceptions: the comet tools could not be pressed, and the Difficulty screen is
+    seen by looking once a second, which counts as observed (the lead, 2026-12-23); the same setting
+    changed in stock's own settings window is a difficulty difference, not a tool. What a mod cannot
+    see is listed below;
   - Parsek's own test tooling (the in-game test runner, the automation command seam, the
     autorun hook), the "test-tools mark". It is kept twice:
     - *On the save:* a race save in which any of it ran says so for good. The fact is kept
@@ -2566,20 +2569,22 @@ when they differ from the race's:
     So every flight the harness flies carries the test-tools mark: in a normal game it
     scores 0, like any tool-marked flight; in a test game (below) the mark alone does not
     stop it from scoring.
-  - the debug actions that add science, funds or reputation or unlock technology, used
-    while no flight is being recorded (in the Space Center, the Tracking Station or the
+  - the debug actions that add science, funds or reputation, unlock technology, or max the
+    facilities or the crew's experience (the lead, 2026-12-23), used while no flight is being recorded (in the Space Center, the Tracking Station or the
     editor): such a use marks the whole SAVE from that game date, like the test tooling
     mark but dated. Every milestone at or after it fails the test of 7.8, whatever flight
     reached it. The standing lists each use as a `SAVE_MARK` row of its `DISCLOSURE`
-    block, the same row a tech node bought under a different tree writes (7.2). Which of
-    these actions a mod can observe is spike S9's, as for the rest of the list;
+    block, the same row a tech node bought under a different tree writes (7.2). A mod sees all
+    of these actions (spike S9). They are told by the debug button, not by the technology
+    unlocked: the Mission Builder unlocks it through the same stock call;
   - a tech tree that differs from the race content table, in a race that allows play
     without scoring (7.2): every recording made while it differs carries it like a tool
     used from the recording's start;
   - physics settings, or a planet, that differ from the table (7.2): the same, each named by itself. No
     save mark comes of them.
   Not on the list, because they change nothing a rival could not also do: part clipping,
-  non-strict part attachment, and the biome overlay.
+  non-strict part attachment, the biome overlay, and the debug menu's pause on unpack, which only
+  pauses the game.
   A flight flown with a listed tool **does not score** (owner ruling 2026-11-14): its
   milestones are shown on the board, marked, and count for nothing. A flight is cut into
   several recordings, so the mark follows the flight, not the cut. Each recording keeps,
@@ -2663,15 +2668,21 @@ when they differ from the race's:
   changed the flight's status. Nothing marks the parts in the editor; an editor mark would need a
   new owner exception, and the owner can ask for it later (13.C). The Space Race window lists which
   installed parts do not count in this game (7.13).
-- **Milestones completed from the debug menu.** Max Progression, the debug console and the
-  legacy cheat window complete a stock milestone outside any flight (they all reach
-  `ProgressNode.CheatComplete()`), so no flight carries a mark and the completion could be
+- **Milestones completed from the debug menu.** Max Progression (right click: four early
+  milestones; left click: 392, on every body) and the debug console's `b4d455` complete stock
+  milestones outside any flight (both reach `ProgressNode.CheatComplete()`; the old cheat window is
+  gone in KSP 1.12.5), so no flight carries a mark and the completion could be
   credited to a flight that covers its date. Such a completion **does not score** either
   (owner decision D3): the standing lists each one the player's game observed, as a
   `DEBUG_COMPLETION` row of its `DISCLOSURE` block, and the board drops that milestone date
   entirely, so it holds nothing and blocks nothing, and marks the player as having
-  completed milestones from the debug menu. Which of these a mod can observe is spike S9's;
-  one it cannot is listed as out of reach (7.15).
+  completed milestones from the debug menu. A mod sees every one of these completions (spike S9).
+- **Out of reach of the tool marks** (spike S9, 2026-12-23):
+  - a mod that moves a vessel without stock's own teleport methods;
+  - a thrown object: only the switch that arms the object thrower is seen;
+  - a switch turned on and off again between two looks, which come once a second.
+  Not measured yet, so neither proven nor out of reach: the comet tools. The spike's copy of the game
+  had no comet page.
 
 **Test games** (owner ruling 2026-11-15, decision card "Let games created by the test harness
 score despite the test tools mark?", answer "Yes, as labelled test games"). The automated
@@ -2920,7 +2931,7 @@ and progression rules have their own known limits, each a candidate for later ha
   (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
 - of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
 - a slider of the debug menu's physics screen moved during a flight is seen at the next load only, until
-  the record of tools used covers it (7.12, spike S9);
+  the record of tools used covers it (7.12, R3E-09);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
@@ -3492,7 +3503,7 @@ running game.
 | Milestones in every mode | `ProgressTracking` is added to every new game, Sandbox included; Parsek's recorder writes a milestone event in every mode | None |
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
 | Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway start spot or a stock alternate site (50 m circles: the KSC pad and runway start spot are read from the live space center by `LiveHomeSpaceCenter`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b), whose places are settled (S1b) |
-| Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
+| Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types, and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | Settled by S9 (2026-12-23): a mod sees all it could press, and every completion. Left: the comet tools, not measured |
 | One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, and both versions count (owner, 2026-12-22, Q-27, 13.A). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table keeps every known version of a part. 36 stock parts have variants that change values, 61 with ReStock+. BUILT 2026-12-22 (plan task R1-19) and proven on a made-up game; left: the three dumps on the owner's PC that make the first table |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
 | Noticing edited files | Hashes, a chain and a local witness log need only file reads and a hash function, which the recording sidecars already use | None for the simple version; for signed standings, spike S12 (optional) proves the runtime's signing classes work inside KSP |
@@ -4302,8 +4313,8 @@ Spikes beyond S1b and S2 to S7 of section 12 (S1, the terrain survey of 7.3, is 
   and whether the game's runtime can set it. It runs last, after the race works end to end on a
   plain shared folder; which sync programs it covers is asked when it is about to run (open:
   question Q-03, section 13). The copy worker and the tuning of the poll numbers wait on it.
-- **S9**: which stock debug-menu actions (set orbit, set position, add science, unlock
-  technology) can be observed by a mod, to settle the list of 7.12; and which milestone
+- **S9** (done 2026-12-23, answers in 7.12): which stock debug-menu actions (set orbit, set
+  position, add science, unlock technology) can be observed by a mod, to settle the list of 7.12; and which milestone
   completions made from the debug menu (Max Progression, the console) a mod can see, since
   such a completion does not score.
 - **S10**: play a recorded docking, and a kerbal walking beside a lander, from the
