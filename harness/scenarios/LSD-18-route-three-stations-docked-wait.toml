@@ -6,6 +6,9 @@ tier = "operator"
 # (todo ROUTES-FINISH-1-0-6, docs/dev/plans/plan-one-wait-schedule.md 4.4 and
 # plan-route-destination-lock.md 5.5). Two runs, each with the wait its own launch needs.
 #
+# RE-PINNED 2026-12-23 to the owner ruling "S pays at each stop": Station A pays 15 at B's dock and
+# 5 at C's, where it paid all 20 at B's dock. FLOWN GREEN `2026-12-23_1358`.
+#
 # AUTHORED 2026-12-23, green on its first flight 2026-12-23_1016 (427 s). Every number below comes from the headless cell
 # `RouteThreeStationStayLaneTests.LaneLsd18_ThreeStations_WaitsDockedAtB_UntilCLinesUp`.
 #
@@ -25,7 +28,7 @@ tier = "operator"
 # THE TWO RUNS (B and C errors at the docks in seconds):
 #   1. launch 18082.22, DockedLaps-2, B 1.37, C -15.42; dock B 18256.88, docked to 20226.44, dock C 22502.92.
 #   2. launch 23952.43, DockedLaps-2 CoastLaps+1, B 0.26, C -14.14; dock B 24127.09, dock C 30333.00.
-#   Ore A/B/C: 55/15/5, 35/30/5, 35/30/10, 15/45/10, 15/45/15.
+#   Ore A/B/C: 55/15/5, 40/30/5, 35/30/10, 20/45/10, 15/45/15.
 #
 # THE DRIVE: load on A (SetVesselOrbit refuses the active vessel), move B and C, save, a player's
 # load on B; seal, create, activate; run 1's dock at B; a save and a player's load while docked;
@@ -81,7 +84,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "18252", maxRate = "50" }, expect = "OK", budget = 240 },
   { cmd = "WarpToUT", args = { ut = "18260", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "lsd18-docked" }, expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:35", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:40", tolerance = "0.01" }, label = "r2a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:30", tolerance = "0.01" }, label = "r2b", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710514000", resources = "Ore", expect = "Ore:5", tolerance = "0.01" }, label = "r2c", expect = "OK" },
   # 3: a save and a player's load while the ship is docked.
@@ -110,7 +113,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "24122", maxRate = "50" }, expect = "OK", budget = 240 },
   { cmd = "WarpToUT", args = { ut = "24131", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "lsd18-second" }, expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "r4a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:20", tolerance = "0.01" }, label = "r4a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r4b", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710514000", resources = "Ore", expect = "Ore:10", tolerance = "0.01" }, label = "r4c", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "30328", maxRate = "50" }, expect = "OK", budget = 240 },
@@ -167,26 +170,28 @@ required = [
   "station approach plan: mode=LiveApproach station=2710514000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=99c8206f73a74daca4997304aea5ac7a [^\\r\\n]*dock=8806\\.99 ",
   # RUN 1 docks at B next to the player.
   "(?s)MISSIONMARK label=lsd18-active (?:(?!MISSIONMARK label=lsd18-docked ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"LSD5 Tug\" cycle=0 mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=646\\.25 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=lsd18-active (?:(?!MISSIONMARK label=lsd18-docked ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:20|19\\.9[0-9]*|20\\.0[0-9]*) debited=(?:20|19\\.9[0-9]*|20\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd18-active (?:(?!MISSIONMARK label=lsd18-docked ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) debited=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd18-active (?:(?!MISSIONMARK label=lsd18-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) written=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   "(?s)MISSIONMARK label=lsd18-active (?:(?!MISSIONMARK label=lsd18-docked ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]*window stop=0 emitted=1 [^\\r\\n]*completedCycles=0 runUT=(?:18253|18254|18255|18256|18257|18258|18259)(?:\\.[0-9]+)?",
-  "(?s)MISSIONMARK label=lsd18-docked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=35\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=5\\.0000 [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=lsd18-docked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=40\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=5\\.0000 [^\\r\\n]*match=true",
   # The load while docked keeps the run, its launch and its wait; the ship is drawn after it leaves B.
   "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd18-docked (?:(?!MISSIONMARK label=lsd18-left ).)*?station ladder schedule: [^\\r\\n]*base=\\[cycle=0 rung=1 laps=0 ut=(?:18080|18081|18082|18083|18084)(?:\\.[0-9]+)?\\] firstCycle=0 firstLaunch=(?:18080|18081|18082|18083|18084)(?:\\.[0-9]+)? firstRung=1 firstLaps=0 firstWaits=\\[DockedLaps@653\\.4[0-9] \\-2x1957\\.3[0-9]s\\] ",
   "(?s)MISSIONMARK label=lsd18-loaded (?:(?!MISSIONMARK label=lsd18-left ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:99c8206f:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
   # RUN 1 docks at C, with the player there since the coast.
   "loadgame focus pid=2710514000 idx=[0-9]+ name='Station C' ",
   "(?s)MISSIONMARK label=lsd18-coast (?:(?!MISSIONMARK label=lsd18-atc ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"LSD5 Tug\" cycle=0 mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=8806\\.99 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*station=2710514000",
+  "(?s)MISSIONMARK label=lsd18-coast (?:(?!MISSIONMARK label=lsd18-atc ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) debited=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd18-coast (?:(?!MISSIONMARK label=lsd18-atc ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station C pid=2710514000 resource=Ore requested=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) written=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   "(?s)MISSIONMARK label=lsd18-coast (?:(?!MISSIONMARK label=lsd18-atc ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]*window stop=1 emitted=1 snapped lastObserved=0 completedCycles=1 skippedCycles=0 lostUndelivered=0 armedPause=none runUT=(?:22499|22500|22501|22502|22503|22504|22505)(?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=lsd18-atc (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=35\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=10\\.0000 [^\\r\\n]*match=true",
   # RUN 2 needs one lap more on the way to C, and docks at both again.
   "(?s)MISSIONMARK label=lsd18-atc (?:(?!MISSIONMARK label=lsd18-ran ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=(?:23949|23950|23951|23952|23953|23954|23955)(?:\\.[0-9]+)? [^\\r\\n]*waits base=\\[DockedLaps@653\\.4[0-9] \\-2x1957\\.3[0-9]s, CoastLaps@6614\\.6[0-9] \\+1x1959\\.8[0-9]s\\] ",
-  "(?s)MISSIONMARK label=lsd18-atc (?:(?!MISSIONMARK label=lsd18-second ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:20|19\\.9[0-9]*|20\\.0[0-9]*) debited=(?:20|19\\.9[0-9]*|20\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd18-atc (?:(?!MISSIONMARK label=lsd18-second ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) debited=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd18-atc (?:(?!MISSIONMARK label=lsd18-second ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) written=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) [^\\r\\n]*",
   "(?s)MISSIONMARK label=lsd18-atc (?:(?!MISSIONMARK label=lsd18-second ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]*window stop=0 emitted=1 [^\\r\\n]*completedCycles=1 runUT=(?:24124|24125|24126|24127|24128|24129|24130)(?:\\.[0-9]+)?",
-  "(?s)MISSIONMARK label=lsd18-second (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=15\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=10\\.0000 [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=lsd18-second (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=20\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=10\\.0000 [^\\r\\n]*match=true",
   "(?s)MISSIONMARK label=lsd18-second (?:(?!MISSIONMARK label=lsd18-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"LSD5 Tug\" cycle=1 mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=8806\\.99 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*station=2710514000",
+  "(?s)MISSIONMARK label=lsd18-second (?:(?!MISSIONMARK label=lsd18-ran ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) debited=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd18-second (?:(?!MISSIONMARK label=lsd18-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station C pid=2710514000 resource=Ore requested=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) written=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   "(?s)MISSIONMARK label=lsd18-second (?:(?!MISSIONMARK label=lsd18-ran ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 last dock reached [^\\r\\n]*window stop=1 emitted=1 snapped lastObserved=1 completedCycles=2 skippedCycles=0 lostUndelivered=0 armedPause=none runUT=(?:30329|30330|30331|30332|30333|30334|30335)(?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=lsd18-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=15\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=15\\.0000 [^\\r\\n]*match=true",

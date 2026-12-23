@@ -160,15 +160,16 @@ class RoverRouteRecordedFixtureDriftTests(unittest.TestCase):
             "the window's target pid must be carried by exactly the endpoint "
             "tree's own recording")
 
-    def test_the_endpoint_headroom_makes_rvr2s_two_cycle_chain_derivable(self):
+    def test_the_endpoint_headroom_makes_rvr2s_three_run_chain_derivable(self):
         """RVR-2's causal chain is ARITHMETIC over these bytes, not a guess.
 
         The window measures a 97.6 LiquidFuel transfer (transport 200 -> 102.4,
         endpoint 200 -> 297.6), and the live endpoint vessel holds 297.6 / 400.
-        So cycle 1 fits in the 102.4 of headroom and cycle 2 is short by 92.8,
-        which is the `BLOCKED kind=DestinationFull` the spec pins. If a
-        re-harvest moved either number the spec's expectation moves with it, so
-        the two are checked against each other HERE rather than in prose."""
+        So run 1 delivers in full, run 2 finds 4.8 of room and tops the tank up,
+        and run 3 finds none and is held (`BLOCKED kind=DestinationFull`; a run
+        is held only when nothing fits, owner ruling 2026-12-23). If a re-harvest
+        moved either number the spec's expectation moves with it, so the two are
+        checked against each other HERE rather than in prose."""
         b = self.builder
         dock_amount = float(b.ROUTE_WINDOW_RESOURCE_ROWS["DOCK_ENDPOINT_RESOURCES"][1])
         undock_amount = float(
@@ -179,10 +180,12 @@ class RoverRouteRecordedFixtureDriftTests(unittest.TestCase):
         stored, capacity = b.ENDPOINT_VESSEL_LIQUIDFUEL
         headroom = capacity - stored
         self.assertGreater(headroom, delivered,
-                           "cycle 1 would not fit: the fixture cannot deliver at all")
+                           "run 1 would not fit: the fixture cannot deliver in full")
+        self.assertAlmostEqual(4.8, headroom - delivered, places=6,
+                               msg="run 2's top-up amount moved")
         self.assertLess(headroom - delivered, delivered,
-                        "cycle 2 would ALSO fit: the DestinationFull block the "
-                        "spec pins would never fire")
+                        "run 2 would ALSO fit in full: the partial delivery the "
+                        "spec pins, and the hold after it, would never happen")
 
     def test_the_endpoint_inventory_repair_holds(self):
         """THE REPAIR PIN, run on its own so a revert names the INVENTORY rather
@@ -227,10 +230,11 @@ class RoverRouteRecordedFixtureDriftTests(unittest.TestCase):
                 "part%d/mod%d/slot%s still holds the route-delivered %s"
                 % (target[0], target[1], slot, name))
 
-    def test_the_repaired_slot_headroom_makes_cycle_1_deliver_and_cycle_2_block(self):
-        """The INVENTORY half of RVR-2's two-cycle chain, checked the way the
+    def test_the_repaired_slot_headroom_takes_one_runs_parts_and_no_more(self):
+        """The INVENTORY half of RVR-2's three-run chain, checked the way the
         LiquidFuel half is: the numbers and the conclusion against each other, so
-        neither can move alone.
+        neither can move alone. Run 1 takes every free slot, so run 2 places no
+        part and run 3 has nothing at all that fits.
 
         Slot capacity is 3 per `ConformalStorageUnit`, MEASURED off the collected
         log's `ProbeLoadedFirstEmpty: ... modulesScanned=2 slotsOccupied=5
@@ -246,11 +250,11 @@ class RoverRouteRecordedFixtureDriftTests(unittest.TestCase):
         items = b.ROUTE_MANIFEST_INVENTORY_ITEMS
         self.assertGreaterEqual(
             free, items,
-            "cycle 1 would BLOCK on slots: the endpoint is still polluted")
-        self.assertLess(
-            free - items, items,
-            "cycle 2 would ALSO fit on slots, so the DestinationFull block would "
-            "rest on the LiquidFuel half alone")
+            "run 1 would leave a part behind: the endpoint is still polluted")
+        self.assertEqual(
+            0, free - items,
+            "run 2 would place a part, so it would not be the fuel-only top-up "
+            "the spec pins, and run 3 might still have something that fits")
 
     def test_the_fixture_carries_no_route_and_that_is_what_rvr2_needs(self):
         """The mirror image of `depot-route-recorded`, stated so the two are not
@@ -446,8 +450,8 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
     rather than as a fixture finding in CI.
 
     THE THREE STRONGEST CELLS ARE
-    `test_rvr16s_staged_tank_makes_the_slot_half_the_only_blocker` (the whole
-    reason RVR-16 can measure the inventory branch at all),
+    `test_rvr16s_staged_tank_leaves_the_slots_as_the_only_room` (the whole
+    reason RVR-16's first run is a parts-only delivery and its second is held),
     `test_rvr18s_proximity_pick_is_the_nearest_surface_vessel` (which recomputes
     the fallback's own search over the committed coordinates) and
     `test_rvr19_leaves_only_the_transport_as_a_candidate` (which recomputes the
@@ -468,7 +472,7 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
     RVR18 = "RVR-18-rover-route-endpoint-removed.toml"
     RVR19 = "RVR-19-rover-route-endpoint-transport-only.toml"
     # Every lane that stages this fixture through `[[fixture.liveState]]` and is
-    # held to RVR-2's driver. A new matrix lane joins here and inherits the
+    # held to RVR-2's driver up to its second run. A new matrix lane joins here and inherits the
     # whole-matrix cells at the bottom of the class.
     MATRIX = (RVR16, RVR18, RVR19)
 
@@ -590,29 +594,24 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
         # arithmetic is the COMMITTED fixture's own occupancy.
         self.assertNotIn("inventory", entry)
 
-    def test_rvr16s_staged_tank_makes_the_slot_half_the_only_blocker(self):
-        """The lane's whole premise, re-derived: with the declared tank BOTH
-        cycles' resource half fits, so `FirstShortToken` cannot name a resource
-        and must fall through to the inventory lines."""
+    def test_rvr16s_staged_tank_leaves_the_slots_as_the_only_room(self):
+        """The lane's whole premise, re-derived: with the tank staged FULL no run
+        has fuel room, so run 1 flies on its stored parts alone and run 2, the
+        slots spent, has nothing that fits. With any fuel room run 2 would fly
+        (a run is held only when nothing fits at any stop)."""
         staged = float(self._live_state(self.RVR16)[int(self.ENDPOINT_PID)]
                        ["resources"]["LiquidFuel"])
-        manifest = self._manifest()
         _stored, capacity = self._liquid_fuel(self.ENDPOINT_PID)
-        self.assertLessEqual(staged, capacity, "the applier would refuse this")
-        self.assertGreaterEqual(capacity - staged, manifest,
-                                "cycle 0's resource half would not fit")
-        self.assertGreaterEqual(
-            capacity - (staged + manifest), manifest,
-            "cycle 1 would block on LiquidFuel, which is RVR-2's reading and the "
-            "thing this lane exists to take out of the way")
+        self.assertEqual(capacity, staged,
+                         "above it the applier refuses, below it run 2 flies")
 
     def test_rvr16s_slot_arithmetic_fits_once_and_not_twice(self):
         free = self._free_slots(self.ENDPOINT_PID)
         items = self.builder.ROUTE_MANIFEST_INVENTORY_ITEMS
-        self.assertGreaterEqual(free, items, "cycle 0 would not deliver at all")
-        self.assertLess(free - items, items,
-                        "cycle 1 would ALSO fit on slots, so the DestinationFull "
-                        "block this lane pins would never fire")
+        self.assertGreaterEqual(free, items, "cycle 0 would leave a part behind")
+        self.assertEqual(0, free - items,
+                         "a slot would be left after cycle 0, so cycle 1 would fly "
+                         "with a part instead of being held")
 
     def _inventory_census(self, holder_name):
         """{(partName, identityHash): quantity} for one window inventory census."""
@@ -663,50 +662,43 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
             self.assertIn("part=%s" % name, required,
                           "no `Inventory store:` token for manifest item %s" % name)
 
-    def test_rvr16s_shortfall_token_is_the_first_item_it_stores(self):
-        """With ZERO free slots EVERY inventory line is short, so
-        `FirstShortToken` names the manifest's FIRST item - which is also the
-        first slot `PrepareDelivery` hands out, i.e. the first `Inventory store:`
-        line of cycle 0. This cell keeps those two halves of the spec in step.
+    def test_rvr16s_hold_names_the_resource_and_never_a_stored_part(self):
+        """The held run names the first cargo of the first delivering stop,
+        resources before stored parts, so a route that records fuel names the fuel
+        even where the slots are what ran out last. `stored-part:<name>` is
+        reachable only on a stop that records no resource, which this window is
+        not. All three producers (the check, the stored hold, the BLOCKED line)
+        must carry the same name.
 
-        THE ORDER IS MEASURED, NOT DERIVED, and that is stated here so nobody
+        THE STORE ORDER IS MEASURED, NOT DERIVED, and that is stated here so nobody
         re-derives it: `PrepareDelivery`'s own comment says the manifest arrives
         "already sorted by IdentityHash", and hash-ascending over the delta above
         is DeployedCentralStation (`5bcde9ad`) -> evaChute (`67867f65`) ->
-        evaScienceKit (`796e8060`), which would make the STATION the shortfall.
-        Two independent flights put the station LAST (RVR-16's census
-        `2026-09-03_2007` and RVR-18's green run `2026-09-03_2011`, the latter
-        into a different vessel), so the window's hashes do not predict the
-        manifest's order and the spec pins what flew."""
+        evaScienceKit (`796e8060`). Two independent flights put the station LAST
+        (RVR-16's census `2026-09-03_2007` and RVR-18's green run
+        `2026-09-03_2011`, the latter into a different vessel), so the window's
+        hashes do not predict the manifest's order."""
         required = self.spec[self.RVR16]["expectations"]["logContracts"]["required"]
         stores = [t for t in required if "Inventory store:" in t]
         self.assertEqual(3, len(stores), stores)
-        first = stores[0].split("part=")[-1].strip()
-        for token in ("short=stored-part:%s" % first,
-                      "detail=stored-part:%s" % first,
-                      "reason=stored-part:%s" % first):
-            self.assertIn(token, "\n".join(required),
-                          "the shortfall tokens must name %r, the part the FIRST "
-                          "pinned store line delivers" % first)
-        # And the named part must be a real manifest member, not a typo that
-        # happens to be consistent with itself.
-        self.assertIn(first, {name for name, _h in self._delivery_manifest_items()})
+        body = "\n".join(required)
+        self.assertGreater(self._manifest(), 0.0)
+        for token in ("short=LiquidFuel", "detail=LiquidFuel", "reason=LiquidFuel"):
+            self.assertIn(token, body)
+        self.assertNotIn("stored-part:", body)
 
     def test_rvr16_forbids_the_reading_an_unpatched_run_would_print(self):
-        """The staging's falsification. On the UNPATCHED fixture cycle 1 blocks on
-        LiquidFuel - RVR-2 measured exactly that - so a patch that silently did
-        nothing produces the forbidden line."""
-        self.assertIn("BLOCKED kind=DestinationFull reason=LiquidFuel",
-                      self._forbidden(self.RVR16))
+        """The staging's falsification. On the UNPATCHED fixture run 1 writes 97.6
+        LiquidFuel and run 2 the 4.8 left (RVR-2), so a patch that silently did
+        nothing prints a fuel write; the staged-full tank takes none."""
+        self.assertIn("Delivery write:", self._forbidden(self.RVR16))
 
-    def test_rvr16_pins_the_staged_tank_literal_in_its_delivery_token(self):
-        """`tankBefore=<staged>` is the only token that proves the declared number
-        reached the game, so the literal in the spec must be the literal the
-        applier writes for the declared value."""
-        staged = (self._live_state(self.RVR16)[int(self.ENDPOINT_PID)]
-                  ["resources"]["LiquidFuel"])
-        self.assertIn("tankBefore=%s" % savepatch.format_amount(staged),
-                      self._required(self.RVR16))
+    def test_rvr16_pins_the_fuel_that_did_not_fit(self):
+        """No fuel is written, so no line carries `tankBefore=`; the partial line's
+        `LiquidFuel 0/<recorded>` is the token that proves the declared number
+        reached the game."""
+        want = "LiquidFuel 0/%s" % re.escape("%.1f" % self._manifest())
+        self.assertIn(want, self._required(self.RVR16))
 
     # -- RVR-18: the surface-proximity fallback ---------------------------
 
@@ -785,23 +777,31 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
             float(savepatch.get_value(self.lines, span, "alt")))
         self.assertGreater(distance, self.PROXIMITY_RADIUS_M)
 
-    def test_rvr18s_substitute_fits_one_cycle_and_not_two(self):
-        """The substitute's own arithmetic, which decides both of RVR-18's
-        post-delivery tokens: its tank takes one manifest and not two (so cycle 1
-        blocks on LiquidFuel), and its CLEARED containers hold two cycles' worth of
-        items (so the inventory half is not what refuses)."""
+    def test_rvr18s_substitute_takes_one_full_run_and_a_top_up(self):
+        """The substitute's own arithmetic, which decides RVR-18's second delivery:
+        its tank takes one full load and part of a second, and its CLEARED
+        containers hold two runs' worth of items, so the second run is a partial
+        one short of fuel alone and is not held."""
         stored, capacity = self._liquid_fuel(self.SUBSTITUTE_PID)
         manifest = self._manifest()
         self.assertGreaterEqual(capacity - stored, manifest)
-        self.assertLess(capacity - (stored + manifest), manifest)
+        left = capacity - (stored + manifest)
+        self.assertLess(left, manifest)
+        self.assertGreater(left, 0.01, "no fuel room left for the second run")
         _name, span = self._vessel(self.SUBSTITUTE_PID)
         slots = (len(savepatch.inventory_modules(self.lines, span))
                  * self.builder.ENDPOINT_INVENTORY_SLOTS_PER_MODULE)
         self.assertGreaterEqual(
             slots, 2 * self.builder.ROUTE_MANIFEST_INVENTORY_ITEMS,
-            "a cleared substitute must have room for both driven cycles, or the "
-            "cycle-1 LiquidFuel token would be a slot refusal instead")
-        self.assertIn("reason=LiquidFuel", self._required(self.RVR18))
+            "a cleared substitute must have room for both runs' parts, or the "
+            "second one would leave parts behind")
+        pins = self.spec[self.RVR18]["expectations"]["logContracts"]["required"]
+        line = ("Delivery write: route=r1 dest=A pid=%s resource=LiquidFuel "
+                "requested=%r written=%r tankBefore=%r tankAfter=400 capacity=400 "
+                "path=loaded" % (self.SUBSTITUTE_PID, left, left, stored + manifest))
+        self.assertTrue(any(p.startswith("Delivery write:") and re.search(p, line)
+                            for p in pins), line)
+        self.assertIn("BLOCKED kind=", self._forbidden(self.RVR18))
 
     def test_rvr18_forbids_the_reading_an_unpatched_run_would_print(self):
         self.assertIn("dest=rover fuel 0", self._forbidden(self.RVR18))
@@ -1140,8 +1140,16 @@ class RoverRouteEndpointMatrixTests(unittest.TestCase):
     def test_every_matrix_lane_drives_rvr2s_steps(self):
         """The matrix design: the driver is the CONTROL and the liveState block is
         the variable. A lane that quietly changed a step would be measuring
-        something RVR-2's green run does not underwrite."""
+        something RVR-2's green run does not underwrite. RVR-2 sends a third run
+        (the one its full tank holds); the matrix lanes stop after two, so the
+        comparison drops exactly that third `send-once` + `TimeJump` pair."""
         base = load_toml(os.path.join(SCENARIOS_DIR, "RVR-2-rover-route-create.toml"))["driver"]["steps"]
+        third = len(base) - 4
+        self.assertEqual(["RouteCommand", "TimeJump", "SaveGame", "FlushAndQuit"],
+                         [s["cmd"] for s in base[third:]])
+        self.assertEqual("send-once", base[third]["args"]["action"])
+        self.assertEqual("2800", base[third + 1]["args"]["ut"])
+        base = base[:third] + base[third + 2:]
         for name in self.MATRIX:
             steps = self.spec[name]["driver"]["steps"]
             self.assertEqual(len(base), len(steps), name)

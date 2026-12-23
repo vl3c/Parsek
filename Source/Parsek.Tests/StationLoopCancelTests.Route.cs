@@ -95,7 +95,7 @@ namespace Parsek.Tests
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => unit;
             // The window counts below decide where a tick stops, not a loaded machine's clock.
             RouteOrchestrator.FreezeCatchUpClockForTesting();
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) =>
             {
                 originDebits++;
                 return new RouteOrchestrator.OriginDebitOutcome

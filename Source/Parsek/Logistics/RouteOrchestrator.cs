@@ -501,7 +501,9 @@ namespace Parsek.Logistics
                 return false;
             }
 
-            if (route.Status == RouteStatus.InTransit)
+            // A run under way finishes first (owner ruling 2026-12-16), also a multi-stop loop
+            // run between two stops, whose route reads Active.
+            if (IsRunUnderWay(route) && RouteStatusPolicy.GhostDriving(route.Status))
             {
                 route.PauseAfterCurrentCycle = true;
                 // A player Pause during a Send-Once cycle supersedes the one-shot
@@ -515,17 +517,14 @@ namespace Parsek.Logistics
                         $"TryPause: route={ShortIdForLog(route)} cleared Send Once arm (pause supersedes one-shot)");
                 }
                 ParsekLog.Info(Tag,
-                    $"TryPause: route={ShortIdForLog(route)} InTransit — armed PauseAfterCurrentCycle " +
+                    $"TryPause: route={ShortIdForLog(route)} {route.Status} with a run under way - armed PauseAfterCurrentCycle " +
                     "(current cycle finishes, then route pauses)");
                 return true;
             }
 
-            // M4b escrow-strand fix (PR #1180 review): a multi-origin route that reserved
-            // its per-source escrow at dispatch and is paused MID-cycle never reaches the
-            // cycle-complete DropRouteEscrow sweep, so the stale reservation would keep
-            // mis-gating a competing route sharing that source until the next scene switch.
-            // Drop it on the immediate-pause transition. Idempotent no-op when nothing is
-            // held (a delivery-only route, or a route paused between cycles).
+            // M4b escrow-strand fix (PR #1180 review): a route stopped by a lost endpoint
+            // mid-run never reaches the cycle-complete DropRouteEscrow sweep, so drop what it
+            // still holds. Idempotent no-op when nothing is held.
             RouteStore.DropRouteEscrow(route.Id);
 
             route.PauseAfterCurrentCycle = false;
@@ -1010,34 +1009,24 @@ namespace Parsek.Logistics
             DeliveryRowEmitterForTesting;
 
         /// <summary>
-        /// Test seam for the physical origin debit half of
-        /// <see cref="EmitDispatchDebit"/> (M1, design D12). Production leaves
-        /// it null so the loop path calls <see cref="ApplyOriginDebit"/>
-        /// verbatim (which needs a live <c>Vessel</c>); xUnit assigns a fake
-        /// that returns a hand-built <see cref="OriginDebitOutcome"/> so the
-        /// debited-row population (actuals, requested-on-shortfall, origin
-        /// pid) is verifiable without Planetarium / Vessel statics. Only
-        /// consulted on the loop path for non-KSC origins - the legacy path
-        /// and KSC origins never reach it (design D11).
+        /// Test seam for the physical half of <see cref="PayOriginShare"/> (M1, design D12).
+        /// Production leaves it null so the loop path calls <see cref="ApplyOriginDebit"/>
+        /// (which needs a live <c>Vessel</c>); xUnit assigns a fake that receives what is due
+        /// at the stop and returns a hand-built <see cref="OriginDebitOutcome"/>, so the
+        /// debited row (actuals, requested-on-shortfall, origin pid) is verifiable without
+        /// Planetarium / Vessel statics. The legacy path, Space Center and mining origins
+        /// never reach it (design D11).
         /// </summary>
-        internal static System.Func<Route, double, IRouteRuntimeEnvironment, OriginDebitOutcome> OriginDebitApplierForTesting;
+        internal static System.Func<Route, double, IRouteRuntimeEnvironment, RouteCargoAmounts, OriginDebitOutcome>
+            OriginDebitApplierForTesting;
 
         /// <summary>
-        /// Production physical origin debit (M1; same signature as the
-        /// <see cref="OriginDebitApplierForTesting"/> seam). Resolves the live
-        /// origin vessel via the env, captures the loaded gate ONCE, plans the
-        /// per-resource removal via <see cref="RouteOriginDebitPlanner"/> over
-        /// a <see cref="LiveOriginCargoProbe"/>, applies it via
-        /// <see cref="LiveOriginDebitWriters"/>, and returns the actuals /
-        /// requested-on-shortfall / origin pid for the debited row.
-        ///
-        /// <para><b>Unresolved rule (D12):</b> a resolution that returns
-        /// <c>false</c> OR returns <c>true</c> with a null vessel counts as
-        /// UNRESOLVED: Warn, zero actuals, FULL requested manifest (honest
-        /// bookkeeping - the eligibility gate passed this tick, so this is a
-        /// one-tick race, mirroring the delivery side's
-        /// endpoint-lost-at-delivery handling).</para>
+        /// Test seam for the room a run's stops have (<see cref="RouteRunRoomReader"/>):
+        /// receives the route, its run and the first stop still ahead. Production leaves it null
+        /// and reads the live vessels.
         /// </summary>
+        internal static System.Func<Route, RouteRunCargo, int, RouteRunRoom> RunRoomForTesting;
+
         /// <summary>
         /// Shortfall tolerance for writer-accumulated actuals (mirrors
         /// RouteAnalysisEngine.ResourceEpsilon). Multi-tank drains sum
@@ -1097,7 +1086,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// <see cref="DeliveredThenPausedReason"/>'s PARTIAL sibling (the cycle
-        /// delivered, but at least one window fell short and the remainder is lost).
+        /// delivered, but at least one window brought less than its recorded cargo).
         /// </summary>
         internal const string DeliveredPartialThenPausedReason = "delivered-partial-then-paused";
 
