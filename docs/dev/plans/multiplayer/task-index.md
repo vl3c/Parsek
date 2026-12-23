@@ -317,10 +317,10 @@ went.
 | R3W-10 | Lazy open budget and payload lifetime | M | R3W-09 | - | - | - | in-game | - | merged #3533 |
 | R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | 8 |
 | R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | 9 |
-| R3W-13 | Show or hide a rival (reader side) | S | R3W-09, R1-08 | - | - | - | no | - | 8 (in review) |
+| R3W-13 | Show or hide a rival (reader side) | S | R3W-09, R1-08 | - | - | - | no | - | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | S | P2c-04, R5-03, R3W-09 | S11 | - | - | no | - | 8 (in review) |
-| R3W-15 | A5: per-trajectory style | S | R3W-09, R5-03 | - | - | - | no | - | 8 (in review) |
-| R3W-16 | Labels on rival ghosts in flight | S | R3W-15 | - | - | r3w Q3 (answered: a) | in-game | - | 9 (in review) |
+| R3W-15 | A5: per-trajectory style | S | R3W-09, R5-03 | - | - | - | no | - | merged #3537 |
+| R3W-16 | Labels on rival ghosts in flight | S | R3W-15 | - | - | r3w Q3 (answered: a) | in-game | - | merged #3537 |
 | R3W-17 | Landed variant of the ghost map vessel prim... | S | P3-04, P3-05 | - | - | - | in-game | - | merged #2698 |
 | R3W-18 | `RivalMapPresence` | M | R3W-09, R3W-11, R3W-15, R3W-17, P3-04, P3-05, R5-04, R3W-33 | - | - | r3w Q2 (assumed a) | in-game | - | 9 (in review) |
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | 10 |
@@ -332,7 +332,7 @@ went.
 | R3W-25 | Reading a rival plaque | S | R3W-24 | S7 | - | r3w Q1 (answered: popup only if S7 fails) | in-game | - | 12 |
 | R3W-26 | Watching a live rival ghost (optional) | M | P3b-04, R3W-19 | - | - | optional; deferred with P3b | in-game | - | 11 |
 | R3W-27 | Grep gates: rival store names and the loade... | S | R3W-05, R1-06 | - | - | - | no | R3W-08 | merged #3533 |
-| R3W-28 | Source gate: what the rival lane never calls | S | R3W-09 | - | - | - | no | - | 8 (in review) |
+| R3W-28 | Source gate: what the rival lane never calls | S | R3W-09 | - | - | - | no | - | merged #3535 |
 | R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | 11 |
 | R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | 12 |
 | R3W-31 | Whole-save harness lane | - | dropped: work moved to T-27 | - | - | - | - | - | - |
@@ -1318,13 +1318,13 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | T-27 | Lane RACE-4-isolation-whole-save | 7 |
 | R3W-10 | Lazy open budget and payload lifetime | merged #3533 |
 | R3W-11 | Leftovers held at their last moment | 8 |
-| R3W-13 | Show or hide a rival (reader side) | 8 (in review) |
+| R3W-13 | Show or hide a rival (reader side) | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | 8 (in review) |
-| R3W-15 | A5: per-trajectory style | 8 (in review) |
+| R3W-15 | A5: per-trajectory style | merged #3537 |
 | R3W-22 | Removal and replacement at scene load | 8 |
-| R3W-28 | Source gate: what the rival lane never calls | 8 (in review) |
+| R3W-28 | Source gate: what the rival lane never calls | merged #3535 |
 | R3W-12 | Launch areas kept clear | 9 |
-| R3W-16 | Labels on rival ghosts in flight | 9 (in review) |
+| R3W-16 | Labels on rival ghosts in flight | merged #3537 |
 | R3W-18 | `RivalMapPresence` | 9 (in review) |
 | R3W-32 | Per-frame cost check | 9 |
 | R3W-19 | "Whose ghost" answers for rivals | 10 |
