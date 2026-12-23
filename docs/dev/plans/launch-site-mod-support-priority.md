@@ -5,7 +5,7 @@ started on the owner's word 2026-12-22 ("ok, start work on them"), are built and
 (lanes KKS-1 and KSW-1): section 9. Ranks 3 to 7
 are not started. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
-where it was readable; nothing was flown then. Working copy of the same list:
+where it was readable; nothing was flown when this was written. Working copy of the same list:
 https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
 
 ## 1. Owner rulings (2026-12-16)
@@ -179,6 +179,9 @@ Extraplanetary Launchpads source (https://github.com/taniwha/Extraplanetary-Laun
 Switcher (https://github.com/KSP-RO/KSCSwitcher), and the Kerbal Konstructs and MKS forum threads.
 
 ## 9. Ranks 1 and 2 as built (2026-12-22)
+
+Flown green 2026-12-22: lanes KKS-1 (Kerbal Konstructs pads on Kerbin and the Mun) and KSW-1 (KSC
+Switcher), on the install `modded-sites`.
 
 Rules in the design docs: `docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites" and
 `docs/parsek-logistics-supply-routes-design.md` "Launch sites". Corrections to the analysis above:

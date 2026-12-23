@@ -1,12 +1,13 @@
 # Plan: which popular part mods to support next (todo PART-MOD-SUPPORT-PRIORITY)
 
-Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
-RESUMED by the owner 2026-12-21 for ranks 1, 4 (DMagic) and 5, 2026-12-22 for rank 7, and later that
-day for all the rest except Textures Unlimited (rank 11) and the procedural parts (rank 12).
-A mod counts as done once a test flight with it has passed. Done: ranks 1 (TweakScale Rescaled), 3,
-4 (DMagic), 5 and 7. In work since 2026-12-23: ranks 2, 4 (Station Science), 6, 8, 9, 10 and 11.
-The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z); the gaps of the rows not
-yet built are read from Parsek's code and notes plus the mods' public pages. Working copy of the same list:
+Status: IN WORK. Paused by the owner 2026-12-16, resumed 2026-12-21. Built, with part parity lanes
+flown green on 2026-12-22 on the install `modded-parts`: rank 1 (TweakScale Rescaled), DMagic of
+rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 2026-12-20: its part
+lanes flew 2026-12-21, a recorded flight is owed. Owner's go of 2026-12-22: the rest of the list
+except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
+Science, 6, 8, 9, 10 and 11). The ranking below is the owner's order of 2026-12-16 (13:46Z to
+13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
+not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
 
 ## 1. Owner rulings (2026-12-16)
@@ -46,8 +47,10 @@ the default. Four kinds of gap:
 Already supported and tested: B9PartSwitch, ReStock and ReStock+, Waterfall with Stock
 Waterfall Effects, Utility Weight, PicoPort, PersistentRotation, Community Tech Tree, TweakScale
 Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital
-Science, RealChute canopies, Kerbal Planetary Base Systems. Handled in code but not flown: RealChute
-landings of abandoned stages, the classic TweakScale, StageRecovery, Firefly.
+Science, Kerbal Planetary Base Systems (the packs from TweakScale on part by part, not in a
+whole flight). Handled in
+code but not flown: RealChute landings of abandoned stages and the recording of RealChute
+canopies (rank 3, built 2026-12-20), the classic TweakScale, StageRecovery, Firefly.
 
 ## 3. The ranked list
 
@@ -103,8 +106,8 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    not overlap Parsek; its own glow module is the one likely visual gap. Supply routes carrying
    xenon, lithium, liquid hydrogen or uranium need only a check. Built 2026-12-22 (todo
    MOD-PART-MODULE-REPLAY): the packs' own moving modules record and replay through one table,
-   `ModPartModuleTable`; a deploying part module of another mod is one more row there. The
-   measuring sweeps flew green the same day (lanes PP-20 to PP-25).
+   `ModPartModuleTable`; a deploying part module of another mod is one more row there. Lanes
+   PP-20 to PP-25 measured the packs on `modded-parts` (green 2026-12-22).
 6. Part packs. Pin a few on a test install and run the parity sweep. Expect little to fix
    beyond what ranks 5 and 11 cover.
 7. Kerbal Planetary Base Systems. Inflatable and folding modules and model switches use their
@@ -138,15 +141,15 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
 | Mod | CKAN downloads | Decision |
 | --- | --- | --- |
 | KIS | 0.58M | Not supported (owner, 2026-12-16): Parsek stays close to KSP's own systems, and stock inventories and EVA construction cover what KIS did. |
-| Kerbalism | 0.71M | Recommended unsupported: replaces science, life support and background resource use with its own simulation, which overlaps the career timeline and supply routes. |
-| Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Recommended unsupported: whole-game overhauls with their own career. |
-| KSP Interstellar Extended | 1.01M | Recommended unsupported: its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
-| BDArmory | 0.99M | Recommended unsupported: combat, outside what Parsek is for. |
-| Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit). A user guide line, not unsupported. |
+| Kerbalism | 0.71M | Left out (owner, 2026-12-16): replaces science, life support and background resource use with its own simulation, which overlaps the career timeline and supply routes. |
+| Realism Overhaul, RP-1, Real Fuels | 0.99M / 0.58M / 0.77M | Left out (owner, 2026-12-16): whole-game overhauls with their own career. |
+| KSP Interstellar Extended | 1.01M | Left out (owner, 2026-12-16): its own power, heat and resource physics; its warp engines also break on-rails replays (planet pack analysis, 2026-12-16). |
+| BDArmory | 0.99M | Left out (owner, 2026-12-16): combat, outside what Parsek is for. |
+| Life support: TAC LS, USI-LS, Snacks | 0.84M / 0.58M / 0.13M | Work with a stated limit: kerbal supply timers live in the mod's own save data, so a rewind rolls them back (the existing rewind limit; user guide, Other Mods and Rewinds). Noted only, nothing built. |
 | Community Resource Pack | 2.34M | Nothing to build: supply routes already move its resources. |
 
-None of these is in the README yet; a "not supported" line for KIS and whichever of the
-recommended four the owner confirms is owed when this resumes.
+The README names KIS and VesselMover as not supported. The four left-out groups are only noted, here
+and in `docs/dev/mod-compatibility-notes.md`.
 
 ## 6. How a part mod is measured
 
