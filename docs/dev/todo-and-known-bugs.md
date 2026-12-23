@@ -5304,14 +5304,26 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
-## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; H15 at `total=8` owed on the PC, colors wait for spike S3]
+## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [BUILT 2026-12-23, branch `mp/r5-12-suit-sets`; multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
+
+- **Colors (S3a).** White for the base suit, green (0x4FA83A) for the slim suit, whose cloth is a dark
+  olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
+  picker, kept apart in hue and for color-blind players.
+- **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
+  one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
+  lists both and the base game holds their textures. No art is made, nothing ships.
+- **The dresser** builds any recorded kerbal as the look's own part where it is installed, else as the
+  base part with that suit's main texture and bump map on a copy that goes with the ghost.
+
+Gates: `RaceLookTableTests`, `RaceLookDresserDecideTests`. Owed on the PC: H15 at `total=9`
+(`EvaGhostDressedForEachLook`), and the owner's look at the blue and orange suits beside the real ones.
+
+## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; final colors and stock replacement suits since 2026-12-23, see MP-RIVAL-DRESSER]
 
 `RaceCore/RaceLookTable.cs` holds the four looks (design 7.4): the suit, the expansion it needs, the
-kerbal part per gender, the id of Parsek's replacement set and the player's color, with the part
-name rules. The part names are the ones stock's `ProtoCrewMember.GetKerbalEVAPartName()` returns.
-Placeholders, all in the one block marked PLACEHOLDERS in that file: the four colors (S3a) and the
-suit a replacement set is built on (S3b, today the base suit). A look number outside the table reads
-as look 0 with a `[RaceLooks]` warning.
+kerbal part per gender, the stock suit worn without that expansion and the player's color, with the
+part name rules. The part names are the ones stock's `ProtoCrewMember.GetKerbalEVAPartName()`
+returns. A look number outside the table reads as look 0 with a `[RaceLooks]` warning.
 
 Nothing in the mod reads it yet. It lands on its in-game cell (README rule 2), `GhostVisuals`
 `RaceLookPartsMatchStock` on lane H15: the table's part is the one stock picks for each suit and

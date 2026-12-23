@@ -1,3 +1,5 @@
+Also 2026-12-23 (**`GhostVisuals` NINTH CELL `EvaGhostDressedForEachLook` (MULTIPLAYER R5-08), H15 AT `total=9` OWED ON THE PC; NO LANE ADDED, NO COUNT MOVES**, branch `mp/r5-12-suit-sets`). Eight recorded kerbals in the four race looks, as installed and as if no expansion were, must draw stock's suit of the look; H15 also requires its `RaceLookDresser:` summary line. Todo MP-RIVAL-DRESSER.
+
 Also 2026-12-23 (**MAIN MERGED INTO `multiplayer` AGAIN (912 scenarios, 731 live-proven, 7 not yet green)**, branch `mp/merge-main-2026-12-23`, main at 4f3faca0b): the counts below are each branch's own.
 
 Also 2026-12-22 (**`RaceSetup action=join` (MULTIPLAYER R1-11): A SEAT IN A RACE, OR A NEW SAVE FOR A SEAT THE PLAYER HAS; NO LANE USES IT YET**, branch `mp/r1-11-join-race`, no verb and no lane added, no scenario count moves). `RaceCommand action=status` gains `moveToSlot`, and its `freeSlot` is never 0. Contract: `design-autotest-command-seam.md` -> `#### RaceSetup`. Proof: xUnit `RaceJoinPlanTests` / `RaceJoinRunTests` / `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`. PC proof owed: T-13's lane RACE-1.

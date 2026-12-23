@@ -20,7 +20,7 @@ Built here:
   sphere takes the color. Parsek-drawn map overlays and the watch title take it only if the
   rival lane uses them (R3 question 2; watching is optional).
 - **The look table's visual half.** Per look: the suit style, the expansion it needs, the
-  EVA part per gender, the replacement set, and the four UI colors (S3 picks the values).
+  EVA part per gender, the stock suit worn without it, and the four UI colors.
 - **Own roster dressing (`RaceLooks`).** A kerbal that joins the roster of a race save (the
   starting crew, a hire, a rescue, a Parsek stand-in) is dressed in the player's look. The
   race suit is locked (owner, 2026-11-15, against the plan's recommendation to leave the
@@ -30,8 +30,8 @@ Built here:
   by the clash rule re-dresses every Crew kerbal at the next load, and a load pass dresses
   any Crew kerbal found in another suit. No suit state is kept in the save: every load
   dresses every Crew kerbal not in the look (design 7.4, 15.7).
-- **The two replacement suit sets** for a machine without Making History or Breaking Ground,
-  and their packaging (or a runtime recolor; question 10.2).
+- **The two replacement suits** for a machine without Making History or Breaking Ground: stock's
+  own blue and orange base suits (S3, 2026-12-23), so there is nothing to draw or ship.
 
 Not built here:
 
@@ -162,6 +162,11 @@ Not built here:
 - `SetNewTextures` sets the texture scale to (1, -1), so a texture made in memory must be stored
   upside down against the prefab's own, and a missing normal map path makes it use the default
   normal map at that flipped scale: always give both.
+- `SetDefaultTextures` (no path set) puts on the `SuitCombos.StockCombos` entry whose `name` is the
+  kerbal's `ComboId`: main texture and `_BumpMap` of the helmet, body and neck ring, at scale
+  (1, 1), whatever its suit type. Stock lists 26 of them, with or without the expansions. The base
+  suit has four per gender, all in the base game's own assets (`default_<gender>_` 2 white, 1 pale
+  blue, 0 orange, 3 blue); the parts' own materials wear the `_2` one of their suit (S3a).
 - `SuitCombos` reads every `SUITCOMBOS` / `SUITCOMBO` node in `GameDatabase` (required:
   `name`, `displayName`, `suitType`, `gender`); the stock picker
   (`HelmetSuitPickerWindow.SetExtraCombo` / `SetDefaultCombo`) writes `suit`,
@@ -486,8 +491,9 @@ Lands only with R3W-26 (watching a live rival ghost).
   enum
   `RaceSuitStyle { Base, Slim, Vintage, Future }` (the stock enum is not inert, 3.5). Per
   look 0..3: suit style, required expansion (`none`, Making History, Breaking Ground), EVA
-  part name per gender, replacement set id (none for looks 0 and 1), UI color as RGB bytes
-  (placeholders until S3a). Pure helpers: `IsKerbalEvaPartName(string)`,
+  part name per gender, replacement (none for looks 0 and 1; since 2026-12-23 one of stock's base
+  suits), UI color as RGB bytes
+  (final since 2026-12-23, S3a). Pure helpers: `IsKerbalEvaPartName(string)`,
   `IsFemaleEvaPartName(string)` (case-insensitive `female`), `EvaPartFor(look, female)`,
   `BasePartFor(style, female)` (the base-game part a replacement is built on). Out-of-range
   look reads as look 0 with one `[RaceLooks]` Warn.
@@ -510,36 +516,23 @@ Lands only with R3W-26 (watching a live rival ghost).
 
 ### R5-08 The rival ghost dresser (RaceWorld)
 
-- **Change:** `Source/Parsek/RaceWorld/RaceLookDresser.cs`, `IGhostPartDresser` for one
-  look. Substitute: a kerbal EVA part (any of the eight, or any name `IsKerbalEvaPartName`
-  accepts) maps to `EvaPartFor(look, female)` when `PartLoader.getPartInfoByName` finds it
-  here, else to `BasePartFor` plus the replacement. Non-kerbal parts: no substitute.
-  Materials: only when the replacement is in use; for the source renderers that are the
-  prefab's `KerbalEVA.bodyMesh`, `helmetMesh`, `neckringMesh`, return clones with the
-  replacement's main and normal textures (property names from S3d), each made with R5-02's
-  `owner.Copy`, so it dies with its ghost: no cache of its own and no `DestroyMaterials()`
-  (2026-12-22; R5-02 as built gives the owner). The textures themselves are shared. A pure
-  `DecideSubstitute(recorded, look, installedNames)` carries the logic. Logs:
-  `[RaceLooks] Ghost dresser ready: look=N resolution=stock|replacement part=<name>` once
-  per scene per look.
-- **Proof:** xUnit `RaceLookDresserDecideTests` (8 recorded parts x 4 looks x installed or
-  not). In-game `GhostVisuals` `EvaGhostDressedForEachLook` (FLIGHT, H15; synthetic snapshots,
-  no race save): for each look and each
-  recorded part name, build a ghost from a synthetic snapshot with the dresser; assert a
-  ghost (never the sphere), the substituted part, and the body material's main texture
-  name (prefab's for a stock look, Parsek's for a replacement), and that after the ghost is
-  destroyed its copies are gone and the prefab's material and the textures are not.
-- **Uncalled-method check (A1):** live through its in-game cell in the same change (the cell
-  constructs the dresser, and the build reaches `SubstitutePartName`
-  and `DressMaterials` through the interface; InGameTests is a root). Its first production
-  caller is R5-09. R5-07's table is merged before it.
-- **Registers:** H15's `total=` re-pinned; writer gate untouched (no save write); lifetimes
-  none (instance state).
-- **Size:** M. **Depends on:** R5-02, R5-07, R5-12, S3. **PC:** yes. **S3:** S3b, S3c, S3d
-  (all three set the material path; S3d may show no material work is needed for an
-  installed suit).
-- **Risk:** medium; texture property names and the prefab's own texture are unknown until
-  S3d.
+- **As built (2026-12-23, with R5-12):** `Source/Parsek/RaceWorld/RaceLookDresser.cs`,
+  `IGhostPartDresser` for one look, one instance for all ghosts of it. Any kerbal EVA part maps to
+  `EvaPartFor(look, female)` where this install has it, else to `BasePartFor`; other parts are left
+  alone (`DecideSubstitute`, pure). An installed look needs no material work: the part's own
+  material is the look's suit. On the base part the helmet, body and neck ring get a copy
+  (`owner.Copy`, so it dies with its ghost) with the main texture and `_BumpMap` of
+  `ReplacementSuitFor`'s stock suit, the way `KerbalEVA.SetDefaultTextures` does it. A suit stock
+  does not have warns once and leaves the white base suit. Log: `[RaceLooks] Ghost kerbal: look=N
+  recorded=<part> part=<part> suit=<name>`, rate-limited.
+- **Proof:** xUnit `RaceLookDresserDecideTests` (ten recorded parts x 4 looks x the four ways the
+  expansions can be installed). In-game `GhostVisuals` `EvaGhostDressedForEachLook` (H15): every
+  recorded kerbal in every look, as installed and as if no expansion were, draws stock's suit of the
+  look; the copies go with the ghost and the prefabs keep theirs.
+- **Uncalled-method check (A1):** live through its in-game cell; its first production caller is R5-09.
+- **Registers:** H15's `total=` re-pinned; writer gate untouched; lifetimes none.
+- **Size:** S. **Depends on:** R5-02, R5-07. **PC:** yes (H15).
+- **Risk:** low.
 
 ### R5-09 The rival lane wears the looks and colors
 
@@ -614,11 +607,13 @@ Lands only with R3W-26 (watching a live rival ghost).
   `RACE_LOOK_DRESS` marker, 9.5). Logs: `[RaceLooks] Dress pass: look=N resolution=R
   dressed=N kept=N skipped=N` (Info, once per load); `[RaceLooks] Dressed <name> look=N
   on=added|hired|rescued` (Verbose, bounded by the hires of a session).
-- **Inside view (added 2026-12-23).** Where the look is a replacement set, a postfix on
-  `Kerbal.SetupKerbalModel` (`Patches/`, applied only through the race gate) writes the set's
+- **Inside view (added 2026-12-23).** Where the look is a replacement suit, a postfix on
+  `Kerbal.SetupKerbalModel` (`Patches/`, applied only through the race gate) writes the suit's
   main and normal texture to the materials of `textureTargets` for a race kerbal, so the cockpit
-  and the portrait match the EVA suit. An installed stock suit needs nothing: stock picks its
-  inside-view model from `suit`. Proof: a FLIGHT cell reading the seated kerbal's materials.
+  and the portrait match the EVA suit. First check that the model inside is laid out like the one
+  outside; if it is not, the inside view stays white and only the picture there differs. An
+  installed stock suit needs nothing: stock picks its inside-view model from `suit`. Proof: a
+  FLIGHT cell reading the seated kerbal's materials.
 - **Proof:** xUnit through R5-10. In-game `RaceLooks` (SPACECENTER; each cell skips with a
   stated reason through `RaceGate` unless the save is a race save; hosted by T-29's RACE-9,
   which stages a race): `NewRaceSaveStartingCrewDressed`; `HiredApplicantDressed`;
@@ -639,42 +634,20 @@ Lands only with R3W-26 (watching a live rival ghost).
   tally (T-44, the category's single-player host), and RACE-9's pinned tally re-pinned in the
   same change if T-29 has already pinned `RaceLooks`.
 - **Size:** M. **Depends on:** R1-03, R1-08, R1-09, R5-08, R5-10, R5-12, S3 (not R1-10 or R1-11,
-  OV-54). **PC:** yes. **S3:** S3a, S3b (the replacement dress writes texture
-  paths), S3c.
+  OV-54). **PC:** yes. **S3:** S3a, S3c. A dress writes `suit` and `ComboId` and clears the
+  three paths.
 - **Risk:** medium; a wrong predicate dresses a tourist or applicant, or misses a Crew
   kerbal, which the truth tables and `ForeignSuitRedressedAtLoad` guard.
 
 ### R5-12 The replacement suit sets
 
-Shape depends on question 10.2 (art source) and 10.1 (combo entry or not).
-
-- **Change, shipped art:** `GameData/Parsek/Suits/` with, per set and gender, a suit
-  texture, a normal map and a portrait sprite, plus one config. With 10.1 (b) the config is
-  a Parsek node (`PARSEK_SUIT_SET`) read by `RaceLooks` and the dresser through
-  `GameDatabase.GetConfigNodes`; with 10.1 (a) it is a `SUITCOMBOS` node. Packaging in the
-  same change: `scripts/release.py:82-88` lists the files (or walks `GameData/Parsek/Suits`),
-  `Source/Parsek/Parsek.csproj:112-117` copies the folder on deploy,
-  `harness/provision/provlib.py:257` adds it to the aux payload, with a cell in
-  `harness/provision` tests. A small `RaceWorld/RaceSuitSets.cs` resolves a set id to the
-  texture URLs and logs `[RaceLooks] Suit set missing: <url>` once if a file is absent.
-- **Change, runtime recolor:** no files. `RaceWorld/RaceSuitSets.cs` builds the two
-  replacement textures once per process from the base suit's own textures (GPU blit through
-  a recolor material into a `RenderTexture`, copied to a `Texture2D`) and registers them in
-  `GameDatabase` under Parsek URLs so `KerbalEVA.SetNewTextures` finds them. Lifetime
-  `process` in `scripts/arch/lifetimes.toml`.
-- **Proof:** in-game `RaceLooks` (SPACECENTER) `ReplacementSetsResolve` (each URL resolves
-  to a texture of the base suit's size). Shipped art: a zip-listing cell, a Python unit test
-  beside `scripts/release.py` that reads its packaged file map (`release.py:84-97`) and
-  asserts every replacement set file is in it, so no hand check of the zip is needed (it
-  runs in CI with no build); and the provision unit cell.
-- **Uncalled-method check (A1):** `RaceSuitSets` is live through `ReplacementSetsResolve`
-  (an in-game cell, a root) in the same change; its production callers are R5-08 and R5-11.
-- **Registers:** packaging files above; `CHANGELOG.md` only through R5-09 / R5-11.
-- **Size:** M (either shape). **Depends on:** R3W-02 (the `RaceWorld` module rule), S3b,
-  questions 10.1 and 10.2. **PC:** yes.
-  **S3:** S3b decides the shape; S3d the property names.
-- **Risk:** medium; a packaging miss ships a zip whose replacement shows the base suit,
-  which `ReplacementSetsResolve` catches on a zip install.
+- **Settled (2026-12-23):** no sets are made. The base game has the base suit in blue
+  (`default_<gender>_3`) and orange (`default_<gender>_0`), on an install without the expansions
+  too, and those are the vintage and the future look there. `RaceLookTable.ReplacementSuitFor`
+  names them; R5-08 puts them on ghosts and R5-11 on the player's own kerbals, by `ComboId`. No file
+  ships, no texture is made, nothing is added to the stock picker. Landed in R5-08's pull request.
+- **Owed:** the owner looks at the two suits beside the real ones (S3's pictures). If they are not
+  close enough, a recolor in memory can take their place behind the same two names.
 
 ### R5-13 A harness lane pins the `RaceLooks` category
 
@@ -747,7 +720,6 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 | Map vessel style (after P3-04; helper lands in R3W-18) | R5-04 | `GhostMapPresence.cs` (name composer beside the prefix), `GhostMapVessels.cs` (orbit color helper) |
 | Conditional overlays | R5-05, R5-06 (with P3b, R3W-26) | `MapMarkerRenderer.cs`, `LegDraw.cs`, `WatchModeController.cs` |
 | Race rules (after R1-03; R5-10 merges in R5-11's pull request) | R5-07 -> R5-10 | `RaceCore/RaceLookTable.cs`, `RaceCore/RaceLookDress.cs` |
-| Content (after S3) | R5-12 | `GameData/Parsek/Suits/`, `release.py`, `Parsek.csproj`, `provlib.py` |
 | Race runtime | R5-08, then R5-11 (after R1-03, R1-08, R1-09) and R5-09 | `RaceWorld/RaceLookDresser.cs`, `RaceWorld/RaceLooks.cs`, R3W-09's `ParsekFlightRivalLane.cs`, R3W-20's `ParsekTrackingStationRivalLane.cs`, R3W-15's rival style source |
 
 - R5-01, R5-07 (once R1-03 is in) and R5-12's art work can
@@ -817,8 +789,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   and R5-10 merges in R5-11's pull request; R5-04's orbit color helper lands in R3W-18's pull request.
   `ResolveBuildPartName` keeps
   `AdvanceTimelineGhostBuild` out of the complexity watch band.
-- **Lifetimes:** no new statics planned. The dresser cache and `RaceLooks` are instances;
-  the runtime recolor variant of R5-12 is one `process` static, tagged.
+- **Lifetimes:** no new statics planned. The dressers and `RaceLooks` are instances.
 - **Grep gates:** the `RaceLooks.cs` entry in R1-06's `race-no-writer` allowlist (R5-11); no
   ERS / ELS read; no thread.
 - **Save format:** no bump and no new node: no suit state is kept (design 7.4, 15.7). Stock
@@ -828,7 +799,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 - **GUI:** no new surface. `design-gui-inventory.md` notes the tint on rival objects (R5-09)
   and on markers if R5-05 lands. In a race save the suit choice of the stock suit picker is
   blocked with a stock-control annotation (R5-14; owner, 2026-11-15); in a single-player save it is
-  untouched unless question 10.1 is (a).
+  untouched.
 - **Docs:** CHANGELOG at R5-09, R5-11 and R5-14; todo entries per task; lane catalog regen with the
   first in-game cell of each category (R5-09 for `RaceLooksFlight`, R5-11 for `RaceLooks`);
   once T-29 pins RACE-9 and T-35 pins RACE-10, a cell added to either category re-pins its host's
@@ -859,8 +830,6 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 - **Two simultaneous joiners share a look** until the later one's game applies the clash
   rule and exports; their ghosts share a color for that time. R1's rule ends it; nothing
   here can.
-- **Packaging.** A missing `Suits/` folder in the zip, caught by `ReplacementSetsResolve` on
-  an installed zip.
 
 ## 9. Corrections and gaps
 
@@ -897,7 +866,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
    waits for R1-03, R1-08, R1-09 only (OV-54).
 7. **`SUITCOMBOS` is not inert.** A `SUITCOMBOS` node under `GameData` is listed by the stock
    suit picker in every save, single player included, which 15.8 forbids in spirit.
-   Question 10.1.
+   Moot since 2026-12-23: no `SUITCOMBOS` node ships (R5-12).
 8. **The DLC fallback happens before Parsek runs.** The stock load constructor resets an
    uninstalled suit to Default, so "a machine that lacks the DLC uses the replacement on the
    player's own kerbals" needs a re-dress the design does not mention (R5-10, S3c).
@@ -905,7 +874,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
    (`facts.toml:18-28`).
 10. **Packaging is not mentioned.** 15.12 names `GameData/Parsek/Suits/`, but the zip, the
     dev deploy and the harness deploy carry explicit lists (`release.py:82-88`,
-    `Parsek.csproj:112-117`, `provlib.py:257`); all three change in R5-12.
+    `Parsek.csproj:112-117`, `provlib.py:257`). Moot since 2026-12-23: no suit file ships.
 11. **Rivals at the KSC scene.** `ParsekKSC.cs:1607` builds ghosts through its own call. If
     R3 shows rival ghosts there, it needs the same options source. Settled: the first build
     shows no rival ghosts in the Space Center view (owner, 2026-11-15), so no task here.
@@ -916,20 +885,10 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 
 ## 10. Questions for the owner
 
-1. **Should the two replacement suit sets appear in the stock suit picker?** (a) Yes, as stock
-   `SUITCOMBOS`: every save, single player too, lists two extra suits in the Astronaut Complex
-   picker (since the race suit is locked, owner, 2026-11-15, a race player no longer picks a suit,
-   so this option only lists them). (b) No: Parsek applies them only to race kerbals and rival
-   ghosts, and single-player saves see nothing new. Recommendation: (b). (a) gains the race
-   nothing: stock shows a listed set outside the cockpit only (3.2). Note: (a) puts a race item into
-   every single-player save, which design section 0 (and 15.8) rule out unless the owner allows it;
-   (a) is therefore open only with the owner's explicit permission, not as a fallback the plan can
-   take by itself.
-2. **Where does the replacement art come from?** Squad's DLC textures cannot be shipped.
-   (a) Original stock-like art drawn for Parsek (needs an artist; ships files). (b) Parsek
-   recolors the player's own base suit at load, in memory (nothing shipped, no licence
-   question; it can look less like the real suits). Recommendation: (b) tried first in
-   S3b; (a) only if it looks wrong.
+1. **Should the two replacement suit sets appear in the stock suit picker?** Moot since 2026-12-23:
+   they are stock's own suits, which the picker lists already (R5-12).
+2. **Where does the replacement art come from?** Answered by S3 on 2026-12-23: from the base game,
+   which has a blue and an orange base suit. The owner is shown the pictures.
 3. **What should a rival ghost's name say on the map and in the Tracking Station?**
    (a) `Ghost: Ana - Kerbal X` (the display name as prefix). (b) `Ghost: Kerbal X`, color
    only. Recommendation: (a): colors are hard to tell apart for some players, and the

@@ -32,22 +32,22 @@ namespace Parsek
         internal readonly string MaleEvaPart;
         internal readonly string FemaleEvaPart;
 
-        /// <summary>The Parsek suit set worn where <see cref="Needs"/> is not installed; null
-        /// for a look every install has.</summary>
-        internal readonly string ReplacementSetId;
+        /// <summary>Which of stock's color variants of the base suit is worn where
+        /// <see cref="Needs"/> is not installed; null for a look every install has.</summary>
+        internal readonly string ReplacementVariant;
 
         /// <summary>The player's color, 0xRRGGBB.</summary>
         internal readonly int UiRgb;
 
         internal RaceLook(int index, RaceSuitStyle suit, RaceSuitExpansion needs,
-            string maleEvaPart, string femaleEvaPart, string replacementSetId, int uiRgb)
+            string maleEvaPart, string femaleEvaPart, string replacementVariant, int uiRgb)
         {
             Index = index;
             Suit = suit;
             Needs = needs;
             MaleEvaPart = maleEvaPart;
             FemaleEvaPart = femaleEvaPart;
-            ReplacementSetId = replacementSetId;
+            ReplacementVariant = replacementVariant;
             UiRgb = uiRgb;
         }
     }
@@ -62,24 +62,30 @@ namespace Parsek
         private const string Tag = "RaceLooks";
         private const string EvaPartPrefix = "kerbalEVA";
 
-        // PLACEHOLDERS until spike S3: S3a picks the four colors in game from the suits, S3b says
-        // which base-game suit a replacement set is built on. Nothing else here waits for S3.
-        private const int PlaceholderBaseRgb = 0xE8842C;
-        private const int PlaceholderSlimRgb = 0x4FA3E0;
-        private const int PlaceholderVintageRgb = 0xD8D8D8;
-        private const int PlaceholderFutureRgb = 0x8CCB3F;
-        private const RaceSuitStyle PlaceholderReplacementBase = RaceSuitStyle.Base;
+        // The colors of the suits as stock's suit picker shows them (spike S3a), lifted where a line
+        // on the dark map needs it: the slim suit is a dark olive gray, its color a green of that
+        // family. The four also stay apart for the three kinds of color blindness.
+        private const int WhiteRgb = 0xEAF6F6;
+        private const int GreenRgb = 0x4FA83A;
+        private const int BlueRgb = 0x3FA9F5;
+        private const int OrangeRgb = 0xFC9704;
+
+        // Stock names its suits <suit>_<gender>_<variant>. The base game holds the base suit in four
+        // colors: _2 the white one stock's part wears, _0 orange, _3 blue.
+        private const string OwnVariant = "2";
+        private const string OrangeVariant = "0";
+        private const string BlueVariant = "3";
 
         private static readonly RaceLook[] Looks =
         {
             new RaceLook(0, RaceSuitStyle.Base, RaceSuitExpansion.None,
-                "kerbalEVA", "kerbalEVAfemale", null, PlaceholderBaseRgb),
+                "kerbalEVA", "kerbalEVAfemale", null, WhiteRgb),
             new RaceLook(1, RaceSuitStyle.Slim, RaceSuitExpansion.None,
-                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", null, PlaceholderSlimRgb),
+                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", null, GreenRgb),
             new RaceLook(2, RaceSuitStyle.Vintage, RaceSuitExpansion.MakingHistory,
-                "kerbalEVAVintage", "kerbalEVAfemaleVintage", "vintage", PlaceholderVintageRgb),
+                "kerbalEVAVintage", "kerbalEVAfemaleVintage", BlueVariant, BlueRgb),
             new RaceLook(3, RaceSuitStyle.Future, RaceSuitExpansion.BreakingGround,
-                "kerbalEVAFuture", "kerbalEVAfemaleFuture", "future", PlaceholderFutureRgb),
+                "kerbalEVAFuture", "kerbalEVAfemaleFuture", OrangeVariant, OrangeRgb),
         };
 
         internal const int LookCount = 4;
@@ -110,8 +116,29 @@ namespace Parsek
         {
             RaceLook row = Looks[(int)style];
             if (row.Needs != RaceSuitExpansion.None)
-                row = Looks[(int)PlaceholderReplacementBase];
+                row = Looks[(int)RaceSuitStyle.Base];
             return female ? row.FemaleEvaPart : row.MaleEvaPart;
+        }
+
+        /// <summary>The name stock has for the look's own suit (<c>SuitCombo.name</c>,
+        /// <c>ProtoCrewMember.ComboId</c>): the variant the look's kerbal part wears as it is.</summary>
+        internal static string StockSuitFor(int look, bool female)
+        {
+            return SuitName(LookAt(look).Suit, female, OwnVariant);
+        }
+
+        /// <summary>The stock suit worn in the look's place where its expansion is missing, on
+        /// <see cref="BasePartFor"/>'s part; null for a look every install has.</summary>
+        internal static string ReplacementSuitFor(int look, bool female)
+        {
+            string variant = LookAt(look).ReplacementVariant;
+            return variant == null ? null : SuitName(RaceSuitStyle.Base, female, variant);
+        }
+
+        private static string SuitName(RaceSuitStyle style, bool female, string variant)
+        {
+            string suit = style == RaceSuitStyle.Base ? "default" : style.ToString().ToLowerInvariant();
+            return suit + (female ? "_female_" : "_male_") + variant;
         }
 
         /// <summary>True for any kerbal-on-EVA part, also one of a suit this table does not
