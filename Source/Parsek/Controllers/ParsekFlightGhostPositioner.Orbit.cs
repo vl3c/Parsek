@@ -1046,20 +1046,22 @@ namespace Parsek
                         traj, targetUT, out OrbitSegment slideSegment, out _, out double slideLastPointUT))
                     return false;
                 CelestialBody slideBody = FindBodyByNameOrNull(FlightGlobals.Bodies, slideSegment.bodyName);
-                // A turned landing rider's slide ends on the turned tail start, as it is drawn
-                // (review C2); every other ghost keeps the literal no-turn slide.
+                // The slide ends on the turned tail start and leaves the shifted last point, as
+                // PositionGhostOnPredictedTailSlide draws it (review C2).
                 return GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                    traj, slideSegment, slideBody, slideLastPointUT, targetUT, 0.0, out worldPos,
-                    ResolveQueryLandingRiderTurn(riderState, slideBody, slideSegment.bodyName, targetUT));
+                    traj, slideSegment, slideBody, slideLastPointUT, targetUT,
+                    WorldPositionLoopTurnBack(riderState, targetUT).BodyFixedShiftFor(slideSegment.bodyName),
+                    out worldPos,
+                    ResolveQueryTailTurn(traj, slideSegment, riderState, slideBody, targetUT));
             }
 
             long cacheKey = orbitCacheBase + Math.Max(0, segmentIndex);
             if (!TryGetOrbitForSegment(segment, cacheKey, out Orbit orbit, out CelestialBody body))
                 return false;
 
-            GhostPlaybackLogic.TailPlanetTurn riderTurn =
-                ResolveQueryLandingRiderTurn(riderState, body, segment.bodyName, targetUT);
-            worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
+            GhostPlaybackLogic.TailPlanetTurn tailTurn =
+                ResolveQueryTailTurn(traj, segment, riderState, body, targetUT);
+            worldPos = tailTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
             if (TryResolvePredictedOrbitTailContinuityOffset(
                     traj,
                     segment,
@@ -1071,8 +1073,8 @@ namespace Parsek
                     out _,
                     out _,
                     out _,
-                    useCache: !riderTurn.Active,
-                    planetTurn: riderTurn))
+                    useCache: !tailTurn.Active,
+                    planetTurn: tailTurn))
             {
                 worldPos += continuityOffset;
             }
@@ -1089,6 +1091,24 @@ namespace Parsek
             }
 
             return ParsekFlight.IsFiniteVector3d(worldPos);
+        }
+
+        /// <summary>
+        /// The planet turn a no-placement query of an orbit tail applies: a loop cycle's
+        /// ground-ending tail turned with the planet (<see cref="ResolveLoopTailPlanetTurnSeconds"/>),
+        /// else the landing rider's (<see cref="ResolveQueryLandingRiderTurn"/>), never both, in the
+        /// order <see cref="PositionGhostFromOrbit"/> draws them. Without the first the distance and
+        /// the zone of a looped falling stage were read a planet turn away from it.
+        /// </summary>
+        private static GhostPlaybackLogic.TailPlanetTurn ResolveQueryTailTurn(
+            IPlaybackTrajectory traj, OrbitSegment segment, GhostPlaybackState state,
+            CelestialBody body, double drawnUT)
+        {
+            GhostPlaybackLogic.TailPlanetTurn turn;
+            double seconds = body != null ? ResolveLoopTailPlanetTurnSeconds(traj, segment, state, drawnUT) : 0.0;
+            if (seconds != 0.0 && GhostPlaybackLogic.TryResolveTailPlanetTurn(body, seconds, out turn))
+                return turn;
+            return ResolveQueryLandingRiderTurn(state, body, segment.bodyName, drawnUT);
         }
 
         /// <summary>

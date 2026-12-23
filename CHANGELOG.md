@@ -36,6 +36,8 @@ Not released yet.
   at the Space Center too, and beside the ship it docks with. (LOOP-MAP-POLYLINE-PHASING-KNOB)
 - **A looped stage that passes Ike on its way down to Duna no longer jumps** as it enters and leaves
   Ike's space. (ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP)
+- **A looped stage falling to its crash is shown or hidden by where it really is,** not by a spot
+  elsewhere round the planet. (LOOP-FALL-DISTANCE-READ-UNTURNED)
 - **A looped ship that docks with your station now also meets it on the map** and in the Tracking
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay

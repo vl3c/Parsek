@@ -1214,6 +1214,16 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 **Asteroid or comet: nothing to fix.** A predicted tail is a path on rails, and on rails stock collides nothing with a rock, so a tail passing one plays as stock would fly it. A rock is recorded only from the moment the Klaw grabs it (flight recorder design 12.9.11), and from then it is part of the ship's own recording, so a captured rock is never a separate thing a tail could meet. A released rock gets its own recording, is never debris and never a Re-Fly slot. Lanes AST-1 to AST-4 fly the grab, the release, a mining route and a Re-Fly.
 
+---
+
+## ~~LOOP-FALL-DISTANCE-READ-UNTURNED~~: the distance to a looped falling stage is read a planet turn away from where it is drawn [FILED and FIXED 2026-12-23 (1.0.6) by lane LT-4's `LoopTailPastMoonInGameTest`, run `2026-12-23_0147` PARSEK-FAIL; re-flight owed]
+
+- A loop cycle draws a predicted tail that ends on the ground turned with the planet (owner ruling R4b), so it falls on its real crash site. The query that answers "how far away is this ghost" without placing it (`TryResolvePlaybackWorldPosition`, read by the distance zones and the far watch) turned only a landing rider, so for every other looped falling stage it answered with the unturned path: up to a planet's width off (9,535 km at Duna in the lane), enough to hide a stage that falls beside the player.
+- Fix: `ResolveQueryTailTurn` gives the query the turn the placement uses (`ResolveLoopTailPlanetTurnSeconds`, else the rider's), for the tail, its continuity offset and the slide before it. Pinned by `LandingRiderTurnSourceGateTests` and the in-game cell.
+- Not covered: callers that ask with no ghost state (the far watch's past-end hold when no ghost is drawn, the ghost CommNet, which counts the real run only) still read the recorded path.
+
+---
+
 ## RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT: a separation the player leaves the flight from at once loses its Re-Fly rewind point [OPEN: the exit to the main menu]
 
 - The scene-exit half is fixed and live-proven (ASR-8b). `TryCommitMainMenuExitWithoutDialog` (`SceneExitInterceptor.cs` 345-374) still commits the tree without writing the pending rewind points; the only production caller of that write is `OnSceneChangeRequested` (`ParsekFlight.cs` 2030), which runs later and only with a live tree. So: separate, quit to the main menu at once, and that separation cannot be re-flown. Read in the code, not reproduced.
