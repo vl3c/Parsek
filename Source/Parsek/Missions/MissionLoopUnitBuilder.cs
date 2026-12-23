@@ -1768,12 +1768,17 @@ namespace Parsek
                         ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
                             spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
                         : null;
+                    CirclingRefusal noCircling = CirclingRefusal.None;
+                    CirclingDeparture circling = StationLadder.CirclingEnabled
+                        ? ReadCirclingDeparture(committed, memberIndices, carrierIndex, tree, extraction,
+                            ladderExtraction.Constraints, originLock.Candidate.UT, stationLock, spanStartUT, spanEndUT, bodyInfo, out noCircling)
+                        : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
-                            stay, coastBack)
+                            stay, coastBack, ladderCircling: circling)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
@@ -1799,6 +1804,7 @@ namespace Parsek
                                 $"cadence={effectiveCadence.ToString("F2", ic)}s " +
                                 $"kept={sched.CommittedLaunchesKept.ToString(ic)} " +
                                 $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
+                                (StationLadder.CirclingEnabled ? $"circling=[{circling?.ToString() ?? "none: " + noCircling}] " : "") +
                                 $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}" +
                                 (fliesOn ? $" next={nextLock.State} ({nextLock.Reason})" : "") +
                                 (waitsAfterDock

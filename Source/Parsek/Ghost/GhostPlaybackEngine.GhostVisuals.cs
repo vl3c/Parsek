@@ -544,7 +544,13 @@ namespace Parsek
         {
             if (!HasLoadedGhostVisuals(state) || traj == null || positioner == null)
                 return;
+            PositionLoadedGhostAsRecorded(index, traj, state, playbackUT);
+            CarryRoundCirclingOrbit(index, traj, state, playbackUT);
+        }
 
+        private void PositionLoadedGhostAsRecorded(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT)
+        {
             if (TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     index, traj, state, playbackUT,
                     "GhostPlaybackEngine.PositionLoadedGhostAtPlaybackUT"))

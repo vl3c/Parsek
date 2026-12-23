@@ -696,6 +696,7 @@ namespace Parsek
         {
             List<NozzleGlowInfo> glows = state?.nozzleGlows;
             if (glows == null) return;
+            LoopCircling circling = state.circling;
             for (int i = 0; i < glows.Count; i++)
             {
                 NozzleGlowInfo g = glows[i];
@@ -711,11 +712,18 @@ namespace Parsek
                     continue;
                 }
                 NozzleGlowInfo resting = RestingNozzleGlow(g, out float rest);
-                if (g.writtenLevel == rest && g.writtenBy == resting && IsNozzleGlowAtRest(g)) continue;
+                if (circling == null && g.writtenLevel == rest && g.writtenBy == resting && IsNozzleGlowAtRest(g))
+                    continue;
                 NozzleGlowInfo writer = ShownNozzleGlow(g, currentUT, out float level);
                 if (NozzleGlowScalarAt(g, currentUT) == g.targetLevel) g.startLevel = g.targetLevel;
                 if (g.ramps && NozzleGlowRampAt(g, currentUT) == NozzleGlowRampEnd(g.targetLevel))
                     g.startRamp = NozzleGlowRampEnd(g.targetLevel);
+                // The clock stands while the ship circles; its engine is off and the nozzle cools.
+                if (circling != null)
+                {
+                    rest = 0f;
+                    level = ComputeNozzleGlowLevel(level, 0f, writer.approachRate, circling.LeadSeconds);
+                }
                 if (g.writtenBy != writer) g.writtenLevel = float.NaN;
                 if (!ShouldWriteNozzleGlow(g.writtenLevel, level, rest)) continue;
                 g.writtenLevel = level;

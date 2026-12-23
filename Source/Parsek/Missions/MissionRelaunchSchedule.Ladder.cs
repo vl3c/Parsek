@@ -6,7 +6,7 @@ namespace Parsek
 {
     // The station ladder mode of MissionRelaunchSchedule (docs/dev/plans/plan-route-destination-lock.md
     // 4.6, step 2b). One schedule owns the mixed chain: rung-1 launches on the start station's
-    // grid, rung-4 launches on the destination's, resolved in order from the chain's base. The
+    // grid (rungs 2 and 3 too), rung-4 launches on the destination's, resolved in order from the chain's base. The
     // k grid of every other schedule (lastK, the throttle snap, ut0 + k * anchorPeriod) is not
     // used here; every query surface the other modes answer is answered from the LadderLaunch
     // list, whose indexes are absolute cycles (the route's cursor numbering) counted from the
@@ -156,7 +156,7 @@ namespace Parsek
             {
                 ladderFirstCycle = ladderBase.Cycle;
                 LadderLaunch b = LadderDescribe(ladderBase.Cycle, ladderBase.LaunchUT, double.NaN,
-                    ladderBase.Rung, ladderBase.Laps, ladderBase.Later, LadderLaunchSource.Base);
+                    ladderBase.Rung, ladderBase.Laps, ladderBase.Later, ladderBase.Circling, LadderLaunchSource.Base);
                 AppendLadderLaunch(b);
                 return true;
             }
@@ -202,11 +202,11 @@ namespace Parsek
         private double LadderSpacingAfter(in LadderLaunch prev)
         {
             double later = LadderLaterSeconds(prev.LaterSteps, ladder.Later.Length);
-            if (prev.Laps <= 0 && later == 0.0)
+            if (prev.Laps <= 0 && prev.Circling == null && later == 0.0)
                 return minSpacing;
             double run = ladder.SpanSeconds;
             double spacing = later < 0.0 ? minSpacing * ((run + later) / run) : minSpacing;
-            return Math.Max(spacing, run + Math.Max(0.0, LadderLapSeconds(prev.Laps)) + later);
+            return Math.Max(spacing, run + Math.Max(0.0, LadderFirstLegSeconds(prev.Laps, prev.Circling)) + later);
         }
 
         // The seconds the first `count` later places add with these changed laps (null = as
@@ -224,6 +224,11 @@ namespace Parsek
         {
             return laps == 0 || ladder.Coast == null ? 0.0 : laps * ladder.Coast.PeriodSeconds;
         }
+
+        // The seconds a launch's first leg runs longer than recorded: its changed coast laps or its
+        // circling, never both.
+        private double LadderFirstLegSeconds(long laps, LadderCircling circling)
+            => circling != null ? circling.Seconds : LadderLapSeconds(laps);
 
         // True when the coast can fly `laps` more (or fewer) than recorded.
         private bool LadderLapsAllowed(long laps)
@@ -248,9 +253,11 @@ namespace Parsek
             }
             if (ladder.MeetsNext)
                 return LadderResolveToNext(cycle, due, due, afterUT);
-            LadderLaunch derived = ladderPlan != null
-                ? LadderSearch(cycle, due, LadderEarliest(due), afterUT)
-                : LadderScan(cycle, due, LadderEarliest(due), afterUT);
+            double earliest = LadderEarliest(due);
+            if (ladder.Circling == null || !LadderTryCircling(cycle, due, earliest, afterUT, out LadderLaunch derived))
+                derived = ladderPlan != null
+                    ? LadderSearch(cycle, due, earliest, afterUT)
+                    : LadderScan(cycle, due, earliest, afterUT);
             AppendLadderLaunch(derived);
             LogLadderLaunch(derived);
             return true;
@@ -263,7 +270,9 @@ namespace Parsek
         {
             ladderSearchFromUT = double.NaN;
             double earliest = LadderEarliest(searchFrom);
-            if (!LadderTrySearch(cycle, due, earliest, earliest, afterUT, out LadderLaunch launch, out WaitChoice choice))
+            WaitChoice choice = default;
+            if ((ladder.Circling == null || !LadderTryCircling(cycle, due, earliest, afterUT, out LadderLaunch launch))
+                && !LadderTrySearch(cycle, due, earliest, earliest, afterUT, out launch, out choice))
             {
                 ladderSearchFromUT = earliest + ladder.CapSeconds;
                 if (!MissionPeriodicity.SuppressLogging)
@@ -397,13 +406,13 @@ namespace Parsek
             return true;
         }
 
-        // The waits after the first dock alone, for a launch and a first coast that stay as they
+        // The waits after the first dock alone, for a launch and a first leg that stay as they
         // are: the player was shown that departure and that arrival. False when none fits.
-        private bool LadderSearchLater(StationLadderGrid grid, long k, long laps, out long[] later)
+        private bool LadderSearchLater(StationLadderGrid grid, long k, double firstLegSeconds, out long[] later)
         {
             later = null;
             bool onD = grid == StationLadderGrid.Destination;
-            WaitPlanInput input = StationLadder.ToLaterWaitPlan(ladder, onD, LadderLapSeconds(laps));
+            WaitPlanInput input = StationLadder.ToLaterWaitPlan(ladder, onD, firstLegSeconds);
             double launchUT = (onD ? ladder.DestinationGridUT0 : ladder.OriginGridUT0) + k * input.Places[0].StepSeconds;
             if (!WaitPlanSolver.TrySolve(input, launchUT, double.NaN, double.NaN, out WaitChoice choice, out _)
                 || choice.Steps[0] != k)
@@ -442,7 +451,7 @@ namespace Parsek
             };
             if (best.HasValue && !StationLadder.IsPreferred(ladder.Rule, candidate, best.Value))
                 return false;
-            if (!LadderStrictWithin(StationLadderGrid.Origin, k, laps, null))
+            if (!LadderStrictWithin(StationLadderGrid.Origin, k, LadderLapSeconds(laps), null))
                 return false;
             best = candidate;
             return true;
@@ -461,9 +470,11 @@ namespace Parsek
             return k;
         }
 
-        // True when every strict station is inside its tolerance at step k of a grid with `laps`
-        // extra laps and the later waits; with `firstLeg` only those no later wait moves are asked.
-        private bool LadderStrictWithin(StationLadderGrid grid, long k, long laps, long[] later, bool firstLeg = false)
+        // True when every strict station is inside its tolerance at step k of a grid with a first leg
+        // `firstLegSeconds` longer than recorded and the later waits; with `firstLeg` only those no
+        // later wait moves are asked.
+        private bool LadderStrictWithin(
+            StationLadderGrid grid, long k, double firstLegSeconds, long[] later, bool firstLeg = false)
         {
             StationLadderStrict[] strict = ladder.Strict;
             for (int j = 0; j < strict.Length; j++)
@@ -471,33 +482,34 @@ namespace Parsek
                 if (firstLeg && strict[j].LaterPlaces > 0)
                     continue;
                 ladderProbes++;
-                double err = LadderStrictError(grid, k, laps, later, strict[j]);
+                double err = LadderStrictError(grid, k, firstLegSeconds, later, strict[j]);
                 if (double.IsNaN(err) || Math.Abs(err) > strict[j].ToleranceSeconds)
                     return false;
             }
             return true;
         }
 
-        // A strict station's signed error at step k of a grid with `laps` extra laps: the
-        // schedule's convention, scored relative to the grid's own bias. Every strict dock is
-        // after the coast, so the laps move all of them alike; a later wait moves only those
-        // after it.
-        private double LadderStrictError(StationLadderGrid grid, long k, long laps, long[] later, in StationLadderStrict s)
+        // A strict station's signed error at step k of a grid with a first leg longer than recorded:
+        // the schedule's convention, scored relative to the grid's own bias. Every strict dock is
+        // after that leg, so it moves all of them alike; a later wait moves only those after it.
+        private double LadderStrictError(
+            StationLadderGrid grid, long k, double firstLegSeconds, long[] later, in StationLadderStrict s)
         {
             double period = grid == StationLadderGrid.Destination
                 ? ladder.DestinationPeriodSeconds : ladder.OriginPeriodSeconds;
             double gridBias = grid == StationLadderGrid.Destination
                 ? ladder.DestinationBiasSeconds : ladder.OriginBiasSeconds;
             return MissionPeriodicity.SignedPhaseWrap(
-                k * period + LadderLapSeconds(laps) + LadderLaterSeconds(later, s.LaterPlaces)
+                k * period + firstLegSeconds + LadderLaterSeconds(later, s.LaterPlaces)
                 + (s.BiasSeconds - gridBias), s.PeriodSeconds);
         }
 
         private LadderLaunch LadderOnGrid(
             long cycle, StationLadderGrid grid, long k, long laps, long[] later, double due, byte rung,
-            LadderLaunchSource source)
+            LadderLaunchSource source, LadderCircling circling = null)
         {
             bool onD = grid == StationLadderGrid.Destination;
+            double firstLeg = LadderFirstLegSeconds(laps, circling);
             double origin = onD ? ladder.DestinationGridUT0 : ladder.OriginGridUT0;
             double period = onD ? ladder.DestinationPeriodSeconds : ladder.OriginPeriodSeconds;
             LadderWait[] waits = StationLadder.ToWaits(ladder.Later, later);
@@ -509,12 +521,13 @@ namespace Parsek
                 Rung = rung,
                 Laps = laps,
                 CoastLapSeconds = LadderCoastLapOf(laps),
+                Circling = circling,
                 LaterSteps = waits != null ? later : null,
                 Later = waits,
                 Grid = grid,
                 GridK = k,
                 GridOriginUT = origin,
-                DestinationErrorSeconds = onD ? 0.0 : LadderStrictError(grid, k, laps, later, ladder.Strict[0]),
+                DestinationErrorSeconds = onD ? 0.0 : LadderStrictError(grid, k, firstLeg, later, ladder.Strict[0]),
                 ReturnErrorSeconds = double.NaN,
                 NextErrorSeconds = double.NaN,
                 Source = source,
@@ -523,11 +536,11 @@ namespace Parsek
             {
                 if (ladder.Strict[j].Role == StationRole.Return)
                 {
-                    launch.ReturnErrorSeconds = LadderStrictError(grid, k, laps, later, ladder.Strict[j]);
+                    launch.ReturnErrorSeconds = LadderStrictError(grid, k, firstLeg, later, ladder.Strict[j]);
                     break;
                 }
                 if (ladder.Strict[j].Role == StationRole.Next)
-                    launch.NextErrorSeconds = LadderStrictError(grid, k, laps, later, ladder.Strict[j]);
+                    launch.NextErrorSeconds = LadderStrictError(grid, k, firstLeg, later, ladder.Strict[j]);
             }
             return launch;
         }
@@ -535,11 +548,19 @@ namespace Parsek
         // A launch at a UT off this build's grids (the base, recorded under an older reading):
         // its errors are read at its own UT. Laps the coast cannot fly (none recorded, or outside
         // its limits) are dropped with a Warn: the run is then drawn as recorded. A later wait whose
-        // place is gone likewise.
+        // place is gone and a circling orbit the recording no longer gives likewise.
         private LadderLaunch LadderDescribe(
             long cycle, double launchUT, double due, byte rung, long laps, IReadOnlyList<LadderWait> savedLater,
-            LadderLaunchSource source)
+            LadderCircling savedCircling, LadderLaunchSource source)
         {
+            LadderCircling circling = LadderRestoreCircling(savedCircling, out string noCircling);
+            if (noCircling != null)
+            {
+                rung = 1;
+                ParsekLog.WarnRateLimited("MissionPeriodicity", "station-ladder-circling-gone." + ladder.Tag,
+                    $"station ladder: mission={ladder.Tag} cycle={cycle.ToString(CultureInfo.InvariantCulture)} cannot fly " +
+                    $"its circling orbit [{savedCircling}] ({noCircling}); flown as recorded", 60.0);
+            }
             long[] later = StationLadder.ReadWaits(ladder.Later, savedLater, out string problem);
             if (problem != null)
                 ParsekLog.WarnRateLimited("MissionPeriodicity", "station-ladder-waits." + ladder.Tag,
@@ -554,6 +575,7 @@ namespace Parsek
                     $"(coast={(ladder.Coast != null ? ladder.Coast.ToString() : "none")}); flown as recorded", 60.0);
                 laps = 0;
             }
+            double firstLeg = LadderFirstLegSeconds(laps, circling);
             bool onD = rung == 4;
             double origin = onD ? ladder.DestinationGridUT0 : ladder.OriginGridUT0;
             double period = onD ? ladder.DestinationPeriodSeconds : ladder.OriginPeriodSeconds;
@@ -566,12 +588,13 @@ namespace Parsek
                 Rung = rung,
                 Laps = laps,
                 CoastLapSeconds = LadderCoastLapOf(laps),
+                Circling = circling,
                 LaterSteps = waits != null ? later : null,
                 Later = waits,
                 Grid = onD ? StationLadderGrid.Destination : StationLadderGrid.Origin,
                 GridK = (long)Math.Round((launchUT - origin) / period),
                 GridOriginUT = origin,
-                DestinationErrorSeconds = ErrorAtUT(launchUT, laps, later, ladder.Strict[0]),
+                DestinationErrorSeconds = ErrorAtUT(launchUT, firstLeg, later, ladder.Strict[0]),
                 ReturnErrorSeconds = double.NaN,
                 NextErrorSeconds = double.NaN,
                 Source = source,
@@ -580,19 +603,19 @@ namespace Parsek
             {
                 if (ladder.Strict[j].Role == StationRole.Return)
                 {
-                    launch.ReturnErrorSeconds = ErrorAtUT(launchUT, laps, later, ladder.Strict[j]);
+                    launch.ReturnErrorSeconds = ErrorAtUT(launchUT, firstLeg, later, ladder.Strict[j]);
                     break;
                 }
                 if (ladder.Strict[j].Role == StationRole.Next)
-                    launch.NextErrorSeconds = ErrorAtUT(launchUT, laps, later, ladder.Strict[j]);
+                    launch.NextErrorSeconds = ErrorAtUT(launchUT, firstLeg, later, ladder.Strict[j]);
             }
             return launch;
         }
 
-        private double ErrorAtUT(double launchUT, long laps, long[] later, in StationLadderStrict s)
+        private double ErrorAtUT(double launchUT, double firstLegSeconds, long[] later, in StationLadderStrict s)
         {
             return MissionPeriodicity.SignedPhaseWrap(
-                launchUT - ladder.UT0 + LadderLapSeconds(laps) + LadderLaterSeconds(later, s.LaterPlaces)
+                launchUT - ladder.UT0 + firstLegSeconds + LadderLaterSeconds(later, s.LaterPlaces)
                 + s.BiasSeconds, s.PeriodSeconds);
         }
 
@@ -600,7 +623,8 @@ namespace Parsek
         // its rung's grid under this build's reading when (a) it moved by at most that grid's
         // bias change plus 1 ms, (b) it is at or after this build's due time and strictly after
         // the previous launch and (c) its rung still admits it (rungs 1 and 2: every strict station
-        // inside its tolerance with the announced laps; rung 4: always). When only a dock after a
+        // inside its tolerance with the announced laps; rung 3: the same, its lap then timed again to
+        // the destination; rung 4: always). When only a dock after a
         // later wait fails, the later waits alone are searched again (LadderSearchLater). The first launch not kept releases it and every
         // later one. With a build clock, a launch that has flown is kept as it was
         // (LadderTryKeepLaunched) and an announced one must also still be ahead of it.
@@ -654,13 +678,13 @@ namespace Parsek
         {
             kept = default;
             if (!(pin.LaunchUT <= ladderBuildUT) || pin.Cycle != cycle || ladderBuiltBase.Derived
-                || (pin.Rung != 1 && pin.Rung != 2 && pin.Rung != 4))
+                || !StationLadder.IsLaunchRung(pin.Rung))
                 return false;
             double from = ladderBuiltBase.IsVirtual && ladderBuiltBase.LaunchUT > floorUT
                 ? ladderBuiltBase.LaunchUT : floorUT;
             if (pin.LaunchUT < from - 1e-6 || pin.LaunchUT <= afterUT)
                 return false;
-            kept = LadderDescribe(cycle, pin.LaunchUT, due, pin.Rung, pin.ShiftRevs, pin.Later, LadderLaunchSource.Commitment);
+            kept = LadderDescribe(cycle, pin.LaunchUT, due, pin.Rung, pin.ShiftRevs, pin.Later, pin.Circling, LadderLaunchSource.Commitment);
             return true;
         }
 
@@ -673,11 +697,13 @@ namespace Parsek
                 return "no announced launch for this cycle";
             if (double.IsNaN(pin.LaunchUT) || double.IsInfinity(pin.LaunchUT))
                 return "no launch UT";
-            if (pin.Rung != 1 && pin.Rung != 2 && pin.Rung != 4)
+            if (!StationLadder.IsLaunchRung(pin.Rung))
                 return "rung " + pin.Rung.ToString(ic) + " is not built";
             long laps = pin.ShiftRevs;
             if ((pin.Rung == 2) != (laps != 0))
                 return "extraLaps=" + laps.ToString(ic) + " on rung " + pin.Rung.ToString(ic);
+            if ((pin.Rung == 3) != (pin.Circling != null))
+                return "circling=" + LadderCircling.Format(pin.Circling) + " on rung " + pin.Rung.ToString(ic);
             if (!LadderLapsAllowed(laps))
                 return "the coast cannot fly extraLaps=" + laps.ToString(ic);
             // A trim can leave a direct hop another coast with another lap: the same number of
@@ -710,15 +736,23 @@ namespace Parsek
                 return $"not after the previous launch {afterUT.ToString("F2", ic)}";
             // On the destination's grid nothing before the later waits is tested, and the way back
             // is met when it can be.
-            if (!onD && !LadderStrictWithin(grid, kNew, laps, null, firstLeg: true))
+            LadderCircling circling = null;
+            if (pin.Circling != null)
+            {
+                circling = LadderRetimeCircling(pin.Circling, kNew, out string noCircling);
+                if (circling == null)
+                    return noCircling;
+            }
+            double firstLeg = LadderFirstLegSeconds(laps, circling);
+            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true))
                 return "a strict station is out of tolerance under the new reading";
             long[] later = null;
             if (ladder.Later.Length > 0)
             {
                 later = StationLadder.ReadWaits(ladder.Later, pin.Later, out _);
-                if (!LadderStrictWithin(grid, kNew, laps, later))
+                if (!LadderStrictWithin(grid, kNew, firstLeg, later))
                 {
-                    if (LadderSearchLater(grid, kNew, laps, out long[] again))
+                    if (LadderSearchLater(grid, kNew, firstLeg, out long[] again))
                         later = again;
                     else if (ladder.MeetsNext)
                         return "no wait after the first dock meets the next station under the new reading";
@@ -726,14 +760,14 @@ namespace Parsek
                         return "no wait after the first dock meets the way back under the new reading";
                 }
             }
-            kept = LadderOnGrid(cycle, grid, kNew, laps, later, due, pin.Rung, LadderLaunchSource.Commitment);
+            kept = LadderOnGrid(cycle, grid, kNew, laps, later, due, pin.Rung, LadderLaunchSource.Commitment, circling);
             return null;
         }
 
         private void AppendLadderLaunch(in LadderLaunch launch)
         {
             ladderLaunches.Add(launch);
-            if (launch.Laps != 0 || launch.LaterSteps != null)
+            if (launch.Laps != 0 || launch.Circling != null || launch.LaterSteps != null)
                 ladderTimings[launch.Cycle] = LadderTiming(launch);
             resolvedStationLaunches.Add(new StationCommittedLaunch
             {
@@ -745,6 +779,7 @@ namespace Parsek
                 GridOriginKnown = !double.IsNaN(launch.GridOriginUT),
                 CoastLapSeconds = launch.CoastLapSeconds,
                 Later = launch.Later,
+                Circling = launch.Circling,
             });
         }
 
@@ -753,6 +788,16 @@ namespace Parsek
         {
             List<GhostPlaybackLogic.LoopCut> cuts = null;
             List<LoopInsert> inserts = null;
+            LadderCircling circling = launch.Circling;
+            if (circling != null)
+                inserts = new List<LoopInsert>
+                {
+                    new LoopInsert
+                    {
+                        AtUT = circling.AtUT, Seconds = circling.Seconds, LapSeconds = circling.LapSeconds,
+                        Holds = true, Circling = true, Orbit = circling.Orbit,
+                    },
+                };
             StationLadderCoast coast = launch.Laps != 0 ? ladder.Coast : null;
             if (coast != null)
                 AddLapChange(coast.StartUT, coast.EndUT, coast.PeriodSeconds, coast.HoldUT, launch.Laps, ref cuts, ref inserts);
@@ -781,6 +826,7 @@ namespace Parsek
                 $"destErr={l.DestinationErrorSeconds.ToString("F2", ic)} tol={tol.ToString("F2", ic)} " +
                 (double.IsNaN(l.ReturnErrorSeconds) ? "" : $"returnErr={l.ReturnErrorSeconds.ToString("F2", ic)} ") +
                 (double.IsNaN(l.NextErrorSeconds) ? "" : $"nextErr={l.NextErrorSeconds.ToString("F2", ic)} ") +
+                (l.Circling != null ? $"circling=[{l.Circling}] " : "") +
                 (ladder.Later.Length > 0 ? $"waits=[{StationLadder.FormatWaits(l.Later)}] " : "") +
                 $"wait={(l.LaunchUT - l.DueUT).ToString("F2", ic)} cap={ladder.CapSeconds.ToString("F0", ic)} " +
                 $"launchUT={l.LaunchUT.ToString("F2", ic)} from={source}");
@@ -792,17 +838,18 @@ namespace Parsek
         internal double LadderExtraSeconds(long cycle)
         {
             return TryGetLadderLaunch(cycle, out LadderLaunch l)
-                ? LadderLapSeconds(l.Laps) + LadderLaterSeconds(l.LaterSteps, ladder.Later.Length)
+                ? LadderFirstLegSeconds(l.Laps, l.Circling) + LadderLaterSeconds(l.LaterSteps, ladder.Later.Length)
                 : 0.0;
         }
 
         // The seconds a ladder launch moves a recorded event: the changed laps of every place the
-        // event is at or after the end of (the held instant of a coast under one lap).
+        // event is at or after the end of (the held instant of a coast under one lap, and of a
+        // circling orbit).
         internal double LadderEventShiftSeconds(in LadderLaunch launch, double eventUT)
         {
             if (ladder == null)
                 return 0.0;
-            double shift = 0.0;
+            double shift = launch.Circling != null && eventUT >= launch.Circling.AtUT ? launch.Circling.Seconds : 0.0;
             if (ladder.Coast != null && launch.Laps != 0
                 && IsPastPlace(eventUT, ladder.Coast.EndUT, ladder.Coast.HoldUT))
                 shift = LadderLapSeconds(launch.Laps);
@@ -931,7 +978,7 @@ namespace Parsek
         }
 
         // The destination's signed leftover at a launch: what the approach skew absorbs (0 on
-        // rung 4, inside the tolerance on rungs 1 and 2).
+        // rungs 3 and 4, inside the tolerance on rungs 1 and 2).
         private bool LadderTryGetLeftover(long cycleIndex, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;

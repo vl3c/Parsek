@@ -11704,6 +11704,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RDK-5-origin-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1025`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on bdock-origin-redock-recorded: two docks in a row at the start station are one visit, one Send moves 75 Ore",
         "RDK-6-station-flown-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1116`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on bdock-station-flown-recorded: a dock flown by the station joins that station's stop, one Send moves the net 15 Ore",
         "LSD-17-route-orbital-f9-and-cold-load.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan-routes-1-0-6 T5.10) on bdock-redock-transfer-recorded: a route between two orbiting stations loaded with F9 and through the main menu in the middle of a run, each delivery once",
+        "RVR-30-route-window-trim-goto-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-23, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 B4 and B5 (plan-routes-1-0-6 T5.4, T5.5) on rover-relay-c-recorded: the Trim window's Apply, then the route row's Go to and Watch; owed: the first flight",
         "RVR-29-route-ended-at-earlier-stop.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B3 (plan-routes-1-0-6 T5.3) on depot-route-ground-stop-derived: a two-stop route trimmed at its end only runs twice to its first stop, nothing at the dropped one",
         "STY-1-three-station-stay-record.toml": "tier=operator by the calibration discipline (authored 2026-12-23, LIVE-PROVEN 2026-12-23 `2026-12-23_0734` PASS on its second flight, after 2026-12-23_0544 INVALID, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0b on station-trio-rcs-lko: the fixture producer for station-trio-recorded, a tug that loads at Station A, delivers at Station B, stays docked there three laps on rails, flies the one-lap return to Station C instead of Station A and delivers the rest; harvested into station-trio-recorded",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
@@ -25101,13 +25102,13 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         actions = re.findall(r"\bAction([A-Z]\w*)", block)
         self.assertEqual(
             ["Create", "SendOnce", "Pause", "Activate", "Link", "Unlink", "SetCadence",
-             "Rescan", "Delete", "Trim", "Sections"],
+             "Rescan", "Delete", "Trim", "Sections", "GoTo", "Watch"],
             actions,
             "the C# KnownActions order moved; hlib's comment at ROUTECOMMAND_ACTIONS_DOC "
             "and harness/README.md name this set")
         self.assertEqual(
             ("create", "send-once", "pause", "activate", "link", "unlink", "set-cadence",
-             "rescan", "delete", "trim", "sections"),
+             "rescan", "delete", "trim", "sections", "goto", "watch"),
             hlib.ROUTECOMMAND_ACTIONS)
 
     def test_every_new_routecommand_refusal_maps_to_a_finer_subkind(self):

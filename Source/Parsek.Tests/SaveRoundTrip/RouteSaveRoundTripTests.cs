@@ -54,10 +54,13 @@ namespace Parsek.Tests.SaveRoundTrip
                         "StaySwitch")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
-                    // The codec keeps a station ladder point only with a known rung (1, 2, 4;
-                    // 0 for a virtual base), so the filler writes known rungs.
+                    // The codec keeps a station ladder point only with a known rung (1 to 4;
+                    // 0 for a virtual base), so the filler writes known rungs. Rung 2 flies laps
+                    // and no circling; Route_CirclingLaunch_RoundTrips builds the other shape.
                     .Fill("LadderBaseRung", () => (byte)2)
                     .Fill("LadderNextRung", () => (byte)2)
+                    .Fill("LadderBaseCircling", () => null)
+                    .Fill("LadderNextCircling", () => null)
                     .Then(o =>
                     {
                         var r = (Route)o;
@@ -67,6 +70,9 @@ namespace Parsek.Tests.SaveRoundTrip
                         r.RunLengthSeconds = 0.5 * r.TransitDuration;
                         r.DispatchInterval = RouteCadence.DeriveDispatchInterval(r.CadenceMultiplier, r.RunLengthSeconds);
                     }),
+                new FieldSpec(typeof(LadderCircling))
+                    .Fill("Laps", () => 7L)
+                    .NotPersisted("the build finds the orbit again from the recording", "Orbit"),
                 new FieldSpec(typeof(RouteStop))
                     .Then(o =>
                     {
@@ -135,6 +141,26 @@ namespace Parsek.Tests.SaveRoundTrip
                 Route read = RoundTrip(written);
 
                 Assert.NotNull(read);
+                var problems = rt.Diff(written, read, "Route");
+                Assert.True(problems.Count == 0, FieldRoundTrip.Report("Route", problems));
+            });
+        }
+
+        [Fact]
+        public void Route_CirclingLaunch_RoundTrips()
+        {
+            FieldRoundTrip.UnderCommaCulture(() =>
+            {
+                var rt = new FieldRoundTrip(Specs(), seed: 150);
+                var written = rt.Build<Route>();
+                written.LadderBaseRung = written.LadderNextRung = 3;
+                written.LadderBaseLaps = written.LadderNextLaps = 0;
+                written.LadderBaseCoastLapSeconds = written.LadderNextCoastLapSeconds = 0.0;
+                written.LadderBaseCircling = rt.Build<LadderCircling>();
+                written.LadderNextCircling = rt.Build<LadderCircling>();
+                Route read = RoundTrip(written);
+                Assert.NotNull(read.LadderBaseCircling);
+                Assert.NotNull(read.LadderNextCircling);
                 var problems = rt.Diff(written, read, "Route");
                 Assert.True(problems.Count == 0, FieldRoundTrip.Report("Route", problems));
             });

@@ -38,7 +38,7 @@ namespace Parsek
 
         private const double PlacementLogIntervalSeconds = 5.0;
 
-        private static readonly Func<string, UnrecordedCoastBridge.BridgeBody?> LiveBodies = ResolveLiveBody;
+        internal static readonly Func<string, UnrecordedCoastBridge.BridgeBody?> LiveBodies = ResolveLiveBody;
 
         /// <summary>
         /// The recorded orbit segments plus the bridges, sorted by start UT; the recorded list

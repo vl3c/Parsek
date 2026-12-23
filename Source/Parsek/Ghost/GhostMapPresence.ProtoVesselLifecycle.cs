@@ -509,6 +509,7 @@ namespace Parsek
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
+            circlingMap.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -940,6 +941,7 @@ namespace Parsek
             flightPlacedMapVessels.Remove(recordingIndex);
             flightLoopKeptMapVessels.Remove(recordingIndex);
             trackingStationPlacedTrajectories.Remove(recordingIndex);
+            circlingMap.Vessels.Remove(recordingIndex);
             activeReFlyDeferredStateVectorGhostSessions.Remove(recordingIndex);
             trackingStationStateVectorOrbitTrajectories.Remove(recordingIndex);
             trackingStationStateVectorCachedIndices.Remove(recordingIndex);

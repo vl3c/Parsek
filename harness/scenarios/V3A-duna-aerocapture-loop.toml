@@ -88,9 +88,9 @@ steps = [
 allowedAnomalies = []
 
 [expectations.recordings]
-# 5 in the fixture. The save's in-flight copy holds a point past the last row, which the load may commit as a sixth
-# (V3L2's does); pin the count from the first flight.
-count = { min = 5, max = 6 }
+# 5 in the fixture; the load commits the point the save's in-flight copy holds past the last row as a sixth
+# (2026-12-23_1511), turned with the pass it follows (so `turned=2`, one without it).
+count = 6
 
 [expectations.logContracts]
 required = [
@@ -98,7 +98,7 @@ required = [
   "missionconfig applied:",
   "startloopplayback initiated:",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Duna flies the TRUE WINDOWS: every 19645697\\.2[0-9]*s",
-  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing .* turned=1 .*switch=on",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing .* turned=[12] .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)[^\\r\\n]* airPassUT=9169426\\.97",
   "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=55\\.52[0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=112\\.98[0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",

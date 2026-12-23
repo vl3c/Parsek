@@ -57,12 +57,20 @@ namespace Parsek
         /// as in the draw (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>). With a null
         /// <paramref name="state"/> that is only the cut named by <paramref name="unstampedCut"/>; a
         /// caller that names none (the ghost CommNet node, which stands for the real flight on the live
-        /// clock and never for a loop copy) reads the recorded place.
+        /// clock and never for a loop copy) reads the recorded place. A ship that circles between its burns
+        /// (<see cref="LoopCircling"/>) is where the orbit has carried it, or with
+        /// <paramref name="beforeCircling"/> where it was recorded.
         /// </summary>
         internal bool TryResolvePlaybackWorldPosition(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null)
+            double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null,
+            bool beforeCircling = false)
         {
+            LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
+            if (circling != null && !beforeCircling)
+                return TryResolveCirclingWorldPosition(
+                    index, traj, state, playbackUT, circling, unstampedCut, out worldPos);
+
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;
@@ -118,9 +126,12 @@ namespace Parsek
                             sectionIdx,
                             section);
                         LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut);
+                        relativeTurnBack.ShadowSections = shadowSections;
                         // A foreign-anchored section names no recording to compose against:
                         // its body-fixed frames below are its world position.
                         if (!skipRecordedRelativeResolverForAuthoredFrameGap
+                            && !(shadowSections && ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
+                                section, playbackUT, out _, out _))
                             && !GhostPlaybackEngine.IsForeignAnchoredRelativeDraw(traj, section)
                             && TryResolveRelativeWorldPosition(
                                 section.frames ?? traj.Points,

@@ -2001,6 +2001,7 @@ namespace Parsek.Logistics
                     GridOriginKnown = false,
                     CoastLapSeconds = route.LadderNextCoastLapSeconds,
                     Later = route.LadderNextWaits,
+                    Circling = route.LadderNextCircling,
                 };
             }
             if (source != RouteLadderChain.BaseSource.Route && source != RouteLadderChain.BaseSource.None)

@@ -548,14 +548,19 @@ namespace Parsek
             // this frame read it too. The station approach carrier reads its own drawn instant's.
             double coastLead;
             if (approachFrame.IsActive)
-                coastLead = approachFrame.CoastLeadSeconds != 0.0
-                    && GhostPlaybackLogic.MemberFliesOrbitAt(traj, approachFrame.PositionUT)
+                coastLead = GhostPlaybackLogic.MemberTakesCoastLead(
+                    unit, ctx.currentUT, approachFrame.PositionUT, traj, approachFrame.CoastLeadSeconds)
                         ? approachFrame.CoastLeadSeconds : 0.0;
             else
                 coastLead = descentMember ? 0.0
                     : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
                         unit, ctx.currentUT, spanLoopUT, traj);
             SetCoastLeadScope(state, coastLead);
+            // Between the two parts of a departure burn the ship is carried round the circling orbit.
+            if (!descentMember)
+                SetCirclingScope(state, traj, unit, ctx.currentUT,
+                    approachFrame.IsActive ? approachFrame.PositionUT : spanLoopUT,
+                    approachFrame.IsActive ? approachFrame.CoastLeadSeconds : double.NaN);
 
             // (4b) This member renders. Warp suppression on the live member (edge 12): the unit
             // uses the same per-frame render path, so the same warp gate applies at spanLoopUT.

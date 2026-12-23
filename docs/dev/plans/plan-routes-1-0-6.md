@@ -113,7 +113,7 @@ planet (card "Yes, at one planet only"); moon systems keep the ban.
 | T2.4 | Lock plan step 4: rung 2 on recorded whole-lap coasts (the phasing knob without a pad, route limit 30 laps, strict rung order, the A to B to A return constraint). Lane on fixture T5.0f. | T2.3, T5.0f | BUILT 2026-12-21 on `claude/project-thread-3n1blr`, lane LSD-11 live-proven 2026-12-22; sequence step R3 |
 | T2.5 | Lock plan step 5: rung 2 on a coast under one lap (the direct transfer). Last 1.0.6 step; may slip without harm (rung 4 covers). | T2.4 | BUILT 2026-12-22 on `claude/route-direct-hop-local`, lane `LSD-12-route-direct-hop-laps` authored, first flight owed; sequence step R4 |
 | T2.6 | Lock plan step 6: A to B to C per leg, every station's hold, the ship waiting docked at B (Q1). | Q1, T3.4, T5.0b | IN 1.0.6 (owner 2026-12-20); Q1 RULED 2026-12-20 "Wait docked at B"; BUILT 2026-12-23 (`plan-one-wait-schedule.md` 4.4), its lane LSD-18 green 2026-12-23; sequence step R8 |
-| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. Design pass first. | T2.5, the solver thread | IN 1.0.6 (owner 2026-12-20); 3b first, then 3a (F3 ruled yes 2026-12-20, one planet only); 3b designed 2026-12-23 (`plan-route-catch-up-hop.md`, steps C1 to C6, two owner questions open), nothing built; sequence step R9 |
+| T2.7 | Lock plan step 7: rung 3 (catch-up hop, then the bent transfer), extra fuel charged to the source. Design pass first. | T2.5, the solver thread | IN 1.0.6 (owner 2026-12-20); 3b first, then 3a (F3 ruled yes 2026-12-20, one planet only); OWNER RULING 2026-12-23 11:31Z (card "Yes, extra fuel up to 2%"): instead of 3b and 3a every such route circles whole laps between two part burns until its destination is in place, `plan-route-catch-up-hop.md`; G1 to G3 built 2026-12-23, switched off, G4 to G6 open; sequence step R9 |
 
 T4.1e (the PadAlignLaunch day snap for orbit starts) moved under F2 but is not part of the lock
 plan's steps: it stays an open item here.
@@ -178,8 +178,8 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
 | T5.2 | B2 | A station route that holds when either station moves and resumes when it is back (start half: LSD-5 green; destination half: LSD-6 hold half): DONE, LSD-6 hold half green `2026-12-20_0001` | T2.1a |
 | T5.3 | B3 | A route ended at an earlier stop (end-only trim). DONE, green `2026-12-23_0934`: `RVR-29-route-ended-at-earlier-stop` on `depot-route-ground-stop-derived` (its ground stop is edited in, not flown) | a PC turn |
-| T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other) | nothing |
-| T5.5 | B5 | Watch and Go to on a route row | nothing |
+| T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other). Lane RVR-30 built 2026-12-23, first flight owed | nothing |
+| T5.5 | B5 | Watch and Go to on a route row. Lane RVR-30 built 2026-12-23, first flight owed | nothing |
 | T5.6 | B6, A2 | Route ship seen docking as the cargo lands, destination loaded (LSD-6's last phase): DONE, in LSD-10, green `2026-12-20_1047` | T2.3 |
 | T5.7a | B7 | Duna route through real warp to a real delivery, gated | solver W1 landing step, T1.7, T1.2b |
 | T5.7b | B7 | A Minmus depot route | T1.2b |

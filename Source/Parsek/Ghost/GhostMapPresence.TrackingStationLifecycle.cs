@@ -173,6 +173,7 @@ namespace Parsek
             NoteMapLoopUnits(loopUnits);
             RefreshGhostProtoNamesIfDisplayNamesMoved("trackstation");
             double currentUT = CurrentUTNow();
+            RunCirclingMapPass(currentUT, loopUnits, trackingStation: true);
             var committed = RecordingStore.CommittedRecordings;
             bool hasCommittedRecordings = committed != null && committed.Count > 0;
             int createdBefore = lifecycleCreatedThisTick;
@@ -554,6 +555,9 @@ namespace Parsek
             }
             if (teardownReason != null)
                 return teardownReason;
+
+            if (IsCirclingMapVessel(idx))
+                return null; // RunCirclingMapPass drives it
 
             // Map icons step 8: a Placed vessel is re-resolved, not refreshed as a conic.
             if (trackingStationPlacedTrajectories.ContainsKey(idx))
@@ -1354,16 +1358,9 @@ namespace Parsek
                 ShouldSkipTrackingStationDuplicateSpawn(rec, realVesselExists);
             if (!wouldAdoptExistingVessel)
             {
-                double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
-                bool loopingLike = rec.LoopPlayback || loopUnits.IsMember(i);
-                if (GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                        loopingLike,
-                        inReFlySessionTree: GhostPlaybackLogic.IsInReFlySessionTree(
-                            SessionSuppressionState.ActiveMarker, rec),
-                        scopeHistorical: PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                            rec.RecordingId, currentUT, activationStartUT),
-                        forSpawn: true))
+                if (GhostPlaybackLogic.ResolveReplayScope(
+                        rec, rec.LoopPlayback || loopUnits.IsMember(i), currentUT,
+                        SessionSuppressionState.ActiveMarker, notePlayhead: true).HoldsSpawn)
                 {
                     ParsekLog.VerboseRateLimited(Tag,
                         "ts-spawn-historical-" + i.ToString(ic),

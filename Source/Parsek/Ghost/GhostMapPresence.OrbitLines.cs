@@ -67,6 +67,8 @@ namespace Parsek
         // ShadowRenderDriver's chainHasReaimedSegments flag both rely on this). A re-aimed window returns the
         // synthesized list with windowIndex set to the drawn copy's window. <paramref name="copyCycle"/> names
         // the copy a reader draws when it is not the primary (the early second ghost asks for its own).
+        // A route ship that circles gets its circling list, also with windowIndex = -1: a cache key adds
+        // CirclingDigest for it.
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out long windowIndex,
@@ -77,6 +79,10 @@ namespace Parsek
                 return recorded;
             if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return recorded;
+            if (copyCycle == GhostPlaybackLogic.PrimaryCopyCycle
+                && TryResolveCirclingSegments(
+                    committedIndex, liveCurrentUT, loopUnits, out List<OrbitSegment> circling, out _, out _))
+                return circling;
             if (!unit.IsReaim)
                 return recorded;
             long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);

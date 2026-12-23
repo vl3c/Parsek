@@ -69,6 +69,7 @@ namespace Parsek.Tests
         private void StandUpTheBodies()
         {
             zup = 40.0;
+            stock?.Dispose(); // a second set-up would save this one's turned frame as the frame to put back
             stock = new StockReaimBodies(zup);
             foreach (KeyValuePair<string, double> body in GroundAtZero)
                 stock[body.Key].initialRotation = body.Value;

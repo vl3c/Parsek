@@ -438,6 +438,79 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The recording a separated piece already got from this same separation, or null. The
+        /// flown ship and a background ship that break in the same instant (a collision) can both
+        /// collect one new vessel, and their coalescing windows close in either order; the side
+        /// that emits second must not give the piece a second recording. A recording counts when
+        /// it records <paramref name="pid"/>, was made by a separation (it has a parent branch
+        /// point other than <paramref name="currentBranchPointId"/>), starts within one coalescing
+        /// window (<see cref="CrashCoalescer.DefaultCoalesceWindow"/>) of
+        /// <paramref name="splitUT"/>, and its launch guid does not conclusively differ from
+        /// <paramref name="liveGuid"/>. The BackgroundMap entry is asked first; one that fails
+        /// the test is stale (a recording gone from the tree, another vessel, one that is no
+        /// split piece, or one from an earlier time with the pid reused) and its reason is
+        /// returned in <paramref name="staleMapReason"/>, so the caller makes the recording and
+        /// the map entry is replaced. A piece whose vessel was destroyed in the window has no map
+        /// entry; the tree is searched for it too. Pure.
+        /// </summary>
+        internal static string FindRecordingOfPieceFromThisSplit(
+            RecordingTree tree, uint pid, double splitUT, string currentBranchPointId,
+            string liveGuid, out string staleMapReason)
+        {
+            staleMapReason = null;
+            if (tree?.Recordings == null || pid == 0u)
+                return null;
+
+            string mappedId = null;
+            if (tree.BackgroundMap != null && tree.BackgroundMap.TryGetValue(pid, out mappedId))
+            {
+                Recording mapped;
+                if (string.IsNullOrEmpty(mappedId)
+                    || !tree.Recordings.TryGetValue(mappedId, out mapped) || mapped == null)
+                    staleMapReason = "mapped-recording-missing";
+                else
+                {
+                    staleMapReason = WhyNotPieceFromThisSplit(
+                        mapped, pid, splitUT, currentBranchPointId, liveGuid);
+                    if (staleMapReason == null)
+                        return mapped.RecordingId;
+                }
+            }
+
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                if (rec == null || rec.VesselPersistentId != pid) continue;
+                if (string.Equals(rec.RecordingId, mappedId, StringComparison.Ordinal)) continue;
+                if (WhyNotPieceFromThisSplit(rec, pid, splitUT, currentBranchPointId, liveGuid) == null)
+                    return rec.RecordingId;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Why <paramref name="rec"/> is not the recording this separation already made for
+        /// <paramref name="pid"/>, or null when it is (see <see cref="FindRecordingOfPieceFromThisSplit"/>).
+        /// Pure.
+        /// </summary>
+        internal static string WhyNotPieceFromThisSplit(
+            Recording rec, uint pid, double splitUT, string currentBranchPointId, string liveGuid)
+        {
+            if (rec.VesselPersistentId != pid)
+                return "mapped-recording-other-vessel";
+            if (string.IsNullOrEmpty(rec.ParentBranchPointId))
+                return "mapped-recording-not-a-split-piece";
+            if (string.Equals(rec.ParentBranchPointId, currentBranchPointId, StringComparison.Ordinal))
+                return "same-branch-point";
+            double startUT = rec.StartUT;
+            if (double.IsNaN(splitUT) || double.IsNaN(startUT)
+                || Math.Abs(startUT - splitUT) > CrashCoalescer.DefaultCoalesceWindow)
+                return "mapped-recording-from-another-time";
+            if (VesselLaunchIdentity.GuidsConclusivelyDiffer(liveGuid, rec.RecordedVesselGuid))
+                return "mapped-recording-other-launch";
+            return null;
+        }
+
+        /// <summary>
         /// Rewind-to-Staging (Phase 4, design §5.1 + §7.19): filters
         /// <paramref name="postBreakVesselPids"/> to the subset whose live
         /// <c>Vessel</c> passes the <c>IsReFlyControllableVessel</c> predicate

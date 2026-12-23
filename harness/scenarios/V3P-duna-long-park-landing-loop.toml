@@ -103,7 +103,7 @@ required = [
   "missionconfig applied:",
   "startloopplayback initiated:",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Duna flies the TRUE WINDOWS: every 19645697\\.2[0-9]*s",
-  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing .* turned=1 .*switch=on",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing .* turned=[12] .*switch=on",
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)",
   # The cut, and the ship's recorded burn before it turned back by the same time on both launches.
   "\\[Reaim\\] MissionLoopUnit: mission='[^']*' ARRIVAL HOLD dest=Duna kind=rotation keepRevs=2/24 cutLen=326493s ",
