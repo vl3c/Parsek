@@ -1046,7 +1046,7 @@ namespace Parsek.Tests
             Assert.False(phase.HasSpent);
             Assert.Contains(p.Rows, x => x.EventKind == ProfileEventKind.Burn && x.Spent == "200");
             Assert.Contains(logLines, l => l.Contains("[Profile]") && l.Contains("Profile line: id=half-read")
-                && l.EndsWith(" spent=unknown(Orbit)", StringComparison.Ordinal));
+                && l.EndsWith(" spent=unknown(Orbit) groundHops=0", StringComparison.Ordinal));
         }
 
         // catches: rows that depend on where the recording was cut (section 11.2 row

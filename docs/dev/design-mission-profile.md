@@ -295,7 +295,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 
 | Kind | Label | Starts | Ends |
 |---|---|---|---|
-| Prelaunch | (folded into Launch) | recording start on a launch site | liftoff |
+| Prelaunch | (folded into Launch) | recording start on a launch site; a launch that drove (a Drive below) and docked or ended without taking off, a rover, is a Surface stay instead, and so is what follows an undock | liftoff, or a dock |
 | Ascent | `Ascent` | liftoff | atmosphere exit (atmosphere body); on an airless body the low-band exit, or the burn that reaches orbit when it ends inside the band |
 | Circularization | `Circularization` | the ascent's end with the orbit still falling | end of the burn that reaches orbit |
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
@@ -310,8 +310,8 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Aerocapture | `Aerocapture` | first atmosphere entry on an escaping orbit | end of the raise burn that lifts Pe out of the atmosphere (or the next phase) |
 | Aerobraking | `Aerobraking` (one event per pass) | start of the `Periapsis lowering` maneuver out of a clear orbit (4.8.4); else the first braking pass from a bound orbit with Pe in the atmosphere | end of the raise burn, or the final pass's entry (then Reentry) |
 | Atmosphere pass | `Atmospheric flyby` / `Atmosphere pass` | a pass that exits still escaping, or whose orbit after nothing decides | atmosphere exit |
-| Surface stay | `On the surface` | touchdown | liftoff, or the line's end |
-| Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay, with Surface on both sides (a takeoff or landing roll is not a drive); stop-go runs within 60 s merge | stop |
+| Surface stay | `On the surface` | touchdown, or a recording start or an undock on the ground | liftoff, a dock, or the line's end |
+| Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay; a roll that touches the landing before the stay or the takeoff after it is not a drive, one that starts at the launch or an undock or ends at a dock is; stop-go runs within 60 s merge | stop |
 | Flight | `Flight` | takeoff on an atmosphere body that never reaches space | landing |
 | Suborbital hop | `Suborbital flight` | liftoff that reaches space (or, airless, leaves the low band) but never an orbit, with no injection | landing or entry |
 | EVA | `EVA`, `On the surface (EVA)`, `Jetpack flight` | the EVA kerbal line's start | boarding, or the line's end (EVA lines use their own small rule set, 4.3) |
@@ -426,7 +426,13 @@ de-duplicated by UT, the later piece winning. Facts:
   `OrbitalCheckpoint` section is always a coast (a packed vessel cannot thrust), and its Air / Coast
   split comes from its conic against the atmosphere top, never from its environment label, because a
   background on-rails span carries one fixed label (`packedInsideAtmosphere`, CLAUDE.md "On-rails BG
-  vessels").
+  vessels"). A bounce is ground (`ReadGroundHops`): stock calls a vessel flying as soon as nothing
+  of it touches the ground, so an `Air` or `Low` stretch of at most 3 s between two `Surface` ones,
+  or at the line's start before one, is read as `Surface` (a wheel over a bump, the jolt of an
+  undock). The recorder's landing debounce is taken off a stretch that opens a recording. A stretch
+  with no sample at all counts up to 10 s, because nothing in it shows a flight. A longer hop is a
+  Flight, a vessel lost in the air keeps its liftoff, and a kerbal's jump keeps the EVA rules. Only
+  the Profile's reading changes, never the recorded section or where a row is cut.
 - Body: from the section's first checkpoint (`checkpoints[0].bodyName`) or first frame point
   (`frames[0].bodyName`), the optimizer's own rule (`RecordingOptimizer.cs:2954`); `TrackSection` has
   no body field.
@@ -1268,7 +1274,8 @@ for debris and ids no line holds, `partner-leg`, `collapsed-to-event`, `merged-i
 `hidden-line`, `no-plan`, `line-has-no-section`, `tree-not-committed`, `build-failed`). A
 `RecordingSection` carries its line id, index, start and end UT, the Profile window's label
 (`ProfileLabels.PhaseLabel`), kind, body and target body; a Prelaunch phase folds into the section
-after it, as the window folds it into Launch. A recording that is a piece of several drawn lines (a
+after it, as the window folds it into Launch (a rover's drive off its launch site is a Surface stay,
+3.1, and so its own section). A recording that is a piece of several drawn lines (a
 docked leg) reads the line whose pieces share its vessel pid most. A tree is built on its first
 question after an invalidation and every later question is a dictionary read; every tree is
 dropped together when the key moves: `RecordingStore.StateVersion`, the supersede version
@@ -1620,7 +1627,8 @@ section 10): every flight flown after it ships carries real figures.
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
   first and last UT, phase kinds in order with the rule that named each, gaps by reason, and the
-  recorded Spent total (`spent=<m/s>`, `none`, or `unknown(<phases>)` naming what has the hole).
+  recorded Spent total (`spent=<m/s>`, `none`, or `unknown(<phases>)` naming what has the hole),
+  and the bounces read as ground (`groundHops=N`, 4.3).
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.
 - Recorder: one `[DeltaV]` Verbose line per snapshot (recording id, trigger, UT, vacuum total,
   stage count, ready or timed out) and one Info summary per recording at commit (snapshots, unknowns).

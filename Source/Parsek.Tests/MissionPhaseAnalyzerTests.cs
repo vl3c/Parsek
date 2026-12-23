@@ -1319,6 +1319,197 @@ namespace Parsek.Tests
             Assert.True(2000 == plan.SpentRecorded, Trace(plan) + " spent=" + plan.SpentRecorded);
         }
 
+        // ------------------------------------------------------------------ drives (3.1)
+
+        private static string Drives(PhasePlan plan)
+            => string.Join(" ", plan.Phases.SelectMany(p => p.SubPhases).Where(s => s.Kind == ProfilePhaseKind.Drive)
+                .Select(s => s.StartUT.ToString("F0", CultureInfo.InvariantCulture) + "-"
+                    + s.EndUT.ToString("F0", CultureInfo.InvariantCulture)));
+
+        // A rover off the runway: a drive, some seconds in the air, and a drive on.
+        private static PhasePlan RoverOverABump(double air, string body = "Kerbin",
+            SegmentEnvironment label = SegmentEnvironment.Atmospheric)
+            => Analyze(new ProfilePiece("rover").Launch("Runway").StartsOn(body)
+                .Sec(SegmentEnvironment.SurfaceMobile, 0, 100, body)
+                .Sec(label, 100, 100 + air, body, alt0: 70, alt1: 71)
+                .Sec(SegmentEnvironment.SurfaceMobile, 100 + air, 300, body)
+                .Ends(TerminalState.Landed, body).Build());
+
+        // catches (S11-G2): a rover bouncing over a bump read as a flight that cuts its drive in
+        // two, and a rover that only drives with no row at all (its Prelaunch is not drawn).
+        [Theory]
+        [InlineData(1.0)]
+        [InlineData(3.0)]
+        public void Rover_BouncingForUpTo3s_IsOneDriveOnTheSurface(double air)
+        {
+            PhasePlan plan = RoverOverABump(air);
+            Assert.True("SurfaceStay" == Kinds(plan), Trace(plan));
+            Assert.Equal("0-300", Drives(plan));
+            Assert.Equal(1, plan.GroundHops);
+            Assert.Empty(Events(plan, ProfileEventKind.Liftoff));
+            Assert.Empty(Events(plan, ProfileEventKind.Touchdown));
+        }
+
+        // catches: a real short hop swallowed with the bounces.
+        [Fact]
+        public void Rover_InTheAirForLonger_StillFlew()
+        {
+            PhasePlan plan = RoverOverABump(3.5);
+            Assert.True("Prelaunch,Flight,SurfaceStay" == Kinds(plan), Trace(plan));
+            Assert.Equal(0, plan.GroundHops);
+            Assert.Single(Events(plan, ProfileEventKind.Liftoff));
+            Assert.Single(Events(plan, ProfileEventKind.Touchdown));
+            // On an airless body the recorder writes the low band's label for the same thing.
+            Assert.Equal("Prelaunch,Flight,SurfaceStay", Kinds(RoverOverABump(3.5, "Mun", SegmentEnvironment.Approach)));
+        }
+
+        // A rover launched on the runway: it drives up to a partner and docks, undocks (the jolt
+        // reads as air for a second), drives up to a second one and docks again.
+        private static Recording[] RoverRelay()
+        {
+            Recording drive = new ProfilePiece("relay-0").Launch("Runway")
+                .Sec(SegmentEnvironment.SurfaceMobile, 0, 60).Build();
+            Recording docked = new ProfilePiece("relay-1")
+                .Sec(SegmentEnvironment.SurfaceStationary, 60, 120).Build();
+            Recording free = new ProfilePiece("relay-2")
+                .Sec(SegmentEnvironment.Atmospheric, 120, 121.5, alt0: 66, alt1: 66)
+                .Sec(SegmentEnvironment.SurfaceStationary, 121.5, 130)
+                .Sec(SegmentEnvironment.SurfaceMobile, 130, 200).Build();
+            free.ParentBranchPointId = "undock";
+            Recording again = new ProfilePiece("relay-3")
+                .Sec(SegmentEnvironment.SurfaceStationary, 200, 260)
+                .Ends(TerminalState.Landed, "Kerbin").Build();
+            return new[] { drive, docked, free, again };
+        }
+
+        // catches (S11-G2): the drive from the runway and the drive up to a dock without a row.
+        [Fact]
+        public void Rover_DrivesFromTheRunwayAndUpToADock_AreDrives()
+        {
+            var anchors = new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.Docking, UT = 60, RefName = "B" },
+                new ProfileAnchorInput { Kind = ProfileEventKind.Undocking, UT = 120, RefName = "B" },
+                new ProfileAnchorInput { Kind = ProfileEventKind.Docking, UT = 200, RefName = "A" },
+            };
+            PhasePlan plan = Analyze(anchors, RoverRelay());
+            Assert.True("SurfaceStay,Docked,SurfaceStay,Docked" == Kinds(plan), Trace(plan));
+            Assert.Equal("0-60 130-200", Drives(plan));
+            Assert.Equal(MissionPhaseAnalyzer.RuleLaunchDrive, plan.Phases[0].Rule);
+            Assert.Equal(120, plan.Phases[2].StartUT, 6);
+        }
+
+        // catches: a launch docked on its pad that leaves no row after the undock: its Prelaunch
+        // resumed there, and a Prelaunch is not drawn.
+        [Fact]
+        public void Launch_UndockedOnThePad_StaysOnTheSurface()
+        {
+            Recording r = new ProfilePiece("pad-dock").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 300)
+                .Ends(TerminalState.Landed, "Kerbin").Build();
+            PhasePlan plan = Analyze(new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.Docking, UT = 100, RefName = "Tanker" },
+                new ProfileAnchorInput { Kind = ProfileEventKind.Undocking, UT = 200, RefName = "Tanker" },
+            }, r);
+            Assert.True("Prelaunch,Docked,SurfaceStay" == Kinds(plan), Trace(plan));
+        }
+
+        // catches: the drive rules reaching a plane or a rocket. Its takeoff rolls and its
+        // landing roll are no drives, a craft that waits or creeps on its pad stays Prelaunch,
+        // and a rocket lost two seconds after liftoff left the ground.
+        [Fact]
+        public void PlaneRollsPadWaitsAndEarlyCrashes_ReadAsBefore()
+        {
+            PhasePlan plane = Analyze(new ProfilePiece("plane").Launch("Runway")
+                .Sec(SegmentEnvironment.SurfaceMobile, 0, 45)
+                .Sec(SegmentEnvironment.Atmospheric, 45, 600, alt0: 70, alt1: 3000)
+                .Sec(SegmentEnvironment.SurfaceMobile, 600, 645)
+                .Sec(SegmentEnvironment.SurfaceStationary, 645, 800)
+                .Sec(SegmentEnvironment.SurfaceMobile, 800, 845)
+                .Sec(SegmentEnvironment.Atmospheric, 845, 1200, alt0: 70, alt1: 3000)
+                .Sec(SegmentEnvironment.SurfaceStationary, 1200, 1300)
+                .Ends(TerminalState.Landed, "Kerbin").Build());
+            Assert.True("Prelaunch,Flight,SurfaceStay,Flight,SurfaceStay" == Kinds(plane), Trace(plane));
+            Assert.Equal("", Drives(plane));
+
+            PhasePlan pad = Analyze(new ProfilePiece("pad").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 100)
+                .Sec(SegmentEnvironment.SurfaceMobile, 100, 120)
+                .Ends(TerminalState.Landed, "Kerbin").Build());
+            Assert.True("Prelaunch" == Kinds(pad), Trace(pad));
+
+            PhasePlan lost = Analyze(new ProfilePiece("lost").Launch()
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 5)
+                .Sec(SegmentEnvironment.Atmospheric, 5, 7, alt0: 70, alt1: 90)
+                .Ends(TerminalState.Destroyed, "Kerbin").Build());
+            Assert.True("Prelaunch,Ascent" == Kinds(lost), Trace(lost));
+            Assert.Equal(MissionPhaseAnalyzer.RuleAbortedAscent, lost.Phases[1].Rule);
+        }
+
+        // catches: the last two seconds of a descent read as ground because the ground follows.
+        [Fact]
+        public void ShortLowStretchComingFromSpace_IsNoBounce()
+        {
+            PhasePlan plan = Analyze(new ProfilePiece("lander").StartsOn("Mun")
+                .Sec(SegmentEnvironment.ExoBallistic, 0, 100, "Mun", alt0: 30000, alt1: 20000)
+                .Sec(SegmentEnvironment.Approach, 100, 102, "Mun", alt0: 20000, alt1: 3000)
+                .Sec(SegmentEnvironment.SurfaceStationary, 102, 200, "Mun")
+                .Ends(TerminalState.Landed, "Mun").Build());
+            Assert.Equal(0, plan.GroundHops);
+            Assert.Equal(102, Events(plan, ProfileEventKind.Touchdown).Single().UT, 6);
+        }
+
+        // The rover let go by an undock, as its own line: the first label is taken at once, the
+        // ground only after the recorder's debounce (half a second on Kerbin, 3 s on the Mun),
+        // so half a second off the ground is recorded as 1 s and as 3.5 s of it.
+        private static PhasePlan UndockedRover(string body, SegmentEnvironment label, double air, bool sampled = true)
+        {
+            Recording r = new ProfilePiece("partner").StartsOn(body)
+                .Sec(label, 0, air, body, alt0: 3000, alt1: 3000)
+                .Sec(SegmentEnvironment.SurfaceStationary, air, 100, body)
+                .Ends(TerminalState.Landed, body).Build();
+            r.ParentBranchPointId = "undock";
+            if (!sampled)
+            {
+                TrackSection s = r.TrackSections[0];
+                s.frames = new List<TrajectoryPoint>();
+                s.minAltitude = s.maxAltitude = float.NaN;
+                r.TrackSections[0] = s;
+            }
+            return Analyze(r);
+        }
+
+        // catches (S11-G2): the partner let go on the ground reading as a flight; a drop from a
+        // height reading as none; a stretch with no sample in it taken as proof of a flight.
+        [Theory]
+        [InlineData("Kerbin", SegmentEnvironment.Atmospheric, 1.0, true, "SurfaceStay")]
+        [InlineData("Kerbin", SegmentEnvironment.Atmospheric, 3.5, true, "SurfaceStay")]
+        [InlineData("Kerbin", SegmentEnvironment.Atmospheric, 4.0, true, "Flight,SurfaceStay")]
+        [InlineData("Mun", SegmentEnvironment.Approach, 3.5, true, "SurfaceStay")]
+        [InlineData("Mun", SegmentEnvironment.Approach, 6.5, true, "Flight,SurfaceStay")]
+        [InlineData("Kerbin", SegmentEnvironment.Atmospheric, 6.0, false, "SurfaceStay")]
+        [InlineData("Kerbin", SegmentEnvironment.Atmospheric, 11.0, false, "Flight,SurfaceStay")]
+        public void UndockedOnTheGround_StartsOnTheSurface(string body, SegmentEnvironment label, double air,
+            bool sampled, string kinds)
+        {
+            PhasePlan plan = UndockedRover(body, label, air, sampled);
+            Assert.True(kinds == Kinds(plan), Trace(plan));
+        }
+
+        // catches: a kerbal's jump judged by the rover's rule (the EVA rules name it).
+        [Fact]
+        public void KerbalJump_KeepsItsOwnRule()
+        {
+            PhasePlan plan = Analyze(new ProfilePiece("jump").Eva("Bob Kerman")
+                .Sec(SegmentEnvironment.SurfaceStationary, 0, 50)
+                .Sec(SegmentEnvironment.Atmospheric, 50, 52, alt0: 70, alt1: 71)
+                .Sec(SegmentEnvironment.SurfaceStationary, 52, 100)
+                .Ends(TerminalState.Boarded, "Kerbin").Build());
+            Assert.Equal("EvaSurface,JetpackFlight,EvaSurface", Kinds(plan));
+            Assert.Equal(0, plan.GroundHops);
+        }
+
         // ------------------------------------------------------------------ delta-v
 
         private const double KerbinMu = 3.5316e12;

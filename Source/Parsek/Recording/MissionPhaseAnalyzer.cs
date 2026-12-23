@@ -260,6 +260,8 @@ namespace Parsek
         public bool HasSnapshots;
         public int Pieces;
         public int Sections;
+        // Stretches off the ground read as ground: a bounce, or the jolt of an undock.
+        public int GroundHops;
         public int Burns;
         // Maneuvers of two or more burns (4.8.2), and the burns they hold.
         public int Maneuvers;
@@ -314,6 +316,7 @@ namespace Parsek
 
             var ctx = new Ctx(line, plan);
             BuildSections(ctx);
+            ReadGroundHops(ctx);
             plan.Pieces = line.Pieces.Count;
             plan.Sections = ctx.Secs.Count;
             ReadLineEnds(ctx);
