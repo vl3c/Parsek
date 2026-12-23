@@ -223,7 +223,7 @@ namespace Parsek
                         return;
                 }
 
-                camera.SetTarget(newTarget);
+                MapCameraZoom.SetTargetKeepingZoom(camera, newTarget, reason);
                 AutomaticMapFocusMoves++;
                 ParsekLog.Info(Tag, FormatCameraRetargetLine(
                     choice, dyingTarget.vesselName, dyingTarget.persistentId,

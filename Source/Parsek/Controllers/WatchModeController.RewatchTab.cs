@@ -68,7 +68,7 @@ namespace Parsek
 
             MapObject from = camera.target;
             MapObject to = choice == RewatchTabRecenterTarget.WatchedGhost ? ghostVessel.mapObject : drone.mapObject;
-            camera.SetTarget(to);
+            MapCameraZoom.SetTargetKeepingZoom(camera, to, "rewatch-tab");
             if (choice == RewatchTabRecenterTarget.Drone)
             {
                 // The icon is hidden (the trajectory line shows the ghost): the restore moves the

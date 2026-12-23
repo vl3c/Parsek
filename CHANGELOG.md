@@ -210,6 +210,10 @@ Not released yet.
   Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
   as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
+- **The map keeps your zoom while you watch a flight:** it no longer jumps far out when a ship
+  leaves for another planet or moon, or when you press Tab. (WATCH-MAP-ZOOMS-OUT-AT-SOI)
+- **A rewatch no longer stutters each time it passes a science result or a reward** of your
+  career. (LEDGER-CLOCK-CROSSING-STALL)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
 - **Ghost kerbals and landed ghost ships on hills and slopes stand where they stood,** instead of
