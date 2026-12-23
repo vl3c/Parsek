@@ -614,6 +614,27 @@ function tickR() {
   draw();
 }
 const PT = { load: 1.2, wait: 2.5, up: 2.2, down: 2.2, trip: 5 };
+// Play never turns the ship, or a station it is about to meet, faster than one lap in SPIN seconds. Of a long row of laps the
+// first and the last three are played like that and the ones between them pass in SPIN seconds together.
+const SPIN = 6;
+function lapRate(p, u) {
+  const l = p.r.l,
+    b = frameOf(p),
+    t = Math.min(p.k == "circ" ? p.r.Tp : p.r.Tb, ...[l.X, l.Y].filter((s) => s.b == b && !s.g).map((s) => s.o.T)),
+    rest = p.b - p.a - 6 * t;
+  return rest > 2 * t && u > p.a + 3 * t && u < p.b - 3 * t ? Math.max(rest, t) / SPIN : t / SPIN;
+}
+// the longest step from u, at most du, that keeps the ship under that limit on a trip
+function slowTurn(p, u, du, dt) {
+  const at = (x) => {
+      const v = ship(p, x);
+      return v && Math.atan2(v[1], v[0]);
+    },
+    a = at(u),
+    most = (TAU / SPIN) * dt;
+  for (let i = 0; i < 40 && a != null; i++, du *= 0.7) if (Math.abs(near(at(Math.min(p.b, u + du)) - a, TAU)) <= most) break;
+  return du;
+}
 function stopR() {
   go = false;
   E("rplay").textContent = "Play";
@@ -625,8 +646,11 @@ function stepR(n) {
     p = T < r.L ? null : phase(r, T),
     a = p ? p.a : Math.max(T0, ...Q.filter((z) => z.end < r.L).map((z) => z.end)),
     b = p ? p.b : r.L,
-    z = p ? PT[p.k] || Math.min(8, 2.2 * ((p.k == "circ" ? p.r.n : p.r.nb) || 1)) : 1.8;
-  let x = T + (Math.min(0.1, (n - lt) / 1000) * Math.max(1, b - a)) / z;
+    laps = p && ((p.k == "circ" && !p.r.edge) || (p.k == "circ2" && !p.r.hold)),
+    z = p ? PT[p.k] || 2.2 : 1.8,
+    dt = Math.min(0.1, Math.max(0, n - lt) / 1000);
+  let x = T + dt * (laps ? lapRate(p, T) : Math.max(1, b - a) / z);
+  if (p && p.k == "trip" && p.r.l.kind != "hop" && dt) x = T + slowTurn(p, T, x - T, dt);
   if (x >= b) x = b + 0.01;
   T = x;
   lt = n;

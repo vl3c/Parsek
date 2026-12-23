@@ -993,7 +993,10 @@ function tick(n) {
   if (!playing) return;
   const q = segAt(),
     e = q && q.s[2];
-  let x = t + Math.min(0.1, (n - last) / 1000) * speed();
+  // the same limit as for whole routes: no more than one lap in SPIN seconds, except while the ship waits docked
+  const v = speed(),
+    lim = q && q.s[0] != "w" && q.s[0] != "t" ? Math.min(cur.TA, cur.TB) / SPIN : Infinity;
+  let x = t + Math.min(0.1, (n - last) / 1000) * Math.min(v, lim);
   if (cur.kind == "cross" && t < e && x > e) x = e + 1;
   t = x;
   last = n;
