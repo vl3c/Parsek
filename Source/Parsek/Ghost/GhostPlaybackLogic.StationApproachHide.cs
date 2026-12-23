@@ -46,7 +46,11 @@ namespace Parsek
             IStationApproachLiveQuery live, out LoopStationApproachPlan hiding)
         {
             hiding = null;
-            if (unit.StationApproach == null || live == null || memberIndex < 0 || UnitMemberOverlaps(unit))
+            if (!StationMayHideMembers(unit, currentUT) || memberIndex < 0 || UnitMemberOverlaps(unit))
+                return false;
+            if (IsStartStationPieceHiddenByCircling(unit, memberIndex, currentUT, spanLoopUT))
+                return true;
+            if (unit.StationApproach == null || live == null)
                 return false;
             LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
             bool hidden;
@@ -65,6 +69,12 @@ namespace Parsek
             hiding = hidden ? plan : null;
             return hidden;
         }
+
+        /// <summary>Whether any member of <paramref name="unit"/> can be hidden for a live station: a
+        /// destination it docks to, or the start station when the launch active now circles away
+        /// from it. Pure.</summary>
+        internal static bool StationMayHideMembers(in LoopUnit unit, double currentUT)
+            => unit.StationApproach != null || TryFindCirclingWait(unit, currentUT, double.NaN, out _);
 
         /// <summary>
         /// The after-dock half of <see cref="IsUnitMemberHiddenByStationApproach"/>: member
