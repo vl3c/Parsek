@@ -1,5 +1,9 @@
 # Plan: the order of the remaining 1.0.6 route, path-solving and mission loop work
 
+READ FIRST (2026-12-23): HISTORY of what was built. The order of everything still open, for loops and
+routes, is `plan-one-launch-planner.md` section 4, and only there. A row or task below that is not
+marked built is carried over there. Owner decisions: `docs/dev/supply-routes-index.md` section 5.
+
 Written 2026-12-20 on main 8c707d52d. The owner listed what is left of supply routes, the loop
 path solver and mission loops on 2026-12-20 and answered (14:45Z): "these all look like things we
 can work during the next few days and integrate in this version; lets update the related todos
@@ -31,10 +35,10 @@ for the how:
 - 2026-12-23 17:38Z, the order of work for every timing rule: the simulator
   (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) first, then the design docs, then the
   game. A PR that changes route or loop timing updates the simulator with it.
-- 2026-12-23, the decision on loops and routes (19:09Z to 19:25Z; it replaces "loops and route
-  should always use the same rules by default" of 17:36Z): one launch planner with two styles.
-  Looped missions fly "as flown", supply routes "optimized"; the simulator shows "Optimized" and
-  "Today's game". The rules of every situation are in `docs/dev/route-and-loop-rules.md`, the steps
+- 2026-12-23, the decision on loops and routes (19:09Z to 20:44Z): one launch planner and one design
+  rule. The player's own flight is the design: every part of it stays, in its order; Parsek turns
+  the parts, trims the waits and aims the arcs between them, for looped missions and supply routes.
+  Between stations a route may also circle for up to 2% more fuel. The rules of every situation are in `docs/dev/route-and-loop-rules.md`, the steps
   and their order against tracks R and S in `plan-one-launch-planner.md`; where that plan and this
   page differ, that one holds.
 

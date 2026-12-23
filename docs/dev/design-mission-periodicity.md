@@ -57,14 +57,17 @@ own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.m
 > - "Overlap rarely engages": a mission round one body that is longer than that body's day can
 >   overlap itself, and so can every mission without a window (period below span).
 >
-> **Loops and supply routes share one launch planner, but not every rule (owner, 2026-12-23
-> 19:09 to 19:15, replacing his "same rules" of 17:36).** A looped mission keeps the shape
-> that was flown and is only shifted or turned to fit; a supply route may get a cleaner path
-> within 2%. The rules per situation, with what is still open, are in
-> `docs/dev/route-and-loop-rules.md`. A looped mission today still waits until everything
-> stands as recorded.
+> **Loops and supply routes share one launch planner and one design rule (owner, 2026-12-23
+> 19:09 and 20:44).** The flight the player flew is the design: launch, landing, docks,
+> orbits, slingshots and air braking stay in order; Parsek turns the parts, adds or trims
+> waits and aims the paths between them. Between stations a route may also circle, for up to
+> 2% more fuel; a loop waits until the stations line up. Apart from that, 10 s stops and one ship at
+> a time (routes only), the rules are the same for both (owner, 21:04). The rules per situation, with what is
+> still open, are in `docs/dev/route-and-loop-rules.md`, the steps in
+> `docs/dev/plans/plan-one-launch-planner.md`. A looped mission today still waits until
+> everything stands as recorded.
 >
-> **Leaving the launch planet (owner rulings 2026-12-22, not built):** no jump at the edge of
+> **Leaving the launch planet (owner rulings 2026-12-22, built 2026-12-22 and 23):** no jump at the edge of
 > the launch planet's sphere of influence, on every window. Text and state: missions doc 7.5.
 
 ---
@@ -1182,7 +1185,8 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
      re-aim takes one that goes on to another planet and launches it at whole moon orbits
      (todo REAIM-MOON-LAUNCH, `plans/plan-reaim-moon-launch.md`). No new
      paths are drawn: the hop replays exactly as recorded, only the loop spacing changes
-     (owner pick 2026-11-07, todo MOON-TO-MOON-LOOP-NOT-RETIMED).
+     (owner pick 2026-11-07, todo MOON-TO-MOON-LOOP-NOT-RETIMED; replaced 2026-12-23 21:05: a
+     new path may be aimed between two moons, not built, `plans/plan-one-launch-planner.md` step 7).
    The **launch body** is the body of the earliest INCLUDED segment: the earliest
    surface / atmospheric / Approach segment and the earliest orbit start are compared
    by start UT and the earlier one names it, a tie going to the surface segment

@@ -1,5 +1,8 @@
 # Plan: looped missions that leave a moon for another planet (track S, step S5, first shape)
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
 (and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
 since, green 2026-12-23. Step 5 (from Minmus's ground) is BUILT and on since 2026-12-23, and since the same day
@@ -409,7 +412,8 @@ lines of a headless replay, windows 0 and 1.
 - A route whose recorded flight is a moon launch to a planet: when step 4 aims it, the unit's clock
   changes from the span to the windows. `RouteOrchestrator.ReconcileCursorClock` carries cursors over
   only for the landing reserve. It needs the same service for this change, or the step must keep an
-  EXISTING route on its old clock and aim only new ones.
+  EXISTING route on its old clock and aim only new ones. DECIDED (owner, 2026-12-23 21:04): a route
+  that already runs takes the new timing from its next launch, so it needs the service.
 - Deliveries then come once per window, not once per recorded span. Uneven intervals must read well
   in the route's period text.
 

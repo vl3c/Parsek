@@ -43,10 +43,13 @@ rather than a later phase (Phase 16).
 
 1.0.6 is finishing and proving supply routes as a complete game mechanic (owner, 2026-12-16), and
 since 2026-12-20 also what is left of looped missions and the flight paths of loops (owner:
-"integrate in this version"; order in
-[`plan-1-0-6-loops-and-routes-sequence.md`](dev/plans/plan-1-0-6-loops-and-routes-sequence.md)):
+"integrate in this version"; the one plan with every open step is
+[`plan-one-launch-planner.md`](dev/plans/plan-one-launch-planner.md)):
 the route structure and trimming checked in practice, routes that launch in the right windows
-and intervals and can be watched, and cargo that arrives as the route ship is seen to dock. A ship
+and intervals and can be watched, and cargo that arrives as the route ship is seen to dock. The
+design rule for loops and routes (owner, 2026-12-23): the flight the player flew is the design. Its
+launch, landing, docks, orbits, slingshots and air braking stay in order; Parsek turns the parts,
+trims or adds waits and aims the paths between them, and never drops a part or invents a route. A ship
 between two stations circles on its way until the other one is in place, for at most 2% extra fuel
 (owner, 2026-12-23; [route design](parsek-logistics-supply-routes-design.md) 8.3 and 8.4). The
 work list is todo `ROUTES-FINISH-1-0-6`; every route document, plan and owner ruling is indexed

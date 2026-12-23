@@ -1,5 +1,8 @@
 # Plan: looped trips with a big burn, a long stay or a fast path round the Sun
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 to 3 are BUILT 2026-12-23 and on for loops
 switched on in 1.0.6, step 4's landings and long stays the same day (section 8). No released version writes the key that says so
 (`loopTrueWindowsFromUT`). V20M flew green on both launches with the ship's attitude in the burn
