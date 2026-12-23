@@ -7,7 +7,6 @@ const E = (i) => document.getElementById(i),
 let ST = [],
   BK = false,
   mo = "plan",
-  wy = "lap",
   R,
   RU = {},
   T = 0,
@@ -93,7 +92,6 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
-  if (p.k == "circ" && r.edge) return `until ${low(inPlace(l))}. It left ${nm(X)} at its last pass before that`;
   if (p.k == "circ" && r.at) return `until ${the(l.c.k2)} is in the right position`;
   if (p.k == "circ")
     return l.w && mo == "old"
@@ -131,7 +129,7 @@ function what(p) {
     load: `${X.g ? "On the ground" : "Docked"} at ${nm(X)}, loading and unloading`,
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
-    circ: r.at ? `Circles ${the(X.b)}` : r.edge ? `Waits far out from ${the(X.b)}` : `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
+    circ: r.at ? `Circles ${the(X.b)}` : `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
     trip:
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
@@ -178,7 +176,6 @@ function ship(p, u) {
       q = Math.sin((g * Math.PI) / 2);
     return pol(grd(Y) + (Y.o.r - grd(Y)) * q, R.ang(Y.o, p.b) - Y.sd * g * g);
   }
-  if (p.k == "circ" && r.edge) return null;
   if (p.k == "circ" && r.at) return pol(X.o.r, r.at(u));
   if (p.k == "circ") return rotv(pos(O[X.b].mu, X.o.r, otherEnd(p), u - p.a), R.ang(X.o, r.L) + X.sw);
   if (p.k == "circ2")
@@ -303,7 +300,7 @@ function draw() {
   });
   // this run's path seen from here
   for (const z of r.ph) {
-    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || (z.r.hold && z.k == "circ2") || (z.r.edge && z.k == "circ")) continue;
+    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || (z.r.hold && z.k == "circ2")) continue;
     const lap = z.k == "circ" ? z.r.Tp : z.k == "circ2" ? z.r.Tb : z.b - z.a,
       N = z.k == "up" || z.k == "down" ? 24 : 90,
       at = [];
@@ -477,7 +474,7 @@ function nums() {
     sum = (r, ...k) => r.ph.reduce((a, p) => a + (k.includes(p.k) ? p.b - p.a : 0), 0),
     // waits at the edge of a planet's space, drawn as no laps
     far = (r) =>
-      r.ph.reduce((a, p) => a + ((p.k == "circ" && p.r.edge) || (p.k == "circ2" && p.r.hold) ? p.b - p.a : 0), 0),
+      r.ph.reduce((a, p) => a + (p.k == "circ2" && p.r.hold ? p.b - p.a : 0), 0),
     x = av((r) => r.o.reduce((a, z) => a + z.x, 0)),
     c = cad(Q),
     tot = av((r) => r.end - r.L);
@@ -520,7 +517,6 @@ function solve() {
   const keep = mo;
   try {
     R = build(ST, BK);
-    if (R) leaveEarly(R, wy == "far");
   } catch (e) {
     R = null;
   }
@@ -568,7 +564,6 @@ function show() {
   E("rvw").innerHTML = [["auto", "Follow the ship"], ...bs.map((b) => [b, The(b)])]
     .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v == vw}">${l}</button>`)
     .join("");
-  E("rwyf").hidden = mo != "plan" || !R.legs.some(early);
   lines();
   nums();
   one();
@@ -621,7 +616,7 @@ function reach(p1, r) {
   if (p1.k == "trip" && l.kind == "cross") return Math.max(m, l.c.r1, l.c.r2);
   for (const s of [l.X, l.Y]) if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1))) m = Math.max(m, s.o.r);
   for (const z of r.ph)
-    if (z.r === p1.r && frameOf(z) == b && ((z.k == "circ" && !z.r.edge) || (z.k == "circ2" && !z.r.hold)))
+    if (z.r === p1.r && frameOf(z) == b && (z.k == "circ" || (z.k == "circ2" && !z.r.hold)))
       m = Math.max(m, otherEnd(z));
   return m;
 }
@@ -733,18 +728,6 @@ E("rvw").onclick = (e) => {
     .forEach((z) => z.setAttribute("aria-pressed", z === b));
   draw();
 };
-seg(
-  "rwy",
-  [
-    ["lap", "Circle beside it"],
-    ["far", "Leave early, wait far out"],
-  ],
-  "lap",
-  (v) => {
-    wy = v;
-    solve();
-  },
-);
 seg("rmo", MO, "plan", (v) => {
   mo = v;
   END = ENDS[v];

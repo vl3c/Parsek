@@ -406,16 +406,11 @@ function crossGen(c, due, ph, x) {
     let G = [];
     const done = (g, e, q) => {
       const N = { w: 0, n: 0, Tp: 0 },
-        // x.edge: no laps beside A; the ship leaves at A's last pass before the window and waits at the edge of the planet's space
-        a = !x.TA
-          ? N
-          : x.edge
-            ? { ...N, w: mod(g - x.up - x.s0, x.TA) }
-            : fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0),
+        a = x.TA ? fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0) : N,
         L = g - x.up - a.w;
       if (L < due - 1) return null;
       const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - e) : N;
-      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, edge: !!x.edge, ok: true };
+      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, ok: true };
     };
     if (!c.M1 && !c.M2) {
       const r = done(W, W + c.tau, 0);

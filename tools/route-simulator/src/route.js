@@ -132,12 +132,6 @@ function build(stops, back, wl = waits(stops), at = null) {
   if (wl) R.best = build(stops, back, 0, Object.fromEntries(R.ob.map((o) => [o.key, o.th])));
   return R;
 }
-// a trip from a station to another planet, where two ways are open: circle beside the station until the window opens, or leave
-// up to one lap early and wait far out
-const early = (l) => l.kind == "cross" && l.c.anc == "Sun" && l.c.k1 && !l.c.m1 && !l.X.g;
-function leaveEarly(R, on) {
-  for (const l of [...R.legs, ...(R.best ? R.best.legs : [])]) if (early(l)) l.x.edge = on;
-}
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
 // ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
 // round one body with an end on the ground. Two stations round one body circle instead (the 2% rule).

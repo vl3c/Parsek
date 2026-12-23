@@ -27,9 +27,53 @@ How to read it:
 | **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
 | **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
 | **Decided** | | The 2% is "for certain segments like transfers between same-body stations". The new path between two planets is "a special rule", which "can use more or less fuel than what the flown mission did": the two are separate (12-23 19:51). |
+| **Decided** | The wait at the edge of a planet's space stays: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). | No wait at the edge of a planet's space: "if we can remove the SOI wait then it should be replaced". The ship circles at the planet it leaves and at its target instead (12-23 20:21). |
 | **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
 
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
+
+## Where a wait goes
+
+A trip works when everything it touches is in place at the same time: the ground or the station it leaves, the two
+bodies, and the station or the ground it arrives at. When they do not fit together, the ship waits somewhere. This
+section says where, for every situation below and for any new one. Each line says whether it is decided.
+
+**Optimized (routes)**, the first one that is possible:
+
+1. Turn the whole path, so that there is nothing to wait for (decided, 12-23 17:08 and 17:13).
+2. Wait docked at the stop before (decided, 12-20 14:43).
+3. Circle at the body it leaves, until the two bodies are in position (decided, 12-23 20:21).
+4. Circle at the target, until the station comes round or the landing place has turned under the ship
+   (decided, 12-23 20:17 and 20:21).
+
+It never stands still at the edge of a planet's space: a real ship cannot do that (decided, 12-23 20:21).
+
+**As flown (loops)**, the first one that is possible:
+
+1. Turn the whole path (decided for two stations, 12-23 19:15; open for the other situations).
+2. Add or trim laps in an orbit that the recording has at that end (proposal; that waiting may be added or trimmed
+   is decided, 12-23 19:23).
+3. Wait at the edge of the planet's space, as today (decided, 12-23 20:21). It is the only place left when the
+   recording went off directly from the launch or landed directly on arrival. Leaving, at most 6 hours
+   (decided, 12-22 18:03).
+
+A loop never gets an orbit that was not flown: it keeps its shape (decided, 12-23 19:11).
+
+Edge cases, by what the recording shows at each end:
+
+| The recording | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| Leaves the ground, circles, then goes to another planet | Laps in that orbit (proposal), else the edge. | Launches with its ground back in place, then laps in that orbit. Decided (examples 7 and 8). |
+| Leaves the ground and goes directly to another planet | The edge of the launch planet's space. Decided. | Open: add a low orbit to circle in, or wait at the edge after all. |
+| Leaves a station for another planet | Open: today the station is not timed. | Circles beside the station. Decided. |
+| Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Open. The simulator takes the cheapest path of each window that has the moon in place. |
+| Arrives in orbit, then docks | Laps in that orbit (proposal), else the edge of the target's space. | Laps until the station comes round. Decided. |
+| Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
+| Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Open: the landing has to stay exact, so there is no place to circle. Add an orbit before it, or wait at the edge after all. |
+| Lands on a body that always shows its planet the same side (Mun, Minmus, Ike) | Nothing to wait for on arrival from that planet. | The same. |
+| Arrives at a moon of another planet | The edge, until the moon is there. | Laps cannot bring the moon into place. Open. The simulator takes the cheapest path of each window that has the moon in place. |
+| Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
+| Two ends that never fit within the search | Takes the closest launch, as today. | The same, open. |
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
 
@@ -102,8 +146,8 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | The path is aimed at the planet. Station A is not timed. | Same. |
-| **Decided** | | The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
-| **Open** | Time Station A? | Leave the real A up to one lap early and wait at the edge (no extra fuel), or circle beside A (up to 2%). The simulator shows both (examples 17, 18, 33 and 34). |
+| **Decided** | | Circles beside the real A until the window opens. Leaving early and waiting at the edge is out (12-23 20:21). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
+| **Open** | Time Station A? | |
 
 ## 10. `moon-to-planet`: from a moon to another planet
 
