@@ -168,6 +168,9 @@ namespace Parsek.Tests
         [InlineData("addedMass = 0.1", "addedMass = 0.2")]
         [InlineData("tankType = LF", "tankType = LFO")]
         [InlineData("name = ModuleCommand", "name = ModuleOther")]
+        // The part as it comes is a variant as well.
+        [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseMass = -1;")]
+        [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseName = Plain; baseCost = -50;")]
         // A patch that forgot the @: stock takes the last line of a field and the last node of a curve.
         [InlineData("maxThrust = 215", "maxThrust = 215; maxThrust = 900")]
         [InlineData("key = 1 270 }", "key = 1 270 } atmosphereCurve { key = 0 900 }")]
@@ -187,6 +190,11 @@ namespace Parsek.Tests
         [InlineData("VARIANT { name = Grey }", "")]
         [InlineData("MODULE { name = FXModuleAnimateThrottle; animationName = glow }", "")]
         [InlineData("minimumCrew = 0", "minimumCrew = 3")]
+        [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseVariant = Grey; baseMass = -1;")]
+        [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseName = Plain; baseMass = 0;")]
+        // The two differ in how the flame is played, nothing else.
+        [InlineData("name = ModuleEnginesFX; minThrust", "name = ModuleEngines; minThrust")]
+        [InlineData("name = ModuleRCSFX", "name = ModuleRCS")]
         [InlineData("rate = 0.4", "rate = 0.1")]
         [InlineData("DrawGauge = True", "DrawGauge = False")]
         [InlineData("xMult = 1", "xMult = -1")]
@@ -290,7 +298,7 @@ namespace Parsek.Tests
         {
             GameplayValues v = GameplayFingerprint.Read(SyntheticRaceContent.Cfg(Part), 100);
             Assert.Equal("ModuleCommand", v.Modules.Last().Entry);
-            Assert.Matches("^ModuleEnginesFX/[0-9a-f]{16}$", v.Modules[0].Entry);
+            Assert.Matches("^ModuleEngines/[0-9a-f]{16}$", v.Modules[0].Entry);
         }
 
         // Frozen with the first table: another hash would make every part of every race read as changed.

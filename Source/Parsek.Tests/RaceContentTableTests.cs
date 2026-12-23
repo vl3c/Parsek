@@ -147,20 +147,27 @@ namespace Parsek.Tests
         [Fact]
         public void OtherValuesAreAChange()
         {
-            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("restock", "Clydesdale",
+            Assert.Equal(new[] { "changed:ModuleEngines" }, MatchChanged("restock", "Clydesdale",
                 p => p.GetNode("MODULE").SetValue("maxThrust", "9999")).Changes);
             Assert.Equal(new[] { "values" }, MatchChanged("stock", "rtg", p => p.SetValue("mass", "0.01")).Changes);
-            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("restock-plus", "liquidEngineT91",
+            Assert.Equal(new[] { "changed:ModuleEngines" }, MatchChanged("restock-plus", "liquidEngineT91",
                 p => p.GetNode("MODULE").GetNodes("PROPELLANT")[1].SetValue("name", "MonoPropellant")).Changes);
             Assert.Equal(new[] { "changed:ModuleGimbal" }, MatchChanged("restock", "Clydesdale",
                 p => p.GetNodes("MODULE")[1].SetValue("gimbalRange", "15")).Changes);
-            Assert.Equal(new[] { "changed:ModuleEnginesFX" }, MatchChanged("stock", "liquidEngineT91",
+            Assert.Equal(new[] { "changed:ModuleEngines" }, MatchChanged("stock", "liquidEngineT91",
                 p => p.GetNode("MODULE").GetNode("UPGRADES").GetNode("UPGRADE").SetValue("maxThrust", "900")).Changes);
             Assert.Equal(new[] { "changed:ModuleParachute", "changed:ModuleAblator" }, MatchChanged("stock", "chutePod", p =>
             {
                 p.GetNodes("MODULE")[0].SetValue("fullyDeployedDrag", "5000");
                 p.GetNodes("MODULE")[1].SetValue("lossConst", "0");
             }).Changes.OrderByDescending(c => c, StringComparer.Ordinal));
+        }
+
+        // Only the renamed module plays an EFFECTS flame, so a visual mod may do this to an older engine.
+        [Fact]
+        public void AVisualModsEngineModuleIsTheSameEngine()
+        {
+            Assert.Empty(MatchChanged("stock", "LaunchEscapeSystem", p => p.GetNode("MODULE").SetValue("name", "ModuleEnginesFX")).Changes);
         }
 
         // Values of one version with modules of another are nobody's part.

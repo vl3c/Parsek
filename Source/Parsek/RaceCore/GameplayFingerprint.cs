@@ -144,13 +144,21 @@ namespace Parsek
         private static readonly ModuleKeys Rates = new ModuleKeys { Resources = RateNodes };
         private static readonly ModuleKeys Drill = new ModuleKeys { Values = new[] { "Efficiency", "PowerConsumption" }, Resources = RateNodes };
 
+        /// <summary>
+        /// Stock's effects-driven subclass of a module is that module: it overrides only how the flame and
+        /// the sound are played (decompiled <c>ModuleEnginesFX</c>, <c>ModuleRCSFX</c>), and a visual
+        /// mod may rename the one to the other, because only the second plays an <c>EFFECTS</c> flame.
+        /// </summary>
+        private static string KindOf(string module)
+        {
+            return module == "ModuleEnginesFX" ? "ModuleEngines" : module == "ModuleRCSFX" ? "ModuleRCS" : module;
+        }
+
         // Stock's own modules; a mod's subclass has another name and reads as another module.
         private static readonly Dictionary<string, ModuleKeys> ByModule = new Dictionary<string, ModuleKeys>(StringComparer.Ordinal)
         {
             { "ModuleEngines", Engine },
-            { "ModuleEnginesFX", Engine },
             { "ModuleRCS", Thruster },
-            { "ModuleRCSFX", Thruster },
             { "ModuleGimbal", new ModuleKeys { Values = new[]
                 {
                     "gimbalRange", "gimbalRangeXP", "gimbalRangeXN", "gimbalRangeYP", "gimbalRangeYN", "useGimbalResponseSpeed",
@@ -234,9 +242,15 @@ namespace Parsek
 
             foreach (ConfigNode module in partConfig.GetNodes("MODULE"))
             {
-                string name = Clean(module.GetValue("name"));
+                string name = KindOf(Clean(module.GetValue("name")));
                 if (name == "ModulePartVariants")
+                {
+                    // The part as it comes is a variant too, unless baseVariant names another; stock gives
+                    // it a translated name when it has none (decompiled ModulePartVariants.OnLoad).
+                    if (!module.HasValue("baseVariant"))
+                        AddVariant(values.Variants, Clean(module.GetValue("baseName") ?? "base"), module, "baseMass", "baseCost");
                     AddVariants(values.Variants, module.GetNodes("VARIANT"), "", "mass", "cost");
+                }
                 else if (name == "ModuleB9PartSwitch")
                     AddVariants(values.Variants, module.GetNodes("SUBTYPE"), Clean(module.GetValue("moduleID")) + ":",
                         "addedMass", "addedCost", "tankType", "volumeMultiplier", "volumeAdded");
@@ -320,21 +334,24 @@ namespace Parsek
             }
         }
 
-        // Each value is a change to the part's own, so a zero says nothing.
         private static void AddVariants(List<GameplayValues.ValueGroup> into, ConfigNode[] variants, string prefix, params string[] keys)
         {
             foreach (ConfigNode variant in variants)
+                AddVariant(into, prefix + Clean(variant.GetValue("name")), variant, keys);
+        }
+
+        // Each value is a change to the part's own, so a zero says nothing.
+        private static void AddVariant(List<GameplayValues.ValueGroup> into, string name, ConfigNode variant, params string[] keys)
+        {
+            var group = new GameplayValues.ValueGroup(name);
+            foreach (string key in keys)
             {
-                var group = new GameplayValues.ValueGroup(prefix + Clean(variant.GetValue("name")));
-                foreach (string key in keys)
-                {
-                    string value = Normalize(variant.GetValue(key) ?? "0");
-                    if (value != "0")
-                        group.Lines.Add(key + "=" + value);
-                }
-                if (group.Lines.Count > 0)
-                    into.Add(group);
+                string value = Normalize(variant.GetValue(key) ?? "0");
+                if (value != "0")
+                    group.Lines.Add(key + "=" + value);
             }
+            if (group.Lines.Count > 0)
+                into.Add(group);
         }
 
         private static void AddValues(List<string> lines, ConfigNode node, string[] keys, string prefix)
