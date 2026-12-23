@@ -74,6 +74,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheSamePathAgain_IsNoChange()
+        {
+            Assert.Null(Set("C:\\Sync\\Race"));
+            Assert.Equal(new[] { "local.cfg" }, own.Writes);
+            Assert.Contains(log, l => l.Contains("[Race] Folder kept: same path case=same-race"));
+            Assert.DoesNotContain(log, l => l.Contains("Folder changed"));
+        }
+
+        [Fact]
         public void APlayerWhoLostHisSettings_NamesTheFolderAgain()
         {
             own.Files.Remove("local.cfg");

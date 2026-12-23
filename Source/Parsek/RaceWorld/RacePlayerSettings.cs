@@ -34,10 +34,12 @@ namespace Parsek
                     ?? CheckHoldsThisRace(session.Runtime.ReadFolderState(shared));
             }
             string before = session.HasFolder ? "set" : "missing";
+            bool samePath = folder != null && folder == session.Local?.SharedFolderPath;
             if (reason == null)
                 reason = Store(session, folder, own);
             if (reason == null)
-                ParsekLog.Info(Tag, "Folder changed: before=" + before + " case=same-race");
+                ParsekLog.Info(Tag, samePath ? "Folder kept: same path case=same-race"
+                    : "Folder changed: before=" + before + " case=same-race");
             else
                 ParsekLog.Info(Tag, "Folder change refused: reason=" + reason);
             return reason == null;

@@ -5,11 +5,13 @@ using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
-    /// <summary>One 50 m end-of-flight circle around a stock launch-site spawn point.</summary>
+    /// <summary>One 50 m end-of-flight circle around a launch-site spawn point.</summary>
     internal struct LaunchSiteCircle
     {
-        /// <summary>Stock internal site name ("Desert_Launch_Site"); "KSC" for the KSC pair.</summary>
+        /// <summary>Internal site name ("Desert_Launch_Site"); "KSC" for the KSC pair.</summary>
         public string SiteName;
+        /// <summary>The body the site stands on; null for the home world.</summary>
+        public string BodyName;
         public KscExclusionZone Kind;
         public double Latitude;
         public double Longitude;
@@ -35,19 +37,23 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The non-KSC stock launch sites for the end-of-flight retirement (owner ruling
-    /// 2026-09-27: a flight that ends parked on ANY stock launch site is retired like the KSC
-    /// pad / runway ending). KSC keeps its own constants in
-    /// <see cref="SpawnCollisionDetector"/> so its behavior is byte-identical; this class adds
-    /// the Making History sites (Desert pad + airfield, Woomerang pad, Island airfield).
+    /// The launch sites other than the KSC pair, for the end-of-flight retirement (owner ruling
+    /// 2026-09-27: a flight that ends parked on ANY launch site is retired like the KSC
+    /// pad / runway ending; extended to mod sites on every body, 2026-12-16 list, go 2026-12-22).
+    /// The KSC pair follows <see cref="LiveHomeSpaceCenter.Current"/>; this class adds the Making
+    /// History sites (Desert pad + airfield, Woomerang pad, Island airfield) and every site a mod
+    /// registered with the game.
     ///
-    /// <para>Positions come from stock at runtime: <c>PSystemSetup.Instance.LaunchSites</c>
-    /// (the set-up sites), filtered to <c>PSystemSetup.IsStockLaunchSite</c> on the home
-    /// world, one circle per <c>LaunchSite.SpawnPoint</c> (its <c>latitude</c> /
-    /// <c>longitude</c> when <c>latlonaltSet</c>, else the spawn transform read through
-    /// <c>Body.GetLatLonAlt</c>); a site whose editor facility is the SPH is a runway,
-    /// otherwise a pad (decompiled KSP 1.12.5). Any site the runtime read cannot resolve
-    /// uses the static fallback table below.</para>
+    /// <para>Positions come from the game's two site lists at runtime (see
+    /// <see cref="LaunchSiteRegistry"/>): <c>PSystemSetup.LaunchSites</c> and the launch
+    /// facilities in <c>PSystemSetup.SpaceCenterFacilities</c>, where Kerbal Konstructs puts its
+    /// sites. One circle per spawn point, a facility's read from the transforms on its planet
+    /// (<see cref="LiveHomeSpaceCenter.TryReadSpawnPoint"/>), a site's from its <c>latitude</c> /
+    /// <c>longitude</c> when <c>latlonaltSet</c>, else (both) the spawn transform through
+    /// <c>Body.GetLatLonAlt</c>; a site
+    /// whose editor facility is the SPH is a runway, otherwise a pad (decompiled KSP 1.12.5). Any
+    /// Making History site the runtime read cannot resolve uses the static fallback table
+    /// below.</para>
     /// </summary>
     internal static class LaunchSiteExclusionZones
     {
@@ -70,16 +76,6 @@ namespace Parsek
                 Latitude = 45.2897, Longitude = 136.1103, Source = "fallback" },
             new LaunchSiteCircle { SiteName = "Island_Airfield", Kind = KscExclusionZone.Runway,
                 Latitude = -1.5178, Longitude = -71.9103, Source = "fallback" },
-        };
-
-        /// <summary>
-        /// Every stock launch-site / facility name a vessel's <c>landedAt</c> or
-        /// <c>FlightDriver.LaunchSiteName</c> can carry.
-        /// </summary>
-        internal static readonly string[] StockLaunchSiteNames =
-        {
-            "LaunchPad", "Runway",
-            "Desert_Launch_Site", "Desert_Airfield", "Woomerang_Launch_Site", "Island_Airfield",
         };
 
         /// <summary>Test seam: replaces the runtime read + fallback merge.</summary>
@@ -135,17 +131,8 @@ namespace Parsek
         /// <summary><see cref="HomeSpaceCenter.Version"/> the cached circles were read at.</summary>
         private static int cachedRuntimeCirclesHomeVersion;
 
-        internal static bool IsStockLaunchSiteName(string name)
-        {
-            if (string.IsNullOrEmpty(name))
-                return false;
-            for (int i = 0; i < StockLaunchSiteNames.Length; i++)
-            {
-                if (string.Equals(StockLaunchSiteNames[i], name, StringComparison.Ordinal))
-                    return true;
-            }
-            return false;
-        }
+        /// <summary><see cref="LaunchSiteRegistry.ListVersion"/> the cached circles were read at.</summary>
+        private static int cachedRuntimeCirclesListVersion;
 
         /// <summary>
         /// Pure merge: every runtime circle, plus each fallback entry whose site the runtime
@@ -176,20 +163,46 @@ namespace Parsek
             return merged;
         }
 
+        /// <summary>Whether a circle stands on the given body.</summary>
+        internal static bool IsOnBody(in LaunchSiteCircle circle, string bodyName, bool bodyIsHomeWorld)
+        {
+            return circle.BodyName == null
+                ? bodyIsHomeWorld
+                : string.Equals(circle.BodyName, bodyName, StringComparison.Ordinal);
+        }
+
+        /// <summary>Whether any circle stands on the given body; the KSC pair is on the home world.</summary>
+        internal static bool HasSiteOnBody(
+            IList<LaunchSiteCircle> altCircles, string bodyName, bool bodyIsHomeWorld)
+        {
+            if (bodyIsHomeWorld)
+                return true;
+            for (int i = 0; altCircles != null && i < altCircles.Count; i++)
+            {
+                if (IsOnBody(altCircles[i], bodyName, false))
+                    return true;
+            }
+            return false;
+        }
+
         /// <summary>
-        /// Pure classification: the KSC pad / runway circles first (the unchanged
-        /// <see cref="SpawnCollisionDetector.ClassifyKscExclusionZone"/>), then the non-KSC
-        /// circles in list order.
+        /// Classification of a position on one body: on the home world the KSC pad / runway
+        /// circles first (<see cref="SpawnCollisionDetector.ClassifyKscExclusionZone"/>), then the
+        /// other circles standing on that body in list order.
         /// </summary>
-        internal static LaunchSiteZoneHit Classify(
+        internal static LaunchSiteZoneHit ClassifyOnBody(
+            string bodyName,
+            bool bodyIsHomeWorld,
             double latitude,
             double longitude,
             double bodyRadius,
             double exclusionRadiusMeters,
             IList<LaunchSiteCircle> altCircles)
         {
-            KscExclusionZone ksc = SpawnCollisionDetector.ClassifyKscExclusionZone(
-                latitude, longitude, bodyRadius, exclusionRadiusMeters);
+            KscExclusionZone ksc = bodyIsHomeWorld
+                ? SpawnCollisionDetector.ClassifyKscExclusionZone(
+                    latitude, longitude, bodyRadius, exclusionRadiusMeters)
+                : KscExclusionZone.None;
             if (ksc != KscExclusionZone.None)
                 return new LaunchSiteZoneHit { Kind = ksc, SiteName = KscSiteName, IsKsc = true };
             if (altCircles == null)
@@ -197,7 +210,7 @@ namespace Parsek
             for (int i = 0; i < altCircles.Count; i++)
             {
                 LaunchSiteCircle c = altCircles[i];
-                if (c.Kind == KscExclusionZone.None)
+                if (c.Kind == KscExclusionZone.None || !IsOnBody(c, bodyName, bodyIsHomeWorld))
                     continue;
                 LaunchArea area = LaunchArea.Circle(c.Latitude, c.Longitude, exclusionRadiusMeters);
                 if (LaunchAreaGeometry.Contains(area, latitude, longitude, bodyRadius))
@@ -229,8 +242,8 @@ namespace Parsek
         /// The non-KSC circles: runtime positions merged over the fallback table (the table
         /// only when Making History is installed). Headless or before PSystemSetup exists this
         /// is the fallback table, or nothing without the expansion. A complete runtime read is
-        /// cached (site spawn points are body-fixed) until the home space center's version
-        /// changes or the game returns to the main menu
+        /// cached (site spawn points are body-fixed) until the home space center's version or the
+        /// game's site list changes (a mod registered a site) or the game returns to the main menu
         /// (<see cref="InvalidateCachedCircles"/>); a partial one (some site filled from the
         /// fallback table) is used but not cached, so a later read can pick up the game's own
         /// position for that site.
@@ -239,14 +252,18 @@ namespace Parsek
         {
             if (AltSiteCirclesOverrideForTesting != null)
                 return AltSiteCirclesOverrideForTesting();
-            int homeVersion = HomeSpaceCenter.Current.Version;
+            int homeVersion = LiveHomeSpaceCenter.Current.Version;
+            int listVersion = LaunchSiteRegistry.ListVersion;
             if (cachedRuntimeCircles != null)
             {
-                if (cachedRuntimeCirclesHomeVersion == homeVersion)
+                bool sameHome = cachedRuntimeCirclesHomeVersion == homeVersion;
+                if (sameHome && cachedRuntimeCirclesListVersion == listVersion)
                     return cachedRuntimeCircles;
                 ParsekLog.Verbose(Tag, string.Format(CultureInfo.InvariantCulture,
-                    "launch-site circle cache dropped reason=home-version old={0} new={1}",
-                    cachedRuntimeCirclesHomeVersion, homeVersion));
+                    "launch-site circle cache dropped reason={0} old={1} new={2}",
+                    sameHome ? "site-list" : "home-version",
+                    sameHome ? cachedRuntimeCirclesListVersion : cachedRuntimeCirclesHomeVersion,
+                    sameHome ? listVersion : homeVersion));
                 ClearCachedCircles();
             }
 
@@ -284,9 +301,10 @@ namespace Parsek
                 {
                     cachedRuntimeCircles = merged;
                     cachedRuntimeCirclesHomeVersion = homeVersion;
+                    cachedRuntimeCirclesListVersion = listVersion;
                     ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                        "Launch-site retirement circles resolved: runtime={0} fallback={1}",
-                        runtime.Count, fallbackCount));
+                        "Launch-site retirement circles resolved: runtime={0} fallback={1} offHome={2}",
+                        runtime.Count, fallbackCount, CountOffHome(runtime)));
                 }
                 else
                 {
@@ -301,7 +319,7 @@ namespace Parsek
 
         /// <summary>
         /// Drops the cached runtime read, so the next <see cref="GetAltSiteCircles"/> reads the
-        /// stock sites again. Silent when nothing is cached.
+        /// sites again. Silent when nothing is cached.
         /// </summary>
         internal static void InvalidateCachedCircles(string reason)
         {
@@ -317,6 +335,32 @@ namespace Parsek
         {
             cachedRuntimeCircles = null;
             cachedRuntimeCirclesHomeVersion = 0;
+            cachedRuntimeCirclesListVersion = 0;
+        }
+
+        private static int CountOffHome(IList<LaunchSiteCircle> circles)
+        {
+            int n = 0;
+            for (int i = 0; i < circles.Count; i++)
+            {
+                if (circles[i].BodyName != null)
+                    n++;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Whether a site of the game's lists gets its own circle here. The KSC's own pad and
+        /// runway are the KSC pair (<see cref="HomeSpaceCenter"/>); their entries in the
+        /// facility list are always left to it, and their entries in the site list too once a mod
+        /// moved the KSC, because stock never refreshes the position it stored there. Pure.
+        /// </summary>
+        internal static bool TakesOwnCircle(string siteName, bool onHomeWorld, bool fromFacilityList, bool kscMoved)
+        {
+            bool kscPair = onHomeWorld
+                && (string.Equals(siteName, "LaunchPad", StringComparison.Ordinal)
+                    || string.Equals(siteName, "Runway", StringComparison.Ordinal));
+            return !kscPair || (!fromFacilityList && !kscMoved);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -325,61 +369,81 @@ namespace Parsek
             PSystemSetup setup = PSystemSetup.Instance;
             if (setup == null || setup.LaunchSites == null)
                 return null;
+            bool kscMoved = LiveHomeSpaceCenter.Current.Version != 0;
             var result = new List<LaunchSiteCircle>();
             List<LaunchSite> sites = setup.LaunchSites;
             for (int i = 0; i < sites.Count; i++)
             {
                 LaunchSite site = sites[i];
-                if (site == null || string.IsNullOrEmpty(site.name))
-                    continue;
-                if (!setup.IsStockLaunchSite(site.name) && !IsStockLaunchSiteName(site.name))
+                if (site == null || string.IsNullOrEmpty(site.name) || site.spawnPoints == null)
                     continue;
                 CelestialBody body = site.Body;
-                if (body == null || !body.isHomeWorld || site.spawnPoints == null)
+                if (body == null || !TakesOwnCircle(site.name, body.isHomeWorld, false, kscMoved))
                     continue;
-                KscExclusionZone kind = site.editorFacility == EditorFacility.SPH
-                    ? KscExclusionZone.Runway
-                    : KscExclusionZone.Pad;
                 for (int s = 0; s < site.spawnPoints.Length; s++)
                 {
                     LaunchSite.SpawnPoint sp = site.spawnPoints[s];
+                    if (sp != null)
+                        AddCircle(result, site.name, body, site.editorFacility,
+                            sp.latlonaltSet, sp.latitude, sp.longitude, sp.GetSpawnPointTransform);
+                }
+            }
+            PSystemSetup.SpaceCenterFacility[] facilities = setup.SpaceCenterFacilities;
+            for (int i = 0; facilities != null && i < facilities.Length; i++)
+            {
+                PSystemSetup.SpaceCenterFacility f = facilities[i];
+                if (f == null || string.IsNullOrEmpty(f.name) || !f.IsLaunchFacility())
+                    continue;
+                CelestialBody body = f.hostBody;
+                if (body == null || !TakesOwnCircle(f.name, body.isHomeWorld, true, kscMoved))
+                    continue;
+                for (int s = 0; s < f.spawnPoints.Length; s++)
+                {
+                    PSystemSetup.SpaceCenterFacility.SpawnPoint sp = f.spawnPoints[s];
                     if (sp == null)
                         continue;
-                    double lat, lon;
-                    if (sp.latlonaltSet)
-                    {
-                        lat = sp.latitude;
-                        lon = sp.longitude;
-                    }
-                    else
-                    {
-                        // GetSpawnPointTransform dereferences the site transform, which a
-                        // site not yet built into the scene lacks; that site falls back.
-                        try
-                        {
-                            UnityEngine.Transform t = sp.GetSpawnPointTransform();
-                            if (t == null)
-                                continue;
-                            body.GetLatLonAlt(t.position, out lat, out lon, out _);
-                        }
-                        catch (Exception)
-                        {
-                            continue;
-                        }
-                    }
-                    if (double.IsNaN(lat) || double.IsNaN(lon))
-                        continue;
-                    result.Add(new LaunchSiteCircle
-                    {
-                        SiteName = site.name,
-                        Kind = kind,
-                        Latitude = lat,
-                        Longitude = lon,
-                        Source = "runtime",
-                    });
+                    // The stored position is only the fallback: on another planet it is tens to
+                    // hundreds of metres off (LiveHomeSpaceCenter.TryReadSpawnPoint).
+                    bool local = LiveHomeSpaceCenter.TryReadSpawnPoint(f, sp, out double lat, out double lon);
+                    AddCircle(result, f.name, body, f.editorFacility,
+                        local || sp.latlonaltSet, local ? lat : sp.latitude, local ? lon : sp.longitude,
+                        sp.GetSpawnPointTransform);
                 }
             }
             return result;
+        }
+
+        private static void AddCircle(
+            List<LaunchSiteCircle> result, string siteName, CelestialBody body, EditorFacility facility,
+            bool latLonSet, double lat, double lon, Func<UnityEngine.Transform> spawnTransform)
+        {
+            if (!latLonSet)
+            {
+                // GetSpawnPointTransform dereferences the site transform, which a site not yet
+                // built into the scene lacks; that site falls back.
+                try
+                {
+                    UnityEngine.Transform t = spawnTransform();
+                    if (t == null)
+                        return;
+                    body.GetLatLonAlt(t.position, out lat, out lon, out _);
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+            }
+            if (double.IsNaN(lat) || double.IsNaN(lon))
+                return;
+            result.Add(new LaunchSiteCircle
+            {
+                SiteName = siteName,
+                BodyName = body.isHomeWorld ? null : body.name,
+                Kind = facility == EditorFacility.SPH ? KscExclusionZone.Runway : KscExclusionZone.Pad,
+                Latitude = lat,
+                Longitude = lon,
+                Source = "runtime",
+            });
         }
 
         internal static void ResetForTesting()

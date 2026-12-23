@@ -261,7 +261,9 @@ allowedAnomalies = []
 # transfer, rule L2, the course correction), 11 -> 12 CS Mun Flyby rows with the debris.
 # Derived by xUnit `SplitRuleV4FixtureAlignmentTests.LaneCountWindows_HoldTheVersion4RowsOfTheirLastProducedSave`;
 # this was `count = { min = 25, max = 25 }`.
-count = { min = 26, max = 26 }
+# WIDENED 2026-12-22 by one: the return can dip into the atmosphere once before it comes down,
+# which adds an `aerobraking` row before the `reentry` row (measured on CS-5 `2026-12-22_2136`).
+count = { min = 26, max = 27 }
 
 [expectations.logContracts]
 # Source of each literal (Source/Parsek/...):

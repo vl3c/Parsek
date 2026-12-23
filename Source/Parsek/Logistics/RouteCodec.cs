@@ -92,6 +92,9 @@ namespace Parsek.Logistics
 
             // --- Endpoints + flags ---
             node.AddValue("isKscOrigin", route.IsKscOrigin.ToString());
+            // Sparse: only an origin site off the home world is named.
+            if (!string.IsNullOrEmpty(route.OriginSiteName))
+                node.AddValue("originSiteName", route.OriginSiteName);
             // Sparse harvest-origin flag (M2, plan D7): false (the default,
             // every pre-M2 route) writes nothing - mirrors the lastHoldKind /
             // dispatchPriority sparse convention.
@@ -345,6 +348,7 @@ namespace Parsek.Logistics
             route.Name = node.GetValue("name");
 
             TryParseBool(node.GetValue("isKscOrigin"), out route.IsKscOrigin);
+            route.OriginSiteName = node.GetValue("originSiteName");
             // Sparse harvest-origin flag (M2): absent reads back false.
             TryParseBool(node.GetValue("isHarvestOrigin"), out route.IsHarvestOrigin);
             ConfigNode[] capNodes = node.GetNodes(HarvestCapNode);

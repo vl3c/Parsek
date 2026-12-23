@@ -180,12 +180,12 @@ namespace Parsek
         /// </summary>
         private static void BindSharers(Part p, List<string> names, ModPartModuleEntry entry, string logTag)
         {
-            if (!entry.row.startMarked) return;
+            if (!entry.row.startMarked || entry.row.ownClip) return;
             string clip = ModPartMember.ReadText(entry.module, entry.row.clipField);
             int left = 0;
             for (int m = entry.moduleIndex + 1; m < names.Count; m++)
             {
-                if (!ModPartModuleTable.IsStartMarkedDeploy(names[m])
+                if (!ModPartModuleTable.SharesDeployClip(names[m])
                     || !ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Deploy, out ModPartModuleRow row))
                     continue;
                 PartModule module = p.Modules[m];

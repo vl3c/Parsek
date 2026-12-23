@@ -158,7 +158,8 @@ namespace Parsek
             int applied = 0, skippedMovesTransforms = 0, skippedNoClip = 0;
             int colorsWritten = 0, colorsLeftToOwner = 0, activeWritten = 0, heatStates = 0;
             int deployColors = 0;
-            List<DeployClipModule> several = string.IsNullOrEmpty(deployAnimateGenericAnimName)
+            bool besideBay = deployableInfo?.clips != null && deployableInfo.clips.Exists(d => d.cargoBay);
+            List<DeployClipModule> several = (string.IsNullOrEmpty(deployAnimateGenericAnimName) && !besideBay)
                 || (deployableInfo != null && deployableInfo.clips == null)
                 ? null : CollectSeveralDeployModules(prefab);
             for (int c = 0; c < candidates.Count; c++)
