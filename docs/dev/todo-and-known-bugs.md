@@ -1687,12 +1687,12 @@ S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 ## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
 
 The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
-are grey, stock's suit label says "Set by your race look", and a choice that gets
+are grey, stock's suit label says "Your suit in this game", and a choice that gets
 through anyway is refused (`RaceSuitPickerPatches`). Opening the window also no longer puts a race
 kerbal who has never been outside in the first suit of the list, which stock does by itself.
 
-Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly` (never flown;
-RACE-9 hosts it). Owed: one look at the label's second line in the window.
+Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly`
+(RACE-9, green 2026-12-23). Owed: one look at the label's second line in the window.
 
 ## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
 
@@ -2517,13 +2517,13 @@ Decided in it:
   loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
   Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
 
-Owed: RACE-9 with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`); once a table is committed, the second `Game.Start` after
+RACE-9 has flown green with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`, `2026-12-23_1006`). Owed: once a table is committed, the second `Game.Start` after
 Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
 
-## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; lane RACE-21 flown green 2026-12-23, `2026-12-23_0648`]
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, whose notes came 2026-12-23 on `mp/r1-26-continue-notes`, design 7.1, 7.2; lane RACE-21 flown green 2026-12-23, `2026-12-23_1011`]
 
 What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
 Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
@@ -2566,8 +2566,8 @@ Cancel", build c09702588), flown green since (`2026-12-23_0648`):
 Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-12-23_0648`:
 
 - "Check again" touched both edges of its button: stock never widens a button that has a width. Each
-  button now grows to its text and stock's margin of 8, a player's name is cut inside its own, and
-  RACE-21 measures every button on every page.
+  button now grows to its text and a margin, a player's name is cut inside its own, and RACE-21
+  measures every button on every page.
 - Join's second page counted the players twice: the answer of the first page came along. A page's
   answer is now dropped when the page changes, so an old one is not there on a later visit either.
 - Create and Join showed no answer beside "Check" at UI scale 1.5 because the test never pressed Check
@@ -2577,11 +2577,26 @@ Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-1
   beside them. RACE-21 compares the two.
 - `r114-start-new-singleplayer` showed the choice another cell had picked, which the window remembers.
 
-Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
-copied save whose sharing is paused.
+The rest of R1-26 (2026-12-23, branch `mp/r1-26-continue-notes`):
+
+- **The page itself picked the save without its files** (RACE-19 and RACE-21, `2026-12-23_1007` and
+  `_1011`): it took the last played save that loads. It takes the last played one without a note, or none.
+- **Two notes joined:** the shared folder is not found, and two saves of the same game and player. The
+  folder is asked for once per row, one a frame, after the rows are up. No file says which of two such
+  saves is the copy, so each names the other; the paused sharing is R3E-20's.
+- **A folder on a network is not asked for and gets no note.** Windows can hold the question for many
+  seconds, Parsek starts no thread, and the plan allows none before Q-18 is answered.
+- **"Check again" still had about 3 px a side:** 8 is what stock leaves on both sides together. A button
+  now gets the room stock's Cancel has around its word, and RACE-21 compares the two.
+- **A save cut off while `local.cfg` was swapped is read right:** the old file is read under its `.bak.`
+  name, and only the started game puts it back.
+- **Texts about the multiplayer game say "game", not "race".** "Space Race" stays the window's name.
+
+Owed: a flight of RACE-19 and RACE-21 with the new checks. The last sync beside "Last played" shows once
+the sync driver writes `lastSyncRealTime`.
 
 Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
-`RaceSetupMenu` (RACE-21, flown green 2026-12-23).
+`RaceSetupMenu` (RACE-21).
 
 ## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
 

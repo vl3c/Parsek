@@ -804,7 +804,7 @@ Logging (tag `RaceSites`, design section 10):
     stock-control annotation exception), and the click-block is the field hold above. If
     it cannot be reached, the fallback: the toggle stays live, the value snaps back to off
     when the window applies, and one screen message says why ("Other launch sites stay off:
-    this race was created without them"); that message is an event (it changed a value the
+    this game was created without them"); that message is an event (it changed a value the
     player had just set), which the screen-message rule allows. The report of this task
     states which of the two shipped.
   No change outside a race save.

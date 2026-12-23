@@ -1067,17 +1067,15 @@ staged race in their own pull requests (R3W-09, R3W-20).
   lands; a category whose first test lands later joins its host's comma list in that pull
   request, and after a host lands every new test in a category it hosts re-pins that host
   in its own pull request (section 6).
-- **As built (2026-12-23; flown green with its first fourteen cells, 13 passed and 1 skipped).** RACE-9 hosts all five categories: `RaceMode` 9 (R1-21 brought one, R1-20 two),
-  `RaceSites` 4, `RaceExchange` 3, `SpaceRace` 2, `RaceLooks` 2, `multi:5` 20, predicted 19 passed
+- **As built (2026-12-23; flown green with all twenty cells, `2026-12-23_1006`).** RACE-9 hosts all five categories: `RaceMode` 9 (R1-21 brought one, R1-20 two),
+  `RaceSites` 4, `RaceExchange` 3, `SpaceRace` 2, `RaceLooks` 2, `multi:5` 20, 19 passed
   and 1 skipped (`SharedFilesAreDerivedInSteps`, which needs a committed flight this save has not).
-  The split is interim until all twenty have flown, and the own line of each of the 19 is required
-  meanwhile, so another skipped cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
+  Every split is pinned whole, and the own line of each of the 19 is required too. xUnit `Race9LaneLogTests` matches every pattern before a flight.
 - **To join RACE-9, a pull request edits:** the lane's `RunTests` list and its `runtests start`
   line with `multi=`; the category's `BATCH_COMPLETE` line and the aggregate's; the cell's own
   line; the row in `MultiCategoryBatchWiringGroupTests.GROUP`; `Race9LaneLogTests` (its list, its
   tallies, the new line); the category's row in the inventory; the regenerated
   `flight-profiles.md`. A cell in a category it already hosts moves that total and the aggregate's.
-  Next to come: R5-14's second cell of `RaceLooks`.
 - **Proof:** the lane; pinned through `INTERIM_PIN_IDS` until its first flight, then whole.
 - **Registers:** `MultiCategoryBatchWiringGroupTests.GROUP` (test_hlib.py:7807), catalog,
   autotest-status, D19 `ingame`.

@@ -222,6 +222,24 @@ namespace Parsek.Tests
             new RaceFolder(null).RepairReplace("local.cfg");
         }
 
+        [Theory]
+        [InlineData("\\\\pc\\race", null)]
+        [InlineData("//pc/race", null)]
+        [InlineData("race", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void AFolderOnANetworkIsNotAskedFor(string path, bool? expected)
+        {
+            Assert.Equal(expected, RaceSharedFolder.IsThere(path));
+        }
+
+        [Fact]
+        public void AFolderOfThisPcIsAskedFor()
+        {
+            Assert.Equal(true, RaceSharedFolder.IsThere(root));
+            Assert.Equal(false, RaceSharedFolder.IsThere(Path.Combine(root, "gone")));
+        }
+
         private static byte[] InMemoryBytes(ConfigNode node)
         {
             return System.Text.Encoding.UTF8.GetBytes(Parsek.Tests.Generators.InMemoryRaceFolder.CfgText(node));

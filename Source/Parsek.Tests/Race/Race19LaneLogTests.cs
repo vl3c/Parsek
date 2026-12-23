@@ -294,10 +294,12 @@ namespace Parsek.Tests.Race
                     case "Multiplayer Join a game": game.Page = "JoinFolder"; break;
                     case "Multiplayer Continue a game":
                         WriteSaves(game);
-                        game.Scan = new RaceSaveScan(saves);
+                        game.Scan = new RaceSaveScan(saves, folder => folder == SharedPath);
                         while (!game.Scan.Done)
                             game.Scan.ReadNext();
-                        game.Picked = game.Scan.Rows.Find(row => row.Loads);
+                        while (game.Scan.AsksFolders)
+                            game.Scan.AskNextFolder();
+                        game.Picked = RaceSaveListing.FirstToOffer(game.Scan.Rows);
                         game.Page = "Continue";
                         break;
                     case "CreateGame Check":
@@ -534,6 +536,7 @@ namespace Parsek.Tests.Race
         [InlineData("the look is given twice", "slot=1 look=1", "slot=1 look=0")]
         [InlineData("the newer save loads", "loads=False", "loads=True")]
         [InlineData("the newer save can be picked", ".*on=\\[Made by a newer Parsek\\.\\].*", "")]
+        [InlineData("the save without files is picked", "picked=\\[[^\\]\\n]*You play as Rita\\.[^\\]\\n]*\\]", "picked=[fresh-career - Sam / Some of its multiplayer files are missing.]")]
         [InlineData("missing files are not told", "note=\\[Some of its[^\\]]*\\]", "note=[]")]
         [InlineData("the folder is not taken", ".*Folder changed: .*", "")]
         [InlineData("the name is lost", "folder=missing name=Sam", "folder=missing name=")]

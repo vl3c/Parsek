@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, notes on the Continue page (multiplayer R1-26, todo MP-START-NEW-WINDOW): no
+producer, window, dialog or control joins, and nothing changes in single player. A row says
+`Shared folder not found. Sharing pauses until it is back.` or `Same game and player as <save>. Play only
+one.` in place of the player and game type, and the page opens with the last played save without a note
+picked, or none. Every player text about a multiplayer game itself says `game`, no longer `race`:
+the messages of 3.14 below, the tooltips on stock's progression and launch site controls, the label in
+stock's suit window and the length of a day in the Space Race window's hover.
+
 SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
 MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
 multiplayer game only. No window, dialog, overlay or control.
@@ -21,7 +29,7 @@ own dialogs (`UI/StockSkin.cs`). A single-player save shows none of it.
 
 SURFACE CHANGE 2026-12-23, race suits are locked (multiplayer R5-14, todo MP-SUIT-CHOICE-BLOCKED): no
 producer, window, dialog or control joins, and nothing changes in single player. In a race save stock's
-suit window greys its suit, color and arrow buttons and adds `Set by your race look`
+suit window greys its suit, color and arrow buttons and adds `Your suit in this game`
 under stock's own suit name; the helmet, neck ring and suit light stay live.
 
 SURFACE CHANGE 2026-12-23, Settings scrolls on a screen it does not fit (todo MP-SETTINGS-HEIGHT): with
@@ -2139,7 +2147,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
 | `Confirm: Update depot configuration` (owner request 2026-12-12) | `ParsekLogisticsUpdatePartsConfirm` | `LogisticsWindowUI.SpawnUpdatePartsConfirmation` | `Add docked modules` on a route (3.6); the body lists what the press would change from a dry run that stores nothing | 2: `Update` (refused in a rewatch; re-reads the route and its in-flight gate, then presses again), `Cancel`; 1: `Close` when nothing would change or be stored |
 | `Start New Game` (stock's own title; owner ruling 2026-12-22) | `ParsekRaceSetupStartNew` | `RaceSetupDialog.Show` (host `Controllers/ParsekRaceMenu.cs`) | Start New in the main menu | the choice Singleplayer / Multiplayer with a picture box, then `Cancel`, `Next`; Escape cancels |
-| the race setup dialog: `Multiplayer`, `New Multiplayer Game (1/2)` and `(2/2)`, `Join a Multiplayer Game (1/2)` and `(2/2)`, `Continue a Multiplayer Game` (owner rulings 2026-11-14, 2026-12-22) | `ParsekRaceSetupMultiplayer`, `ParsekRaceSetupCreateGame`, `ParsekRaceSetupCreateRules`, `ParsekRaceSetupJoinFolder`, `ParsekRaceSetupJoinSeat`, `ParsekRaceSetupContinue` | the same `RaceSetupDialog.Show` | `Next` with Multiplayer picked; `Create a game`, `Join a game` and the `Next` of each; `Continue a game` | `Create a game`, `Join a game`, `Continue a game`, `Back`, `Cancel`; new game 1/2: names, type of game with stock's icons and texts, end date, shared folder with `Check`, stock's difficulty panel in the page's place, `Back`, `Cancel`, `Next`; 2/2: `Your color and suit:` (four tiles: stock's crew list picture of the suit, the player color, the suit's name; a color block where the install has no picture), the part sets, other launch sites, `No retakes`, `Allow play without scoring`, `Back`, `Cancel`, `Create`; join 1/2: shared folder with `Check` and how many players it found, `Back`, `Cancel`, `Next`; 2/2: the game's rules, your name, the same suit row (a taken tile is greyed and says `<name> has it`), the space center you will get, `Check again`, `Join anyway` while files are still arriving, notes on part sets, retakes and mods, `Lost your save? Start over as:` with a button per player, `Back`, `Cancel`, `Join`; the list of multiplayer saves (name, player and game type, last played; a save that cannot be opened is greyed with its reason), `Back`, `Cancel`, `Load` |
+| the race setup dialog: `Multiplayer`, `New Multiplayer Game (1/2)` and `(2/2)`, `Join a Multiplayer Game (1/2)` and `(2/2)`, `Continue a Multiplayer Game` (owner rulings 2026-11-14, 2026-12-22) | `ParsekRaceSetupMultiplayer`, `ParsekRaceSetupCreateGame`, `ParsekRaceSetupCreateRules`, `ParsekRaceSetupJoinFolder`, `ParsekRaceSetupJoinSeat`, `ParsekRaceSetupContinue` | the same `RaceSetupDialog.Show` | `Next` with Multiplayer picked; `Create a game`, `Join a game` and the `Next` of each; `Continue a game` | `Create a game`, `Join a game`, `Continue a game`, `Back`, `Cancel`; new game 1/2: names, type of game with stock's icons and texts, end date, shared folder with `Check`, stock's difficulty panel in the page's place, `Back`, `Cancel`, `Next`; 2/2: `Your color and suit:` (four tiles: stock's crew list picture of the suit, the player color, the suit's name; a color block where the install has no picture), the part sets, other launch sites, `No retakes`, `Allow play without scoring`, `Back`, `Cancel`, `Create`; join 1/2: shared folder with `Check` and how many players it found, `Back`, `Cancel`, `Next`; 2/2: the game's rules, your name, the same suit row (a taken tile is greyed and says `<name> has it`), the space center you will get, `Check again`, `Join anyway` while files are still arriving, notes on part sets, retakes and mods, `Lost your save? Start over as:` with a button per player, `Back`, `Cancel`, `Join`; the list of multiplayer saves (name, player and game type or one note, last played and last shared; a save that cannot be opened is greyed with its reason; opens with the last played one that has no note picked), `Back`, `Cancel`, `Load` |
 | `Start over as <name>?` (design 7.2; stock's confirmation dialog, in the Join page's place) | `ParsekRaceSetupStartOver` | `RaceSetupDialog.AskStartOver` | a player's button under `Lost your save? Start over as:` on the second Join page | 2: `Start over` (makes the new save in that seat), `Cancel`; Escape and `Cancel` come back to the page |
 | `Play without scoring?` (design 7.2, since 2026-12-23; stock's confirmation dialog, 500 wide) | `ParsekRaceSetupUnscored` in the page's place, `ParsekRaceContentWarning` at the main menu | `RaceSetupDialog.AskUnscored`; `ParsekRaceContentGate.ShowDialog` | `Create` or `Join` in, or the load from the main menu of, a multiplayer game that allows play without scoring, while this KSP's tech tree, counted parts, physics settings or planets are not the game's; also the load of any multiplayer save that could not be compared because something could not be read | `This KSP is not the one this game was made for:` (`Parsek could not compare this KSP with the one this game was made for:` when nothing was found but something could not be read), the first three differences and how many more, what will not score; 2: `Continue` (makes, joins or loads it; not asked again until the next load from the main menu), `Cancel`; Escape and `Cancel` come back to the page or stay at the main menu, with nothing written |
 | the race setup dialog in a running multiplayer game: `Shared Folder`, `Your Name, Color and Suit` (since 2026-12-23; two more pages of the dialog above, not one more dialog) | `ParsekRaceSetupChangeFolder`, `ParsekRaceSetupChangePlayer` | the same `RaceSetupDialog.Show`, in the skin stock's save list wears there | `Change` in the Multiplayer section of Settings (3.8) | the shared folder with `Check`, `Cancel`, `Save`; your name, the suit row of Join (a taken tile is greyed and says `<name> has it`), a note when files are still arriving, `Cancel`, `Save`. Everything else in the game is locked meanwhile |
@@ -2289,15 +2297,15 @@ One has joined (110, 2026-12-22, owner ruling): a rewind refused because another
 save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has left (109, 2026-12-23,
 todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One has joined (110,
 2026-12-23, S14-G1): a saved ship waits for parts that are not installed, once per ship and game start. One has joined (111, 2026-12-23,
-multiplayer R2-02): `This Space Race save was not loaded, and nothing in it was changed. <why>`
+multiplayer R2-02): `This multiplayer save was not loaded, and nothing in it was changed. <why>`
 (`ParsekRaceBoot.AllowsStart`), one per refused load, for a race save only. `<why>` is one of: `It was
-made with a newer version of Parsek.`, `A race needs the stock Kerbin, and a mod changes it in this
-game.`, `Its space centers could not be set up.`, `Its race data cannot be read.`, and since multiplayer R1-20
+made with a newer version of Parsek.`, `A mod changes Kerbin in this KSP. A multiplayer game
+needs KSP's own Kerbin.`, `Its space centers could not be set up.`, `Its multiplayer data cannot be read.`, and since multiplayer R1-20
 `This KSP is not the one this game was made for: <the first three differences>` and, for a load from
 inside another game, `Your KSP is not like the stock one, so your flights would not score. Open it from the main menu to choose.` One has joined (112,
-2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
+2026-12-23, multiplayer R2-08): `Not launched: this game does not use that launch site`
 (`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. Three have joined (115,
-2026-12-23): multiplayer R1-21's `Progression settings stay as this race was created`
+2026-12-23): multiplayer R1-21's `Progression settings stay as this game was created`
 (`ParsekRaceDifficultyHold.SetBack`), one per close of stock's difficulty window that had changed one, in
 a race save only; R1-22's `This flight will not score: <up to three part titles> and <n> more`
 (`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site

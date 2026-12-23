@@ -767,7 +767,7 @@ date scores or not. Parsek's other windows keep the plain skin.
     starts, because that is where a rewind has to go.
   - The hover strip holds 248 characters. The date, the points and the marks are always said; the way
     to see the flight, the other dates and the length of a race day follow in that order as far as
-    they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
+    they fit. So the length of the day is now the last sentence, "A game day is 6 hours."
   - The words are made anew once a second while the window is open. The cells are in
     `RaceBoardPresentationTests`.
 
