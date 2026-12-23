@@ -496,15 +496,14 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ what is never written over
 
-        [Theory]
-        [InlineData("standings/000001.pstd")]
-        [InlineData(".prec")]
-        public void OtherBytesUnderAName_AreLeftAlone_AndSaidOnce(string which)
+        /// <summary>For the first poll. In the next one, a minute later, they are replaced (RaceSyncHealTests).</summary>
+        [Fact]
+        public void OtherBytesUnderAName_AreLeftAlone_AndSaidOnce()
         {
             transport.Missing = true;
             Session();
             transport.Missing = false;
-            string name = which[0] == '.' ? folder.Files.Keys.Single(p => p.EndsWith(which)).Substring("own/".Length) : which;
+            string name = folder.Files.Keys.Single(p => p.EndsWith(".prec")).Substring("own/".Length);
             byte[] other = { 1, 2, 3 };
             store.Write(Pc, Mine + name, other);
             Session();

@@ -1615,6 +1615,23 @@ namespace Parsek.Tests
             Assert.NotEqual(flown, source.ChangeToken());
         }
 
+        /// <summary>Asked beside the token, which must not move when a look at an older save is saved.</summary>
+        [Fact]
+        public void AFlightWhoseFilesAreNotSaved_IsSaidAnew_AndMovesNoToken()
+        {
+            RaceExportSource source = Source();
+            AddTree("t1", Rec("a"), Rec("b"));
+            EffectiveState.ResetCachesForTesting();
+            Recording rec = RecordingStore.CommittedRecordings.Single(r => r.RecordingId == "b");
+            RecordingStore.CommittedRecordings.ToList().ForEach(r => r.FilesDirty = false);
+            Assert.False(source.HasUnsavedFlight());
+            ulong saved = source.ChangeToken();
+            rec.FilesDirty = true;
+            Assert.True(source.HasUnsavedFlight());
+            EffectiveState.ResetCachesForTesting();
+            Assert.Equal(saved, source.ChangeToken());
+        }
+
         [Fact]
         public void APendingFlight_IsAnyMissionThatIsNotSettled()
         {

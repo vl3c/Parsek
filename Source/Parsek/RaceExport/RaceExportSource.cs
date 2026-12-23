@@ -189,6 +189,16 @@ namespace Parsek
             return EffectiveState.TreesAwaitingMerge(flownTree()).Count > 0;
         }
 
+        public bool HasUnsavedFlight()
+        {
+            foreach (Recording rec in EffectiveState.ComputeERS())
+            {
+                if (rec.FilesDirty)
+                    return true;
+            }
+            return false;
+        }
+
         public int DiscardsByPlayer()
         {
             return EffectiveState.DiscardsByPlayer;

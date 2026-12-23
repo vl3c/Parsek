@@ -82,7 +82,7 @@ namespace Parsek.Tests
         {
             var memory = new SyncMemory();
             Action<RaceSession> start = s => s.StartSync(new FakePublicState(memory.Files),
-                new FakeRaceTransport(new FakeSyncedStore(SimSchedule.FromSeed(1)), "pc", own), memory, null, default(StandingGame), false, false);
+                new FakeRaceTransport(new FakeSyncedStore(SimSchedule.FromSeed(1)), "pc", own), memory, null, default(StandingGame), false, false, null);
             Assert.False(session.FolderWaitsForNextScene);
             start(session);
             Assert.False(session.FolderWaitsForNextScene);

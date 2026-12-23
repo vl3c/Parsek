@@ -128,7 +128,7 @@ namespace Parsek.Tests
                      {
                          RaceSync.ReasonOtherRace, RaceSync.ReasonNoRace, RaceSync.ReasonNoRaceFile, RivalImport.ReasonNoSeat, RaceSync.ReasonFirstImport,
                          RaceSync.ReasonOwnHistory, RaceSync.SharedNewerPrefix + "s-000012.cfg", RaceSync.ConflictPrefix + "s-000012.cfg", RaceSync.ReasonWithdrawal,
-                         RaceExportSource.ReasonReFly, RaceSync.SharedRacePrefix + "io:IOException",
+                         RaceSync.ReasonTwoComputers, RaceSync.SaveCopyPrefix + "Race 1", RaceExportSource.ReasonReFly, RaceSync.SharedRacePrefix + "io:IOException",
                      })
             {
                 string line = RaceSettingsText.Sync(new RaceSyncReport { LookedAt = DateTime.UtcNow, Share = ShareState.Held, WaitsFor = reason }, DateTime.UtcNow);

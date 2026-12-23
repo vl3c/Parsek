@@ -132,8 +132,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// Every fourth tick a file of Ana's is changed or taken away, and it is put back four polls later. Ben, who
-        /// has seen the real one, marks it and goes on with what he has.
+        /// Every fourth tick a file of Ana's is changed or taken away while she does not play, and it is put back four
+        /// polls later. Ben, who has seen the real one, marks it and goes on with what he has.
         /// </summary>
         [Fact]
         public void TwentyTicksWithEdits_NeverPutAChangedFileIntoEffect()
@@ -150,10 +150,11 @@ namespace Parsek.Tests
                     path = null;
                 }
                 store.RunUntilQuiet();
-                // Her own game waits while her folder has other bytes than she wrote (R3E-20 puts them back).
                 if (path == null)
+                {
                     ana.Flights.Add(new FakePublicState.Flight { Id = "a" + tick, Tree = "t" + tick });
-                Tick(ana);
+                    Tick(ana);
+                }
                 Tick(ben);
                 ofAna = AssertGoesByARealOne(ben, ana, ofAna);
                 if (path == null)
@@ -181,6 +182,46 @@ namespace Parsek.Tests
             Assert.True(marked >= 4, "marked " + marked);
             Assert.True(words.IsSupersetOf(new[] { "files-changed:two-versions", "files-changed:changed", "files-changed:backwards" }), string.Join(" ", words));
             Assert.DoesNotContain(logLines, l => l.Contains("[ERROR]"));
+        }
+
+        /// <summary>
+        /// The same edits while she plays: her game puts the file back in its second look a minute later, and what
+        /// Ben holds against her goes.
+        /// </summary>
+        [Fact]
+        public void ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes()
+        {
+            for (int kind = 0; kind < 4; kind++)
+            {
+                ana.Flights.Add(new FakePublicState.Flight { Id = "a" + kind, Tree = "t" + kind });
+                Tick(ana);
+                Tick(ben);
+                string path = RacePaths.SharedStandings(ana.PlayerId) + "/" + RaceFileNames.Standing(Highest(ana));
+                byte[] was, now;
+                Assert.True(store.TryReadCloud(path, out was));
+                if (kind == 2)
+                    path = store.List("Ana", RacePaths.SharedPayload(ana.PlayerId)).Select(f => f.Path).First(p => p.Contains("/a2."));
+                Assert.True(store.TryReadCloud(path, out was));
+                if (kind == 1)
+                    store.ForeignDelete(path);
+                else
+                    store.ForeignEdit(path, kind == 2 ? new byte[] { 1 } : Edited(was, kind == 3));
+                store.RunUntilQuiet();
+                ben.NewGame();
+                logLines.Clear();
+                // Ben alone, for as long as he needs to call it changed.
+                for (int poll = 0; poll < 3; poll++)
+                    Tick(ben);
+                Assert.Equal(kind == 2 ? 0 : 1, ben.VerdictOf(ana.PlayerId).Value.Marks.Count);
+                Tick(ana);
+                Assert.False(store.TryReadCloud(path, out now) && now.SequenceEqual(was));
+                Tick(ana);
+                Assert.True(store.TryReadCloud(path, out now) && now.SequenceEqual(was), path);
+                Assert.Contains(logLines, l => l.Contains("put back into the shared folder: files=1 first=" + path.Substring(path.LastIndexOf('/') + 1)));
+                Tick(ben);
+                Assert.Empty(ben.VerdictOf(ana.PlayerId).Value.Marks);
+                Assert.Equal(Highest(ana), ben.VerdictOf(ana.PlayerId).Value.AppliedSeq);
+            }
         }
 
         private static byte[] Edited(byte[] standing, bool proves)
