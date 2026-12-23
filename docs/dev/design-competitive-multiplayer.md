@@ -2224,6 +2224,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   2026-11-15): that scene
   has its own playback code, separate from the flight scene's engine (15.6), and the sites
   are a quarter of the planet apart.
+- **One broken flight costs only itself.** A rival's flight whose files or place cannot be worked out is missing
+  from the view, the map or the list for a while, and tried again; every other rival's flight goes on, and so
+  does the player's own.
 - **Watching.** The Watch camera does not follow a rival ghost in the first build (owner
   answer, 13.A). The camera code identifies what it follows by its position in the player's
   own list, and the groundwork that changes that (prerefactor P3b) is deferred. A rival
