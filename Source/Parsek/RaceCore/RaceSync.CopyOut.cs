@@ -167,11 +167,10 @@ namespace Parsek
             if (hash == null)
                 return;
             string name = RaceFileNames.Payload(id, hash, suffix);
-            bool isTree = suffix == RaceFileNames.TreeSuffix;
+            RaceFileKind kind = suffix == RaceFileNames.TreeSuffix ? RaceFileKind.Tree : RaceFileKind.Trajectory;
             inputs.Memory.Shared.Files.Add(new RaceCopyRequest
             {
-                SharedPath = (isTree ? RacePaths.SharedTrees(inputs.PlayerId) : RacePaths.SharedPayload(inputs.PlayerId)) + "/" + name,
-                LocalPath = (isTree ? RacePaths.OwnTrees : RacePaths.OwnPayload) + "/" + name,
+                SharedPath = SharedFolderOf(inputs, kind) + "/" + name, LocalPath = OwnFolderOf(kind) + "/" + name,
                 // Without the index nothing else says what the file must hold, and it is never replaced there.
                 MaxBytes = MaxPayloadBytes, Proof = proof ?? inputs.Memory.Files.ProofOf(name), Name64 = hash,
             });
@@ -223,6 +222,8 @@ namespace Parsek
                     continue;
                 if (arrival.Reason == RaceReadReasons.Offline)
                     shared.Stop = arrival.Reason;
+                else if (arrival.IsDeletion)
+                    TakeDeletion(ports, inputs, arrival);
                 else if (arrival.IsListing)
                     TakeListing(shared, arrival, inputs);
                 else if (arrival.SharedPath == RaceManifestCodec.RaceFileName)

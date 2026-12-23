@@ -29,6 +29,8 @@ namespace Parsek
         internal int Seq;
         internal readonly List<RaceCopyRequest> Files = new List<RaceCopyRequest>();
         internal int FilesCopied;
+        /// <summary>What is of no use there was looked for in this tick.</summary>
+        internal bool Pruned;
         /// <summary>Standings whose files the own mirror does not hold as they were named.</summary>
         internal readonly HashSet<int> PassedOver = new HashSet<int>();
     }

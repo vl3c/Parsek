@@ -29,6 +29,7 @@ namespace Parsek
         /// <summary>As it was asked for: the file, or the listed folder.</summary>
         internal string SharedPath;
         internal bool IsListing;
+        internal bool IsDeletion;
         /// <summary>
         /// Null when it was done, else one of <see cref="RaceReadReasons"/>. A file that was to go out and
         /// is there already with the same bytes was done.
@@ -58,6 +59,9 @@ namespace Parsek
         void RequestListing(string sharedDirectory, int maxEntries);
 
         void RequestCopy(RaceCopyRequest request);
+
+        /// <summary>Deletes a file of this player. One that is not there is deleted already.</summary>
+        void RequestDeletion(string sharedPath);
 
         /// <summary>
         /// Whether <see cref="Drain"/> has an answer or <see cref="Step"/> can come by one before the next

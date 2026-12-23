@@ -1636,6 +1636,22 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   pruned only on import ticks outside FLIGHT.
 - **Proof:** `KeepRuleTests`; prune tests with T-02's `FakeClock`; `endRealTime` from
   R1-08's `RaceManifest`.
+- **As built, the own files (2026-12-23):**
+  - **When:** once per poll, only while the share reads `UpToDate` (everything is out and nothing is held), never
+    in a flight, on the way to the main menu, or while `race.cfg` does not read (it says whether there is an end).
+  - **What is not known is kept.** When one of the 3 newest standings or the last before the end does not
+    read, or one above that last one does not (it may be it), nothing is deleted.
+  - **Order:** the file in the shared folder first (`IRaceTransport.RequestDeletion`), the own one when that is
+    answered. So a file that is still there is always found again by the next poll, and a mark in
+    `own/index.cfg` (`copiedOut`) goes with the last of the two. At most 100 files a poll.
+  - **What a deleted standing said** stays in `own/index.cfg` (`OwnHistory`): every flight's id with its ends, which
+    tells a look at an older save from playing on, and the number each date was first shared under. That is
+    written before the first file goes; when it cannot be, nothing goes. It survives another `indexVersion`.
+  - A file that is of use again (an older version of a flight came back) gets its three days anew, and a mark
+    later than the clock counts from now.
+  - `.parsek-part` files in the own shared subfolder go the same way. Other names there are left alone.
+  - **For R3E-20:** a kept standing older than the 3 newest has no files here any more, so
+    `TakeNext` passes it over where the shared folder lost it. To put it back it must go out without them.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-11, R3E-18. **PC:** no.
 - **Risk:** low.
 

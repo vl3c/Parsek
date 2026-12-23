@@ -35,6 +35,8 @@ namespace Parsek.Tests.Race.Sim
         internal readonly Dictionary<string, string> Fails = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Every file put into the shared folder, in order.</summary>
         internal readonly List<string> Sent = new List<string>();
+        /// <summary>Every file deleted there.</summary>
+        internal readonly List<string> Deleted = new List<string>();
         /// <summary>Every file compared with the one that is there.</summary>
         internal readonly List<string> Compared = new List<string>();
 
@@ -67,6 +69,16 @@ namespace Parsek.Tests.Race.Sim
         public void RequestCopy(RaceCopyRequest request)
         {
             Add(request.Direction == RaceCopyDirection.ToShared ? "out " : "in ", request.SharedPath, () => Copy(request));
+        }
+
+        public void RequestDeletion(string path)
+        {
+            Add("delete ", path, () =>
+            {
+                store.Delete(machine, path);
+                Deleted.Add(path);
+                Answer(new RaceArrival { SharedPath = path, IsDeletion = true });
+            });
         }
 
         private void Add(string kind, string path, Action answer)
@@ -128,7 +140,7 @@ namespace Parsek.Tests.Race.Sim
                 open.Remove(request);
                 string path = PathOf(key), reason;
                 if (Missing || Fails.TryGetValue(path, out reason))
-                    Answer(new RaceArrival { SharedPath = path, IsListing = key.StartsWith("list "), Reason = Missing ? RaceReadReasons.Offline : Fails[path] });
+                    Answer(new RaceArrival { SharedPath = path, IsListing = key.StartsWith("list "), IsDeletion = key.StartsWith("delete "), Reason = Missing ? RaceReadReasons.Offline : Fails[path] });
                 else
                     request.Value();
             }
@@ -152,7 +164,7 @@ namespace Parsek.Tests.Race.Sim
 
         private bool IsPlaceholder(string key)
         {
-            return !Missing && !key.StartsWith("list ") && store.IsPlaceholder(machine, PathOf(key));
+            return !Missing && !key.StartsWith("list ") && !key.StartsWith("delete ") && store.IsPlaceholder(machine, PathOf(key));
         }
 
         private static string PathOf(string key)

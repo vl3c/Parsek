@@ -42,6 +42,9 @@ namespace Parsek
         internal RaceTold Told;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
+        /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>
+        internal KeepRule Kept;
+        internal string KeptOf;
         /// <summary>What was warned of in this visit of the save, each once.</summary>
         internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The state of the copy to the shared folder as it was last logged.</summary>

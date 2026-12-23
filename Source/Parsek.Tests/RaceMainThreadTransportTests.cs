@@ -219,6 +219,14 @@ namespace Parsek.Tests
             port.RequestListing("p", 4);
             port.Step();
             Assert.Equal("p:too-many-entries", Said(port.Drain()));
+            foreach (string name in new[] { "p/same", "p/none", "nowhere/none", "p/same" })
+                port.RequestDeletion(name);
+            port.Step();
+            List<RaceArrival> deleted = port.Drain();
+            Assert.Equal("p/same:ok p/none:ok nowhere/none:ok", Said(deleted));
+            Assert.All(deleted, d => Assert.True(d.IsDeletion && !d.IsListing));
+            Assert.Null(readShared("p/same"));
+            Assert.Equal(one, readShared("p/new"));
 
             if (asFake != null)
                 asFake.Missing = true;

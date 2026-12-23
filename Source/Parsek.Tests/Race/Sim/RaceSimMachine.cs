@@ -362,6 +362,11 @@ namespace Parsek.Tests.Race.Sim
                     real.RequestCopy(request);
             }
 
+            public void RequestDeletion(string sharedPath)
+            {
+                real.RequestDeletion(sharedPath);
+            }
+
             public List<RaceArrival> Drain()
             {
                 List<RaceArrival> all = real.Drain();

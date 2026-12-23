@@ -93,6 +93,7 @@ namespace Parsek
                 inputs.Mirror = OwnMirror.Scan(folder, inputs.PlayerId);
                 LogOwnMirror(inputs.Mirror);
                 ReadFiles();
+                inputs.Mirror.History.Add(inputs.Memory.Files.History);
                 Poll();
             });
         }
@@ -221,7 +222,10 @@ namespace Parsek
                 }
             }
             else
+            {
                 RaceSync.CopyOut(ports, inputs, last);
+                Prune();
+            }
             LogShare();
             if (inputs.Memory.UnsavedFiles >= FilesPerSave || !ports.Transport.HasWork)
                 SaveFiles();
@@ -326,6 +330,7 @@ namespace Parsek
             {
                 derivedToken = null;
                 Say("import", result.ImportHold != null ? "import held: reason=" + result.ImportHold : said.ContainsKey("import") ? "import free" : null);
+                Prune();
                 return;
             }
             if (derivedToken == sharedToken)
@@ -337,6 +342,17 @@ namespace Parsek
             }
             derivedToken = sharedToken;
             derive = ports.Own.Derive(result.PublicState, Keep);
+        }
+
+        /// <summary>Deletes what is of no use any more, when nothing else is left to do in this tick.</summary>
+        private void Prune()
+        {
+            List<string> names = RaceSync.FindUnkept(ports, inputs, last);
+            if (names.Count == 0)
+                return;
+            SaveFiles();
+            if (inputs.Memory.UnsavedFiles == 0)
+                RaceSync.Prune(ports, inputs, names);
         }
 
         /// <summary>
