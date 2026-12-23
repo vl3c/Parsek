@@ -8234,8 +8234,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # every appended cell with zero skips and both specs pinned every line whole.
     # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; flown that day, red
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
-    # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK).
-    INTERIM_PIN_IDS: set = {"PP-47-part-parity-kas-ir-states"}
+    # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
+    # LEFT the same day on its green flight, pinned whole.
+    INTERIM_PIN_IDS: set = set()
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -22246,7 +22247,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
                "kpbs": (28, 29), "scansat": (46, None), "kas-ir": (48, 47)}
     # Authored, first flight owed: the lane leaves this set when it is marked LIVE-PROVEN.
-    UNFLOWN = {47}
+    UNFLOWN: set = set()
 
     def _lanes(self):
         for group, source in self.GROUPS.items():

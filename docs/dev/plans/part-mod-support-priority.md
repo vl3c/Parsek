@@ -56,7 +56,7 @@ Downloads are CKAN lifetime totals (section 6).
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
 | 1 | TweakScale (classic and Rescaled) | 1.53M + 1.09M | Built 2026-12-22 (size on replays, plumes per version); Rescaled flown green, the classic version not flown | Small |
-| 2 | KAS | 0.61M | Checked 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves are not drawn on replays | Done; drawing the pipes and routes over a docked pipe are open ideas |
+| 2 | KAS | 0.61M | Checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves are not drawn on replays | Done; drawing the pipes and routes over a docked pipe are open ideas |
 | 3 | RealChute | 0.99M | Built 2026-12-20 (canopies replay per canopy, case size, VAB looks); not flown | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic built and flown green 2026-12-22; Station Science checked 2026-12-23, nothing to fix: its parts have no deploy to replay and its science reaches the timeline | Small to medium |
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Built 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light) and flown green; gaps in the compatibility notes | Medium |
@@ -64,7 +64,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 7 | Kerbal Planetary Base Systems | 0.95M | Built 2026-12-22 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | Built and flown green 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
-| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
+| 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |
 
@@ -78,7 +78,7 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    (`Ghost/GhostPartScale.cs`; rules and assumptions in `docs/dev/mod-compatibility-notes.md`,
    "TweakScale - resized parts"). Lane PP-18 photographs resized parts beside their replays on
    the `modded-parts` install (green 2026-12-22); the other version needs its own install.
-2. KAS. Checked 2026-12-23 (todo KAS-LINK-READS-AS-DOCK): a winch, pipe or hose that is only
+2. KAS. Checked in game 2026-12-23 (todo KAS-LINK-READS-AS-DOCK): a winch, pipe or hose that is only
    attached is a physics joint and fires no docking event. Only the player's own "docked" mode
    does, and then the ships are one ship to KSP too, so Parsek's dock and undock are right.
    Supply routes refuse such a dock. The large fix is not needed.
@@ -123,7 +123,7 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    which a rewind brings back to the rewind point; Parsek files what a scan adds as timeline rows
    and gives each back on its date (`GameActions/ScanSatProgress.cs`). The rule is the owner's
    resource scan rule of 2026-10-06 applied to maps; his word on it is still owed.
-10. Infernal Robotics Next. Built 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): its servos are
+10. Infernal Robotics Next. Built and flown green 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): its servos are
     recorded by the stock robotics poll (`PartStatePoller.PollRobotics`) and turn or slide on the
     ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`).
 11. Skin, mesh and recolour switchers. The parity sweep already tags these modules as not

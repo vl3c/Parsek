@@ -46,18 +46,16 @@ tier = "operator"
 # (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
 # measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
-# (8) Tier: operator, wall owed. (9) flight_efficiency.py check owed.
+# (8) Tier: operator (226 s wall). (9) flight_efficiency.py check owed.
 #
-# FLOWN 2026-12-23 (`2026-12-23_0221`, INVALID parity-state-press, 258 s wall): the sweep
-# could not switch the four Station Science labs on (it now presses the mod's own lights
-# button), and the two-pipe cell expected KAS to rejoin the ships after an undock, which its
-# code cannot do on `Part.Undock`. FLOWN AGAIN (`2026-12-23_0301`, INVALID parity-state-press,
-# 251 s wall): three labs have no lights button where SystemHeat is installed (excluded now,
-# `no-control`), the fourth has it on another module, and the new breaking-pipe cell looked at
-# the wrong pipe head. Not yet green.
-description = "FLOWN TWICE, NOT YET GREEN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# FLOWN GREEN 2026-12-23 (`2026-12-23_0425`, PASS attempt 1, 226 s wall): 7 cases, 5 pass, the
+# two suspension legs warn while they still settle; 5 of 5 in-game cells. Two flights before it
+# read INVALID (parity-state-press) on the sweep's lights press and the two-pipe cells, both
+# test faults. Three Station Science labs are left out (`no-control`): with SystemHeat installed
+# nothing on them switches the lights on.
+description = "LIVE-PROVEN 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-47"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "flown", "PP-47"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -110,10 +108,10 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp47 elapsed=[0-9.]+s label=pp47 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # total= pinned, the split regexed until the first green flight.
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=InfernalRobotics scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KasLinks scene=FLIGHT",
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:2 scene=FLIGHT",
+  # Pinned whole off the green flight.
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=InfernalRobotics scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=KasLinks scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=multi:2 scene=FLIGHT",
   # A cell skips without its mod; this install carries both, so each must pass.
   "PASSED: InfernalRoboticsGhostTests\\.AMovingArmAndItsGhostMatch ",
   "PASSED: RouteDockCaptureInGameTest\\.AKasPipeToASmallerShip ",
