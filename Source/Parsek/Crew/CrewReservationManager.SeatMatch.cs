@@ -547,6 +547,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: a kerbal whose EVA vessel this cleanup just removed, still Assigned and aboard
+        /// nothing else. Left Assigned, stock's next save sets him Missing and its timer can
+        /// kill him before his recording brings him back.
+        /// </summary>
+        internal static bool ShouldFreeRemovedEvaKerbal(
+            ProtoCrewMember.RosterStatus status,
+            string crewName,
+            ICollection<string> removedEvaCrew,
+            ICollection<string> crewAboard)
+        {
+            return status == ProtoCrewMember.RosterStatus.Assigned
+                && !string.IsNullOrEmpty(crewName)
+                && removedEvaCrew != null
+                && removedEvaCrew.Contains(crewName)
+                && (crewAboard == null || !crewAboard.Contains(crewName));
+        }
+
+        /// <summary>
         /// Extracts crew names from a vessel snapshot ConfigNode.
         /// </summary>
         internal static List<string> ExtractCrewFromSnapshot(ConfigNode snapshot)

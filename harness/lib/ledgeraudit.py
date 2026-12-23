@@ -134,6 +134,7 @@ SRC_SCENARIO_SPLIT = (
 SRC_SCENARIO_OTHER = (
     "ParsekScenario.ChainHeadRepair.cs",
     "ParsekScenario.DiscardedFlightRestore.cs",
+    "ParsekScenario.FlightCutShort.cs",
     "ParsekScenario.HeldFlights.cs",
     "ParsekScenario.HydrationRepair.cs",
     "ParsekScenario.InSessionHandoff.cs",

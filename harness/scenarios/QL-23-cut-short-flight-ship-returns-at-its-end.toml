@@ -1,0 +1,122 @@
+schema = 1
+id = "QL-23-cut-short-flight-ship-returns-at-its-end"
+tier = "nightly"
+# =====================================================================================
+# QL-23 (todo FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END). AUTHORED 2026-12-23, NEVER FLOWN.
+# KSP is killed in the middle of a recorded flight, the player goes on at the Space Center, and
+# later rewinds to before that flight.
+#
+# THE BUG. A recording gets its ending and its end snapshot when it stops, and this one never
+# stopped: the next start committed it with neither, so after the rewind the ghost flew to its end
+# and no ship appeared there. The fix takes both from the ship in the loaded save, which is the
+# moment the recording was last written.
+#
+# THE FLIGHT (SPW-9's host and second half: eva2-lko-crewed, asteroid removed, Kerbal X in low
+# Kerbin orbit, a co-orbiting probe to stand on in FLIGHT afterwards).
+#   boot 1. Record Kerbal X from UT 424 to 444, save `persistent`, crash.
+#   boot 2. Load it at the Space Center: the flight is committed with its ship's ending. Rewind to
+#           before it, warp past its end, save, and load that save into FLIGHT, where the ship
+#           appears. The Space Center never spawns an Orbiting end (#171), hence the last load.
+# Read against QL-20b, which kills the flight the same way and reads the ship in the world.
+#
+# FAST-LANE CHECKLIST (harness/README.md). 1 a new spec: no lane that kills the game in flight
+# goes on at the Space Center with its flight readable, and QL-20b's boots hold another rule.
+# 2 every wait is a WarpToUT with an explicit UT. 3 20 s of flying in boot 1. 4-5 n/a.
+# 6 deterministic: retry none. 7 count pinned to 1. 8 nightly: SPW-9 walls 143 s with one boot;
+# about 190 s expected with two. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "QL-23 (FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END): record Kerbal X in LKO, save and crash. The next start, at the Space Center, commits the flight with the ending of its ship in the save. Rewind to before the flight, warp past its end and load into flight: the ship appears there once, on its recorded orbit."
+instanceProfile = "stock-minimal"
+tags = ["QL-23", "quickload", "cold-load", "two-boot", "spawn", "end-spawn", "rewind-to-launch",
+        "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (EVA-15's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot 1: the flight ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                      expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "444", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "active" }, label = "a0",               expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ql23-root-${a0.activeRec}-end" },     expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "persistent" },                          expect = "OK", budget = 120, relaunchAfter = "kill" },
+
+  # ---- boot 2: on at the Space Center, then back to before the flight ----
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ql23-committed-${c0.count}-a-${c0.rec0}-end" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                    expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "600" },                                   expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "ql23-past-end" },                       expect = "OK", budget = 120 },
+  # Into FLIGHT on the co-orbiting probe, SPW-9's way.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "ql23-past-end", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "DiscardTree",                                                         expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "615", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ql23-spawned-${c1.count}-a-${c1.rec0}-${c1.rec0spawned}-${c1.rec0spawnedPid}-end" }, expect = "OK" },
+  { cmd = "SaveGame",                                                            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+# REPORT-ONLY until a first flight.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 1, max = 1 }
+terminalStates = { Orbiting = { min = 1, max = 1 } }
+spawnedVessels = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # boot 2: the flight takes the ending of its ship in the save, and is committed with it.
+  "MISSIONMARK label=ql23-root-([0-9a-f]{32})-end [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[FlightCutShort\\] Ending taken from the ship in the save \\(cold-load outside-flight\\): rec=\\1 'Kerbal X' pid=[1-9][0-9]* debris=False terminal=Orbiting situation=ORBITING orbitBody=Kerbin surfaceBody=<none> snapshot=True [\\s\\S]*?Limbo-preserving full-fidelity auto-commit \\(cold-load outside-flight, state=Limbo\\): tree='[^'\\r\\n]*' recordings=1 spawnable=1 snapshotsPreserved=1 snapshotsReleased=0[\\s\\S]*?MISSIONMARK label=ql23-committed-1-a-\\1-end ",
+  "MISSIONMARK label=ql23-committed-[\\s\\S]*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # After the rewind the ship appears at the end of its flight, once.
+  "loadgame player-load: firing [\\s\\S]*?\\[Spawner\\] Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\) pid=([0-9]+) [^\\r\\n]*terminal=Orbiting[\\s\\S]*?MISSIONMARK label=ql23-spawned-1-a-[0-9a-f]{32}-true-\\1-end ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[FlightCutShort\\] No ending taken ",
+  "could not be read from the loaded save",
+  "invokerewindtolaunch refused",
+  "invokerewindtolaunch failed",
+  "(?:Orbital|EVA|Breakup) vessel spawn for #[0-9]+ \\(Kerbal X\\)[\\s\\S]*(?:(?:Orbital|EVA|Breakup) vessel|Vessel) spawn for #[0-9]+ \\(Kerbal X\\)",
+  "Spawn ABANDONED",
+  "Spawn RETIRED",
+  "Vessel spawn failed",
+]
+
+[runtime]
+# SPW-9's measured shape (143 s, one boot, budget 2400) plus one short boot.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

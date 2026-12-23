@@ -2108,6 +2108,20 @@ The design doc's `STRANDED` is mapped to `Aboard` (crew still on vessel, open-en
 
 **Implementation note: another flight's claim hands an open-ended hold over (2026-10-17, cargo adoption 2026-10-23).** A kerbal left aboard a station, or standing on EVA, by a committed flight is held open-ended (Aboard / Unknown), and reservations merge by max end, so only something that ends that hold frees him. Besides a same-tree recovery, a split and a KSC retirement, a later flight in ANOTHER tree that claims his vessel ends it: a Dock or a Board into that vessel, or an EVA kerbal of the later flight moving cargo into or out of that vessel's (or that EVA kerbal's own) inventory, which adopts it as an `InventoryTransfer` member recording (flight-recorder design 4.12). The hold ends at the earliest such claim whose merged child (for a cargo adoption, the member recording) is the same launch of his vessel and carries him (`KerbalsModule.CollectDockClaims` / `ResolveDockClaimHandoffUT`); from there the claiming flight's own rows hold him until its own end. A claim on another vessel, another launch of the same craft, or one that does not carry him leaves the hold as it was. Derived like every hold: discarding or superseding the claiming flight brings the earlier hold back. Log line `Reservation bounded by cross-tree dock handoff:`. A later flight that records the vessel ITSELF claims it the same way at that recording's start (2026-10-24): a recording whose vessel joined its tree instead of coming out of it (the tree's root, a parentless recording, or the child of a post-switch Launch branch point, e.g. after a `]` switch to the station), same launch or a Spawn-linked guid, carrying him, in another tree only (`KerbalsModule.IsJoinedVesselRecording`); without it the earlier Aboard row stayed open, so a death on the later flight read as a permanent loss while stock respawned him. Log line `Reservation bounded by foreign recording of the vessel:`; todo GC6-FOREIGN-TREE-RECORDING-KEEPS-OPEN-HOLD.
 
+**A stand-in is booked for his own recorded flight (2026-12-23, todo STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT).** The player rule: a stand-in is reserved for the flight he flew exactly like the kerbal he covers, from UT 0 to that flight's end, and while he is, another stand-in is offered in that seat (9.6). Example: Jeb flew A until UT 2000. After a rewind, Hanley fills in for him and flies B until UT 800. After another rewind to before B, Hanley is reserved until UT 800 and Kirrim fills in; B comes back with Hanley in it. This supersedes the note of 2026-11-07 (KERBALS-WINDOW-RESIDUE item 5), which held only the owner of the seat to avoid a chain of replacements. The price is one more free kerbal per such rewind, and he fills no crew place (9.13).
+
+How it is derived: nothing is saved. The crew row of the flight still names the OWNER, so his hold, the Kerbals window's filing and every closure (split, dock claim, recovery, termination, KSC retirement) are resolved once, under the owner's name. `KerbalsModule.NoteSeatHolds` then files the SAME end under every member of the owner's chain the recording names: in the seat record (9.5), in a seat of an old snapshot that kept his own name, or as its EVA kerbal. Whatever ends or removes the owner's hold for that flight therefore ends or removes his. A death is the exception: that row already names the stand-in (9.5), so the owner's end is never copied from it. It still closes the earlier rows of the same seat: a split or a dock whose child ends in his death ends the owner's hold of the parent flight there (`KerbalsModule.SeatOwnerOfRow`), and with it his own, so he comes back with the stock respawn. The holds are filed in `PostWalk` after the chain exits (9.4), which are decided without them: a dismissed stand-in leaves when his flight is over and its ship has come back (or never will), also when that flight would hold him with no end, and one who left is held for nothing. Log line `Stand-in hold: '<name>' flew recording '<id>' in the seat of '<owner>'`.
+
+Traced (A: Jeb 1000 to 3000; B: Hanley 500 to 2500; all recovered):
+- Rewind to 400: Jeb held to 3000, Hanley to 2500, Kirrim offered. Rewind again to 300: the same names in the same seats, nobody new.
+- Hanley also flies C, 2600 to 2800: he is held to 2800 in one block (9.2), also in the gap between B and C.
+- Kirrim flies D, 450 to 900: at 400 all three are held and a fourth is offered; at 900 Kirrim fills in again, at 2500 Hanley, at 3000 Jeb.
+- Hanley flies B on EVA: the recording names him as its EVA kerbal, and he is held to its end.
+- B leaves its ship in orbit with him aboard: held until that ship is recovered, like an owner.
+- Hanley dies in B: he is lost (until the stock respawn, when that is on), Kirrim fills in, Jeb is held for A alone; the same when he dies in a piece that split off B's ship.
+- Hanley was dismissed at 2700 and the player rewinds to 400: he is back and held to 2500, then fills in, and leaves at 2700. Dismissed at 2000 on a timeline where he then flew B across that date: he leaves at 2500. Left aboard a ship that never comes back: he leaves on the date, though the flight's hold has no end.
+- B is discarded, or a Re-Fly replaces it: Hanley is free at once.
+
 ### 9.4 Replacement system — temporary reservations
 
 When a kerbal is temporarily reserved (RECOVERED or STRANDED), the roster would shrink without intervention. Parsek auto-generates a **free stand-in kerbal** to fill the slot.
@@ -2121,7 +2135,16 @@ Stand-in properties:
 The stand-in exists for the duration of the reservation. When the original kerbal's reservation ends (recovered, or rescued from stranding), the original reclaims their slot:
 
 - If the stand-in was **never used** in any recording → **deleted** from roster.
-- If the stand-in **was used** in a recording → **retired** (unassignable, but remains in KSP's roster so recordings referencing them stay valid).
+- If the stand-in **was used** in a recording -> **retired** (unassignable, but remains in KSP's roster until the player dismisses them).
+
+**A stand-in who flew (owner ruling 2026-12-22, option "Keep, greyed out, can be dismissed"; todo STAND-IN-WHO-FLEW-IS-DELETED).** The player-level rules:
+- Once the original kerbal is back, a stand-in who flew a committed mission stays in the Astronaut Complex, marked `Retired`. He is never offered for a flight, fills no crew place and does not raise the next hire's price.
+- The player can dismiss him with stock's own button. The dismissal stays on the timeline like any firing (9.12.1). He leaves the roster at once: unlike any other fired kerbal he does not go back among the applicants, so he cannot be hired again. After its date he is gone for good, through every recalculation, save, load and rewind that lands after it. When the original is held again after that date, a NEW stand-in takes the seat.
+- After a rewind to before that date he is back, because he had not been fired yet: he is reserved until his own recorded flights end (9.3), then stands in again and may fly. He leaves on the date. When a flight he is on crosses the date, he leaves once that flight is over, the ship it left him in has come back (or never will: its spawn was given up, or it was retired at the KSC) and he is aboard no ship.
+- A stand-in who is already gone (deleted by an older build) stays gone. He is made again only when his seat needs him NOW, after a rewind to while the original is held.
+- So nobody who ever stood in can become the player's own kerbal, and a flight in a stand-in's seat is always the original kerbal's. Stock can draw a new applicant with a gone stand-in's name; that is another kerbal, whom Parsek never removes or greys.
+
+**How it is derived.** "Flew" is the crew names of the snapshots plus the names of the seat record beside them (`PARSEK_SEATED_STANDINS`, 9.5; `KerbalsModule.ReadSeatedStandIns` over both snapshots), because the seat itself carries the owner's name. Nothing new is saved: per name the walk keeps the latest roster row (dismissal, hire, rescue) the ledger's now has reached, and `KerbalsModule.LeavesChain` takes a chain name out of the chain when that row is a dismissal that need not wait, or a hire or rescue (a new kerbal of the name). The dismissal also waits while a ship he was left aboard has still to appear (`VesselSpawner.FindFlightWhoseShipIsStillDue`): the recalculation that crosses the flight's end runs before the spawn, and an orbiting ship waits for the next flight scene. Every chain walk passes such a member by (`HasLeftChain`), and the chain keeps his name, so a rewind finds him again. A retired stand-in missing from the roster is not made again; `ShouldEnsureChainEntryInRoster` asks only whether the seat needs him. `StandInSeatCount.CountRetired` takes the retired out of stock's crew count, and `CrewReservationManager.CleanUpReplacement` keeps a stand-in who flew. **How he leaves.** Stock's `KerbalRoster.SackAvailable` makes him an applicant and tells its listeners; the `KerbalSackPatch` postfix then removes him from the roster, before `AstronautComplex.Xbutton_AvailableCrew` refills the applicant list from it and counts the crew, so the open screen never holds a row of his. A date the clock reaches by itself (after a rewind), and a load that finds him still on the roster, are handled by `KerbalsModule.RemoveDismissedStandIns` in the dismissal pass of the recalculation. It removes only the stand-in himself (`IsTheDismissedStandIn`): stock gives every applicant it draws a date to give up waiting (`UTaR`, set by `AddApplicant`, kept when he is hired), and a stand-in, made as crew, has none. A save from before this ruling holds no dismissed stand-in: the block refused every chain member. The rules are the same when the owner is lost (9.5), in every game mode, and after a Re-Fly: a flight it supersedes no longer counts as flown.
 
 **Implementation note: who sits in a ship that comes back (2026-12-22).** The stand-in fills the ROSTER slot, never the owner's seat in the ship his committed flight left. When that ship becomes real at the flight's end (9.1, "ghost-Jeb becomes real"), the kerbals who flew it are aboard, in a flight, in the Tracking Station and at the Space Center alike; the owner stays held until the ship is recovered (9.3), and his open flight log and carried inventory come back with him. Being aboard does not free him early: the hold is derived from the ledger, not from where he sits. The Space Center used to swap in the stand-in of every held kerbal (v1 todo 167), or leave the seat empty when that stand-in was away. A seat a stand-in FLEW is recorded under its owner's name with a `PARSEK_SEATED_STANDINS` record beside it (9.5), and in every scene it goes back to that stand-in (`KerbalsModule.SeatStandInsWhoFlew`): the owner was not aboard, and his own flight may still be ahead. Every spawn does it on its own copy, never in the stored snapshot (`VesselSpawner.SeatRecordedCrew`, called by the Space Center spawn, by `BuildValidatedRespawnSnapshot(Recording, ...)` for a flight and the Tracking Station, and by the chain-tip spawn), and the dead-crew guard judges the same kerbals (todo STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL). A kerbal who is dead or already aboard another real ship leaves his seat empty in every scene. The spawn that seats an owner drops his stand-in mapping and deletes the stand-in only when he is at the complex: one seated in the same ship or aboard any other real ship stays in the roster (`CrewReservationManager.CleanUpReplacement`; the roster status does not tell, because a rewind frees everybody). The crew of every ship Parsek spawns become Assigned at once (`VesselSpawner.AssignSpawnedCrew`), as stock's next save would make them, so no launch dialog offers a kerbal who is aboard a ship. Todo REWIND-CREW-XP-LOST-TO-STAND-IN.
 
@@ -2165,9 +2188,14 @@ Slot example:
   At UT=2000: Jeb reclaims (Hanley deleted if unused, retired if used).
 ```
 
+**A held stand-in's place is taken in the seat he covers (2026-12-23).** He opens no slot and no chain of his own: the owner's chain names the next one. A slot he already has (an older build's, or the one he had as the player's own kerbal before a rewind to before his hire) sleeps while he is a stand-in: its chain counts as displaced. He is never a key of `CrewReplacements` (owner to active stand-in), because that map is read backwards to find whose seat a kerbal sits in; `KerbalsModule.ResolveHeldStandInReplacement` answers for him instead:
+- A saved craft that carries him gets the active stand-in in the launch dialog (`CrewAutoAssignPatch.DecideSlotAction`).
+- A ship on the pad that carries him (put back by a revert, then merged) gets the active stand-in (`CrewReservationManager.TryResolveSeatSwap`). A ship under way keeps him: he is the crew of its flight.
+- The seat an owner left empty is not filled while a stand-in of his is aboard, or outside on EVA and able to board again.
+
 Chain rules:
 - Chains are per-slot, ordered by generation.
-- The active occupant is always the deepest free kerbal in the chain.
+- The active occupant is the first free kerbal in the chain after the reserved ones.
 - When a kerbal reclaims their slot, all deeper stand-ins are displaced (deleted or retired).
 - Chains only exist for temporary reservations. Permanent loss exits the chain system.
 
@@ -2175,9 +2203,9 @@ Chain rules:
 
 Retired kerbals are stand-ins that were used in recordings and then displaced when their predecessor reclaimed the slot. They have status RETIRED:
 
-- Remain in KSP's roster (recording reference integrity).
+- Remain in KSP's roster until the player dismisses them (9.4).
 - Unassignable to new missions by Parsek.
-- Do not count toward active roster size.
+- Do not count toward active roster size, the crew limit or the next hire's price.
 
 Retired status is **derived, not stored**. On rewind, all kerbal state is recomputed from scratch. A kerbal that was retired at UT=3000 may be reactivated as RESERVED at UT=500 if the timeline still has recordings using them.
 
@@ -2422,13 +2450,14 @@ Player hires Wehrner (P) at KSC. Spending action: -25000 funds.
 
 In vanilla KSP, the Astronaut Complex allows the player to dismiss (fire) kerbals from the roster. With Parsek's reservation and chain system, dismissal interacts with several kerbal categories differently.
 
-**Parsek prevents dismissal of any kerbal it manages.** Reserved kerbals, active stand-ins, and retired kerbals are all protected from dismissal. The player can only dismiss kerbals that are completely outside Parsek's tracking — regular unassigned crew with no recordings and no chain involvement.
+**Parsek prevents dismissal of any kerbal it manages.** Reserved kerbals and stand-ins who hold or may still hold a seat are protected from dismissal. The player can dismiss kerbals that are completely outside Parsek's tracking (regular unassigned crew with no recordings and no chain involvement) and retired stand-ins.
 
 Rationale by category:
 
 - **Reserved kerbals**: their reservation is a system invariant. Dismissing them would break recording reference integrity.
+- **Stand-ins reserved for their own recorded flight**: as any reserved kerbal (9.3).
 - **Active stand-ins**: they exist to maintain roster stability. Dismissing one would leave a slot empty, defeating the purpose of the replacement system.
-- **Retired kerbals**: they exist in the roster for recording reference integrity. Ghosts are raw GameObjects rendered from sidecar data and don't need live roster entries for playback, but the roster entry preserves the kerbal's identity in KSP's crew system. Blocking dismissal is the safe default for v1.
+- **Retired kerbals**: not protected (owner ruling 2026-12-22, 9.4). Ghosts are raw GameObjects rendered from sidecar data and don't need live roster entries for playback, and a rewind to before the dismissal has him back. While a committed flight of his still lies ahead, or the ship it left him in is still out, he is reserved, not retired (9.3), and the dismissal is refused.
 
 The same block also refuses dismissing any kerbal a committed flight names, a returned owner included: firing him would leave committed flights naming a kerbal the roster no longer has.
 
@@ -2450,10 +2479,12 @@ A Space Center dismissal is a timeline event, exactly like a hire. Example: fire
 
 **Re-Fly.** A Re-Fly retires only rows tagged to the superseded flights; a Space Center dismissal belongs to no recording (and `TombstoneEligibility` lists the type as never eligible), so it is never tombstoned and a Re-Fly started before T leaves it committed (the RP quicksave has him on the roster; he leaves at T as above).
 
-**A kerbal a committed flight names** (reserved, retired, a stand-in, or a returned owner) cannot be dismissed at all (9.12, unchanged), so a dismissal row only ever names a kerbal no committed flight holds.
+**A kerbal a committed flight names** (reserved, a stand-in who still holds a seat, or a returned owner) cannot be dismissed at all (9.12), so a dismissal row only ever names a kerbal no committed flight holds, or a retired stand-in whose flights were over (owner ruling 2026-12-22, 9.4).
+
+**A dismissed stand-in before T** (9.4). While he is held for his own recorded flight (9.3) he is refused like any reserved kerbal. While he is the active stand-in the blocks above do not apply to him: his seat needs him, so he reads `Stand-in for <owner>`, may be put in a crew, and his Dismiss is refused with the stand-in text. When his owner is back before T he is retired and carries the `Dismissed on <date>` mark. At T the pass passes him by while a committed flight has him aboard, its ship has still to appear or he is in any ship (`KerbalsModule.MustDismissalWait`; his roster status does not tell, because a rewind frees everybody), and removes him from the roster on the first pass after it.
 
 **Chosen readings** (not answered by the ruling, picked to match how hires behave):
-- "Leaves the roster" is stock's own result of a dismissal: he becomes an applicant (stock may later expire him from the applicant list as it does after any dismissal).
+- "Leaves the roster" is stock's own result of a dismissal: he becomes an applicant (stock may later expire him from the applicant list as it does after any dismissal). A dismissed stand-in is the exception: he leaves for good (9.4).
 - A dismissal row ends the walk's ownership of a hire (`PurchaseOwnershipBook`), so hiring him again after T is charged, the way a Rebuild ends a facility level.
 - Before T the pending dismissal also blocks the editor's automatic crew; the in-flight crew moves (EVA, transfer) are untouched, since only a kerbal a committed flight holds is refused there and a pending-dismissal kerbal cannot be aboard (he was Available when fired and is refused every seat until T).
 
@@ -2461,7 +2492,7 @@ A Space Center dismissal is a timeline event, exactly like a hire. Example: fire
 
 The Astronaut Complex building level caps how many kerbals the player can hire (Level 1: 5, Level 2: 12, Level 3: unlimited). This cap only restricts player-initiated hiring. In vanilla KSP, rescued kerbals bypass the cap.
 
-Parsek's system-generated kerbals (stand-ins and retired) also bypass the Astronaut Complex cap. They are not player hires — they are Parsek's internal roster management. The cap only governs what the player can do at the hiring screen.
+Parsek's system-generated kerbals (stand-ins and retired) also bypass the Astronaut Complex cap: a held owner, his stand-ins held for flights of their own and his active stand-in count as one, a retired stand-in not at all (`StandInSeatCount`; log line `Active crew count: raw= seatSharingPairs= result= [retired=] [heldStandIns=]`). They are not player hires - they are Parsek's internal roster management. The cap only governs what the player can do at the hiring screen.
 
 This means the total number of kerbals in KSP's roster can exceed the Astronaut Complex cap due to stand-ins and retired kerbals. This is consistent with vanilla behavior (rescued kerbals already exceed the cap) and should not cause KSP issues.
 
@@ -2471,7 +2502,7 @@ This means the total number of kerbals in KSP's roster can exceed the Astronaut 
 - **KSP's MIA respawn:** KSP can respawn MIA kerbals after a configurable delay. Should Parsek model this, or treat MIA as permanently gone and let KSP handle the respawn outside the ledger? RESOLVED (owner ruling S8, 2026-09-26): a recorded death follows the stock respawn policy stamped at the death; see the 9.3 implementation note.
 - **Stand-in naming:** Should Parsek use KSP's procedural name generator, or maintain its own? KSP's generator avoids name collisions with existing roster members. RESOLVED: stand-in names are persisted in KERBAL_SLOTS ConfigNode and reused across recalculations.
 - **Sandbox mode:** The reservation system applies (prevents duplicate kerbals), but replacement is trivial (free, unlimited). Does sandbox need the chain system at all, or just the reservation check? RESOLVED: sandbox uses the full chain system (prevents duplicate kerbals regardless of game mode).
-- **Retired kerbal cleanup:** Should there be a mechanism for the player to acknowledge and permanently remove retired kerbals from the roster (beyond blocking dismissal)? The retired pool could grow over a long career.
+- **Retired kerbal cleanup:** Should there be a mechanism for the player to acknowledge and permanently remove retired kerbals from the roster (beyond blocking dismissal)? The retired pool could grow over a long career. RESOLVED (owner ruling 2026-12-22): the player dismisses them; see 9.4.
 
 ### 15.15 Implementation Architecture (Post-Build)
 

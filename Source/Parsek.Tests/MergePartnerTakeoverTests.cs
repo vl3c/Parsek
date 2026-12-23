@@ -255,7 +255,7 @@ namespace Parsek.Tests
             Recording stage = CrewedPredictedCrashStage(ShipTreeId);
             tree.AddOrReplaceRecording(stage);
 
-            string id = ParsekFlightSplitBrancher.TakeOverPredictedMergePartnerLeaf(
+            string id = ParsekFlight.TakeOverPredictedMergePartnerLeaf(
                 tree, StagePid, ShipPid, StagePid, StageGuid, null, 250.0, "test");
 
             Assert.Equal(StageId, id);
@@ -274,7 +274,7 @@ namespace Parsek.Tests
             ship.ChildBranchPointId = null;
             tree.AddOrReplaceRecording(ship);
 
-            Assert.Null(ParsekFlightSplitBrancher.TakeOverPredictedMergePartnerLeaf(
+            Assert.Null(ParsekFlight.TakeOverPredictedMergePartnerLeaf(
                 tree, StagePid, ShipPid, StagePid, StageGuid, null, 250.0, "test"));
         }
     

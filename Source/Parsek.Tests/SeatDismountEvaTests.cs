@@ -55,7 +55,7 @@ namespace Parsek.Tests
             string src = SourceScanText.StripCSharpComments(ReadParsekFlight());
             string body = MethodBody(src, "private void HandleKerbalLeftVehicleUndock(Vessel oldVessel, Vessel newVessel)");
 
-            Assert.Contains("host.StartCoroutine(host.DeferredEvaBranch(kerbalName, evaData));", body);
+            Assert.Contains("StartDeferredSplit(host.DeferredEvaBranch(kerbalName, evaData));", body);
             Assert.Contains("host.StartCoroutine(host.DeferredKerbalLeftVehicleNotRecording(evaData, kerbalVessel));", body);
             Assert.Contains("recorder.ConsumePendingJointBreakCheck(", body);
             Assert.Contains("new GameEvents.FromToAction<Part, Part>(", body);

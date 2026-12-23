@@ -18,10 +18,14 @@ id = "EVA-24-standin-flown-spawn-tracking-station"
 #          trimmed at the commit). Commit. rec9.
 #   ACT 2  Rewind-to-Launch of A (Space Center, UT ~1262). The stock Jumping Flea is launched
 #          from the VAB: a one-seat pod, so its pilot is the held Jeb's stand-in. He steps out
-#          onto the pad, a recording starts on him (UT ~1275), at UT 1310 it is committed.
+#          onto the pad, a recording starts on him (UT ~1275), at UT 1300 it is committed.
 #          Flight B, rec10. The Flea itself is not recorded.
-#   ACT 3  Rewind-to-Launch of B (15 s before its start, so before A's start too), then the
-#          Tracking Station: warp past B's end, read it; warp past A's end, read it.
+#   ACT 3  Rewind-to-Launch of B (15 s before its start, so before A's start too). The player
+#          launches C, the same Flea from the runway (not recorded), and leaves it there: B's
+#          pilot is booked for B, so ANOTHER stand-in takes the seat (added 2026-12-23, todo
+#          STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT). Then the Tracking Station: warp past B's end,
+#          read it; warp past A's end, read it. C stays out through both.
+#   ACT 4  Back at the Space Center, Jeb is recovered from the Tracking Station (below).
 #
 # WHY B IS A KERBAL ON EVA AND NOT A SHIP: a ship that ends its flight at the pad is retired,
 # never spawned (operator ruling 2026-09-23), and a kerbal is exempt; his spawn runs the same
@@ -33,26 +37,42 @@ id = "EVA-24-standin-flown-spawn-tracking-station"
 #   Tracking-station handoff spawned #10 "<stand-in>" pid=N
 #   [Spawner] Crew dedup: 'Jebediah Kerman' is already aboard "<stand-in>" (pid=N)     <- in A
 #   [Spawner] Spawn ABANDONED (RespawnVessel) for EVA rec=... vessel=Jebediah Kerman
+# RED ON THE CODE BEFORE 2026-12-23: C takes B's own pilot (the same name in both `Swapped
+# reserved` lines), and at B's end `Crew dedup: '<stand-in>' is already aboard "Jumping Flea"`.
 # GREEN ON THE FIX:
+#   [CrewAutoAssign] Swapped reserved '...' -> stand-in '<another>' in part ...          <- in C
 #   [Spawner] Crew seats for ... "<stand-in>" ...: the crew who flew it: <stand-in> (standIns=1)
 #   [Spawner] Spawned crew Available -> Assigned (RespawnVessel): <stand-in>
 #   Tracking-station handoff spawned #10 "<stand-in>" pid=N
 #   Tracking-station handoff spawned #9 "Jebediah Kerman" pid=N
 # (either primitive may do the spawn: RespawnVessel or SpawnAtPosition.)
 #
+# ACT 4, added 2026-12-23, not re-flown (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07, the
+# crewed recovery): Jeb, whom Parsek brought back at A's end, is recovered through the stock
+# Tracking Station Recover button. His flight holds him with no end date (Aboard), and nothing
+# flown so far recovers a crewed vessel Parsek SPAWNED: the hold must close, on A's recording.
+# `spawnedPid` on the recovery row equals the recovered pid, so the spawned-vessel match is
+# the one read (a chain tip keeps its recorded pid and would show the other match, which is
+# why this is not CI-7 with a crewed preset). About 20 s more.
+#
 # FIRST-FLIGHT READINGS: (1) rec9 / rec10 are A and B (the fixture holds rec0..rec8); (2) B's
 # recording must start before UT ~1290, or its rewind lands inside A: if it does not, warp to a
 # later UT before Jeb's exit does NOT help (A's rewind moves with it), shorten ACT 2 instead;
-# (3) UT 1340 lies past B's end and before A's, UT 1500 past A's.
+# (3) UT 1340 lies past B's end and before A's (~UT 1400), UT 1500 past A's; (4) the Tracking
+# Station must be open before B's end, or B comes back in C's scenes: about 40 s of game time from
+# the second rewind (~UT 1260) to UT 1300, and ACT 2's own road to the pad took ~13 s; (5) B stops
+# at UT 1300 because a recording of 30 s or less keeps its end, while a longer one is trimmed to
+# 10 s after the kerbal's last move (~UT 1290): a `TrimBoringTail: trimmed` line for B means it
+# started before UT 1270.
 #
 # FAST-LANE CHECKLIST: (1) EVA-21 cannot host it (its stand-in's ship is not recorded and its
-# end is at the Space Center); (2) waits are WarpToUT to explicit UTs, 1x only for B's ~35 s
+# end is at the Space Center); (2) waits are WarpToUT to explicit UTs, 1x only for B's ~25 s
 # of flight; (3)-(5) no dwell, no burn, no coast; (6) retry once, the EVA
 # verbs have a ragdoll flake history; (7) count exact, derived; (8) nightly, EVA-21's class
-# (about 3 min); (9) flight_efficiency.py owed on the first green flight.
+# (about 4 min with C and ACT 4); (9) flight_efficiency.py owed on the first green flight.
 
 tier = "nightly"
-description = "A stand-in who flew a recorded flight comes back in it himself in the Tracking Station: on kerbin-splashdown-recorded Jeb's EVA is recorded, commit, Rewind-to-Launch, his stand-in flies the Jumping Flea and his own EVA on the pad is recorded and committed, Rewind-to-Launch to before it, and in the Tracking Station the stand-in's flight ends with the stand-in and Jeb's own flight ends later with Jeb."
+description = "A stand-in who flew a recorded flight comes back in it himself in the Tracking Station: on kerbin-splashdown-recorded Jeb's EVA is recorded, commit, Rewind-to-Launch, his stand-in flies the Jumping Flea and his own EVA on the pad is recorded and committed, Rewind-to-Launch to before it, another stand-in takes a second Flea to the runway because the first is booked for his own flight, and in the Tracking Station the stand-in's flight ends with the stand-in and Jeb's own flight ends later with Jeb. Then Jeb, spawned by Parsek, is recovered through the stock Tracking Station and his open hold closes."
 instanceProfile = "stock-minimal"
 tags = ["eva", "crew", "stand-in", "rewind-to-launch", "spawn", "editor-route",
         "tracking-station", "EVA-24"]
@@ -90,13 +110,18 @@ steps = [
   { cmd = "LaunchFromEditor",                                                expect = "OK", budget = 180 },
   { cmd = "EvaExit",    args = { release = "true" },                         expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",   args = { ut = "1310", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1300", maxRate = "1" },               expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                   expect = "OK" },
-  # ACT 3: rewind to before B, then both ends in the Tracking Station.
+  # ACT 3: rewind to before B, launch C, then both ends in the Tracking Station.
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva24-b-rewound" },               expect = "OK" },
+  # C, still out when B ends. The runway, so it does not stand where B's pilot comes back.
+  { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                expect = "OK", budget = 180 },
+  { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation",                                             expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "1340" },                              expect = "OK", budget = 180 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",        expect = "OK" },
@@ -105,6 +130,9 @@ steps = [
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",        expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva24-a-end-${c2.rec9spawned}-${c2.rec9spawnedPid}-end" }, expect = "OK" },
   { cmd = "LeaveTrackingStation",                                            expect = "OK", budget = 120 },
+  # ACT 4: stock's Recover on the Jeb that Parsek spawned.
+  { cmd = "TrackingStationRecover", args = { pid = "${c2.rec9spawnedPid}" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "eva24-jeb-recovered" },           expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -129,20 +157,30 @@ required = [
   "committree committed=true[\\s\\S]*invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=[\\s\\S]*committree committed=true[\\s\\S]*invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # The stand-in boards the Flea in Jeb's place.
   "MISSIONMARK label=eva24-a-rewound [\\s\\S]*\\[CrewAutoAssign\\] Swapped reserved 'Jebediah Kerman' -> stand-in '[^'\\r\\n]+' in part",
+  # B's pilot is booked for B: C gets another stand-in, and B comes back with its own pilot
+  # while C is still out.
+  "MISSIONMARK label=eva24-a-rewound (?:(?!MISSIONMARK label=eva24-b-rewound )[\\s\\S])*?-> stand-in '([^'\\r\\n]+)' in part(?:(?!MISSIONMARK label=eva24-b-end-)[\\s\\S])*?MISSIONMARK label=eva24-b-rewound (?:(?!MISSIONMARK label=eva24-b-end-)[\\s\\S])*?\\[CrewAutoAssign\\] Swapped reserved '[^'\\r\\n]+' -> stand-in '(?!\\1')[^'\\r\\n]+' in part(?:(?!MISSIONMARK label=eva24-b-end-)[\\s\\S])*?Spawned crew Available -> Assigned \\((?:SpawnAtPosition|RespawnVessel)\\): \\1\\r?\\n",
   # THE SUBJECT: B comes back with the kerbal who flew it (the vessel carries his name), and at
   # that moment A has not ended.
   "MISSIONMARK label=eva24-b-rewound [\\s\\S]*\\[Spawner\\] Spawned crew Available -> Assigned \\((?:SpawnAtPosition|RespawnVessel)\\): ([^,\\r\\n]+)\\r?\\n(?:(?!Spawned crew Available)[\\s\\S])*?Tracking-station handoff spawned #[0-9]+ \"\\1\" pid=([0-9]+) [\\s\\S]*?MISSIONMARK label=eva24-b-end-11-true-\\2-false-end ",
   # And A comes back later, with Jeb.
   "MISSIONMARK label=eva24-b-end-[\\s\\S]*\\[Spawner\\] Spawned crew Available -> Assigned \\((?:SpawnAtPosition|RespawnVessel)\\): Jebediah Kerman\\r?\\n(?:(?!Spawned crew Available)[\\s\\S])*?Tracking-station handoff spawned #[0-9]+ \"Jebediah Kerman\" pid=([0-9]+) [\\s\\S]*?MISSIONMARK label=eva24-a-end-true-\\1-end ",
+  # ACT 4: the recovery of the spawned Jeb closes his open hold, on flight A's recording, and
+  # the match is by the pid Parsek spawned (the two pids of the second line are equal).
+  "MISSIONMARK label=eva24-a-end-true-([0-9]+)-end [\\s\\S]*tsrecover pressed pid=\\1 vessel=Jebediah Kerman [\\s\\S]*\\[LedgerOrchestrator\\] Crew reservation closed by recovery: 'Jebediah Kerman' recoveryUT=[0-9.]+ recordingId=([0-9a-f]{32}) vessel='Jebediah Kerman' openHolds=[1-9][0-9]*[\\s\\S]*\\[LedgerOrchestrator\\] Vessel recovered recorded: vessel='Jebediah Kerman' pid=\\1 recoveryUT=[0-9.]+ recordingId=\\2 terminal=Landed spawnedPid=\\1[\\s\\S]*MISSIONMARK label=eva24-jeb-recovered ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # A stand-in launched in C while his own flight is ahead.
+  "MISSIONMARK label=eva24-b-rewound [\\s\\S]*Crew dedup: '[^'\\r\\n]+' is already aboard",
   # The defect's second half: Jeb sits in his stand-in's flight when his own ends.
   "Crew dedup: 'Jebediah Kerman' is already aboard",
   "invokerewindtolaunch refused",
   "Spawn ABANDONED",
   "Spawn FAILED",
   "Spawn RETIRED",
+  "tsrecover rejected",
+  "tsrecover leave forced",
 ]
 
 [runtime]

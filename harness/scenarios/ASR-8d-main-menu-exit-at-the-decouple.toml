@@ -1,0 +1,108 @@
+schema = 1
+id = "ASR-8d-main-menu-exit-at-the-decouple"
+# =====================================================================================
+# ASR-8d: QUIT TO MAIN MENU IN THE VERY FRAME OF A DECOUPLE KEEPS THE SEPARATED PART'S RECORDING
+# AND ITS RE-FLY POINT (todo LEAVING-RIGHT-AT-A-DECOUPLE). AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# THE BUG. Parsek looks at a joint break one frame later (the deferred split check). An exit in
+# between lost the split: no recording for the booster and no rewind point. Found by ASR-8c's first
+# flight, `2026-12-22_2355`, which had this lane's step list. Every exit now finishes the waiting
+# check before it saves (`ParsekFlightSplitBrancher.CompleteDeferredSplitBeforeSceneExit`).
+#
+# FLIGHT: ASR-8c without its inert step, so the exit follows the decouple at once.
+#
+# GATES. The exit's own line for the waiting check, between the exit's start and the main menu,
+# then the point's begin and its file; after the cold load one point with the booster's slot open.
+# If the exit ever comes a frame later, the ordinary check runs first and the first line is missing:
+# that red is the lane's, not the mod's, and ASR-8c covers that order.
+#
+# FAST-LANE CHECKLIST. 1 ASR-8c's flight, a second one because the exit ends the game. 2-5 n/a.
+# 6 a press refusal is the step's own reply. 7 count as ASR-8c. 8 daily: ASR-8c walls 53 s.
+# 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "daily"
+description = "ASR-8c with the quit in the frame of the decouple: the split check that still waits its one frame is finished by the exit, so the separated booster keeps its recording and its Re-Fly point, whose slot is open after the save is loaded back from the main menu."
+instanceProfile = "stock-minimal"
+tags = ["ASR", "ASR-8d", "rewind-point", "re-fly", "predicted-tail", "armed-chute", "staging",
+        "controlled-child", "scene-exit", "main-menu", "cold-load", "crewed", "kerbin",
+        "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs1-armed-chute-drop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK" },
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },   expect = "OK" },
+  { cmd = "PartAction",        args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "asr8d-at-main-menu" },                 expect = "OK" },
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",       args = { kind = "rewindpoints" }, label = "rp",          expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "asr8d-reloaded-${rp.count}-${rp.rp0slot1open}" }, expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.1' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
+  "exittomainmenu start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
+  # THE FIX: the exit finishes the waiting check, whose point begins and gets its file.
+  "exittomainmenu start (?:(?!MISSIONMARK label=asr8d-at-main-menu )[\\s\\S])*?Scene exit inside a split's one-frame deferral \\([^)]*\\): finishing the split now (?:(?!MISSIONMARK label=asr8d-at-main-menu )[\\s\\S])*?RewindPoint begin: rp=(\\S+) (?:(?!MISSIONMARK label=asr8d-at-main-menu )[\\s\\S])*?\\[RewindSave\\] Wrote rp=\\1 path=",
+  "LoadScene prefix: main-menu exit committed without the dialog branch=live-tree outcome=Completed",
+  # The booster's slot stays open as a crash (ASR-8b's promotion line).
+  "CommitTree promoted rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' slot=1 rp=\\S+ reason=crashed to CommittedProvisional",
+  # The cold load: one point, its booster slot open.
+  "MISSIONMARK label=asr8d-at-main-menu ut=[\\s\\S]*?Load classified: early=Cold refined=Cold scene=[A-Z]+ [^\\r\\n]*\\bcoldReason=main-menu\\b",
+  "MISSIONMARK label=asr8d-reloaded-1-true ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "exittomainmenu refused",
+  "showing pre-transition dialog",
+  "main-menu exit commit did not complete",
+  "Cleaned missing rewind-point quicksave:",
+  "Deferred write never ran:",
+  "Aborted before the deferred frame",
+]
+
+# REPORT-ONLY: the crash keeps the booster's slot open, so the point is not reaped.
+[expectations.rewind]
+rewindPoints  = { min = 1, max = 1 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Destroyed = { min = 2 }, Landed = { max = 0 }, Splashed = { max = 0 }, SubOrbital = { max = 0 } }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+
+[runtime]
+# 2 x 300 LoadGame + 120 ExitToMainMenu + 12 default-budget steps at 120 = 2160.
+budgetSeconds = 2300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

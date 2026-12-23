@@ -230,7 +230,7 @@ namespace Parsek
         /// run nothing, so they keep their own text.
         /// </summary>
         private static void ApplyStationOffOrbitHold(
-            Route route, RouteLegibility leg, System.Func<double, string> formatDate)
+            Route route, ref RouteLegibility leg, System.Func<double, string> formatDate)
         {
             if (!RouteStatusPolicy.GhostDriving(route.Status)
                 || !RouteStationOrbitGate.TryGetHold(route, out string detail, out _, out _))
@@ -372,7 +372,7 @@ namespace Parsek
                     route.LastHoldKind, route.LastHoldDetail, route.LastHoldShortfall,
                     StructureListWindowUI.ResolvePartTitle);
             }
-            ApplyStationOffOrbitHold(route, leg, formatDate);
+            ApplyStationOffOrbitHold(route, ref leg, formatDate);
 
             // The merged Status cell + its sentence, and the Next cell (warned when the
             // last run was held: the countdown may well be held again).

@@ -385,7 +385,7 @@ Crashes, overheating, and structural failures can produce many fragments across 
 
 The BREAKUP event records the parent segment and one child Recording per fragment: pieces with controllers get full trajectory recording, pieces without one are debris Recordings with the 60 s limit of section 4.6. A background vessel has a window of its own with the same 0.5 s (Section 7.4).
 
-**Never drop a separation (owner ruling 2026-11-18).** A window that is still open when the active recording is about to change is emitted early, not reset: `ParsekFlightSplitBrancher.FlushPendingSplits` runs before every recorder session start (split / merge branch creation, background promotion, `StartRecording`, the switch-segment bind, both committed-tree resumes), on every save (`ParsekScenario.SaveActiveTreeIfAny`), on scene exit and revert (`OnSceneChangeRequested`, the merge-flow finalize). It first feeds decouple children captured since the last split check that no deferred check will process (a decoupler and a docking port fired in one frame), then emits the window as ONE branch point on the tree's active recording, seeded from the parent's recorder even while a split has it parked. A second undock in the same frame as a pending split joins the window as an `UNDOCK` separation instead of being dropped. `PrepareSessionStateForRecorderStart` still emits (with a warning) any window a caller failed to flush before it resets the coalescer. Source gate: `PendingSplitFlushWiringTests`.
+**Never drop a separation (owner ruling 2026-11-18).** A window that is still open when the active recording is about to change is emitted early, not reset: `ParsekFlightSplitBrancher.FlushPendingSplits` runs before every recorder session start (split / merge branch creation, background promotion, `StartRecording`, the switch-segment bind, both committed-tree resumes), on every save (`ParsekScenario.SaveActiveTreeIfAny`), on scene exit and revert (`OnSceneChangeRequested`, the merge-flow finalize). It first feeds decouple children captured since the last split check that no deferred check will process (a decoupler and a docking port fired in one frame), then emits the window as ONE branch point on the tree's active recording, seeded from the parent's recorder even while a split has it parked. A second undock in the same frame as a pending split joins the window as an `UNDOCK` separation instead of being dropped. A split check, undock branch or EVA branch waits one frame with its recorder parked; both scene exits finish it first (`CompleteDeferredSplitBeforeSceneExit`), because that frame never comes. `PrepareSessionStateForRecorderStart` still emits (with a warning) any window a caller failed to flush before it resets the coalescer. Source gate: `PendingSplitFlushWiringTests`.
 
 **Example — Mun crash with partial survival:**
 
@@ -432,6 +432,8 @@ Types:
 When two vessels merge (docking, boarding, claw attachment), both parent segments end and one child segment begins. The child inherits all controllers from both parents.
 
 **Merging with a pre-existing persistent vessel** (e.g., docking to a station from a previous recording): The current recording's segment ends with a merge event. The `targetVesselId` field links the recording tree to the persistent game state. The combined vessel is a new segment in the current recording's tree. The historical recording tree of the station is NOT modified — it is immutable.
+
+**A merge nobody flies.** Two ships of the flight can dock while the player flies a third, or stands outside on EVA. The background recorder then writes the same merge: both recordings end Docked and the combined ship's recording goes on in the background. A member that docks with a ship outside the flight claims it, as the flown ship's own dock does. Mechanism: `docs/dev/dock-undock-recording-structure.md` section 2.1.
 
 ### 4.10 Example DAG
 
@@ -1556,7 +1558,7 @@ is near the camera rather than with how many recordings exist. The thresholds li
 | Distance from the active vessel (from the watched ghost in watch mode) | Tier |
 |---|---|
 | Under 10 km (`FullFidelityRangeMeters`) | Full fidelity: full mesh, part events, engine / RCS / reentry FX |
-| 10 km to 50 km (`LoopSimplifiedMeters`) | Reduced: a coarse mesh silhouette, FX suppressed; full fidelity returns below 9.7 km (`FullFidelityRestoreMeters`, hysteresis) |
+| 10 km to 50 km (`LoopSimplifiedMeters`) | Reduced: a coarse mesh silhouette, FX suppressed, part events caught up (no puffs) only when a part leaves or joins the vessel; full fidelity returns below 9.7 km (`FullFidelityRestoreMeters`, hysteresis) |
 | 50 km and beyond | Mesh hidden; the ghost's logical playback, map presence and CommNet node continue |
 
 A watched ghost (watch mode, 15.10) ignores the LOD and always renders at full fidelity.

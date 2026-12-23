@@ -48,6 +48,17 @@ id = "FW-21-marker-menu-watch"
 #      menu's Watch entry takes the same stock fit size
 #      (GhostMapWatchHelper.StockMenuButtonFitSize); no seam opens that menu.
 #
+#   5. THE SAME GHOST'S LANDING, WATCHED TO ITS END (added 2026-12-23, NOT RE-FLOWN; todo
+#      END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS). The hop comes down on the Space Center's
+#      grounds, 360 m west of the pad (stored end surface 67.31 m, bare terrain 64.78 m). In its
+#      last 30 s the tail lift used to take the bare terrain for sunken ground and drew it 2.4 m
+#      too low, then let it jump up at its first sample on the ground. With the fix the ramp reads
+#      the grounds under the end with a ray: `TailLift ground read: ... built=True ... delta=-2.5->0.0m`
+#      (Verbose, ParsekFlightGhostPositioner.TailLift.cs). Loop clock: relaunch + (UT - 3.68), so
+#      the ramp opens at relaunch + 311.5, the first ground sample is at + 340.0 and the recording
+#      ends at + 341.5. A jump to + 305, the watch, 1x to + 339, one shot. About 50 s more. The ray
+#      needs the grounds loaded: the Flea on the pad keeps them.
+#
 # NOT COVERED: a far watch from the marker menu (the ghost is near; FW-5 covers the far
 # start through the ProtoVessel menu's entry), a greyed entry, a real pointer hit test (the
 # seam skips only that), the menu's dismissals.
@@ -68,7 +79,8 @@ id = "FW-21-marker-menu-watch"
 tier = "operator"
 description = "Flight map ghost marker menu on FW-7's host cs-career-mun2: in map view a left click on the looped recovered Jumping Flea hop ghost's marker (a Recovered ghost has no map ProtoVessel, so Parsek draws its marker) (seam op=markermenu, through the marker's own click handler) opens the menu with an enabled Watch, pressing it (op=markerwatch, the button's own callback) starts the near watch, and the reopened menu's Stop Watching ends it. LIVE-PROVEN 2026-11-29 on the old host (refly-a-recorded); re-hosted 2026-12-12, not yet flown there."
 instanceProfile = "stock-tree"  # cs-career-mun2 is a stock-tree career, as on FW-7
-tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "flown"]
+tags = ["FW-21", "far-watch", "watch-mode", "map-view", "loop-playback", "kerbin", "flown",
+        "tail-lift", "landing", "ksc-grounds"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/cs-career-mun2"
@@ -96,6 +108,14 @@ steps = [
   { cmd = "FarWatch", args = { op = "markermenu", index = "${mm.index}" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "fw21-menu-stop-watching" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "markerwatch" }, expect = "OK" },
+  # 5. The landing on the Space Center's grounds, watched to its end.
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+305}" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "fw21-landing" }, expect = "OK" },
+  { cmd = "EnterWatchMode", args = { tree = "fc1ad3c0a1984f36bce1cde9ce519d87" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+339}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "fw21-landing-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw21-landed" }, expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -128,6 +148,9 @@ required = [
   "\\[CameraFollow\\] Exiting watch mode for recording #[0-9]+ ",
   "\\[GhostMap\\] Ghost '[^']+' watch stopped via marker menu \\(recIndex=[0-9]+\\)",
   "farwatch marker watch pressed index=([0-9]+) label=Stop Watching watched=\\1->-1 ",
+  # 5. The ramp's one ground read: the built grounds answer, and the lift down is gone (0.00, or
+  # the grounds' own few centimetres).
+  "MISSIONMARK label=fw21-landing ut=[\\s\\S]*?TailLift ground read: rec=71288de785d2472ea60da273f42ce1c6 vessel='Jumping Flea' built=True recTerrain=67\\.31 bareTerrain=6[45]\\.[0-9]+ surface=6[6-8]\\.[0-9]+ delta=-2\\.[0-9]+->-?0\\.[0-9]+m [\\s\\S]*?MISSIONMARK label=fw21-landed ut=",
 ]
 forbidden = [
   "Ghost marker menu closed: reason=",
@@ -139,10 +162,13 @@ forbidden = [
   "watch refused via marker menu",
   "did not enter watch mode",
   "\\[Parsek\\]\\[ERROR\\]\\[(MapMarker|GhostMap|CameraFollow)\\]",
+  # 5. The ray must not take the grounds for sunken terrain.
+  "TailLift ground read: rec=71288de785d2472ea60da273f42ce1c6 [^\\r\\n]*built=False",
 ]
 
 [runtime]
-budgetSeconds = 900
+# 900 for the menu half; the landing adds 60 + 300 TimeJump + 120 watch + 120 warp + marks.
+budgetSeconds = 1700
 
 [retry]
 policy = "none"

@@ -73,6 +73,15 @@ tier = "operator"
 # ok=2` (distM 0.1 and 14.9, height checked=2 ok=2), batch `total=1 passed=1 failed=0
 # skipped=0`, now pinned whole; the id left INTERIM_PIN_IDS.
 #
+# TWO LONG PLANES ADDED 2026-12-23, NOT RE-FLOWN (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP): the
+# preset also holds "Stack Plane A" and "Stack Plane B", uncrewed copies of the stock Mallard
+# (30 m) landed in line 3 km north of the probes, B's cockpit 20 m behind A's. 20 m is past the
+# fixed 15 m gap, so only the ships' own size moves the later one: its De-overlap line must end
+# `ships' size`. No act and no wait was added. The counts went from two trees to four, armed
+# blocks included. The planes stay unloaded in the FLIGHT visit (over 2.5 km from the probe);
+# the placement cell reads them too, so it compares 4. SpawnStackPlanes_StandPastTheFixedGap...
+# in SyntheticRecordingTests runs the same two snapshots through the de-overlap headless.
+#
 # FIRST-FLIGHT RISKS: whether the handoff spawns both in one tick or two (the second sees
 # the first's proto vessel either way); how far apart the two probes really are (read the
 # nearest-vessel distances and the de-overlap line).
@@ -80,14 +89,14 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse: a synthetic host, no flight to fly;
 # SS-1's spot, RSC-1's host. (2) one explicit-UT WarpToUT. (3) no dwell keys. (4) no
 # burns. (5) b5 coasts do not apply. (6) every verb refuses in one frame. (7) count exact
-# (2, injected). (8) tier operator until flown. (9)
+# (4 injected, 1 opened by the visit). (8) tier operator until flown. (9)
 # flight_efficiency.py owed after the first green flight.
 # =============================================================================
-description = "Regression lane for todo SPAWN-TS-STACK-NO-DE-OVERLAP (fixed 2026-11-17); LIVE-PROVEN 2026-11-20 (run 2026-11-20_2157, the re-flight; todo END-SPAWN-SCENE-LANES-2026-11-17, scope 1c; the 2026-11-17 first flight matched every defect token and failed only on two spec pins, the warp's top rate and the recording count, re-pinned): gloops-airshow plus the spawn-stack preset (two committed Landed probes ending 20 s apart on the same KSC grass point, 30,000 s after the save). Boots into the Tracking Station, warps uncapped (10,000x for this span) across both ends, and pins that the two spawns are placed at least 10 m apart (the spawn-context nearest-vessel distance), then LeafVesselPlacement in FLIGHT on the spot with both probes loaded and no spawn-death."
+description = "Regression lane for todo SPAWN-TS-STACK-NO-DE-OVERLAP (fixed 2026-11-17); LIVE-PROVEN 2026-11-20 (run 2026-11-20_2157, the re-flight; todo END-SPAWN-SCENE-LANES-2026-11-17, scope 1c; the 2026-11-17 first flight matched every defect token and failed only on two spec pins, the warp's top rate and the recording count, re-pinned): gloops-airshow plus the spawn-stack preset (two committed Landed probes ending 20 s apart on the same KSC grass point, 30,000 s after the save). Boots into the Tracking Station, warps uncapped (10,000x for this span) across both ends, and pins that the two spawns are placed at least 10 m apart (the spawn-context nearest-vessel distance), then LeafVesselPlacement in FLIGHT on the spot with both probes loaded and no spawn-death. Changed 2026-12-23 (not re-flown): two 30 m planes that ended 20 m apart in line are in the preset too, and the later one must be moved by the ships' own size (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP)."
 instanceProfile = "stock-minimal"
 tags = ["TSS-3", "spawn", "end-spawn", "tracking-station", "ts-handoff", "warp", "max-warp",
-        "spawn-overlap", "landed-de-overlap", "leaf-placement", "ingame-batch", "kerbin",
-        "sandbox", "flown"]
+        "spawn-overlap", "landed-de-overlap", "de-overlap-by-size", "leaf-placement",
+        "ingame-batch", "kerbin", "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -129,29 +138,33 @@ D14 = ["kerbin", "warp-rails", "warp-high", "scene-ts", "scene-flight", "sandbox
 allowedAnomalies = []
 
 [expectations.recordings]
-# The two injected stack probes, plus the segment the FLIGHT visit opens on Stack Probe A
+# The two injected stack probes and the two planes, plus the segment the FLIGHT visit opens
+# on Stack Probe A
 # (its committed tree restored and continued, by design; first flight, header).
-count = { min = 3, max = 3 }
+count = { min = 5, max = 5 }
 
 # Report-only until 2026-12-22: two committed trees, both Landed, both spawned once.
 [expectations.recordings.structure]
 # ARMED 2026-12-22 (lane review, owner ruling V) off `2026-11-24_0517`; every bound inverted reds.
+# Re-counted 2026-12-23 for the two planes (2 -> 4), not re-flown.
 gating         = true
-trees          = { min = 2, max = 2 }
-committedTrees = { min = 2, max = 2 }
-terminalStates = { Landed = { min = 2, max = 2 } }
-spawnedVessels = { min = 2, max = 2 }
-vesselNames    = { "Stack Probe A" = 1, "Stack Probe B" = 1, "mk1-capsule" = 1 }
+trees          = { min = 4, max = 4 }
+committedTrees = { min = 4, max = 4 }
+terminalStates = { Landed = { min = 4, max = 4 } }
+spawnedVessels = { min = 4, max = 4 }
+vesselNames    = { "Stack Probe A" = 1, "Stack Probe B" = 1, "Stack Plane A" = 1, "Stack Plane B" = 1, "mk1-capsule" = 1 }
 
 [expectations.logContracts]
 required = [
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
-  # Both injected, neither spawned before the warp (ListHandles, TestCommandListHandles.cs).
-  "MISSIONMARK label=tss3-ts-2-false-false ",
+  # All four injected, neither probe spawned before the warp (ListHandles, TestCommandListHandles.cs).
+  "MISSIONMARK label=tss3-ts-4-false-false ",
   # GhostMapPresence.TrackingStationLifecycle.cs: both handed off during the warp.
   # maxRate=10000: 200,000 s is under the 250,000 s the top rung needs (first flight).
   "Tracking-station handoff spawned #[0-9]+ \"Stack Probe A\" pid=[0-9]+ [\\s\\S]*?warptout complete reachedUT=[0-9.]+ ut=200000 rate=[0-9.]+ maxRate=10000 ",
   "Tracking-station handoff spawned #[0-9]+ \"Stack Probe B\" pid=[0-9]+ [\\s\\S]*?warptout complete reachedUT=[0-9.]+ ut=200000 ",
+  "Tracking-station handoff spawned #[0-9]+ \"Stack Plane A\" pid=[0-9]+ [\\s\\S]*?warptout complete reachedUT=[0-9.]+ ut=200000 ",
+  "Tracking-station handoff spawned #[0-9]+ \"Stack Plane B\" pid=[0-9]+ [\\s\\S]*?warptout complete reachedUT=[0-9.]+ ut=200000 ",
   # THE DEFECT TOKENS (header): each probe's resolved spawn spot is at least 10 m from the
   # nearest vessel on Kerbin, so the later one is not inside the earlier one.
   "\\[Spawner\\] Spawning vessel: \"Stack Probe A\" sit=[A-Z_]+, nearest vessel=[1-9][0-9]+m",
@@ -159,14 +172,16 @@ required = [
   # THE FIX (VesselSpawner.EndOfRecording.cs FormatEndOfRecordingDeOverlapLine): the later
   # probe is nudged clear of the earlier one's unloaded proto vessel.
   "\\[Spawner\\] De-overlap for #[0-9]+ \\\"Stack Probe [AB]\\\": nudged [0-9.]+m \\(site=end-of-recording, existing unloaded landed=[1-9]",
-  "MISSIONMARK label=tss3-spawned-2-Stack Probe [AB]-true-[0-9]+-Stack Probe [AB]-true-[0-9]+-end ",
+  # Same line for the planes: 20 m apart, so only the ships' own size moves the later one.
+  "\\[Spawner\\] De-overlap for #[0-9]+ \\\"Stack Plane [AB]\\\": nudged [0-9.]+m \\(site=end-of-recording, existing unloaded landed=[1-9][0-9]*, nearest now=[0-9.]+m, min=15m, ships' size\\) ",
+  "MISSIONMARK label=tss3-spawned-4-Stack Probe [AB]-true-[0-9]+-Stack Probe [AB]-true-[0-9]+-end ",
   # LeafVesselPlacement.cs (FormatSummary) + InGameTestRunner.cs, in FLIGHT on the spot
   # (both probes loaded, physics running).
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   # ParsekFlight.TreeRestore.cs: the focused probe's committed tree continues in a new
   # segment (the third recording).
   "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Stack Probe A' for vessel 'Stack Probe A' pid=[0-9]+ via [A-Za-z]+ \\(continues in new segment ",
-  "MISSIONMARK label=tss3-flight [\\s\\S]*?LeafPlacement summary: scene=FLIGHT compared=2 ok=2 bad=0 absent=0 duplicate=0 unsupported=0 bodies=\\[Kerbin\\]",
+  "MISSIONMARK label=tss3-flight [\\s\\S]*?LeafPlacement summary: scene=FLIGHT compared=4 ok=4 bad=0 absent=0 duplicate=0 unsupported=0 bodies=\\[Kerbin\\]",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
   "savegame name=persistent folder=\\S+ saved=true",
 ]
@@ -178,7 +193,10 @@ forbidden = [
   # Each probe spawns once, from the Tracking Station, and is never skipped as historical.
   "Spawning vessel: \"Stack Probe A\"[\\s\\S]*Spawning vessel: \"Stack Probe A\"",
   "Spawning vessel: \"Stack Probe B\"[\\s\\S]*Spawning vessel: \"Stack Probe B\"",
-  "spawn handoff skipped #[0-9]+ \"Stack Probe [AB]\": historical",
+  "Spawning vessel: \"Stack Plane A\"[\\s\\S]*Spawning vessel: \"Stack Plane A\"",
+  "Spawning vessel: \"Stack Plane B\"[\\s\\S]*Spawning vessel: \"Stack Plane B\"",
+  "spiral-exhausted",
+  "spawn handoff skipped #[0-9]+ \"Stack (?:Probe|Plane) [AB]\": historical",
   "Spawn RETIRED",
   "Spawn ABANDONED",
   "Vessel spawn failed",
