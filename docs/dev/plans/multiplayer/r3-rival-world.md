@@ -1218,6 +1218,19 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-18, P3-05. **PC:** yes.
 - **Risk:** low.
 
+- **As built** (branch `mp/r3w-19-whose-ghost`), smaller than planned:
+  - No provider and no slot: a rival's map vessel is already named `Ghost: Ana - Kerbal X`, so the text is
+    `Ana - Kerbal X is a rival's ghost and cannot be flown.` (`ForeignLaneGhostRefusal.RefusedText`; also deleted,
+    recovered, renamed) and the owner record alone decides.
+  - The map click on a rival's ghost opens the ghost menu with Focus and Set As Target and without Watch.
+    P3-05 had it do nothing, and stock's own target menu is held back for every ghost, so a rival could not be
+    targeted by hand.
+  - Rename: the dialog opens as for every ghost; the accept already recorded nothing, now it says so.
+  - Checked and left as they are: the alarm Jump, the KSC marker, the cheat menu and the rewatch map focus refuse
+    every ghost with texts that promise nothing about a timeline. The Tracking Station's selection text names the
+    rival through the vessel's name and its buttons are off.
+  - The in-game proof is in `RaceRivalLane.RivalMapVesselIsGuarded` (it already stands a rival's vessel up).
+
 ### R3W-20 Tracking Station composition
 
 - **Change:** new `Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs` (Controllers). In

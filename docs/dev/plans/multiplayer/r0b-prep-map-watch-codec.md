@@ -479,7 +479,8 @@ section 9), and any change to what is written to disk.
   ghost click refusals (section 3.14) but lists no conditions of the "will materialize" message, so
   it is unchanged. xUnit: `GhostVesselLoadPatchTests` +6 (icon click and switch, foreign / own /
   non-ghost, the decision following the owner record, the query itself),
-  `GhostTrackingStationPatchTests` +2. Pins unchanged (55 cross-type static writes, 374 unreached;
+  `GhostTrackingStationPatchTests` +2. R3W-19 took the icon click's refusal out again (a rival's ghost has a
+  menu) and gave the switch a text. Pins unchanged (55 cross-type static writes, 374 unreached;
   lifetimes and layers green with no re-pin).
 
 ### P3b: the lane-qualified watch target (deferred)

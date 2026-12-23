@@ -2120,7 +2120,9 @@ ship's own label (R3W-15 and R3W-16, branch `mp/r3w-15-rival-style`).
 A scene that already holds `RivalGhostRoom.MaxGhosts` ghosts, the player's own included, builds no further
 rival's ghost; the player's own are never refused (R3W-14, branch `mp/r3w-14-ghost-budget`).
 On the map a rival's ship has one icon from its pad to its landing, in the rival's name and color, with its
-orbit line while it is on an orbit (R3W-18, `RivalMapPresence`, branch `mp/r3w-18-rival-map`).
+orbit line while it is on an orbit (R3W-18, `RivalMapPresence`, branch `mp/r3w-18-rival-map`). It can be
+focused and targeted; flying, deleting, recovering or renaming it is refused with a text that names it as a
+rival's (R3W-19, branch `mp/r3w-19-whose-ghost`).
 
 Decided in it:
 

@@ -658,7 +658,8 @@ namespace Parsek.Patches
 
             GhostTrackingStationSelection.SelectGhost(v, "Fly block");
             ScreenMessages.PostScreenMessage(
-                $"<b>{v.vesselName}</b> is a ghost vessel — it will materialize when its timeline reaches the spawn point.",
+                ForeignLaneGhostRefusal.RefusedText(v.persistentId, v.vesselName, "flown",
+                    $"<b>{v.vesselName}</b> is a ghost vessel — it will materialize when its timeline reaches the spawn point."),
                 5f, ScreenMessageStyle.UPPER_CENTER);
             ParsekLog.Info("GhostMap",
                 $"Blocked FlyVessel for ghost '{v.vesselName}' pid={v.persistentId}");
@@ -793,8 +794,9 @@ namespace Parsek.Patches
 
             GhostTrackingStationSelection.SelectGhost(selected, "Delete block");
             ScreenMessages.PostScreenMessage(
-                $"<b>{selected.vesselName}</b> is a ghost vessel and cannot be deleted. " +
-                "It will be removed automatically when its chain resolves.",
+                ForeignLaneGhostRefusal.RefusedText(selected.persistentId, selected.vesselName, "deleted",
+                    $"<b>{selected.vesselName}</b> is a ghost vessel and cannot be deleted. " +
+                    "It will be removed automatically when its chain resolves."),
                 5f, ScreenMessageStyle.UPPER_CENTER);
             ParsekLog.Info("GhostMap",
                 $"Blocked Delete for ghost '{selected.vesselName}' pid={selected.persistentId}");
@@ -1028,8 +1030,9 @@ namespace Parsek.Patches
 
             GhostTrackingStationSelection.SelectGhost(selected, "Recover block");
             ScreenMessages.PostScreenMessage(
-                $"<b>{selected.vesselName}</b> is a ghost vessel and cannot be recovered. " +
-                "It will be removed automatically when its chain resolves.",
+                ForeignLaneGhostRefusal.RefusedText(selected.persistentId, selected.vesselName, "recovered",
+                    $"<b>{selected.vesselName}</b> is a ghost vessel and cannot be recovered. " +
+                    "It will be removed automatically when its chain resolves."),
                 5f, ScreenMessageStyle.UPPER_CENTER);
             ParsekLog.Info("GhostMap",
                 $"Blocked Recover for ghost '{selected.vesselName}' pid={selected.persistentId}");
