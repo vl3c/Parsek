@@ -160,8 +160,8 @@ namespace Parsek.Tests
             };
             n.AheadS = dDeg / 360.0 * n.PeriodB;
             Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry timing), "the first run has no extra lap");
-            n.HoldUT = timing.HoldUT;
-            OrbitSegment coast = ship.OrbitSegments.Single(o => o.startUT < timing.HoldUT && timing.HoldUT < o.endUT);
+            n.HoldUT = timing.Inserts[0].AtUT;
+            OrbitSegment coast = ship.OrbitSegments.Single(o => o.startUT < timing.Inserts[0].AtUT && timing.Inserts[0].AtUT < o.endUT);
             Assert.False(coast.isPredicted);
             n.CoastStartUT = coast.startUT;
             n.CoastEndUT = coast.endUT;

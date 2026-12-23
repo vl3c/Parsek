@@ -531,6 +531,48 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(3, route.LastObservedLoopCycleIndex);
         }
 
+        // catches: a run under way that loses the cargo it already took when the station it flies on
+        // to moves while the ship waits docked at the one before; the next run must be held.
+        [Fact]
+        public void LastStationMovesAfterTheFirstDelivery_TheRunFinishes_TheNextIsHeld()
+        {
+            var route = Build2StopRoute();
+            route.CompletedCycles = 0;
+            RouteStore.AddRoute(route);
+            RouteOrchestrator.StampCursorClock(route, BuildUnit());
+            InstallUnitResolver(BuildUnit());
+            InstallRealPathRowEmitter();
+            var env = new EligibleEnv();
+            RouteOrchestrator.Tick(1200.0, env);
+            Assert.Single(Delivered());
+
+            try
+            {
+                StationLoopCancel.ObserveRouteBackingNext(
+                    new Mission { Id = RouteBackingMission.MissionIdFor(route), Name = "A to B to C" },
+                    new StationLockResult
+                    {
+                        State = StationLockState.NotMatched, HaveCandidate = true, LiveRead = true,
+                        Candidate = new StationMeetingCandidate { StationPid = 43u, UT = 1300.0 },
+                        Match = new StationOrbitMatchResult { Class = StationOrbitClass.Moved },
+                    }, null);
+                Assert.True(RouteStationOrbitGate.TryGetHold(route, out _, out int held, out _));
+                Assert.Equal(1, held);
+                RouteOrchestrator.Tick(1350.0, env);
+                Assert.Equal(new[] { 0, 1 }, Delivered().Select(d => d.RouteStopIndex).ToArray());
+                Assert.Equal(1, route.CompletedCycles);
+
+                RouteOrchestrator.Tick(1750.0, env);
+                Assert.Equal(2, Delivered().Count);
+                Assert.Single(Dispatched());
+                Assert.Equal(1, route.SkippedCycles);
+            }
+            finally
+            {
+                StationLoopCancel.ResetForLoad();
+            }
+        }
+
         // ==================================================================
         // Blocked multi-stop cycle
         // ==================================================================

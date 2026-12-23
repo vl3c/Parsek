@@ -468,10 +468,10 @@ namespace Parsek.Tests
         {
             var s = LongRun();
             Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry t));
-            Assert.Equal(1607.0, t.HoldUT);
-            Assert.True(double.IsNaN(t.ExtensionWrapStartUT));
-            Assert.Equal(1925.67, t.ExtensionWrapPeriod);
-            Assert.Equal(29 * 1925.67, t.ExtensionSeconds, 6);
+            Assert.Equal(1607.0, t.Inserts[0].AtUT);
+            Assert.True(t.Inserts[0].Holds);
+            Assert.Equal(1925.67, t.Inserts[0].LapSeconds);
+            Assert.Equal(29 * 1925.67, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 6);
             Assert.Equal(29, t.KeptRevs);
             Assert.Null(t.Cuts);
             Assert.Equal(SpanS + 29 * 1925.67, t.EffectiveSpanSeconds, 6);
@@ -578,7 +578,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.SpanLoopFrame f = Frame(s, 10400.0);
             GhostPlaybackLogic.LoopApproachTimeline t = At(10400.0, f.LoopUT, f.CoastLeadSeconds);
             Assert.True(t.Active);
-            Assert.True(t.Holds);
+            Assert.True(t.HoldsBetween(double.NegativeInfinity, double.PositiveInfinity));
             foreach (double ut in new[] { UndockUT, 1500.0, 1606.9, 1607.1, 2043.0, MeetingUT, DockUT })
             {
                 Assert.Equal(ut < 1607.0 ? ut : ut + 1925.67, t.ToTimelineUT(ut), 6);

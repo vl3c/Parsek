@@ -1,9 +1,12 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
+Status 2026-12-23: step 5 is BUILT for ground stops (branch `claude/mission-stays-local`, section
+9.5): a looped mission that is not a route waits 10 s per dock on the ground too. Its stays in orbit
+are replayed as recorded. Lane LSD-16 is green (2026-12-23).
 Status 2026-12-22: step 2 is BUILT (branch `claude/instant-docks-local`): ground stops leave out the
 docked time beyond 10 s per dock, for new and existing routes. Section 9.2 is the inert half, 9.3 the
 switch-on. Its flights are owed (RVR-27, RVR-28 and the re-timed relay lanes). Step 3's core for a
-round trip between two orbiting stations is built and inert (section 9.4); it waits for the recorded
+round trip between two orbiting stations is built and switched on (section 9.4); its lane waits for the recorded
 fixture T5.0c.
 Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 is merged into step
 1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
@@ -294,6 +297,7 @@ steps 1 to 3 have flown.
 ### Step 5: looped missions that are not routes (O11)
 
 - The same rule for every looped mission that docks, after steps 2 and 3 have flown well on routes.
+- Ground stops built 2026-12-23, section 9.5. Stays in orbit open: they are replayed as recorded.
 
 ## 8. What does not change
 
@@ -301,7 +305,7 @@ steps 1 to 3 have flown.
 - The save shape: no stored key renamed or removed; a stored number, if one is needed, is a new
   optional key.
 - Cargo, the trim choice stored on a route, logistics never touching money.
-- Looped missions that are not routes, until step 5 (O11).
+- The stays in orbit of looped missions that are not routes, until the second half of step 5 (O11).
 
 ## 9. Findings
 
@@ -376,7 +380,9 @@ axis, else `pieces-disagree`), as long as every later orbit stop of the run on t
 SAME station (`RouteVisits.MatchVessel` reads `Same`: a re-dock the visit rule kept apart, e.g. a
 claw grab after a port dock); a later orbit stop at another station, or one that cannot be told
 apart, is cannot tell `other-station-search-not-built` (whole orbits of the first station say
-nothing about the phase of the second; step 3, like `station-search-not-built`). Any
+nothing about the phase of the second; step 3, like `station-search-not-built`). Since 2026-12-23
+one such stop has a number: the start station of the route, with no other station between, is
+`station-return`, and every launch picks its laps (`plan-one-wait-schedule.md` 4.3). Any
 `leaves-body`: cannot tell `transfer-window` (step 4). Other reasons: `window-non-finite`, `body-unknown`, `pieces-disagree` (also a landed endpoint whose
 recording flew during the stay, or the reverse), `orbit-not-closed`, `period-unknown` (GM or day
 NaN or not positive), `body-lookup-failed` (the lookup threw), `landing-after-orbit`. The live
@@ -405,9 +411,9 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
   reads stop 0 with cargo, and all three are `no-orbit-data`: each stay was flown focused in
   physics (`Relative` sections, points only), with no orbit segment or checkpoint inside it, so no
   period reads. The Tug's on-rails coast after the last undock (one orbit segment, sma 699.77 km)
-  is outside every stay. A stay of several orbits recorded on rails is still to be recorded (step 3): the lane
-  `STY-0-station-stay-round-trip-record` is authored for it (2026-12-22, never green; fixture
-  `station-stay-recorded`, five laps docked at the second station).
+  is outside every stay. A stay of several orbits on rails (step 3) was recorded on 2026-12-23 by the lane
+  `STY-0-station-stay-round-trip-record` (fixture `station-stay-recorded`, five laps docked at the
+  second station).
 - The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
   sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
 
@@ -538,10 +544,12 @@ stop would fall late by the cut; the per-cycle fall path already reads the cuts.
 **The loop builder takes the cuts.** `Mission.DockedStayCuts` (route-owned missions only, never saved,
 set by nobody yet). `MissionLoopUnitBuilder.TryBuildMissionUnit` puts them on a flat unit once its
 timing is final and lets it repeat as fast as the cut run plays (whole days on a pad-locked unit). It
-refuses them, and leaves the unit's recorded length and timing alone, with one reason: `scheduled-unit`
-(that clock ignores a unit's cuts; they must enter each launch's timing entry), `re-aimed-unit`, or
-`invalid-cuts` (unsorted, overlapping, outside the span, nothing left). A consumer learns that a unit
-took them from `CarriesStaticCuts(unit)`. `BuildSignature` carries `SC:<start>+<length>,|` only when
+refuses them, and leaves the unit's recorded length and timing alone, with one reason: `re-aimed-unit`,
+`station-ladder`, `no-launch-window` (docked time before the flight on a loop that is not phase locked),
+`timed-event-after-cut`, or `invalid-cuts` (unsorted, overlapping, outside the span, nothing left). Since
+2026-12-23 a relaunch schedule takes them into each launch's timing entry (`plan-one-wait-schedule.md` 4.5);
+`scheduled-unit` is left for a schedule that was built without them for no reason above, which no path does
+today. A consumer learns that a unit took them from `LeavesOutDockedTime(unit)`. `BuildSignature` carries `SC:<start>+<length>,|` only when
 cuts are set. With none set the unit and the signature are unchanged (`NoCutsSet_NothingChanges`).
 
 Step 1b's probe seam and its two flights are replaced by cells: on the relay fixture the docked rover
@@ -671,18 +679,55 @@ Owed before it can be switched on:
 1. The fixture (T5.0c). No committed fixture holds a middle stop in orbit (`bdock-redock-transfer-recorded`'s
    lies outside its run). Record A to B to A, docked at B about 5 laps on rails, A and B on ONE orbit some
    degrees apart, model PHC-0, harvested with `harvest_bdock_station.py --keep-parsek`.
-2. The stay reader's row for "back to the start station" (`RouteDockedStays.ApplyRow`), which hands over the
-   stretch it already measures (`OnRailsStartUT`, `OnRailsEndUT`, `OnRailsLapSeconds`), and `RouteStayCuts`
-   passing it to `MissionLoopUnitBuilder.TryApplyStationLadder` instead of refusing a scheduled unit.
-3. The builder's spacing and the route's run length from the played run (`RouteStaySwitch` writes it from the
-   solved laps).
-4. The solved number kept with the run under way: it is read from the live stations at every rebuild, and
-   near the tolerance a small drift changes it, which would move a ghost already past its dock.
-5. A choice per launch when extra laps are flown on the way out (R7): today the number is solved for the run
-   without them, and a launch whose return then misses is not taken.
+2. DONE 2026-12-23: the stay reader's row `station-return` (`RouteDockedStays.ApplyRow`) and `RouteStayCuts` passing
+   the stay to `MissionLoopUnitBuilder.TryApplyStationLadder` (`plan-one-wait-schedule.md` 4.3).
+3. DONE 2026-12-23 (`plan-one-wait-schedule.md` 4.2): the spacing and the next launch follow each run's played
+   length.
+4. DONE 2026-12-23: the waits of the run under way and of the announced launch are saved with the route
+   (`LADDER_WAIT`), so a drifting station cannot move a ghost already past its dock.
+5. DONE 2026-12-23: each launch picks its docked wait and the laps of the way back for itself, extra laps of the
+   way out included. `SolveStayLaps` and the one-number rule above are gone.
 
-Not in this step: whole body days for a landed stay before a flight to orbit, and ground stops on a scheduled
-route (still refused `scheduled-unit`, kept as recorded).
+Ground stops before a flight to orbit and ground stops on a scheduled route: BUILT 2026-12-23, cut to 10 s with
+the launch later by the cut, so no whole body days are kept (`plan-one-wait-schedule.md` 4.5). Still kept as
+recorded: a ground stop between two flights, and one on a re-aimed route or a station ladder.
+
+### 9.5 Step 5, ground stops of looped missions that are not routes (2026-12-23)
+
+What the player sees: a looped mission waits about 10 s at each dock on the ground, as a route does,
+and its run is that much shorter. Built in the one place every scene's loop units and the Missions
+window's come from (`MissionLoopUnitBuilder.ResolveStayCuts`), so all of them play the same run. The
+plan is `Missions/MissionStayCuts.cs`; the 10 s and the limits are shared with the routes
+(`Missions/GroundDockPause.cs`). Nothing is saved: the plan is kept on the mission in memory and made
+again when what the loop draws changes.
+
+- Stays come from the tree's dock and undock branch points, not from cargo windows (those are
+  Logistics'), so a dock that moved no cargo counts too.
+- A stay is cut only over time in which everything the loop draws stands still on the ground. Anything
+  else keeps it as recorded, with the reason on the line `[Mission] Docked stays of the loop:`: in orbit
+  (`not-on-the-ground`), another drawn ship or a dropped stage flying, moving, starting, ending or
+  unreadable during it (`another-ship-*`), the pair moved, no undock (the mission ends docked), a stay
+  between two flights. A ship the player unticked is not drawn and holds nothing back.
+- A stay after the flight, or on a run with none, changes no launch. One before the flight starts the
+  run later by the time left out, so the flight is flown at the instants it had; that needs a loop
+  timed to a launch window (`no-launch-window` otherwise). A drive to another mission's depot reads as
+  a meeting the loop cannot time, so such a mission keeps its wait before a flight.
+- Period: a period the player typed is never changed; it must be at least the short run, because the
+  copies of a self-overlapping mission are placed ship by ship and read no cuts. A shorter one, the
+  10 s a new loop starts with and Auto (the 30 s auto-loop setting) included, keeps overlapping on the recorded run (`overlapping-copies`). The other way round, a period
+  between the short run and the recorded one no longer overlaps.
+- The Missions window's period cell shows the short run where it shows the run.
+- An old save: a loop with such a period stands at another point of its run after the load, once.
+  Missions deliver nothing, so nothing is counted twice.
+- Re-aimed loops keep their recorded time. Mission Rewatch and the Mission Profile read the recorded
+  flight and are unchanged. A route's backing mission is marked (`Mission.IsRouteOwned`) and keeps its
+  own plan.
+- Committed fixtures with such stays: `rover-relay-c-recorded` (264.2 s -> 166.34 s),
+  `rover-relay-recorded` (250.56 -> 150.4), `rover-route-recorded` (151.08 -> 80.34) and their copies.
+  None changes at the default period.
+- xUnit `MissionStayCutsTests`. Lane `LSD-16-mission-loop-ground-stop` green `2026-12-23_0910`.
+
+Open: stays in orbit, and docked time left out of copies that overlap.
 
 ## A1 x A4: the warp catch-up and instant docks touch the same code
 

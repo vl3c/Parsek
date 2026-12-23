@@ -40,6 +40,7 @@ It deliberately does NOT cover logistics (the supply-run / supply-route layer ab
 | Renames a mission | Only the mission and its folders change; no ship is renamed. The Timeline's Launch row reads `Launch: <Mission> (<Ship>)` while the two names differ |
 | Unchecks a vessel or an interval (Advanced) | That part drops from the loop selection (start / end trim) |
 | Toggles Loop on a Mission (Advanced) | The whole selected subtree replays together over its span and relaunches on a cadence |
+| Loops a mission that docked on the ground | Each docked wait lasts about 10 s instead of as long as the player stayed, when the period is at least the shorter run (7.2); waits in orbit play as flown |
 | Loops a celestial mission | The relaunch is phase-locked to the next launch window so the orbit / transfer lines up with the live sky |
 | Loops an interplanetary mission | The heliocentric transfer is regenerated per launch window (re-aim) so it always intercepts the target; the arrival is held so the landing site recurs |
 | Presses `Rewatch` (the mission's Watch button at the Space Center) | After a confirm, the mission's launch save loads in flight and the mission replays from its launch as ghosts, watch-only; leaving through the pause menu puts the save back exactly as it was (`docs/dev/design-mission-rewatch.md`). While a rewatch runs, every per-save edit in this window (Loop, period, include checkboxes, renames) is greyed, "Not available while rewatching" |
@@ -221,6 +222,8 @@ LoopTimeUnit: LoopTimeUnit = Sec            - Sec / Min / Hour / Auto display un
 LoopAnchorUT: double = NaN                  - UT loop was last enabled at; span clock phases from this
 LoopTrueWindowsFromUT: double = NaN         - that UT again when a build that flies the true transfer windows enabled it; counts only while equal to LoopAnchorUT
 Collapsed: bool                             - Missions tab view state: only the two-line bar draws
+IsRouteOwned: bool                          - set on a supply route's backing mission only; never saved (its docked time is the route's to plan)
+StayCutPlan: MissionStayCutPlan             - the docked time on the ground its loop leaves out (7.2); a cache, never saved
 ```
 
 Ctors: default + `Mission(id, treeId, name)`. `Clone(newId)` duplicates the definition only, for transient probes that never enter the store.
@@ -314,6 +317,7 @@ A default Mission (everything included) is auto-created when a tree is first com
 When Loop is on, ALL included legs replay together over the span `[earliest included start, latest included recorded end]`, relaunching on the cadence:
 
 - Period >= span (or Auto resolves to >= span): ONE shared span clock sweeps the whole span and wraps as a unit. Each leg renders only while the clock is inside its own recorded window. A multi-leg, multi-branch mission plays back exactly like the original flight.
+- Docked time on the ground is left out (built 2026-12-23, `dev/plans/plan-route-instant-docks.md` step 5): a looped mission waits about 10 s at each dock on the ground, however long the player stayed docked, exactly as a supply route does. "Span" above is then the shorter run; the period the player chose is kept. The wait is shortened only while everything the loop shows stands still on the ground: a second ship of the mission that drives or flies meanwhile keeps the whole wait, unless it is unticked. A wait before a flight starts the run later instead, so the flight still meets its launch window; without a launch window it stays as flown. Also as flown: waits docked in orbit, a mission that ends docked, interplanetary loops, and a loop whose period is shorter than the shorter run (its copies overlap, below; a new loop's 10 s period and Auto's 30 s are usually shorter, so set a period at least as long as the shorter run to see the short wait). Rewatch and the Mission Profile show the flight as it was flown.
 - Period < span: the mission OVERLAPS ITSELF, relaunching every `OverlapCadenceSeconds` so multiple staggered instances play concurrently (in flight, at the Space Center, on the map and in the Tracking Station; capped by `MaxOverlapMissionInstances`).
 
 Debris rides along its parent leg via `ShouldSourceDebrisFromUnitSpan` (`GhostPlaybackLogic.SpanClock.cs`). The mechanism reduces each member to a per-recording overlap loop over the EXISTING `UpdateOverlapPlayback` machinery, so the engine needed no new playback path: `UpdateUnitMemberPlayback` (`GhostPlaybackEngine.LoopUnits.cs`) routes a member through the overlap path when the unit overlaps and the single span-clock instance otherwise.
