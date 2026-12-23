@@ -353,9 +353,9 @@ went.
 | R4-08 | Shared table-window chrome (A6) | S | go | - | - | - | lanes (optional census) | - | merged #2710 |
 | R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | 7 (built, branch `mp/r4-04-board`; Sync now owed) |
 | R4-10 | The row model and the drawn board | M | R4-09, R4-05, R4-06, R5-07, R1-10, R2-01 | - | - | - | in-game (R4-13) | - | 8 (built, branch `mp/r4-04-board`) |
-| R4-11 | Click to watch | S | R4-10 | - | camera half: P3b-04, R3W-26 (deferred) | camera half deferred | in-game (camera half) | - | 9 |
-| R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | 9 |
-| R4-13 | In-game checks: the ladder against stock, t... | S | R4-02, R4-12 | - | - | - | in-game | R4-12 | 9 |
+| R4-11 | Click to watch | S | R4-10 | - | camera half: P3b-04, R3W-26 (deferred) | camera half deferred | in-game (camera half) | - | 9 (hover half built, branch `mp/r4-04-board`) |
+| R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | 9 (built, branch `mp/r4-04-board`) |
+| R4-13 | In-game checks: the ladder against stock, t... | S | R4-02, R4-12 | - | - | - | in-game | R4-12 | 9 (built, branch `mp/r4-04-board`; not flown) |
 | R4-14 | Harness: the board in the two-player lanes | - | dropped: work moved to T-28, T-32 | - | - | - | - | - | - |
 | R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 8 |
 | R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | 9 |

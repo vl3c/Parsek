@@ -1840,11 +1840,18 @@ A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another pla
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
 stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
 `?` nothing shared proves it, `~` written by a newer Parsek and not checked here, `*` cannot be watched here
-because this game lacks the body. The hover says all of it in words, with the time of day to the second.
+because this game lacks the body.
+
+The hover says all of it in words, with the time of day to the second and why a date counts or not. For
+a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
+map.` (`Flying now: in a flight, look for it on the map.` at the Space Center), or `Rewind, or rewatch
+one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. A cell is
+not a button. What does not fit the strip's 208 characters is left out, the least useful first.
 
 The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
 choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
-file can hold thousands of dates. Pictures: none yet.
+file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, five
+sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
 
 ### 3.8 Parsek - Settings
 

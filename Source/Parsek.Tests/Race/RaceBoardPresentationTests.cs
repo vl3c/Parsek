@@ -48,7 +48,7 @@ namespace Parsek.Tests.Race
 
         private static string Hover(SpaceRaceView view, string milestone, string player)
         {
-            return SpaceRaceText.CellHover(view, CellOf(view, milestone, player));
+            return SpaceRaceText.CellHover(view, CellOf(view, milestone, player), RivalFlightSight.None);
         }
 
         // --- dates ---
@@ -102,8 +102,8 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 19", Text(view, "Mun/Flyby", Ana));
             Assert.Equal("", Text(view, "Mun/Flyby", Carol));
             Assert.Equal("", Hover(view, "Mun/Flyby", Carol));
-            Assert.Equal("Ana, day 20, 1:00:00 (a race day is 6 hours). First: 2.00 points.", Hover(view, "Mun/Orbit", Ana));
-            Assert.Equal("Bogdan, day 20, 1:01:00 (a race day is 6 hours).", Hover(view, "Mun/Orbit", Bogdan));
+            Assert.Equal("Ana, day 20, 1:00:00. First: 2.00 points. A race day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
+            Assert.Equal("Bogdan, day 20, 1:01:00. A race day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.5)
                 .Reached(Carol, "ReachedSpace", 500.9));
-            Assert.Equal("Bogdan, day 1, 0:08:20 (a race day is 6 hours). First in the same second as Ana and Carol: 0.33 points each.",
+            Assert.Equal("Bogdan, day 1, 0:08:20. First in the same second as Ana and Carol: 0.33 points each. A race day is 6 hours.",
                 Hover(view, "ReachedSpace", Bogdan));
             Assert.All(new[] { Ana, Bogdan, Carol }, p => Assert.True(CellOf(view, "ReachedSpace", p).Date.Holds));
         }
@@ -124,7 +124,7 @@ namespace Parsek.Tests.Race
                 players.Reached(Ana, "Mun/Landing", Day(day));
             SpaceRaceView view = View(players);
             Assert.Equal("day 31 +4", Text(view, "Mun/Landing", Ana));
-            Assert.EndsWith(" Also on day 40, day 55, day 60 and 1 more.", Hover(view, "Mun/Landing", Ana));
+            Assert.Contains(" Also on day 40, day 55, day 60 and 1 more.", Hover(view, "Mun/Landing", Ana));
         }
 
         [Fact]
@@ -155,6 +155,43 @@ namespace Parsek.Tests.Race
                 Assert.Equal(expected, string.Join("|", view.Dates.Select(d => view.Players[d.Player].PlayerId + " "
                     + d.Row.LadderRow.Id + " " + d.When.Day + " " + d.Holds)));
             }
+        }
+
+        // --- how to see the flight ---
+
+        [Theory]
+        [InlineData(true, 5, RivalFlightSight.FliesLater, "It flies on day 20.")]
+        [InlineData(false, 5, RivalFlightSight.FliesLater, "It flies on day 20.")]
+        [InlineData(true, 20, RivalFlightSight.FlyingNow, "Flying now: look for it on the map.")]
+        [InlineData(false, 20, RivalFlightSight.FlyingInFlight, "Flying now: in a flight, look for it on the map.")]
+        [InlineData(true, 21, RivalFlightSight.FlewBefore, "Rewind, or rewatch one of your flights from day 20, to see it.")]
+        [InlineData(false, 21, RivalFlightSight.FlewBefore, "Rewind, or rewatch one of your flights from day 20, to see it.")]
+        public void ARivalsFlight_FliesLaterNowOrBefore(bool inFlight, int day, object sight, string sentence)
+        {
+            SpaceRaceView view = View(new BoardFixture().Reached(Bogdan, "Mun/Orbit", Day(20)));
+            RaceDateView date = CellOf(view, "Mun/Orbit", Bogdan).Date;
+            RivalFlightSight seen = WatchCellDecision.Decide(date, view.Players[date.Player], inFlight, Day(day));
+            Assert.Equal((RivalFlightSight)sight, seen);
+            Assert.Equal(sentence, SpaceRaceText.SightSentence(seen, date.FlightDay));
+            Assert.EndsWith("points. " + sentence + " A race day is 6 hours.", SpaceRaceText.DateHover(view, date, seen));
+        }
+
+        [Fact]
+        public void NothingToSee()
+        {
+            var players = new BoardFixture { Bodies = new[] { "Kerbin" } }.Reached(Ana, "Kerbin/Orbit", Day(3))
+                .Reached(Bogdan, "Kerbin/Orbit", Day(4)).Reached(Bogdan, "Mun/Orbit", Day(5)).Claims(Bogdan, "Kerbin/Orbit", Day(1), "gone")
+                .Claims(Bogdan, "ReachedSpace", Day(1), null).Flew(Bogdan, "bad", "bad", double.NaN, Day(9)).Claims(Bogdan, "Minmus/Orbit", Day(6), "bad");
+            Assert.Equal(new[] { "ana Kerbin/Orbit", "bogdan Kerbin/Orbit", "bogdan Mun/Orbit", "bogdan Minmus/Orbit", "bogdan ReachedSpace" }.OrderBy(x => x),
+                Unseen(View(players), true).Distinct().OrderBy(x => x));
+            Assert.Equal(View(players).Dates.Count, Unseen(View(players, isShown: _ => false), true).Count());
+        }
+
+        /// <summary>The dates nothing is said of, except the one flight of Bogdan's that can be seen.</summary>
+        private static IEnumerable<string> Unseen(SpaceRaceView view, bool inFlight)
+        {
+            return view.Dates.Where(d => WatchCellDecision.Decide(d, view.Players[d.Player], inFlight, Day(9)) == RivalFlightSight.None)
+                .Select(d => view.Players[d.Player].PlayerId + " " + d.Row.LadderRow.Id);
         }
 
         // --- the header ---

@@ -8219,7 +8219,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "RaceMode": 6,
             "RaceSites": 4,
             "RaceExchange": 3,
-            "SpaceRace": 1,
+            "SpaceRace": 2,
             "RaceLooks": 1,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {

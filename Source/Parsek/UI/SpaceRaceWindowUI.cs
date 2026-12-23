@@ -82,10 +82,15 @@ namespace Parsek
         private GUIStyle title, cell, muted, bold, right, nameLine;
 
         private SpaceRaceView view;
-        /// <summary>The text and hover of each date of <see cref="view"/> drawn so far.</summary>
+        /// <summary>The text and hover of each date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
         private readonly Dictionary<object, GUIContent> texts = new Dictionary<object, GUIContent>();
+        /// <summary>Real time in seconds: a hover says what flies now.</summary>
+        private float textsSince;
+        private const float TextsLast = 1f;
         private RaceBoard viewOf;
         private string gameName;
+        /// <summary>A synthetic board (<c>UiAction op=mock</c>); null in every player's game.</summary>
+        private SpaceRaceView galleryView;
 
         internal SpaceRaceWindowUI(ParsekUI parentUI)
         {
@@ -119,6 +124,23 @@ namespace Parsek
             set { SelectTab((SpaceRaceTab)value); }
         }
 
+        /// <summary>The dates drawn since the texts were last cleared, about a second ago at most.</summary>
+        internal int DatesDrawnForTesting => texts.Count;
+
+        /// <summary>
+        /// Opens the window on a synthetic board, also outside a race; null goes back to the running one.
+        /// Only the armed test seam calls it.
+        /// </summary>
+        internal void ShowGalleryView(string name, SpaceRaceView mocked)
+        {
+            galleryView = view = mocked;
+            viewOf = null;
+            gameName = name;
+            texts.Clear();
+            scroll = Vector2.zero;
+            isOpen = isOpen || mocked != null;
+        }
+
         public void ReleaseInputLock()
         {
             chrome.ReleaseInputLock();
@@ -133,7 +155,7 @@ namespace Parsek
 
         public void DrawIfOpen(Rect mainWindowRect)
         {
-            if (isOpen && !HasRace)
+            if (isOpen && !HasRace && galleryView == null)
             {
                 isOpen = false;
                 ParsekLog.Verbose("UI", "Space Race window closed: no race is running");
@@ -170,10 +192,18 @@ namespace Parsek
         private void DrawBody()
         {
             EnsureStyles();
-            RaceRuntime race = RaceRuntime.Current;
+            RaceRuntime race = galleryView != null ? null : RaceRuntime.Current;
             // Between two passes of one frame the window must hold the same controls.
-            if (Event.current.type == EventType.Layout && race != null)
-                Refresh(race);
+            if (Event.current.type == EventType.Layout)
+            {
+                if (race != null)
+                    Refresh(race);
+                if (Time.realtimeSinceStartup - textsSince > TextsLast)
+                {
+                    textsSince = Time.realtimeSinceStartup;
+                    texts.Clear();
+                }
+            }
 
             GUILayout.Label(gameName ?? "", title);
             if (view == null)
@@ -198,7 +228,7 @@ namespace Parsek
             RaceManifest rules = race.Session.Manifest;
             if (gameName == null)
                 gameName = GameName(rules);
-            if (board == viewOf)
+            if (rules == null || board == viewOf)
                 return;
             viewOf = board;
             texts.Clear();
@@ -256,17 +286,18 @@ namespace Parsek
             GUI.Label(line, new GUIContent(SpaceRaceText.Site(player), SpaceRaceText.SiteHover), cell);
         }
 
+        /// <param name="race">Null for a synthetic board, whose switches do nothing.</param>
         private static void DrawShowSwitch(Rect at, GUIContent name, RacePlayerBlock player, RaceRuntime race)
         {
-            string freeze;
-            bool may = RaceFreeze.WritesAllowed(out freeze) && race != null;
+            string freeze = RaceFreeze.ReasonNone;
+            bool may = race == null || RaceFreeze.WritesAllowed(out freeze);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && may;
             at.height = StockSkin.ToggleHeight;
             bool shown = GUI.Toggle(at, player.FlightsShown, name);
             GUI.enabled = enabled;
             DisabledHoverEcho.Carry(at, may, RaceSettingsText.WhyBlocked(freeze));
-            if (shown == player.FlightsShown || !may)
+            if (shown == player.FlightsShown || !may || race == null)
                 return;
             RacePlayerSettings.TrySetShown(race.Session, player.PlayerId, shown, RaceFolder.ForCurrentSave(), out _);
             player.FlightsShown = race.IsRivalShown(player.PlayerId);
@@ -352,7 +383,7 @@ namespace Parsek
         {
             GUIContent text;
             if (!texts.TryGetValue(cellView, out text))
-                texts[cellView] = text = new GUIContent(SpaceRaceText.Cell(cellView), SpaceRaceText.CellHover(view, cellView));
+                texts[cellView] = text = new GUIContent(SpaceRaceText.Cell(cellView), SpaceRaceText.CellHover(view, cellView, SightOf(cellView.Date)));
             return text;
         }
 
@@ -360,8 +391,15 @@ namespace Parsek
         {
             GUIContent text;
             if (!texts.TryGetValue(date, out text))
-                texts[date] = text = new GUIContent(SpaceRaceText.DateLine(date), SpaceRaceText.DateHover(view, date));
+                texts[date] = text = new GUIContent(SpaceRaceText.DateLine(date), SpaceRaceText.DateHover(view, date, SightOf(date)));
             return text;
+        }
+
+        /// <param name="date">Null for a player without one.</param>
+        private RivalFlightSight SightOf(RaceDateView date)
+        {
+            return date == null ? RivalFlightSight.None
+                : WatchCellDecision.Decide(date, view.Players[date.Player], HighLogic.LoadedSceneIsFlight, Planetarium.GetUniversalTime());
         }
 
         // ------------------------------------------------------------------ styles and colors

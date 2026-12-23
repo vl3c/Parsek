@@ -3816,7 +3816,8 @@ SAVEGAME_REFUSED_GUI_MOCK_REASON = "save-refused-gui-mock"
 # The windows the P1 applier has an injection seam and a builder family for, mirroring
 # GuiMockCatalogue.SupportedWindows. `op=mock` on any other window answers
 # mock-window-unsupported after a boot, so the validator refuses it here instead.
-UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure", "profile")
+UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = (
+    "kerbals", "structure", "profile", "spacerace")
 
 # `op=playback`'s OPTIONAL recording selector. OPEN valued (a RecordingId is a
 # save-specific generated token), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table

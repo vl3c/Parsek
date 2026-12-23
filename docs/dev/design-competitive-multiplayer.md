@@ -2660,7 +2660,8 @@ Station (owner, 2026-11-15).
   ("day 31, 2:14:05"). The window formats them itself, because the existing date formatters
   follow the player's own calendar setting.
 - **A cell's hover** says at which game date that flight flies, which is where to rewind to
-  see it. Sending the Watch camera to the flight's ghost from the cell comes with the camera
+  see it: "It flies on day 30", "Rewind, or rewatch one of your flights from day 30, to see it" once
+  that day is past, and "Flying now: look for it on the map" while it flies. Sending the Watch camera to the flight's ghost from the cell comes with the camera
   groundwork for rival flights, not in the first build (7.7).
 - **View switch:** by ladder order, or chronological by game date (the "timeline" reading:
   what happened when, across all players).

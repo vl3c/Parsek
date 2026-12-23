@@ -36,6 +36,10 @@ namespace Parsek
         internal RaceDate When;
         /// <summary>This is the date that holds the first.</summary>
         internal bool Holds;
+        /// <summary>The shared flight the date names; null when the player lists none by that id.</summary>
+        internal StandingRecording Flight;
+        /// <summary>The day it starts; unknown without <see cref="Flight"/>.</summary>
+        internal RaceDate FlightDay;
     }
 
     /// <summary>What one player has in one row.</summary>
@@ -87,6 +91,13 @@ namespace Parsek
             IReadOnlyList<SiteRow> sites = SiteTable.Get(race.SiteTableId);
             for (int player = 0; player < board.Players.Count; player++)
                 view.Players.Add(BlockOf(board, player, sites, view.Calendar, ownPlayerId, isShown));
+            var flights = new Dictionary<string, StandingRecording>[board.Players.Count];
+            for (int player = 0; player < flights.Length; player++)
+            {
+                flights[player] = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
+                foreach (StandingRecording rec in board.Players[player].Applied?.Recordings ?? new List<StandingRecording>())
+                    flights[player][rec.Id] = rec;
+            }
             // Every ladder begins at the home world.
             string world = Array.ConvertAll(board.Rows, r => RaceLadder.BodyOf(r.LadderRow.Id)).FirstOrDefault(b => b != null);
             foreach (BoardRow row in board.Rows)
@@ -94,7 +105,7 @@ namespace Parsek
                 world = RaceLadder.BodyOf(row.LadderRow.Id) ?? world;
                 if (view.Lines.Count == 0 || view.Lines[view.Lines.Count - 1].World != world)
                     view.Lines.Add(new RaceLineView { World = world });
-                view.Lines.Add(new RaceLineView { World = world, Row = row, Cells = CellsOf(row, view) });
+                view.Lines.Add(new RaceLineView { World = world, Row = row, Cells = CellsOf(row, view, flights) });
                 if (row.Holders.Count == 0)
                     view.OpenFirsts++;
             }
@@ -130,7 +141,8 @@ namespace Parsek
             return block;
         }
 
-        private static RaceCellView[] CellsOf(BoardRow row, SpaceRaceView view)
+        private static RaceCellView[] CellsOf(BoardRow row, SpaceRaceView view,
+            Dictionary<string, StandingRecording>[] flights)
         {
             var cells = new RaceCellView[row.Cells.Length];
             for (int player = 0; player < row.Cells.Length; player++)
@@ -147,6 +159,8 @@ namespace Parsek
                         When = RaceDate.Of(entry.Claim.UT, view.Calendar),
                         Holds = entry == cell.Counting && row.Holders.Contains(player),
                     };
+                    if (entry.Claim.RecordingId != null && flights[player].TryGetValue(entry.Claim.RecordingId, out date.Flight))
+                        date.FlightDay = RaceDate.Of(date.Flight.StartUT, view.Calendar);
                     view.Dates.Add(date);
                     if (entry == (cell.Counting ?? cell.Entries[0]))
                         cellView.Date = date;

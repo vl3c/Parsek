@@ -740,6 +740,20 @@ date scores or not. Parsek's other windows keep the plain skin.
   for the camera half when it is scheduled. **Risk:** medium for the camera half (the
   watch code is the most fragile on the path), low for the hover half.
 
+  **As built (2026-12-23, the hover half):**
+  - `WatchCellDecision.Decide` answers `FliesLater`, `FlyingNow`, `FlyingInFlight` (at the Space
+    Center: "Flying now: in a flight, look for it on the map."), `FlewBefore` or nothing. Nothing is
+    said for an own date, a rival whose flights are hidden, a date without a listed flight and a body
+    this game lacks (the mark's own sentence says that).
+  - Now, later and before are read from the flight's own start and end in the shared standing, not
+    from a live ghost: the board needs no rival flight loaded. The day named is the day the flight
+    starts, because that is where a rewind has to go.
+  - The hover strip holds 208 characters. The date, the points and the marks are always said; the way
+    to see the flight, the other dates and the length of a race day follow in that order as far as
+    they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
+  - The words are made anew once a second while the window is open. The cells are in
+    `RaceBoardPresentationTests`.
+
 ### R4-12 Gallery mock states and the census
 
 - **Change:** `UI/Gallery/GuiMockSpaceRaceStates.cs`: hand-written `Standing` and
@@ -758,6 +772,13 @@ date scores or not. Parsek's other windows keep the plain skin.
   if a lane is added.
 - **Size:** S. **Depends on:** R4-10. **PC:** the census photographs. **Risk:** low.
 
+  **As built (2026-12-23):** five states: no milestone yet, the opening day with three players in
+  one second, a race under way with every mark built so far, the same by date, and two players with
+  the same points. The final board joins with R6-03, which brings it. No capture and restore of the
+  window's target: its content is the running race, so clearing the mock is enough
+  (`SpaceRaceWindowUI.ShowGalleryView(null, null)`). GUI-4 photographs them after the Mission
+  Profile's gallery states; it is a single-player save, where the window opens for a mock only.
+
 ### R4-13 In-game checks: the ladder against stock, the window drawn
 
 Lands in R4-12's pull request (2026-12-22): the gallery states are what it draws.
@@ -772,6 +793,11 @@ Lands in R4-12's pull request (2026-12-22): the gallery states are what it draws
   `docs/dev/flight-profiles.md` in the same commit; T-29's host table names both (a host
   slot each); no committed spec pins them before T-29 (RACE-9) and T-35 (RACE-10).
 - **Size:** S. **Depends on:** R4-02, R4-12. **PC:** yes. **Risk:** low.
+
+  **As built (2026-12-23, not flown):** both cells are in `InGameTests/SpaceRaceInGameTests.cs`, need
+  the race save, and draw the running race, each gallery state and the running race again before
+  they close. `SpaceRace` is on RACE-9 (2 cells). RACE-10 has not landed, so no lane hosts
+  `SpaceRaceFlight` yet; T-35's pull request takes it.
 
 ### R4-14 Harness: the board in the two-player lanes
 

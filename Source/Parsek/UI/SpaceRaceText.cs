@@ -20,6 +20,9 @@ namespace Parsek
         internal const string NeverShared = "Nothing shared yet.";
         internal const string UnknownDay = "day ?";
 
+        /// <summary>What the window's two-line hover strip holds at its first width.</summary>
+        internal const int HoverMost = 208;
+
         /// <summary>The other dates a hover names; the rest is a count.</summary>
         private const int OthersNamed = 3;
         /// <summary>A player's name inside a sentence.</summary>
@@ -100,30 +103,26 @@ namespace Parsek
             return DayAndTime(date.When) + (marks.Length > 0 ? " " + marks : "");
         }
 
-        internal static string CellHover(SpaceRaceView view, RaceCellView cell)
+        /// <param name="sight">Of the cell's date (<see cref="WatchCellDecision"/>).</param>
+        internal static string CellHover(SpaceRaceView view, RaceCellView cell, RivalFlightSight sight)
         {
-            if (cell.Date == null)
-                return "";
-            var text = new StringBuilder(DateHover(view, cell.Date));
-            if (cell.Others.Count > 0)
-            {
-                List<string> named = cell.Others.GetRange(0, Math.Min(OthersNamed, cell.Others.Count)).ConvertAll(Day);
-                text.Append(" Also on ").Append(string.Join(", ", named));
-                if (cell.Others.Count > OthersNamed)
-                    text.Append(string.Format(Ic, " and {0} more", cell.Others.Count - OthersNamed));
-                text.Append('.');
-            }
-            return text.ToString();
+            return cell.Date == null ? "" : Hover(view, cell.Date, sight, OtherDates(cell.Others));
         }
 
         /// <summary>One date with everything known about it.</summary>
-        internal static string DateHover(SpaceRaceView view, RaceDateView date)
+        internal static string DateHover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight)
+        {
+            return Hover(view, date, sight, null);
+        }
+
+        /// <summary>
+        /// What decides the points is always said. The rest is said as far as the strip holds it, the
+        /// useful first.
+        /// </summary>
+        private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string others)
         {
             var text = new StringBuilder();
-            text.Append(ShortName(view.Players[date.Player])).Append(", ").Append(DayAndTime(date.When));
-            if (date.When.IsKnown)
-                text.Append(" (a race day is ").Append(DayLength(view.Calendar)).Append(')');
-            text.Append('.');
+            text.Append(ShortName(view.Players[date.Player])).Append(", ").Append(DayAndTime(date.When)).Append('.');
             if (date.Holds)
                 text.Append(' ').Append(HoldsSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
@@ -135,7 +134,36 @@ namespace Parsek
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
                 text.Append(" Cannot be watched here: your game does not have this body.");
+            string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
+            foreach (string extra in new[] { SightSentence(sight, date.FlightDay), others, dayLength })
+            {
+                if (!string.IsNullOrEmpty(extra) && text.Length + 1 + extra.Length <= HoverMost)
+                    text.Append(' ').Append(extra);
+            }
             return text.ToString();
+        }
+
+        /// <summary>How to see the flight behind a date; null when there is nothing to say.</summary>
+        internal static string SightSentence(RivalFlightSight sight, RaceDate flightDay)
+        {
+            switch (sight)
+            {
+                case RivalFlightSight.FlyingNow: return "Flying now: look for it on the map.";
+                case RivalFlightSight.FlyingInFlight: return "Flying now: in a flight, look for it on the map.";
+                case RivalFlightSight.FliesLater: return "It flies on " + Day(flightDay) + ".";
+                case RivalFlightSight.FlewBefore:
+                    return "Rewind, or rewatch one of your flights from " + Day(flightDay) + ", to see it.";
+                default: return null;
+            }
+        }
+
+        private static string OtherDates(List<RaceDate> others)
+        {
+            if (others.Count == 0)
+                return null;
+            List<string> named = others.GetRange(0, Math.Min(OthersNamed, others.Count)).ConvertAll(Day);
+            return "Also on " + string.Join(", ", named)
+                + (others.Count > OthersNamed ? string.Format(Ic, " and {0} more", others.Count - OthersNamed) : "") + ".";
         }
 
         private static string HoldsSentence(SpaceRaceView view, RaceDateView date)

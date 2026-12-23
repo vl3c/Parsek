@@ -259,26 +259,31 @@ namespace Parsek.Tests
                 SpaceRaceText.NameHover(new RacePlayerBlock { DisplayName = longName, SharedAt = new DateTime(2020, 1, 1) },
                     new DateTime(2029, 1, 1)),
             };
+            Assert.Equal(budget, SpaceRaceText.HoverMost);
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
             foreach (ClaimStatus marks in new[] { ClaimStatus.None, ClaimStatus.BadDate, ClaimStatus.Unverified,
-                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere })
+                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere })
             {
-                foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, null })
+                foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
                 {
-                    bool holds = marks == ClaimStatus.None || marks == ClaimStatus.CannotWatchHere;
-                    var row = new BoardRow(null, 4) { Share = RacePoints.FromWhole(12) };
-                    row.Holders.AddRange(holds ? new[] { 0 } : new int[0]);
-                    var cell = new RaceCellView
+                    foreach (RivalFlightSight sight in Enum.GetValues(typeof(RivalFlightSight)))
                     {
-                        Date = new RaceDateView
+                        var row = new BoardRow(null, 4) { Share = RacePoints.FromWhole(24) };
+                        bool holds = marks == ClaimStatus.None || marks == ClaimStatus.CannotWatchHere;
+                        if (holds)
+                            row.Holders.AddRange(marks == ClaimStatus.None ? new[] { 0, 1, 2, 3 } : new[] { 0 });
+                        var cell = new RaceCellView
                         {
-                            Player = 0, Row = row, When = late, Holds = holds,
-                            Entry = new BoardEntry(new StandingMilestone()) { Marks = marks, Unproved = why },
-                        },
-                    };
-                    for (int i = 0; i < 12; i++)
-                        cell.Others.Add(late);
-                    texts.Add(SpaceRaceText.CellHover(view, cell));
+                            Date = new RaceDateView
+                            {
+                                Player = 0, Row = row, When = late, FlightDay = late, Holds = holds,
+                                Entry = new BoardEntry(new StandingMilestone()) { Marks = marks, Unproved = why },
+                            },
+                        };
+                        for (int i = 0; i < 12; i++)
+                            cell.Others.Add(late);
+                        texts.Add(SpaceRaceText.CellHover(view, cell, sight));
+                    }
                 }
             }
             Assert.All(texts, t => Assert.True(t.Length <= budget, t.Length + " > " + budget + ": " + t));
