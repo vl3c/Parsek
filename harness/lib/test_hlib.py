@@ -11670,6 +11670,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-15-rewatch-coast-bridge-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-14, todo REWATCH-COAST-THROUGH-BODY): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), the one recording known to carry an unrecorded on-rails hole (7675375c), so a cadenced tier cannot fly it",
         "MRW-16-rewatch-skipped-piece-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-15, todo REWATCH-STUCK-ON-SKIPPED-PIECE): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch warped at the cap over the lander's dock and undock, where the clock crosses recordings shorter than a ghost build, then a Profile jump to the ship's parachutes; careerCompare",
         "MRW-17-rewatch-undock-no-bob-mun.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-16, todo GHOST-COAST-CHORD-BOB): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch over the lander's undock writes the ship ghost's offset from the real lander every frame. FIRST GREEN 2026-12-16_2002",
+        "MRW-23-rewatch-ghost-past-section-tail.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-23, todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL): its host is the operator-local fixture `mun9-c1` (V's Mun 8 flight from his career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). A rewatch over the end of a section 2.2 s past its last sample, beside a ship whose recording has ended. FIRST GREEN 2026-12-23_1807",
         "MRW-18-rewatch-return-terrain-steam-mods.toml": "tier=operator by MECHANISM, NOT debt (authored 2026-12-21, todo REWATCH-RETURN-TERRAIN-REBUILD, live-proven 2026-12-22, tag `flown`): its host is the operator-local fixture `mun9-c1` (V's Mun 9 flight from his career, never committed) on steam-mirror (Parallax), an install in no cadence tier. A rewatch that leaves Kerbin and returns starts Kerbin's terrain at the SOI entry, with no Parallax throw and no sphere rebuild at the parachutes; careerCompare",
         "LSD-1-looped-dock-live-station.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, re-pinned the same day against the committed bdock-relative-recorded, flown green 2026-12-11_2228 before its seam gate and LIVE-PROVEN 2026-12-11_2348 with it, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-relative-recorded: loop tree 55111233 and fly one cycle through the dock with the live station approach (lead skew, hand-over onto the live station, final on the port), gating the plan, the three stretches, dock-under-100-m and after-dock hide lines; the lock may read the undock-re-keyed station Gone (header); the dock line gates maxSeamJump under 5000 m",
         "LSD-2-looped-dock-timing-only.toml": "tier=operator by the calibration discipline (authored 2026-12-11 on branch looped-dock-step5, LIVE-PROVEN 2026-12-11_2217 on its first green flight, tag `flown`), NOT debt; todo LOOPED-DOCK-LIVE-STATION step 5 on bdock-recorded: loop tree 2 and fly one cycle through the dock with the timing-only station approach (skewed clock on the recorded Absolute path), gating the plan, lead, dock-under-1000-m and after-dock hide lines",
@@ -15587,6 +15588,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         "MRW-16-rewatch-skipped-piece-mun",
         # A ghost beside a real vessel after an undock, in a rewatch: the save comes back as it was.
         "MRW-17-rewatch-undock-no-bob-mun",
+        # A ghost drawn past a section's last sample, in a rewatch: the save comes back as it was.
+        "MRW-23-rewatch-ghost-past-section-tail",
         # Kerbin's terrain on a return, in a rewatch on the modded copy: the save comes back as it was.
         "MRW-18-rewatch-return-terrain-steam-mods",
         # The map seam bridge on a later chain piece, in a rewatch: the save comes back as it was.
@@ -25950,6 +25953,9 @@ class AnalyzerReportOnlyModeTests(unittest.TestCase):
         # MRW-17, 2026-12-16. The same local fixture; its subject is the ship ghost's offset from
         # the real lander and careerCompare.
         "MRW-17-rewatch-undock-no-bob-mun.toml",
+        # MRW-23, 2026-12-23. The same local fixture; its subject is a ghost past a section's last
+        # sample and careerCompare.
+        "MRW-23-rewatch-ghost-past-section-tail.toml",
         # MRW-18, 2026-12-21. The same local fixture on steam-mirror; its subject is the terrain
         # sphere of a body the watch left, and careerCompare.
         "MRW-18-rewatch-return-terrain-steam-mods.toml",

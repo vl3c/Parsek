@@ -50,6 +50,8 @@ Not released yet.
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
+- **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
+  has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
   (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost

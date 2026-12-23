@@ -231,6 +231,172 @@ namespace Parsek.Tests
             Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(sections, double.NaN));
         }
 
+        private static TrackSection Sampled(double startUT, double endUT, params double[] uts)
+        {
+            TrackSection section = Relative(startUT, endUT, endUT);
+            section.frames = new List<TrajectoryPoint>();
+            section.bodyFixedFrames = new List<TrajectoryPoint>();
+            foreach (double ut in uts)
+            {
+                section.frames.Add(Offset(ut));
+                section.bodyFixedFrames.Add(Pt(ut));
+            }
+            return section;
+        }
+
+        private static bool EdgeSeam(List<TrackSection> sections, int sectionIndex, double ut)
+        {
+            return DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                sections, sectionIndex, ut, out _, out _, out _, out _);
+        }
+
+        // The Duna return craft of the owner's Steam rewatch 2026-12-23 (recording 966ee34d), UTs
+        // less 111948000: it has no parent anchor, and the lander its Relative sections name ended
+        // 56 s before it began, so only the body-fixed samples draw it. Sections 1 and 3 (2 and 4 in
+        // the row) end 0.16 s and 0.10 s after their last sample.
+        private static List<TrackSection> ReturnCraftSections()
+        {
+            return new List<TrackSection>
+            {
+                Absolute(464.962, 465.002),
+                Relative(473.922, 485.082, 484.922),
+                Absolute(485.082, 485.122),
+                Relative(485.122, 512.282, 512.182),
+                // Starts with the previous section's last sample, as the recorder writes it.
+                Sampled(512.282, 588.582, 512.182, 512.282, 588.402),
+                new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                    startUT = 588.582, endUT = 9000.0,
+                },
+            };
+        }
+
+        [Theory]
+        [InlineData(1, 485.0, true)]
+        [InlineData(1, 485.082, true)]
+        [InlineData(3, 512.25, true)]
+        // Inside the samples the ordinary body-fixed draw answers.
+        [InlineData(1, 480.0, false)]
+        [InlineData(1, 484.922, false)]
+        // The next section is orbit-only: there is no sample to draw towards.
+        [InlineData(4, 588.5, false)]
+        // Outside the section, or not a Relative one.
+        [InlineData(1, 485.1, false)]
+        [InlineData(2, 485.1, false)]
+        [InlineData(-1, 485.0, false)]
+        [InlineData(9, 485.0, false)]
+        public void TryGetRelativeSectionEdgeSeam_ReturnCraft(int sectionIndex, double ut, bool seam)
+        {
+            Assert.Equal(seam, EdgeSeam(
+                ReturnCraftSections(), sectionIndex, ut));
+        }
+
+        [Theory]
+        [InlineData(0.5, true)]
+        [InlineData(0.52, false)]
+        [InlineData(3.0, false)]
+        public void TryGetRelativeSectionEdgeSeam_GapBound_TailAndHead(double gap, bool seam)
+        {
+            var tail = new List<TrackSection>
+            {
+                Relative(100.0, 110.0 + gap, 110.0),
+                Absolute(110.0 + gap, 150.0),
+            };
+            Assert.Equal(seam, EdgeSeam(
+                tail, 0, 110.0 + gap / 2.0));
+
+            TrackSection late = Relative(110.0, 150.0, 150.0);
+            late.bodyFixedFrames = new List<TrajectoryPoint> { Pt(110.0 + gap), Pt(150.0) };
+            var head = new List<TrackSection> { Absolute(100.0, 110.0), late };
+            Assert.Equal(seam, EdgeSeam(
+                head, 1, 110.0 + gap / 2.0));
+        }
+
+        [Fact]
+        public void TryGetRelativeSectionEdgeSeam_NoSurfaceToDrawBetween_IsNotASeam()
+        {
+            TrackSection oneSample = Relative(100.0, 110.2, 110.0);
+            oneSample.bodyFixedFrames = new List<TrajectoryPoint> { Pt(110.0) };
+            Assert.False(EdgeSeam(
+                new List<TrackSection> { oneSample, Absolute(110.2, 150.0) }, 0, 110.1));
+
+            // The last section, and a neighbour with no shadow.
+            TrackSection last = Relative(100.0, 110.2, 110.0);
+            Assert.False(EdgeSeam(
+                new List<TrackSection> { last }, 0, 110.1));
+            TrackSection noShadow = Relative(110.2, 150.0, 150.0);
+            noShadow.bodyFixedFrames = null;
+            Assert.False(EdgeSeam(
+                new List<TrackSection> { last, noShadow }, 0, 110.1));
+            Assert.False(EdgeSeam(null, 0, 110.1));
+            Assert.False(EdgeSeam(
+                ReturnCraftSections(), 1, double.NaN));
+        }
+
+        // The next section repeats this one's last sample, so the far sample is its second one, and
+        // both come back body-fixed (never the anchor-local metre offsets of the same instants).
+        [Fact]
+        public void TryGetRelativeSectionEdgeSeam_ReturnsTheBodyFixedSamplesAroundTheUT()
+        {
+            Assert.True(DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                ReturnCraftSections(), 3, 512.25, out int neighbour, out bool covers,
+                out TrajectoryPoint before, out TrajectoryPoint after));
+            Assert.Equal(4, neighbour);
+            Assert.True(covers);
+            Assert.Equal(512.182, before.ut);
+            Assert.Equal(512.282, after.ut);
+            Assert.Equal(1.0, before.latitude);
+            Assert.Equal(1.0, after.latitude);
+        }
+
+        // The coast of 34465e0c in the owner's career copy: samples 3 to 5 s apart, and a section that
+        // closes 2.2 s after its last one. The next section starts with that sample and draws the same
+        // stretch from its own start on, so the wide sample spacing is no hole.
+        [Fact]
+        public void TryGetRelativeSectionEdgeSeam_NeighbourStartsWithTheLastSample_CoversAWideSpacing()
+        {
+            var sections = new List<TrackSection>
+            {
+                Relative(294.732, 299.932, 297.732),
+                Sampled(299.932, 302.672, 297.732, 300.732, 302.672),
+            };
+            Assert.True(EdgeSeam(sections, 0, 299.5));
+
+            // Mirror: the section before runs past this one's start and its first sample.
+            var head = new List<TrackSection>
+            {
+                Sampled(290.0, 295.0, 290.0, 294.0, 298.0),
+                Sampled(295.0, 310.0, 298.0, 310.0),
+            };
+            Assert.True(EdgeSeam(head, 1, 296.0));
+
+            // With no shared sample the same distance is a hole.
+            sections[1] = Sampled(299.932, 302.672, 300.732, 302.672);
+            Assert.False(EdgeSeam(sections, 0, 299.5));
+        }
+
+        [Fact]
+        public void RelativeSectionEdgeSeam_IsDrawnBeforeTheGhostIsRetired()
+        {
+            string source = ParsekFlightGhostPositionerSourceFiles.ReadAll(
+                System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "Source", "Parsek")));
+            int fallback = source.IndexOf(
+                "private bool TryUseRelativeBodyFixedPrimaryFallback(", StringComparison.Ordinal);
+            Assert.True(fallback > 0);
+            int end = source.IndexOf("int absolutePlaybackIdx", fallback, StringComparison.Ordinal);
+            Assert.Contains("return TryDrawRelativeSectionEdgeSeam(",
+                source.Substring(fallback, end - fallback));
+            int seam = source.IndexOf(
+                "private static bool TryGetRelativeEdgeSeamSurface(", StringComparison.Ordinal);
+            int seamEnd = source.IndexOf(
+                "private void RetireUnresolvedRecordedRelative(", seam, StringComparison.Ordinal);
+            string body = source.Substring(seam, seamEnd - seam);
+            Assert.Contains("trajectory.ParentAnchorRecordingId != null", body);
+            Assert.Contains("TryGetRelativeSectionEdgeSeam(", body);
+        }
+
         // The Duna lander of the owner's Steam rewatch 2026-12-21 (recording 1203a855): the last
         // section closes at the lander's last sample, the row at Bob's EVA two ticks later, where
         // the next recording (533f4e84) starts.
