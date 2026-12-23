@@ -209,8 +209,11 @@ namespace Parsek.Tests
             OrbitSegment coast = Drawn(tail, tail.Legs[0], offset), fall = Drawn(tail, tail.Legs[1], offset);
             Assert.Equal(tail.Legs[0].longitudeOfAscendingNode, coast.longitudeOfAscendingNode);
             Assert.NotEqual(tail.Legs[1].longitudeOfAscendingNode, fall.longitudeOfAscendingNode);
-            // The loop waits for the Mun, to within its tolerance: a tenth of a degree here.
-            Assert.InRange(Gap(coast, fall, Mun, seam, offset), 0.0, 40000.0);
+            // The loop waits for the Mun to within its own tolerance for a body the flight travels to:
+            // 5 degrees of the Mun's turn, which is 5 degrees of its orbit (MissionPeriodicity,
+            // TransitedBodyLooseRotationDegrees). The ship that dropped the stage meets the Mun by the
+            // same miss.
+            Assert.InRange(Gap(coast, fall, Mun, seam, offset), 0.0, 5.0 * Math.PI / 180.0 * Mun.Sma);
         }
 
         [Fact]
