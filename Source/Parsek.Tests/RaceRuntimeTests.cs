@@ -88,6 +88,57 @@ namespace Parsek.Tests
             Assert.EndsWith("dropped flights=3", Assert.Single(StoreLines("scene exit")));
         }
 
+        private static StandingFlag FlagOf(string recordingId)
+        {
+            return new StandingFlag
+            {
+                RecordingId = recordingId, SiteName = "", PlacedBy = "", Plaque = "", FlagUrl = "", BodyName = "Mun",
+                Latitude = 1.0, Longitude = 2.0, Rotation = new[] { 0.0, 0.0, 0.0, 1.0 }, UT = 15.0,
+            };
+        }
+
+        /// <summary>Multiplayer R3W-22: a flight its owner took back goes with what it left and its flags, and never in mid-scene.</summary>
+        [Fact]
+        public void ANewerStandingWithoutAFlight_ReplacesTheStoreAtTheNextScene()
+        {
+            RacePlayerBuilder cy = new RaceFolderBuilder().Player("Cy")
+                .Fly(RaceFolderBuilder.Flight("kept", 10, 20))
+                .Fly(RaceFolderBuilder.Flight("gone", 30, 40).WithTerminalState((int)TerminalState.Orbiting)
+                    .WithTerminalOrbit("Kerbin", 700000, 0.01, 5, 0, 0, 0.2, 40))
+                .Share("2026-12-22T19:20:00Z").Says(s =>
+                {
+                    s.Leftovers.Clear();
+                    s.Leftovers.Add(new StandingLeftover { RecordingId = "gone", FromUT = 40, TypeName = "Ship" });
+                    s.Flags.Clear();
+                    s.Flags.Add(FlagOf("gone"));
+                    s.Flags.Add(FlagOf("kept"));
+                });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+            RaceRuntime runtime = Open();
+            runtime.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            RivalStore flying = runtime.Rivals;
+
+            // The import puts the next standing where the next scene looks, while this one goes on.
+            cy.TakeBack("gone").Share("2026-12-22T19:30:00Z").Says(s =>
+            {
+                s.Leftovers.Clear();
+                s.Flags.Clear();
+                s.Flags.Add(FlagOf("kept"));
+            });
+            new RivalCacheBuilder(cy).WriteTo(folder);
+
+            Assert.Same(flying, runtime.Rivals);
+            Assert.Equal(new[] { "kept", "gone" }, flying.Flights.Select(f => f.Header.RecordingId));
+            Assert.True(flying.Flights[1].Header.LeftoverUntilUT.HasValue);
+            Assert.Equal(new[] { "gone", "kept" }, flying.Flags.Select(f => f.RecordingId));
+
+            runtime.SceneExit();
+            runtime.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+
+            Assert.Equal("kept", Assert.Single(runtime.Rivals.Flights).Header.RecordingId);
+            Assert.Equal("kept", Assert.Single(runtime.Rivals.Flags).RecordingId);
+        }
+
         [Fact]
         public void ARivalThePlayerHasHidden_IsLeftOut_AndEveryOtherOneIsThere()
         {

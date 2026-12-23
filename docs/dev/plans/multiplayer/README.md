@@ -4,8 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-23 (`multiplayer` bf90f5abff) 175 tasks are merged and
-11 spikes flown; 65 are left, in 62 pull requests. 9 of the 65 are in review, 7 more are on the branch
+`task-index.md` E.3 lists what. As of 2026-12-23 (`multiplayer` 08c02df09f) 183 tasks are merged and
+11 spikes flown; 57 are left, in 54 pull requests. 3 of the 57 are in review, 7 more are on the branch
 `mp/lead-land-2026-12-23`, and 7 are merged in part.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
@@ -87,7 +87,7 @@ Counts and waves as of 2026-12-23; a wave counts from today (section 5).
 | MS-1e Two people, two PCs, one evening | 14 (11) | 0 | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
 | MS-2 The four sites | 18 (14) | 0 to 1 | Each player's space center sits at the player's site; launches, recoveries and the editor follow it; stock Kerbin comes back after a race; scripted player B flies from slot 2. | SITES-1 to SITES-3 (R2-12 to R2-14); RACE-11 (T-36); RACE-16, RACE-17 (T-42); the R2-12 / T-50 schedule row (stage S3, flown with or after T-53, wave 2) |
 | MS-3 Edit evidence and self-heal | 7 (2) | 0 to 2 | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9; RACE-8 (T-25); RCI-1 to RCI-9 (T-55) |
-| MS-4 The rival world beyond flight | 30 (19) | 0 to 4 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
+| MS-4 The rival world beyond flight | 30 (27) | 0 to 1 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (4) | 0 to 1 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
 | MS-6 Scoring rules | 13 (5) | 0 to 3 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
@@ -112,8 +112,7 @@ merged tasks):
 - **MS-8:** R3E-21, R6-02, R6-03, R6-07 and R6-08 are merged (#3568); R6-04 is in review (#3574), then R6-11,
   T-37 and the lanes T-40 and T-56.
 - **MS-9, MS-10:** nothing of them is merged. T-51 (MS-10) comes after T-21, and S8 (MS-9) after T-28.
-- **MS-4:** R3W-11, R3W-12, R3W-22 to R3W-25 (in review, #3567); R3W-29, R3W-30, T-47 and the lanes T-27
-  and T-33.
+- **MS-4:** T-47 and the lanes T-27 and T-33. Owed flight: `RaceRivalIsolation` (R3W-30) again.
 - **MS-5:** the lane T-32, and the camera half of R4-11, which is deferred.
 - **MS-6:** the test tooling of R3E-15 and R6-05, the debug completions of R6-01; R3E-09, R3E-25,
   R6-06 (in review, #3574), R6-12 and the lane T-41 (in review, not flown).
@@ -372,7 +371,7 @@ wrong.
 | Race content table | `RaceCore/RaceContentTables.cs`, id `race-content-1` (manifest and link key `contentTableId`), the embedded file `RaceCore/ContentTables/<id>.cfg`, made by `scripts/race/build_content_table.py` from three dumps (stock, ReStock, ReStock+) of lane RACE-22; until it is committed games name no table; a part has one version per install that differs, and any counts (Q-27); refusals `content-table-unknown` and `content-differs` (R1-19, R1-20); creator setting `allowUnscoredPlay` (on by default) and the list `PART_SETS` (`making-history`, `breaking-ground`, `restock-plus`; the ones the creator has installed ticked at first, owner, 2026-12-22) |
 | Uncounted parts and save marks | wire children `REC` / `UNCOUNTED { name ut why }` (`why` = `outside` or `changed`), rows `DISCLOSURE` / `SAVE_MARK { kind detail ut }` and key `contentDiffers` (R3E-09, R3E-25); claim statuses `UncountedParts` and `SaveMarked` (R6-12); tool kind `ContentDiffers = 7` |
 | Launch areas | `SiteRow.LaunchAreas`, read through `LaunchAreaGeometry.Contains` |
-| Line and label style | `PlaybackTrajectoryStyle` (R5-03); label prefix `"<display name> - "` |
+| Line and label style | `PlaybackTrajectoryStyle` (R5-03); label prefix `"<display name>: "` |
 | Ghost map name | `GhostMapPresence.ComposeGhostVesselName`: `Ana: Kerbal X` |
 | Empty catalog for the rival lane | `RecordingPlaybackCatalog.None` (R3W-09); there is no `RivalCatalog` |
 | Race screen messages | Every race screen message, by task. Through one posting site, the sync driver's, landed by R3E-22, which logs `[RaceSync] Message posted:` for each: R3E-22's "<n> shared flights left the game"; R3E-18's clash note (a look or site taken by a later joiner, R1-09's rule), "<name> joined the game" and, to a fifth player, "This game already has four players."; R1-27's "<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on." (the later joiner moves to a free space center; same clash rule); R3E-20's heal message (files put back) and its two-computers message (the folder is being written from two computers; Sync now resumes); R4-07's holder changes, with its "While you were away" message at the first tick after a load; R6-08's two end-of-race messages. Outside the driver, each from its own task: R2-02's refused load (with R1-20's two reasons: a tree or part values that differ in a game that does not allow play without scoring, and the same in one that does when it is loaded from inside another game); R2-08's refused launch, and its snap-back message ("Other launch sites stay off: ...") only if the stock toggle cannot be greyed; R1-21's snap-back message ("Progression settings stay as this game was created") when stock's difficulty window closes with one changed; R1-22's launch warning ("This flight will not score: <part names>"); R3W-19's refused switch to a rival ghost. There are no others (R1-20's warning before a join or load is the stock confirmation dialog, not a screen message) |
@@ -509,12 +508,12 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 62 pull requests that are left (65 tasks) into 5 waves: a task is in
+`task-index.md` puts the 54 pull requests that are left (57 tasks) into 5 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first: what MS-1a still needs, then the rest of the skeleton.
 
-**Ready on 2026-12-23.** 9 tasks are in review in two pull requests and 7 more on the branch
+**Ready on 2026-12-23.** 3 tasks are in review in one pull request and 7 more on the branch
 `mp/lead-land-2026-12-23` ("the join"); merging them comes first. `task-index.md` C.2 has the table with
 the PC use:
 
@@ -523,7 +522,6 @@ the PC use:
 | Sharing | - | R3E-20, then R3E-24 | what was changed or deleted is found and mended |
 | Facts and rules | R6-04, R6-06 | R3E-09; R6-11 | the marks on the board and the end of a race |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, T-19's `sync` (the join) | T-50, T-35, T-36, T-46, T-47 | the critical chain, and the proofs of MS-1d and MS-2 |
-| Rival world | R3W-11, R3W-12, R3W-22 to R3W-25 | R3W-29, R3W-30 | the rest of what a rival leaves in the world |
 | Space centers | R1-27 (the join) | - | the last of the four sites |
 | Board | R4-09's Sync now | T-51 after T-21 | the window's last button and its messages |
 | Setup | R1-26 (the join) | the table of R1-19 | they close MS-1e with Sync now |

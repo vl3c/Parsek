@@ -16,6 +16,12 @@ picked, or none. Every player text about a multiplayer game itself says `game`, 
 the messages of 3.14 below, the tooltips on stock's progression and launch site controls, the label in
 stock's suit window and the length of a day in the Space Race window's hover.
 
+SURFACE CHANGE 2026-12-23, a rival's flag can be read (owner ruling 2026-11-15, multiplayer plan R3W-24 and
+R3W-25, todo MP-RIVAL-FLAGS): in a running multiplayer game, a click within 50 m on a rival's flag opens STOCK's own
+plaque dialog (`KSP.UI.Screens.Flight.Dialogs.FlagPlaqueDialog`) with the rival's site name, plaque text and a last
+line `Planted by <kerbal> (<player>)`. The flag is an object in the world, not an overlay. No Parsek window, dialog,
+message or control.
+
 SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
 MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
 multiplayer game only. No window, dialog, overlay or control.

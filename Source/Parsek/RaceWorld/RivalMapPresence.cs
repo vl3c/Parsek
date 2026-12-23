@@ -60,6 +60,7 @@ namespace Parsek
         /// <summary>A map vessel is a whole stock vessel, so a scene that begins among many flights builds
         /// them over some ticks.</summary>
         internal const int MaxCreatesPerTick = 2;
+        internal const double ListSeconds = 3.0;
 
         // The slack of the own ghosts' placement at the first and last sample.
         private const double EndSlackSeconds = 1e-6;
@@ -81,6 +82,8 @@ namespace Parsek
         private readonly Func<string, bool> isShown;
         private readonly IRivalMapVessels vessels;
         private double nextTick = double.NegativeInfinity;
+        private double nextList = double.NegativeInfinity;
+        private bool listIsOld;
 
         /// <param name="vessels">Null for those of the game.</param>
         internal RivalMapPresence(IReadOnlyList<RivalFlight> flights, RivalStyleSource styles, Func<string, bool> isShown,
@@ -112,12 +115,15 @@ namespace Parsek
         /// <summary>
         /// Where the flight is, by the rules of an own ghost's icon: the recorded orbit, the orbit after the
         /// last sample, the way there, then the samples; past the last one only a flight that ended on the
-        /// ground stays, until its end. Nothing where the flight ghost is not drawn either. Allocates nothing.
+        /// ground stays, until its end. Nothing where the flight ghost is not drawn either. What an ended
+        /// flight left is at the place its header gives, with no file opened. Allocates nothing.
         /// </summary>
         /// <param name="sampleIndex">The caller's, for the search in the samples; -1 to begin with.</param>
         internal static RivalMapPlace Decide(RivalFlight flight, double ut, bool shown, ref int sampleIndex)
         {
             var place = new RivalMapPlace();
+            if (shown && flight.IsLeftoverAt(ut))
+                return LeftoverPlace(flight);
             if (!shown || !flight.HasPayload || flight.Header.IsDebris || !(ut >= flight.StartUT && ut <= flight.EndUT)
                 || flight.IsNotDrawnAt(ut))
                 return place;
@@ -142,6 +148,36 @@ namespace Parsek
             if (TrySample(flight, ut, ref sampleIndex, out place.Sample))
                 place.PlaceKind = RivalMapKind.Sample;
             return place;
+        }
+
+        private static RivalMapPlace LeftoverPlace(RivalFlight flight)
+        {
+            RivalFlightHeader header = flight.Header;
+            if (!RivalLeftover.StandsOnGround(header))
+                return new RivalMapPlace
+                {
+                    PlaceKind = RivalMapKind.Orbit, Segment = RivalLeftover.OrbitOf(header, flight.FlightEndUT, flight.EndUT),
+                };
+            var place = header.EndPlace.Value;
+            return new RivalMapPlace
+            {
+                PlaceKind = RivalMapKind.Sample,
+                Sample = new TrajectoryPoint
+                {
+                    ut = flight.FlightEndUT, bodyName = place.body, latitude = place.latitude, longitude = place.longitude,
+                    altitude = place.altitude,
+                },
+            };
+        }
+
+        /// <summary>How far what a flight left is from a point of the world, NaN when it is nowhere here.</summary>
+        internal static double LeftoverDistance(RivalFlight flight, double ut, Vector3d from)
+        {
+            RivalMapPlace place = LeftoverPlace(flight);
+            CelestialBody body = GhostMapVessels.FindBodyByName(place.BodyName);
+            return !ReferenceEquals(body, null) && TryPlace(flight, place, body, ut, out Vector3d bodyRelative)
+                ? (body.position + bodyRelative - from).magnitude
+                : double.NaN;
         }
 
         private static bool TrySample(RivalFlight flight, double ut, ref int sampleIndex, out TrajectoryPoint sample)
@@ -180,7 +216,8 @@ namespace Parsek
         /// that are somewhere now, moves the ones that changed orbit and removes the ones that are over.
         /// </summary>
         /// <param name="realSeconds">The clock that no time warp moves.</param>
-        /// <returns>Whether it built one.</returns>
+        /// <returns>Whether it is time for a list of the vessels to be made again. Stock makes all of its rows
+        /// new, so while more are to be built that is every <see cref="ListSeconds"/>.</returns>
         internal bool Tick(double ut, double realSeconds)
         {
             if (realSeconds < nextTick)
@@ -224,7 +261,12 @@ namespace Parsek
             if (waiting > 0)
                 ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "map-create-budget", string.Format(CultureInfo.InvariantCulture,
                     "map vessels wait for the next tick: created={0} waiting={1}", created, waiting));
-            return created > 0;
+            listIsOld |= created > 0;
+            if (!listIsOld || waiting > 0 && realSeconds < nextList)
+                return false;
+            listIsOld = false;
+            nextList = realSeconds + ListSeconds;
+            return true;
         }
 
         private void Create(Entry entry, RivalMapPlace place, double ut)
@@ -314,6 +356,12 @@ namespace Parsek
             }
         }
 
+        // Its owner's own word first: with no file opened there is no snapshot.
+        internal static VesselType IconOf(RivalFlight flight)
+        {
+            return flight.Header.LeftoverType ?? TypeOf(flight.GhostVisualSnapshot);
+        }
+
         /// <summary>
         /// The type decides the icon. The ghost's file is a rival's: a type that is no craft's, or none at
         /// all, reads as a ship.
@@ -345,7 +393,7 @@ namespace Parsek
                     return false;
                 var owner = new GhostMapVesselOwner(flight.Header.PlayerId, flight.RecordingId, style);
                 if (!GhostMapVessels.TryLoadGhostProtoVessel(orbit, GhostMapPresence.ComposeGhostVesselName(flight.VesselName, style),
-                        TypeOf(flight.GhostVisualSnapshot), owner, "rival " + flight.RecordingId, out GhostMapVesselLoad load))
+                        IconOf(flight), owner, "rival " + flight.RecordingId, out GhostMapVesselLoad load))
                     return false;
                 pid = load.Vessel.persistentId;
                 built[pid] = new MapGhost { Vessel = load.Vessel, BodyName = place.BodyName };
