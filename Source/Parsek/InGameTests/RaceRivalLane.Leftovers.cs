@@ -26,9 +26,7 @@ namespace Parsek.InGameTests
             }
             CelestialBody body = active.mainBody;
             double now = Planetarium.GetUniversalTime();
-            Orbit own = active.orbit;
-            var orbit = new Orbit(own.inclination, own.eccentricity, own.semiMajorAxis, own.LAN, own.argumentOfPeriapsis,
-                own.meanAnomalyAtEpoch + LeftoverAheadMeters / own.semiMajorAxis, own.epoch, body);
+            Orbit orbit = OrbitAhead(active);
 
             RivalFlightHeader header = LeftoverHeader("orbit", TerminalState.Orbiting, now);
             header.TerminalOrbitBody = body.bodyName;
@@ -39,11 +37,7 @@ namespace Parsek.InGameTests
             header.TerminalOrbitArgumentOfPeriapsis = orbit.argumentOfPeriapsis;
             header.TerminalOrbitMeanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch;
             header.TerminalOrbitEpoch = orbit.epoch;
-            // Stock turns a place into a longitude with the planet as it stands now.
-            Vector3d end = orbit.getPositionAtUT(header.EndUT);
-            TrajectoryPoint last = PointOver(active, body.GetLatitude(end),
-                body.GetLongitude(end) + (now - header.EndUT) * 360.0 / body.rotationPeriod, body.GetAltitude(end));
-            yield return CheckLeftover(header, last, VesselType.Station, null, new[] { orbit.period, 2.0 * orbit.period },
+            yield return CheckLeftover(header, PointOn(orbit, body, now, header.EndUT), VesselType.Station, null, new[] { orbit.period, 2.0 * orbit.period },
                 ut => orbit.getPositionAtUT(ut), body);
         }
 
