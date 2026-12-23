@@ -38,12 +38,13 @@ The start, rails-span and promotion events carry the signed deploy angle of an o
 
 ---
 
-## ~~LOOP-LANDING-HIDES-THE-OTHER-SHIPS~~: every other ship of a looped mission vanished while its lander went down [FOUND and FIXED 2026-12-23 (1.0.6), read in TP-4 `2026-12-23_0933`; player-visible; flight owed]
+## ~~LOOP-LANDING-HIDES-THE-OTHER-SHIPS~~: a ship left at Kerbin vanished while its looped mission's lander went down [FOUND and FIXED 2026-12-23 (1.0.6), read in TP-4 `2026-12-23_0933`; player-visible; flight owed]
 
 - Seen: the Kerbal X Probe (member 7, left in orbit at Kerbin) lost its ghost, icon and orbit line for the whole Duna descent of member 11's ship, about 20,500 s of game time on every run, and came back after the landing. Same line in `2026-11-24_0538` and `2026-12-08_0846`.
-- Cause: `ShouldHideNonDescentMemberForDescentHandoff` hid every non-descent member while the unit phase was `Descent`; the double picture it guards against (the lander's own parking icon beside its descent) is the transfer member's alone. `Done` was already limited to that member.
-- Fix: both phases ask for `TransferMemberIndex`. No other row can be the landing ship: the transfer member's recording runs to the seam, earlier rows of the ship have ended and later ones at the destination are in the descent set.
-- Tests: `DescentTriggerTests` (rule and map resolver), `UnitMemberPlaybackCharacterizationTests` (engine; the pinned transcript moved by this member's block), TP-4 requires member 7 kept and member 11 hidden in `Descent`. The in-game cell `DescentHandoffVisibility` now asks for one descent member and no transfer member.
+- Cause: `ShouldHideNonDescentMemberForDescentHandoff` hid every non-descent member while the unit phase was `Descent`. It guards against one ship showing twice, its parking icon beside its descent.
+- Fix: a member whose data all lies at the launch body or its moons, and which is no descent row's vessel, stays on screen (`LoopUnit.LaunchSideMemberIndices`, `MissionLoopUnitBuilder.SelectLaunchSideMembers`). Hiding the transfer member alone is not enough (review, on a synthetic second ship): the descent set is picked by start and body, so it can hold another ship's later row while that ship's earlier row plays on the raw clock.
+- Left as it was: a second ship that flew to the destination too is still hidden while the landing plays.
+- Tests: `DescentTriggerTests` (rule and map resolver), `LaunchSideMembersTests` (the selection, on the recorded fixture and with a second ship), `UnitMemberPlaybackCharacterizationTests` (engine; the pinned transcript moved by this member's block), TP-4 requires member 7 kept and member 11 hidden in `Descent`. The in-game cell `DescentHandoffVisibility` now asks for one descent member and, beside it, only members that stay at the launch body.
 
 ---
 

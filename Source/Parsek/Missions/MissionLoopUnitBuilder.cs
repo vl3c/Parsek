@@ -791,7 +791,9 @@ namespace Parsek
                     mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts),
                 launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo),
                 arrivalOrbitTurnOf: ArrivalOrbitTurnOf(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo));
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
+                launchSideMemberIndices: SelectLaunchSideMembers(
+                    committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -805,6 +807,41 @@ namespace Parsek
                 stationLock);
 
             return true;
+        }
+
+        /// <summary>
+        /// The members of a descent-trigger unit that the landing leaves on screen
+        /// (<see cref="GhostPlaybackLogic.LoopUnit.LaunchSideMemberIndices"/>): all their data lies at the
+        /// launch body or its moons, and no descent-set member is the same vessel. A member with any data
+        /// elsewhere (coasting to the destination, or already there) is left out: its later row can be in the
+        /// descent set, also under another vessel's identity after a dock. Null when there is none. Pure.
+        /// </summary>
+        internal static int[] SelectLaunchSideMembers(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int[] descentMemberIndices,
+            ReaimMissionPlan? plan, IBodyInfo bodyInfo)
+        {
+            if (descentMemberIndices == null || descentMemberIndices.Length == 0 || !plan.HasValue
+                || committed == null || memberIndices == null || string.IsNullOrEmpty(plan.Value.LaunchBody))
+                return null;
+            string launch = plan.Value.LaunchBody;
+            List<int> kept = null;
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                Recording rec = idx >= 0 && idx < committed.Count ? committed[idx] : null;
+                if (rec == null || Array.IndexOf(descentMemberIndices, idx) >= 0
+                    || Parsek.Reaim.OrbitArrivalTurn.AnyBodyAfter(rec, double.NegativeInfinity,
+                        b => !string.Equals(b, launch, StringComparison.Ordinal)
+                            && !Parsek.Reaim.OrbitArrivalTurn.IsMoonOf(b, launch, bodyInfo.ReferenceBodyName)))
+                    continue;
+                bool sameShipLands = false;
+                for (int d = 0; d < descentMemberIndices.Length && !sameShipLands; d++)
+                    sameShipLands = descentMemberIndices[d] >= 0 && descentMemberIndices[d] < committed.Count
+                        && VesselLaunchIdentity.RecordingsShareVesselIdentity(rec, committed[descentMemberIndices[d]]);
+                if (!sameShipLands)
+                    (kept ?? (kept = new List<int>())).Add(idx);
+            }
+            return kept?.ToArray();
         }
 
         /// <summary>

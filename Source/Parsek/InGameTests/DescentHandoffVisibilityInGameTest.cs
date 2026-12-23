@@ -43,7 +43,7 @@ namespace Parsek.InGameTests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         [InGameTest(Category = "Missions", Scene = GameScenes.FLIGHT,
-            Description = "MERGE GATE (flight descent handoff): on the real re-aim landing mission in the loaded save (s15 'Duna One'), while the shared descent phase is Descent the transfer/loiter member's render decision flips to HIDDEN via the shared ShouldHideNonDescentMemberForDescentHandoff and exactly ONE descent member renders - the ship shows once at the handoff, any other ship of the mission may show too; pre-descent the transfer member renders and the descent member is hidden; post-descent (Done) the transfer member stays hidden (the ship has landed). Skips cleanly when the save has no descent-trigger re-aim mission.")]
+            Description = "MERGE GATE (flight descent handoff): on the real re-aim landing mission in the loaded save (s15 'Duna One'), while the shared descent phase is Descent the transfer/loiter member's render decision flips to HIDDEN via the shared ShouldHideNonDescentMemberForDescentHandoff and exactly ONE descent member renders - the ship shows once at the handoff, only a member that stays at the launch body may show beside it; pre-descent the transfer member renders and the descent member is hidden; post-descent (Done) the transfer member stays hidden (the ship has landed). Skips cleanly when the save has no descent-trigger re-aim mission.")]
         public void DescentHandoff_OneGhostAtHandoff_TransferHiddenWhileDescentPlays()
         {
             if (!IsMissionStoreReady())
@@ -188,11 +188,11 @@ namespace Parsek.InGameTests
                 + $"clip=[{unit.RecordedDeorbitUT.ToString("F0", IC)},{unit.DescentEndUT.ToString("F0", IC)}])");
 
             // ---- ONE GHOST OF THE SHIP AT THE HANDOFF: at the in-descent probe UT exactly one descent-set
-            // member renders and the transfer member does not (the playtest's core check). Any other member
-            // is another ship (a probe left at the launch body) and may render; it is only counted.
+            // member renders (the playtest's core check). A member that stays at the launch body is another
+            // ship and may render; it is only counted. Any other one must not.
             int visibleCount = 0;
             int visibleOthers = 0;
-            bool transferVisible = false;
+            int visibleAway = 0;
             int scanned = 0, badIndex = 0;
             var detail = new StringBuilder();
             for (int k = 0; k < unit.MemberIndices.Length; k++)
@@ -228,8 +228,8 @@ namespace Parsek.InGameTests
                 if (vis)
                 {
                     if (unit.IsDescentMember(m)) visibleCount++;
-                    else if (m == transferIdx) transferVisible = true;
-                    else visibleOthers++;
+                    else if (unit.IsLaunchSideMember(m)) visibleOthers++;
+                    else visibleAway++;
                 }
                 detail.Append(m.ToString(IC)).Append(vis ? "=VISIBLE(" : "=hidden(").Append(why).Append(") ");
             }
@@ -237,9 +237,9 @@ namespace Parsek.InGameTests
                 $"handoff sweep at inUT={inUT.ToString("F0", IC)}: members={unit.MemberIndices.Length.ToString(IC)} "
                 + $"scanned={scanned.ToString(IC)} badIndex={badIndex.ToString(IC)} visible={visibleCount.ToString(IC)} "
                 + $"others={visibleOthers.ToString(IC)} | {detail}");
-            InGameAssert.IsTrue(visibleCount == 1 && !transferVisible,
-                $"exactly ONE descent member and no transfer member must render at the handoff - got {visibleCount.ToString(IC)} "
-                + $"descent visible, transferVisible={transferVisible}: {detail}");
+            InGameAssert.IsTrue(visibleCount == 1 && visibleAway == 0,
+                $"exactly ONE descent member and no other member that left the launch body must render at the handoff - got {visibleCount.ToString(IC)} "
+                + $"descent visible, visibleAway={visibleAway.ToString(IC)}: {detail}");
 
             // ---- (C) POST-DESCENT (Done): the ship has landed - the destination transfer member stays
             // hidden until the cycle ends (nothing circles the parking orbit after the landing) and the

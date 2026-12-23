@@ -732,7 +732,8 @@ namespace Parsek.Tests
                 transferMemberIndex: engage ? 5 : -1,
                 // C1 icon engages exactly when the renderer's deorbit-arc leg first draws (builder-sourced from
                 // BuildLegsForRecording). UNSHIFTED frame (same as RecordedDeorbitUT). NaN → old LoiterPeriod fallback.
-                firstDeorbitLegStartUT: firstDeorbitLegStartUT);
+                firstDeorbitLegStartUT: firstDeorbitLegStartUT,
+                launchSideMemberIndices: engage ? new[] { 0, 7 } : null);
             return new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } },
                 new Dictionary<int, int> { { 0, 0 }, { 5, 0 }, { 7, 0 }, { 49, 0 }, { 50, 0 }, { 51, 0 } });
@@ -821,7 +822,7 @@ namespace Parsek.Tests
 
             // A probe left at the launch body (member 7) is another ship: its icon stays during the descent.
             Resolve(7, 27_000_000.0, Deorbit, tDescent, units, out bool hDescentRideAlong);
-            Assert.False(hDescentRideAlong, "a ride-along that is not the transfer member keeps its icon");
+            Assert.False(hDescentRideAlong, "a member that stays at the launch body keeps its icon");
 
             // LANDED (Done): the transfer member stays hidden until the cycle ends - the ship is on the ground,
             // so nothing circles the parking orbit. The descent member is hidden too (its clip is over).
@@ -938,12 +939,25 @@ namespace Parsek.Tests
             {
                 Assert.False(GhostPlaybackLogic.ShouldHideNonDescentMemberForDescentHandoff(
                     unit, other, TriggerUT(0) + 400.0, 0, out DescentTrigger.DescentHeadPhase phaseDescent),
-                    "member " + other + " is another ship: the landing does not replace it");
+                    "member " + other + " stays at the launch body: the landing does not replace it");
                 Assert.Equal(DescentTrigger.DescentHeadPhase.Descent, phaseDescent);
             }
             // A descent member never takes this hide, in Done either (its own head owns it).
             Assert.False(GhostPlaybackLogic.ShouldHideNonDescentMemberForDescentHandoff(
                 unit, 49, TriggerUT(0) + (DescentEnd - Deorbit) + 50.0, 0, out _));
+        }
+
+        [Fact]
+        public void HandoffHide_Descent_AMemberThatLeftTheLaunchBody_Hidden()
+        {
+            // The same unit with nobody named launch-side: a second ship that flew to the destination may own
+            // a descent row, so its earlier row hides while the descent plays, and renders again in Done.
+            var unit = DescentUnitFor(BuildDescentUnitWithLoiterPeriod(Tpark));
+            Assert.False(unit.IsLaunchSideMember(7));
+            Assert.True(GhostPlaybackLogic.ShouldHideNonDescentMemberForDescentHandoff(
+                unit, 7, TriggerUT(0) + 400.0, 0, out _));
+            Assert.False(GhostPlaybackLogic.ShouldHideNonDescentMemberForDescentHandoff(
+                unit, 7, TriggerUT(0) + (DescentEnd - Deorbit) + 50.0, 0, out _));
         }
 
         [Fact]
