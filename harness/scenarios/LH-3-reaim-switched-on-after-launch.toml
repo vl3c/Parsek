@@ -37,12 +37,12 @@ id = "LH-3-reaim-switched-on-after-launch"
 #     its later steps ride that loop, so the switch-on after a launch needs its own load.
 #   2 no idle waits / 3 minimal dwell - applied: one explicit-UT WarpToUT, LH-1's 20 s at 1x.
 #   4 / 5 / 6 not applicable: no burn, no coast, no mission. 7 not applicable: no count window.
-#   8 / 9 owed: never flown (tag `pending-flight`); LH-1 took 74 s wall with the same steps.
+#   8 operator; 9 first green flight 73 s wall, LH-1 took 74 s with the same steps.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-23, NEVER FLOWN (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR). duna-park-recorded's Kerbin -> Duna loop switched on 5,000 s after a launch: the loop's first launch is the next window's, 19,653,076 s later, not the one already gone; nothing flies until then; at relaunchUt + 5 s the ship stands on the pad and EnterWatchMode on the tree answers OK."
+description = "LIVE-PROVEN 2026-12-23 (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR). duna-park-recorded's Kerbin -> Duna loop switched on 5,000 s after a launch: the loop's first launch is the next window's, 19,653,076 s later, not the one already gone; nothing flies until then; at relaunchUt + 5 s the ship stands on the pad and EnterWatchMode on the tree answers OK."
 instanceProfile = "stock-minimal"
-tags = ["loop-playback", "reaim", "launch-hold", "screenshots", "pending-flight"]
+tags = ["loop-playback", "reaim", "launch-hold", "screenshots"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-park-recorded"

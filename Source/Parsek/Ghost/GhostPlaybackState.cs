@@ -36,6 +36,11 @@ namespace Parsek
         public int playbackIndex;
         public int kscPlaybackFrameSourceKey;
         public int partEventIndex;
+        // The first event at or after the part-event cursor that changes which parts are drawn, and
+        // the list and cursor it was looked up for (GhostPlaybackLogic.IsPartsChangeDue). Never persisted.
+        internal System.Collections.Generic.List<PartEvent> partsChangeEvents;
+        internal int partsChangeFromIndex = -1;
+        internal double partsChangeUT = double.PositiveInfinity;
         // The loop-unit part mask (a supply route's docked middle-stop stretch hides the
         // station's parts) was last applied at this part-event cursor and unit-set generation;
         // -1 = not applied to the current ghost hierarchy. Never persisted.

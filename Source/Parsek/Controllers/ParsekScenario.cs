@@ -1694,6 +1694,10 @@ namespace Parsek
 
             ctx.Phase = "rewind";
             HandleRewindOnLoad(node, recordings);
+            // The clock this rewind ends on, which the deferred adjustment sets after the load.
+            MissionStore.RestampLoopsAheadOfClock(
+                RecordingStore.RewindUTAdjustmentPending ? RecordingStore.RewindUTAdjustmentTargetUT : rewindWorldUT,
+                RewatchSession.IsActive, "onload:plain-rewind");
             DropStaleLoadedSwitchSegmentSession(plainRewind: true, site: "onload:plain-rewind");
             ReconcileReadableSidecarMirrorsOnLoadIfDisabled();
             // The rewind save's vessels carry the names of its UT: re-apply the
@@ -2164,7 +2168,6 @@ namespace Parsek
                 // the subject list are empty.) Only show the screen message when a tree
                 // was actually unstashed, since the user's only observable action was the
                 // revert itself.
-                bool hadPendingTree = PendingTreeSlot.HasPendingTree;
                 PendingTreeSlot.UnstashPendingTreeOnRevert();
 
                 // Drop orphan ledger actions earned live during the reverted flight that
@@ -2200,17 +2203,6 @@ namespace Parsek
                 // (never-committed) recording tag, so the orphan prune above skips them.
                 LedgerOrchestrator.PruneRevertedFlightStrategyConversionRows(
                     pruneCutoffUT, pruneInclusive);
-
-                if (hadPendingTree)
-                {
-                    // ScreenMessages.PostScreenMessage calls into Unity's UI stack,
-                    // which isn't wired up in xUnit test hosts — typed catch so
-                    // real runtime errors still surface in logs.
-                    try { ParsekLog.ScreenMessage("Recording unstashed (revert)", 4f); }
-                    catch (System.NullReferenceException) { /* xUnit: no KSP UI */ }
-                    catch (System.MissingMethodException) { /* xUnit: no KSP UI */ }
-                    catch (System.TypeInitializationException) { /* xUnit: no KSP UI */ }
-                }
 
                 // Schedule committed resource deduction (singletons may not be ready yet)
                 ParsekLog.Verbose("Scenario", "Scheduling budget deduction coroutine (singletons may not be ready yet)");
@@ -2626,6 +2618,7 @@ namespace Parsek
             // save (HoldSaveAfterColdLoadFault), the stores are this save's.
             ctx.SaveScopedStoresLoaded = true;
             ParsekLog.Verbose("Scenario", "OnLoad: every save-scoped store loaded (cold)");
+            RouteRunPrompt.ResumeUnseenOffer(node);
 
             // Mutual-exclusion reconcile (design §0.6): a tree is EITHER a supply route
             // OR a manually looped recording/mission, never both. Runs AFTER MissionStore
@@ -2729,7 +2722,8 @@ namespace Parsek
                 // 2026-11-06 (todo GUI-D5).
                 AutoCommitPendingTreeOutsideFlight(
                     commitForUninstallGap ? "cold-load uninstall gap" : "cold-load outside-flight",
-                    uninstallGap: commitForUninstallGap);
+                    uninstallGap: commitForUninstallGap,
+                    cutShortSaveUT: coldLoadedSaveUT);
             }
 
             // A flight an earlier load held because its root could not be read comes back as its
@@ -2839,6 +2833,9 @@ namespace Parsek
             ctx.Phase = "file-collection";
             ParsekFileCollector.RunAtLoad(earlyLoadKind, coldBranch: coldBranch, scenario: this,
                 rewatchActive: RewatchSession.IsActive);
+
+            MissionStore.RestampLoopsAheadOfClock(
+                KerbalsModule.ReadLoadedSaveUT(), RewatchSession.IsActive, "onload-tail");
 
             ctx.Phase = "vessel-names-apply";
             VesselNameStore.RunSpawnLinkBackfill(vesselNamesReason);

@@ -65,7 +65,7 @@ namespace Parsek.Tests
             RelativeAnchorResolver.FrameProviderForTesting = () => 7;
             GhostPlaybackLogic.ResetVesselCacheForTesting();
             GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(rec => false);
+            GhostPlaybackLogic.SetLiveVesselsOverrideForTesting(Array.Empty<(uint, string)>);
             // Headless, the stock setting's read throws and is caught on every call.
             StockDebrisSettings.MaxPersistentDebrisForTesting = StockDebrisSettings.UnlimitedBudget;
         }
@@ -79,7 +79,7 @@ namespace Parsek.Tests
             RelativeAnchorResolver.ResetForTesting();
             GhostPlaybackLogic.ResetVesselExistsOverride();
             StockDebrisSettings.MaxPersistentDebrisForTesting = null;
-            GhostPlaybackLogic.ResetLiveSameCraftOverrideForTesting();
+            GhostPlaybackLogic.ResetLiveVesselsOverrideForTesting();
             GhostPlaybackLogic.ResetVesselCacheForTesting();
             FlightRecorder.FrameCountProviderForTesting = null;
             ParsekLog.ResetTestOverrides();
@@ -454,7 +454,7 @@ namespace Parsek.Tests
                 Assert.Equal("terminal state " + state, SpawnRejectReasonText.TerminalState(state));
                 Assert.Equal("recovered after commit (recovery ledger row, terminal " + state + ")",
                     SpawnRejectReasonText.RecoveredAfterCommit(state));
-                Assert.Equal("terminated by the player after commit (termination ledger row, terminal " + state + ")",
+                Assert.Equal("terminated or destroyed after commit (ledger row, terminal " + state + ")",
                     SpawnRejectReasonText.TerminatedAfterCommit(state));
                 Assert.Equal("unfinalized recording, snapshot situation maps to terminal " + state,
                     SpawnRejectReasonText.UnfinalizedSituation(state));

@@ -146,11 +146,23 @@ namespace Parsek.Tests.Logistics
 
             // -- EndpointLost --
             c.Add(C("EndpointLostOrigin",
-                "origin vessel could not be found",
+                "origin vessel could not be found - each run looks again within 100 m of its place;"
+                    + " delete this route if it is gone for good",
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, "origin-no-live-vessel", 0.0)));
+            c.Add(C("EndpointLostOriginInOrbit",
+                "origin vessel could not be found - create the route again from a new flight",
+                LogisticsHoldPresentation.DescribeHold(EndpointLost, "origin-pid-miss-no-surface-fallback", 0.0)));
             c.Add(C("EndpointLostDestination",
-                "destination vessel could not be found - use Re-scan to find it, or delete this route",
+                "destination vessel could not be found - each run looks again within 100 m of its place;"
+                    + " delete this route if it is gone for good",
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, "stop-0-no-live-vessels", 0.0)));
+            c.Add(C("EndpointLostDestinationInOrbit",
+                "destination vessel could not be found - create the route again from a new flight",
+                LogisticsHoldPresentation.DescribeHold(EndpointLost, "stop-0-pid-miss-no-surface-fallback", 0.0)));
+            c.Add(C("EndpointLostDestinationStopped",
+                "destination vessel could not be found - use Re-scan to find it, or delete this route",
+                LogisticsHoldPresentation.DescribeHold(
+                    EndpointLost, "endpoint-destroyed-at-delivery:no-live-vessels", 0.0)));
 
             // -- SourcesStale --
             c.Add(C("SourcesStale",

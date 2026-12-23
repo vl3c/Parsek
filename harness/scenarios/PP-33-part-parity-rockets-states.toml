@@ -1,0 +1,118 @@
+schema = 1
+id = "PP-33-part-parity-rockets-states"
+tier = "operator"
+# PART GHOST PARITY OF THE ROCKET PART PACKS, DEPLOYED STATES (todo PART-PACK-SUPPORT).
+# Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY Heavy Lifters and Expanded, Tundra
+# Exploration, Tundra Technologies and Kerbal Reusability Expansion: every transforming part
+# deployed, open, lit or jettisoned beside its Parsek ghosts in LKO on the modded-rockets
+# install (harness/provision/profiles/modded-rockets.toml). PP-29's shape.
+#
+# The sweep's `source=` filter is the first path segment of a part's model url. The case
+# counts below were read from the packs' configs, not from a sweep, so compare the
+# manifest's case list with the packs on the first flight.
+#
+# WHAT GETS A CASE. `states=all` with no `contexts=` plans every orbit state case of the
+# stock module families and their subclasses (animations, cargo bays, landing gear, lights,
+# panels, jettisons, control surfaces) and no stowed one. Each case photographs the part
+# beside three ghosts: the one the recorded part events pose, the one built from the
+# deployed snapshot, and the stowed reference. Owner ruling R2: states run at the base skin
+# only.
+# WHAT DOES NOT, and prints no line saying so: the packs' own modules
+# (SimpleAdjustableFairings, Tundra's plugin, Kerbal Reusability Expansion's
+# DeployableAeroSurfaces), because PartParityStateRules plans stock families only.
+# The closing PartPacks batch checks those, one ghost of every loaded part that carries one.
+# Parachutes need the air (`contexts=air`) and are not here.
+#
+# SIZING. About 340 parts have such a module, some of them parachutes; at 2.2 to 4 s per
+# case that is 11 to 22 minutes, plus 150 s of boot, load and controls. A run step stops
+# itself after its `maxSeconds` and the next one resumes where it stopped; a step after the
+# sweep is done answers at once. If the last step of a label answers `done=false` the run
+# reads INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate)
+# gate. The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`):
+# there is no baseline, and a difference is a finding to file in
+# docs/dev/todo-and-known-bugs.md. The log pins, per label: the run-step line with
+# `crashed=0` and `controls=ok`, the applier's OK line; once, the `state cases:` line, and
+# no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-29's host and steps; one
+# stowed and one states lane per install. (2) The one game-time wait is an explicit-UT
+# WarpToUT on rails. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6)
+# `[retry] policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps.
+# (7) Recording count pinned at 0. (8) Tier: operator, measured
+# 1165 s. (9) flight_efficiency.py check owed.
+#
+# LIVE-PROVEN 2026-12-23 (run `2026-12-23_0401`, PASS attempt 1, 1165 s).
+description = "LIVE-PROVEN 2026-12-23 (todo PART-PACK-SUPPORT): part ghost parity of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY Heavy Lifters and Expanded, Tundra Exploration, Tundra Technologies and Kerbal Reusability Expansion on modded-rockets: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over five resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-rockets"
+tags = ["part-parity", "ghost-visual", "modded-rockets", "flown", "PP-33"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Five time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp33", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp33", op = "run", source = "Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,TundraTechnologies,KerbalReusabilityExpansion", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The packs' own modules, which the sweep does not plan.
+  { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp33 op=run ok=true label=pp33 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp33 elapsed=[0-9.]+s label=pp33 done=(true|false) ",
+  # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Pinned whole from the green flight (a cell skips when no installed pack carries its modules).
+  "BATCH_COMPLETE v1 total=8 passed=6 failed=0 skipped=2 category=PartPacks scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 5 run steps, the in-game batch 300) come to 3540 s;
+# the rest is the slower boot of the modded install.
+budgetSeconds = 3720
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

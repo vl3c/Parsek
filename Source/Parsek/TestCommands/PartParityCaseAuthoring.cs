@@ -75,7 +75,11 @@ namespace Parsek.TestCommands
         /// <summary>Known texture / mesh switchers (enumerated in a later phase through an
         /// adapter; tagged and captured in the default skin now).</summary>
         internal static readonly string[] TextureSwitchModules =
-            { "FStextureSwitch", "FStextureSwitch2", "FSmeshSwitch", "KSPTextureSwitch", "TextureSwitcher" };
+        {
+            "FStextureSwitch", "FStextureSwitch2", "FSmeshSwitch", "InterstellarMeshSwitch",
+            "InterstellarTextureSwitch", "InterstellarTextureSwitch2", "ModuleBdbSymmetricalPart",
+            "KSPTextureSwitch", "TextureSwitcher",
+        };
 
         /// <summary>FX-only modules (relevant from phase 7).</summary>
         internal static readonly string[] FxModules =

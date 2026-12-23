@@ -127,8 +127,22 @@ namespace Parsek.Tests
             Assert.Contains("scenario.ArmStockActionIntent(marker);", block);
             Assert.DoesNotContain("SetActiveVessel", block);
             string after = body.Substring(g + guard.Length);
-            Assert.Contains("FlightGlobals.SetActiveVessel(target);", after.Substring(after.IndexOf(block, StringComparison.Ordinal) + block.Length));
+            Assert.Contains("FlightGlobals.SetActiveVessel(target)", after.Substring(after.IndexOf(block, StringComparison.Ordinal) + block.Length));
             Assert.Equal(1, CountOf(body, "ArmStockActionIntent("));
+        }
+
+        // catches: PAT-5, the new ship taking over the old one's throttle after the Merge / Discard
+        // dialog switched. Stock's OnSelect does both only when SetActiveVessel switched.
+        [Fact]
+        public void ArmIntentAndSwitchTo_NeutralisesTheControlsOnlyWhenTheMapSwitchHappened()
+        {
+            string body = MethodBody(MapPatchCode(), "private static void ArmIntentAndSwitchTo(");
+            const string switched = "else if (FlightGlobals.SetActiveVessel(target))";
+            int s = IndexOfCall(body, switched);
+            Assert.True(s >= 0, "the map branch must read SetActiveVessel's answer");
+            string block = BlockAfter(body, s + switched.Length);
+            Assert.Contains("MapView.ExitMapView();", block);
+            Assert.Contains("FlightInputHandler.SetNeutralControls();", block);
         }
 
         [Fact]

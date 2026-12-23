@@ -81,8 +81,13 @@ class KerbinEscapeProbeStackDriftTests(unittest.TestCase):
         dwell = [float(t) for t in re.findall(
             r'^\s*\{ cmd = "WarpToUT",\s*args = \{ ut = "([0-9.]+)", maxRate = "1" \}',
             spec, re.M)]
-        self.assertEqual(1, len(dwell), "ASR-9 carries exactly one 1x dwell and no other warp")
-        self.assertEqual(1, len(re.findall(r'^\s*\{ cmd = "WarpToUT"', spec, re.M)))
+        # Act 2 (after the commit) adds one warp past the end and one 1x look in the Tracking
+        # Station, both inside the sphere too: the ship must come back around Kerbin.
+        warps = [float(t) for t in re.findall(
+            r'^\s*\{ cmd = "WarpToUT",\s*args = \{ ut = "([0-9.]+)"', spec, re.M)]
+        self.assertEqual(2, len(dwell), "one 1x dwell before the commit, one in the Tracking Station")
+        self.assertEqual(3, len(warps))
+        self.assertLess(max(warps), exit_ut - 600.0)
         self.assertGreater(dwell[0], _save_ut(text))
         # The commit must come while the probe is still inside Kerbin's SOI: the finalizer,
         # not stock, carries it across the boundary.

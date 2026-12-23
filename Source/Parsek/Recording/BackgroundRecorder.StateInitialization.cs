@@ -810,7 +810,7 @@ namespace Parsek
                 }
                 double seedUT = Planetarium.GetUniversalTime();
                 var seedSets = BuildPartTrackingSetsFromState(state);
-                var seedEvents = PartStateSeeder.EmitSeedEvents(seedSets, partNamesByPid, seedUT, "BgRecorder");
+                var seedEvents = PartStateSeeder.EmitSeedEvents(seedSets, partNamesByPid, seedUT, "BgRecorder", v);
                 if (seedEvents.Count > 0)
                 {
                     treeRecForSeed.PartEvents.AddRange(seedEvents);
@@ -859,7 +859,7 @@ namespace Parsek
 
             double diffUT = Planetarium.GetUniversalTime();
             var diffEvents = PartStateSeeder.EmitDiffEvents(
-                preRails, BuildPartTrackingSetsFromState(state), partNamesByPid, diffUT, "BgRecorder");
+                preRails, BuildPartTrackingSetsFromState(state), partNamesByPid, diffUT, "BgRecorder", vessel: v);
 
             if (diffEvents.Count > 0)
             {

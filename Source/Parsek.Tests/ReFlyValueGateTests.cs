@@ -296,6 +296,7 @@ namespace Parsek.Tests
         {
             var t = new Dictionary<string, bool>(StringComparer.Ordinal);
             t["FacilityDestruction"] = true;
+            t["VesselDestroyed"] = true;
             string[] sealingTypes =
             {
                 "ScienceEarning", "ScienceSpending", "FundsEarning", "MilestoneAchievement",

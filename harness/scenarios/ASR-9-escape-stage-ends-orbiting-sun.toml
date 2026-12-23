@@ -40,6 +40,19 @@ tier = "daily"
 # `horizon-cap` reasons on the Sun, and the endings block (save `terminalState`,
 # `tOrbBody`). NOT C#-dependent: the load, the decouple, the split and the commit tokens.
 #
+# ACT 2 (added 2026-12-23, todo SPAWN-ESCAPE-TRAJECTORY-NEVER-SPAWNS, owner ruling Q10 "spawn on
+# its path"). The crewed stack itself is the ship left on an escape: a plain CommitTree stamps the
+# active vessel from its live situation, ESCAPING, stored as SubOrbital with the open Kerbin conic.
+# So the lane rewinds to the launch save (UT ~402), warps past the recording's end (~430) at the
+# Space Center, where an escaping ship is deferred like an orbiting one, and enters the Tracking
+# Station, which must bring it back as a real ship on that conic. The warp ends at UT 500, far
+# short of the SOI exit (2217) and of the probe's own end (~2277), so the probe stays a ghost.
+# Before the fix (SubOrbital was never spawnable) nothing came back. Literals: `CommitTreeFlight
+# terminal:` ParsekFlight.MergeFlow.cs; `Spawn not needed for` ParsekKSC.cs with the reason of
+# GhostPlaybackLogic.SpawnDecision.cs; `escape terminal orbit for rec=` VesselSpawner.TerminalOrbit.cs;
+# `vessel spawn for #` VesselSpawner.EndOfRecording.cs; `Tracking-station handoff spawned`
+# GhostMapPresence.TrackingStationLifecycle.cs. Flown green 2026-12-23 (`_0801`, 99 s).
+#
 # FAST-LANE CHECKLIST. 1 No host flight leaves Kerbin's SOI without a burn verb, so a
 # by-construction fixture makes it seam only (SOI-3's / ASR-3's precedent). 2 The one
 # wait is an explicit-UT 1x WarpToUT (~13 game s). 3 Minimal dwell. 4-5 n/a: no burn, no
@@ -48,10 +61,11 @@ tier = "daily"
 # (ASR-3's derivation). 8 daily (ASR-3's seam shape). 9 flight_efficiency.py on the first
 # green flight.
 # =====================================================================================
-description = "Owner ruling Q8: a stage left on a Kerbin escape is followed out of Kerbin's SOI to its solar orbit and ends Orbiting the Sun. On kerbin-escape-probe-stack (gs2-orbital-stack's Kerbal X stack moved by construction onto an outbound Kerbin escape hyperbola, SOI exit 1800 s ahead) the probe core is decoupled, both halves dwell at 1x, CommitTree in flight; the probe's commit verdict reads Orbiting around the Sun on a stable final conic. Report-only endings block."
+description = "Owner ruling Q8: a stage left on a Kerbin escape is followed out of Kerbin's SOI to its solar orbit and ends Orbiting the Sun. On kerbin-escape-probe-stack (gs2-orbital-stack's Kerbal X stack moved by construction onto an outbound Kerbin escape hyperbola, SOI exit 1800 s ahead) the probe core is decoupled, both halves dwell at 1x, CommitTree in flight; the probe's commit verdict reads Orbiting around the Sun on a stable final conic. Report-only endings block. Then a rewind and a warp past the end: the crewed stack, itself left on the escape, comes back as a real ship in the Tracking Station (todo SPAWN-ESCAPE-TRAJECTORY-NEVER-SPAWNS)."
 instanceProfile = "stock-minimal"
 tags = ["ASR", "ASR-9", "Q8", "predicted-tail", "final-orbit", "soi-exit", "controlled-child",
-        "kerbin", "sun", "sandbox", "crewed", "reading-run"]
+        "kerbin", "sun", "sandbox", "crewed", "reading-run", "end-spawn", "escape",
+        "rewind-to-launch", "tracking-station"]
 
 [fixture]
 # By construction from gs2-orbital-stack (harness/tools/build_kerbin_escape_probe_stack.py).
@@ -72,12 +86,27 @@ steps = [
   { cmd = "RecordingState",                                                          expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "430", maxRate = "1" },                    expect = "OK", budget = 120 },
   { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # ---- act 2: the crewed stack, left on the escape, comes back ----
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "asr9-rewound" },                       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "500", maxRate = "10" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "asr9-ksc-past-end" },                  expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                     expect = "OK", budget = 120 },
+  # A few seconds of 0.25 s handoff ticks (1x: stock's first-visit intro lock refuses more).
+  { cmd = "WarpToUT",       args = { ut = "515", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "asr9-ts" },                            expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                            expect = "OK" },
 ]
 
 [dimensionsCovered]
 D5  = ["controlled-decoupled-child"]
-D14 = ["kerbin", "scene-flight", "sandbox"]
+D9  = ["rewind-to-launch"]
+D13 = ["terminal-orbit-safety"]
+D14 = ["kerbin", "scene-flight", "scene-ksc", "scene-ts", "sandbox"]
 
 [expectations]
 allowedAnomalies = []
@@ -100,12 +129,25 @@ required = [
   # predicted tail (the solar entry plus its settle span, UT ~2277), which as the event
   # watermark pruned every later event. The save flush's own line is excluded.
   "CreateMilestone: scanning visible events in window UT [0-9]+-4[2-9][0-9], recordingId=[^(]",
+  # ACT 2: the crewed stack ends on the Kerbin escape, the Space Center defers it as an escape...
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-rewound ut=4[0-2][0-9]\\b[\\s\\S]*?\\[KSCSpawn\\] Spawn not needed for #[0-9]+ \"Kerbal X\": orbital vessel deferred to flight scene \\(terminal=SubOrbital on an escape trajectory\\)[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=(?:499|5[0-9][0-9])\\b",
+  # ...and the Tracking Station brings it back on that open conic, as one real ship.
+  # The row that comes back is the committed one or, when the recorder that CommitTree re-takes got
+  # two frames in before StopRecording (0.02 s, a matter of frame timing), its short chain piece.
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=[\\s\\S]*?escape terminal orbit for rec=[\\w-]+ source=escape-terminal-orbit resolved=True body=Kerbin soiTransitions=0 spawnUT=(?:499|5[0-9][0-9])\\.[0-9]+ sma=-1[0-9]+\\.[0-9] ecc=1\\.[45][0-9]+ [\\s\\S]*?Orbital vessel spawn for #([0-9]+) \\(Kerbal X\\) pid=([1-9][0-9]*) [^\\r\\n]*terminal=SubOrbital[\\s\\S]*?Tracking-station handoff spawned #\\1 \"Kerbal X\" pid=\\2 [\\s\\S]*?MISSIONMARK label=asr9-ts ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # C#-DEPENDENT: an escape the finalizer did not close on a stable solar conic.
-  "Terminal reason=(?:final-escape|horizon-cap|soi-transition-cap): body=Sun ",
+  # C#-DEPENDENT: an escape the finalizer did not close on a stable solar conic. The horizon cap
+  # counts only with the final-conic stop on: act 2's spawn path search runs with it off, to its
+  # horizon by design (`BallisticExtrapolator.IsHorizonCapUnexpected`).
+  "Terminal reason=(?:(?:final-escape|soi-transition-cap): body=Sun |horizon-cap: body=Sun [^\\r\\n]*finalConicStop=True)",
   "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=(?:Destroyed|SubOrbital) terminalOrbitBody=Sun",
+  # ACT 2.
+  "escape path refused for rec=",
+  "terminal orbit cannot spawn safely",
+  "Spawn ABANDONED",
+  "Tracking-station handoff skipped duplicate spawn for #[0-9]+ \"Kerbal X\"",
 ]
 
 # C#-dependent; report-only until the arming of 2026-12-22 below.
@@ -115,8 +157,9 @@ terminalStates      = ["Orbiting"]
 terminalOrbitBodies = ["Sun"]
 
 # The active stack keeps its live situation on a plain CommitTree; read, not asserted.
+# Two when the two-frame chain piece above exists.
 [expectations.recordings.endings.vessels."Kerbal X"]
-ended = { min = 1, max = 1 }
+ended = { min = 1, max = 2 }
 
 [expectations.rewind]
 # ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1356`; every bound inverted reds.
@@ -134,8 +177,8 @@ branchPoints   = { JointBreak = { min = 1, max = 1 } }
 
 [runtime]
 # LoadGame 660; WarpToUT and CommitTree at 120 each = 240; the other 6 steps at 120 = 720
-#   -> 1620. 1800 clears it.
-budgetSeconds = 1800
+#   -> 1620; act 2: 300 rewind + 9 steps at 120 = 1380 -> 3000. 3200 clears it.
+budgetSeconds = 3200
 
 [retry]
 policy = "once"

@@ -197,6 +197,22 @@ namespace Parsek.Tests
             Assert.Contains(500.0, run.Released);
         }
 
+        [Fact]
+        public void AStandInHeldForTheFlightHeFlewInTheOwnersSeat_IsPassed_AndReleasedAtItsEnd()
+        {
+            // The recorder's shape: the row names the owner, the seat record names who flew.
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 120.0, 250.0, KerbalEndState.Recovered);
+                RecordingStore.CommittedRecordings[1].GhostVisualSnapshot
+                    .AddNode(KerbalsModule.SeatedStandInNodeName).AddValue("seat", Jeb + "|" + StandIn);
+                SeatStandIn(Jeb, StandIn);
+            }), 50, 100, 120, 200, 250, 251, 300, 400);
+            Assert.Equal(new[] { 100.0, 120.0 }, run.Passed);
+            Assert.Equal(new[] { 250.0, 300.0 }, run.Released);
+        }
+
         private static void SeatStandIn(string owner, string standIn)
         {
             var node = new ConfigNode("PARSEK");

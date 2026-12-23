@@ -198,6 +198,19 @@ namespace Parsek.InGameTests
                 hidden, unsupported, unresolved, notLive, worstHorizontalMeters, bodies ?? string.Empty);
         }
 
+        /// <summary>The Space Center cell's one summary line (<see cref="KscGhostPositionInGameTests"/>).</summary>
+        internal static string FormatKscSummary(int frames, int ghosts, int compared, int ok, int bad,
+            int looped, int outsideWindow, int hidden, int unsupported, int unresolved,
+            double worstHorizontalMeters, string bodies)
+        {
+            return string.Format(IC,
+                "KscGhostPosition summary: scene=SPACECENTER frames={0} ghosts={1} compared={2} ok={3} "
+                + "bad={4} looped={5} outsideWindow={6} hidden={7} unsupported={8} unresolved={9} "
+                + "worstHorizM={10:F2} bodies=[{11}]",
+                frames, ghosts, compared, ok, bad, looped, outsideWindow, hidden, unsupported,
+                unresolved, worstHorizontalMeters, bodies ?? string.Empty);
+        }
+
         private static bool IsFinite(double d) => !double.IsNaN(d) && !double.IsInfinity(d);
     }
 }

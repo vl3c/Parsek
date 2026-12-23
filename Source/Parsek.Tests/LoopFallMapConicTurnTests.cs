@@ -355,9 +355,11 @@ namespace Parsek.Tests
             Assert.Contains("member.rec, chainRunMemberTurnBackScratch[mi]);", poly);
             string bridges = MethodBody(poly, "private int DecideSeamBridges(");
             AssertBefore(bridges, "\"bridge-conic\", segTurnBack)", "sampleSegment = sampleSeg,", "bridge");
-            Assert.Contains("seg.longitudeOfAscendingNode);",
-                MethodBody(ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.SeamBridges.cs"),
-                    "private static Vector3d[] GetBridgeConicSamples("));
+            string bridgeSource = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.SeamBridges.cs");
+            Assert.Contains("new BridgeConicKey(recordingId, seg, tail)",
+                MethodBody(bridgeSource, "private static Vector3d[] GetBridgeConicSamples("));
+            Assert.Contains("System.Math.Round(seg.longitudeOfAscendingNode,",
+                MethodBody(bridgeSource, "internal BridgeConicKey("));
             Assert.Contains("BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);",
                 MethodBody(poly, "private BodyFixedTurn ResolveLegTurnBackSeconds("));
 

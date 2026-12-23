@@ -670,10 +670,17 @@ steps = [
   # cycle 1 is the desync signal - and the `seam-endpoint ... outsideSoi=` reading
   # HERE against cycle 1's is this lane's headline comparison (header section 2).
   { cmd = "TimeJump", args = { ut = "16656007" }, expect = "OK", budget = 300 },
+  # That jump ends the first watch's 3 s hold: the watch follows the relaunched copy, now far away,
+  # into a far watch (todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY), which refuses the next TimeJump.
+  # 3 s at 1x let it take over in full, then it is ended; the watch below is a fresh request.
+  { cmd = "WarpToUT", args = { ut = "16656010", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "16656127" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "16656327" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +115,249.110 offset off the cycle-2 anchor.
   { cmd = "TimeJump", args = { ut = "16656457" }, expect = "OK", budget = 300 },
+  # STEP 5 since 2026-12-23: a fresh second entry, at about 116 km (the far watch was ended above).
+  # Before that, until the hold-end fix:
   # STEP 5: "Watch" again - and READ WHAT IT ACTUALLY MEASURES, which is not a second
   # entry. It answers `enterwatchmode already-watching`, i.e. watch mode SURVIVED the
   # second StartLoopPlayback and the four cycle-2 jumps: idempotency + survival across a
@@ -872,6 +879,8 @@ count = { min = 1, max = 1 }
 #       the frame right after a clock jump (`skip.seed-not-at-clock`, #3427), the only frame it
 #       measured here, and it never saw cycle 2 (header section 2).
 required  = [
+  # The hold at the first watch's end hands over to the relaunched copy.
+  "enterwatchmode complete: index=0[\\s\\S]*?Overlap: hold ended, now following cycle=1\\b[\\s\\S]*?farwatch stop requested state=",
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",

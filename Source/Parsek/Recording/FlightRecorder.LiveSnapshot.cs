@@ -67,6 +67,7 @@ namespace Parsek
                 // A fairing truss kept on after its stage separated is not derivable from
                 // the attach rows; record what the craft actually shows.
                 GhostFairingStructureStamp.StampFromLiveVessel(vessel, node);
+                ModPartModulePoll.StampKeptPanels(vessel, node);
                 cost.fairingMs = LapMs(ref mark, ticksPerSecond);
                 // Crew inventories live on the roster, not in PART nodes: capture them with
                 // the snapshot so a spawn from it restores what the crew carried at this

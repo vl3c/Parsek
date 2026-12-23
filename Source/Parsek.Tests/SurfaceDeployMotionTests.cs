@@ -322,6 +322,141 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Surface deploy deflection"));
         }
 
+        // ------------------------------------------------------------------ the built airbrake pose
+
+        private static ConfigNode SurfaceNode(string name, params string[] keysAndValues)
+        {
+            var node = new ConfigNode("MODULE");
+            node.AddValue("name", name);
+            for (int i = 0; i < keysAndValues.Length; i += 2) node.AddValue(keysAndValues[i], keysAndValues[i + 1]);
+            return node;
+        }
+
+        [Theory]
+        [InlineData(null, 60.0)]
+        [InlineData("true", -60.0)]
+        public void Config_AnAirbrakeTakesStocksSignFromItsConfig(string invert, double expected)
+        {
+            ConfigNode node = SurfaceNode("ModuleAeroSurface", "transformName", "brake", "ctrlSurfaceRange", "60");
+            if (invert != null) node.AddValue("brakeDeployInvert", invert);
+            GhostVisualBuilder.SurfaceDeployConfig c = GhostVisualBuilder.ReadSurfaceDeployConfig(node);
+            Assert.True(c.airbrake);
+            Near(expected, c.deployAngleDeg);
+            node.SetValue("aeroDeployAngle", "200", true);
+            Near(Math.Sign(expected) * 90.0, GhostVisualBuilder.ReadSurfaceDeployConfig(node).deployAngleDeg);
+        }
+
+        [Fact]
+        public void Config_AControlSurfaceKeepsItsConfiguredAngle()
+        {
+            GhostVisualBuilder.SurfaceDeployConfig c = GhostVisualBuilder.ReadSurfaceDeployConfig(
+                SurfaceNode("ModuleControlSurface", "ctrlSurfaceRange", "20", "brakeDeployInvert", "true"));
+            Assert.False(c.airbrake);
+            Near(20.0, c.deployAngleDeg);
+        }
+
+        [Fact]
+        public void SurfaceModules_EachReadsItsOwnConfigNode()
+        {
+            var config = new ConfigNode("PART");
+            config.AddNode(SurfaceNode("ModuleLiftingSurface"));
+            config.AddNode(SurfaceNode("ModuleAeroSurface", "transformName", "brakeL", "ctrlSurfaceRange", "19", "brakeDeployInvert", "true"));
+            config.AddNode(SurfaceNode("ModuleControlSurface", "transformName", "elevon"));
+            config.AddNode(SurfaceNode("ModuleAeroSurface", "transformName", "brakeR", "ctrlSurfaceRange", "19"));
+            // The game puts a module of its own in front: the index is the live part's.
+            var surfaces = GhostVisualBuilder.CollectSurfaceModules(new List<string>
+                { "ModuleLiftingSurface", "KSPModule", "ModuleAeroSurface", "ModuleControlSurface", "ModuleAeroSurface" }, config);
+            Assert.Equal(new[] { 2, 3, 4 }, surfaces.ConvertAll(s => s.Key));
+            Assert.Equal(new[] { "brakeL", "elevon", "brakeR" }, surfaces.ConvertAll(s => s.Value.transformName));
+            Assert.Equal(new[] { -19f, 15f, 19f }, surfaces.ConvertAll(s => s.Value.deployAngleDeg));
+        }
+
+        [Fact]
+        public void Handover_RestoresEverySurfaceOfAPart()
+        {
+            var clips = new List<DeployableGhostInfo>
+            {
+                SurfaceInfo(snaps: false, angle: 25f, neutral: Quaternion.identity),
+                SurfaceInfo(snaps: false, angle: 25f, neutral: Quaternion.identity),
+            };
+            foreach (DeployableGhostInfo clip in clips) clip.clips = clips;
+            Assert.True(GhostPlaybackLogic.ApplyRecordedSurfaceDeflection(clips[1], true, -10f));
+            GhostPlaybackLogic.RestoreBuiltSurfaceDeflection(clips[0]);
+            SameRotation(TrajectoryMath.PureAngleAxis(25f, Vector3.right), clips[1].transforms[0].deployedRot);
+        }
+
+        // ------------------------------------------------------------------ seeds
+
+        [Fact]
+        public void Seeds_CarryTheLiveDeflection_OnEverySeedPath()
+        {
+            var fixedModule = (ModuleAeroSurface)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(ModuleAeroSurface));
+            fixedModule.moduleName = "ModuleAeroSurface";
+            fixedModule.aeroDeployAngle = 60f;
+            fixedModule.ctrlSurfaceRange = 60f;
+            fixedModule.deployInvert = true;
+            Vessel v = ModPartModuleTests.MakeVessel("brake", fixedModule);
+            uint pid = v.parts[0].persistentId;
+            var names = new Dictionary<uint, string> { { pid, "brake" } };
+            var live = new PartTrackingSets();
+            live.deployedAeroSurfaceModules.Add(FlightRecorder.EncodeEngineKey(pid, 0));
+
+            Assert.Equal(-60f, Assert.Single(PartStateSeeder.EmitSeedEvents(live, names, 100.0, "Recorder", v)).value);
+            Assert.Equal(-60f, Assert.Single(PartStateSeeder.EmitDiffEvents(
+                new PartTrackingSets(), live, names, 100.0, "BgRecorder", vessel: v)).value);
+            Assert.Equal(0f, Assert.Single(PartStateSeeder.EmitSeedEvents(live, names, 100.0, "Recorder")).value);
+
+            var promoted = new List<PartEvent>();
+            var fact = new PromotionPartFacts
+            {
+                pid = pid, partName = "brake", aeroSurfaceIndex = 0,
+                spawn = new SnapshotPartBaseline { surfaceDeployed = false },
+            };
+            PartStateSeeder.EmitPromotionStateEvents(live, new List<PromotionPartFacts> { fact },
+                new List<PartEvent>(), promoted, 50.0, 60.0, 100.0, "Recorder", v);
+            Assert.Equal(-60f, Assert.Single(promoted).value);
+        }
+
+        [Fact]
+        public void Promotion_ComparesEachSurfaceWithItsOwnSavedState()
+        {
+            var fact = new PromotionPartFacts
+            {
+                pid = Pid, partName = "flap", aeroSurfaceIndex = 1,
+                spawn = new SnapshotPartBaseline
+                {
+                    surfaceDeployed = false,
+                    deployModuleStates = new List<KeyValuePair<int, bool>>
+                        { new KeyValuePair<int, bool>(1, false), new KeyValuePair<int, bool>(2, true) },
+                },
+            };
+            fact.moduleFamilies[1] = PromotionModuleFamily.AeroSurface;
+            fact.moduleFamilies[2] = PromotionModuleFamily.AeroSurface;
+            var events = new List<PartEvent>();
+            PartStateSeeder.EmitPromotionStateEvents(new PartTrackingSets(), new List<PromotionPartFacts> { fact },
+                new List<PartEvent>(), events, 50.0, 60.0, 100.0, "Recorder");
+            PartEvent evt = Assert.Single(events);
+            Assert.Equal((PartEventType.DeployableRetracted, 2), (evt.eventType, evt.moduleIndex));
+        }
+
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void SteeringMotion_LeavesOnlyTheDeployedSurfaceAlone(bool firstOpen, bool secondOpen)
+        {
+            var first = new DeployableGhostInfo { partPersistentId = Pid, moduleIndex = 1, currentDeployed = firstOpen };
+            var second = new DeployableGhostInfo { partPersistentId = Pid, moduleIndex = 2, currentDeployed = secondOpen };
+            first.clips = second.clips = new List<DeployableGhostInfo> { first, second };
+            var state = new GhostPlaybackState
+                { deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, first } } };
+
+            Assert.Equal(firstOpen, GhostPlaybackLogic.IsDeployablePoseHeldForSurface(state, Pid, 1));
+            Assert.Equal(secondOpen, GhostPlaybackLogic.IsDeployablePoseHeldForSurface(state, Pid, 2));
+            second.transitionActive = true;
+            Assert.True(GhostPlaybackLogic.IsDeployablePoseHeldForSurface(state, Pid, 2));
+        }
+
         // ------------------------------------------------------------------ split seeds
 
         [Fact]

@@ -68,8 +68,12 @@ namespace Parsek
         // Blocking S as well is intentional: the input lock is axis-granular,
         // not key-granular, and pitch-up on an unattended vessel is the same
         // unattended-flight hazard the rest of the mask already mitigates.
+        // The wheels are in it for the same keys: stock binds W / S to the wheel
+        // throttle and A / D to the wheel steering too, so W drove a parked rover
+        // off. THROTTLE_CUT_MAX is Z / X, which stock reads apart from THROTTLE.
         internal const ControlTypes WatchModeLockMask =
-            ControlTypes.STAGING | ControlTypes.THROTTLE |
+            ControlTypes.STAGING | ControlTypes.THROTTLE | ControlTypes.THROTTLE_CUT_MAX |
+            ControlTypes.WHEEL_THROTTLE | ControlTypes.WHEEL_STEER |
             ControlTypes.VESSEL_SWITCHING | ControlTypes.EVA_INPUT |
             ControlTypes.CAMERAMODES | ControlTypes.PITCH;
         // Manual watch entry reaches 200 km (V, 2026-11-30; 300 km before). Exit adds a

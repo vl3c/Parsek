@@ -77,7 +77,9 @@ namespace Parsek
             }
 
             var ids = new HashSet<string>(tree.Recordings.Keys, StringComparer.Ordinal);
-            InertRecordingTrees.HoldFlight(treeNode, kind, reason);
+            // A finished flight waiting for its merge already has its endings.
+            InertRecordingTrees.HoldFlight(treeNode, kind, reason,
+                kind == InertRecordingTrees.HeldActiveKind ? CaptureHeldShipEnds(tree) : null);
             LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard(ids, "held flight " + tree.Id);
             bool armed = false;
             if (kind == InertRecordingTrees.HeldActiveKind)
@@ -289,6 +291,7 @@ namespace Parsek
         private static void CommitHeldFlight(InertRecordingTrees.Entry entry, RecordingTree tree, double clockUT)
         {
             int recordings = tree.Recordings.Count;
+            TakeEndingsKeptAtHold(entry.Node, tree);
             Dictionary<string, bool> decisions = SettleHeldFlightEnds(tree, clockUT);
             InertRecordingTrees.Release(entry);
             PendingTreeSlot.RestorePendingTreeFromSave(tree);

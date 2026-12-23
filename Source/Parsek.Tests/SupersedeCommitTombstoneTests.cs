@@ -855,7 +855,26 @@ namespace Parsek.Tests
                 SupersedeCommit.ReFlyUndoneMessagePrefix + "Jebediah Kerman's death",
             }, shown);
             Assert.Contains(logLines, l =>
-                l.Contains("[Supersede]") && l.Contains("Re-Fly undone message shown"));
+                l.Contains("[Supersede]") && l.Contains("Re-Fly undone message raised"));
+        }
+
+        // catches: the losses line lost in the load that follows the merge dialog (owner ruling
+        // 2026-11-06 promises it). With no sink the post fails the way stock drops it in a load.
+        [Fact]
+        public void CommitTombstones_RetiredDeath_WhileASceneLoads_TheMessageWaits()
+        {
+            ParsekLog.ScreenMessageSinkForTesting = null;
+            StartupNotices.ResetForTesting();
+            InstallOriginClosureFixture("rec_origin", "rec_inside", "rec_outside");
+            var provisional = AddProvisional("rec_provisional", "tree_1",
+                TerminalState.Landed, supersedeTargetId: "rec_origin");
+            var scenario = InstallScenario(Marker("rec_origin", "rec_provisional"));
+            Ledger.AddAction(KerbalDeath("rec_origin", 1060.0, kerbalName: "Jebediah Kerman"));
+
+            MergeThroughJournal(scenario.ActiveReFlySessionMarker, provisional);
+
+            Assert.Equal(1, StartupNotices.PendingCount);
+            StartupNotices.ResetForTesting();
         }
 
         // catches: an interrupted merge's re-run (the journal finisher) showing the message a

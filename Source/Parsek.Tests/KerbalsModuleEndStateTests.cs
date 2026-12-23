@@ -155,10 +155,11 @@ namespace Parsek.Tests
         /// Mirrors <see cref="RecalculationEngine"/>'s dispatch order without
         /// pulling the other eight modules into the fixture.
         /// </summary>
-        private static KerbalsModule Walk(KerbalsModule module, List<GameAction> actions)
+        private static KerbalsModule Walk(
+            KerbalsModule module, List<GameAction> actions, double? nowUT = null)
         {
             module.Reset();
-            module.PrePass(actions);
+            module.PrePass(actions, nowUT);
             for (int i = 0; i < actions.Count; i++)
                 module.ProcessAction(actions[i]);
             module.PostWalk();
@@ -590,9 +591,11 @@ namespace Parsek.Tests
         public void StandIn_StillHoldingTheSlot_IsTheActiveOccupantAndNotRetired()
         {
             var module = new KerbalsModule();
-            var actions = BuildDisplacedStandInFixture(module);
+            BuildDisplacedStandInFixture(module);
+            AddFlight("own", new[] { "Jeb" }, new[] { "Jeb" }, TerminalState.Recovered, 100, 3000);
 
-            Walk(module, actions);
+            // His own flight ended at 2000 (it held him, design 9.3); the owner's lasts to 3000.
+            Walk(module, BuildAssignmentActionsForStore(), 2500);
 
             // The owner is reserved, so the free depth-0 stand-in occupies the
             // slot: active, not retired.

@@ -33,7 +33,7 @@ description = "ASR-8b with Quit to Main Menu in place of the Space Center: the s
 instanceProfile = "stock-minimal"
 tags = ["ASR", "ASR-8c", "rewind-point", "re-fly", "predicted-tail", "armed-chute", "staging",
         "controlled-child", "scene-exit", "main-menu", "cold-load", "crewed", "kerbin",
-        "sandbox"]
+        "sandbox", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs1-armed-chute-drop"

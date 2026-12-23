@@ -1,7 +1,8 @@
 # Plan: launch sites, bases and colonies mods to support (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 
 Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Ranks 1 and 2 were
-started on the owner's word 2026-12-22 ("ok, start work on them") and are built: section 9. Ranks 3 to 7
+started on the owner's word 2026-12-22 ("ok, start work on them"), are built and flew green that day
+(lanes KKS-1 and KSW-1): section 9. Ranks 3 to 7
 are not started. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
 where it was readable; nothing was flown when this was written. Working copy of the same list:

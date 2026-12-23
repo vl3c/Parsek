@@ -278,8 +278,9 @@ namespace Parsek
         /// vessel as a spawn death and spawned it again. Read by
         /// <see cref="RecoveredRecordingEvidence.IsVesselTerminatedRow"/>: the end spawn is
         /// refused and the spawn-death check clears the claim without counting a death. A
-        /// vessel destroyed any other way (a crash, an arrival explosion) writes nothing and
-        /// stays a spawn death, retried within <c>VesselSpawner.MaxSpawnDeathCycles</c>.</para>
+        /// vessel destroyed in play gets a <see cref="VesselDestroyed"/> row instead; only one
+        /// that breaks up right after Parsek put it back writes nothing and stays a spawn death,
+        /// retried within <c>VesselSpawner.MaxSpawnDeathCycles</c>.</para>
         ///
         /// <para>Player terminations only: refused during a Re-Fly session and while crew
         /// events are suppressed. Not resource-impacting, not a strict-block for a supersede,
@@ -326,7 +327,23 @@ namespace Parsek
         /// retired with its owner by a Re-Fly supersede. 45 is taken on the multiplayer branch.
         /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
         /// </summary>
-        ModProgress = 46
+        ModProgress = 46,
+
+        /// <summary>
+        /// A ship a committed recording left in the world was destroyed by a flight that does not
+        /// record it (S2-G1: a base rammed by a lander). <see cref="GameAction.RecordingId"/> is
+        /// the recording of the ship that DID it, not of the one the player controls (empty when
+        /// nothing recorded; <see cref="RecordedShipLosses"/>), so the row goes with that ship's
+        /// flight: a revert or a dropped flight never files it, and a Re-Fly of it retires it.
+        /// The ship's own committed recording is <see cref="GameAction.LostRecordingId"/>; <see cref="GameAction.RecoveredVesselPid"/>,
+        /// <see cref="GameAction.LostVesselGuid"/> and <see cref="GameAction.RecoveredVesselName"/>
+        /// name the lost ship. Read as removal evidence for the ship's recording exactly like
+        /// <see cref="VesselTerminated"/>: never spawned again, and after a rewind to before the
+        /// row's UT held as a ghost until it.
+        /// No value, not resource-impacting, a loss row for the Re-Fly value gate. Explicitly
+        /// numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        VesselDestroyed = 47
     }
 
     /// <summary>
@@ -1128,6 +1145,9 @@ namespace Parsek
 
         internal const string MilestoneRecordReachKey = "milestoneRecordReach";
 
+        internal const string LostRecordingIdKey = "lostRecordingId";
+        internal const string LostVesselGuidKey = "lostVesselGuid";
+
         internal const string MilestoneMannedUTKey = "milestoneMannedUT";
         internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
 
@@ -1283,6 +1303,22 @@ namespace Parsek
         /// 0 on every other action type.
         /// </summary>
         public uint RecoveredVesselPid;
+
+        // ---- Lost ship fields (VesselDestroyed) ----
+
+        /// <summary>
+        /// The committed recording whose ship was destroyed, on a
+        /// <see cref="GameActionType.VesselDestroyed"/> row; the row's
+        /// <see cref="RecordingId"/> is the ship that destroyed it. Null on every other type.
+        /// </summary>
+        public string LostRecordingId;
+
+        /// <summary>
+        /// Launch guid of the destroyed ship on a <see cref="GameActionType.VesselDestroyed"/>
+        /// row. A ship Parsek put back has its own pid and guid; a restored world is searched by
+        /// these and by <see cref="LostRecordingId"/>'s ship. Null on every other type.
+        /// </summary>
+        public string LostVesselGuid;
 
         // ---- Resource scan fields (ResourceScanUnlocked) ----
 
@@ -1640,6 +1676,11 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
                     break;
+                case GameActionType.VesselDestroyed:
+                    SerializeVesselRecovered(node);
+                    if (LostRecordingId != null) node.AddValue(LostRecordingIdKey, LostRecordingId);
+                    if (LostVesselGuid != null) node.AddValue(LostVesselGuidKey, LostVesselGuid);
+                    break;
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
                     break;
@@ -1838,6 +1879,11 @@ namespace Parsek
                 case GameActionType.VesselRecovered:
                 case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
+                    break;
+                case GameActionType.VesselDestroyed:
+                    DeserializeVesselRecovered(node, a);
+                    a.LostRecordingId = node.GetValue(LostRecordingIdKey);
+                    a.LostVesselGuid = node.GetValue(LostVesselGuidKey);
                     break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);

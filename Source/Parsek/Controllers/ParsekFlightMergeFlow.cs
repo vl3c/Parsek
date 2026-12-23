@@ -37,6 +37,7 @@ namespace Parsek
         // Branches every separation the host has seen but not yet written into the tree
         // (owner ruling 2026-11-18, never drop one).
         void FlushPendingSplits(string reason);
+        bool CompleteDeferredSplitBeforeSceneExit(string reason);
         int CompletePendingRewindPointWrites(string reason);
 
         // Host state and services.
@@ -106,6 +107,7 @@ namespace Parsek
             // Before the transient reset clears a parked split recorder.
             if (!ParsekFlight.restoringActiveTree && host.activeTree != null)
             {
+                host.CompleteDeferredSplitBeforeSceneExit("FinalizeTreeOnSceneChangeForCallback:" + scene);
                 host.FlushPendingSplits("FinalizeTreeOnSceneChangeForCallback:" + scene);
                 // As OnSceneChangeRequested does, and for the same reason: a rewind point the
                 // flush above (or the exit save's) authored this frame waits for a frame that
@@ -971,7 +973,8 @@ namespace Parsek
             // (both route through CommitTreeFlight); the merge-dialog path
             // hooks in MergeDialog.MergeCommit. Internally gated (test batch,
             // restore window, prompted-once, dismissed) and never throws.
-            Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
+            using (SettledSceneNotices.SceneChangeFollows(leavesFlightScene))
+                Logistics.RouteRunPrompt.NotifyTreeCommitted(committedTree);
         }
 
         /// <summary>
