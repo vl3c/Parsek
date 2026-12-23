@@ -167,14 +167,23 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 
 ---
 
-## GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL: a ghost disappeared for one frame at the end of a Relative section whose anchor recording had already ended [FILED and FIXED 2026-12-23 from the log of the owner's Steam rewatch of the Duna landing in flight view (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC); xUnit `ParentAnchoredSectionSeamTests.TryGetRelativeSectionEdgeSeam_*`, `CoastArcTests.PastARelativeSectionsLastSample_*`; lane MRW-23, its flight owed; ghosts, watch, low]
+## ~~GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL~~: a ghost disappeared for one frame at the end of a Relative section whose anchor recording had already ended [FILED and FIXED 2026-12-23 from the log of the owner's Steam rewatch of the Duna landing in flight view (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC); xUnit `ParentAnchoredSectionSeamTests.TryGetRelativeSectionEdgeSeam_*`, `CoastArcTests.PastARelativeSectionsLastSample_*`; lane MRW-23 green `2026-12-23_1807`; ghosts, watch, low]
 
 - Seen: the watched return craft 966ee34d blinked out twice for one frame (23 and 26 ms, KSP.log lines 161210 and 161584) at 10x, after the kerbal boarded it in Duna orbit. The owner did not notice it.
 - Cause: its Relative sections are anchored to the lander stage d53dae04, whose recording ends 56 s before this one starts, so the anchor has no pose and the section's body-fixed samples draw the ghost. Two of the sections close 0.16 s and 0.10 s after their last sample; a frame in that stretch found no surface and retired the ghost. Parent-anchored recordings got their seam rule in DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM (v12 archive); a ship with no parent anchor had none.
 - How common: a scan of the owner's c1 career copy found 12 such tails (0.04 to 2.2 s) whose anchor has no pose there, the committed fixtures about 20 (`logs/2026-12-23_relative-tail-scan` on his PC). At 1x a 0.16 s tail is about ten frames; the longest, 34465e0c's fourth in "Mun 8 - CL", hides the ship for 2.2 s, because the coast there is sampled only every 3 to 5 s.
 - Fix (playback only): `DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam` finds the body-fixed samples on both sides of the stretch and `ParsekFlightGhostPositioner.TryGetRelativeEdgeSeamSurface` names what draws it. Where the neighbouring section's own samples cover the UT (the recorder starts most sections with the previous one's last sample) the ghost is drawn as the neighbour draws it, coast arc included, so nothing steps at the boundary; else across a gap of at most 0.5 s on a straight line. A longer hole still retires.
 - The position query (`TryResolvePlaybackWorldPosition`) answers there too. It refused before, which read as an infinite distance: a ghost the player does not watch was hidden by the zone rule before the draw was asked, and a near watch counted those frames towards leaving.
-- Left as it is: a tail followed by an orbit-only section (966ee34d's sixth section, 0.18 s) or ending the recording has no sample to draw towards and can still blink; the map icon has the same stretch (`GhostMapPlacementResolver`, refusal RelativeNotCovered), and so has the Space Center scene (`ParsekKSC.SelectKscInterpolationFrames`).
+- What it does not cover is GHOST-TAIL-LEFTOVERS.
+
+---
+
+## GHOST-TAIL-LEFTOVERS: places where a ghost can still vanish for a moment past a section's last sample [FILED 2026-12-23 with the fix above, from lane MRW-23 `2026-12-23_1807`; ghosts, map, low]
+
+- The map icon: `GhostMapPlacementResolver` does not ask `TryGetRelativeSectionEdgeSeam` and refuses the icon there (`Icon placement refused: rec=#254 ... reason=relative-body-fixed-primary-out-of-range`, about 2 s at UT 3322297.8). What the map draws meanwhile was not looked at.
+- The end of a recording: Jeb's EVA d6b19daf ends 0.16 s after its last sample at the boarding, with no next section to draw towards. His ghost was hidden about 0.25 s until the ship he boarded took over the watch. `IsOnRowEndSeam` is the parent-anchored answer to the same case.
+- A section followed by an orbit-only one (966ee34d's sixth, 0.18 s): no sample to draw towards.
+- The Space Center scene: `ParsekKSC.SelectKscInterpolationFrames` refuses a UT outside the section's own samples (read from the code, not seen).
 
 ---
 

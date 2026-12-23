@@ -20,7 +20,8 @@ id = "MRW-23-rewatch-ghost-past-section-tail"
 # `2026-12-23_1718` INVALID: it asked for a line named "Kerbin 1 - CR", which the Profile has not.
 # Second flight `2026-12-23_1740` INVALID: one jump from the launch ran into the verb's own 240 s
 # limit 8 s before 3207570, where the mission has no recording until 3322144.7. So three jumps: into
-# the low Mun flight that holds the warp at 125x, to its end, then over the hole.
+# the low Mun flight that holds the warp at 125x, to its end, then over the hole. Third flight
+# `2026-12-23_1807` PASS (544 s).
 #
 # WHAT IT READS, at 1x from 3322250 to 3322304:
 #   1. The ghost is drawn across section 4's end (over 100 frames), and never retired in the whole
@@ -34,7 +35,7 @@ tier = "operator"
 description = "Mission Rewatch on the owner's Mun 8 flight (operator-local fixture mun9-c1, c1-career): after Jeb boards Kerbin 1 its ghost is recorded beside a ship whose recording has ended; the ghost stays on screen where a recorded section ends 2.2 s after its last sample, and is never hidden between 3322257 and 3322304; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-23", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
-        "operator-local-fixture", "ghost-motion"]
+        "operator-local-fixture", "ghost-motion", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/local-saves/mun9-c1"
