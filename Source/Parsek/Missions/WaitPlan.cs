@@ -26,6 +26,9 @@ namespace Parsek
         GroundPause = 5,
         /// <summary>The hold at the edge of a sphere of influence, any number of seconds.</summary>
         SoiHold = 6,
+        /// <summary>Whole laps of an orbit between two stations' (<see cref="LadderCircling"/>): saved
+        /// among a run's waits, never a place of a wait search.</summary>
+        CirclingLaps = 7,
     }
 
     /// <summary>What a meeting is with: the thing whose period the error is wrapped into.</summary>

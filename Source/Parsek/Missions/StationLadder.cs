@@ -155,6 +155,9 @@ namespace Parsek
         /// <summary>The first leg's recorded instants a launch can circle at; null while it cannot
         /// (rungs 1, 2 and 4 only).</summary>
         public CirclingDeparture Circling;
+        /// <summary>The same for the leg after the docked wait, back to the start station or on to the
+        /// next one; null while it cannot circle. Only with a place in <see cref="Later"/>.</summary>
+        public CirclingDeparture CirclingBack;
         /// <summary>The docked wait at the destination; unset when none is handed in,
         /// <see cref="StayReason"/> says why its laps are flown as recorded.</summary>
         public StationLadderStay Stay;
@@ -248,7 +251,9 @@ namespace Parsek
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;
-        /// <summary>The same as the route saves it.</summary>
+        /// <summary>The circling of the leg after the docked wait, null for none.</summary>
+        public LadderCircling CirclingBack;
+        /// <summary>Both as the route saves them.</summary>
         public LadderWait[] Later;
         public StationLadderGrid Grid;
         public long GridK;
@@ -448,7 +453,7 @@ namespace Parsek
         internal static bool TryBuildInput(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, string tag,
             out StationLadderInput input, StationLadderCoast coast = null, StationLadderStay stay = default,
-            StationLadderCoast coastBack = null, CirclingDeparture circling = null)
+            StationLadderCoast coastBack = null, CirclingDeparture circling = null, CirclingDeparture circlingBack = null)
         {
             input = null;
             if (!IsLadderConstraintSet(constraints) || double.IsNaN(ut0) || double.IsInfinity(ut0))
@@ -497,6 +502,8 @@ namespace Parsek
                 input.SpanSeconds = circling.SpanSeconds;
             if (stay.IsSet || coastBack != null)
                 ApplyLaterPlaces(input, stay, coastBack);
+            if (input.SearchesLater)
+                input.CirclingBack = circlingBack;
             // With nowhere to wait before it the next station cannot be met on purpose (its dock
             // is then flown as recorded): what the recording holds decides that, never the stations.
             input.MeetsNext = Array.Exists(input.Strict, s => s.Role == StationRole.Next && s.LaterPlaces > 0);
@@ -525,8 +532,8 @@ namespace Parsek
         /// <paramref name="committedLaunches"/> the previous build's announced launches;
         /// <paramref name="buildUT"/> the game UT of the build (NaN: none), which no launch derived
         /// in place of an announced one may precede; <paramref name="stay"/> and
-        /// <paramref name="coastBack"/> where a run can wait after its first dock; <paramref name="circling"/> where it can circle
-        /// before it. False when the input is degenerate. Pure apart from one Verbose line.
+        /// <paramref name="coastBack"/> where a run can wait after its first dock; <paramref name="circling"/> and
+        /// <paramref name="circlingBack"/> where it can circle before it and on the leg after it. False when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildSchedule(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT,
@@ -534,12 +541,12 @@ namespace Parsek
             IReadOnlyList<StationCommittedLaunch> committedLaunches,
             StationLadderBase ladderBase, string tag, StationLadderCoast coast = null,
             double buildUT = double.NaN, StationLadderStay stay = default, StationLadderCoast coastBack = null,
-            CirclingDeparture circling = null)
+            CirclingDeparture circling = null, CirclingDeparture circlingBack = null)
         {
             schedule = null;
             if (double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return false;
-            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay, coastBack, circling))
+            if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, coast, stay, coastBack, circling, circlingBack))
                 return false;
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
@@ -558,6 +565,7 @@ namespace Parsek
                     $"tolD={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s strict={input.Strict.Length.ToString(ic)} " +
                     $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
                     (circling != null ? $"circling=[{circling}] " : "") +
+                    (input.CirclingBack != null ? $"circlingBack=[{circlingBack}] " : "") +
                     (stay.IsSet ? $"stay=[{stay} {input.StayReason ?? "used"}] " : "") +
                     (stay.IsSet || coastBack != null ? $"later=[{string.Join("; ", input.Later)}] " : "") +
                     FormatNext(constraints, input) +
