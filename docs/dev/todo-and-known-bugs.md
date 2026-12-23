@@ -131,13 +131,13 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
-## SCENE-GHOST-RULE-ONE-PLACE: when a ghost shows and when it becomes a real ship is decided once per scene [FILED 2026-12-22 on the owner's pick; comparison test built, moving the scenes OPEN; ghosts, low, no wrong picture known]
+## ~~SCENE-GHOST-RULE-ONE-PLACE: when a ghost shows and when it becomes a real ship is decided once per scene~~ [FILED 2026-12-22 on the owner's pick; DONE 2026-12-23; ghosts, low]
 
-Flight, the map, the Space Center and the Tracking Station each work out for themselves whether a recording shows a ghost and whether it spawns its ship. `SceneGhostRuleTests` puts 14 situations to all four and fails when they disagree without a stated reason. It found ARC-1 (fixed, see PROJECT-REVIEW-2026-12-22) and one difference that stands:
+Flight, the map, the Space Center and the Tracking Station each worked out for themselves whether a recording is history (no ghost, no ship at its end). `SceneGhostRuleTests` puts 16 situations to all four and fails when they disagree without a stated reason. It found ARC-1 (fixed, see PROJECT-REVIEW-2026-12-22) and one more bug:
 
-- A flight cut into pieces with ONE piece set to loop: flight and the map treat every piece as looping (`GhostPlaybackLogic` asks the chain), the Space Center and the Tracking Station only that piece. A piece before it then keeps its ghost out of the historical gate in two scenes and not in the other two. Decide the rule when the scenes move.
+- A flight cut into pieces with ONE piece set to loop: flight and the map treated every piece as looping, the Space Center and the Tracking Station only that piece. A looping piece is never history and keeps its ghost on its predicted end, so with the launch looped, the last piece of a flight that is still coasting showed a second ghost and map line beside the real ship in flight. Decided: only the looped piece loops (design 12.7). The other pieces play at their recorded time whatever their neighbour does, so counting them as looping never gave them a loop.
 
-**Next:** one rule asked by all four, one scene per PR with a flight each, after the open route PRs (3457, 3469) and the multiplayer work on `ParsekFlightPlaybackHost.cs` are in: they edit the same files. The test does not cover mission loop units (their window comes from the mission schedule, not from the recording).
+Fix: `GhostPlaybackLogic.ResolveReplayScope` is the one place the scenes ask (`GhostReplayScope`: hides the ghost, holds the spawn). The flight flags pass, the map line, the Space Center turn, the Tracking Station's create pass, spawn pass and relay pass, and the crew side of the Space Center retirement read it. The differences left between the scenes are by design: the Tracking Station lists the real ship instead of its ghost and takes that ship over when its flight ends, and boosters that replay with their looping parent do so in flight only (the Space Center has no loop clock for them, so they stay history there). Not covered by the test: mission loop units (their window comes from the mission schedule) and those boosters.
 
 Built beside it (2026-12-22): `RecordingCutAndJoinFieldTests` makes every `Recording` field state what happens to it at an optimizer cut, a Re-Fly cut and a join; `RecordedDataAppend` is the one routine that moves recorded data into a recording (four copies before). Seen while listing the fields, none with an effect a 1.0+ save can meet, so left as they are: `TerminalSpawnSupersededByRecordingId` stays on the first half of a cut, a join drops the later row's `SplitCommitEnd`, the optimizer cut does not copy `ChainBranch`.
 
@@ -781,7 +781,7 @@ Leftovers read 2026-12-22 (sequence step L4). Fixed: the map clock of the dockin
 ## PROFILE-SECTION-EDGE-UNKNOWN-ORBIT: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [OPEN: four lanes on split rule version 4]
 
 - All code is built, and B13, B46, BDOCK-1, B14, B11, B5, B6, B15, V3C, RF-21 and B7 (`2026-12-13_1116`) are green on it.
-- Left: CS-6 flew green 2026-12-22. Fly CS-5 again (count 17 to 18; `2026-12-22_2136` was red on the count alone) and CS-7 (window 49-55, longhaul) on stock-tree and KSS-1 (15-16) on stock-minimal; the specs exist, no code first. A red is most likely a count pin to measure again. The same flights are owed for the 2026-12-22 parachute and warp-step changes.
+- Left: CS-6 flew green 2026-12-22. KSS-1 flew 2026-12-23 (`2026-12-23_1318`): its count held, and its one red, a booster that survived its fall and came back as real debris (design 13.1), was the lane's own check, now corrected. Fly CS-5 again (count 17 to 18; `2026-12-22_2136` was red on the count alone) and CS-7 (window 49-55, longhaul) on stock-tree; the specs exist, no code first. A red is most likely a count pin to measure again. The same flights are owed for the 2026-12-22 parachute and warp-step changes.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
