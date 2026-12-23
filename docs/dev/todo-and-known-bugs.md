@@ -42,12 +42,13 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 
 ---
 
-## GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL: a ghost disappeared for one frame at the end of a Relative section whose anchor recording had already ended [FILED and FIXED 2026-12-23 from the log of the owner's Steam rewatch of the Duna landing in flight view (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC); xUnit `ParentAnchoredSectionSeamTests.IsOnRelativeSectionEdgeSeam_*`; its flight owed; ghosts, watch, low]
+## GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL: a ghost disappeared for one frame at the end of a Relative section whose anchor recording had already ended [FILED and FIXED 2026-12-23 from the log of the owner's Steam rewatch of the Duna landing in flight view (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC); xUnit `ParentAnchoredSectionSeamTests.TryGetRelativeSectionEdgeSeam_*`; its flight owed; ghosts, watch, low]
 
 - Seen: the watched return craft 966ee34d blinked out twice for one frame (23 and 26 ms, KSP.log lines 161210 and 161584) at 10x, after the kerbal boarded it in Duna orbit. The owner did not notice it.
 - Cause: its Relative sections are anchored to the lander stage d53dae04, whose recording ends 56 s before this one starts, so the anchor has no pose and the section's body-fixed samples draw the ghost. Two of the sections close 0.16 s and 0.10 s after their last sample; a frame in that stretch found no surface and retired the ghost. Parent-anchored recordings got their seam rule in DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM (v12 archive); a ship with no parent anchor had none.
-- Fix (playback only): `DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam` names the stretch when the neighbouring section's nearest sample is at most 0.5 s from the last (or first) own one, and `ParsekFlightGhostPositioner.TryDrawRelativeSectionEdgeSeam` draws the flat points across it, Relative endpoints through their body-fixed shadow. A longer hole still retires.
-- Left as it is: a section followed by an orbit-only one (966ee34d's last, 0.18 s) has no sample to draw towards and can still blink for a frame; the map icon has the same stretch (`GhostMapPlacementResolver`, refusal RelativeNotCovered).
+- How common: a scan of the owner's c1 career copy found 12 such tails (0.04 to 2.2 s) whose anchor has no pose there, the committed fixtures about 20 (`logs/2026-12-23_relative-tail-scan` on his PC). At 1x a 0.16 s tail is about ten frames.
+- Fix (playback only): `DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam` finds the body-fixed samples on both sides of the stretch, the far one in the neighbouring section and at most 0.5 s away, and `ParsekFlightGhostPositioner.TryDrawRelativeSectionEdgeSeam` draws the ghost between them. A longer hole still retires.
+- Left as it is: a tail followed by an orbit-only section (966ee34d's sixth section, 0.18 s) or ending the recording has no sample to draw towards and can still blink; the map icon has the same stretch (`GhostMapPlacementResolver`, refusal RelativeNotCovered).
 
 ---
 

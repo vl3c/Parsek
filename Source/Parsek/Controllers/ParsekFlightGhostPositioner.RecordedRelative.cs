@@ -712,11 +712,14 @@ namespace Parsek
             return true;
         }
 
+        // The two samples of a Relative section's edge seam; reused, so a drawn seam allocates nothing.
+        private readonly List<TrajectoryPoint> relativeEdgeSeamPair = new List<TrajectoryPoint>(2);
+
         /// <summary>
         /// Draws a Relative section whose anchor has no pose across the short stretch between its
-        /// last body-fixed sample and the next section's first one (or the mirror at its start),
-        /// from the flat points: Relative endpoints through their body-fixed shadow. A
-        /// parent-anchored recording keeps its own coverage contract and never comes here.
+        /// last body-fixed sample and the next section's (or the mirror at its start). Both
+        /// samples are body-fixed and follow the section's anchor in a loop, like the section's own
+        /// shadow. A parent-anchored recording keeps its own coverage contract and never comes here.
         /// </summary>
         private bool TryDrawRelativeSectionEdgeSeam(
             IPlaybackTrajectory trajectory,
@@ -727,27 +730,39 @@ namespace Parsek
         {
             interpResult = InterpolationResult.Zero;
             if (state?.ghost == null
-                || trajectory?.Points == null
+                || trajectory == null
                 || trajectory.ParentAnchorRecordingId != null
-                || !DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
-                    trajectory.TrackSections, target.SectionIndex, targetUT))
+                || !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                    trajectory.TrackSections, target.SectionIndex, targetUT,
+                    out TrajectoryPoint before, out TrajectoryPoint after))
             {
                 return false;
             }
 
-            // The cached index belongs to the section's own frames, so the flat list gets its own.
-            int flatIdx = 0;
+            relativeEdgeSeamPair.Clear();
+            relativeEdgeSeamPair.Add(before);
+            relativeEdgeSeamPair.Add(after);
+            int pairIdx = 0;
             bool ghostWasActive = state.ghost.activeSelf;
-            InterpolateAndPosition(
-                state.ghost,
-                trajectory.Points,
-                ref flatIdx,
-                targetUT,
-                ParsekFlight.ShouldAutoActivateGhost(state),
-                out interpResult,
-                recordingId: target.RecordingId,
-                pointFrameSource: "relative-section-edge-seam",
-                flatPointSections: trajectory.TrackSections);
+            string savedRelativeAnchor = activeRelativeAnchorRecordingId;
+            activeRelativeAnchorRecordingId = GhostPlaybackLogic.TurnBackAnchorKey(target.Section);
+            try
+            {
+                InterpolateAndPosition(
+                    state.ghost,
+                    relativeEdgeSeamPair,
+                    ref pairIdx,
+                    targetUT,
+                    ParsekFlight.ShouldAutoActivateGhost(state),
+                    out interpResult,
+                    recordingId: target.RecordingId,
+                    sectionIndex: target.SectionIndex,
+                    pointFrameSource: "relative-section-edge-seam");
+            }
+            finally
+            {
+                activeRelativeAnchorRecordingId = savedRelativeAnchor;
+            }
             if (!GhostPlaybackEngine.IsInterpolationResultValid(interpResult))
             {
                 if (state.ghost != null && state.ghost.activeSelf != ghostWasActive)
