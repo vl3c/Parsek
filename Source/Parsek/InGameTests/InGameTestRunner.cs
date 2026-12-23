@@ -830,6 +830,7 @@ namespace Parsek.InGameTests
         private int DestroyOrphanedGhostMeshes()
         {
             var engine = ParsekFlight.Instance?.Engine;
+            var rivalEngine = ParsekFlight.Instance?.RivalLane?.Engine;
             int destroyedCount = 0;
             GameObject[] roots =
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
@@ -838,6 +839,8 @@ namespace Parsek.InGameTests
                 if (go == null || !IsOrphanedGhostMeshName(go.name))
                     continue;
                 if (engine != null && engine.OwnsGhostGameObject(go))
+                    continue;
+                if (rivalEngine != null && rivalEngine.OwnsGhostGameObject(go))
                     continue;
                 ParsekLog.Info(Tag,
                     $"Post-abort orphan sweep: destroying unreferenced ghost mesh '{go.name}' " +

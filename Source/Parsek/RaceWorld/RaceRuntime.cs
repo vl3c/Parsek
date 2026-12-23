@@ -84,6 +84,12 @@ namespace Parsek
                 "scene ready scene={0} flights={1} hidden={2}", scene, Rivals.Flights.Count, hidden));
         }
 
+        /// <summary>What this PC keeps of every rival, read from the disk now: for the automation seam.</summary>
+        internal List<RivalStandingVerdict> ReadRivals()
+        {
+            return RivalCache.ReadVerdicts(folder);
+        }
+
         /// <summary>The scene that asked for the rivals ends.</summary>
         internal void SceneExit()
         {

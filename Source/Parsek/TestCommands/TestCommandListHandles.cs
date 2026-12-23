@@ -37,6 +37,10 @@ namespace Parsek.TestCommands
         /// the recovery reference point and the terrain height at fixed sample points
         /// (<see cref="TestCommandSitesReadback"/>).</summary>
         Sites = 7,
+
+        /// <summary><c>kind=rivals</c>: the other players of the race as this PC knows them,
+        /// and their ghosts in the flight scene (<see cref="TestCommandRivalsReadback"/>).</summary>
+        Rivals = 8,
     }
 
     /// <summary>One child slot of a rewind point, already resolved to open/closed.</summary>
@@ -225,6 +229,9 @@ namespace Parsek.TestCommands
         /// <summary>Wire literal for <see cref="ListHandlesKind.Sites"/>.</summary>
         internal const string SitesKindToken = "sites";
 
+        /// <summary>Wire literal for <see cref="ListHandlesKind.Rivals"/>.</summary>
+        internal const string RivalsKindToken = "rivals";
+
         /// <summary>Prefix of the one Info line the applier writes per ENUMERATED route
         /// (the route read-back a reload lane pins between steps; the wire alone is not
         /// in KSP.log).</summary>
@@ -295,7 +302,7 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Parses the REQUIRED <c>kind=</c> arg. Fail-closed and case-sensitive: only the
-        /// seven lowercase literals are accepted, so <c>Rewindpoints</c> / <c>RP</c> /
+        /// eight lowercase literals are accepted, so <c>Rewindpoints</c> / <c>RP</c> /
         /// an empty value are all <see cref="KindArgInvalidReason"/> rather than a
         /// tolerated spelling. Absent is its own reason so a spec author reads "you did
         /// not ask for a family" separately from "that is not a family".
@@ -338,6 +345,10 @@ namespace Parsek.TestCommands
                     kind = ListHandlesKind.Sites;
                     rejectReason = null;
                     return true;
+                case RivalsKindToken:
+                    kind = ListHandlesKind.Rivals;
+                    rejectReason = null;
+                    return true;
                 default:
                     rejectReason = KindArgInvalidReason;
                     return false;
@@ -356,6 +367,7 @@ namespace Parsek.TestCommands
                 case ListHandlesKind.Routes: return RoutesKindToken;
                 case ListHandlesKind.Timeline: return TimelineKindToken;
                 case ListHandlesKind.Sites: return SitesKindToken;
+                case ListHandlesKind.Rivals: return RivalsKindToken;
                 default: return string.Empty;
             }
         }
@@ -886,7 +898,8 @@ namespace Parsek.TestCommands
         /// The chains family's extra Info-line tail, read out of the built payload for
         /// the reason <see cref="CountFromPayload"/> is: <c> evaluated=.. digest=..</c>,
         /// plus <c> expected=.. match=..</c> when the payload carries a comparison; the
-        /// routes family's <c> dormant=..</c>; the sites family's <c> body=.. samples=..</c>.
+        /// routes family's <c> dormant=..</c>; the sites family's <c> body=.. samples=..</c>;
+        /// the rivals family's <c> lane=.. ghosts=..</c>.
         /// Empty for every other family, so their pinned log lines do not move.
         /// </summary>
         internal static string ChainsLogTail(
@@ -897,6 +910,9 @@ namespace Parsek.TestCommands
             if (kind == ListHandlesKind.Sites)
                 return " body=" + ValueOrEmpty(payload, "body")
                     + " samples=" + ValueOrEmpty(payload, "samples");
+            if (kind == ListHandlesKind.Rivals)
+                return " lane=" + ValueOrEmpty(payload, "lane")
+                    + " ghosts=" + ValueOrEmpty(payload, "ghosts");
             if (kind != ListHandlesKind.Chains)
                 return string.Empty;
             string tail = " evaluated=" + ValueOrEmpty(payload, "evaluated")

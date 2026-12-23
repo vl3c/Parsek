@@ -8,6 +8,11 @@ All notable changes to Parsek are documented here.
 
 Not released yet.
 
+### Multiplayer
+
+- **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
+  flown. You can only see them. (MP-RIVALS-IN-FLIGHT)
+
 ### Ghosts
 
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**

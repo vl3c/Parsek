@@ -209,6 +209,34 @@ namespace Parsek.Tests
             Assert.Equal("", Opens(0));
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AnOpenThatFails_IsOfferedOnceAndTheNextFlightFollows(bool throws)
+        {
+            var flights = new[] { Closed("bad", 100, 200), Closed("good", 110, 200) };
+            var asked = new List<string>();
+            var scratch = new List<RivalFlight>();
+            for (int frame = 0; frame < 3; frame++)
+                RivalLaneFrame.OpenNext(flights, 120, Lead, AllShown, scratch, f =>
+                {
+                    asked.Add(f.Header.RecordingId);
+                    if (f == flights[1])
+                        return true;
+                    if (throws)
+                        throw new InvalidOperationException("no such file");
+                    return false;
+                });
+
+            // An open that says it worked and attached nothing is not this method's to judge.
+            Assert.Equal(new[] { "bad", "good", "good" }, asked);
+            Assert.False(flights[0].Playable);
+            Assert.Equal("payload", flights[0].UnplayableReason);
+            Assert.True(flights[1].Playable);
+            Assert.Equal(throws ? 1 : 0, logLines.Count(l => l.Contains("[RivalLane] open threw player=ana rec=bad")
+                && l.Contains("no such file")));
+        }
+
         [Fact]
         public void ASteadyFrameAllocatesNothing()
         {

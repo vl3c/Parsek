@@ -312,7 +312,7 @@ went.
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |
 | R3W-07 | Rival frame: flags and the open queue (pure) | S | R3W-01, R3W-02 | - | - | - | in-game | - | merged #3446 |
 | R3W-08 | `RaceRuntime` scene calls | S | R1-08, R3W-05, R3W-06 | - | - | - | in-game | - | 6 (in review) |
-| R3W-09 | Flight composition (milestone MS-1d) | M | R3W-04, R3W-05, R3W-06, R3W-07, R3W-08, P2a-02, P2a-05, P2a-06, P2a-07, P2b-09, P2b-10, P2c-04, R1-10, R3E-04, T-17, T-19, T-48 | - | - | - | in-game | - | 7 |
+| R3W-09 | Flight composition (milestone MS-1d) | M | R3W-04, R3W-05, R3W-06, R3W-07, R3W-08, P2a-02, P2a-05, P2a-06, P2a-07, P2b-09, P2b-10, P2c-04, R1-10, R3E-04, T-17, T-19, T-48 | - | - | - | in-game | - | 7 (in review) |
 | R3W-10 | Lazy open budget and payload lifetime | M | R3W-09 | - | - | - | in-game | - | 8 |
 | R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | 8 |
 | R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | 9 |
@@ -411,7 +411,7 @@ went.
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 |
 | T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
-| T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | 7 |
+| T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | 7 (in review) |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 |
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
 | T-23 | Isolation byte-identity test (6.4) | - | dropped: work moved to R3W-29 | - | - | - | - | - | - |
@@ -1195,8 +1195,8 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | R3W-08 | `RaceRuntime` scene calls | 6 (in review) |
 | T-19 | `RaceCommand action=sync` | 6 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 6 |
-| R3W-09 | Flight composition (milestone MS-1d) | 7 |
-| T-20 | `ListHandles kind=rivals` | 7 |
+| R3W-09 | Flight composition (milestone MS-1d) | 7 (in review) |
+| T-20 | `ListHandles kind=rivals` | 7 (in review) |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | 7 |
 | T-24 | Lane RACE-2-import-generator-folder | 8 |
 | T-26 | Lane RACE-3-rival-ghosts-flight | 8 |

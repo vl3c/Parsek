@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -92,6 +93,86 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                Directory.Delete(scratch, true);
+            }
+        }
+
+        [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
+            Description = "A rival's flight flies as a ghost beside the player's own: a rival lane of its own over a rival made from what this save shares, at a moment inside one of that rival's flights, opens the flight and has its ghost in its own engine; the ghost has no working collider, is no vessel, is unknown to the player's own engine, and is gone with the lane")]
+        public IEnumerator RivalFlightPlaysAsGhost()
+        {
+            string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-ghost-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratch);
+            ParsekFlightRivalLane lane = null;
+            RaceRuntime race = null;
+            try
+            {
+                var folder = new RaceFolder(scratch);
+                if (!MakeRivalCache(scratch, folder, out string playerId, out _, out string why))
+                {
+                    InGameAssert.Skip(NeedsSharedMission + why);
+                    yield break;
+                }
+                var link = new RaceLink(1, RaceIds.NewRaceId(), RaceIds.NewPlayerId(), 0, "", "", "", "", false, "SANDBOX", "", new string[0]);
+                race = RaceSession.Open(link, folder).Runtime;
+                ParsekFlight host = ParsekFlight.Instance;
+                int vessels = FlightGlobals.Vessels.Count;
+                int committed = RecordingStore.CommittedRecordings.Count;
+
+                // Far before any flight: the lane is built and nothing is opened.
+                ParsekFlightRivalLane.Drive(ref lane, host, race, -1e9, null);
+                InGameAssert.IsFalse(lane.IsStopped, "The lane must be built");
+                int slot = 0;
+                while (slot < lane.Flights.Count && !lane.Flights[slot].Playable)
+                    slot++;
+                if (slot == lane.Flights.Count)
+                {
+                    InGameAssert.Skip("Needs a shared flight that this install can play");
+                    yield break;
+                }
+                RivalFlight flight = lane.Flights[slot];
+                InGameAssert.IsFalse(flight.HasPayload, "Nothing is opened before its time");
+                double ut = 0.5 * (flight.StartUT + flight.EndUT);
+
+                GhostPlaybackState state = null;
+                for (int frame = 0; frame < 300 && state?.ghost == null; frame++)
+                {
+                    ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
+                    InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
+                    if (lane.VerdictOf(slot) == RivalLaneVerdict.NotDrawn)
+                        ut += 0.1 * (flight.EndUT - ut);
+                    lane.Engine.TryGetGhostState(slot, out state);
+                    yield return null;
+                    lane.ReapplyAtLateUpdate();
+                }
+                InGameAssert.IsTrue(flight.HasPayload, "The flight is opened, verdict " + lane.VerdictOf(slot) + " " + flight.UnplayableReason);
+                InGameAssert.IsNotNull(state, "The rival's engine has a ghost for it, verdict " + lane.VerdictOf(slot));
+                InGameAssert.AreEqual(vessels, FlightGlobals.Vessels.Count, "No vessel comes or goes");
+                InGameAssert.AreEqual(committed, RecordingStore.CommittedRecordings.Count, "Nothing joins the own recordings");
+                // A ghost too far away to be seen has no mesh.
+                UnityEngine.GameObject ghost = state.ghost;
+                bool mesh = ghost != null;
+                if (mesh)
+                {
+                    foreach (UnityEngine.Collider collider in ghost.GetComponentsInChildren<UnityEngine.Collider>(true))
+                        InGameAssert.IsFalse(collider.enabled, "No collider of a rival's ghost works, got " + collider.name);
+                    InGameAssert.IsNull(ghost.GetComponentInChildren<Vessel>(true), "The ghost is no vessel");
+                    InGameAssert.IsFalse(host.Engine.OwnsGhostGameObject(ghost), "The own engine does not know the ghost");
+                }
+
+                lane.Dispose();
+                lane = null;
+                InGameAssert.IsNull(race.Rivals, "The race gives its store back");
+                yield return null;
+                InGameAssert.IsTrue(ghost == null, "The ghost is gone with the lane");
+
+                ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
+                    "RaceRivalLane flight plays OK: player={0} rec={1} body={2} mesh={3}", playerId,
+                    flight.Header.RecordingId, state.lastInterpolatedBodyName, mesh));
+            }
+            finally
+            {
+                lane?.Dispose();
                 Directory.Delete(scratch, true);
             }
         }

@@ -1781,6 +1781,32 @@ cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22
 recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
 the game; multiplayer T-47 brings a flown flight with one.
 
+## MP-RIVALS-IN-FLIGHT: a rival's flight plays as a ghost in the flight scene [BUILT 2026-12-23, branch `mp/r3w-09-flight-rival-lane`; multiplayer R3W-09 and T-20, design 7.7, 15.6]
+
+What: `ParsekFlightRivalLane` runs a second ghost engine beside the player's own, over the flights of the
+race's `RivalStore`. A flight's files are opened 60 s of game time before it starts, one flight per frame.
+The two engines share the frame and, in a race, the spawn budget.
+
+Decided in it:
+
+- **A fault in a rival's files stops the rivals for the scene**, never the player's own flight.
+- **Two engines, two log memories**: `ParsekLog.EnterLane`. Every line of the rival engine ends in
+  ` | lane=rival`.
+- **Nothing of a rival is watched, spawned or counted** in the player's diagnostics.
+
+Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
+`stopped for this scene: ...` (error). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
+`ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
+`RaceRivalLane.RivalFlightPlaysAsGhost`, not flown. Owed: suits and colors on the ghosts (R5-09), the open budget
+under warp (R3W-10), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
+
+The own lane hands the ghost over at both places (`isChainSeamSuccessor`, `isSeatDismountSuccessor`). A
+rival's header names no previous piece, so the next ghost is built over some frames and settles hidden first:
+a short blank, never a wrong picture. Closing it needs the chain id, index and branch of the shared tree file
+(R3E-02) in `RivalFlightHeader`. Design 7.7 says it.
+
 ## MP-RIVAL-SCENE-CALLS: a scene reads the rivals' flights when it begins and drops them when it ends [BUILT 2026-12-23, branch `mp/r3w-08-rival-scene-calls`; multiplayer R3W-08 and R3W-27, design 15.5, 15.6; no player-visible change, no scene calls it until R3W-09]
 
 What: `RaceRuntime.SceneReady` builds the `RivalStore` from this PC's own files, `SceneExit` drops it, and

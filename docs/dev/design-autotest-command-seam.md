@@ -1930,7 +1930,7 @@ No side effects, so every refusal is `REJECTED` and there is no `ERROR` terminal
 
 | arg | values | meaning |
 |---|---|---|
-| `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
+| `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `rivals` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
 | `expectDigest` | eight lowercase hex digits | OPTIONAL, `kind=chains` only. The digest of an earlier chains capture, normally `${<label>.digest}`; the answer then carries `expected=` and `match=`. On any other family `REJECTED expect-digest-kind-mismatch`; any other shape (including an unsubstituted `${...}`) `REJECTED expect-digest-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_digest`. |
 
 **Payload grammar.** Every value is `InvariantCulture` and percent-encoded on the wire
@@ -2080,10 +2080,29 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   like every non-chains family (T-46 adds a tolerance comparator). First consumer:
   RACE-0-stock-sites-baseline.
 
+- `kind=rivals count=<n> truncated=<b> lane=<no-race|none|on|stopped> rival<i>=<first 8 of the player
+  id> rival<i>slot=<site slot> rival<i>look=<look> rival<i>seq=<share number> rival<i>recs=<recordings>
+  rival<i>files=<here>/<all> rival<i>ghosts=<m> ghosts=<total> ghost<j>=<recording id>
+  ghost<j>player=<first 8> ghost<j>body=<body> ghost<j>alt=<m> ghost<j>verdict=<verdict>
+  ghost<j>mesh=<b> ghost<j>vessel=<b> ghost<j>colliders=<n> ghost<j>commNet=<b>`
+  (`TestCommandListHandlesRivals.cs`, pure `TestCommandRivalsReadback`; multiplayer T-20). The rivals
+  this PC knows, read from its own files now (never the shared folder), by player id, at most 8, and the
+  rival flights that have a ghost in the flight scene, by player id then recording id, at most 16.
+  `slot` and `look` come from the standing in effect, else the join record, else `none`; `seq` is 0 with
+  no standing in effect. `lane` is `no-race` in a save with no running race, `none` in a scene that
+  draws no rivals, `stopped` after a fault. `verdict` is what the lane decided about the flight this
+  frame (`play`, `not-drawn`, ...); `body` and `alt` are `none` until the ghost is placed. What a rival's
+  ghost must never be: `vessel` (a vessel hangs on it, or one that is no map marker stands exactly where
+  it is), `colliders` (enabled ones), `commNet` (it relays). Any scene. The summary line gains
+  ` lane=<token> ghosts=<n>`, and the read writes `listhandles rival index=<i> player=.. slot=..
+  look=.. seq=.. recs=.. files=.. ghosts=..` per listed rival and `listhandles rivalGhost index=<j>
+  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=..` per listed ghost,
+  mirrored in `hlib.LISTHANDLES_RIVALS_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-3 (T-26).
+
 **Observability.** One Info line per call, `listhandles kind=<k> count=<n>
 truncated=<b>`, with the chains family appending ` evaluated=<b> digest=<hex8>` and, when
 compared, ` expected=<hex8> match=<b>`, the routes family ` dormant=<n>` and the sites
-family ` body=<b> samples=<m>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
+family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
 with ` expectDigest=<raw>` appended when the refusal is of that arg, the
 way every other verb's refusal does). The enumerated ids themselves are NOT in
 KSP.log (the pump's `exec id=<id> verdict=OK` line carries no payload): they live in

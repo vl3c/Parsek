@@ -110,6 +110,35 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Opens the most urgent flight, if one is wanted. One whose <paramref name="open"/> fails or
+        /// throws is unplayable afterwards, so it never stands in the way of the flight behind it.
+        /// </summary>
+        /// <param name="scratch">Kept by the caller from frame to frame.</param>
+        internal static void OpenNext(
+            IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown,
+            List<RivalFlight> scratch, Func<RivalFlight, bool> open)
+        {
+            SelectOpens(flights, ut, leadSeconds, isShown, 1, scratch);
+            if (scratch.Count == 0)
+                return;
+            RivalFlight flight = scratch[0];
+            string failure = null;
+            try
+            {
+                if (!open(flight))
+                    failure = "payload";
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RivalFlight.LogTag, "open threw player=" + flight.Header.PlayerId
+                    + " rec=" + flight.Header.RecordingId + " " + ParsekLog.DescribeException(ex));
+                failure = "payload";
+            }
+            if (failure != null)
+                flight.MarkUnplayable(failure);
+        }
+
         private static double SecondsUntilStart(RivalFlight flight, double ut)
             => Math.Max(0.0, flight.StartUT - ut);
 
@@ -130,7 +159,7 @@ namespace Parsek
             return flight.IsNotDrawnAt(ut) ? RivalLaneVerdict.NotDrawn : RivalLaneVerdict.Play;
         }
 
-        private static string Token(RivalLaneVerdict verdict)
+        internal static string Token(RivalLaneVerdict verdict)
         {
             switch (verdict)
             {

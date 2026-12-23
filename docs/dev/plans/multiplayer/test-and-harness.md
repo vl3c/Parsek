@@ -784,6 +784,11 @@ Lands in R3W-09's pull request (2026-12-22): the read lands with the ghosts it r
   and the rival ghosts R3W-09's engine draws; R3W-05's own in-game test cell is the store's
   first caller, so this kind adds no first caller). **PC:** through T-26.
 - **Risk:** low.
+- **As built** (R3W-09's pull request): the summary line gains `lane=no-race|none|on|stopped` and
+  `ghosts=<n>`; each rival has `files=<here>/<all>` beside the share number; each ghost has `alt=` and
+  `verdict=` (what the lane decided this frame) for the situation, and `mesh=false` when it is too far
+  away to have one. `vessel=true` also means a vessel stands exactly where the ghost is. Payload,
+  lines and caps: `design-autotest-command-seam.md`, `ListHandles`.
 
 ### T-21 Race evaluator, part 2: structure facets and the verifier row
 

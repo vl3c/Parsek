@@ -837,6 +837,29 @@ cells and stay their own pull requests; the one member that waits for a later ta
   T-48 (the race overlay RACE-10 is staged from). **PC:** yes (the in-game test).
 - **Risk:** medium; first time two engines share a scene; P2b is the protection, and the
   in-game test plus a normal single-player flight lane prove both lanes.
+- **As built** (branch `mp/r3w-09-flight-rival-lane`; todo MP-RIVALS-IN-FLIGHT), where the text above is wrong or
+  silent:
+  - **`Drive`, not `Start`**: the session can come or be replaced a frame after the scene, so one static
+    call per frame builds the lane when `RaceRuntime.Current` changes and drops the old one. The scene's
+    end is in `OnSceneChangeRequested` as well as in `OnDestroy`.
+  - **One log lane instead of keys per engine.** `ParsekLog.EnterLane` gives everything logged inside it a
+    rate-limit and on-change memory of its own and ends each line in ` | lane=rival`. So the engine's, the
+    positioner's, the re-apply's and the zone code's lines are all covered, and none of them changed.
+  - **A fault stops the rivals, never the player's flight**: an exception in the build, the tick or the
+    re-apply is logged once as an error, the ghosts go, and the lane rests until the next scene.
+  - The re-apply of the own lane moved into two methods of `ParsekFlightPlaybackHost` that take the lane
+    and its positioner; both lanes call them. `ApplyZoneRenderingImpl` has a `watchable` argument.
+  - The pause menu silences the rivals' ghosts too, and nothing of the rivals is drawn while a Re-Fly's
+    load is pending, as for the own ghosts.
+  - The lead is 60 s of game time (`OpenLeadSeconds`), one open per frame; R3W-10 owns both.
+  - `RivalLaneFrame.OpenNext` marks a flight whose open fails or throws.
+  - The rival engine has a silent diagnostics sink of its own: the ghost counters and the playback budget
+    of the Diagnostics tab stay those of the player's engine.
+  - **The two short blanks are said out loud, not closed** (design 7.7, todo MP-RIVAL-SEAM-BLANK).
+  - **No `InjectRivalCache`.** The cell makes its rival from what the loaded save shares and picks the
+    moment itself, so it needs no race save, no injected folder and no warp, and runs in any save with a
+    flown mission. RACE-10 still moves onto the staged race with T-17 and T-48.
+
 
 ### R3W-10 Lazy open budget and payload lifetime
 

@@ -2008,6 +2008,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   player's game (owner, 2026-11-15; 6.4). They never loop: a rival flight plays once, at its date.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
+- **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
+  when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
+  only then. The player's own ghosts are handed over there without a gap.
 - **Leftovers.** After a flight ends, what it left stays visible from that game date on: a
   vessel left in orbit stays on its orbit with an orbit line and a map icon in the rival's
   color; a vessel left on a surface stays where it stood. A recovered or destroyed vessel
