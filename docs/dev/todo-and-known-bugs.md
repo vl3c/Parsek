@@ -5934,7 +5934,9 @@ Decided in it:
 Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
 sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
 once today); R3E-18 (a game that just joined must not write before its first import; today it does);
-R3E-21 (a `.tmp` file that a crash leaves stays).
+R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
+about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
+from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).
 
 Gates: `RaceSyncExportTests`, `StandingCodecRoundTripTests`, `OwnMirrorIndexTests`, `StandingDigestTests`,
 `RaceExportSourceTests`, `FormatGoldenRaceExchangeTests` (golden `v5`).

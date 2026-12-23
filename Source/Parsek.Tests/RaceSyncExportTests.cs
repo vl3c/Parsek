@@ -525,6 +525,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheSameKindOfChangeAgain_CarriesItsOwnTime()
+        {
+            SessionAt(At(18, 0));
+            a.Name = "One";
+            Assert.Equal(At(19, 0), SessionAt(At(19, 0)).ExportedRealTime);
+            a.Name = "Two";
+            Assert.Equal(At(20, 30), SessionAt(At(20, 30)).ExportedRealTime);
+            // The dates stay, the files do not.
+            a.Version = 2;
+            Assert.Equal(At(21, 0), SessionAt(At(21, 0)).ExportedRealTime);
+            a.Version = 3;
+            Standing last = SessionAt(At(21, 30));
+            Assert.Equal(At(21, 30), last.ExportedRealTime);
+            Assert.Equal(5, last.Seq);
+        }
+
+        [Fact]
         public void AClockSetBackAMonth_GivesALowerStampAndAHigherNumber()
         {
             SessionAt(Eight);
