@@ -1215,17 +1215,17 @@
   },
   "FactCapture": {
    "levels": {
-    "INFO": 6,
+    "INFO": 8,
     "VERBOSE": 2,
     "WARN": 3
    },
    "modules": {
-    "Config": 2,
+    "Config": 4,
     "Controllers": 5,
     "Patches": 1,
     "Recording": 3
    },
-   "sites": 11
+   "sites": 13
   },
   "FairingGhostVisual": {
    "helperSites": 5,
@@ -2913,30 +2913,30 @@
   "Race": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 9,
+    "ERROR": 10,
     "INFO": 34,
     "VERBOSE": 4,
     "WARN": 10,
     "mixed": 2
    },
    "modules": {
-    "Controllers": 29,
+    "Controllers": 30,
     "Patches": 2,
     "RaceCore": 5,
     "RaceWorld": 23
    },
-   "sites": 59
+   "sites": 60
   },
   "RaceBoard": {
    "levels": {
     "INFO": 4,
-    "VERBOSE": 2
+    "VERBOSE": 3
    },
    "modules": {
     "RaceCore": 2,
-    "RaceWorld": 4
+    "RaceWorld": 5
    },
-   "sites": 6
+   "sites": 7
   },
   "RaceDevInGame": {
    "levels": {
@@ -2959,14 +2959,14 @@
   "RaceExport": {
    "levels": {
     "INFO": 2,
-    "VERBOSE": 4,
+    "VERBOSE": 5,
     "WARN": 1
    },
    "modules": {
-    "RaceExport": 5,
+    "RaceExport": 6,
     "RaceWorld": 2
    },
-   "sites": 7
+   "sites": 8
   },
   "RaceLaunchInGame": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13298,
+  "sites": 13303,
   "tags": 389
  }
 }
