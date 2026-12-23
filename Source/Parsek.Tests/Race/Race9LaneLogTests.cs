@@ -90,6 +90,7 @@ namespace Parsek.Tests.Race
             Line(file, tag, "FrozenWhileRewatching: refused while rewatching, allowed after");
             Line(file, tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=", true.ToString());
             Line(file, tag, "SettingsPagesOpenAndClose: folder=", RaceStatus.FolderOk);
+            Line("RaceDifficultyInGameTests.cs", tag, "ProgressionSettingsHeld: controls grey, nine values held mode=", link.GameMode.ToString());
         }
 
         private static void Sites(RaceLink link)
@@ -138,13 +139,13 @@ namespace Parsek.Tests.Race
             lane.Label("race9-race");
             Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", Categories,
                 " isolated=", "false", " ", "", "strict=", "false", " multi=", "5");
-            Batch("RaceMode", 6, () => RaceMode(bob.Plan.Link));
+            Batch("RaceMode", 7, () => RaceMode(bob.Plan.Link));
             Batch("RaceSites", 3, () => Sites(bob.Plan.Link));
             // SharedFilesAreDerivedInSteps has no committed flight here.
             Batch("RaceExchange", 3, RaceExchange, skipped: 1);
             Batch("SpaceRace", 1, SpaceRace);
             Batch("RaceLooks", 1, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 14, 1);
+            Tally("multi:5", 15, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -168,7 +169,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(23, required.Length);
+            Assert.Equal(24, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -178,9 +179,9 @@ namespace Parsek.Tests.Race
         [InlineData("the creator's site", " slot=1 ", " slot=0 ")]
         [InlineData("not a test game", "testGame=true name=Bob", "testGame=false name=Bob")]
         [InlineData("the shared folder is out of reach", "folder=ok", "folder=unreachable")]
-        [InlineData("a failed cell", "passed=6 failed=0", "passed=5 failed=1")]
+        [InlineData("a failed cell", "passed=7 failed=0", "passed=6 failed=1")]
         [InlineData("a category that runs nothing", "total=3 passed=2 failed=0 skipped=1", "total=3 passed=0 failed=0 skipped=3")]
-        [InlineData("a cell nobody pinned", "total=6 passed=6", "total=7 passed=7")]
+        [InlineData("a cell nobody pinned", "total=7 passed=7", "total=8 passed=8")]
         [InlineData("a category left out", "multi=5", "multi=4")]
         [InlineData("no live module", ".*live module instantiated.*", "")]
         [InlineData("the gate of another race", "(GateIsTrueInARaceSave: raceId=race_).{32}", "${1}00000000000000000000000000000000")]
@@ -191,6 +192,7 @@ namespace Parsek.Tests.Race
         [InlineData("skipped: the local folder", ".*LocalFolderAndShortIds.*", "")]
         [InlineData("skipped: the settings pages", ".*SettingsPagesOpenAndClose.*", "")]
         [InlineData("the settings pages without the folder", "AndClose: folder=ok", "AndClose: folder=folder-missing")]
+        [InlineData("skipped: the held settings", ".*ProgressionSettingsHeld.*", "")]
         [InlineData("skipped: the ground", ".*PatchHeights.*", "")]
         [InlineData("the space center of another site", "CheckHome: slot=1", "CheckHome: slot=0")]
         [InlineData("skipped: the copies", ".*Copies: .*", "")]

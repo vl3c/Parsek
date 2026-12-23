@@ -10,11 +10,12 @@ tier = "operator"
 # their cells need a race save and skip in any other, so the lane makes one: Ana creates a test
 # game, Bob joins it (site 1, so what R2 moves is moved), and the categories run in Bob's save.
 #
-#   RaceMode      6 cells. The race mark survives stock's save and load, and the live module writes
+#   RaceMode      7 cells. The race mark survives stock's save and load, and the live module writes
 #                 back what it read; the gate holds the save's race; an inert Parsek keeps the mark;
 #                 no race file is written during a rewatch; the gate reads the game being entered;
 #                 the two pages Settings opens stand and close (the second needs the race's shared
-#                 folder, which this lane has).
+#                 folder, which this lane has); the nine progression settings are the race's, their
+#                 controls in stock's difficulty window are grey, and a change is set back.
 #   RaceSites     3 cells. The ground of sites 1 to 3, the space center at Bob's site, the copies at
 #                 the three others.
 #   RaceExchange  3 cells. The local race folder on the real disk; stock's rescue ships are shared
@@ -23,10 +24,10 @@ tier = "operator"
 #   SpaceRace     1 cell. Every milestone the race scores is one of stock's.
 #   RaceLooks     1 cell. The crew wears each of the four looks, and Bob's before that.
 #
-# PREDICTED: 6 / 3 / 2 / 1 / 1 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 14
-# passed 13. Until the first flight the split is interim
+# PREDICTED: 7 / 3 / 2 / 1 / 1 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 15
+# passed 14. Until the first flight the split is interim
 # (`MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS`) and the cells' own lines stand in for it:
-# each of the 13 is required below, so any other skipped cell is red already.
+# each of the 14 is required below, so any other skipped cell is red already.
 #
 # A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
 # and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
@@ -109,12 +110,12 @@ required = [
 
   # ---- the batch, INTERIM until its first flight ----
   "runtests start category=RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks isolated=false strict=false multi=5",
-  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceMode scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceMode scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSites scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRace scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceLooks scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=14 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=15 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
 
   # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
   "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",
@@ -123,6 +124,7 @@ required = [
   "FrozenWhileRewatching: refused while rewatching, allowed after",
   "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=True",
   "SettingsPagesOpenAndClose: folder=ok",
+  "ProgressionSettingsHeld: controls grey, nine values held mode=CAREER",
 
   # ---- RaceSites: the last site's ground, Bob's own site, and a copy that stands where it should ----
   "PatchHeights: slot=3 ",

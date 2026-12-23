@@ -30,6 +30,9 @@ tier = "operator"
 # The Continue list may hold games of other race lanes flown on this copy; the texts picked are
 # this lane's own.
 #
+# SETTINGS IS DRAWN ONLY BESIDE THE MAIN WINDOW, and every load of the Space Center starts with that
+# closed: `open window=main` stands before both visits, or the seam answers `window-host-hidden`.
+#
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race19LaneLogTests (xUnit) plays these steps
 # through the code that writes the lines and matches every pattern below against what it wrote,
 # and looks up each text the steps press or read in the source of the pages.
@@ -104,6 +107,7 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Create", setupThen = "Game" }, expect = "OK", budget = 300 },
 
   # ---- what Settings says in it ----
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "settings" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "set" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "Not checked yet." }, expect = "OK" },
@@ -152,6 +156,7 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Continue a game", setupThen = "Continue" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "fresh-career - Sam" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Load", setupThen = "Game" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "open", window = "settings" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "none" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Sam" }, expect = "OK" },

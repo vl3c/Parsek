@@ -100,6 +100,8 @@ namespace Parsek.Tests.Race
             internal readonly ParsekRaceBoot Boot = new ParsekRaceBoot();
             internal string Page = TestCommandUiSetup.PageClosed, Save, Answer = "", NewerIn, NewFolder = "";
             internal bool Multiplayer, Runs;
+            /// <summary>Parsek's windows that are open; a scene starts with none (<c>ParsekKSC.showUI</c> is false in each).</summary>
+            internal readonly HashSet<string> Windows = new HashSet<string>();
             internal RaceSetupForm Create;
             internal RaceJoinForm Join;
             internal RaceSaveScan Scan;
@@ -126,6 +128,7 @@ namespace Parsek.Tests.Race
         {
             RaceSession.Current?.Detach();
             game.Runs = false;
+            game.Windows.Clear();
             game.Boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
         }
 
@@ -140,6 +143,7 @@ namespace Parsek.Tests.Race
             ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(facts), "SPACECENTER");
             game.Save = save;
             game.Runs = true;
+            game.Windows.Clear();
             if (link != null)
                 RaceSession.Open(link, game.Files[save]).Attach();
         }
@@ -368,13 +372,13 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary>The whole lane, step by step as the spec has it.</summary>
-        private string Fly()
+        private string Fly(IEnumerable<Step> steps = null)
         {
             log.Clear();
             shared.Files.Clear();
             var game = new Game19();
             ToMenu(game);
-            foreach (Step step in Steps())
+            foreach (Step step in steps ?? Steps())
             {
                 switch (step.Cmd)
                 {
@@ -406,9 +410,20 @@ namespace Parsek.Tests.Race
                             SetupStep(game, step);
                         else if (step.Arg("op") == "state")
                         {
+                            Assert.True(game.Windows.Contains(step.Arg("window")), step.Arg("window") + " is not open");
                             string key = step.Arg("key"), after = Shown(key);
                             Assert.Equal(step.Arg("value"), after);
                             ParsekLog.Info(Seam, "uiaction state window=settings key=" + key + " want=" + after + " after=" + after + " changed=false frames=1");
+                        }
+                        else
+                        {
+                            Assert.Equal("open", step.Arg("op"));
+                            string window = step.Arg("window");
+                            game.Windows.Add(window);
+                            // What the seam asks of a window it just opened, before it answers OK.
+                            Assert.True(TestCommandUiAction.SettleChecksHostShowUi(UiActionOp.Open));
+                            Assert.False(TestCommandUiAction.SettleRefusedForHiddenHost(window, game.Windows.Contains(TestCommandUiAction.MainWindow)),
+                                window + ": " + TestCommandUiAction.WindowHostHiddenReason);
                         }
                         break;
                     default:
@@ -452,6 +467,20 @@ namespace Parsek.Tests.Race
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
             Assert.DoesNotContain(SharedPath, text);
+        }
+
+        /// <summary>Settings opens in two loads of the Space Center, and each needs Parsek's main window first.</summary>
+        [Fact]
+        public void SettingsWithoutTheMainWindow_IsRefused()
+        {
+            List<Step> all = Steps();
+            Step[] main = all.Where(s => s.Arg("op") == "open" && s.Arg("window") == "main").ToArray();
+            Assert.Equal(2, main.Length);
+            foreach (Step step in main)
+            {
+                var refused = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => { Fly(all.Where(s => s != step)); });
+                Assert.Contains(TestCommandUiAction.WindowHostHiddenReason, refused.Message);
+            }
         }
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
