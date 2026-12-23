@@ -775,10 +775,14 @@ namespace Parsek
         /// <summary>The owning lane's recording id; null for the own timeline.</summary>
         public readonly string RecordingId;
 
-        public GhostMapVesselOwner(string laneId, string recordingId)
+        /// <summary>How the lane's ghost looks; null for one that looks like the player's own.</summary>
+        public readonly PlaybackTrajectoryStyle Style;
+
+        public GhostMapVesselOwner(string laneId, string recordingId, PlaybackTrajectoryStyle style = null)
         {
             LaneId = laneId;
             RecordingId = recordingId;
+            Style = style;
         }
 
         /// <summary>True for the own timeline (no lane).</summary>

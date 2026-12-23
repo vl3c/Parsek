@@ -10,7 +10,7 @@ namespace Parsek
     {
         internal readonly Color Color;
 
-        /// <summary>Complete as it stands, separator included ("Ana - "): a label is prefix + name.</summary>
+        /// <summary>Complete as it stands, separator included ("Ana: "): a label is prefix + name.</summary>
         internal readonly string LabelPrefix;
 
         internal PlaybackTrajectoryStyle(Color color, string labelPrefix)

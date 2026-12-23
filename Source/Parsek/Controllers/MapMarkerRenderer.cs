@@ -235,9 +235,7 @@ namespace Parsek
         /// that name by a test: a reference would tie this file into the large dependency knot. Pure.
         /// </summary>
         internal static string ResolveLabelText(string label, PlaybackTrajectoryStyle style)
-            => style == null
-                ? "Ghost: " + (label ?? "(unknown)")
-                : "Ghost: " + style.LabelPrefix + (label ?? "(unknown)");
+            => (string.IsNullOrEmpty(style?.LabelPrefix) ? "Ghost: " : style.LabelPrefix) + (label ?? "(unknown)");
 
         /// <summary>
         /// Draw a marker for a world-space position (tracking station path).

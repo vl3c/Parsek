@@ -289,6 +289,13 @@ namespace Parsek.Tests.Race
                     Invoke = v => new RaceSitesWorld().TintNewBuilding(null, 0),
                 }
             },
+            {
+                "RaceSuitDyePatch.Postfix", new Entry
+                {
+                    Ungated = "asks RaceLooks.Active, which is there while a session's looks are; the category RaceLooks sets one of its own in any save",
+                    Invoke = v => { Assert.Null(RaceLooks.Active); RaceSuitDyePatch.Postfix(null, null, null, null); },
+                }
+            },
             { "RaceLooks.OnKerbalAdded", new Entry { Ungated = LooksOnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = LooksOnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "UncountedPartsWarning.HandleFlightReady", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },

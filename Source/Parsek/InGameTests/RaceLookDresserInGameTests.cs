@@ -16,7 +16,7 @@ namespace Parsek.InGameTests
         public RaceLookDresserInGameTests(InGameTestRunner runner) { this.runner = runner; }
 
         [InGameTest(Category = "GhostVisuals", Scene = GameScenes.FLIGHT,
-            Description = "R5-08: every recorded kerbal, in each race look, with the installed suits and as if no expansion were installed, builds a ghost that draws stock's suit of that look; the copies go with the ghost and the prefabs keep theirs")]
+            Description = "R5-08: every recorded kerbal, in each race look, with the installed suits and as if no expansion were installed, builds a ghost that draws stock's suit of that look, dyed where the look asks for it; the copies go with the ghost and the prefabs keep theirs")]
         public IEnumerator EvaGhostDressedForEachLook()
         {
             string[] recorded = Enumerable.Range(0, RaceLookTable.LookCount)
@@ -29,7 +29,7 @@ namespace Parsek.InGameTests
                 if (body != null) prefabTextures[body] = body.mainTexture;
             }
 
-            int ownSuit = 0, replaced = 0;
+            int ownSuit = 0, replaced = 0, dyed = 0;
             var copies = new List<Material>();
             var roots = new List<GameObject>();
             Recording rec = GhostMaterialDressingInGameTests.BuildRecording(recorded);
@@ -74,6 +74,10 @@ namespace Parsek.InGameTests
                             }
                             InGameAssert.IsTrue(drawn.GetTexture("_BumpMap") == suit.defaultNormalTexture,
                                 where + ": the body has another suit's bump map");
+                            int? dye = RaceLookTable.DyeOf(instead, look);
+                            InGameAssert.IsTrue(drawn.color == (dye.HasValue ? RaceSuitDye.ColorOf(dye.Value) : prefabBody.sharedMaterial.color),
+                                where + ": the body has the color " + drawn.color);
+                            dyed += dye.HasValue ? 1 : 0;
                             InGameAssert.IsTrue(drawn != prefabBody.sharedMaterial, where + ": the prefab's own material was dressed");
                             copies.Add(drawn);
                             replaced++;
@@ -86,7 +90,7 @@ namespace Parsek.InGameTests
                 for (int i = 0; i < 3; i++) yield return null;
                 int left = copies.Count(m => m != null);
                 int changed = prefabTextures.Count(p => p.Key == null || p.Key.mainTexture != p.Value);
-                string summary = $"RaceLookDresser: ownSuit={ownSuit} replaced={replaced} copiesLeft={left} prefabsChanged={changed}";
+                string summary = $"RaceLookDresser: ownSuit={ownSuit} replaced={replaced} copiesLeft={left} prefabsChanged={changed} dyed={dyed}";
                 ParsekLog.Info("InGameTest", summary);
                 InGameAssert.IsTrue(replaced >= 2 * recorded.Length, "too few replaced suits: " + summary);
                 InGameAssert.IsTrue(left == 0 && changed == 0, summary);

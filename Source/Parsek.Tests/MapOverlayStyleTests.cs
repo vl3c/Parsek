@@ -15,7 +15,7 @@ namespace Parsek.Tests
     public class MapOverlayStyleTests
     {
         private static readonly PlaybackTrajectoryStyle Ana =
-            new PlaybackTrajectoryStyle(new Color(0.9f, 0.4f, 0.2f, 1f), "Ana - ");
+            new PlaybackTrajectoryStyle(new Color(0.9f, 0.4f, 0.2f, 1f), "Ana: ");
 
         private static void AssertColor(Color expected, Color actual)
         {
@@ -45,9 +45,9 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Kerbal X", "Ghost: Kerbal X", "Ghost: Ana - Kerbal X")]
-        [InlineData("", "Ghost: ", "Ghost: Ana - ")]
-        [InlineData(null, "Ghost: (unknown)", "Ghost: Ana - (unknown)")]
+        [InlineData("Kerbal X", "Ghost: Kerbal X", "Ana: Kerbal X")]
+        [InlineData("", "Ghost: ", "Ana: ")]
+        [InlineData(null, "Ghost: (unknown)", "Ana: (unknown)")]
         public void MarkerLabel_TakesThePrefixOnlyFromAStyle(string label, string unstyled, string styled)
         {
             Assert.Equal(unstyled, MapMarkerRenderer.ResolveLabelText(label, null));
@@ -70,7 +70,7 @@ namespace Parsek.Tests
         {
             AssertColor(new Color(0.45f, 0.2f, 0.1f, 1f), GhostTrajectoryPolylineRenderer.ResolveOrbitLineColor(Ana));
             AssertColor(new Color(0.45f, 0.2f, 0.1f, 0.6f), GhostTrajectoryPolylineRenderer.ResolveOrbitLineColor(
-                new PlaybackTrajectoryStyle(new Color(0.9f, 0.4f, 0.2f, 0.6f), "Ana - ")));
+                new PlaybackTrajectoryStyle(new Color(0.9f, 0.4f, 0.2f, 0.6f), "Ana: ")));
         }
 
         // The line material is the one stock draws every orbit line with: a color written to it

@@ -147,7 +147,7 @@ required = [
   "\\[SpaceRaceInGame\\] WindowDraws: scene=SPACECENTER boards=7 dates=[1-9][0-9]* closed=true",
 
   # ---- RaceLooks: all four looks, and the crew wore Bob's own before; the locked suit window ----
-  "RaceLooks: looks=4 crewDressed=[1-9][0-9]* joined=8 raceLook=1",
+  "RaceLooks: looks=4 crewDressed=[1-9][0-9]* joined=8 raceLook=1 dyed=3",
   "RaceSuitPicker: suits=[1-9][0-9]* choices=[1-9][0-9]* labelWidth=",
 
   # ---- afterwards: the save is put back, and the same race runs on, the gate and the freeze too ----
