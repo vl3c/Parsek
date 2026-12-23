@@ -90,6 +90,14 @@ namespace Parsek
         /// <summary>Body-centred velocity in the stored element frame at <see cref="UT"/> (m/s),
         /// the frame of <see cref="Inertial"/>; meaningful only when <see cref="HasVelocity"/>.</summary>
         public Vector3d InertialVelocity;
+        /// <summary>True when the docked stack's first section after the dock was too short to read a
+        /// speed from (<see cref="StationMeetingPointMath.StubSectionSeconds"/>) and the coasting
+        /// section touching it gave <see cref="SettledVelocity"/>.</summary>
+        public bool HasSettledVelocity;
+        /// <summary>The second reading, same frame and instant as <see cref="InertialVelocity"/>. Read
+        /// only where the first one says the station changed speed
+        /// (<see cref="StationOrbitMatch.Classify"/>), so it never turns a match into a move.</summary>
+        public Vector3d SettledVelocity;
     }
 
     internal static class StationMeetingPointMath
@@ -113,6 +121,14 @@ namespace Parsek
         /// same bound caps how far after the dock the docked stack's first section may start.
         /// </summary>
         internal const double MaxVelocitySampleSpanSeconds = 10.0;
+
+        /// <summary>
+        /// A docked stack's first section shorter than this holds only the couple's own samples:
+        /// two of them one physics tick apart read the speed about 0.76 m/s off on every recorded dock
+        /// (StationSpeedFixtureTests), against the station speed limit of 2 m/s. The section after it is read too
+        /// (<see cref="TrySettledStationVelocity"/>).
+        /// </summary>
+        internal const double StubSectionSeconds = 1.0;
 
         /// <summary>
         /// Body-fixed latitude / longitude / altitude at <paramref name="ut"/> to the stored
@@ -401,6 +417,8 @@ namespace Parsek
                 meeting.InertialVelocity = velocity;
                 meeting.HasVelocity = true;
                 meeting.VelocitySource = StationVelocitySource.DockedStack;
+                meeting.HasSettledVelocity = TrySettledStationVelocity(
+                    dockedStack, meeting.UT, body, out meeting.SettledVelocity);
             }
             else if (TryStationVelocityAround(stationRecording, meeting.UT, body, out velocity))
             {
@@ -560,17 +578,55 @@ namespace Parsek
                 if (sec.environment == SegmentEnvironment.ExoPropulsive
                     || sec.startUT - dockUT > MaxVelocitySampleSpanSeconds)
                     return false;
-                if (sec.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-                    return TryConicVelocityAt(sec.checkpoints, Math.Max(dockUT, sec.startUT), dockUT, body,
-                        out velocity);
-                List<TrajectoryPoint> samples = sec.referenceFrame == ReferenceFrame.Relative
-                    ? sec.bodyFixedFrames
-                    : sec.frames;
-                if (samples == null)
+                return TryReadStackSection(sec, dockUT, body, out velocity);
+            }
+            return false;
+        }
+
+        private static bool TryReadStackSection(
+            TrackSection sec, double dockUT, in BodyRotation body, out Vector3d velocity)
+        {
+            velocity = new Vector3d(double.NaN, double.NaN, double.NaN);
+            if (sec.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
+                return TryConicVelocityAt(sec.checkpoints, Math.Max(dockUT, sec.startUT), dockUT, body,
+                    out velocity);
+            List<TrajectoryPoint> samples = sec.referenceFrame == ReferenceFrame.Relative
+                ? sec.bodyFixedFrames
+                : sec.frames;
+            if (samples == null)
+                return false;
+            // Past the couple's sample: the stack's own motion.
+            return TryRobustSampleVelocity(samples, sec.startUT, sec.endUT, dockUT, dockUT + CoverEpsilonSeconds,
+                dockUT + MaxVelocitySampleSpanSeconds, body, OwnSamplePosition(body), out velocity);
+        }
+
+        /// <summary>
+        /// The second reading behind <see cref="TryStationVelocityAfterDock"/>: when the stack's first
+        /// section after the dock is a stub (sampled under <see cref="StubSectionSeconds"/> past the
+        /// dock), the velocity of the section touching its end, read the same way and only when that one
+        /// coasts too and lasts longer than a stub itself. False when the first section is long enough
+        /// or nothing qualifies. Pure.
+        /// </summary>
+        internal static bool TrySettledStationVelocity(
+            Recording stack, double dockUT, in BodyRotation body, out Vector3d velocity)
+        {
+            velocity = new Vector3d(double.NaN, double.NaN, double.NaN);
+            if (stack?.TrackSections == null || !IsFinite(dockUT)
+                || !TrajectoryMath.BoundaryFrame.IsUsable(body))
+                return false;
+            for (int i = 0; i + 1 < stack.TrackSections.Count; i++)
+            {
+                TrackSection stub = stack.TrackSections[i];
+                if (!(stub.endUT > dockUT + CoverEpsilonSeconds))
+                    continue;
+                TrackSection next = stack.TrackSections[i + 1];
+                if (stub.referenceFrame == ReferenceFrame.OrbitalCheckpoint
+                    || stub.endUT - Math.Max(dockUT, stub.startUT) >= StubSectionSeconds
+                    || next.environment == SegmentEnvironment.ExoPropulsive
+                    || Math.Abs(next.startUT - stub.endUT) > StubSectionSeconds
+                    || next.endUT - next.startUT < StubSectionSeconds)
                     return false;
-                // Past the couple's sample: the stack's own motion.
-                return TryRobustSampleVelocity(samples, sec.startUT, sec.endUT, dockUT, dockUT + CoverEpsilonSeconds,
-                    dockUT + MaxVelocitySampleSpanSeconds, body, OwnSamplePosition(body), out velocity);
+                return TryReadStackSection(next, dockUT, body, out velocity);
             }
             return false;
         }
