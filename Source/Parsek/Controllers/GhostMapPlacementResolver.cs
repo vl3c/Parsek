@@ -659,14 +659,14 @@ namespace Parsek
             if (circling == null
                 || !string.Equals(circling.Orbit.bodyName, body.bodyName, StringComparison.Ordinal))
                 return world;
-            BodyFixedTurn shift = LoopCircling.OrbitTurn(turnBack, circling.Orbit.bodyName);
+            BodyFixedTurn shift = turnBack.CirclingOrbitTurn(circling.Orbit.bodyName);
             var turn = default(GhostPlaybackLogic.TailPlanetTurn);
             if (!shift.IsNone
                 && !(tailTurnLookup != null
                     ? tailTurnLookup(body, shift.Seconds, out turn)
                     : GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out turn)))
                 return world;
-            if (!LoopCirclingCarry.TryCreate(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
+            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
                 return world;
             if (ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseRateLimited(logTag, keyPrefix + "circling-" + rec.RecordingId,

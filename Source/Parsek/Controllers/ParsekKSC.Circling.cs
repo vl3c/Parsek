@@ -20,11 +20,11 @@ namespace Parsek
                 || !bodyStateLookup(circling.Orbit.bodyName, out Vector3d bodyPos, out double mu))
                 return true;
             var turn = default(GhostPlaybackLogic.TailPlanetTurn);
-            BodyFixedTurn shift = LoopCircling.OrbitTurn(loopTurnBack, circling.Orbit.bodyName);
+            BodyFixedTurn shift = loopTurnBack.CirclingOrbitTurn(circling.Orbit.bodyName);
             if (!shift.IsNone && (tailTurnLookup == null
                     || !tailTurnLookup(circling.Orbit.bodyName, shift, out turn)))
                 return true;
-            if (!LoopCirclingCarry.TryCreate(circling, mu, turn, out LoopCirclingCarry carry))
+            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, mu, turn, out LoopCirclingCarry carry))
                 return true;
             pose.WorldPos = carry.Place(bodyPos, pose.WorldPos);
             pose.WorldRot = carry.Turn(pose.WorldRot);

@@ -16,11 +16,12 @@ namespace Parsek
                 return;
             // Read in double: the ghost's own transform is a float, and the place it was just put at
             // can be a whole orbit away from the camera.
-            if (!TryResolveRecordedWorldPosition(
-                    index, traj, state, ut, out Vector3d recorded, null, state.shadowSections))
+            if (!TryResolvePlaybackWorldPosition(
+                    index, traj, state, ut, out Vector3d recorded, beforeCircling: true))
                 recorded = state.ghost.transform.position;
             Vector3d worldPos = carry.Place(body.position, recorded);
             state.ghost.transform.position = worldPos;
+            StampPositionedThisFrame(state);
             state.ghost.transform.rotation = carry.Turn(state.ghost.transform.rotation);
             RegisterBodyFixedPoseEntry(state.ghost, body, worldPos, traj.RecordingId, ut,
                 attitudeAligned: false, coast: default(GhostCoastPlacement));
@@ -31,6 +32,20 @@ namespace Parsek
                     () => LoopCircling.FormatDrawn("flight", ShortRecordingId(traj.RecordingId), circling, radius), 5.0);
         }
 
+        private bool TryResolveCirclingWorldPosition(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT,
+            LoopCircling circling, LaunchCutClock unstampedCut, out Vector3d worldPos)
+        {
+            if (!TryResolvePlaybackWorldPosition(
+                    index, traj, state, playbackUT, out worldPos, unstampedCut, beforeCircling: true))
+                return false;
+            if (TryResolveCirclingCarry(
+                    circling, WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut),
+                    out CelestialBody body, out LoopCirclingCarry carry))
+                worldPos = carry.Place(body.position, worldPos);
+            return true;
+        }
+
         private static bool TryResolveCirclingCarry(
             LoopCircling circling, LoopTurnBack turnBack, out CelestialBody body, out LoopCirclingCarry carry)
         {
@@ -39,8 +54,8 @@ namespace Parsek
             if (body == null)
                 return false;
             GhostPlaybackLogic.TryResolveTailPlanetTurn(
-                body, LoopCircling.OrbitTurn(turnBack, body.bodyName), out GhostPlaybackLogic.TailPlanetTurn turn);
-            return LoopCirclingCarry.TryCreate(circling, body.gravParameter, turn, out carry);
+                body, turnBack.CirclingOrbitTurn(body.bodyName), out GhostPlaybackLogic.TailPlanetTurn turn);
+            return GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out carry);
         }
 
         // Read from the loop clock like ResolveQueryCoastLeadSeconds: a query has no state, or a hidden

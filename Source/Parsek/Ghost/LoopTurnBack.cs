@@ -281,6 +281,21 @@ namespace Parsek
             return drawn != null && drawn.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
         }
 
+        /// <summary>
+        /// The turn with the body that makes a circling orbit leave the place the ship is drawn at when
+        /// the clock stops: the ship's body-fixed samples are drawn <see cref="BodyFixedShiftFor"/> back
+        /// from the ground's turn, an orbit the whole replay offset. None where the samples are drawn as
+        /// they stood in space; one value for the whole wait, since shift and offset grow by the same
+        /// seconds. Pure.
+        /// </summary>
+        internal BodyFixedTurn CirclingOrbitTurn(string bodyName)
+        {
+            if (!IsActive)
+                return default(BodyFixedTurn);
+            BodyFixedTurn samples = BodyFixedShiftFor(bodyName);
+            return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
+        }
+
         /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
         internal BodyFixedTurn AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
         {

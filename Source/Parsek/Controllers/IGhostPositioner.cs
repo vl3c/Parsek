@@ -95,16 +95,4 @@ namespace Parsek
         ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state,
             IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex);
     }
-
-    /// <summary>
-    /// The part of a positioner that carries a placed ghost round a circling orbit
-    /// (<see cref="LoopCircling"/>). Apart from <see cref="IGhostPositioner"/>: a positioner without
-    /// it leaves the ghost where it was recorded.
-    /// </summary>
-    internal interface ICirclingGhostPositioner
-    {
-        /// <summary>Moves the ghost just placed at <paramref name="ut"/> along
-        /// <c>state.circling</c>.</summary>
-        void CarryRoundCirclingOrbit(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut);
-    }
 }

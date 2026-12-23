@@ -33,21 +33,6 @@ namespace Parsek
         /// <summary>The UT <see cref="Orbit"/> is read at.</summary>
         internal double OrbitUT => HoldUT + LeadSeconds;
 
-        /// <summary>
-        /// The turn with the body that makes the circling orbit leave the place the ship is drawn at
-        /// when the clock stops: the ship's body-fixed samples are drawn
-        /// <see cref="LoopTurnBack.BodyFixedShiftFor"/> back from the ground's turn, an orbit the whole
-        /// replay offset. None where the samples are drawn as they stood in space; one value for the
-        /// whole wait, since shift and offset grow by the same seconds. Pure.
-        /// </summary>
-        internal static BodyFixedTurn OrbitTurn(in LoopTurnBack turnBack, string bodyName)
-        {
-            if (!turnBack.IsActive)
-                return default(BodyFixedTurn);
-            BodyFixedTurn samples = turnBack.BodyFixedShiftFor(bodyName);
-            return samples.WithSeconds(samples.Seconds - turnBack.ReplayOffsetSeconds);
-        }
-
         /// <summary>The log line of a ghost drawn while it circles, one form for every scene.
         /// <paramref name="radiusMeters"/> is its distance from the body's centre. Pure.</summary>
         internal static string FormatDrawn(
@@ -102,48 +87,54 @@ namespace Parsek
     /// </summary>
     internal struct LoopCirclingCarry
     {
-        private Vector3d from, to, normal;
-        private double angleRad;
+        private Vector3d from, to;
+        private TrajectoryMath.AxisTurn turn;
+        private Quaternion attitudeTurn;
 
         /// <summary>The velocity on the orbit now.</summary>
         internal Vector3d Velocity { get; private set; }
         /// <summary>The distance from the body's centre on the orbit now.</summary>
         internal double Radius => to.magnitude;
 
-        /// <summary>False when the orbit cannot be propagated. <paramref name="turn"/> is
-        /// <see cref="LoopCircling.OrbitTurn"/> about the body's axis. Pure apart from the Zup read of
-        /// <see cref="BallisticExtrapolator.TryPropagate"/>.</summary>
+        /// <summary>From the state <paramref name="from"/>, <paramref name="along"/> to the state
+        /// <paramref name="to"/>, <paramref name="velocity"/> of one orbit. False for a state that spans
+        /// no plane. Pure.</summary>
         internal static bool TryCreate(
-            LoopCircling circling, double gravParameter, in GhostPlaybackLogic.TailPlanetTurn turn,
-            out LoopCirclingCarry carry)
+            Vector3d from, Vector3d along, Vector3d to, Vector3d velocity, out LoopCirclingCarry carry)
         {
-            carry = default(LoopCirclingCarry);
-            if (circling == null
-                || !GhostPlaybackLogic.TryComputeTailWorldOffset(
-                    circling.Orbit, gravParameter, circling.HoldUT, out Vector3d p0, out Vector3d v0)
-                || !GhostPlaybackLogic.TryComputeTailWorldOffset(
-                    circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d p1, out Vector3d v1))
-                return false;
-            carry.from = turn.Apply(Vector3d.zero, p0);
-            carry.to = turn.Apply(Vector3d.zero, p1);
-            Vector3d along0 = turn.Apply(Vector3d.zero, v0);
-            carry.Velocity = turn.Apply(Vector3d.zero, v1);
-            carry.normal = Vector3d.Cross(carry.from, along0).normalized;
-            carry.angleRad = Math.Atan2(
-                Vector3d.Dot(carry.normal, Vector3d.Cross(along0, carry.Velocity)),
-                Vector3d.Dot(along0, carry.Velocity));
-            return carry.normal.sqrMagnitude > 0.5 && !double.IsNaN(carry.angleRad);
+            Vector3d normal = Vector3d.Cross(from, along).normalized;
+            double degrees = Math.Atan2(
+                Vector3d.Dot(normal, Vector3d.Cross(along, velocity)), Vector3d.Dot(along, velocity)) * (180.0 / Math.PI);
+            carry = new LoopCirclingCarry
+            {
+                from = from,
+                to = to,
+                turn = TrajectoryMath.AxisTurn.About(normal, degrees),
+                attitudeTurn = TrajectoryMath.PureAngleAxis((float)degrees, (Vector3)normal),
+                Velocity = velocity,
+            };
+            return normal.sqrMagnitude > 0.5 && !double.IsNaN(degrees);
         }
 
         /// <summary>The place now of what is drawn at <paramref name="drawnWorld"/> while the clock
         /// stands. Pure.</summary>
         internal Vector3d Place(Vector3d bodyWorld, Vector3d drawnWorld)
-            => bodyWorld + to
-                + GhostPlaybackLogic.RotateAboutAxis(drawnWorld - bodyWorld - from, normal, angleRad);
+            => bodyWorld + to + turn.Rotate(drawnWorld - bodyWorld - from);
 
         /// <summary>The same for a world attitude. Pure.</summary>
         internal Quaternion Turn(Quaternion drawnWorld)
-            => TrajectoryMath.PureMultiply(
-                TrajectoryMath.PureAngleAxis((float)(angleRad * (180.0 / Math.PI)), (Vector3)normal), drawnWorld);
+            => TrajectoryMath.PureMultiply(attitudeTurn, drawnWorld);
+    }
+
+    /// <summary>
+    /// The part of a positioner that carries a placed ghost round a circling orbit
+    /// (<see cref="LoopCircling"/>). Apart from <see cref="IGhostPositioner"/>: a positioner without
+    /// it leaves the ghost where it was recorded.
+    /// </summary>
+    internal interface ICirclingGhostPositioner
+    {
+        /// <summary>Moves the ghost just placed at <paramref name="ut"/> along
+        /// <c>state.circling</c>.</summary>
+        void CarryRoundCirclingOrbit(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut);
     }
 }

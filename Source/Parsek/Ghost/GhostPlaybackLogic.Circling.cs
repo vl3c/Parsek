@@ -243,6 +243,26 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The way from the held instant to now on the circling orbit, turned by <paramref name="turn"/>
+        /// (<see cref="LoopTurnBack.CirclingOrbitTurn"/> about the body's axis). False when the orbit
+        /// cannot be propagated. Pure apart from the Zup read of
+        /// <see cref="BallisticExtrapolator.TryPropagate"/>.
+        /// </summary>
+        internal static bool TryCreateCirclingCarry(
+            LoopCircling circling, double gravParameter, in TailPlanetTurn turn, out LoopCirclingCarry carry)
+        {
+            carry = default(LoopCirclingCarry);
+            return circling != null
+                && TryComputeTailWorldOffset(
+                    circling.Orbit, gravParameter, circling.HoldUT, out Vector3d from, out Vector3d along)
+                && TryComputeTailWorldOffset(
+                    circling.Orbit, gravParameter, circling.OrbitUT, out Vector3d to, out Vector3d velocity)
+                && LoopCirclingCarry.TryCreate(
+                    turn.Apply(Vector3d.zero, from), turn.Apply(Vector3d.zero, along),
+                    turn.Apply(Vector3d.zero, to), turn.Apply(Vector3d.zero, velocity), out carry);
+        }
+
         /// <summary>Test seam: a member's recorded vessel pid in place of the committed list's.</summary>
         internal static Func<int, uint> CirclingMemberPidForTesting;
 

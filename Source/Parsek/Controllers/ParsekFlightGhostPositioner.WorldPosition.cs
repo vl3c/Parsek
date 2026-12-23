@@ -57,28 +57,20 @@ namespace Parsek
         /// as in the draw (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>). With a null
         /// <paramref name="state"/> that is only the cut named by <paramref name="unstampedCut"/>; a
         /// caller that names none (the ghost CommNet node, which stands for the real flight on the live
-        /// clock and never for a loop copy) reads the recorded place.
+        /// clock and never for a loop copy) reads the recorded place. A ship that circles between its burns
+        /// (<see cref="LoopCircling"/>) is where the orbit has carried it, or with
+        /// <paramref name="beforeCircling"/> where it was recorded.
         /// </summary>
         internal bool TryResolvePlaybackWorldPosition(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null)
+            double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null,
+            bool beforeCircling = false)
         {
             LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
-            if (!TryResolveRecordedWorldPosition(
-                    index, traj, state, playbackUT, out worldPos, unstampedCut, shadowSections))
-                return false;
-            if (circling != null && TryResolveCirclingCarry(
-                    circling, WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut),
-                    out CelestialBody body, out LoopCirclingCarry carry))
-                worldPos = carry.Place(body.position, worldPos);
-            return true;
-        }
+            if (circling != null && !beforeCircling)
+                return TryResolveCirclingWorldPosition(
+                    index, traj, state, playbackUT, circling, unstampedCut, out worldPos);
 
-        // The place at the recorded time alone, before a circling orbit carries the ghost on.
-        private bool TryResolveRecordedWorldPosition(
-            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
-            double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut, bool shadowSections)
-        {
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;

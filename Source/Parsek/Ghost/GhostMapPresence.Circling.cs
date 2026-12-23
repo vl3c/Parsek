@@ -80,7 +80,7 @@ namespace Parsek
         /// <summary>
         /// The circling orbit as a map segment: from just before the held instant to the end of the
         /// wait, so an icon that runs on by itself stays inside it, with the node moved by
-        /// <paramref name="turnSeconds"/> of the body's turn (<see cref="LoopCircling.OrbitTurn"/>). Pure.
+        /// <paramref name="turnSeconds"/> of the body's turn (<see cref="LoopTurnBack.CirclingOrbitTurn"/>). Pure.
         /// </summary>
         internal static OrbitSegment CirclingMapSegment(LoopCircling circling, double turnSeconds, CelestialBody body)
         {
@@ -116,7 +116,7 @@ namespace Parsek
                 return false;
             LoopTurnBack turnBack = ResolveCommittedSampleLoopTurnBack(
                 committedIndex, liveUT, sampleUT, units, circlingMap.Bodies);
-            double turnSeconds = LoopCircling.OrbitTurn(turnBack, circling.Orbit.bodyName).Seconds;
+            double turnSeconds = turnBack.CirclingOrbitTurn(circling.Orbit.bodyName).Seconds;
             segments = GetCirclingSegments(
                 rec.RecordingId, rec.OrbitSegments, CirclingMapSegment(circling, turnSeconds,
                     turnSeconds != 0.0 ? FindBodyByName(circling.Orbit.bodyName) : null));
