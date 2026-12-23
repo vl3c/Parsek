@@ -27,8 +27,10 @@ namespace Parsek.Tests
         {
             // A vessel out of a ghost, and what the own lane keeps to make one.
             "VesselSpawner", "SpawnVesselOrChainTip", "TryRetireEndedFlightAtKsc", "heldGhosts", "pendingSpawn", "spawnFailures",
-            // The network, the own lane's map vessels, loops and routes.
+            "RunSpawnDeathChecks", "FlushDeferredSpawns", "RetryHeldGhostSpawns",
+            // The network, the own lane's map vessels, markers and labels, loops and routes.
             "GhostCommNetManager", "DriveGhostCommNet", "CheckPendingMapVessels", "CoastLineEndGhost", "SetLoopUnits", "Reaim",
+            "DriveMissionLoopUnits", "DriveMapPresence", "ParsekFlightMapMarkers", "DrawGhostLabels",
             // The player's own recordings, career and replay state.
             "PlaybackScopeTracker", "RemovedReplayFlags", "Ledger", "GameStateRecorder", "CommittedRecording", "RecordingStore",
             // Static caches keyed by the bare recording id (playback plan 9.6).
@@ -39,7 +41,7 @@ namespace Parsek.Tests
 
         // Only null may be given to these: the engine reads it as "none", and the own lane's answers are of its own list.
         private static readonly Regex NullOnly = new Regex(
-            @"(?<![A-Za-z0-9_])(activeReFlyMarker|ResolveChainNextIndex|IsGhostHeld)\s*=(?!=)(?!\s*null\s*[,;}])", RegexOptions.CultureInvariant);
+            @"(?<![A-Za-z0-9_])(activeReFlyMarker|ResolveChainNextIndex|IsGhostHeld)\s*(?:\+|\?\?)?=(?!=)(?!\s*null\s*[,;}])", RegexOptions.CultureInvariant);
 
         private static List<string> Violations(string file, string text)
         {
@@ -77,7 +79,7 @@ namespace Parsek.Tests
             string source = Path.Combine(GrepAuditTests.ResolveRepoRoot(), "Source", "Parsek");
             string[] lane = Directory.EnumerateFiles(source, "*.cs", SearchOption.AllDirectories)
                 .Select(f => f.Substring(source.Length).Replace('\\', '/'))
-                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane\w*|RivalPlayback\w*|RivalMap\w*|RivalFlags\w*)\.cs$") && !f.StartsWith("/InGameTests/"))
+                .Where(f => Regex.IsMatch(f, @"/(\w*RivalLane[\w.]*|RivalPlayback[\w.]*|RivalMap[\w.]*|RivalFlags[\w.]*)\.cs$") && !f.StartsWith("/InGameTests/"))
                 .Select(f => "Source/Parsek" + f).OrderBy(f => f, StringComparer.Ordinal).ToArray();
             Assert.Equal(Files, lane);
         }
@@ -94,6 +96,7 @@ namespace Parsek.Tests
                 Assert.Empty(Violations(Files[2], Plant("// " + name + "\nclass P { string s = \"" + name + "\"; }")));
             }
             Assert.Equal(new[] { "ResolveChainNextIndex not null" }, Violations(Files[2], Plant("class P { void F() { engine.ResolveChainNextIndex = i => i; } }")));
+            Assert.Equal(new[] { "IsGhostHeld not null" }, Violations(Files[2], Plant("class P { void F() { engine.IsGhostHeld += i => true; } }")));
             Assert.Equal(new[] { "activeReFlyMarker not null" }, Violations(Files[2], Plant("class P { object c = new F { activeReFlyMarker = marker }; }")));
         }
     }

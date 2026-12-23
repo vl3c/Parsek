@@ -101,8 +101,11 @@ namespace Parsek.Tests
             Assert.All(new[] { ana.Id, cat, dan, InMemoryRaceFolder.PlayerId('e') }, id => Assert.True(race.IsRivalShown(id)));
             Assert.Equal(ana.Id, Assert.Single(race.Rivals.Flights).Header.PlayerId);
             Assert.EndsWith("flights=1 hiddenRivals=1", Assert.Single(StoreLines("scene ready")));
-            Assert.DoesNotContain(folder.Reads, r => r.Contains("/trees/") && r.Contains(bo.Id));
-            Assert.Equal(2, race.ReadRivals().Count);
+            string[] trees = folder.Reads.Where(r => r.Contains("/trees/")).ToArray();
+            List<RivalStandingVerdict> all = race.ReadRivals();
+            Assert.Equal(2, all.Count);
+            Assert.NotEmpty(trees);
+            Assert.DoesNotContain(trees, r => r.StartsWith(all.Single(v => v.PlayerId == bo.Id).CacheDir + "/"));
         }
 
         [Fact]
