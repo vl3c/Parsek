@@ -835,7 +835,9 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                             - every flag planted in an effective recording, read
                               from its flag events: where, by whom, the plaque
                               text, from when (ut) and until when (pickupUT, empty
-                              while it stands; 7.7)
+                              while it stands; 7.7). The typed texts keep their line
+                              ends: what a cfg value cannot hold is written as % and
+                              four hex digits
   NAMES { }                                  - mission and vessel names
   DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
@@ -2122,9 +2124,13 @@ Rival ghosts play at the game dates they were recorded, against the local player
   flown again, recovered or deleted in the Tracking Station, and none of those is a shared
   flight. So the owner's exporter says it: the standing's `LEFTOVERS` block lists each
   flight that left something, with the vessel's type (for its map icon), from which game
-  date, and until which (the start of the next flight of that same vessel, its recovery, or
-  the moment the owner's game found it gone; empty while it is still there). The viewer
-  shows a leftover exactly inside that window.
+  date, and until which (the start of the next flight of that same vessel, the moment another
+  flight docked to it, boarded or grabbed it, its recovery, or the moment the owner's game found
+  it gone; empty while it is still there). The viewer shows a leftover exactly inside that window.
+  The dates are those of the owner's whole timeline: a station that a later flight brings down
+  goes at that date, also while the owner's clock is before it after a rewind. A vessel that stood
+  for less than a second between two flights is no leftover. The type is the one the owner sees,
+  so a type they chose for the vessel is shared too.
 
   What a leftover looks like is the flight's own ghost held at its last moment (the staged,
   deployed look the flight ended with), not a second snapshot. It is an ordinary entry of
@@ -2136,7 +2142,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   only flyable vessels a rival left behind (landers, stations, rovers, bases) leave a
   leftover, and the exporter lists no debris in `LEFTOVERS`, so a rival's spent stages do
   not clutter the sky. Debris still plays with its parent while the flight itself replays.
-- **Flags** are the exception the owner asked for: a rival's flag can be walked up to and read. A
+- **Flags** are the exception the owner asked for: a rival's flag can be walked up to and read. It
+  goes at the date a kerbal took it down, or the owner removed it in the Tracking Station, or it was
+  knocked over in a flight that is shared. A
   rival's planted flag, listed in the standing's `FLAGS` block, appears from the game date it was
   planted as a **plaque replica**: a flag model with the rival's flag texture when its path
   (`flagUrl` in `FLAGS`) names a texture this install also has, as every stock flag does, and the

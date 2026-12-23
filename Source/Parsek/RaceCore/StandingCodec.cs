@@ -95,6 +95,8 @@ namespace Parsek
                 || !TryReadTrees(node, read, out reason)
                 || !TryReadRecordings(node, read, out reason)
                 || !TryReadMilestones(node, read, out reason)
+                || !TryReadLeftovers(node, read, out reason)
+                || !TryReadFlags(node, read, out reason)
                 || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
                 || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason))
