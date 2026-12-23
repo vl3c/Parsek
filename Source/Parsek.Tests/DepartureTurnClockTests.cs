@@ -709,7 +709,8 @@ namespace Parsek.Tests
             // 139 since minmus-ground-duna-recorded (a launch from a moon, which does not turn either).
             // 140 since the derived fixture depot-route-ground-stop-derived (its two trees, a unit each, neither may turn).
             // 144 since the four recorded station round trips (origin re-dock, station-flown re-dock, stay, trio), a unit each.
-            Assert.Equal("145 units, 10 pad-snapped (uniform 2), 10 held",
+            // 147 since duna-aerocapture-recorded and duna-long-park-landing-recorded (both pad-snapped, both turn).
+            Assert.Equal("147 units, 12 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
@@ -809,11 +810,11 @@ namespace Parsek.Tests
                     rows.Add(on[i].Name);
                 }
             }
-            Assert.Equal(20, rows.Count);
+            Assert.Equal(22, rows.Count);
             Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
-                Assert.Equal(20 * ((int)Windows + 1), asked);
+                Assert.Equal(22 * ((int)Windows + 1), asked);
                 Assert.Equal(asked, turned); // with one arc Dres window 18 declines; its fold turns it
             }
         }
@@ -1011,8 +1012,10 @@ namespace Parsek.Tests
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
+                "duna-aerocapture-recorded 70723b19 13.5",
                 "duna-direct-landing-recorded d7c1c298 13.5", "duna-direct-recorded ccb5e4af 13.5", "duna-ike-recorded ccb5e4af 13.5",
-                "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-one-recorded 1ccdb192 13.5",
+                "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-long-park-landing-recorded 5d738093 13.5",
+                "duna-one-recorded 1ccdb192 13.5",
                 "eve3-landing-stock 2361705a 23.7", "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
                 "moho-orbit-recorded da917056 -113.2",
             }, rows);

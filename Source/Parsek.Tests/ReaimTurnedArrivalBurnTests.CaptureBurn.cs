@@ -132,10 +132,10 @@ namespace Parsek.Tests
                 && l.Contains("drawn as before (ground-before-cut rec=crashed env=Atmospheric at="));
         }
 
-        /// <summary>Every committed mission: none has the shape. The two that cut a parking orbit at their
-        /// target time their descent on its own trigger, and keep their clock.</summary>
+        /// <summary>Every committed mission: one has the shape, B17P's landing after a long park. The two others that
+        /// cut a parking orbit at their target time their descent on its own trigger, and keep their clock.</summary>
         [Fact]
-        public void NoCommittedMission_IsShiftedAtItsTarget()
+        public void OnlyTheLongParkLanding_IsShiftedAtItsTarget()
         {
             var cutThere = new List<string>();
             int units = 0;
@@ -157,14 +157,14 @@ namespace Parsek.Tests
                             false, out GhostPlaybackLogic.LoopUnit built) || !built.IsReaim)
                         continue;
                     units++;
-                    Assert.Null(built.LaunchCut?.ArrivalCut);
+                    Assert.Equal(fx == "duna-long-park-landing-recorded", built.LaunchCut?.ArrivalCut != null);
                     string line = logLines.FirstOrDefault(l => l.Contains("target parking orbit cut by "));
                     if (line != null)
-                        cutThere.Add(fx + " " + line.Substring(line.IndexOf("(", StringComparison.Ordinal)));
+                        cutThere.Add(fx + " " + (built.LaunchCut?.ArrivalCut != null ? "shifted" : line.Substring(line.IndexOf("(", StringComparison.Ordinal))));
                 }
             }
             Assert.True(units >= 25, "units " + units);
-            Assert.Equal(new[] { "duna-park-recorded (descent-trigger)", "interbody-route-recorded (descent-trigger)" }, cutThere);
+            Assert.Equal(new[] { "duna-long-park-landing-recorded shifted", "duna-park-recorded (descent-trigger)", "interbody-route-recorded (descent-trigger)" }, cutThere);
         }
     }
 }

@@ -324,8 +324,9 @@ apart, within 7 m of the turned path in space, and the map's legs within 0.1 m. 
 capture burn is read as an air pass (Duna direct, Minmus to Duna over Kerbin, Jool, Eve) join their turned
 approach within 100 m and stay on their ground track.
 
-**Owed live.** No recording of the shape exists. Two recorded flights are written, not flown: B17A (the pass)
-and B17P (the landing after a cut parking orbit, todo REAIM-LANDING-CAPTURE-BURN-STEP).
+**Live.** B17A (the pass) and B17P (the landing after a cut parking orbit, todo
+REAIM-LANDING-CAPTURE-BURN-STEP) flew green 2026-12-23 and are the fixtures `duna-aerocapture-recorded` and
+`duna-long-park-landing-recorded`. Their loop lanes V3A and V3P are written on them, not flown.
 
 ### B17A: the flight and its numbers
 
@@ -382,7 +383,11 @@ The re-timer keeps 1 to 10 revolutions, whichever leaves the shortest wait, so a
 5,588 s: 30,000 s hold two at most and cut nothing. 360,000 s hold 12 or more up to the gate's 1,500 km. The
 dwell is one rails warp (36 s of real time above 600 km, 360 s at 300 km).
 
-### The two loop lanes, to derive after each harvest
+### The two loop lanes: V3A and V3P
+
+WRITTEN 2026-12-23 on the harvested flights, stops and lines checked headless by `DunaAirLoopLaneSpecTests`,
+`DepartureTurnLaneSyncTests` and `ArrivalHoldSeamTests`; not flown. They watch launch 0; launch 1 is read by its log lines.
+The table is what they were derived from.
 
 Both are V3L2's shape (Jumping Flea on the pad, `StartLoopPlayback`, map to the arrival, far watch, tracers on)
 with V49M's seam census. Read the fixture's tree id and recorded UTs, then take the live stops from the build

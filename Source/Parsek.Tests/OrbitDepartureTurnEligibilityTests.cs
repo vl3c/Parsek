@@ -382,11 +382,13 @@ namespace Parsek.Tests
         private static readonly string[] Census =
         {
             "dres-orbit-recorded f0c17a69 ELIGIBLE",
+            "duna-aerocapture-recorded 70723b19 ELIGIBLE",
             "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
             "duna-direct-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded-career ccb5e4af ELIGIBLE",
             "duna-ike-recorded-replay-scope ccb5e4af ELIGIBLE",
+            "duna-long-park-landing-recorded 5d738093 ELIGIBLE",
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 solar-park",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",

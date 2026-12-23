@@ -28,13 +28,13 @@ id = "B17P-duna-long-park-landing"
 # (B17L 1,268 s wall with a retry in it), one commit, no added dwell. Not applied: reuse of
 # a flight already flown, because the park's length is the thing recorded.
 #
-# EXPECTATIONS are B17L's; structure and points stay report-only until the first green
-# flight is read.
+# EXPECTATIONS are B17L's. FIRST FLIGHT `2026-12-23_1240` PASS on attempt 1 (1170 s), harvested; its loop is
+# lane V3P. Structure and points stay report-only.
 # =====================================================================================
 tier = "operator"
-description = "B17L with a long Duna park (360,000 s on rails, at least 12 revolutions): produces the duna-long-park-landing-recorded fixture, whose loop has to cut whole parking revolutions before the landing."
+description = "LIVE-PROVEN 2026-12-23 (2026-12-23_1240). B17L with a long Duna park (360,000 s on rails, at least 12 revolutions): produces the duna-long-park-landing-recorded fixture, whose loop has to cut whole parking revolutions before the landing."
 instanceProfile = "stock-minimal"
-tags = ["B17P", "long-park", "interplanetary", "duna", "pad-align", "capture", "landing", "commit", "pending-flight"]
+tags = ["B17P", "long-park", "interplanetary", "duna", "pad-align", "capture", "landing", "commit", "flown"]
 
 [fixture]
 # The same DD1-on-the-pad save B17 flies (FORGE-b17-duna-pad).
@@ -154,8 +154,8 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # B17's four (ascent, orbit insertion, the cruise to Duna, booster debris) plus the
-# rows split rule v4 adds on Duna (park, deorbit, descent, surface); a reading-flight
-# window, pinned after the first green flight.
+# rows split rule v4 adds on Duna (park, deorbit, descent, surface); 7 on the
+# first flight.
 count = { min = 4, max = 12 }
 
 [expectations.logContracts]
@@ -187,7 +187,7 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# Report-only until the first green flight is read.
+# Report-only. The first flight (`2026-12-23_1240`) stored 7 recordings in one tree.
 trees          = { min = 1, max = 2 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 4, max = 12 }

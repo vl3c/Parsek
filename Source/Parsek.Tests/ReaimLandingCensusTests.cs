@@ -54,11 +54,13 @@ namespace Parsek.Tests
         private static readonly string[] Expected =
         {
             "dres-orbit-recorded f0c17a69 direct trig=False T=none fence=- cad=22785808 reserved=False landingTurn=-",
+            "duna-aerocapture-recorded 70723b19 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-direct-landing-recorded d7c1c298 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-direct-recorded ccb5e4af direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
             "duna-ike-recorded ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
+            "duna-long-park-landing-recorded 5d738093 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=moon-pass",
             "duna-park-recorded ced78481 park trig=True T=65517.859 fence=- cad=39291398 reserved=False landingTurn=solar-park",
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
@@ -325,7 +327,7 @@ namespace Parsek.Tests
             // bare recorded span and one aimed as a Kerbin launch).
             Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));
             Assert.Equal("1 units digest=38f12490040b9432", Got(2));
-            Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
+            Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded" }, turned.Distinct());
         }
     }
 }

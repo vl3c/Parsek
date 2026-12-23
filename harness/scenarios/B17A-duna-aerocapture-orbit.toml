@@ -37,13 +37,13 @@ id = "B17A-duna-aerocapture-orbit"
 # the park dwell is 60 s, budgets come from B17's 912 s. Not applied: physics warp in the
 # air, because the first pass is flown at 1x to keep the drag and the attitude honest.
 #
-# EXPECTATIONS are a READING FLIGHT's: structure and points are report-only until the first
-# green flight is read; the log lines carry the facts the fixture must hold.
+# FIRST FLIGHT `2026-12-23_1218` PASS on attempt 1 (1317 s), harvested; its loop is lane V3A. Structure and
+# points stay report-only: how the rows are cut follows the split rules, not this lane.
 # =====================================================================================
 tier = "operator"
-description = "The DD1 brakes at the edge of Duna's sphere, passes through Duna's air engine off, lifts its periapsis and commits in orbit: produces the duna-aerocapture-recorded fixture."
+description = "LIVE-PROVEN 2026-12-23 (2026-12-23_1218). The DD1 brakes at the edge of Duna's sphere, passes through Duna's air engine off, lifts its periapsis and commits in orbit: produces the duna-aerocapture-recorded fixture."
 instanceProfile = "stock-minimal"
-tags = ["B17A", "interplanetary", "duna", "pad-align", "aerocapture", "commit", "pending-flight"]
+tags = ["B17A", "interplanetary", "duna", "pad-align", "aerocapture", "commit", "flown"]
 
 [fixture]
 # The same DD1-on-the-pad save B17 flies (FORGE-b17-duna-pad).
@@ -146,8 +146,8 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # B17's four (ascent, orbit insertion, the cruise to Duna, booster debris) plus the
-# rows split rule v4 makes of the pass and the burns after it; a reading-flight window,
-# pinned after the first green flight.
+# rows split rule v4 makes of the pass and the burns after it; 5 on the
+# first flight.
 count = { min = 4, max = 12 }
 
 [expectations.logContracts]
@@ -180,7 +180,7 @@ supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# Report-only until the first green flight is read.
+# Report-only. The first flight (`2026-12-23_1218`) stored 5 recordings in one tree.
 trees          = { min = 1, max = 2 }
 committedTrees = { min = 1, max = 1 }
 recordings     = { min = 4, max = 12 }

@@ -1356,6 +1356,28 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "bcfd8682d34f48baade1a27e60f068ef"],
             "schemaGeneration": 4,
         },
+        # --- THE LANDING AFTER A LONG PARK: ITS LOOP CUTS THE PARKING ORBIT AT THE TARGET --
+        # PROVENANCE: duna-long-park-landing-recorded <- B17P-duna-long-park-landing, run
+        # 2026-12-23_1240, PASS attempt 1 (1170 s), head a30cd268fa, automation DLL sha256
+        # prefix 42b2abb639ee, --keep-parsek --expect-situation LANDED from the run's own
+        # `_save` snapshot. B17L's flight with 24 whole turns round Duna (359,980 s) between
+        # the capture burn and the deorbit burn; 325a853d is the booster.
+        "duna-long-park-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 17,
+            "recordingIds": ["85289d2462444f2491369f97e529deae",
+                             "325a853dc5f94a5d8fa170858e4ea905",
+                             "818860928da642e3998abc1e0eda6a44",
+                             "7aa69f3796c44ac58b1891ca7da8caa9",
+                             "74a0cbecbf614cf99cfa3f3ee5e5589c",
+                             "8bd8550519744f5180d68bb984ad3e98",
+                             "5bb2b984579e4182a78be8c1e318263b"],
+            "schemaGeneration": 4,
+        },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
         # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation

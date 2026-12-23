@@ -2061,6 +2061,26 @@ turn repeats the last whole revolution flown on rails (4,587.2 s, ending at 5,28
 time as the `isActive = True` in-flight copy. No `Ships/` folder: nothing launches from it. Payload
 pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
+## duna-aerocapture-recorded / duna-long-park-landing-recorded (GAME Mode = SANDBOX, 2 VESSELS, 1 committed tree each)
+
+PROVENANCE: `B17A-duna-aerocapture-orbit`, run `2026-12-23_1218` (1317 s), and `B17P-duna-long-park-landing`,
+run `2026-12-23_1240` (1170 s), both MISSION-OK on attempt 1, head a30cd268fa, automation DLL sha256 prefix
+42b2abb639ee, harvested `--keep-parsek` from each run's own `_save` snapshot (`--expect-situation ORBITING`
+and `LANDED`). Both fly B17's DD1 probe from the pad to Duna in one tree with one dropped booster.
+
+- `duna-aerocapture-recorded` (tree `70723b19fd68431cba04d119167988c9`, 5 recordings): the only recording that
+  goes through a planet's air and comes back out. Duna entry 9,127,699.5, a burn 25,000 km up, air from
+  9,169,427.0 to 9,169,709.3 at 50 km (lowest 20.1 km), a burn at the top of the orbit 9,175,771.7 to 9,175,787.9,
+  parked at 99.6 x 1,470.5 km. The commit cut it at the entry to the air: `a307eab9` flies to it, `bcfd8682` holds the
+  pass and the orbit. Its loop is lane V3A.
+- `duna-long-park-landing-recorded` (tree `5d73809386fa4376b3c9477f721b8279`, 7 recordings): capture burn at 870 km
+  9,159,663.2 to 9,159,728.1, 24 whole turns round Duna, deorbit burn 9,519,729.9, down at 9,523,347.9. The only landing
+  whose loop cuts its parking orbit at the target. `7aa69f37` flies to the deorbit burn; `74a0cbec`, `8bd85505` and
+  `5bb2b984` land. Its loop is lane V3P.
+
+Each save writes its tree a second time as the `isActive = True` in-flight copy. No `Ships/` folder: the shared
+library holds the three craft. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
 ## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
 
 PROVENANCE: stock copies of the operator's own "Eve 3 - PL" (9 recordings, tree
