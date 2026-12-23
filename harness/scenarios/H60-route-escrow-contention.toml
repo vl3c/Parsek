@@ -32,7 +32,9 @@ tier = "nightly"
 # rule. Since PR 3336 (2026-12-20) a tick flies every dock it owes in date order over all
 # routes, and the competitor's first dock (1050) lay before the holder's (1500), so it took the
 # cargo before anything was reserved. The competitor now docks at 1550, 2050 and 2550 (cell 3:
-# from 1550 every 100 s), always after the holder's dock of the same tick. RE-FLIGHT OWED.
+# from 1550 every 100 s), always after the holder's dock of the same tick. Second flight, `2026-12-23_1418`: all 5 cells green
+# (`passed=5 failed=0`), red on one stale token: the dispatch reserve now counts one entry per
+# window ahead (2), no longer one sum. RE-FLIGHT OWED.
 #
 # 2026-10-16: a THIRD cell (`scene-switch-rebuilds-hold`) is the live proof for roadmap
 # IR-10 / todo ROUTE-ESCROW-LOST-ON-SCENE-SWITCH. Its tokens sit in their own block in
@@ -316,10 +318,11 @@ required  = [
   # the pin is whole again.
   "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RouteEscrowContention scene=FLIGHT",
 
-  # ---- PHASE 1, reserved. The production dispatch-time reserve, naming ONE summed
-  #      source (both of A's pickup windows resolve to the same live pid). `ut=1560` is
-  #      the cell literal Tick1UT - the tick chosen to land between A's two docks ----
-  "ReserveCycleEscrow: route escrowA- cycle=cycle-0 context=dispatch reservedSources=1 reservedResourceEntries=1 at ut=1560",
+  # ---- PHASE 1, reserved. The production dispatch-time reserve on ONE source (both of A's
+  #      pickup windows resolve to the same live pid), with one entry per window ahead: 4 and
+  #      6, together the 10 the competitor nets. `ut=1560` is the cell literal Tick1UT, the
+  #      tick chosen to land between A's two docks ----
+  "ReserveCycleEscrow: route escrowA- cycle=cycle-0 context=dispatch reservedSources=1 reservedResourceEntries=2 at ut=1560",
 
   # ---- PHASE 2, blocked (escrow-caused). B's OWN crossing, carrying the M6 hold token
   #      whose final segment is the HOLDER's player-visible name (route A is stored, so
