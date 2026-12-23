@@ -27,6 +27,7 @@ namespace Parsek
 
         internal readonly RaceLink Link;
         internal readonly RaceRuntime Runtime;
+        internal readonly RaceSyncDriver Sync;
 
         /// <summary>Null when <c>local.cfg</c> did not read.</summary>
         internal RaceLocal Local { get; private set; }
@@ -43,10 +44,17 @@ namespace Parsek
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
         internal bool HasFolder { get; private set; }
 
+        /// <summary>The name, look and site as they are shared.</summary>
+        internal StandingLook PublicLook
+        {
+            get { return new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot }; }
+        }
+
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
             Link = link;
             Runtime = new RaceRuntime(this);
+            Sync = new RaceSyncDriver(folder, link.PlayerId);
 
             RaceLocal local = null;
             RaceManifest manifest = null;

@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using Parsek.Tests.Generators;
+using Parsek.Tests.SaveRoundTrip;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// What a player shares, read from their own model (multiplayer R3E-02; design 4.3, 7.5): which
+    /// flights are in it, what holds a mission back, and that nothing private and no change of the
+    /// model comes out of it.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RaceExportSourceTests : IDisposable
+    {
+        private const string Hash = "00ff00ff00ff00ff";
+        private static readonly string LargestCareer =
+            Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek.Tests", "Fixtures", "C1Career");
+        private readonly List<string> logLines = new List<string>();
+
+        public RaceExportSourceTests()
+        {
+            Reset();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            RecordingStore.SuppressLogging = true;
+        }
+
+        public void Dispose()
+        {
+            Reset();
+        }
+
+        private static void Reset()
+        {
+            ParsekLog.ResetTestOverrides();
+            RecordingStore.SuppressLogging = false;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            MissionStore.ResetForTesting();
+            GroupHierarchyStore.ResetForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            EffectiveState.ResetCachesForTesting();
+        }
+
+        // ------------------------------------------------------------------ a small model
+
+        private static Recording Rec(string id, double start = 10, double end = 20, string name = "Ship",
+            MergeState state = MergeState.Immutable)
+        {
+            return new Recording
+            {
+                RecordingId = id, VesselName = name, ExplicitStartUT = start, ExplicitEndUT = end,
+                MergeState = state, PrecHash = Hash,
+            };
+        }
+
+        private static RecordingTree AddTree(string id, params Recording[] recs)
+        {
+            var tree = new RecordingTree { Id = id, TreeName = "Tree " + id, RootRecordingId = recs[0].RecordingId };
+            foreach (Recording rec in recs)
+            {
+                rec.TreeId = id;
+                tree.AddOrReplaceRecording(rec);
+                RecordingStore.AddCommittedInternal(rec);
+            }
+            RecordingStore.AddCommittedTreeInternal(tree);
+            return tree;
+        }
+
+        private static ParsekScenario Scenario(ReFlySessionMarker marker, params string[] supersededByNew)
+        {
+            var scenario = new ParsekScenario
+            {
+                RecordingSupersedes = supersededByNew.Select(old => new RecordingSupersedeRelation
+                    { RelationId = "r_" + old, OldRecordingId = old, NewRecordingId = "new" }).ToList(),
+                RecordingRewindRetirements = new List<RecordingRewindRetirement>(),
+                LedgerTombstones = new List<LedgerTombstone>(),
+                RewindPoints = new List<RewindPoint>(),
+                ActiveReFlySessionMarker = marker,
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            scenario.BumpSupersedeStateVersion();
+            EffectiveState.ResetCachesForTesting();
+            return scenario;
+        }
+
+        private static PublicState Snapshot()
+        {
+            PublicStateResult result = new RaceExportSource().Snapshot();
+            Assert.Null(result.NotReadyReason);
+            return result.Shared;
+        }
+
+        private static ConfigNode TreeNode(PublicTree tree)
+        {
+            ConfigNode file;
+            string reason;
+            Assert.True(RaceCfgText.TryParse(tree.Bytes, StandingCodec.MaxLines, out file, out reason), reason);
+            Assert.Equal(1, file.nodes.Count);
+            Assert.Equal(0, file.values.Count);
+            return file.GetNode("RECORDING_TREE");
+        }
+
+        private static string Text(PublicTree tree)
+        {
+            return Encoding.UTF8.GetString(tree.Bytes);
+        }
+
+        private static string Held(PublicState state)
+        {
+            return string.Join(" ", state.NotReadyTrees.Select(t => t.TreeId + ":" + t.Reason));
+        }
+
+        // ------------------------------------------------------------------ which flights
+
+        [Fact]
+        public void NothingFlown()
+        {
+            PublicState state = Snapshot();
+            Assert.Empty(state.Recordings);
+            Assert.Empty(state.Trees);
+            Assert.Equal(0, state.FrontierUT);
+        }
+
+        [Fact]
+        public void TheFlightsThatCount_AndNoOther()
+        {
+            AddTree("t1", Rec("old"), Rec("new", 12, 30), Rec("open", state: MergeState.NotCommitted),
+                Rec("later", 30, 41.5, "Lander", MergeState.CommittedProvisional));
+            Scenario(null, "old");
+            PublicState state = Snapshot();
+            Assert.Equal(new[] { "later", "new" }, state.Recordings.Select(r => r.Id));
+            Assert.Equal(41.5, state.FrontierUT);
+            PublicRecording later = state.Recordings[0];
+            Assert.Equal("t1 30 41.5 Lander " + Hash + " 2 4",
+                string.Join(" ", later.TreeId, later.StartUT, later.EndUT, later.VesselName, later.PrecHash, later.Format, later.Generation));
+
+            PublicTree shared = Assert.Single(state.Trees);
+            Assert.Equal("Tree t1", shared.Name);
+            Assert.Equal(RaceHash.Name64(shared.Bytes), shared.Name64);
+            Assert.Equal(RaceHash.Proof256(shared.Bytes), shared.Proof);
+            RecordingTree read = RecordingTree.Load(TreeNode(shared));
+            Assert.Equal(new[] { "later", "new" }, read.Recordings.Keys.OrderBy(k => k, StringComparer.Ordinal));
+            // The root is not shared: the first flight that is takes its place, or the reader drops the tree.
+            Assert.Equal("new", read.RootRecordingId);
+        }
+
+        [Fact]
+        public void AnOpenReFly_HoldsEverything()
+        {
+            AddTree("t1", Rec("a"));
+            Scenario(new ReFlySessionMarker { SessionId = "s", TreeId = "t1", ActiveReFlyRecordingId = "x", OriginChildRecordingId = "a" });
+            PublicStateResult result = new RaceExportSource().Snapshot();
+            Assert.Null(result.Shared);
+            Assert.Equal("re-fly", result.NotReadyReason);
+        }
+
+        [Fact]
+        public void AFlightThatIsNotSettled_HoldsItsOwnMissionOnly()
+        {
+            AddTree("good", Rec("g", 1, 2));
+            Recording dirty = Rec("d2", 50, 90), noHash = Rec("n"), badTime = Rec("b", 1, double.PositiveInfinity);
+            dirty.FilesDirty = true;
+            noHash.PrecHash = null;
+            AddTree("dirty", Rec("d1"), dirty);
+            AddTree("no-hash", noHash);
+            AddTree("bad-time", badTime);
+            AddTree("bad.id", Rec("x"));
+            AddTree("bad-rec", Rec("NUL"));
+            PublicState state = Snapshot();
+            Assert.Equal("g", Assert.Single(state.Recordings).Id);
+            Assert.Equal("good", Assert.Single(state.Trees).Id);
+            Assert.Equal(2, state.FrontierUT);
+            Assert.Equal("bad-rec:unsafe-id bad-time:bad-time bad.id:unsafe-id dirty:files-dirty no-hash:no-trajectory",
+                string.Join(" ", Held(state).Split(' ').OrderBy(t => t, StringComparer.Ordinal)));
+
+            // Its number not yet moved on is no reason to wait: the shared file has none.
+            dirty.FilesDirty = false;
+            dirty.SidecarEpochAdvancePending = true;
+            Assert.Contains("d2", Snapshot().Recordings.Select(r => r.Id));
+        }
+
+        [Fact]
+        public void AMissionThisBuildCannotRead_IsNamed()
+        {
+            var node = new ConfigNode("RECORDING_TREE");
+            AddTree("later-build", Rec("a")).Save(node);
+            node.SetValue("treeFormatVersion", "99");
+            var scenario = new ConfigNode("SCENARIO");
+            scenario.AddNode(node);
+            GameScenes before = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            try
+            {
+                RecordingStore.ResetForTesting();
+                ParsekScenario.LoadRecordingTrees(scenario, RecordingStore.CommittedRecordings);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = before;
+            }
+            PublicState state = Snapshot();
+            Assert.Empty(state.Trees);
+            Assert.Equal("later-build:inert", Held(state));
+        }
+
+        [Fact]
+        public void BranchPoints_OnlyBetweenSharedFlights()
+        {
+            RecordingTree tree = AddTree("t1", Rec("a"), Rec("b"), Rec("c"), Rec("old"));
+            Action<string, double, string, string> point = (id, ut, parent, child) => tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = id, UT = ut, Type = BranchPointType.Undock, SplitCause = "private", RewindPointId = "rp",
+                ParentRecordingIds = new List<string> { parent }, ChildRecordingIds = child.Split(' ').ToList(),
+            });
+            point("late", 15, "a", "b");
+            point("hidden", 12, "a", "b old");
+            point("early", 11, "a", "c");
+            Scenario(null, "old");
+            ConfigNode[] nodes = TreeNode(Snapshot().Trees[0]).GetNodes("BRANCH_POINT");
+            Assert.Equal(new[] { "early", "late" }, nodes.Select(n => n.GetValue("id")));
+            Assert.Equal("id=early ut=11 type=" + (int)BranchPointType.Undock + " parentId=a childId=c",
+                string.Join(" ", nodes[0].values.Cast<ConfigNode.Value>().Select(v => v.name + "=" + v.value)));
+            Assert.DoesNotContain(logLines, l => l.Contains("SaveBranchPoint"));
+        }
+
+        // ------------------------------------------------------------------ names
+
+        [Fact]
+        public void AKerbalsName_IsNeverShared()
+        {
+            Recording walk = Rec("walk", name: "Bill Kerman"), ship = Rec("ship"), capsule = Rec("capsule", name: "Bob Kerman");
+            walk.EvaCrewName = "Bill Kerman";
+            ship.CrewEndStates = new Dictionary<string, KerbalEndState> { { "Bob Kerman", KerbalEndState.Aboard } };
+            ship.RecoveredCrewNames = new List<string> { "Val Kerman" };
+            RecordingTree tree = AddTree("t1", ship, walk, capsule);
+            tree.TreeName = "Val Kerman";
+            PublicState state = Snapshot();
+            Assert.Equal(new[] { "Kerbal on EVA", "Ship", "Kerbal on EVA" }, state.Recordings.Select(r => r.VesselName));
+            Assert.Equal("Kerbal on EVA", state.Trees[0].Name);
+            Assert.DoesNotContain("Kerman", Text(state.Trees[0]));
+        }
+
+        private static ConfigNode Walk(string kerbal)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("name", kerbal);
+            snapshot.AddValue("type", "EVA");
+            ConfigNode part = snapshot.AddNode("PART");
+            part.AddValue("name", "kerbalEVA");
+            part.AddValue("crew", kerbal);
+            return snapshot;
+        }
+
+        /// <summary>A kerbal who left a ship that was not recorded: only the snapshot says it is one.</summary>
+        private static RecordingTree CommitWalk(string id, string kerbal, double start)
+        {
+            Recording rec = Rec("walk-" + id, start, start + 5, kerbal);
+            rec.GhostVisualSnapshot = Walk(kerbal);
+            rec.VesselSnapshot = Walk(kerbal);
+            var tree = new RecordingTree { Id = id, TreeName = kerbal, RootRecordingId = rec.RecordingId };
+            rec.TreeId = id;
+            tree.AddOrReplaceRecording(rec);
+            KerbalsModule.PopulateCrewEndStates(rec, tree);
+            RecordingGroupStore.AutoGroupTreeRecordings(tree, RecordingStore.CommittedRecordings.ToList());
+            RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.AddCommittedTreeInternal(tree);
+            MissionStore.EnsureDefaultForCommittedTree(tree, "test");
+            return tree;
+        }
+
+        private static string AllNames(PublicState state)
+        {
+            return string.Join("|", state.Trees.Select(t => t.Name).Concat(state.Recordings.Select(r => r.VesselName))
+                .Concat(state.Trees.Select(Text)));
+        }
+
+        [Fact]
+        public void TheSecondWalkOfAKerbal_KeepsItsNumberButNotTheName()
+        {
+            CommitWalk("t1", "Jebediah Kerman", 10);
+            CommitWalk("t2", "Jebediah Kerman", 30);
+            PublicState state = Snapshot();
+            Assert.Equal(new[] { "Kerbal on EVA", "Kerbal on EVA #2" }, state.Trees.Select(t => t.Name).OrderBy(n => n));
+            Assert.All(state.Recordings, r => Assert.Equal("Kerbal on EVA", r.VesselName));
+            Assert.DoesNotContain("Jebediah", AllNames(state));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AStandInOnAWalk_IsNotNamed(bool snapshotsInMemory)
+        {
+            CrewReservationManager.SetReplacement("Jebediah Kerman", "Leia Kerman");
+            try
+            {
+                Recording rec = CommitWalk("t1", "Leia Kerman", 10).Recordings["walk-t1"];
+                if (snapshotsInMemory)
+                    CrewReservationManager.ResetReplacementsForTesting();
+                else
+                {
+                    rec.GhostVisualSnapshot = rec.VesselSnapshot = null;
+                    rec.StartSituation = "EVA";
+                }
+                Assert.DoesNotContain("Kerman", AllNames(Snapshot()));
+            }
+            finally
+            {
+                CrewReservationManager.ResetReplacementsForTesting();
+            }
+        }
+
+        [Fact]
+        public void AVesselOrMissionNamedAfterSomebodySeatedInIt_IsNotNamed_AlsoWhenThatFlightIsNotShared()
+        {
+            Recording old = Rec("old"), rover = Rec("rover", name: "Leia Kerman");
+            old.GhostVisualSnapshot = Walk("Leia Kerman");
+            old.GhostVisualSnapshot.SetValue("type", "Rover");
+            RecordingTree tree = AddTree("t1", old, rover);
+            tree.TreeName = "Leia Kerman #2 #a1b2c3";
+            Scenario(null, "old");
+            PublicState state = Snapshot();
+            Assert.Equal("Kerbal on EVA", Assert.Single(state.Recordings).VesselName);
+            Assert.Equal("Kerbal on EVA #2 #a1b2c3", state.Trees[0].Name);
+            Assert.DoesNotContain("Kerman", AllNames(state));
+        }
+
+        /// <summary>
+        /// Stock's texts as RecoverAsset asks for them. In Portuguese and Russian every word carries a mark,
+        /// which only a format with arguments takes off. The grammar is stock's own library; this one only
+        /// answers a name that is marked as stock marks one.
+        /// </summary>
+        private static string StockText(string rescueShip, string mark, string tag, string[] arguments)
+        {
+            if (tag == "#autoLOC_6100052")
+            {
+                Assert.Matches(@"^\S+\^[MF]$", arguments[0]);
+                return string.Format(rescueShip, arguments[0].Split('^')[0], arguments[1].Split('^')[0]);
+            }
+            return tag == "#autoLOC_6100040" ? "Shipwreck" + mark : tag == "#autoLOC_6100045" ? "Derelict" + mark : tag;
+        }
+
+        [Theory]
+        [InlineData("{0}'s {1}", "{0} Debris", "")]
+        [InlineData("{1} de {0}", "D\u00e9bris de {0}", "")]
+        [InlineData("{1} de {0}", "Destro\u00e7os da {0}", "^pf")]
+        [InlineData("{1} {0}", "\u041e\u0431\u043b\u043e\u043c\u043a\u0438 {0}", "^M")]
+        public void ARescuedKerbalsShip_IsSharedWithoutTheKerbal_AndAPlayersOwnNameStays(
+            string rescueShip, string debris, string mark)
+        {
+            Func<string, string, string> ship = (who, word) => string.Format(rescueShip, who, word);
+            Recording pod = Rec("pod", name: ship("Rayvan", "Shipwreck")),
+                part = Rec("part", name: string.Format(debris, ship("Rayvan", "Derelict"))),
+                own = Rec("own", name: "Rayvan's Hope");
+            pod.GhostVisualSnapshot = Walk("Rayvan Kerman");
+            pod.GhostVisualSnapshot.SetValue("type", "Ship");
+            // A name that is the start of the other's must not take its place.
+            own.GhostVisualSnapshot = Walk("Ray Kerman");
+            own.GhostVisualSnapshot.SetValue("type", "Ship");
+            AddTree("t1", pod, part, own).TreeName = pod.VesselName + " #2";
+            PublicState state = new RaceExportSource() { Localize = (tag, args) => StockText(rescueShip, mark, tag, args) }
+                .Snapshot().Shared;
+            Func<string, string> nameOf = id => state.Recordings.Single(r => r.Id == id).VesselName;
+            Assert.Equal(ship("Kerbal", "Shipwreck"), nameOf("pod"));
+            Assert.Equal(string.Format(debris, ship("Kerbal", "Derelict")), nameOf("part"));
+            Assert.Equal("Rayvan's Hope", nameOf("own"));
+            Assert.Equal(ship("Kerbal", "Shipwreck") + " #2", state.Trees[0].Name);
+        }
+
+        [Fact]
+        public void AShipsOwnName_KeepsItsNumber()
+        {
+            AddTree("t1", Rec("a", name: "Kerbal X #2")).TreeName = "Kerbal X #3";
+            PublicState state = Snapshot();
+            Assert.Equal("Kerbal X #2", state.Recordings[0].VesselName);
+            Assert.Equal("Kerbal X #3", state.Trees[0].Name);
+        }
+
+        [Fact]
+        public void AFlightWhoseFilesCouldNotBeRead_HoldsItsMissionBack()
+        {
+            Recording rec = Rec("a");
+            AddTree("t1", rec);
+            RecordingSidecarStore.MarkSidecarLoadFailure(rec, "trajectory-missing");
+            PublicState state = Snapshot();
+            Assert.Empty(state.Recordings);
+            Assert.Equal(RaceExportSource.ReasonNoTrajectory, Assert.Single(state.NotReadyTrees).Reason);
+        }
+
+        [Fact]
+        public void ANameNoCfgCanHold_IsMadeFit_AndTheRecordedNameStaysInTheTree()
+        {
+            Recording rec = Rec("a", name: "Ship {1} // \u00e9");
+            AddTree("t1", rec);
+            rec.SetDisplayVesselName("Renamed");
+            PublicState state = Snapshot();
+            Assert.Equal("Renamed", state.Recordings[0].VesselName);
+            Assert.Equal("Ship _1_ __ \u00e9", TreeNode(state.Trees[0]).GetNode("RECORDING").GetValue("vesselName"));
+        }
+
+        // ------------------------------------------------------------------ nothing private
+
+        /// <summary>
+        /// Every key and node a tree file may hold. A new one is a decision (design 4.3): written
+        /// here a second time on purpose, so that naming it in the exporter alone is not enough.
+        /// </summary>
+        private static readonly Dictionary<string, string[]> MayBeShared = new Dictionary<string, string[]>
+        {
+            { "RECORDING_TREE", "id treeName rootRecordingId treeFormatVersion recordingSchemaGeneration RECORDING BRANCH_POINT".Split(' ') },
+            { "RECORDING", ("recordingId vesselName treeId explicitStartUT explicitEndUT terminalState terminalPredicted quietEnd "
+                + "endpointPhase endpointBodyName tOrbInc tOrbEcc tOrbSma tOrbLan tOrbArgPe tOrbMna tOrbEpoch tOrbBody "
+                + "terrainHeightAtEnd recordingFormatVersion recordingSchemaGeneration chainId chainIndex chainBranch isDebris "
+                + "parentAnchorRecordingId TERMINAL_POSITION SURFACE_POSITION").Split(' ') },
+            { "BRANCH_POINT", "id ut type parentId childId".Split(' ') },
+            { "TERMINAL_POSITION", "body lat lon alt rotX rotY rotZ rotW rotationRecorded situation".Split(' ') },
+            { "SURFACE_POSITION", "body lat lon alt rotX rotY rotZ rotW rotationRecorded situation".Split(' ') },
+        };
+
+        /// <summary>What the save's own writer gives a recording and the exporter cuts. A key in neither list reds.</summary>
+        private const string KeptPrivate =
+            "treeOrder vesselPersistentId recordedVesselGuid terminalRemnantSurvives stockHeldUT "
+            + "parentBranchPointId childBranchPointId ghostSnapshotMode sidecarEpoch precHash vesselHash ghostHash "
+            + "loopPlayback loopIntervalSeconds loopTimeUnit loopStartUT loopEndUT loopAnchorPid loopAnchorBodyName "
+            + "playbackEnabled hidden parentRecordingId evaCrewName segmentPhase segmentBodyName splitRuleVersion "
+            + "segmentRole splitPending splitCommitEnd startBodyName startBiome startSituation endBiome "
+            + "launchSiteName preLaunchFunds preLaunchScience preLaunchRep rewindSave rewindResFunds rewindResSci "
+            + "rewindResRep spawnedPid spawnDeathCount terminalSpawnSupersededBy spawnedDebrisGone "
+            + "terminalSpawnCannotSpawnSafely terminalSpawnSafetyReasonCode vesselDestroyed vesselSituation "
+            + "spawnSuppressedByRewind spawnSuppressedByRewindReason spawnSuppressedByRewindUT lastResIdx "
+            + "pointCount autoAssignedStandaloneGroup folderMergeHold settingsHold maxDist generation "
+            + "crewEndStatesResolved crewDeathRespawn crewDeathRespawnSec startInvSlots endInvSlots dockTargetPid "
+            + "transferTargetPid transferKind runManifestVoided creatingSessionId provisionalForRpId "
+            + "switchSegmentSessionId RECOVERED_CREW GROUND_SCIENCE_CLUSTER CONTROLLER CREW_END_STATES "
+            + "RESOURCE_MANIFEST INVENTORY_MANIFEST CREW_MANIFEST ROUTE_ORIGIN_PROOF ROUTE_RUN_MANIFEST "
+            + "ROUTE_HARVEST_WINDOWS ROUTE_CONNECTION_WINDOWS DELTAV SCIENCE_DATA FOREIGN_ANCHOR PRE_REFLY_ANCHOR "
+            + "TOOL_USE groundScanEnd";
+
+        private static void AssertOnlyShared(ConfigNode node)
+        {
+            foreach (string name in node.values.Cast<ConfigNode.Value>().Select(v => v.name).Concat(node.nodes.Cast<ConfigNode>().Select(n => n.name)))
+                Assert.True(MayBeShared[node.name].Contains(name), node.name + "/" + name + " must not be shared");
+            foreach (ConfigNode child in node.nodes)
+                AssertOnlyShared(child);
+        }
+
+        [Fact]
+        public void OfAFullyFilledRecording_OnlyTheSharedKeysComeOut()
+        {
+            var rt = new FieldRoundTrip(RecordingMetadataSpecs.All());
+            Recording rec = rt.Build<Recording>();
+            rec.RecordingId = "full";
+            rec.TreeId = "t1";
+            rec.FilesDirty = false;
+            rec.SidecarLoadFailed = false;
+            rec.MergeState = MergeState.Immutable;
+            rec.SupersedeTargetId = null;
+            var node = new ConfigNode("RECORDING");
+            RecordingTreeRecordCodec.SaveRecordingInto(node, rec);
+            string[] written = node.values.Cast<ConfigNode.Value>().Select(v => v.name)
+                .Concat(node.nodes.Cast<ConfigNode>().Select(n => n.name)).Distinct().ToArray();
+            string[] undecided = written.Except(MayBeShared["RECORDING"]).Except(KeptPrivate.Split(' ')).ToArray();
+            Assert.True(undecided.Length == 0,
+                "the save writes keys nobody decided to share or keep private: " + string.Join(" ", undecided));
+            Assert.Empty(MayBeShared["RECORDING"].Except(written));
+
+            AddTree("t1", rec);
+            PublicTree shared = Assert.Single(Snapshot().Trees);
+            AssertOnlyShared(TreeNode(shared));
+            // A filled text is "v<number>_<field>", so a private one that got out names itself.
+            string[] fields = System.Text.RegularExpressions.Regex.Matches(Text(shared), @"v\d+_(\w+)")
+                .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).Distinct().OrderBy(f => f, StringComparer.Ordinal).ToArray();
+            Assert.Equal(new[] { "ChainId", "EndpointBodyName", "ParentAnchorRecordingId", "TerminalOrbitBody", "body" }, fields);
+
+            Recording back = RecordingTree.Load(TreeNode(shared)).Recordings["full"];
+            foreach (string field in ("TerminalStateValue TerminalPredicted QuietDestroyedEnd EndpointPhase EndpointBodyName "
+                + "TerminalOrbitInclination TerminalOrbitEccentricity TerminalOrbitSemiMajorAxis TerminalOrbitLAN "
+                + "TerminalOrbitArgumentOfPeriapsis TerminalOrbitMeanAnomalyAtEpoch TerminalOrbitEpoch TerminalOrbitBody "
+                + "TerminalPosition TerrainHeightAtEnd SurfacePos ChainId ChainIndex ChainBranch IsDebris ParentAnchorRecordingId").Split(' '))
+            {
+                FieldInfo f = typeof(Recording).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                Assert.True(Equals(f.GetValue(rec), f.GetValue(back)), field + " did not survive");
+            }
+            Assert.Equal(rec.StartUT, back.StartUT);
+            Assert.Equal(rec.EndUT, back.EndUT);
+            Assert.Equal(0, back.SidecarEpoch);
+        }
+
+        // ------------------------------------------------------------------ a whole career
+
+        private static List<RecordingTree> LoadCareer(bool reversed, string save = null)
+        {
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            var trees = FixtureCorpus.ScenarioNode(save ?? LargestCareer).GetNodes("RECORDING_TREE")
+                .Select(RecordingTree.Load).ToList();
+            if (reversed)
+                trees.Reverse();
+            foreach (RecordingTree tree in trees)
+            {
+                RecordingStore.AddCommittedTreeInternal(tree);
+                IEnumerable<Recording> recs = tree.Recordings.Values;
+                foreach (Recording rec in reversed ? recs.Reverse() : recs)
+                {
+                    // Flights older than the content hashes; a race save has none.
+                    if (rec.PrecHash == null)
+                        rec.PrecHash = Hash;
+                    RecordingStore.AddCommittedInternal(rec);
+                }
+            }
+            return trees;
+        }
+
+        [Theory]
+        [InlineData(null, 100)]
+        [InlineData("cs-career-mun4", 34)]
+        public void ACareer_SharesNothingPrivate_AndLoadsWithTheReaderTheSaveHas(string harnessSave, int flights)
+        {
+            string save = harnessSave != null ? Path.Combine(FixtureCorpus.HarnessSavesRoot(), harnessSave) : LargestCareer;
+            LoadCareer(false, save);
+            PublicState state = Snapshot();
+            Assert.Empty(state.NotReadyTrees);
+            Assert.True(state.Recordings.Count >= flights, state.Recordings.Count.ToString());
+            ConfigNode game = FixtureCorpus.LoadTextNode(Path.Combine(save, "persistent.sfs"));
+            string[] kerbals = (game.GetNode("GAME") ?? game).GetNode("ROSTER").GetNodes("KERBAL").Select(k => k.GetValue("name")).ToArray();
+            Assert.NotEmpty(kerbals);
+            int loaded = 0;
+            foreach (PublicTree tree in state.Trees)
+            {
+                AssertOnlyShared(TreeNode(tree));
+                string text = Text(tree) + tree.Name;
+                Assert.DoesNotContain(kerbals, k => text.Contains(k));
+                loaded += RecordingTree.Load(TreeNode(tree)).Recordings.Count;
+            }
+            Assert.Equal(state.Recordings.Count, loaded);
+            Assert.DoesNotContain(kerbals, k => state.Recordings.Any(r => r.VesselName.Contains(k)));
+        }
+
+        [Fact]
+        public void ACareer_GivesTheSameBytes_WhateverTheOrderAndTheCulture()
+        {
+            LoadCareer(false);
+            PublicState first = Snapshot();
+            LoadCareer(true);
+            PublicState second = null;
+            PublicStateDigestTests.UnderOddCulture(() => second = Snapshot());
+            Assert.Equal(first.Trees.Select(t => t.Id + t.Proof), second.Trees.Select(t => t.Id + t.Proof));
+            var look = new StandingLook { DisplayName = "Vera" };
+            Assert.Equal(PublicStateDigest.Compute(first, look), PublicStateDigest.Compute(second, look));
+        }
+
+        [Fact]
+        public void TheModel_IsAsItWas()
+        {
+            List<RecordingTree> trees = LoadCareer(false);
+            trees[0].AutoGeneratedRootGroupName = "A folder no save has written yet";
+            trees[0].Recordings.Values.First().TreeOrder = -1;
+            Func<string[]> model = () => trees.Cast<object>().Concat(trees.SelectMany(t => t.Recordings.Values)).Concat(trees.SelectMany(t => t.BranchPoints))
+                .SelectMany(o => o.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                    .Select(f => f.Name + "=" + Show(f.GetValue(o))))
+                .Concat(new[] { "version=" + RecordingStore.StateVersion, "folders=" + GroupHierarchyStore.folderIdsByName.Count })
+                .ToArray();
+            string[] before = model();
+            Snapshot();
+            Assert.Equal(before, model());
+            Assert.Contains("folders=0", before);
+            Assert.Contains("TreeOrder=-1", before);
+        }
+
+        private static string Show(object value)
+        {
+            var many = value as System.Collections.ICollection;
+            return many != null ? "count " + many.Count
+                : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        [Fact]
+        public void TheLargestCareer_CostsLittle()
+        {
+            LoadCareer(false);
+            var source = new RaceExportSource();
+            PublicState state = source.Snapshot().Shared;
+            var watch = Stopwatch.StartNew();
+            const int Rounds = 5;
+            for (int i = 0; i < Rounds; i++)
+                source.Snapshot();
+            double snapshot = watch.Elapsed.TotalMilliseconds / Rounds;
+            watch.Restart();
+            for (int i = 0; i < Rounds; i++)
+                PublicStateDigest.Compute(state, new StandingLook { DisplayName = "Vera" });
+            Console.WriteLine("public state of " + state.Recordings.Count + " recordings in " + state.Trees.Count + " trees, "
+                + state.Trees.Sum(t => t.Bytes.Length) + " bytes: " + snapshot.ToString("F1") + " ms, digest "
+                + (watch.Elapsed.TotalMilliseconds / Rounds).ToString("F2") + " ms");
+            Assert.True(snapshot < 1000, snapshot.ToString("F1") + " ms");
+        }
+    }
+}

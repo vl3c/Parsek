@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Security.Cryptography;
 using System.Text;
 
 namespace Parsek
@@ -32,11 +31,7 @@ namespace Parsek
             /// <summary>The first 16 hex digits of the lines' SHA-256.</summary>
             internal static string HashOf(IEnumerable<string> lines)
             {
-                using (SHA256 sha = SHA256.Create())
-                {
-                    byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", lines)));
-                    return string.Concat(hash.Take(8).Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
-                }
+                return RaceHash.Proof256(Encoding.UTF8.GetBytes(string.Join("\n", lines))).Substring(0, 16);
             }
         }
 

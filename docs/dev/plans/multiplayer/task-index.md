@@ -1,7 +1,7 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 88 tasks are merged into `multiplayer`; 5 spikes are
-flown; 159 are left, in 142 pull requests. 17 of the tasks left are built, in twelve branches (section
+In progress: work resumed on 2026-12-21. 90 tasks are merged into `multiplayer`; 5 spikes are
+flown; 157 are left, in 141 pull requests. 16 of the tasks left are built, in eleven branches (section
 A marks them). Counts as of 2026-12-23; the wave numbers and the chains of B.2 are those of the
 evening of 2026-12-22, when R1-10 was still open, and were not worked out again.
 
@@ -21,19 +21,18 @@ plan's `Depends on` lines, not from hand counting.
 | `r0b-prep-map-watch-codec.md` | map | 14 | 0 | 14 | 10 | 4 | 3 |
 | `r1-mode-and-setup.md` | r1 | 27 | 2 | 25 | 14 | 11 | 10 |
 | `r2-sites.md` | r2 | 16 | 0 | 16 | 1 | 15 | 15 |
-| `r3-export-and-exchange.md` | r3e | 30 | 1 | 29 | 4 | 25 | 22 |
+| `r3-export-and-exchange.md` | r3e | 30 | 1 | 29 | 6 | 23 | 21 |
 | `r3-rival-world.md` | r3w | 33 | 1 | 32 | 8 | 24 | 24 |
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 1 | 23 | 16 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 6 | 7 | 6 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 15 | 38 | 34 |
-| Total | | 269 | 16 | 253 | 93 | 159 | 142 |
+| Total | | 269 | 16 | 253 | 95 | 157 | 141 |
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
-request of its own, so it is in neither of the last three columns. 17 of the 159 tasks left land
+request of its own, so it is in neither of the last three columns. 16 of the 157 tasks left land
 inside another task's pull request; the groups still open, and only these (README rule 2), are:
 
 - P3b-03 carries P3b-01
-- R3E-01 carries R3E-02
 - R3E-04 carries R3E-28
 - R3E-18 carries R3E-22
 - R3W-09 carries T-20
@@ -49,18 +48,18 @@ inside another task's pull request; the groups still open, and only these (READM
 - T-13 carries R1-23, T-12 (small steps of the one line of work that ends in the lane: only its
   flight proves the test game key and `set-folder` in the game)
 
-R3E-04's golden folder may be a second pull request of that task. Ten of the 142 are deferred,
+R3E-04's golden folder may be a second pull request of that task. Ten of the 141 are deferred,
 conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26 and R5-06 wait for the owner
 to schedule the Watch camera on rivals (map 10.2, answered 2026-11-14: later); R2-10, R2-16,
-R3E-23, T-34 and T-58 land only on an owner answer, a spike result or as an option. That leaves 132
-firm pull requests: 12 spikes and 120 others.
+R3E-23, T-34 and T-58 land only on an owner answer, a spike result or as an option. That That leaves 131
+firm pull requests: 12 spikes and 119 others.
 
 **On 2026-12-22, late evening.** Merged that day after the space center spikes: main with R5-03
 (#3434), P2b-02 to P2b-06 (#3438), R1-08 with R1-09 (#3439), R3E-30 (#3440), R5-07 (#3441), P2b-07
 with P2b-08 (#3444), R3W-06 with R3W-07 (#3446), R1-25 (#3447) and T-10 with T-44 (#3448). In the
 night after it: R5-04 with R5-05 (#3451), P2b-09 with P2b-10 (#3456), R2-01 (#3466), R3W-04 (#3470),
-R3W-21 (#3476), R1-10 (#3465), R1-11 with R1-12 (#3467), the staging half of T-48 (#3483) and R3E-06
-(#3486). A task counts as left until it merges; section A marks what is built. R1-23 was planned
+R3W-21 (#3476), R1-10 (#3465), R1-11 with R1-12 (#3467), the staging half of T-48 (#3483), R3E-06
+(#3486) and R3E-01 with R3E-02 (#3485). A task counts as left until it merges; section A marks what is built. R1-23 was planned
 inside R1-12's pull request and is not in it; it lands with T-13.
 
 **The merge of main, proven on the PC** (1982e0536, 2026-12-22 11:17Z to 12:03Z, each lane once):
@@ -236,7 +235,7 @@ went.
 | R1-16 | Lift the load-and-start route beside P10's... | S | P10-01 | - | - | - | tier run | - | merged #2674 |
 | R1-17 | The Join page and "start over in my seat" | M | R1-14, R1-19 | - | - | - | in-game | - | 4 (built) |
 | R1-18 | The Multiplayer section in Settings | M | R1-08, R1-09, R1-10, R1-14, R1-25 | - | - | - | in-game | - | 4 |
-| R1-19 | The race content table and its generator | M | R1-10 | - | - | - | in-game | - | 1 (built) |
+| R1-19 | The race content table and its generator | M | R1-10 | - | - | - | in-game | - | 1 (in review) |
 | R1-20 | The tree and part-value check at create,... | M | R1-19, R1-11, R2-02 | - | - | - | in-game | - | 2 |
 | R1-21 | The progression settings are held | S | R2-08, R1-10 | - | - | - | in-game | - | 2 |
 | R1-22 | The launch warning | S | R1-19, R1-20 | - | - | - | in-game | - | 3 |
@@ -267,12 +266,12 @@ went.
 | R2-15 | Fold the findings into the design and the p... | S | R2-04, R2-09 | S2 | - | - | no | - | 6 |
 | R2-16 | Recolour the grass plates of a space center to its site | S | R2-07 | - | - | - | in-game | - | 5 |
 
-### A.7 `r3-export-and-exchange.md` (30 tasks, 1 dropped, 4 merged, 22 pull requests left)
+### A.7 `r3-export-and-exchange.md` (30 tasks, 1 dropped, 6 merged, 21 pull requests left)
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R3E-01 | Exchange vocabulary and the own-mirror scan | M | P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10 | - | - | - | no | - | 1 (in review, #3485) |
-| R3E-02 | Public state from the own model | M | R3E-01 | - | R3W-03 (key list) | - | no | R3E-01 | 1 (in review, #3485) |
+| R3E-01 | Exchange vocabulary and the own-mirror scan | M | P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10 | - | - | - | no | - | merged #3485 |
+| R3E-02 | Public state from the own model | M | R3E-01 | - | R3W-03 (key list) | - | no | R3E-01 | merged #3485 |
 | R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
 | R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 |
 | R3E-05 | Synthetic shared-folder builder (test only) | - | dropped: work moved to T-16, R1-08, T-02, R3E-16 tests | - | - | - | - | - | - |
@@ -296,7 +295,7 @@ went.
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 11 |
 | R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 8 |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 7 |
-| R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | 2 (being built) |
+| R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
 | R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | 4 |
 | R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | 3 |
 | R3E-29 | The own shared history comes back from the folder | S | R3E-11, R3E-16, R3E-18 | - | - | - | no | - | 6 |
@@ -406,7 +405,7 @@ went.
 | T-10 | Single-player inertness test (15.8) | S | T-01, R1-04 | - | - | - | no | - | merged #3448 |
 | T-11 | Seam verb `RaceSetup action=create/join` | - | dropped: work moved to R1-10, R1-11 | - | - | - | - | - | - |
 | T-12 | Seam action `RaceCommand action=set-folder`... | S | R1-08, R1-11 | - | - | - | no (rides T-13) | T-13 | 2 (in review) |
-| T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (the `[RaceSites] Reconcile:` assertion joins in the later of the two) | - | flight | - | 2 (in review) |
+| T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review) |
 | T-14 | Lane RACE-5-stock-kerbin-after-race | - | dropped: work moved to R2-13 | - | - | - | - | - | - |
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 |
@@ -455,8 +454,8 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-Total: 269 task headings in 11 plans, each listed once: 16 dropped, 253 live, 88 merged, 5 spikes
-flown, 159 left in 142 pull requests.
+Total: 269 task headings in 11 plans, each listed once: 16 dropped, 253 live, 90 merged, 5 spikes
+flown, 157 left in 141 pull requests.
 
 ## B. Waves
 
@@ -479,13 +478,13 @@ different plans can run in parallel unless section C names a shared file. Notes 
 
 - r0-spikes: S1b, S2, S3, S7, S9, S10a, S11, S12
 
-**Wave 1** (14 tasks, 12 pull requests)
+**Wave 1** (12 tasks, 11 pull requests)
 
 - r0-spikes: S10b
 - r0b-prep-map-watch-codec: P3b-02
 - r1-mode-and-setup: R1-19
 - r2-sites: R2-02, R2-03, R2-08
-- r3-export-and-exchange: R3E-01, R3E-02, R3E-08, R3E-13
+- r3-export-and-exchange: R3E-08, R3E-13
 - r4-r6-board-and-rules: R4-01, R4-02
 - r5-looks: R5-12
 - test-and-harness: T-46
@@ -587,8 +586,8 @@ below). A chain counts pull requests, both ends included. Milestones are signed 
 |---|---|---|---|---|---|---|
 | MS-1a Test bench and prepared ground | 56 | 45 | 10 | 0 to 2 | 3 | - |
 | MS-1b A race save, created and joined | 19 | 15 | 3 | 2 to 3 | 3 | - |
-| MS-1c Headless skeleton: two machines, one board | 22 | 2 | 13 | 1 to 7 | 8 | 3 |
-| MS-1d Live skeleton: two games, one folder, one flight, one board | 35 | 18 | 16 | 2 to 8 | 9 | 2 |
+| MS-1c Headless skeleton: two machines, one board | 22 | 4 | 12 | 1 to 7 | 8 | 5 |
+| MS-1d Live skeleton: two games, one folder, one flight, one board | 35 | 18 | 16 | 2 to 8 | 9 | 3 |
 | MS-1e Two people, two PCs, one evening | 14 | 3 | 10 | 1 to 8 | 9 | 3 |
 | MS-2 The four sites | 18 | 0 | 18 | 1 to 7 | 8 | 5 |
 | MS-3 Edit evidence and self-heal | 7 | 0 | 7 | 6 to 8 | 9 | 4 |
@@ -628,9 +627,9 @@ The chains (one of the longest where several tie; a name stands for its whole pu
 Notes:
 
 - **The shortest way to two games racing** is MS-1d's chain: 9 pull requests one after another. The
-  first, R1-10, is merged; R3E-01 (with R3E-02) and R3E-03 are built and in review, so six are left to
+  first two, R1-10 and R3E-01 (with R3E-02), are merged and R3E-03 is in review, so six are left to
   start: R3E-04, T-16, R3W-05, R3W-08, R3W-09, T-28. No spike is on it. A
-  second chain ends in T-50 -> T-53. Everything else in MS-1b to MS-1d (32 pull requests in all) runs
+  second chain ends in T-50 -> T-53. Everything else in MS-1b to MS-1d (31 pull requests in all) runs
   beside it.
 - Six agents only help if the chain's next task is written ahead, as a branch stacked on the open
   one.
@@ -705,8 +704,8 @@ One agent per track, tasks in order.
 
 | Track | In review or being built | Next | PC (a leased copy) | Files |
 |---|---|---|---|---|
-| Gate and setup (the critical chain) | R1-14, T-13 with R1-23 and T-12 (in review); R1-19, R1-15 with R1-17 (built) | R1-20, R1-26 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
-| Export (the critical chain) | R3E-01 with R3E-02, R3E-03 (in review); R3E-26 (being built) | R3E-04 | no | `RaceSync.cs`, the standing codec |
+| Gate and setup (the critical chain) | R1-14, T-13 with R1-23 and T-12, R1-19 (in review); R1-15 with R1-17 (built) | R1-20, R1-26 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
+| Export (the critical chain) | R3E-03 with R3E-26 (in review) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
 | Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
 | Engine and lane | - | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
@@ -1106,7 +1105,7 @@ lanes (wave 8).
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | 2 |
 | T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 3 |
 
-### F.3 MS-1c Headless skeleton: two machines, one board (22 tasks, 2 merged; left: waves 1 to 7)
+### F.3 MS-1c Headless skeleton: two machines, one board (22 tasks, 4 merged; left: waves 1 to 7)
 
 DO / SEE: in xUnit alone, N simulated machines export standings, copy them out through the fake
 synced store, import each other's and compute byte-equal boards for any arrival order, from
@@ -1120,9 +1119,9 @@ T-52's real-ledger cells; R3E-22's driver tests; R3E-26's, R3E-27's and R3E-28's
 | Id | Title | Wave |
 |---|---|---|
 | R1-07 | Logs and test batches leave `Parsek/Race/`... | merged #2711 |
+| R3E-01 | Exchange vocabulary and the own-mirror scan | merged #3485 |
+| R3E-02 | Public state from the own model | merged #3485 |
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | merged #2672 |
-| R3E-01 | Exchange vocabulary and the own-mirror scan | 1 |
-| R3E-02 | Public state from the own model | 1 |
 | R4-01 | The race calendar and the date rule | 1 |
 | R4-02 | The ladder table standard-1 | 1 |
 | R3E-03 | The public ghost snapshot | 2 |
