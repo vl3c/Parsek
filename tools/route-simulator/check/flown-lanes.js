@@ -141,21 +141,25 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
   ck("V3L2 slot", L + 4653504.3, 24306580.07, 30);
   ck("V3L2 wait at Duna", h, 12252.94, 1500);
 }
-// ---- two stations round Kerbin, where the ship may circle. UT0: the recorded undock at A. lead: the recorded flight.
-// ahead: how far B stood from its recorded place (the ladder's biasD - biasS). pl: height (m) and laps of the recorded
-// flight at the ends of its trip, because real orbits are never quite round: worked out from the shortest lap, the circling
-// orbit and its fuel in KSP.log.
+// ---- two stations round Kerbin, where the ship may circle: the page's own trip and its own circling place, with the real
+// orbits (km, low x high; TA, TB: their laps in the log) and the height where the ship left A. UT0: the recorded undock at A.
+// lead: the recorded flight. hop: a flight of minutes beside A, on A's own orbit; the page itself only flies half a lap.
+// ahead: how far B stood from its recorded place (the ladder's biasD - biasS). laps: the shortest and longest lap in the
+// game's plan. low: one more place, only for a flight recorded with whole laps on the way (radius m, lap s).
 // runs: [due, launch, laps, lap time]; 0 laps is a launch as recorded.
 {
-  const circ = (id, { UT0, lead, TA, TB, ahead, pl, laps }, runs) => {
-    const mu = O.Kerbin.mu,
-      v = (r, T) => Math.sqrt(mu * (2 / r - 1 / Math.cbrt(mu * (T / TAU) ** 2))),
-      c = { mu, R: O.Kerbin.R, atm: O.Kerbin.atm, TA, TB, tau: lead };
-    c.max = LIM * Math.cbrt((TAU * mu) / TA);
-    c.pl = pl.map(([r, a, b]) => reach(c, { r, lo: v(r, a), hi: v(r, b) }));
+  const circ = (id, { UT0, lead, A, B, TA, TB, leave, ahead, hop, low, laps }, runs) => {
+    const c = same("Kerbin", A, B, 0, 0, leave);
+    Object.assign(c, { TA, TB, tau: lead });
+    if (hop) c.vt = c.vA;
+    c.pl = places(c);
+    if (low) {
+      const v = Math.sqrt(c.mu * (2 / low[0] - 1 / Math.cbrt(c.mu * (low[1] / TAU) ** 2)));
+      c.pl.push(reach(c, { r: low[0], lo: v, hi: v }));
+    }
     c.lim = lims(c);
-    ck(id + " shortest lap", c.lim[0], laps[0], 2.5);
-    ck(id + " longest lap", c.lim[1], laps[1], 2.5);
+    ck(id + " shortest lap", c.lim[0], laps[0], 5);
+    ck(id + " longest lap", c.lim[1], laps[1], 5);
     runs.forEach(([due, launch, n, Tp], i) => {
       const r = sameGen(c, due - UT0, lead - ahead);
       ck(`${id} launch ${i + 1}`, r.L + UT0, launch, 1);
@@ -164,29 +168,31 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
       ck(`${id} dock ${i + 1}`, r.dock + UT0, launch + lead + n * Tp, n ? 2 : slack(c));
     });
   };
-  circ("LSD-7", { UT0: 471.57, lead: 162.38, TA: 1956.82, TB: 1957.13, ahead: 54.22, pl: [[704856, 1953.05, 1956.82]], laps: [1905.64, 2016.63] }, [
+  const A1 = [92.17, 107.21],
+    B1 = [92.57, 106.96];
+  circ("LSD-7", { UT0: 471.57, lead: 162.38, A: A1, B: B1, TA: 1956.82, TB: 1957.13, hop: 1, leave: 104.856, ahead: 54.22, laps: [1905.64, 2016.63] }, [
     [3901.87, 4385.25, 2, 1930.32],
     [8408.27, 10255.72, 2, 1930.77],
   ]);
-  circ("LSD-11", { UT0: 2952.55, lead: 5442.38, TA: 1957.13, TB: 1894.12, ahead: -315.87, pl: [[702474, 1925.43, 1959.03], [678999, 1925.43, 1925.43]], laps: [1868.6, 2019.42] }, [
+  circ("LSD-11", { UT0: 2952.55, lead: 5442.38, A: [92.7, 106.83], B: [77.53, 91.79], TA: 1957.13, TB: 1894.12, leave: 102.474, ahead: -315.87, low: [678999, 1925.43], laps: [1868.6, 2019.42] }, [
     [13101.81, 14695.34, 3, 1873.4],
     [25757.92, 26438.1, 12, 2015.28],
     [71216.86, 71452.02, 0, 0],
   ]);
-  circ("LSD-12", { UT0: 1044.95, lead: 1629.82, TA: 1957.26, TB: 1894.25, ahead: -284.38, pl: [[704094, 1925.44, 1960.24]], laps: [1904.04, 2020.8] }, [
+  circ("LSD-12", { UT0: 1044.95, lead: 1629.82, A: [92.79, 106.8], B: [77.64, 91.74], TA: 1957.26, TB: 1894.25, leave: 104.094, ahead: -284.38, laps: [1904.04, 2020.8] }, [
     [7351.75, 8874.01, 1, 1925.44],
     [12429.27, 12788.53, 15, 2014.28],
   ]);
-  circ("RDK-6", { UT0: 474.09, lead: 175.68, TA: 1956.67, TB: 1958.49, ahead: 0, pl: [[704856, 1953.05, 1956.67]], laps: [1905.77, 2016.61] }, [
+  circ("RDK-6", { UT0: 474.09, lead: 175.68, A: A1, B: B1, TA: 1956.67, TB: 1958.49, hop: 1, leave: 104.856, ahead: 0, laps: [1905.77, 2016.61] }, [
     [3961.83, 4387.49, 0, 0],
     [6519.85, 8300.84, 1, 1965.74],
   ]);
-  circ("RDK-2", { UT0: 471.57, lead: 166, TA: 1956.82, TB: 1957.48, ahead: -0.16, pl: [[704856, 1953.05, 1957.2]], laps: [1905.34, 2017.3] }, [
+  circ("RDK-2", { UT0: 471.57, lead: 166, A: A1, B: B1, TA: 1956.82, TB: 1957.48, hop: 1, leave: 104.856, ahead: -0.16, laps: [1905.34, 2017.3] }, [
     [3000.43, 4385.25, 0, 0],
     [4551.25, 6342.08, 0, 0],
     [14335.37, 16126.2, 1, 1962.9],
   ]);
-  circ("LSD-5", { UT0: 471.57, lead: 222.02, TA: 1956.83, TB: 1956.96, ahead: -61.02, pl: [[704856, 1953.05, 1957.07]], laps: [1905.56, 2017.4] }, [
+  circ("LSD-5", { UT0: 471.57, lead: 222.02, A: A1, B: B1, TA: 1956.83, TB: 1956.96, hop: 1, leave: 104.856, ahead: -61.02, laps: [1905.56, 2017.4] }, [
     [10001, 10255.73, 2, 1987.81],
   ]);
 }

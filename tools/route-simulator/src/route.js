@@ -320,7 +320,7 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
-// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// Between two stations round one body today's game circles as the optimized view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
 function oldCircling(R, d) {
   const o = [];
@@ -383,13 +383,14 @@ function runsOld(R, N = 12) {
       const c = F.c,
         Y = F.Y;
       at = parked;
-      if (c.turn) {
+      if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
         hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
-        const m = c.k2 || c.k1,
-          tm = O[m].T,
-          fits = [{ T: tm, tol: O[m].soi / ((TAU * O[m].a) / tm), still: 1 }];
+        // the moon back at its recorded place; between two moons both of them
+        const ms = [c.k1, c.k2].filter(Boolean),
+          fits = ms.map((m) => ({ T: O[m].T, tol: (O[m].soi * O[m].T) / (TAU * O[m].a), still: 1 })),
+          tm = fits[0].T;
         R.P.forEach((p, z) => {
           if (z && p.g && !(X.g && p.b == X.b) && !fits.some((f) => f.g == p.b))
             fits.push({ T: p.o.T, tol: p.o.T / 72, g: p.b });
@@ -408,15 +409,38 @@ function runsOld(R, N = 12) {
           const t0 = fits[0].tol,
             w = fits.length > 1 ? t0 : 0,
             sp = Math.max(10, Math.min(...fits.map((f) => f.tol)) / 2);
-          for (let k = Math.ceil(due / tm - 1e-9), z = 0; z < 800 && L == null; z++, k++)
+          let miss = Infinity,
+            by = null;
+          for (let k = Math.ceil(due / tm - 1e-9), z = 0; z < 4096 && L == null; z++, k++)
             for (let u = -w; u <= w; u += sp) {
               const s = k * tm + u;
-              if (s >= due - 1 && fits.every((f) => Math.abs(near(s, f.T)) <= f.tol)) {
+              if (s < due - 1) continue;
+              // nothing in 4,096 fits: the one with the smallest worst miss, as oldGround does
+              let e = 0,
+                ok = true,
+                st = true;
+              for (const f of fits) {
+                const g = Math.abs(near(s, f.T));
+                if (g > e) e = g;
+                if (g > f.tol) {
+                  ok = false;
+                  if (f.st) st = false;
+                }
+              }
+              if (ok) {
                 L = s;
                 break;
               }
+              if (st && e < miss) {
+                miss = e;
+                by = s;
+              }
             }
-          if (L == null) break;
+          if (L == null) {
+            if (by == null) break;
+            L = by;
+            nf = true;
+          }
         }
       }
     } else if (tl) {

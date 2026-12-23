@@ -1168,8 +1168,8 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 
 ### 8.2a How timing rules are decided (owner, 2026-12-23)
 
-- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, then written here, then built.
-- "loops and route should always use the same rules by default, because routes are built on loops". A rule of 8.3 or 8.4 is also the rule of looped missions; a loop pays no fuel for it. Loops follow each step after the route version is proven.
+- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, kept in `docs/dev/route-and-loop-rules.md` (one entry per situation, loops and routes apart), then written here, then built.
+- A route may get a cleaner path than the one flown, within 2% extra; launches, docks and landings stay exact. A looped mission keeps the shape that was flown and is only shifted or turned to fit, so a rule of 8.3 or 8.4 is not a rule for loops unless that file says so (owner, 2026-12-23 19:11 to 19:15, replacing "the same rules by default").
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place
 
@@ -1194,7 +1194,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 
 ### 8.4 Two stations round different bodies
 
-**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets and sibling moons by their transfer window, a planet and its own moon by the moon back in its recorded place, and Station A is not timed.
+**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place, two moons of one planet by both moons back in their recorded places, and Station A is not timed.
 
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.
