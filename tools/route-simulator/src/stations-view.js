@@ -65,6 +65,7 @@ function path(r1, r2, from, to, pr) {
   return d;
 }
 const COL = {
+  [DOT]: "var(--s2)",
   Sun: "#e8b32c",
   Moho: "#8a6f63",
   Eve: "#8d62c4",

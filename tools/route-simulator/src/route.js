@@ -81,6 +81,7 @@ function build(stops, back, wl = waits(stops), at = null) {
       const c = cross(X.b, X.o.h, Y.b, Y.o.h);
       l.kind = "cross";
       l.c = c;
+      if (Y.past) l.past = Y.past;
       if (!c.turn) {
         let g = t + X.up;
         const e = g + c.tau;
@@ -355,6 +356,52 @@ function byPlanet(l, due) {
     { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a },
   ];
 }
+// To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
+// is a trip to that moon and one from it, without a stop. The ship comes in along a hyperbola that touches the moon's orbit
+// where the moon is. How the moon bends the path is not worked out: the ship leaves it on the way down to the station.
+function bySling(l, due) {
+  const m = O[l.past],
+    p = O[m.par];
+  if (!l.v) {
+    const { X, Y, i, ang } = l,
+      V = { b: m.n, h: m.lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b: m.n, h: m.lo, r: m.R + m.lo * 1e3, T: 1, th: 0, no: 0 } },
+      c = cross(X.b, X.o.h, V.b, V.h),
+      at = (c.r1 + c.r2) / 2,
+      vi = Math.abs(Math.sqrt(c.mu * (2 / c.r2 - 1 / at)) - Math.sqrt(c.mu / c.r2)),
+      e = 1 + (m.a * vi * vi) / p.mu,
+      nu = Math.acos(-1 / e);
+    // the planet catches up with the ship, so the ship comes in from the planet's front: this fixes where the moon has to be
+    c.p2 = mod((Math.PI / 2 + nu - m.l0 + p.l0) / (TAU / m.T - TAU / p.T), c.M2);
+    // the way in from four times the moon's distance
+    const a = m.a / (e - 1),
+      F = Math.acosh((4 * m.a + a) / (a * e));
+    l.in = { e, a, F, t: (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / p.mu) };
+    l.v = [
+      { i, ang, X, Y: V, kind: "cross", c, x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0, in: l.in },
+      { i, ang, X: V, Y, kind: "cross", c: cross(V.b, V.h, Y.b, Y.o.h), from: m.n },
+    ];
+  }
+  const [u, v] = l.v,
+    r = crossGen(u.c, due, 0, u.x);
+  if (!r) return null;
+  const G = r.dock,
+    E = G + v.c.tau,
+    w = ((m.l0 + (TAU * G) / m.T + Math.PI - l.ang(v.Y.o, E)) / TAU) * v.Y.o.T,
+    b = fit(v.Y.o.T, v.c.lb[0], v.c.lb[1], w);
+  return [
+    { ...r, l: u, due },
+    { L: G, G, E, dock: E + b.w, n: 0, Tp: 0, nb: b.n, Tb: b.Tp, x: 0, ok: true, l: v, due: G },
+  ];
+}
+// where the ship is on that way in, s seconds before it passes the moon, seen from the planet; g: the moon's place then
+function comesIn({ e, a, t }, s, g, M) {
+  const n = Math.sqrt(M / a ** 3) * s;
+  let F = Math.asinh(n / e + 1e-9);
+  for (let i = 0; i < 30; i++) F -= (e * Math.sinh(F) - F - n) / (e * Math.cosh(F) - 1);
+  const r = a * (e * Math.cosh(F) - 1),
+    w = g - 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
+  return [r * Math.cos(w), r * Math.sin(w)];
+}
 // one leg flown from `due` on
 function fly(l, due) {
   let r;
@@ -385,6 +432,7 @@ function fly(l, due) {
     r = ownMoon(l, due, D, A);
     if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
   } else if (l.via) return byPlanet(l, due);
+  else if (l.past) return bySling(l, due);
   else {
     // An end that cannot be aimed for a fair price: a landing turns the recorded way in to its place, which leaves a corner
     // at the edge of the target's space (bend, degrees; above 90 the icon jumps there). Any other end gets its orbit after all.
@@ -401,6 +449,8 @@ function fly(l, due) {
     }
     if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
   }
+  // the mission's own mother ship is wherever the ship arrives: nothing to circle for
+  if (r && l.Y.own && l.kind == "cross") r = { ...r, dock: r.E, nb: 0 };
   return r && { ...r, l, due };
 }
 const tag = (r, need) => r && (need ? { ...r, need } : r);
@@ -454,7 +504,9 @@ function phases(R, o) {
     const a = r.L + X.up;
     add("up", r.L, a, r);
     add("circ", a, r.G, r);
-    add("trip", r.G, r.E, r);
+    const t = l.in ? l.in.t : 0;
+    add("trip", r.G, r.E - t, r);
+    add("in", r.E - t, r.E, r);
     const e = r.dock - Y.dn;
     add("circ2", r.E, e, r);
     add("down", e, r.dock, r);

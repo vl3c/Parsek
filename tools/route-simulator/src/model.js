@@ -40,8 +40,12 @@ const NAMES = Object.keys(B),
   },
   O = {};
 NAMES.forEach((n) => (O[n] = o(n)));
-const the = (n) => (n == "Mun" || n == "Sun" ? "the " + n : n),
-  The = (n) => (n == "Mun" || n == "Sun" ? "The " + n : n);
+// A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
+// dock the same way. It is not in NAMES, so no list of planets offers it.
+const DOT = "Sun station";
+O[DOT] = { n: DOT, par: "Sun", mu: 1e3, R: 1, atm: 0, a: 17.2e9, l0: 1, soi: 1e3, lo: 0, mid: 0, T: TAU * Math.sqrt(17.2e9 ** 3 / B.Sun[1]) };
+const the = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "the " + n : n),
+  The = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "The " + n : n);
 const hmin = (n) => Math.ceil(O[n].atm / 1e3 + (O[n].atm > 2e4 ? 10 : 3)),
   hmax = (n) => {
     const k = NAMES.filter((m) => O[m].par == n).map((m) => O[m].a);
@@ -549,6 +553,7 @@ const TROT = {
   Bop: 544507.43,
   Pol: 901902.62,
   Eeloo: 19460,
+  [DOT]: O[DOT].T,
 };
 const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
   rot = (b) => (locked(b) ? O[b].T : TROT[b]),

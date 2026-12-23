@@ -62,6 +62,29 @@ const HOW = {
     st: "Built.",
   },
 };
+// The four cases that had no rule until the coverage check of 12-23.
+Object.assign(HOW, {
+  "moon-to-far-moon": {
+    old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed. Waits far out until the other moon is back at its recorded place.",
+    plan: "Leaves when the first moon is back in place, on a new path aimed so that the second moon is in place on arrival. Circles until the stations are in place.",
+    st: "Not built.",
+  },
+  "to-sun-orbit": {
+    old: "Not worked out.",
+    plan: "The station is timed like a planet: a new path for every launch window.",
+    st: "Not built.",
+  },
+  "own-ship": {
+    old: "Not worked out.",
+    plan: "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
+    st: "Not built.",
+  },
+  "past-a-far-moon": {
+    old: "Not worked out.",
+    plan: "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
+    st: "Not built. The picture shows the path past the moon in a simple form.",
+  },
+});
 const MINMUS = {
   plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station is in place.",
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
@@ -70,10 +93,13 @@ const MINMUS = {
 function situation(l, i) {
   const { X, Y, c } = l;
   if (l.kind == "hop") return "ground-to-ground";
+  if (X.own || Y.own) return "own-ship";
+  if (l.past) return "past-a-far-moon";
+  if (c && c.k2 == DOT) return "to-sun-orbit";
   if (l.kind == "same")
     return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
   if (c.anc == "Sun")
-    return c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
+    return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
   if (c.turn) return "moon-to-moon";
   return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
 }
@@ -122,7 +148,7 @@ function methods(R) {
       id,
       ...HOW[id],
       ...(tilt(l) ? { plan: l.c.k1 ? MINMUS.back : MINMUS.plan, st: MINMUS.st } : {}),
-      old: today(R, l, i, HOW[id].old),
+      old: HOW[id].old == "Not worked out." ? HOW[id].old : today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
         ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
         : {}),
