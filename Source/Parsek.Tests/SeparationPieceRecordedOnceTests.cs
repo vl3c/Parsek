@@ -231,6 +231,7 @@ namespace Parsek.Tests
         [InlineData("other-time")]
         [InlineData("other-launch")]
         [InlineData("not-a-split-piece")]
+        [InlineData("other-vessel")]
         public void StaleBackgroundMapEntry_DoesNotStopTheRecording(string kind)
         {
             RecordingTree tree = Flight();
@@ -270,6 +271,17 @@ namespace Parsek.Tests
                     member.Points.Clear();
                     tree.AddOrReplaceRecording(member);
                     tree.BackgroundMap[PiecePid] = member.RecordingId;
+                    break;
+                }
+                case "other-vessel":
+                {
+                    // The entry points at another piece of this very split.
+                    Recording sibling = Leg("sibling-piece", PiecePid + 1u);
+                    sibling.ParentBranchPointId = "focused-bp";
+                    sibling.ExplicitStartUT = 150.0;
+                    sibling.Points.Clear();
+                    tree.AddOrReplaceRecording(sibling);
+                    tree.BackgroundMap[PiecePid] = sibling.RecordingId;
                     break;
                 }
             }
