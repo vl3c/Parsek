@@ -58,6 +58,9 @@ namespace Parsek
         /// <summary>The start station met again at a round trip's return dock (R-3): a second
         /// strict constraint of rungs 1 and 2.</summary>
         Return = 3,
+        /// <summary>The one other station the route flies on to from the destination: strict on
+        /// every rung, met by the waits after the first dock (plan-one-wait-schedule.md 4.4).</summary>
+        Next = 4,
     }
 
     /// <summary>
@@ -3459,11 +3462,13 @@ namespace Parsek
         /// <summary>True while a station-locked schedule has found no admissible first launch:
         /// "no launch scheduled yet". The scan resumes from <see cref="NoLaunchScannedUntilUT"/>
         /// as the queried UT moves.</summary>
-        internal bool IsPendingNoLaunch => stationLock != null && double.IsNaN(FirstLaunchUT) && tailPending;
+        internal bool IsPendingNoLaunch => double.IsNaN(FirstLaunchUT)
+            && (stationLock != null ? tailPending : LadderIsParked);
 
         /// <summary>The UT up to which the pending strict search has found no admissible launch
         /// (NaN when nothing is pending).</summary>
-        internal double NoLaunchScannedUntilUT => tailPending ? noLaunchScannedUntilUT : double.NaN;
+        internal double NoLaunchScannedUntilUT => tailPending ? noLaunchScannedUntilUT
+            : LadderIsParked ? ladderSearchFromUT : double.NaN;
 
         /// <summary>
         /// While the strict search is pending (the first launch, or the next one after the
@@ -3477,6 +3482,11 @@ namespace Parsek
         internal bool TryGetNoLaunchRecheckUT(double nowUT, out double recheckUT)
         {
             recheckUT = double.NaN;
+            if (LadderIsParked && ladderSearchFromUT > nowUT)
+            {
+                recheckUT = ladderSearchFromUT;
+                return true;
+            }
             if (!tailPending || tailScanK < 0 || double.IsNaN(nowUT) || double.IsInfinity(nowUT)
                 || !(anchorPeriod > 0.0))
                 return false;

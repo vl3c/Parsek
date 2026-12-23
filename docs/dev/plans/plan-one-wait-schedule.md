@@ -214,6 +214,59 @@ Not in the core: reading places from a recording, the clock, the save, the annou
 - One station approach per unit is still drawn against the live station: the one at the destination. The return dock
   is met by timing alone, within the ladder's tolerance, until R8 brings the second approach.
 
+### 4.4 A to B to a different C: the timing, built and off (R8, first half, 2026-12-23)
+
+Built end to end up to the ship's clock, and switched off by one constant, `StationLadder.NextStationWaitsEnabled`
+(read once, by `RouteBackingMission.ResolveStayCutPlan`). With it off `Mission.RouteNextStation` is never set and every
+route builds as before. It stays off because a unit closes its ghost on one live station only: C would be met by
+timing alone, within 3 degrees of its orbit, so the ship would dock up to tens of kilometres beside it.
+
+- Shape. `RouteDockedStays` tells `RouteDockedStay.NextStation` for a stay in orbit whose next dock at another vessel is
+  the run's last one, in orbit round the same body, at a vessel with a pid and a launch guid. A re-dock at the stay's own
+  station may stand before it. Refused, each with its reason on the `Docked stays:` line (`next=cannot-tell:...`): a
+  surface stop, another body, any dock after C (one more at C too), a vessel that may be the stay's own, no pid or
+  guid, a landing or a flight elsewhere on the way, an unread rest. The start station next is the way back (4.3).
+- Handed over: `RouteStayCuts.Plan` takes the longest stay at the timed station (most whole laps, else the longest
+  stretch on rails), `RouteBackingMission.HandOverWaits` sets the stay and C on the mission. A stay under one lap
+  waits too: the clock holds in the middle of its longest recorded piece (`StationLadderStay.HoldUT`). The coast of the leg
+  to C is read by the same `ReadCoastBack` as a way back. All of it is recording data only.
+- C's own reading: `StationNextLock.Read`, once per build, the return dock's reader (`StationOriginLock.ReadDock`).
+- Ladder: C is one more strict station (`StationRole.Next`) on every rung, behind the docked laps (0 to +1024) and the
+  coast laps. B's dock stays the soonest one: the ship waits for C at B, never at A.
+- No launch that meets C (none within 1024 laps, the try budget spent, C gone or unread): none is taken. The chain
+  parks as "no launch scheduled yet", with its recheck date, and is searched again from the cap's end, one stretch
+  each time the clock gets there. A run under way and an announced launch that still fits keep their waits (section 6).
+- A recording with nowhere to wait before C (no stretch on rails at B and no coast) flies to C as recorded, as today,
+  with `nowhere-to-wait` on the schedule line.
+- Saved and announced as in 4.2 (`LADDER_WAIT`). The signature names C, its dock, the stay and C's live class and bias
+  (`NS:`).
+
+**The rule for a C that is gone or moved, in player words:** a route flies only while every station it visits is on the
+orbit it was recorded on. When C is destroyed or moved, no new run leaves, the cargo for B included, and the route
+pauses with the same message and status line as for A and B, naming C. The hold is theirs too: the ship is not drawn
+while it lasts, and a dock that falls due then delivers nothing. When C is back on its orbit, the route goes on by itself. While C is there, cargo for B never waits for C's sake.
+
+**What the second half needs (the approach at C):**
+
+| File | Member | Why |
+|---|---|---|
+| `Missions/StationApproachPlanBuilder.cs` | `TryBuild` | plans one dock, the lock's (`StationLockResult.Dock`); needs a plan from C's reading (`StationNextLock.Read`) as well, with C's own carrier and window |
+| `Missions/MissionLoopUnitBuilder.cs` | the one call of `TryBuild` (`stationApproach`) | C's reading ends in `AppendNextStation`; it has to reach that call |
+| `Ghost/GhostPlaybackLogic.SpanClock.cs` | `LoopUnit.StationApproach` | one plan per unit; needs one per dock, picked by member and by the clock |
+| `Missions/MissionRelaunchSchedule.Ladder.cs` | `LadderTryGetLeftover` | hands the approach the destination's error only; C's is `LadderLaunch.NextErrorSeconds` |
+| `Ghost/GhostPlaybackLogic.SpanClock.cs` | `ComputeStationApproachFrame`, `ResolveLaunchApproachTimeline` | the time correction is per launch for one meeting; the second one must start after the undock from B and after the waits before C |
+| `Ghost/GhostPlaybackEngine.StationApproach.cs` | every read of `unit.StationApproach` | places, hides and logs the carrier of one plan |
+| `Ghost/GhostPlaybackLogic.StationApproachHide.cs` | `IsUnitMemberHiddenByStationApproach`, `ResolveStationApproachMapUT` | "docked, so hidden" and the map's clock belong to one dock; at B the ship flies on |
+| `Ghost/GhostPlaybackLogic.CoastLead.cs` | `TryGetApproachCarrierCoastLead` | takes the carrier's lead from the one plan; the coast to C is flown by another member |
+| `Ghost/GhostPlaybackLogic.LoopTurnBack.cs` | the `MapLockedStation(plan.StationPid, ...)` call | C has to be a locked station on the map too |
+| `Ghost/LiveStationVessels.cs` | the lookup by `plan.StationPid` / `StationGuid` | finds the live vessel of one plan |
+| `Controllers/ParsekKSC.cs` | the read of `unit.StationApproach` | the Space Center's hide asks the one plan |
+| `Missions/StationLadderStay.cs` | `NextStationWaitsEnabled` | set to true with the above, plus the CHANGELOG entry |
+
+The return dock of a round trip (4.3) has the same gap and takes the same plan. Owed with it: the lane T2.6 on the
+fixture of STY-1 (T5.0b, never flown), and a look at the docked pair beside live Station B during a wait whose
+clock holds (a stay under one lap), which no flight has shown.
+
 ## 5. What is saved
 
 All additive, no format bump (absent = the recorded number, as today).

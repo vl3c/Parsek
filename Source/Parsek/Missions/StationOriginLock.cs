@@ -146,11 +146,30 @@ namespace Parsek
             if (source == null || tree == null || !HasOriginStation(mission)
                 || double.IsNaN(mission.RouteReturnDockUT) || double.IsInfinity(mission.RouteReturnDockUT))
                 return result;
-            var focus = new StationLockFocus
+            return ReadDock(
+                new StationLockFocus
+                {
+                    StationPid = mission.RouteOriginStationPid,
+                    StationGuid = mission.RouteOriginStationGuid,
+                    DockUT = mission.RouteReturnDockUT,
+                },
+                "return dock point unresolved", tree, timingWindows, committed, source);
+        }
+
+        /// <summary>The one live reading of a station at a recorded dock after the destination's:
+        /// the return dock (<see cref="ReadReturn"/>) or the next station's
+        /// (<see cref="StationNextLock.Read"/>). It constrains nothing itself.</summary>
+        internal static StationLockResult ReadDock(
+            in StationLockFocus focus, string unresolved, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows,
+            IReadOnlyList<Recording> committed, IStationGeometrySource source)
+        {
+            var result = new StationLockResult
             {
-                StationPid = mission.RouteOriginStationPid,
-                StationGuid = mission.RouteOriginStationGuid,
-                DockUT = mission.RouteReturnDockUT,
+                State = StationLockState.NotEvaluated,
+                LeadSeconds = double.NaN,
+                ToleranceSeconds = double.NaN,
+                BiasSeconds = double.NaN,
             };
             if (!StationMeetingDiagnostic.TryFindFocusedStation(
                     tree, timingWindows, committed, focus, out StationMeetingCandidate candidate,
@@ -166,7 +185,7 @@ namespace Parsek
                     candidate, source.BodyRotationOf, out StationMeetingPoint meeting))
             {
                 result.State = StationLockState.NoMeetingPoint;
-                result.Reason = "return dock point unresolved";
+                result.Reason = unresolved;
                 return result;
             }
             result.HaveMeeting = true;

@@ -300,6 +300,114 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        // catches: a run on from its destination to one other station read wrong: which later dock
+        // is that station, and every shape the wait at the destination cannot be timed for told as
+        // one it can. O: another body, U: a dock with no endpoint, D: a vessel that may be the
+        // stay's own, N: a station with no launch guid, Z: with no pid; the flight to it, last
+        // argument: g lands on the way, b leaves the body, - has no recorded flight.
+        [Theory]
+        [InlineData("C", 's', null)]
+        [InlineData("BC", 's', null)]
+        [InlineData("CC", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("CA", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("CB", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("GC", 's', RouteDockedStays.NextStopOnSurface)]
+        [InlineData("G", 's', RouteDockedStays.NextStopOnSurface)]
+        [InlineData("O", 's', RouteDockedStays.NextStopOtherBody)]
+        [InlineData("U", 's', RouteDockedStays.NextStopUnread)]
+        [InlineData("D", 's', RouteDockedStays.NextStopInDoubt)]
+        [InlineData("N", 's', RouteDockedStays.NextStationUnnamed)]
+        [InlineData("Z", 's', RouteDockedStays.NextStationUnnamed)]
+        [InlineData("C", 'g', RouteDockedStays.ReasonLandingAfterOrbit)]
+        [InlineData("C", 'b', RouteDockedStays.ReasonTransferWindow)]
+        [InlineData("C", '-', RouteDockedStays.ReasonRestUnread)]
+        [InlineData("A", 's', "none")]
+        [InlineData("AC", 's', "none")]
+        [InlineData("B", 's', "none")]
+        public void StationStay_TheNextStation_IsToldOnlyWhenTheRunEndsThere(string rest, char flight, string reason)
+        {
+            const double sma = 700000.0;
+            double lap = Period(sma, KerbinMu);
+            double undock = 1000.0 + 0.6 * lap, last = undock + 1000.0 * rest.Length;
+            var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: undock, dockB: last, rootA: 777u, rootB: 1u);
+            s.LegB.RouteConnectionWindows = new List<RouteConnectionWindow>();
+            s.DockB.RouteConnectionWindows.Clear();
+            for (int i = 0; i < rest.Length; i++)
+            {
+                char c = rest[i];
+                double dock = undock + 1000.0 * (i + 1);
+                uint root = c == 'B' ? 777u : c == 'A' ? 888u : c == 'D' ? 0u : 999u;
+                RouteConnectionWindow w = Window("rest" + i, dock, dock + 50.0, c == 'U' ? null : c == 'O' ? Mun : Kerbin, c == 'G', root);
+                if (c != 'U')
+                {
+                    RouteEndpoint e = w.EndpointAtDock.Value;
+                    e.VesselPersistentId = c == 'Z' ? 0u : c == 'D' ? 100u : 100u + root;
+                    e.LaunchGuid = c == 'N' ? null : "guid-" + c;
+                    w.EndpointAtDock = e;
+                }
+                (i == rest.Length - 1 ? s.DockB : s.LegB).RouteConnectionWindows.Add(w);
+            }
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1010.0, undock - 10.0));
+            if (flight != '-')
+                s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
+            if (flight == 'g')
+                s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, undock + 10.0, undock + 20.0));
+            if (flight == 'b')
+                s.LegB.OrbitSegments.Add(Segment(Mun, 250000.0, undock + 10.0, undock + 20.0));
+
+            RouteDockedStay stay = RouteDockedStays.ReadStored(
+                new List<RouteStop> { new RouteStop { RecordedDockUT = 1000.0 }, new RouteStop { RecordedDockUT = last } },
+                s.Tree.Recordings, new List<string> { "launch", "dockA", "legB", "dockB" },
+                new List<RouteDrawnStretch> { Drawn(s.LegB, undock, last) }, 0.0, last,
+                b => KerbinMu, b => MunDay, null, e => e.RootPartUId == 888u)[0];
+
+            string line = RouteDockedStays.FormatLogLine("r", 0.0, last, new List<RouteDockedStay> { stay });
+            if (reason == "none")
+            {
+                Assert.Null(stay.NextStation);
+                Assert.DoesNotContain(" next=", line);
+                return;
+            }
+            Assert.Equal(reason, stay.NextStation.Reason);
+            Assert.False(stay.ReturnsToStart);
+            Assert.Contains(reason == null ? " next=1099@" : " next=cannot-tell:" + reason, line);
+            if (reason != null)
+                return;
+            Assert.Equal(1099u, stay.NextStation.StationPid);
+            Assert.Equal("guid-C", stay.NextStation.StationGuid);
+            Assert.Equal(last, stay.NextStation.DockUT);
+            Assert.Equal(0L, stay.WholeLaps);
+            Assert.Equal((1010.0 + undock - 10.0) / 2.0, stay.OnRailsHoldUT, 6);
+
+            // What the plan takes from it: nothing while the switch is off (every route of today),
+            // the station and the wait before it with it on.
+            var stays = new List<RouteDockedStay> { stay };
+            RouteStayCutPlan off = RouteStayCuts.Plan(stays, 0.0, last, 1000.0);
+            Assert.False(StationLadder.NextStationWaitsEnabled);
+            Assert.Null(off.NextStation);
+            Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
+            var untouched = new Mission();
+            RouteBackingMission.HandOverWaits(off, 100u, untouched);
+            Assert.False(untouched.RouteNextStation.IsSet);
+            Assert.False(untouched.RouteLadderStay.IsSet);
+
+            RouteStayCutPlan on = RouteStayCuts.Plan(stays, 0.0, last, 1000.0, true);
+            Assert.Empty(on.Cuts);
+            Assert.False(on.ReturnsToStart);
+            Assert.Equal(RouteStayCuts.KeptPerLaunch, Assert.Single(on.Kept).Reason);
+            Assert.Contains(" next=1099@", RouteStayCuts.FormatLogLine("r", 0.0, last, on));
+            var mission = new Mission();
+            RouteBackingMission.HandOverWaits(on, 100u, mission);
+            Assert.False(mission.RouteGoesBack);
+            Assert.Equal(1099u, mission.RouteNextStation.StationPid);
+            Assert.Equal(last, mission.RouteNextStation.DockUT);
+            Assert.Equal("guid-C", mission.RouteNextStation.StationGuid);
+            Assert.True(mission.RouteLadderStay.HoldsClock);
+            Assert.Equal(stay.OnRailsLapSeconds, mission.RouteLadderStay.LapSeconds);
+            // A dock the route is not timed to waits for nobody.
+            Assert.Null(RouteStayCuts.Plan(stays, 0.0, last, 500.0, true).NextStation);
+        }
+
         // catches: a station stay followed by a stop at ANOTHER station given a whole-orbit
         // number: whole orbits of the first station say nothing about the phase of the second
         // (that search is step 3). A later station that cannot be told apart from the first

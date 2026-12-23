@@ -753,6 +753,10 @@ Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
 - Step 6 (A to B to C, Q1 ruled 2026-12-20: wait docked at B): after instant docks' docked wait (its step 4) exists:
   the per-leg ladder, the docked wait at each middle station, every station's hold (one
   origin-style reading per station after the first stop). Lane on the three-station fixture (T5.0b).
+  First half BUILT 2026-12-23, switched off (`StationLadder.NextStationWaitsEnabled`): exactly one further
+  station C round the same body, its reading and its hold (`StationNextLock`), and the docked wait at B
+  (`plan-one-wait-schedule.md` 4.4). Second half: the ship's approach to live C, listed there. More than
+  one further station is still flown as recorded.
 - Step 7 (rung 3): 3b catch-up hop first (stations on one orbit out of step; the textbook phasing
   sum, no Lambert): two added small burns, a synthesized phasing orbit, joins at both ends, a live
   departure from S, per-launch run length; then 3a, the bent transfer (one-planet Lambert, F3),

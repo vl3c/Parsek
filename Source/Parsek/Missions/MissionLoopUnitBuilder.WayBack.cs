@@ -5,23 +5,25 @@ using Parsek.Reaim;
 
 namespace Parsek
 {
-    // The waits of a supply route that goes back to its start station
-    // (docs/dev/plans/plan-one-wait-schedule.md, commit 3): the docked wait at the destination
-    // comes with the mission (Mission.RouteLadderStay), the coast of the way back is read here.
+    // The waits of a supply route that flies on from its destination, back to its start station or
+    // to one other station (docs/dev/plans/plan-one-wait-schedule.md 4.2 and 4.4): the docked wait
+    // at the destination comes with the mission (Mission.RouteLadderStay), the coast of the leg
+    // after it is read here.
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>The docked wait a mission hands its station ladder, unset when it hands none.</summary>
         private static StationLadderStay LadderStayOf(Mission mission, double spanStartUT, double spanEndUT)
         {
-            StationLadderStay stay = mission.RouteGoesBack ? mission.RouteLadderStay : default;
+            StationLadderStay stay = FliesOn(mission) ? mission.RouteLadderStay : default;
             stay.SpanSeconds = spanEndUT - spanStartUT;
             return stay;
         }
 
         /// <summary>
-        /// The coast of the way back whose laps a launch may change: the ship's last one with a
-        /// whole lap between its last undock and the return meeting when laps of it move the
-        /// arrival at the start station, else the direct hop's coast under one lap
+        /// The coast of the way back, or of the leg on to the next station, whose laps a launch may
+        /// change (<paramref name="returnLock"/> is the reading of the dock that leg ends at): the
+        /// ship's last one with a whole lap between its last undock and that meeting when laps of
+        /// it move the arrival at the station, else the direct hop's coast under one lap
         /// (<see cref="StationLadderCoast.FromDirect"/>), else null. Every number comes from the
         /// recording (the stations' laps from the recorded meetings), never from the live
         /// stations: a run under way must find the coast its saved laps were counted in, whatever
@@ -104,6 +106,46 @@ namespace Parsek
                 return double.NaN;
             double inverseAxis = 2.0 / meeting.Inertial.magnitude - meeting.InertialVelocity.sqrMagnitude / mu;
             return inverseAxis > 0.0 ? ReaimLoiterCompressor.OrbitalPeriod(1.0 / inverseAxis, mu) : double.NaN;
+        }
+
+        /// <summary>The run flies on from its destination and waits for the station it flies to.</summary>
+        private static bool FliesOn(Mission mission) => mission.RouteGoesBack || StationNextLock.HasNextStation(mission);
+
+        // The next station of a route that names one, read once per build and put into the ladder
+        // set (StationLadder.AppendNextConstraint). False with `reading` unset for every other route.
+        private static bool AppendNextStation(
+            Mission mission, RecordingTree tree, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, ref ConstraintExtraction ladderExtraction,
+            out StationLockResult reading)
+        {
+            reading = default;
+            if (!StationNextLock.HasNextStation(mission))
+                return false;
+            reading = StationNextLock.Read(
+                mission, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
+                committed, bodyInfo as IStationGeometrySource);
+            StationLockMemo.Remember(StationNextLock.MemoKey(mission.Id), reading);
+            StationLoopCancel.ObserveRouteBackingNext(mission, reading, committed);
+            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, mission.RouteNextStation);
+            return true;
+        }
+
+        // The signature token of a run on to a next station: everything of it that comes with the
+        // mission, and the live station's class and bias from the last build's reading.
+        private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)
+        {
+            if (!StationNextLock.HasNextStation(mission))
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            StationLockFocus next = mission.RouteNextStation;
+            StationLadderStay stay = mission.RouteLadderStay;
+            sb.Append("NS:").Append(next.StationPid.ToString(ic)).Append('/').Append(next.StationGuid)
+                .Append('/').Append(next.DockUT.ToString("R", ic)).Append('/').Append(stay.StartUT.ToString("R", ic))
+                .Append('+').Append(stay.EndUT.ToString("R", ic)).Append('/').Append(stay.LapSeconds.ToString("R", ic))
+                .Append('/').Append(stay.HoldUT.ToString("R", ic));
+            if (bodyInfo is IStationGeometrySource source)
+                sb.Append('@').Append(StationLockMemo.SignatureToken(StationNextLock.MemoKey(mission.Id), source));
+            sb.Append('|');
         }
 
         // The signature token of a run that goes back; nothing for every other mission.

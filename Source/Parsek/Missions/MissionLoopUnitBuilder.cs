@@ -496,6 +496,8 @@ namespace Parsek
                     // reading outlives the origin until the next load.
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                 }
+                if (!StationNextLock.HasNextStation(mission))
+                    StationLoopCancel.ForgetRouteBackingNext(mission);
                 // Looped station dock step 6 (StationLoopCancel): the one station outside the
                 // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
                 // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,
@@ -1465,6 +1467,8 @@ namespace Parsek
                         mission, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
                         committed, bodyInfo as IStationGeometrySource);
                     bool returnStrict = StationLadder.TryAppendReturnConstraint(ref ladderExtraction, returnLock);
+                    bool fliesOn = AppendNextStation(mission, tree, memberWindowByIndex, committed, bodyInfo,
+                        ref ladderExtraction, out StationLockResult nextLock);
                     // The coast rung 2 changes the laps of: the ship's last whole-lap coast before
                     // the destination dock. Read on the docking ship's own line (the unit's owner can
                     // be the start station's piece the undock left behind) and with the
@@ -1491,12 +1495,12 @@ namespace Parsek
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
                         bodyInfo, mission.Id,
                         StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins));
-                    // A run back to the start station also waits after its first dock: docked, and
-                    // on the way back.
+                    // A run back to the start station, or on to one more, also waits after its first
+                    // dock: docked, and on the leg that follows.
                     StationLadderStay stay = LadderStayOf(mission, spanStartUT, spanEndUT);
                     string noCoastBack = "not asked";
-                    StationLadderCoast coastBack = mission.RouteGoesBack && stationLock.HaveMeeting
-                        ? ReadCoastBack(committed, memberIndices, tree, returnLock, stationLock.Meeting,
+                    StationLadderCoast coastBack = FliesOn(mission) && stationLock.HaveMeeting
+                        ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
                             spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
                         : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
@@ -1512,7 +1516,9 @@ namespace Parsek
                         if (!double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                         relaunchSchedule = sched;
-                        phaseAnchorUT = sched.FirstLaunchUT;
+                        // No launch that meets the next station found yet: the unit parks like a
+                        // station-locked one with none.
+                        phaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
                         effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
                             ? Math.Max(span, cadence)
                             : Math.Max(span, sched.MinIntervalSeconds);
@@ -1528,7 +1534,8 @@ namespace Parsek
                                 $"kept={sched.CommittedLaunchesKept.ToString(ic)} " +
                                 $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
                                 $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}" +
-                                (mission.RouteGoesBack
+                                (fliesOn ? $" next={nextLock.State} ({nextLock.Reason})" : "") +
+                                (FliesOn(mission)
                                     ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
                                       $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]"
                                     : ""),
@@ -3164,6 +3171,7 @@ namespace Parsek
                         sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
                     AppendRouteStayCuts(sb, m);
                     AppendRouteWayBack(sb, m);
+                    AppendRouteNextStation(sb, m, bodyInfo);
                     AppendHiddenPartDigest(sb, m, ic);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold

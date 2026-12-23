@@ -1925,20 +1925,7 @@ namespace Parsek.Logistics
             ResolveStayCutPlan(route, mission, originStation && destination.Found ? destination.DockUT : double.NaN);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
             mission.DockedStayCuts = stayCuts;
-            // A run back to the start station has no fixed cut: the ladder times each launch's waits.
-            if (route.StayCutPlan != null && route.StayCutPlan.ReturnsToStart)
-            {
-                mission.RouteGoesBack = true;
-                RouteDockedStay wait = route.StayCutPlan.ReturnStay;
-                if (wait != null)
-                    mission.RouteLadderStay = new StationLadderStay
-                    {
-                        StationPid = destination.StationPid,
-                        StartUT = wait.OnRailsStartUT,
-                        EndUT = wait.OnRailsEndUT,
-                        LapSeconds = wait.OnRailsLapSeconds,
-                    };
-            }
+            HandOverWaits(route.StayCutPlan, destination.StationPid, mission);
 
             mission.LoopPlayback = true;
             // A cut run whose cuts are gone (the source changed) plays the recorded run again; it
@@ -2965,6 +2952,37 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Hands a run back to the start station, or on to one other station, to the ladder, which
+        /// times each launch's waits (no fixed cut): the docked wait at the destination and, for a
+        /// run on, the station it flies to. A stay there with no whole recorded lap can still wait,
+        /// the clock holding while the docked pair goes round; a way back flies one as recorded.
+        /// Changes nothing for every other plan. Pure.
+        /// </summary>
+        internal static void HandOverWaits(RouteStayCutPlan plan, uint destinationPid, Mission mission)
+        {
+            if (plan == null || (!plan.ReturnsToStart && plan.NextStation == null))
+                return;
+            mission.RouteGoesBack = plan.ReturnsToStart;
+            RouteDockedStay wait = plan.ReturnsToStart ? plan.ReturnStay : plan.NextStay;
+            if (wait != null)
+                mission.RouteLadderStay = new StationLadderStay
+                {
+                    StationPid = destinationPid,
+                    StartUT = wait.OnRailsStartUT,
+                    EndUT = wait.OnRailsEndUT,
+                    LapSeconds = wait.OnRailsLapSeconds,
+                    HoldUT = plan.ReturnsToStart || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
+                };
+            if (!plan.ReturnsToStart)
+                mission.RouteNextStation = new StationLockFocus
+                {
+                    StationPid = plan.NextStation.StationPid,
+                    StationGuid = plan.NextStation.StationGuid,
+                    DockUT = plan.NextStation.DockUT,
+                };
+        }
+
+        /// <summary>
         /// The docked time the loop of <paramref name="route"/> can leave out, cached on the route
         /// under the same key as its middle-stop render (tree topology, stops, loop start and end)
         /// plus the start floor and the number of intervals the mission leaves out. Null when the
@@ -3012,7 +3030,8 @@ namespace Parsek.Logistics
                     out loopStartUT, out loopEndUT);
                 if (missingBody == null)
                 {
-                    route.StayCutPlan = RouteStayCuts.Plan(stays, loopStartUT, loopEndUT, timedDockUT);
+                    route.StayCutPlan = RouteStayCuts.Plan(
+                        stays, loopStartUT, loopEndUT, timedDockUT, StationLadder.NextStationWaitsEnabled);
                     route.StayLoopCuts = ToLoopCuts(route.StayCutPlan.Cuts);
                 }
             }

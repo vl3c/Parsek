@@ -43,6 +43,15 @@ namespace Parsek.Logistics
         /// <summary>The stay of those with the most whole laps on rails, null when none has one.</summary>
         public RouteDockedStay ReturnStay;
 
+        /// <summary>The run waits at the station it is timed to and then flies on to this one
+        /// other station (<see cref="RouteDockedStay.NextStation"/>): every launch picks its own
+        /// waits. Null for every other run.</summary>
+        public RouteDockedNext NextStation;
+
+        /// <summary>The stay of those with the most whole laps on rails, or with none the one with
+        /// the longest stretch on rails; null when none has a stretch.</summary>
+        public RouteDockedStay NextStay;
+
         public double CutSeconds
         {
             get
@@ -102,11 +111,13 @@ namespace Parsek.Logistics
 
         /// <summary>The cuts and the kept stays of a run [<paramref name="spanStartUT"/>,
         /// <paramref name="spanEndUT"/>] with these docked stays. <paramref name="timedDockUT"/> is
-        /// the recorded dock at the station the run is timed to, not a number for none. Never
+        /// the recorded dock at the station the run is timed to, not a number for none. A run on to
+        /// one other station waits for it only with <paramref name="nextStationWaits"/> (the caller passes
+        /// StationLadder.NextStationWaitsEnabled; naming it here would pull this type into the knot). Never
         /// null.</summary>
         internal static RouteStayCutPlan Plan(
             IReadOnlyList<RouteDockedStay> stays, double spanStartUT, double spanEndUT,
-            double timedDockUT = double.NaN)
+            double timedDockUT = double.NaN, bool nextStationWaits = false)
         {
             var plan = new RouteStayCutPlan();
             if (stays == null)
@@ -132,7 +143,17 @@ namespace Parsek.Logistics
                     if (stay.WholeLaps > (plan.ReturnStay?.WholeLaps ?? 0))
                         plan.ReturnStay = stay;
                 }
+                bool waitsForNext = nextStationWaits && !timed && timedStation != 0 && stay.StationPid == timedStation
+                    && stay.NextStation != null && stay.NextStation.IsTold;
+                if (waitsForNext)
+                {
+                    plan.NextStation = stay.NextStation;
+                    if (IsBetterWait(stay, plan.NextStay))
+                        plan.NextStay = stay;
+                }
                 string kept = Decide(stay, spanStartUT, spanEndUT, freeFromUT, timed, out RouteStayCut cut);
+                if (waitsForNext && string.Equals(kept, RouteDockedStays.ReasonOtherStationSearch, StringComparison.Ordinal))
+                    kept = KeptPerLaunch;
                 if (kept == null)
                 {
                     plan.Cuts.Add(cut);
@@ -145,6 +166,16 @@ namespace Parsek.Logistics
                 }
             }
             return plan;
+        }
+
+        private static bool IsBetterWait(RouteDockedStay stay, RouteDockedStay best)
+        {
+            double onRails = stay.OnRailsEndUT - stay.OnRailsStartUT;
+            if (!(onRails > 0.0))
+                return false;
+            if (best == null || stay.WholeLaps != best.WholeLaps)
+                return best == null || stay.WholeLaps > best.WholeLaps;
+            return onRails > best.OnRailsEndUT - best.OnRailsStartUT;
         }
 
         // Null with the cut set, or the reason the stay is kept.
@@ -197,6 +228,10 @@ namespace Parsek.Logistics
                 sb.Append(" [").Append(plan.Cuts[i].StartUT.ToString("0.###", ic))
                     .Append("..").Append(plan.Cuts[i].EndUT.ToString("0.###", ic)).Append(']');
             }
+            if (plan.NextStation != null)
+                sb.Append(" next=").Append(plan.NextStation.StationPid.ToString(ic))
+                    .Append('@').Append(plan.NextStation.DockUT.ToString("0.###", ic))
+                    .Append(" waitsAt=").Append(plan.NextStay?.WindowId ?? "<none>");
             sb.Append(" kept=").Append(plan.Kept.Count.ToString(ic));
             for (int i = 0; i < plan.Kept.Count && i < RouteDockedStays.MaxLoggedStays; i++)
             {

@@ -4,13 +4,14 @@ using System.Globalization;
 
 namespace Parsek
 {
-    // The waits a round trip between two orbiting stations can change after its first dock
-    // (docs/dev/plans/plan-one-wait-schedule.md, commit 3): the ship leaves the start station A,
-    // docks at the destination B, waits there, flies back and docks at A. Whole laps docked at B
-    // and whole laps of the coast back keep the ghost where it was, but the way back also needs A
-    // in place, so every launch takes the soonest pass of A they reach.
+    // The waits a run between orbiting stations can change after its first dock
+    // (docs/dev/plans/plan-one-wait-schedule.md 4.2 and 4.4): the ship leaves the start station A,
+    // docks at the destination B, waits there, flies back to A or on to one more station C and
+    // docks there. Whole laps docked at B and whole laps of the coast after it keep the ghost where
+    // it was, but the leg also needs its station in place, so every launch takes the soonest pass
+    // of it they reach.
     //
-    // Only a supply route that goes back to its start station hands them in
+    // Only a supply route of one of those two shapes hands them in
     // (MissionLoopUnitBuilder.WayBack.cs); without them the ladder keeps its own scan.
 
     /// <summary>
@@ -27,6 +28,12 @@ namespace Parsek
         public double LapSeconds;
         /// <summary>The recorded run's length.</summary>
         public double SpanSeconds;
+        /// <summary>Where the clock waits while the docked pair flies extra laps of a stay with no
+        /// whole recorded lap to repeat, inside the stretch; 0 for none (such a stay is then flown
+        /// as recorded). Not read when a whole lap was recorded.</summary>
+        public double HoldUT;
+
+        public bool HoldsClock => RecordedLaps == 0 && HoldUT > StartUT && HoldUT < EndUT;
 
         public bool IsSet => LapSeconds > 0.0;
 
@@ -44,7 +51,8 @@ namespace Parsek
         {
             var ic = CultureInfo.InvariantCulture;
             return StartUT.ToString("F2", ic) + ".." + EndUT.ToString("F2", ic)
-                + " lap=" + LapSeconds.ToString("F2", ic) + "s recorded=" + RecordedLaps.ToString(ic);
+                + " lap=" + LapSeconds.ToString("F2", ic) + "s recorded=" + RecordedLaps.ToString(ic)
+                + (HoldsClock ? " hold=" + HoldUT.ToString("F2", ic) : "");
         }
     }
 
@@ -58,6 +66,15 @@ namespace Parsek
         internal const string StayOtherStationAfter = "other-station-after";
         internal const string StayReturnNotTimed = "return-not-timed";
 
+        /// <summary>
+        /// Whether a route that flies on from its destination to one more station waits docked at
+        /// the destination until that station lines up. Off: its later docks are flown as recorded.
+        /// It needs a second station approach: a unit closes its ghost on the live destination
+        /// only, so with this on the ship would dock up to 3 degrees of orbit beside the last
+        /// station (plan-one-wait-schedule.md 4.4 lists what is missing).
+        /// </summary>
+        internal const bool NextStationWaitsEnabled = false;
+
         /// <summary>The most whole laps a run stays docked beyond the recording.</summary>
         internal const long MaxExtraDockedLaps = 1024;
 
@@ -66,16 +83,16 @@ namespace Parsek
 
         /// <summary>
         /// Why no lap of <paramref name="stay"/> can be changed, null when they can. Refused: no
-        /// whole lap, no later dock at the start station is timed (the way back would meet it
-        /// anywhere), a later dock at another station, or a wait at another station than the
-        /// destination. Pure.
+        /// whole lap and nowhere to hold, no later dock at the start station or the next one is
+        /// timed (the leg would meet it anywhere), a later dock at another station, or a wait at
+        /// another station than the destination. Pure.
         /// </summary>
         internal static string RefuseStay(StationLadderInput input, in StationLadderStay stay)
         {
             if (!IsFinite(stay.StartUT) || !IsFinite(stay.EndUT) || !IsFinite(stay.LapSeconds) || !(stay.SpanSeconds > 0.0)
                 || stay.EndUT - stay.StartUT >= stay.SpanSeconds)
                 return StayUnusable;
-            if (stay.RecordedLaps == 0)
+            if (stay.RecordedLaps == 0 && !stay.HoldsClock)
                 return StayNoWholeLap;
             if (input.Coast != null && input.Coast.EndUT > stay.StartUT + StayEdgeSeconds)
                 return StayOverlapsCoast;
@@ -91,15 +108,19 @@ namespace Parsek
                 }
                 if (!(s.DockUT >= stay.EndUT - StayEdgeSeconds))
                     return StayDockInside; // a dock time that is not a number included
-                if (s.Role != StationRole.Return)
+                if (!EndsLaterLeg(s.Role))
                     return StayOtherStationAfter;
                 returns++;
             }
             return !atDestination ? StayNotAtDestination : returns == 0 ? StayReturnNotTimed : null;
         }
 
-        // The coast back is flown after the destination dock and the docked wait and before the
-        // return dock, and nothing docks inside it.
+        // The dock the waits after the first one are for: back at the start station, or on at the
+        // next one.
+        private static bool EndsLaterLeg(StationRole role) => role == StationRole.Return || role == StationRole.Next;
+
+        // The coast of the later leg is flown after the destination dock and the docked wait and
+        // before the leg's dock, and nothing docks inside it.
         private static bool IsCoastBack(StationLadderInput input, StationLadderCoast back)
         {
             double after = input.Strict[0].DockUT;
@@ -114,14 +135,14 @@ namespace Parsek
                 StationLadderStrict s = input.Strict[j];
                 if (s.DockUT <= back.StartUT + StayEdgeSeconds)
                     continue;
-                if (s.Role != StationRole.Return || !(s.DockUT >= back.EndUT - StayEdgeSeconds))
+                if (!EndsLaterLeg(s.Role) || !(s.DockUT >= back.EndUT - StayEdgeSeconds))
                     return false;
             }
             return true;
         }
 
         // Puts the places a run can wait at after its first dock on the input, in recorded order,
-        // and tells every strict station how many of them lie before it. Whether the return dock is
+        // and tells every strict station how many of them lie before it. Whether the leg's dock is
         // timed is a live reading, so it takes no place away: a run under way still flies the waits
         // it was launched with; new launches then fly every place as recorded.
         private static void ApplyLaterPlaces(StationLadderInput input, in StationLadderStay stay, StationLadderCoast back)
@@ -136,7 +157,7 @@ namespace Parsek
                     {
                         Kind = WaitKind.DockedLaps, StartUT = stay.StartUT, EndUT = stay.EndUT, LapSeconds = stay.LapSeconds,
                         RecordedLaps = stay.RecordedLaps, MinSteps = -stay.RecordedLaps, MaxSteps = MaxExtraDockedLaps,
-                        HoldUT = double.NaN,
+                        HoldUT = stay.HoldsClock ? stay.HoldUT : double.NaN,
                     });
                 input.Later = places.ToArray();
             }

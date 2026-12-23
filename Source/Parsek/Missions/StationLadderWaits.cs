@@ -26,7 +26,7 @@ namespace Parsek
     }
 
     /// <summary>A place after a ladder's first dock where a run can change its laps: the docked
-    /// wait at the destination, or a coast on the way back.</summary>
+    /// wait at the destination, or a coast on the leg after it.</summary>
     internal struct LadderPlace
     {
         public WaitKind Kind;
@@ -187,7 +187,8 @@ namespace Parsek
         {
             return new WaitMeeting
             {
-                Kind = WaitObject.Station, Role = s.Role == StationRole.Return ? WaitRole.Return : WaitRole.Destination,
+                Kind = WaitObject.Station, Role = s.Role == StationRole.Return ? WaitRole.Return
+                    : s.Role == StationRole.Next ? WaitRole.Next : WaitRole.Destination,
                 Pid = s.StationPid, UT = s.DockUT, PeriodSeconds = s.PeriodSeconds,
                 BiasSeconds = s.BiasSeconds + shiftSeconds, ToleranceSeconds = s.ToleranceSeconds,
                 Strict = true, AfterPlace = afterPlace,

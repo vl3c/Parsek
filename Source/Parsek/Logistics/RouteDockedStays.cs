@@ -25,6 +25,21 @@ namespace Parsek.Logistics
         LeavesBody = 4
     }
 
+    /// <summary>The one other station a run flies on to after a docked stay in orbit
+    /// (plan-one-wait-schedule.md 4.4), or why it cannot be told.</summary>
+    internal sealed class RouteDockedNext
+    {
+        public uint StationPid;
+        public string StationGuid;
+        /// <summary>The run's recorded dock there.</summary>
+        public double DockUT = double.NaN;
+        /// <summary>A <see cref="RouteDockedStays"/> <c>Next*</c> or <c>Reason*</c> token; null when
+        /// the station is told.</summary>
+        public string Reason;
+
+        public bool IsTold => Reason == null;
+    }
+
     /// <summary>One docked stay inside a supply route's run (step 1a of
     /// plan-route-instant-docks.md): what the reader found, which <see cref="RouteStayCuts"/>
     /// plans the left-out stretches from.</summary>
@@ -80,6 +95,15 @@ namespace Parsek.Logistics
         /// stays in space round the stay's body, docks at no vessel but the one the stay docked to
         /// and then the start station, and never leaves for another one again.</summary>
         public bool ReturnsToStart;
+
+        /// <summary>For a stay in orbit whose next dock at another vessel is not at the route's
+        /// start station: that station, told only when the run ends there and stays in space round
+        /// the stay's body until then. Null for every other stay. Recording data only.</summary>
+        public RouteDockedNext NextStation;
+
+        /// <summary>The middle of the longest recorded piece of the on-rails stretch, where the
+        /// docked pair follows one stored orbit; NaN when there is none.</summary>
+        public double OnRailsHoldUT = double.NaN;
 
         /// <summary>Whole laps of the on-rails stretch, 0 when it has none.</summary>
         public long WholeLaps
@@ -195,6 +219,15 @@ namespace Parsek.Logistics
         internal const string ReasonOtherStationSearch = "other-station-search-not-built";
         internal const string ReasonLandingAfterOrbit = "landing-after-orbit";
         internal const string ReasonTransferWindow = "transfer-window";
+
+        // Why the station a run flies on to is not told (RouteDockedNext.Reason), beside
+        // ReasonTransferWindow, ReasonLandingAfterOrbit and ReasonRestUnread for the flight to it.
+        internal const string NextStopUnread = "next-stop-unread";
+        internal const string NextStopOtherBody = "next-stop-other-body";
+        internal const string NextStopOnSurface = "next-stop-on-surface";
+        internal const string NextStopInDoubt = "next-stop-may-be-the-same-vessel";
+        internal const string NextStationUnnamed = "next-station-unnamed";
+        internal const string NextStopNotLast = "another-stop-after-the-next-station";
 
         private struct WindowEntry
         {
@@ -537,6 +570,8 @@ namespace Parsek.Logistics
             stay.RestMeetsOtherOrbitVessel = otherOrbitVessel;
             stay.ReturnsToStart = !stay.Landed && returnsToStart
                 && stay.Rest == RouteDockedStayRest.MeetsOrbitStop && !restLands;
+            if (!stay.Landed && !stay.ReturnsToStart)
+                stay.NextStation = ReadNextStation(stay, entry.Window, windows, spanEndUT, isStartStation);
             ApplyRow(stay, periodReason, bodyRotationPeriod);
         }
 
@@ -791,6 +826,7 @@ namespace Parsek.Logistics
                 double end = Math.Min(segments[i].endUT, stay.UndockUT);
                 double sma = segments[i].semiMajorAxis;
                 double longestPiece = end - start;
+                double holdUT = start + longestPiece / 2.0;
                 double lapSma = sma;
                 int j = i + 1;
                 for (; j < segments.Count; j++)
@@ -803,6 +839,7 @@ namespace Parsek.Logistics
                     if (piece > longestPiece)
                     {
                         longestPiece = piece;
+                        holdUT = segments[j].startUT + piece / 2.0;
                         lapSma = segments[j].semiMajorAxis;
                     }
                     end = Math.Max(end, pieceEnd);
@@ -813,6 +850,7 @@ namespace Parsek.Logistics
                     stay.OnRailsStartUT = start;
                     stay.OnRailsEndUT = end;
                     stay.OnRailsLapSeconds = OrbitalPeriod(lapSma, mu);
+                    stay.OnRailsHoldUT = holdUT;
                 }
                 i = j;
             }
@@ -972,6 +1010,64 @@ namespace Parsek.Logistics
             }
         }
 
+        /// <summary>
+        /// The station the run flies on to after a stay in orbit: the first later dock that is not
+        /// at the stay's own vessel. Null when there is none, or it is the start station (a way
+        /// back). Told only when it is a named vessel in orbit round the stay's body, the run docks
+        /// nowhere after it and flies to it through space round that body; every doubt gives a
+        /// reason, and the stay is then flown as recorded. Pure, from the recording alone.
+        /// </summary>
+        private static RouteDockedNext ReadNextStation(
+            RouteDockedStay stay, RouteConnectionWindow stayWindow, List<WindowEntry> windows,
+            double spanEndUT, Func<RouteEndpoint, bool> isStartStation)
+        {
+            RouteDockedNext next = null;
+            for (int i = 0; i < windows.Count; i++)
+            {
+                RouteConnectionWindow w = windows[i].Window;
+                if (ReferenceEquals(w, stayWindow) || w.DockUT > spanEndUT + BoundaryEpsilonSeconds
+                    || w.DockUT < stay.UndockUT + BoundaryEpsilonSeconds)
+                    continue;
+                if (next != null)
+                {
+                    next.Reason = next.Reason ?? NextStopNotLast;
+                    return next;
+                }
+                if (!IsFinite(w.DockUT) || !w.EndpointAtDock.HasValue || string.IsNullOrEmpty(w.EndpointAtDock.Value.BodyName))
+                    return new RouteDockedNext { Reason = NextStopUnread };
+                RouteEndpoint e = w.EndpointAtDock.Value;
+                next = new RouteDockedNext { StationPid = e.VesselPersistentId, StationGuid = e.LaunchGuid, DockUT = w.DockUT };
+                if (!string.Equals(e.BodyName, stay.BodyName, StringComparison.Ordinal))
+                    next.Reason = NextStopOtherBody;
+                else if (e.IsSurface)
+                    next.Reason = NextStopOnSurface;
+                else
+                {
+                    RouteVisits.VesselMatch vessel = RouteVisits.MatchVessel(stayWindow, w);
+                    if (vessel == RouteVisits.VesselMatch.Same)
+                    {
+                        next = null; // docked at the stay's own station again
+                        continue;
+                    }
+                    if (isStartStation != null && isStartStation(e))
+                        return null;
+                    if (vessel == RouteVisits.VesselMatch.InDoubt)
+                        next.Reason = NextStopInDoubt;
+                    else if (e.VesselPersistentId == 0 || string.IsNullOrEmpty(e.LaunchGuid))
+                        next.Reason = NextStationUnnamed;
+                }
+            }
+            if (next == null || !next.IsTold)
+                return next;
+            if (stay.Rest == RouteDockedStayRest.LeavesBody)
+                next.Reason = ReasonTransferWindow;
+            else if (stay.RestLands)
+                next.Reason = ReasonLandingAfterOrbit;
+            else if (stay.Rest != RouteDockedStayRest.MeetsOrbitStop)
+                next.Reason = ReasonRestUnread;
+            return next;
+        }
+
         private static void ReadRecordingRest(
             Recording rec, string bodyName, double fromUT, double toUT, ref RestSignals signals)
         {
@@ -1117,7 +1213,18 @@ namespace Parsek.Logistics
                 .Append(" lands=").Append(s.RestLands ? "yes" : "no")
                 .Append(" row=").Append(s.Row ?? RowNone)
                 .Append(" kept=").Append(s.IsTold ? FormatNumber(s.KeptSeconds, ic) : "cannot-tell:" + s.Reason)
+                .Append(FormatNext(s.NextStation, ic))
                 .Append(']');
+        }
+
+        // " next=<pid>@<dock>" or " next=cannot-tell:<reason>", only for a stay the run flies on to
+        // another station from.
+        private static string FormatNext(RouteDockedNext next, CultureInfo ic)
+        {
+            return next == null ? ""
+                : " next=" + (next.IsTold
+                    ? next.StationPid.ToString(ic) + "@" + FormatNumber(next.DockUT, ic)
+                    : "cannot-tell:" + next.Reason);
         }
 
         // " onRails=<start>..<end> lap=<s>", only for a stay that has such a stretch.
