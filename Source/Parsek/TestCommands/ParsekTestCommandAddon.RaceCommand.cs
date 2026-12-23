@@ -104,16 +104,14 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// The player's first launch is behind him: a flight on the timeline, one being recorded or
-        /// waiting for its merge, or a vessel in the world. An asteroid or comet is nobody's.
+        /// waiting for its merge, or a vessel in the world.
         /// </summary>
         private static bool OwnPlayerHasLaunched()
         {
             return EffectiveState.ComputeERS().Count > 0
                 || PendingTreeSlot.HasPendingTree
                 || ParsekFlight.HasLiveRecorderForTagging()
-                || (FlightGlobals.fetch != null && FlightGlobals.Vessels.Exists(v => v != null
-                    && v.vesselType != VesselType.SpaceObject && v.vesselType != VesselType.Unknown
-                    && !GhostMapPresence.IsGhostMapVessel(v.persistentId)));
+                || ParsekRaceBoot.HasOwnVessel();
         }
     }
 }

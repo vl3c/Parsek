@@ -1414,7 +1414,7 @@ Singleplayer / Multiplayer before the career type selection".
     adds its refusal and its warning.
   - **For R1-27:** the space center on the page is no promise. Its number and place come from
     `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
-    a player was moved must use the same call, so "space center 3" means the same place in both. The
+    a player was moved must use the same call, so "space center 3" means the same place in both (`NumberOfSlot`, which it calls too). The
     look of the page follows `RaceSlots.Settle`, so two players with one look are shown as
     the join will treat them.
 - **Decided by S6** (flown 2026-12-22): the same dialog parts and the same folder field as Create (a
@@ -2123,6 +2123,23 @@ New 2026-12-22; the owner decided it that day ("the later one moves before first
 players who join at the same moment, before either's file has reached the other, can both be given
 the same space center.
 
+- **Built 2026-12-23** (branch `mp/r1-27-later-joiner-moves`, todo MP-LATER-JOINER-MOVES), otherwise than
+  planned below in these points:
+  - The mark is not rewritten by a `ParsekRaceScenario.MoveToSlot`. A quickload to before the move would
+    have brought the old site back, with a second move and message, and with the folder saying the new one
+    meanwhile. The move is a note in `local.cfg` (`MOVED`), and `RaceSession.MarkNow` puts it into each
+    mark that is read from a game: the one place that changes a mark.
+  - `RaceSlots.Settle` asked whether the later joiner has shared; it asks whether he has flown
+    (`PlayerManifest.HasFlown`), because everybody shares an empty standing right after the join.
+  - The message ends "from the next scene on", since the scene that stands does not move. It and all
+    race messages go through `SettledSceneNotices`.
+  - `RacePlayerFolders.Read` takes each player's name, look and site from his newest standing, so a new
+    joiner is not given a mover's site, and starting over keeps the new one.
+  - The simulator cases are in `RaceSyncSimulatorTests` (there is no `RaceSyncLoopbackTests`).
+  - The cell on RACE-9 (`RaceExchange.AMoveCountsFromTheNextScene`) writes the note, asks what the next
+    scene would do (`RestoreThenApply` to the new slot) and takes it back. It does not move the sites: the
+    camera of a Space Center on screen stays behind (spike S4b). The reconcile itself is flown by
+    RACE-1 and SITES-2, from one race save to another.
 - **Rule for the player:** the earlier of the two keeps it. The later one, by the order everyone
   agrees on (`joinedRealTime`, then player id), moves to the first free space center, but only
   before their first launch. One message: "Dan joined at the same moment and has space center 3.

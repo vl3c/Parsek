@@ -26,6 +26,8 @@ Not released yet.
   one from them, also after you were away. (MP-RACE-MESSAGES)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
+- **If two friends join at the same moment and get the same space center, the later one moves** to
+  a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 
 ## 1.0.6
 

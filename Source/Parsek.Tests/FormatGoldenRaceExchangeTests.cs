@@ -67,7 +67,7 @@ namespace Parsek.Tests
             GiveLook(G.DebrisId, "Golden Lander Debris");
             ParsekScenario.SetInstanceForTesting(scenario);
             var memory = new SyncMemory();
-            var source = new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
+            var source = new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false);
             var clock = new FakeClock(new DateTime(2026, 12, 22, 18, 0, 0, DateTimeKind.Utc));
             G.RunSaveWriters(scenario);
             Share(plan, source, memory, clock);

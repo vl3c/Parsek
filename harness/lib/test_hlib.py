@@ -8234,7 +8234,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         "RACE-9-sc-batch": ("SPACECENTER", {
             "RaceMode": 9,
             "RaceSites": 4,
-            "RaceExchange": 3,
+            "RaceExchange": 4,
             "SpaceRace": 2,
             "RaceLooks": 2,
         }),
@@ -8271,8 +8271,9 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
     # RACE-9 ENTERED 2026-12-23 (multiplayer T-29), every constituent, and LEFT the same day on its
-    # green flight with all twenty cells (2026-12-23_1006), pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # green flight with all twenty cells (2026-12-23_1006), pinned whole. It is BACK since R1-27 gave
+    # RaceExchange a fourth cell, narrowed below to that constituent, until a green flight has it.
+    INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8285,7 +8286,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {}
+    INTERIM_CONSTITUENTS: dict = {"RACE-9-sc-batch": {"RaceExchange"}}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:
@@ -11382,7 +11383,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44), and on the pad the RaceFacts batch keeps no tool mark on a single-player recording (R3E-08) and no row for a destroyed leftover (R3E-13), and the RaceFactsTrackingStation batch reads one VesselTerminated row for a deleted one. LIVE-PROVEN 2026-12-23 without the batches (`2026-12-23_0649`, PASS, 50 s); owed: a flight with them",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
-        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with all twenty cells (`2026-12-23_1006`, 19 passed, 1 skipped, 51 s)",
+        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with its first twenty cells (`2026-12-23_1006`, 19 passed, 1 skipped, 51 s); owed: a flight with R1-27's, the twenty-first",
         "RACE-15-content-check-launch-warning.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the race overlay `sandbox` over it: the Jumping Flea with a MechJeb case takes off and the player is told once that the flight will not score because of that case (multiplayer T-41). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which needs a committed race content table",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its tech tree) with the race overlay `career-no-unscored` over it: the load is refused at the main menu without a question (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which needs a committed race content table",

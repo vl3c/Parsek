@@ -6407,7 +6407,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
 | `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
-| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays) |
+| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays). The move is made at the next sync and shows in `slot` from the next scene on |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
 

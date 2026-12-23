@@ -29,7 +29,7 @@ namespace Parsek.Tests
         private readonly FakeSyncedStore store = new FakeSyncedStore(SimSchedule.FromSeed(18));
         private readonly FakeClock clock = new FakeClock(RaceFolderBuilder.Utc("2026-12-23T20:00:00Z"));
         private readonly string temp = Path.Combine(Path.GetTempPath(), "parsek-race-import-" + Guid.NewGuid().ToString("N"));
-        private readonly StandingLook look = new StandingLook { DisplayName = "Vera", Look = 3, SiteSlot = 3 };
+        private StandingLook look = new StandingLook { DisplayName = "Vera", Look = 3, SiteSlot = 3 };
         private RaceFolderBuilder race;
         private FakeRaceTransport transport;
         private FakePublicState source;
@@ -1302,7 +1302,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(true)]
         [InlineData(false)]
-        public void OnOneSite_OnlyWhoHasLaunchedIsTold_AndOnce(bool launched)
+        public void OnOneSite_TheLaterJoinerMoves_OrIsToldThatHeStays_AndOnce(bool launched)
         {
             race = new RaceFolderBuilder();
             race.Player("Ana").Fly(RaceFolderBuilder.Flight("a1", 100, 150)).Share("2026-12-22T19:00:00Z");
@@ -1312,9 +1312,57 @@ namespace Parsek.Tests
             WriteShared();
             Poll();
             Assert.Contains(logLines, l => l.Contains("[WARN][RaceSync] same space center: player=" + Bo + " later=True moveTo=" + (launched ? "-1" : "1")));
+            Assert.Equal(launched ? 3 : 1, OwnMirror.Scan(folder, Me).Latest.Look.SiteSlot);
+            Assert.Equal(launched ? 3 : 1, SiteNow());
+            look.SiteSlot = SiteNow();
             StartGame();
             Poll();
-            Assert.Equal(launched ? new[] { "Bo has the same space center as you. You both keep it." } : new string[0], messages);
+            Assert.Equal(launched ? "Bo has the same space center as you. You both keep it."
+                : "Bo joined at the same moment and has space center 4. Yours is now space center 2, from the next scene on.", Assert.Single(messages));
+        }
+
+        /// <summary>The site that the next scene of this save is entered at.</summary>
+        private int SiteNow()
+        {
+            ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
+            mark.SetValue("playerId", Me);
+            mark.SetValue("siteSlot", "3");
+            return int.Parse(RaceSession.MarkNow(mark, folder).GetValue("siteSlot"));
+        }
+
+        /// <summary>The later look and the later site are settled in one go, and one standing says both.</summary>
+        [Fact]
+        public void OnOneSiteInOneLook_BothChangeAtOnce()
+        {
+            race = new RaceFolderBuilder();
+            race.Player("Ana").Fly(RaceFolderBuilder.Flight("a1", 100, 150)).Share("2026-12-22T19:00:00Z");
+            race.Player("Bo", site: 3).Fly(RaceFolderBuilder.Flight("b1", 100, 150)).Share("2026-12-22T19:00:00Z");
+            race.Players[1].Look.Look = 3;
+            race.Players[1].Fly(RaceFolderBuilder.Flight("b2", 180, 190)).Share("2026-12-22T19:10:00Z");
+            WriteShared();
+            Joined(true);
+            Poll();
+            Assert.Equal(2, messages.Count);
+            Assert.StartsWith("Bo already has your look.", messages[0]);
+            Assert.StartsWith("Bo joined at the same moment", messages[1]);
+            Standing own = OwnMirror.Scan(folder, Me).Latest;
+            Assert.Equal(1, own.Look.SiteSlot);
+            Assert.Equal(1, own.Look.Look);
+        }
+
+        /// <summary>He started over: the shared folder knows more of him than this save, which may be a flight.</summary>
+        [Fact]
+        public void WithMoreOfHimInTheSharedFolder_HeStays()
+        {
+            race = new RaceFolderBuilder();
+            race.Player("Ana").Fly(RaceFolderBuilder.Flight("a1", 100, 150)).Share("2026-12-22T19:00:00Z");
+            race.Player("Bo", site: 3).Fly(RaceFolderBuilder.Flight("b1", 100, 150)).Share("2026-12-22T19:00:00Z");
+            WriteShared();
+            Put(RacePaths.SharedStandings(Me) + "/" + RaceFileNames.Standing(4), new byte[] { 1 });
+            store.RunUntilQuiet();
+            Poll();
+            Assert.Equal(3, SiteNow());
+            Assert.Empty(messages);
         }
 
         // ------------------------------------------------------------------ flights that left (R3E-22)

@@ -60,7 +60,7 @@ namespace Parsek.Tests.Race
                 }
             }
             Assert.True(Ledger.LoadFromNode(FixtureCorpus.LoadTextNode(Path.Combine(save, "Parsek", "GameState", "ledger.pgld"))));
-            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot(null).Shared;
+            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false).Snapshot(null).Shared;
             Assert.Empty(state.NotReadyTrees);
             Standing standing = RaceSync.Compose(state, Look, default(StandingGame));
             standing.PlayerId = player;

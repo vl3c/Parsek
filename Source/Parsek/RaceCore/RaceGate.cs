@@ -147,8 +147,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: the same mark, field by field. Nothing in a mark changes after its save is created
-        /// (design 6.1), so any difference is another save's mark.
+        /// Pure: the same mark, field by field. Of a mark only the site changes after its save is
+        /// created, once and before the first launch; any other difference is another save's mark.
         /// </summary>
         internal static bool SameLink(RaceLink a, RaceLink b)
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -333,6 +334,42 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// The later of two on one site moves (multiplayer R1-27). The scene that stands stays as it was built.
+        /// After it every way into a save of this folder leads to the new site, though the save itself still has
+        /// the old one: a quickload to before the move is such a save.
+        /// </summary>
+        [Fact]
+        public void AfterAMove_EveryWayIn_LeadsToTheNewSite()
+        {
+            foreach (KeyValuePair<string, Action<Session>> inside in WaysInsideASave)
+            {
+                BackToStock();
+                Save save = Race("moves", "race_a", "2");
+                save.Files = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg());
+                var game = new Session();
+                game.Resume(save);
+                game.Launch();
+                game.Go(GameScenes.SPACECENTER);
+                ConfigNode local = InMemoryRaceFolder.LocalCfg();
+                local.AddNode(RaceManifestCodec.WriteMoved(RaceGate.CurrentLink.PlayerId, 3));
+                save.Files.With("local.cfg", local);
+                AssertSites(save, "the scene it moved in");
+
+                save.Slot = 3;
+                logLines.Clear();
+                inside.Value(game);
+                AssertSites(save, inside.Key);
+                Assert.Equal("2", save.Mark.GetValue(RaceLinkCodec.KeySiteSlot));
+                Assert.Single(logLines, l => l.Contains("Gate: transition switched"));
+                Assert.DoesNotContain(logLines, l => l.Contains("corrected after load from=race") && l.Contains("/2"));
+                game.MainMenu();
+                BackToStock();
+                Assert.Null(RefuseStart(save));
+                AssertSites(save, "the start of " + inside.Key);
+            }
+        }
+
+        /// <summary>
         /// A race whose site table this build does not know, reached although it should have been
         /// refused: nothing is changed, every line warns, and the next save gets its own sites.
         /// </summary>
@@ -439,7 +476,10 @@ namespace Parsek.Tests
             /// <summary>The home slot its sites belong to; -1 for stock Kerbin.</summary>
             internal int Slot = -1;
 
-            internal ParsekRaceBoot.GameFacts Facts() => ParsekRaceBoot.FactsOf(Mark, Mode);
+            /// <summary>Its race directory; null: it has none.</summary>
+            internal InMemoryRaceFolder Files;
+
+            internal ParsekRaceBoot.GameFacts Facts() => ParsekRaceBoot.FactsOf(Mark, Mode, Files);
 
             internal ConfigNode GameNode()
             {
@@ -556,7 +596,7 @@ namespace Parsek.Tests
                 Save read = ParsekRaceBoot.EntersFlightCache(scene, startup) ? flightCache ?? Current : Current;
                 boot.DecideAtRequest(scene, scene == GameScenes.MAINMENU
                     ? default(ParsekRaceBoot.GameFacts)
-                    : ParsekRaceBoot.Entered(scene, announced, announcedFrame == frame, read.Facts()));
+                    : ParsekRaceBoot.Entered(scene, announced, announcedFrame == frame, read.Facts(), entered.Files));
                 announced = default(ParsekRaceBoot.AnnouncedGame);
                 frame++;
                 Current = entered;
@@ -662,7 +702,7 @@ namespace Parsek.Tests
             internal void WithParsekOff(Action<Session> play)
             {
                 Save on = Current;
-                Current = new Save { Name = on.Name, Mark = on.Mark, Mode = on.Mode, Slot = on.Slot, Inert = true };
+                Current = new Save { Name = on.Name, Mark = on.Mark, Mode = on.Mode, Slot = on.Slot, Inert = true, Files = on.Files };
                 play(this);
                 Current = on;
             }

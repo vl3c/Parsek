@@ -202,7 +202,13 @@ namespace Parsek
             string where = slot == 0 ? "KSP's own"
                 : slot == 1 ? "on the other side of Kerbin"
                 : slot == 2 ? "a quarter turn east of KSP's own" : "a quarter turn west of KSP's own";
-            return "space center " + (slot + 1).ToString(CultureInfo.InvariantCulture) + ", " + where;
+            return NumberOfSlot(slot) + ", " + where;
+        }
+
+        /// <summary>The same without the place: what a player calls it.</summary>
+        internal static string NumberOfSlot(int slot)
+        {
+            return "space center " + (slot + 1).ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>

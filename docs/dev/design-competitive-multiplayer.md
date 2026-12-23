@@ -898,6 +898,9 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               Continue shows it (7.2)
   firstImportDone: bool     - the first import after joining has completed; until it
                               has, this game writes no standing (7.5)
+  MOVED { playerId siteSlot } - the site this player moved to as the later of two who
+                              joined at the same moment (7.3); it goes before the
+                              siteSlot of the race mark in every save of this folder
   TOLD { ROW id ut holders ... } - who held each first when the player was last told,
                               so that a change made while the game was closed is
                               still announced, once (7.8)
@@ -1638,9 +1641,12 @@ race mark, vessels stand on it, and a load must find it where the save left it. 
 - *The same site* (owner, 2026-12-22): the later joiner (by
   `joinedRealTime`, ties by player id, so every game picks the same one) moves to the first free
   site, as long as they have not launched anything, and one message says so. The new site goes
-  out in their next standing, and their buildings stand there from the next scene on. Has the
-  later joiner launched already, both keep the site and each is told once: it only means that
-  their ghosts overlap on the pad.
+  out in their next standing, and their buildings stand there from the next scene on. The move is
+  kept in `local.cfg`, which no load rolls back, so a save from before it opens at the new site
+  too. Launched means a flight, kept or waiting, or a craft in the world; of another player it is
+  a flight in their newest standing, because everybody shares an empty one right after joining.
+  Has the later joiner launched already, both keep the site and each is told once: it only means
+  that their ghosts overlap on the pad.
 - *The same look:* the later joiner's look is changed to the first free one, with one
   on-screen message. A look is cosmetic and lives outside the save file (6.1), so this is
   safe at any time; their kerbals are re-dressed once, at the next load.
@@ -4066,7 +4072,7 @@ The sizes and the order of the prerefactors are in 15.11.
 
 | State | Where | Lifetime | Rule |
 |-------|-------|----------|------|
-| `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
+| `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3: `local.cfg` says so and `RaceSession.MarkNow` puts it into the mark), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
 | `RaceSession` | memory | one scene of the loaded save | Built by the race scenario module's load in each scene, from `RaceLink` and `local.cfg`, and dropped in its `OnDestroy`; its one static, `RaceSession.Current`, is tagged `scene` in `scripts/arch/lifetimes.toml` |
 | The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load and a quickload take the loaded save's copy; a plain rewind, a Re-Fly start and a discarded Re-Fly take the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
 | Rival store | memory | the loaded save, rebuilt each scene | Replaced whole, never edited in place |

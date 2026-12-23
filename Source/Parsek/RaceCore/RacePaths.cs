@@ -22,6 +22,11 @@ namespace Parsek
         private const string PayloadFolder = "/payload";
         private const string TreesFolder = PayloadFolder + "/trees";
 
+        /// <summary>The players' folders in the shared folder.</summary>
+        internal const string SharedPlayers = "players";
+        /// <summary>Where a player's shared standings lie, in his own folder (design 4.1).</summary>
+        internal const string SharedStandingsFolder = "standings";
+
         /// <summary>The shared <c>race.cfg</c> as it was last read, to tell whose folder it is.</summary>
         internal const string SharedRaceCopy = "incoming/" + RaceManifestCodec.RaceFileName;
 
@@ -67,12 +72,12 @@ namespace Parsek
         /// <summary>A player's folder in the shared folder.</summary>
         internal static string SharedPlayer(string playerId)
         {
-            return RacePlayerFolders.DirectoryName + "/" + playerId;
+            return SharedPlayers + "/" + playerId;
         }
 
         internal static string SharedStandings(string playerId)
         {
-            return SharedPlayer(playerId) + "/" + RacePlayerFolders.StandingsDirectoryName;
+            return SharedPlayer(playerId) + "/" + SharedStandingsFolder;
         }
 
         internal static string SharedPayload(string playerId)
@@ -94,7 +99,7 @@ namespace Parsek
         {
             get
             {
-                return ("/" + RacePlayerFolders.DirectoryName + "/").Length + RaceIds.PlayerIdLength
+                return ("/" + SharedPlayers + "/").Length + RaceIds.PlayerIdLength
                     + "/payload/".Length + LongestFile;
             }
         }

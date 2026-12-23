@@ -1731,7 +1731,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **Clashes:** a look is changed in `local.cfg` and in the next standing, dressed at the next load
     (`<name> already has your look. Yours changes at the next load.`). A shared site is only told, and
     only when nobody will move (`<name> has the same space center as you. You both keep it.`): the move
-    and its message are **R1-27**'s; `RaceClash.MoveToSlot` is in the log line.
+    and its message are **R1-27**'s (built 2026-12-23); `RaceClash.MoveToSlot` is in the log line.
   - **"receiving n of m"** is `SyncResult.FilesDone` and `FilesTotal`, for all rivals; per rival it is in
     the verdict. The driver's last `SyncResult` has no reader yet: R4-09 adds it.
   - **T-16** has 18 more faults, one for every reason of `RaceCfgText`, `RaceLinkCodec` and
