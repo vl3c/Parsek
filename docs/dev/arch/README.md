@@ -879,7 +879,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 380 | 23% | 19% | 5% | 33,678 | 48% | 42% |  |
 | UI | 2,446 | 35% | 23% | 13% | 136,821 | 56% | 41% |  |
 | Ghost | 4,373 | 33% | 24% | 9% | 336,507 | 56% | 46% |  |
-| Controllers | 5,290 | 42% | 28% | 13% | 389,751 | 63% | 47% |  |
+| Controllers | 5,290 | 42% | 28% | 13% | 389,746 | 63% | 47% |  |
 | Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
 | Patches | 1,263 | 66% | 49% | 17% | 56,743 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 45 seam calls.
