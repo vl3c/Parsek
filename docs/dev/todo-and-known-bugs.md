@@ -47,6 +47,15 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 ---
 
+## SECOND-LEVEL-RUNWAY-NAME-IS-NOT-A-LAUNCH-SITE: a plane standing on a career's second-level runway is not known to stand on a launch site [FILED 2026-12-23 from the measuring flight of RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS; name measured, effect from code reading, not flown; supply routes, career, low]
+
+- Measured (`2026-12-23_1141`, stock-minimal): a ship rolled out on the second level of the Runway has `landedAt = KSC_Runway_09`; on the first and third level it is `Runway`.
+- `LaunchSiteRegistry.StockNames` knows only `Runway`, so `FlightRecorder.ResolveLandedAtLaunchSite` answers null there.
+- Expected effect: a plane that reads LANDED instead of PRELAUNCH (wheels, after a revert or a reload) and is recorded from that runway gets no launch site, so a supply route made from the flight does not count as starting at the Space Center. A fresh launch is not affected (`prelaunch` / `fresh-rollout` gates).
+- Next step: confirm it with a wheeled craft on a second-level runway, reload, record; then read the name as `Runway`.
+
+---
+
 ## REAIM-PAD-ALIGNED-WINDOWS-DRIFT: a looped trip to another planet leaves further from the true transfer window every time [FILED 2026-12-22, loop solver weakness W12, step S10; BUILT 2026-12-23 for loops switched on from this build, in one commit of its own on branch `claude/s3-unturned-wait-1797984900`, 1.0.6; the owner's word is still open; supply routes and older loops still drift; re-aim, loops, low]
 
 Built (design A below), 2026-12-23:
