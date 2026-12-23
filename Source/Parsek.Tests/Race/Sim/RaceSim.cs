@@ -61,7 +61,7 @@ namespace Parsek.Tests.Race.Sim
         private const int Steps = 90;
         private const int MaxFrames = 2000;
         /// <summary>The scenes after which all have to agree. A file kept online is opened in the fourth.</summary>
-        private const int MaxRounds = 10;
+        private const int MaxRounds = 16;
         private const string RaceFile = RaceManifestCodec.RaceFileName;
 
         private readonly SimShape shape;
@@ -207,6 +207,7 @@ namespace Parsek.Tests.Race.Sim
                 return false;
             byte[] record = Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(m.PlayerId, m.Name, m.Seat, m.Seat)));
             m.Files.Files[RacePaths.OwnPlayer] = record;
+            m.Files.Files[RaceFile] = race;
             store.Write(m.Name, RacePaths.SharedPlayer(m.PlayerId) + "/" + RaceManifestCodec.PlayerFileName, record);
             m.Joined = true;
             return true;
@@ -390,6 +391,7 @@ namespace Parsek.Tests.Race.Sim
 
         private string Kill(RaceSimMachine m)
         {
+            checks.NoteKilled(m);
             if (OneIn(3))
             {
                 StartGame(m);
@@ -509,7 +511,7 @@ namespace Parsek.Tests.Race.Sim
         /// </summary>
         private string LookAtOlderSave(RaceSimMachine m)
         {
-            if (m.OlderSave == null)
+            if (m.OlderSave == null || checks.KnowsNothingOfItsOwn(m))
                 return null;
             m.LookIsNews = !checks.AllWereShared(m, m.OlderSave);
             if (m.LookIsNews && checks.LacksAShared(m, m.OlderSave))
@@ -634,6 +636,8 @@ namespace Parsek.Tests.Race.Sim
         private void LoseDirectory(RaceSimMachine m)
         {
             Leave(m);
+            if (m.Today != null)
+                BackToToday(m);
             StartGame(m);
             bool all = OneIn(2);
             foreach (string path in m.Files.Files.Keys.Where(p => all || p != RaceManifestCodec.LocalFileName).ToArray())
@@ -679,12 +683,18 @@ namespace Parsek.Tests.Race.Sim
                 store.RunUntilQuiet();
                 checks.Look();
             }
-            machines.ForEach(m => Join(m));
             string open = null;
             for (int round = 0; round < MaxRounds; round++)
             {
                 foreach (RaceSimMachine m in machines)
                 {
+                    // What is wrong in the shared folder has to be so for a while, and nothing that is kept online is looked at.
+                    machines.ForEach(x => x.Clock.AdvanceReal(TimeSpan.FromMinutes(1)));
+                    foreach (SyncedFileInfo file in store.List(m.Name, RacePaths.SharedPlayer(m.PlayerId)).Where(f => f.IsPlaceholder))
+                        store.TryOpen(m.Name, file.Path, out _, out _);
+                    // Not before the race file is back.
+                    if (!m.Joined && !Join(m))
+                        continue;
                     Leave(m);
                     if (checks.IsHeldUntilAFlight(m))
                         Fly(m);
@@ -698,8 +708,6 @@ namespace Parsek.Tests.Race.Sim
             }
             if (open != null)
                 throw new SimFailure("agree", open);
-            if (shape == SimShape.TwoPcsOneSeat)
-                return;
             // Once to see what is of no use, and once to delete it; and then the rivals.
             for (int round = 0; round < 3 && shape == SimShape.LongRace; round++)
             {
@@ -728,6 +736,40 @@ namespace Parsek.Tests.Race.Sim
                 if (changed != "")
                     throw new SimFailure("rest", m.Name + " writes with nothing new: " + changed);
             }
+            if (shape == SimShape.TwoPcsOneSeat)
+                FlyOnAfterTheFight(checks.GoesOn(machines[0].PlayerId));
+        }
+
+        /// <summary>The other PC is closed now. What this one shares counts for the rivals.</summary>
+        private void FlyOnAfterTheFight(RaceSimMachine m)
+        {
+            if (m == null)
+            {
+                m = machines[0];
+                Leave(m);
+                StartGame(m);
+                trace.Add("both have stopped, and the save is loaded again on " + m.Name);
+            }
+            // One who had taken the other PC's file of the last number refuses what comes after this one's, and not what
+            // comes after that. A file kept online is opened in the fourth scene.
+            for (int flight = 0; flight < 2; flight++)
+            {
+                Leave(m);
+                Fly(m);
+                Play(m, MaxFrames);
+                store.RunUntilQuiet();
+                checks.Look();
+                for (int scene = 0; scene < 5 && (scene == 0 || flight == 1 && !checks.IsKnownToAll(m)); scene++)
+                {
+                    foreach (RaceSimMachine rival in machines.Where(x => x.PlayerId != m.PlayerId))
+                    {
+                        Leave(rival);
+                        Play(rival, MaxFrames);
+                    }
+                }
+            }
+            if (!checks.IsKnownToAll(m))
+                throw new SimFailure("agree", "the rivals do not go by the newest of " + m.Name + ", which plays on alone");
         }
 
         private string WhatAnotherSceneChanges(RaceSimMachine m)

@@ -93,9 +93,11 @@ namespace Parsek
         /// <param name="game"><see cref="SyncInputs.Game"/>.</param>
         /// <param name="inFlight">The scene is a flight.</param>
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
+        /// <param name="saveFolder">The loaded save's folder name.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            StandingGame game, bool inFlight, bool loadedSave)
+            StandingGame game, bool inFlight, bool loadedSave, string saveFolder)
         {
+            string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory);
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,
@@ -103,6 +105,7 @@ namespace Parsek
                 InFlight = inFlight,
                 SharedThrough = SharedThrough,
                 LoadedSave = loadedSave,
+                NewSaveFolder = newSaveFolder,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,
                 KnownBodies = knownBodies,

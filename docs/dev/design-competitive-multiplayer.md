@@ -1009,9 +1009,12 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   standing to follow the folder's highest seq. A game that finds a higher number of its own player
   in the folder than its own mirror knows writes no standing at first: its save is new or older, or
   another computer plays this seat, and a standing written from here would tell the rivals that the
-  flights in the unknown one are gone. It goes on once the own history is copied back from the folder.
-- **Never over a file.** A copy to the shared folder takes no name that is there. The same bytes count as
-  sent; other bytes are left as they are and stop the sharing until the difference is settled (7.15).
+  flights in the unknown one are gone. It goes on once the own history is copied back from the folder. A
+  higher number that comes after that is another computer's, and a fresh standing follows it (7.15).
+- **Never over a file, but to heal it.** A copy to the shared folder takes no name that is there. The same bytes
+  count as sent. An own file that this game sent and that has other bytes now, or another one under the name of a
+  flight's file, is written over when it stayed so for a while (7.15). A standing never is unless this game
+  sent the one of that number: an own one that nobody has seen takes a later number instead.
 - **Every standing is copied out, in order.** A standing is written to the local own mirror
   first and copied to the shared folder when it is reachable. Standings written while it was
   not are copied later, oldest first, so the chain in the folder has no hole of the writer's
@@ -2834,22 +2837,30 @@ version; the hardening steps are listed so the formats leave room for them.
    standings do not connect, or the newest one is gone.
 4. **Your own files heal themselves.** At every sync the exporter compares its subfolder in
    the shared folder with its local copy of what it wrote.
-   - A file it wrote that was changed or deleted there is put back: a standing from the own
-     mirror, a payload file from the own mirror or, while the save still holds those exact
-     bytes, from the save. Payload of an older standing that neither holds any more cannot
-     be put back; the others keep the newer standing they already applied.
+   - A file it wrote that was changed or deleted there is put back from the own mirror. When the
+     mirror's copy is damaged too, the next export makes a flight's file again from the save, and what
+     the save no longer has cannot be put back; the others keep the newer standing they already applied.
+     What is no longer kept (6.3) stays away.
+   - One look proves nothing here either: a file counts as gone or changed when two polls, about a
+     minute apart, found the same, and not while the folder is still being filled. A file is read
+     only when its size or its write time changed since it was last found right, and one that the sync program
+     keeps online is not opened for this.
    - A standing it did not write (a higher number than its own latest) is not deleted, since
      it may be this same player's export from another machine or from before a restored
      backup. Instead the game writes a fresh standing after it at once, with a note saying
-     which numbers it replaces. A standing is a full snapshot, so whatever the unknown files
+     which numbers it replaces (`replaces 12..14`). It does so only when its own history was all here
+     before; otherwise the unknown one may belong to that history, and nothing is shared (6.3). A standing
+     is a full snapshot, so whatever the unknown files
      claimed is replaced, and the others see the note and clear the mark.
    - The same files changed back again and again means two games write this subfolder (the
      same player playing the race on two computers at once, 8 case 3). The game puts its
-     files back twice, then stops putting them back and says on screen that the race
-     folder is being written from two computers (owner, 2026-11-15). The stop has a way out:
+     files back twice; when one is wrong again within ten polls each time, it stops sharing and says on
+     screen that two computers write the player's files (owner, 2026-11-15). Fresh standings after unknown ones count the
+     same way. The stop has a way out:
      close the game on the other computer, then press Sync now in Settings, or load the save
      again; the game then tries again by the same rule, and the message says so.
-   Either way the player is told once on screen.
+   Either way the player is told once on screen, but for a `race.cfg` that was put back: any
+   player's game does that, and it is no quarrel.
 5. **The replay is the proof** (7.8). A date on the board counts only when the flight behind
    it is shared and covers that date, and anyone can watch it happen at that date.
 6. **Disclosure** (7.12): mods and changed difficulty settings are shown next to the
@@ -3169,11 +3180,11 @@ is the one place where what a machine remembers decides what it scores (principl
 | Cloud placeholder payload (not downloaded) | The copy step brings it into the local race directory, and the game reads only that copy. With the copy worker the download happens outside the game's frame loop. In the main-thread form, which is built first, no import runs during a flight; Parsek first asks the sync program to keep the race folder on this PC and reads what is there; a file still online only after a few checks is opened, within the poll's time budget and with its open time logged, and that open can stall the Space Center or the Tracking Station (15.9; the worker is open: question Q-18, section 13). The status text says what is still arriving | None; slow |
 | Rival cache deleted or damaged | Rebuilt from the folder at the next sync | None; the witness log restarts, so earlier changes to a rival's history can no longer be noticed by this machine |
 | A rival standing changed after it was seen, or its chain does not connect | Not applied; the last good state stays and keeps scoring; the window says files in that player's folder were changed, with the reason; that player's own game repairs it at its next sync, and once it is repaired it applies and the mark goes | None |
-| The local player's subfolder was changed by someone else | Files this game wrote are put back; a standing it did not write is superseded by a fresh one with a note (7.15); one on-screen message. The same files changed again after two put-backs: the game stops putting them back and says the folder is being written from two computers (8 case 3; owner, 2026-11-15); Sync now or the next load tries again | None |
+| The local player's subfolder was changed by someone else | Files this game wrote are put back; a standing it did not write is superseded by a fresh one with a note (7.15); one on-screen message. The same files changed again after two put-backs: the game stops sharing and says that two computers write the player's files (8 case 3; owner, 2026-11-15); Sync now or the next load tries again | None |
 | A load rolls the save back | The rival store is unaffected; once the player does something new there, the next export is a fresh snapshot of that state (7.5); one message says how many shared flights left the race | The dropped flights leave the race, as they left the save |
 | The local race directory beside the save is gone | Settings asks for the shared folder again; the own mirror is rebuilt from it before anything is shared, so every date keeps the standing it first appeared in, and then the rival cache | None; the witness log restarts |
 | The save was restored from an older backup | Plays on; numbering continues from the folder; the next export is a snapshot of the restored state | Flights made after the backup leave the race |
-| Race manifest missing from the folder | When the player's own subfolder is there, their game puts `race.cfg` back from its local copy at the next sync; every player's game does, not only the creator's. In a folder with neither, the save keeps playing on its `RaceLink` (sites, ladder, mode) and sharing pauses with a status note: it is a wrong or a fresh folder (7.2) | None |
+| Race manifest missing from the folder | When the player's own subfolder is there, their game puts `race.cfg` back from its local copy once two polls missed it; every player's game does, not only the creator's. In a folder with neither, the save keeps playing on its `RaceLink` (sites, ladder, mode) and sharing pauses with a status note: it is a wrong or a fresh folder (7.2) | None |
 | A rival's file is too large, or unpacks to more than it declares | Refused with the reason, and it stays refused after a scene load, until the file changes; the last good standing stays (6.3) | None |
 
 Default-safe throughout: when in doubt, do not apply the rival's new state, keep the old one,

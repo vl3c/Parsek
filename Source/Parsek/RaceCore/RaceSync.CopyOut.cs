@@ -5,15 +5,15 @@ using System.Globalization;
 namespace Parsek
 {
     // Copies this player's standings from the own mirror to the shared folder (design 6.3, 7.5): the
-    // oldest first, and each one after every file it names is seen there. Nothing there is ever written
-    // over. The folder is asked anew at every tick, so a run that is cut off anywhere is taken up from
+    // oldest first, and each one after every file it names is seen there. Nothing there is written over but
+    // what is wrong for good (RaceSync.Heal.cs). The folder is asked anew at every tick, so a run that is cut off anywhere is taken up from
     // what is there.
     internal static partial class RaceSync
     {
         /// <summary>
         /// Followed by the name of a standing of this player that the own mirror does not have: this save
-        /// is new or older, or another PC plays it. A standing from here would tell the rivals that
-        /// everything in that one is gone.
+        /// is older, or another PC plays it, and it could not be brought back. A standing from here would tell
+        /// the rivals that everything in that one is gone.
         /// </summary>
         internal const string SharedNewerPrefix = "shared-newer:";
         /// <summary>Followed by the name of a file that is in the shared folder with other bytes.</summary>
@@ -42,10 +42,13 @@ namespace Parsek
         /// </summary>
         private static bool IsAsking(SyncPorts ports, SyncInputs inputs)
         {
-            if (ports.Transport == null || inputs.InFlight || !RaceFreeze.WritesAllowed(out _))
+            if (ports.Transport == null || inputs.Memory.CopyOf != null || inputs.InFlight || !RaceFreeze.WritesAllowed(out _))
                 return false;
             if (inputs.Memory.Shared == null)
+            {
                 Ask(ports.Transport, inputs);
+                inputs.Memory.Heal.BeginPoll(ports.Clock.UtcNow);
+            }
             TakeArrivals(ports, inputs);
             return !inputs.Memory.Shared.Answered;
         }
@@ -63,7 +66,7 @@ namespace Parsek
             foreach (string directory in new[] { RacePaths.SharedPlayer(me), RacePaths.SharedStandings(me), RacePaths.SharedPayload(me), RacePaths.SharedTrees(me) })
             {
                 shared.Open.Add(directory);
-                transport.RequestListing(directory, MaxPayloadEntries);
+                transport.RequestListing(directory, MaxPayloadEntries, true);
             }
         }
 
@@ -118,9 +121,9 @@ namespace Parsek
             TakeArrivals(ports, inputs);
             if (inputs.Mirror.ListReason != null)
                 shared.Stop = shared.Stop ?? OwnMirrorPrefix + inputs.Mirror.ListReason;
-            else if (shared.Stop == null && shared.HighestSeq > inputs.Mirror.HighestSeq)
-                shared.Stop = SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
-            while (shared.Stop == null && shared.Open.Count == 0 && (shared.Seq != 0 || TakeNext(ports, inputs)))
+            if (inputs.Memory.Heal.IsStopped)
+                shared.Stop = shared.Stop ?? ReasonTwoComputers;
+            while (!IsBehindUnknown(inputs) && shared.Stop == null && shared.Open.Count == 0 && (shared.Seq != 0 || TakeNext(ports, inputs)))
                 RequestNext(ports, inputs);
 
             foreach (int seq in inputs.Mirror.Standings.Keys)
@@ -128,6 +131,7 @@ namespace Parsek
                 if (!inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(seq)) && !shared.PassedOver.Contains(seq))
                     result.ShareLeft++;
             }
+            Heal(ports, inputs, result);
             result.ShareReason = shared.Stop ?? (result.ShareLeft > 0 ? null
                 : inputs.Mirror.Latest != null && shared.PassedOver.Contains(inputs.Mirror.Latest.Seq) ? ReasonOwnFiles : result.Reason);
             result.Share = shared.Stop == RaceReadReasons.Offline ? ShareState.Offline
@@ -230,6 +234,8 @@ namespace Parsek
                 }
                 if (arrival.Reason == RaceReadReasons.Offline)
                     shared.Stop = arrival.Reason;
+                else if (shared.Healing.ContainsKey(arrival.SharedPath))
+                    TakeHealed(ports, inputs, arrival);
                 else if (arrival.IsDeletion)
                     TakeDeletion(ports, inputs, arrival);
                 else if (arrival.IsListing)
@@ -256,6 +262,8 @@ namespace Parsek
                 shared.Stop = shared.Stop ?? SharedListPrefix + arrival.Reason;
                 return;
             }
+            for (int i = 0; i < arrival.Names.Length; i++)
+                shared.Stamps[arrival.Names[i]] = arrival.Stamps[i];
             if (arrival.SharedPath == RacePaths.SharedPlayer(inputs.PlayerId))
             {
                 shared.HasPlayerFolder = arrival.Names.Length > 0;
@@ -314,12 +322,19 @@ namespace Parsek
             if (arrival.Reason != null)
             {
                 bool conflict = arrival.Reason == RaceReadReasons.AlreadyExists;
+                if (conflict && (isStanding ? Renumber(ports, inputs, name) : ReplacesWrongFile(ports, inputs, name)))
+                    return;
                 shared.Stop = shared.Stop ?? (conflict ? ConflictPrefix + name : CopyPrefix + arrival.Reason);
                 if (inputs.Memory.Warned.Add(conflict ? shared.Stop : arrival.Reason))
                     ParsekLog.Warn("RaceSync", "not copied out: file=" + name + " reason=" + arrival.Reason);
                 return;
             }
             NoteOut(inputs, name);
+            string stamp;
+            if (shared.Files.Exists(f => f.SharedPath == arrival.SharedPath && f.IfThere == RaceIfThere.Replace))
+                NoteHealed(inputs, name);
+            else if (shared.Stamps.TryGetValue(name, out stamp))
+                inputs.Memory.Files.NoteRightAt(name, stamp);
             if (!isStanding)
             {
                 shared.FilesCopied++;

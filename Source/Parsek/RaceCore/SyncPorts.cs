@@ -83,6 +83,13 @@ namespace Parsek
         /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
         internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
+        internal readonly OwnHeal Heal = new OwnHeal();
+        /// <summary>
+        /// The folder name of the save that this one is a copy of, which is still there: then nothing is shared from here.
+        /// Null when it is none. Asked once in a visit of the save.
+        /// </summary>
+        internal string CopyOf;
+        internal bool CopyAsked;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -116,6 +123,8 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
         internal RaceTold Told;
+        /// <summary>The save's folder name, when <c>local.cfg</c> has to be told; else null.</summary>
+        internal string NewSaveFolder;
         /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
         internal bool? FirstImportDone;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>

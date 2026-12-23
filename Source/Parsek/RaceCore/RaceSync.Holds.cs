@@ -104,7 +104,7 @@ namespace Parsek
             OwnMirrorState mirror = inputs.Mirror;
             if (inputs.Memory.FilesReason != null)
                 return OwnIndexPrefix + inputs.Memory.FilesReason;
-            if (shared != null && shared.HighestSeq > mirror.HighestSeq)
+            if (shared != null && shared.HighestSeq >= next.Seq)
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
             if (inputs.InFlight && ports.Transport != null && (shared == null || !shared.Answered))
                 return ReasonNotAsked;

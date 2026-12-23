@@ -870,10 +870,10 @@ namespace Parsek.Tests
         {
             Scene();
             a.EndUT = 300;
-            store.Write(Pc, Mine + "standings/000005.pstd", new byte[] { 1 });
+            folder.FailWriteTo = "own/standings/000002.pstd";
             RaceSyncDriver driver = Begin();
             Finish(driver);
-            Assert.True(Said("import held: reason=own-flight:shared-newer:000005.pstd"));
+            Assert.True(Said("import held: reason=own-flight:write:io:IOException"));
         }
 
         // ------------------------------------------------------------------ the host
@@ -910,7 +910,7 @@ namespace Parsek.Tests
             session.Attach();
             try
             {
-                session.StartSync(source, transport, memory, null, new StandingGame(), true, false);
+                session.StartSync(source, transport, memory, null, new StandingGame(), true, false, "save");
                 Finish(session.Sync);
                 source.Flights.Add(b);
                 var scenario = (ParsekRaceScenario)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ParsekRaceScenario));

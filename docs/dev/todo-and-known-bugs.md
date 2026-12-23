@@ -3186,16 +3186,58 @@ Decided in it:
 Known limits: when the game ends within a second after a discard, the next start holds that withdrawal until
 the player does something new. A look at an older save that holds a flight which could never be shared passes for playing on. Both would
 end with the number of the newest standing kept in the save. An own standing that is damaged for good holds the
-sharing for as long as a mission is unreadable for good too (R3E-20). The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
+sharing for as long as a mission is unreadable for good too. The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
 recordings, on the build machine).
 
-Owed: R3E-20 (puts a damaged own standing right from the shared folder); R4-09 (Sync now, the
+Owed: R4-09 (Sync now, the
 status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
 Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight, a
 flight discarded in its quicksave, twelve ends of a loaded mission by the player and by Parsek, and where his discards are
 counted), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
+
+## MP-SELF-HEAL: a player's files in the shared folder are put back when somebody changes or deletes them [BUILT 2026-12-23, branch `mp/r3e-20-heal`; multiplayer R3E-20, design 6.3, 7.15, 8 cases 3 and 3a, 9; no change outside a race save]
+
+What: each poll holds this player's subfolder of the shared folder against the own mirror (`RaceSync.Heal.cs`, `OwnHeal.cs`). A kept
+file that is gone or has other bytes goes there again, and so do the join record and a missing `race.cfg`. A standing that another
+computer wrote in this player's name is followed by a fresh one at once (note `replaces <a>..<b>`), and an own one whose number
+was taken before it went out gets a later number. A copy of the save under another name on the same PC shares nothing.
+
+Decided in it:
+
+- **Two polls, 45 seconds apart, have to find the same** before a file is put back, and none is while the folder is still filling.
+- **A file is read only when its size or write time changed** (`RequestProof`, `rightAt` in `own/index.cfg`), and one
+  that is kept online is never opened for it.
+- **Two computers on one seat come to an end:** a file put back twice and wrong again within ten polls each time stops the
+  sharing until the save is loaded again (`two-computers`). One message says so, and how to go on.
+- **An own number that rivals can have seen is never given to another standing.**
+- **An unknown standing that is there at the load and does not fit the own history** holds the sharing (`shared-newer:`), as
+  before. It can be the player's own newer one.
+- **`race.cfg` put back is a log line, no message**: every player's game does it.
+
+Log: `put back into the shared folder: files= first=`, `own standings renumbered: from= to= because=`,
+`sharing stopped, two computers write as this player: file=`, `own shared file is gone or changed and cannot be put back: file= reason=`,
+`own standings not renumbered: file= reason=`, `this save is a copy, nothing is shared from it: of=`, `this save has a new name: before=`.
+
+Known limits: a file that is kept online and has wrong bytes stays wrong until the sync program brings it to this PC. A damaged
+`race.cfg` holds the sharing and is not written over. A standing that went out in a game that was killed before it noted that, and
+was changed since, is taken for another computer's: the own one gets a second number. When both computers of a seat stop, sharing
+goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
+standing after it.
+
+Open, found by the simulator, and there without this change too: seed 1765 of `LostDirectory` (`accused`: a file that stayed half
+for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
+stays). Both belong to the import (MP-WITNESS, MP-RIVAL-CLEANUP).
+
+Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
+
+Owed: R4-09 (Sync now ends the stop and takes a copy over; the status texts "paused: written from two computers" and "paused: this
+save is a copy of ..."); R1-26 (the Continue page's note for a copy); T-25 (the lane); T-37.
+
+Gates: `RaceSyncHealTests`, `RaceMainThreadTransportTests.ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold`,
+`RaceSyncLoopbackTests.ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes`, `RaceSyncSimulatorTests` (all shapes; what people changed
+is no longer put back by hand), `harness/lib/test_harvest.py` (`saveFolder` leaves a harvested save).
 
 ## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; no player-visible change outside a race save, and no window shows a mark yet]
 
@@ -3228,7 +3270,7 @@ minutes, under the file's own name, marks its player until the rest is there.
 In a race with an end date, a game that took an edited standing as its first sight of that number keeps the marks `two-versions` and
 `chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
 
-Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
+Owed: ~~R3E-20 (the writer's game puts the file back)~~ (MP-SELF-HEAL; its `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
 `rivals/`); the Space Race window's sentence for a mark and for a disagreement (7.15), which no task of the plan names yet; T-37 (the changed-file scenario on the simulator); T-21 (windows to
 arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
 
@@ -3305,8 +3347,8 @@ Decided in it:
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
 Owed: ~~R3E-29 (the end of `shared-newer:`
-for a save that lost its history)~~ (MP-OWN-HISTORY); R3E-20 (`conflict:`, a second
-computer, a file that was changed there while its name stayed, which nothing notices today); R4-09 (the status text); S8a (whether KSP's mono passes the
+for a save that lost its history)~~ (MP-OWN-HISTORY); ~~R3E-20 (`conflict:`, a second
+computer, a file that was changed there while its name stayed)~~ (MP-SELF-HEAL); R4-09 (the status text); S8a (whether KSP's mono passes the
 "always keep on this device" bit to Windows, and which programs obey it).
 
 Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
@@ -3322,7 +3364,7 @@ itself remembers how many standings were in the shared folder (`SHARED` in the r
 save learns it from the folder.
 
 Left: a player whose files are gone from the shared folder too begins anew after these three days, with new dates: nobody has the old ones. Another PC on
-the same save is still R3E-20's.
+the same save is MP-SELF-HEAL's.
 
 Gates: `RaceSyncRebuildTests`; the simulator's `LostDirectory` runs have to agree at rest like any other.
 
@@ -3358,7 +3400,7 @@ Fixed in MP-OWN-HISTORY.
 
 Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
-Owed: R3E-20 (ends what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs); R1-27 (its case).
+Owed: ~~R3E-20 (one seat on two PCs)~~ (MP-SELF-HEAL); R1-27 (its case).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.
@@ -3413,8 +3455,10 @@ Decided in it:
   (`shared-tree:<reason>:<file>:<fault>`).
 - An open Re-Fly holds the whole export, as before.
 
-Owed: R3E-20 (a file of the own mirror that is gone is put back from the shared folder; until then it and an
-unreadable mission together stop this player's sharing); R3E-11 and R3E-14 (their blocks' rows of a carried
+A file of the own mirror that is gone comes back from the shared folder at the next load (MP-OWN-HISTORY). One that is damaged
+does not: it and an unreadable mission together stop this player's sharing.
+
+Owed: R3E-11 and R3E-14 (their blocks' rows of a carried
 flight).
 
 A save made while a mission is flown on holds that mission twice, and a load that cannot read an older file drops

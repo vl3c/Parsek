@@ -447,9 +447,14 @@ namespace Parsek.Tests.Race.Sim
                 real.BeginPoll();
             }
 
-            public void RequestListing(string sharedDirectory, int maxEntries)
+            public void RequestListing(string sharedDirectory, int maxEntries, bool withStamps)
             {
-                real.RequestListing(sharedDirectory, maxEntries);
+                real.RequestListing(sharedDirectory, maxEntries, withStamps);
+            }
+
+            public void RequestProof(RaceCopyRequest request)
+            {
+                real.RequestProof(request);
             }
 
             public void Step()

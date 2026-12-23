@@ -102,6 +102,8 @@ namespace Parsek
                 LogOwnMirror(inputs.Mirror);
                 ReadFiles();
                 inputs.Mirror.History.Add(inputs.Memory.Files.History);
+                if (inputs.NewSaveFolder != null)
+                    NoteLocal(RaceManifestCodec.KeySaveFolder, inputs.NewSaveFolder);
                 Poll();
             });
         }

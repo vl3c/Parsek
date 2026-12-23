@@ -41,6 +41,8 @@ namespace Parsek
             string reason;
             if (!RaceFreeze.WritesAllowed(out reason))
                 return RaceReadReasons.FrozenPrefix + reason;
+            if (inputs.Memory.CopyOf != null)
+                return SaveCopyPrefix + inputs.Memory.CopyOf;
             if (inputs.RaceFormat == 0)
                 return ReasonNoRaceFile;
             if (OwnMirror.ReadNewestAgain(ports.Local, inputs.PlayerId, inputs.Mirror))
@@ -65,7 +67,8 @@ namespace Parsek
             Standing latest = inputs.Mirror.Latest;
             state = result.PublicState = KeepEnds(state, latest);
             CarriedRows carried = Carry(state, latest);
-            MilestoneTable milestones = MilestoneTable.Build(state, carried.Milestones, inputs.Mirror.FirstShared, inputs.Mirror.HighestSeq + 1);
+            int seq = NextSeq(inputs);
+            MilestoneTable milestones = MilestoneTable.Build(state, carried.Milestones, inputs.Mirror.FirstShared, seq);
             List<string> changes = NoteChanges(state, milestones, latest, carried, inputs, now);
             foreach (PublicRecording rec in state.Recordings)
             {
@@ -78,7 +81,7 @@ namespace Parsek
             Standing next = Compose(state, inputs.Look, inputs.Game);
             AddCarried(next, carried, latest);
             next.Milestones.AddRange(milestones.Rows);
-            next.Seq = inputs.Mirror.HighestSeq + 1;
+            next.Seq = seq;
             next.PlayerId = inputs.PlayerId;
             next.ExportedRealTime = Stamp(changes, latest, inputs.Memory, now);
             if (latest != null)
@@ -95,7 +98,8 @@ namespace Parsek
             string digest = StandingCodec.Digest(back);
             bool unchanged = digest == DigestSharedLast(ports, inputs);
             bool setsClockRight = unchanged && latest != null && !inputs.Mirror.NewestIsUnread && latest.ExportedRealTime > now + MaxStampAhead;
-            if (!unchanged || setsClockRight)
+            bool replaces = Replaces(inputs, seq);
+            if (!unchanged || setsClockRight || replaces)
             {
                 string missing = MissingCarriedFile(ports.Local, carried, payload, treeFiles, inputs.Memory.Verified);
                 if (missing != null)
@@ -112,14 +116,14 @@ namespace Parsek
             }
 
             result.Digest = digest;
-            if (unchanged && !setsClockRight)
+            if (unchanged && !setsClockRight && !replaces)
             {
                 result.Outcome = SyncOutcome.Unchanged;
                 return null;
             }
-            if (setsClockRight)
+            if (setsClockRight || replaces)
             {
-                next.ShareNote = back.ShareNote = NoteClock;
+                next.ShareNote = back.ShareNote = replaces ? NoteOfReplaced(inputs) : NoteClock;
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
@@ -129,6 +133,8 @@ namespace Parsek
             // Never over a file that is there: a number is given out once.
             if (!ports.Local.SafeWriteNew(RacePaths.OwnStanding(next.Seq), bytes, out reason))
                 return WritePrefix + reason;
+            if (replaces)
+                TellReplaced(inputs, result);
             inputs.Mirror.Add(back, RaceHash.Proof256(bytes));
             inputs.Mirror.HighestSeq = next.Seq;
             // They are in the standing now: the same kind of change later is a new one, with its own time.
