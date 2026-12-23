@@ -56,14 +56,14 @@ const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
-// half way round. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
-function same(body, A, Bo, tilt = 0, turn = 0) {
+// half way round. leave: the height (km) of D, when the ship left a stretched A elsewhere. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
+function same(body, A, Bo, tilt = 0, turn = 0, leave = A[0]) {
   const { mu, R, atm } = O[body],
     aA = R + (A[0] + A[1]) * 500,
     aB = R + (Bo[0] + Bo[1]) * 500,
     eB = ((Bo[1] - Bo[0]) * 500) / aB,
     nM = Math.PI - (turn * TAU) / 360,
-    D = A[0],
+    D = leave,
     rD = R + D * 1e3,
     rM = (aB * (1 - eB * eB)) / (1 + eB * Math.cos(nM)),
     M = Math.round((rM - R) / 1e3),
@@ -108,20 +108,34 @@ function same(body, A, Bo, tilt = 0, turn = 0) {
   c.lim = lims(c);
   return c;
 }
-// Where on the way the ship can circle: at D, on any orbit between A's and the trip's, or on the trip itself just before
-// M. A change of speed moves the lap most where the ship is fastest, so of the whole trip only its two ends matter.
-// lo, hi: the speeds of the recorded flight there. la: the laps it allows, each burn changing the speed by half the limit,
-// on an orbit that stays out of the air (or above the mountains).
+// Where the ship can circle: at D, on any orbit between A's and the trip's, or on the trip just before it meets B. The game
+// takes any moment of the recorded trip that is on record, but none beside B (nearer than 2.5 km). A coast in time warp is
+// on record only where it starts and ends, so the page takes the ship out of warp a minute before the meeting: a fast one
+// has its place there, and in a slow one, between two orbits of almost one height, the ship is beside B by then.
+// lo, hi: the speeds of the recorded flight at the place.
+const OUT = 60,
+  BESIDE = 2500;
 function places(c) {
-  const vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at));
-  return [
-    { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) },
-    { r: c.rM, lo: vM, hi: vM },
-  ].map((p) => reach(c, p));
+  const h = Math.sqrt(c.mu * c.aB * (1 - c.eB * c.eB)),
+    vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at)),
+    // B at M: along its way, up or down, and out of the ship's plane
+    along = h / c.rM,
+    up = (c.mu / h) * c.eB * Math.sin(c.nM),
+    pass = Math.hypot(along * Math.cos(c.tilt) - vM, along * Math.sin(c.tilt), up),
+    o = [{ r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) }];
+  if (pass * OUT > BESIDE) {
+    const r = c.rM + 0.5 * (vM * vM - c.mu / c.rM) * (OUT * OUT) / c.rM,
+      v = Math.sqrt(c.mu * (2 / r - 1 / c.at));
+    o.push({ r, lo: v, hi: v });
+  }
+  return o.map((p) => reach(c, p));
 }
+// la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
+// the game, a body without air has no lower limit but its ground.
+const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
 function reach(c, p) {
   const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
-    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + c.atm)));
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
   p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
   return p;
 }
@@ -133,7 +147,7 @@ function lims(c) {
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
-// the extra fuel of an orbit with a lap of Tp, and at which end of the trip it is flown
+// the extra fuel of an orbit with a lap of Tp, and the place it is flown at; null when no place allows it
 function cost(c, Tp) {
   let b = null;
   c.pl.forEach((p, i) => {

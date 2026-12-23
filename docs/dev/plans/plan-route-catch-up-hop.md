@@ -172,7 +172,7 @@ Player's rules: design doc 8.4. What it needs here, after G6:
 
 | Step | What |
 |---|---|
-| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets, two moons of one planet) or the moon back in place (a planet and its own moon). Station A must become a constraint of these flights; today only the destination is one |
+| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets), the moon back in place (a planet and its own moon) or both moons back in place (two moons of one planet). Station A must become a constraint of these flights; today only the destination is one |
 | H2 | Circling at A: the laps between A's undock and the departure, so that the ship leaves the real A and departs at the window. Free: a longer wait has a longer lap to choose from |
 | H3 | Circling at B: the same between the arrival and the dock |
 | H4 | A trip from or to a moon of another planet: departure and arrival a little early or late, within 2% of the trip's fuel, so that the moon is in place. Belongs to the re-aim solver (track S) |
@@ -200,8 +200,8 @@ on). On `depot-route-recorded` the lead is 2,434 s and the limit 67.3 km; the re
 **Which flights** (`MissionLoopUnitBuilder.Overhead.cs`, `ReadStationOverhead`): the only constraints are the launch body's turn
 and one locked station round it; no recorded orbit round another body; no docked time left out; and the mean wait for a good
 pass is no longer than the mean wait of today's windows, `T_planet * max(1, T_station / (2 * margin))`. Everything else keeps
-its windows, with one log line naming why. Only routes ask (`Mission.RouteLaunchesFromGround`); a loop may be turned
-the same way once the one planner is there (design doc 8.2a). The switch is `StationLadder.GroundLaunchesTurn`.
+its windows, with one log line naming why. Only routes ask (`Mission.RouteLaunchesFromGround`); for loops see
+`docs/dev/route-and-loop-rules.md`, `ground-to-station`. The switch is `StationLadder.GroundLaunchesTurn`.
 
 **The schedule** is a station ladder whose start grid is the station's passes (`StationLadder.TryBuildOverheadSchedule`,
 `MissionRelaunchSchedule.LadderResolveOverhead`), with only rung 1. Base, pins, the run under way and the cadence work as for
@@ -218,11 +218,11 @@ the old windows left up to about 42 km.
 
 Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
 under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.
-A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); the path solver track owns that fix.
+A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); this track owns that fix.
 
 **Split with the path solver track** (agreed 2026-12-23): it builds the timing of trips between planets (H1, H2, H4 of section
-8) in `Reaim/`, for routes and loops, and the landing after added laps. This track builds everything round one planet and the
-turned moon paths of section 10, for routes and then loops, with fuel, ledger, gates and the drawing of circling.
+8) in `Reaim/`, for routes and loops. This track builds everything round one planet, the landing after added laps included,
+and the turned moon paths of section 10, with fuel, ledger, gates and the drawing of circling.
 
 ## 10. A planet and its own moons: turned paths (ruled 2026-12-23 17:08Z, card "Yes, turned paths"; not built)
 

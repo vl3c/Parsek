@@ -331,7 +331,7 @@ function why() {
   let s;
   if (c.kind == "pad") s = whyPad(c);
   else if (c.kind == "same")
-    s = `The ship circles on its way until B is in place: right after leaving A, or near the height of B, whichever takes less fuel. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
+    s = `The ship circles until B is in place: after leaving A or, where it meets B fast, near the height of B. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
     const w = c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`

@@ -151,7 +151,7 @@ Fix: a switch to another ship eases nothing, in the near and the far watch: a ru
 - What happens: the launch is timed to the pad, the dock to the station with laps added or left out of the parking orbit (`PhasingKnobInput`). Everything recorded against the ground after those laps is turned with them (`ComputeScheduledBodyFixedShiftSeconds`), a landing included, and `MissionPeriodicity.ExtractConstraints` makes one Rotation constraint per body, from its earliest ground part, so nothing asks for the landing place.
 - Size: the added time over the planet's day. On lane LSD-13's run (5,582 s, two laps) 93 degrees of Kerbin; that recording does not land.
 - Owner ruling 2026-12-23 17:10Z: the start and the end of a flight on the ground stay exact in every replay.
-- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule; a loop may be turned too, design doc 8.2a): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
+- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule; for loops open, `docs/dev/route-and-loop-rules.md`): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
 - Wanted: a recorded flight of the shape (launch, dock, undock, land at home) and its loop.
 
 ---
@@ -802,7 +802,7 @@ What: `RouteBackingMission.CollectSpanOffshoots` (Stop and mining starts, and a 
 - What: such a route waited for a turn of the planet at which the station was also back at its recorded place in space. On `depot-route-recorded` that is every few days for a trip of 4.5 hours, and the ship still ended up to about 42 km from the live station.
 - Fix: the ship leaves whenever the station stands over the launch site as recorded (every 2743.65 s there), and the whole flight is turned with the planet, so every ground point stays exact. Player's rule: design doc 8.5; sums, conditions and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
 - Tests: `StationOverheadTests`, `DepotRouteStationTimedArrivalTests`; lanes V18T (re-aimed) and LSD-19 (new), both green 2026-12-23.
-- Left: looped missions do not follow the rule (a loop may be turned the same way later, design doc 8.2a). The time left over at the dock (up to 5.7 s on that route) could be made zero, since every launch instant is valid. Such a route still keeps its windows with a second station, with a ground stop on the way, or when it leaves the planet.
+- Left: looped missions do not follow the rule (open: `docs/dev/route-and-loop-rules.md`, `ground-to-station`). The time left over at the dock (up to 5.7 s on that route) could be made zero, since every launch instant is valid. Such a route still keeps its windows with a second station, with a ground stop on the way, or when it leaves the planet.
 
 ---
 

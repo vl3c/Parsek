@@ -1,0 +1,151 @@
+# Rules for supply routes and looped missions, situation by situation
+
+The one list of how a replayed flight is timed and shaped. The owner decides here and on the
+[simulator](https://vl3c.github.io/Parsek/); then the design docs are updated, then the game is built.
+Last changed: 2026-12-23.
+
+How to read it:
+
+- **Today** is what the game on `main` does, read from its code. It is not a decision.
+- **Decided** is the owner's word, with its date (UTC). Nothing else goes in that row.
+- **Open** is what still needs his word, and proposals.
+- A decision for loops is not copied to routes, or back, until he confirms it.
+- The two columns are two ways to replay a flight (owner, 12-23 19:23). **As flown**: resembles the
+  recorded mission, with waiting added or trimmed at certain points. Looped missions use it.
+  **Optimized**: paths made for the resources delivered and a steady cadence, less for showing the exact
+  flown path. Supply routes use it. Both are built, separately but coordinated: "we can choose between
+  them later (maybe we want the mission loop for a certain route instead of the ideal one)". How that
+  choice is made in the game is not decided. The simulator shows **Optimized** and **Today's game**.
+
+## Rules for every situation
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Decided** | Keep the shape that was flown, however odd. Only shift or turn it so that it fits (12-23 19:11). A loop pays no fuel. | May get a cleaner path than the one flown, "with that limited freedom of max 2%". Launches, docks and landings stay exact (12-23 19:12). |
+| **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
+| **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
+| **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
+
+One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
+
+## 1. `ground-to-orbit`: from the ground to an orbit, no station
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Waits for whole turns of the planet, so the launch site is back in place. | Same. |
+| **Decided** | Takeoff stays exactly on its recorded ground (general rule). | Ground start and end points stay exact in every replay (12-23 17:10). |
+
+## 2. `ground-to-station`: from the ground to a station round the same body
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
+| **Decided** | | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17). Built. The launch and the ascent are flown as recorded; then "we probably need a synthetic trajectory from space coasting to the destination, in case the original mission was more inefficient with the encounter" (12-23 19:17). The new path is not built. |
+| **Open** | Turn the flight in the same way? It fits the general rule for loops. | Where the recorded docking takes over from the new path. When the recorded path is already good enough to keep. Whether a run is then charged the fuel that was flown or the fuel of the new path. |
+| **Open** | | A station whose orbit is tilted: how far the ship may be moved sideways. The 16 km used now is not his ruling. |
+
+## 3. `station-to-station`: from Station A to Station B round one body
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | A is not timed, so the ship can leave where A is not. It waits for B at its recorded place. When both stations come from other missions, B is not timed either. | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
+| **Decided** | Wait until A and B line up as in the flight, then turn the flown path. The ship leaves the real A and docks at the real B, no circling. When they never line up (tilted or almost equal orbits) only B is timed, as today (12-23 19:15). | Circle until B is in place, up to 2% extra fuel, for every such route (12-23 11:31). Built. |
+| **Open** | | Station A without a tank to pay the extra fuel. |
+
+## 4. `next-station`: on to a third station, or back to A, round the same body
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | As recorded. | Waits docked, or circles, until the next station is in place. |
+| **Decided** | | Waits docked at B until C is in place (12-20 14:43). |
+| **Open** | Not discussed yet. | |
+
+## 5. `orbit-to-landing`: from an orbit to a landing on the same body
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Waits for whole turns of the body. After added laps it lands beside its place, which is a known bug. | Same. |
+| **Decided** | Landing stays exactly on its recorded ground (general rule). | Landings stay exact (12-23 17:10 and 19:12). |
+
+## 6. `planet-to-own-moon`: between a planet and its own moon
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
+| **Decided** | | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Not built. |
+| **Open** | Turn the path, or keep waiting for the moon? | Minmus: its orbit is tilted, so a turned path does not meet it exactly. |
+
+## 7. `moon-to-moon`: between two moons of one planet
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Waits until both moons are back at their recorded places. | Same. |
+| **Decided** | | The 2% rule holds here too (12-23 14:00). |
+| **Open** | Not discussed yet. | Turn the whole path when both moons stand to each other as in the flight? The simulator shows this as the plan. |
+
+## 8. `planet-to-planet`: from one planet to another
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | A new path for every transfer window. The ship leaves up to 6 hours early and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
+| **Decided** | Leaves with no jump, up to 6 hours early, and waits at the edge (12-22 18:03). A flight to a tilted planet may bend slightly on the way (12-22 18:04). New loops keep to the best windows, loops from before 1.0.6 keep their clock (12-23 12:09). | The 2% rule holds here too (12-23 14:00). |
+| **Open** | A new path changes the shape that was flown. Is that still right for loops? | Exact windows for new routes, as loops have. |
+
+## 9. `station-to-planet`: from a station to another planet
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | The path is aimed at the planet. Station A is not timed. | Same. |
+| **Decided** | | The 2% rule holds here too (12-23 14:00). |
+| **Open** | Time Station A? | Leave the real A up to one lap early and wait at the edge (no extra fuel), or circle beside A (up to 2%). The simulator shows only the second. |
+
+## 10. `moon-to-planet`: from a moon to another planet
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Leaves when the moon is back in place near a window. The path is turned. | The path is aimed, not timed to the moon. |
+| **Decided** | From Minmus: leaves when Minmus is back in place, one launch per window (12-22 18:03). | |
+| **Open** | | Time it to the moon, as loops do? |
+
+## 11. `planet-to-far-moon`: to a moon of another planet
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Aimed at the planet, then waits at its edge for the moon. A station round that moon is not timed. | Same. |
+| **Open** | Time the station round that moon? | Same question. |
+
+## 12. `past-a-moon`: a flight that passes a moon of its launch planet on the way out
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Decided** | Cannot be turned, so it waits beside Kerbin and jumps once (12-23 12:09). | |
+| **Open** | | Same as loops? |
+
+## 13. `burn-round-the-sun`: a big burn on the way between two planets
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | A new path aimed from that burn. | The older way of aiming, or as recorded. |
+| **Open** | Not discussed yet. | Not discussed yet. |
+
+## 14. `fits-no-rule`: gravity assists, or the way back in the same recording
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | As recorded. | Same. |
+| **Decided** | Keeps looping as recorded (12-23 19:11). | |
+
+## 15. `long-wait`: a long wait in the recording
+
+| | As flown (loops) | Optimized (routes) |
+|---|---|---|
+| **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. A dock on the ground is cut to 10 seconds. | A stop is cut to 10 seconds, or up to one lap when docked in orbit. Between planets, a parking orbit is cut as for loops. |
+| **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds. More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Not built. | Stops are cut to 10 seconds (12-23 16:28). |
+| **Open** | | A parking orbit round one planet, and other waits on the way: the same as loops? |
+
+## Where the rules are built
+
+Design: `docs/parsek-logistics-supply-routes-design.md` section 8 (routes) and
+`docs/dev/design-mission-periodicity.md` (loops). Plan of the circling and ground launch rules:
+`docs/dev/plans/plan-route-catch-up-hop.md`. Order of the work:
+`docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`.

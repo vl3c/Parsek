@@ -272,10 +272,10 @@ Two stations, how the ship is timed (design doc 8.3 and 8.4, plan `plan-route-ca
 - 2026-12-23 11:31Z: every route between two stations round one body circles whole laps after it left the real start
   station until the destination is in place, at most 2% extra fuel. Replaces "lookahead, fly at once" and "+10% or 5 m/s"
   of 2026-12-19.
-- 2026-12-23 19:12Z: one planner for loops and routes; a loop keeps the shape it was flown in and is only shifted or turned,
-  a route may fly a cleaner path for at most 2% extra speed; launches, docks and landings stay exact (design doc 8.2a).
 - 2026-12-23 14:00Z: the same rule for routes between planets and moons, built after the same-planet routes.
 - 2026-12-23 13:50Z: one ship at a time per route, except a trip longer than the wait for its window (2026-12-20).
+- 2026-12-23 19:06Z: the rules of every situation, for loops and routes apart, are kept in one file:
+  `docs/dev/route-and-loop-rules.md` (today, decided, open).
 
 Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 

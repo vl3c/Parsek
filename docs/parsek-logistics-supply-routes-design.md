@@ -1168,16 +1168,8 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 
 ### 8.2a How timing rules are decided (owner, 2026-12-23)
 
-- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, then written here, then built.
-- One planner times loops and routes (owner, 19:09Z, card "Yes, one planner"), with two goals (owner, 19:11Z and 19:12Z; this replaces his 17:36Z "loops and route should always use the same rules by default"):
-  - A looped mission keeps the shape it was flown in, however odd, and is only shifted or turned so it fits. A mission that fits no rule, such as a gravity assist, loops as recorded.
-  - A supply route may fly a cleaner path than the recorded one, for at most 2% extra speed (8.3).
-  - Launches, docks and landings stay exact in both, and a recording is never changed.
-  - 19:23Z, his words: loops "resemble original recorded mission but we add or trim loitering in certain points"; routes "can get optimized paths because we care about the amount of resources delivered and a steady cadence and less about showing the exact flown path"; "maybe we want the mission loop for a certain route instead of the ideal one". So the flying style, as flown or optimized, is its own choice, not the same thing as being a loop or a route; nothing lets a player pick it yet.
-- Planned for loops, not built (owner cards 19:15Z and 19:16Z):
-  - Between two stations a loop waits until A and B stand to each other as in the flight, then the whole flight is turned to fit. Where they never line up (tilted or almost equal orbits), only Station B is timed, as today.
-  - Long idle waits are shortened: about one lap stays of a wait in orbit, parked or docked, only the last part turn of a drift round the Sun, and about 10 s of a wait on the ground. More stays only where a landing, a dock or a launch window needs it.
-- So the turned paths of 8.4 and 8.5 are open to loops too, while circling (8.3) changes the flown shape and is for routes.
+- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, kept in `docs/dev/route-and-loop-rules.md` (one entry per situation, loops and routes apart), then written here, then built.
+- A route may get a cleaner path than the one flown, within 2% extra; launches, docks and landings stay exact. A looped mission keeps the shape that was flown and is only shifted or turned to fit, so a rule of 8.3 or 8.4 is not a rule for loops unless that file says so (owner, 2026-12-23 19:11 to 19:15, replacing "the same rules by default").
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place
 
@@ -1202,7 +1194,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 
 ### 8.4 Two stations round different bodies
 
-**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets and sibling moons by their transfer window, a planet and its own moon by the moon back in its recorded place, and Station A is not timed.
+**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place, two moons of one planet by both moons back in their recorded places, and Station A is not timed.
 
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.
