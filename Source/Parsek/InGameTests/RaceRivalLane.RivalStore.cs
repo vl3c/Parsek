@@ -328,16 +328,34 @@ namespace Parsek.InGameTests
         /// <summary>What this save shares, laid out in <paramref name="scratch"/> as a rival's cache with its index.</summary>
         private static bool MakeRivalCache(string scratch, IRaceFolder folder, out string playerId, out string shortId, out string why)
         {
-            playerId = RaceIds.NewPlayerId();
-            shortId = RaceIds.ShortId(playerId, new List<string>());
-            if (!ShareInto(folder, playerId, out why))
-                return false;
+            bool made = MakeRivalCaches(scratch, folder, 1, out List<string> playerIds, out List<string> shortIds, out why);
+            playerId = playerIds[0];
+            shortId = shortIds[0];
+            return made;
+        }
+
+        /// <summary>The same for some rivals, each with everything this save shares and with the next look.</summary>
+        private static bool MakeRivalCaches(string scratch, IRaceFolder folder, int count, out List<string> playerIds,
+            out List<string> shortIds, out string why)
+        {
+            playerIds = new List<string>();
+            shortIds = new List<string>();
+            why = null;
             Directory.CreateDirectory(Path.Combine(scratch, "rivals"));
-            Directory.Move(Path.Combine(scratch, "own"), Path.Combine(scratch, "rivals", shortId));
-            WriteText(folder, RacePaths.RivalIndex,
-                RivalCache.KeyIndexVersion + " = " + RivalCache.IndexVersion.ToString(CultureInfo.InvariantCulture) + "\n"
-                + RivalCache.NodeRival + "\n{\n" + RaceLinkCodec.KeyPlayerId + " = " + playerId + "\n"
-                + RivalCache.KeyFolder + " = " + shortId + "\n}\n");
+            string index = RivalCache.KeyIndexVersion + " = " + RivalCache.IndexVersion.ToString(CultureInfo.InvariantCulture) + "\n";
+            for (int i = 0; i < count; i++)
+            {
+                string playerId = RaceIds.NewPlayerId();
+                string shortId = RaceIds.ShortId(playerId, shortIds);
+                playerIds.Add(playerId);
+                shortIds.Add(shortId);
+                if (!ShareInto(folder, playerId, i % RaceLookTable.LookCount, out why))
+                    return false;
+                Directory.Move(Path.Combine(scratch, "own"), Path.Combine(scratch, "rivals", shortId));
+                index += RivalCache.NodeRival + "\n{\n" + RaceLinkCodec.KeyPlayerId + " = " + playerId + "\n"
+                    + RivalCache.KeyFolder + " = " + shortId + "\n}\n";
+            }
+            WriteText(folder, RacePaths.RivalIndex, index);
             return true;
         }
 
@@ -354,7 +372,7 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The real export of the loaded save, in one go, into another folder than the save's.</summary>
-        private static bool ShareInto(IRaceFolder folder, string playerId, out string why)
+        private static bool ShareInto(IRaceFolder folder, string playerId, int look, out string why)
         {
             var memory = new SyncMemory();
             var source = new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf);
@@ -362,7 +380,7 @@ namespace Parsek.InGameTests
             var inputs = new SyncInputs
             {
                 PlayerId = playerId, RaceFormat = RaceFormat.Current, Memory = memory, Mirror = OwnMirror.Scan(folder, playerId),
-                Look = new StandingLook { DisplayName = "Rival" },
+                Look = new StandingLook { DisplayName = "Rival", Look = look },
             };
             SyncResult result = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Deriving)

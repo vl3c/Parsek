@@ -13,6 +13,9 @@ namespace Parsek
         /// </summary>
         internal const int MaxGhosts = 24;
 
+        /// <summary><see cref="MaxGhosts"/>, unless a test makes room beside a scene full of own ghosts.</summary>
+        internal int Max { get; set; } = MaxGhosts;
+
         private int left;
 
         /// <summary>Refused since <see cref="Begin"/>.</summary>
@@ -22,7 +25,7 @@ namespace Parsek
         /// <param name="built">The player's own ghosts that stand, and the rivals' that stand or are being built.</param>
         internal void Begin(int built)
         {
-            left = MaxGhosts - built;
+            left = Max - built;
             Refused = 0;
         }
 

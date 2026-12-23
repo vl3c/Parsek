@@ -34,6 +34,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheRoomIsTheLimit_UnlessATestMakesMore()
+        {
+            Assert.Equal(RivalGhostRoom.MaxGhosts, room.Max);
+            room.Max = int.MaxValue;
+            room.Begin(RivalGhostRoom.MaxGhosts);
+            Assert.True(room.Take(counted: false));
+        }
+
+        [Fact]
         public void EachFrameCountsAnew()
         {
             room.Begin(RivalGhostRoom.MaxGhosts);

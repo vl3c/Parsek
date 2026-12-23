@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using UnityEngine;
 
@@ -33,6 +34,7 @@ namespace Parsek
         private readonly RivalOpenQueue opens;
         private readonly RivalGhostRoom room = new RivalGhostRoom();
         private readonly RivalStyleSource styles;
+        private readonly RivalLaneCost cost = new RivalLaneCost();
         private readonly string[] labels;
         private GUIStyle labelStyle;
         private int labelsShown = -1;
@@ -90,7 +92,7 @@ namespace Parsek
                 lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None);
                 positioner = new ParsekFlightGhostPositioner(host, lane);
                 engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
-                    RecordingPlaybackCatalog.None, styleSource: styles)
+                    RecordingPlaybackCatalog.None, buildOptionsSource: styles, styleSource: styles)
                 {
                     ResolvePlaybackDistanceOverride = positioner.ResolvePlaybackDistanceForEngine,
                     ResolvePlaybackActiveVesselDistanceOverride = positioner.ResolvePlaybackActiveVesselDistanceForEngine,
@@ -140,6 +142,10 @@ namespace Parsek
 
         internal bool IsStopped => stopped;
 
+        internal RivalOpenQueue Opens => opens;
+
+        internal RivalGhostRoom Room => room;
+
         internal RivalLaneVerdict VerdictOf(int slot) => verdicts[slot];
 
         private void Tick(double ut)
@@ -147,6 +153,7 @@ namespace Parsek
             if (stopped)
                 return;
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            long begin = Stopwatch.GetTimestamp();
             try
             {
                 lane.ghostPosEntries.Clear();
@@ -178,7 +185,8 @@ namespace Parsek
                 if (room.Refused > 0)
                     ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
                         "no room for more ghosts: refused={0} own={1} rivals={2} max={3}", room.Refused, own, rivals,
-                        RivalGhostRoom.MaxGhosts));
+                        room.Max));
+                CountCost((Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency, Time.realtimeSinceStartup);
             }
             catch (Exception ex)
             {
@@ -188,6 +196,17 @@ namespace Parsek
             {
                 ParsekLog.ExitLane(before);
             }
+        }
+
+        private void CountCost(double ms, double realSeconds)
+        {
+            if (store.Flights.Count == 0 || !cost.Add(ms, realSeconds))
+                return;
+            ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
+                "lane cost: flights={0} ghosts={1} onMap={2} opened={3} refused={4} frames={5} meanMs={6:F2} longestMs={7:F1}",
+                store.Flights.Count, engine.CountBuiltGhosts(andBuilding: false), map.Count, opens.Opened, room.Refused,
+                cost.Frames, cost.MeanMs, cost.LongestMs));
+            cost.Restart();
         }
 
         private Func<bool> Open(RivalFlight flight)
