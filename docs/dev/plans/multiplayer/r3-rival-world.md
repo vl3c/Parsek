@@ -949,7 +949,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
     under way" asks the first: the scan for uncovered spans of a decoupled piece ran to `EndUT` and would have
     hidden its leftover for good.
   - The map takes the place from the header (`RivalMapPresence.LeftoverPlace`), so no file is opened for it. The flight
-    scene opens a leftover's files within 150 km of the active vessel (`RivalLeftoverRange`, asked twice a second;
+    scene opens a leftover's files within 80 km of the active vessel (`RivalLeftoverRange`, asked twice a second;
     verdict `far` until then). The camera drone IS the active vessel during a far watch, so nothing resolves it.
   - The orbit tail starts at the last point or at the end of the last recorded orbit and keeps that orbit's
     attitude. It ends where the orbit leaves the body's sphere of influence, worked out from the elements
