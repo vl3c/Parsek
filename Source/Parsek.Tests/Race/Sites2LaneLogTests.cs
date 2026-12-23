@@ -120,14 +120,19 @@ namespace Parsek.Tests.Race
         }
 
         private static string[] Patterns(string key)
-            => SinglePlayerInertnessTests.Patterns(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "harness", "scenarios", "SITES-2-sites-restore.toml")), key);
+            => SinglePlayerInertnessTests.Patterns(SpecText(), key);
+
+        private static string SpecText()
+            => File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "harness", "scenarios", "SITES-2-sites-restore.toml"));
 
         [Fact]
         public void EveryPattern_ReadsTheLinesTheGameWrites()
         {
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
+            // NewGame names the loaded game, Cleo's, which the verb compares (TestCommandNewGame.DecideGate).
+            Assert.Contains("save = \"fresh-career-c\", as = \"fresh-career-d\"", SpecText());
             Assert.Equal(17, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
@@ -144,6 +149,7 @@ namespace Parsek.Tests.Race
         [InlineData("a race over the other's sites", "action=RestoreThenApply", "action=Apply")]
         [InlineData("sites kept in single player", ".*Reconcile: scene=(?:MAINMENU|SPACECENTER) (.*) action=Restore\\n.*Sites restored.*", "")]
         [InlineData("no question", ".*Content check: result=warn.*\\n.*Content warning: choice=continue.*", "")]
+        [InlineData("asked twice", "(.*Content check: result=warn.*\\n.*Content warning: choice=.*)", "$1\n$1")]
         [InlineData("a table that finds nothing", "result=warn (.*) differences=1 first=\\S+ tree=differs", "result=pass $1 differences=0 first=none tree=same")]
         [InlineData("a game started on a no", ".*Race load refused: .*", "")]
         [InlineData("a race made without a yes", ".*rejected reason=content-not-confirmed.*", "")]

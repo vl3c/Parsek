@@ -23029,6 +23029,10 @@ class NewGameSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(1, ok, "camp"))
         self.assertEqual([], v(1, dict(ok, save="camp"), "camp"))
         self.assertEqual([], v(1, dict(ok, **{"as": "camp-b"}), "camp"))
+        # After a step that created another game that game is the loaded one.
+        after_b = dict(ok, save="camp-b", **{"as": "camp-c"})
+        self.assertEqual([], v(1, after_b, "camp", ["camp-b"]))
+        self.assertIn("newgame-save-mismatch", v(1, after_b, "camp")[0])
         self.assertEqual([], v(1, dict(ok, **{"as": "camp-sws_2"}), "camp"))
         for mode in hlib.NEWGAME_MODE_VALUES:
             for preset in hlib.NEWGAME_PRESET_VALUES:

@@ -6572,8 +6572,9 @@ back from disk.
 of `SCIENCE_SANDBOX`, `CAREER`, `SANDBOX` and `preset` one of `Easy`, `Normal`, `Moderate`, `Hard`
 (stock's `Game.Modes` / `GameParameters.Preset` names, case-sensitive, fail-closed: `Custom` and
 the other modes are refused). `save` is required and must equal the loaded save folder, so the verb
-can only replace the run's own save; the pre-launch validator accepts `${runSave}` or the literal
-run save name and nothing else, and rejects any other key. NewGame's `mode` shares a key name with
+can only replace the run's own save; the pre-launch validator accepts `${runSave}`, the literal
+run save name or an entry of the spec's `snapshotSaves` (the loaded game after a step that created
+it, SITES-2) and nothing else, and rejects any other key. NewGame's `mode` shares a key name with
 `UiAction`'s closed `mode` row; hlib's closed-args loop exempts NewGame's own keys and
 `validate_new_game_step` owns them.
 
