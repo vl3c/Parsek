@@ -2591,6 +2591,20 @@ namespace Parsek
                     double descentSetMinStartUT = descentDecision.SetMinStartUT;
                     double conicEndRecorded = seamUT + descCaptureShift; // for the engage log line below
                     bool descentEngage = descentDecision.Engage;
+                    plan.ParkingKeepsRecordedFlightTime = plan.DepartedFromHeliocentricPark && !descentEngage
+                        && ReaimWindowPlanner.IsUnderOneRevolution(plan.RecordedTransferTofSeconds,
+                            plan.HeliocentricLeg.semiMajorAxis, bodyInfo.GravParameter(plan.CommonAncestor));
+                    if (plan.ParkingKeepsRecordedFlightTime)
+                    {
+                        reaimPlan = plan;
+                        if (!SuppressLogging)
+                            ParsekLog.Info("Reaim",
+                                $"MissionLoopUnit: mission='{mission.Name}' parking path keeps the recorded flight time " +
+                                $"dest={plan.TargetBody} " +
+                                $"tof={plan.RecordedTransferTofSeconds.ToString("R", CultureInfo.InvariantCulture)}s " +
+                                $"geomShift={descGeomShift.ToString("R", CultureInfo.InvariantCulture)}s " +
+                                "(no descent trigger: the approach plays at its recorded times)");
+                    }
                     if (descentEngage)
                     {
                         descentMemberIndices = descentSet;

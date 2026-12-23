@@ -143,6 +143,8 @@ namespace Parsek.Tests
                         if (!TryUnit(tree, trees, committed, anchor, false, out GhostPlaybackLogic.LoopUnit old))
                             continue;
                         units++;
+                        // The committed solar-park loop has a descent trigger, built on the geometric time.
+                        Assert.False(old.ReaimPlan.Value.ParkingKeepsRecordedFlightTime, fx);
                         Assert.True(TryUnit(tree, trees, committed, anchor, true, out GhostPlaybackLogic.LoopUnit now));
                         Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < 0.01, fx + " "
                             + old.PhaseAnchorUT.ToString("R", IC) + " -> " + now.PhaseAnchorUT.ToString("R", IC));

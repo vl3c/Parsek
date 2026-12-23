@@ -712,11 +712,15 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## REAIM-PARKING-APPROACH-GAPS: a looped landing after a park around the Sun can show its ship cut off or missing just before it arrives [FILED 2026-12-22 while building REAIM-PARKING-PATH-ARRIVAL-HOLD, read from code and the builder's numbers, not seen in the game; re-aim, loops, small]
+## ~~REAIM-PARKING-APPROACH-GAPS~~: a looped landing after a park around the Sun can show its ship cut off or missing just before it arrives [FILED 2026-12-22 while building REAIM-PARKING-PATH-ARRIVAL-HOLD; FIXED 2026-12-23, proven headless; no recorded flight of either shape; re-aim, loops, small]
 
-- Direct entry with no parking revolution at the target: no trigger engages, so the descent plays on the held clock, on its recorded spot. The resolver still moves the approach conics earlier by the window's capture shift (`ReaimPlaybackResolver.BuildWindowSegments`), so they end that long before the descent starts: 2,860,033 s (33 days) at `duna-park-recorded`'s speed, with no conic to draw between.
-- A flight faster than the circular estimate: the window's arrival is clamped to the recorded one, so the drawn transfer stops at the recorded arrival, short of the target by the difference (28,923 s of flight in the test shape), and the ship hops to the planet at the SOI entry.
-- Neither moves the landing. Both need the parking path to solve its window for the recorded flight time instead of the circular one. Also left: whether an arrival gives up its hold is decided once per unit from the build shift, so a window whose own shift falls short of the SOI entry while the build shift does not would still start its descent before the held ship is done (no committed or stretched shape was seen to do it).
+- Both shapes real, measured through the resolver in windows 0 to 20. A landing on the first pass at `duna-park-recorded`'s speed (no parking revolution at Duna, so no descent trigger): the approach orbits ended 2,860,033 s (33 days) before the descent, with nothing to draw between. A flight faster than the circular estimate (Duna slowed to a 30,500,000 s year): the drawn transfer stopped 32,800 to 41,000 km short of Duna's centre and the ship hopped.
+- The old reason for not using the recorded flight time ("makes a degenerate conic from the park end") is false: from the park end it solves in 21 of 21 windows of `duna-park-recorded`, e 0.19 to 0.22 (the recorded leg: 0.19).
+- Fix: a parking-path unit with no descent trigger, whose recorded leg is under one solar revolution, tries the recorded flight time first and today's list after it (`ReaimMissionPlan.ParkingKeepsRecordedFlightTime`, `ReaimTofSearch.BuildParkingCandidateTofsRecordedFirst`). The capture shift is then 0 and the approach plays at its recorded times, where the clock already plays the descent. A window the recorded time does not solve keeps the old answer. No clock, hold, launch or landing moves; a loop already running draws right at once.
+- A unit with the trigger (`duna-park-recorded` itself and all its lanes) keeps the geometric time the trigger is built on. No committed fixture has either shape, so no lane moves.
+- Tests: `ParkingApproachGapTests`, `ReaimLaunchAfterSwitchOnTests` (no committed unit takes the new time).
+- Left, never seen: whether a trigger unit gives up its arrival hold is decided once per unit from the build shift, so a window whose own shift falls short of the SOI entry while the build shift does not would start its descent before the held ship is done.
+- Lane owed, and it needs a new recording: a two-burn Duna flight that lands without going round Duna once, looped. `parking path keeps the recorded flight time dest=Duna`, then per window `[parking; recorded tof used]` with `captureShift=0s`, and the ship in view up to the descent.
 
 ---
 

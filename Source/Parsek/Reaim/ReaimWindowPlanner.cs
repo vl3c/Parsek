@@ -264,6 +264,18 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// True when a flight of <paramref name="flightSeconds"/> on an ellipse of
+        /// <paramref name="semiMajorAxis"/> stays under one revolution, so the single-revolution solve for the
+        /// same flight time is the same kind of path. False for an open or unreadable orbit. Pure.
+        /// </summary>
+        internal static bool IsUnderOneRevolution(double flightSeconds, double semiMajorAxis, double parentMu)
+        {
+            if (!IsPositiveFinite(flightSeconds) || !IsPositiveFinite(semiMajorAxis) || !IsPositiveFinite(parentMu))
+                return false;
+            return flightSeconds < 2.0 * Math.PI * Math.Sqrt(semiMajorAxis / parentMu * semiMajorAxis * semiMajorAxis);
+        }
+
+        /// <summary>
         /// The earliest departure <see cref="Plan"/> may give a loop whose first copy must not lift off
         /// before <paramref name="launchNotBeforeUT"/> (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR). The launch
         /// stands the recorded lead before the departure (<paramref name="leadSeconds"/>, loiter cuts taken
