@@ -19,8 +19,8 @@ namespace Parsek.InGameTests
     // Places are read from the distance query (double precision): the ghost's own transform is a
     // float about 1e10 m from the ship, a grid of about 1 km.
     //
-    // ONE SUMMARY LINE (Info, tag ReaimE2E):
-    //   loop tail past Ike: turnDeg=.. enterGapKm=.. leaveGapKm=.. rawEnterGapKm=.. rawLeaveGapKm=.. worstMapM=..
+    // ONE SUMMARY LINE PER RECORDING SHAPE (Info, tag ReaimE2E):
+    //   loop tail past Ike: points=.. turnDeg=.. enterGapKm=.. leaveGapKm=.. rawEnterGapKm=.. rawLeaveGapKm=.. worstMapM=..
     public class LoopTailPastMoonInGameTest
     {
         internal const int ProbeIndex = 99002;
@@ -70,7 +70,7 @@ namespace Parsek.InGameTests
                 return;
             }
             OrbitSegment[] legs = StageLegs();
-            double enter = legs[1].startUT, leave = legs[1].endUT, now = Planetarium.GetUniversalTime();
+            double enter = legs[1].startUT, now = Planetarium.GetUniversalTime();
             double turns = (now - enter) / duna.rotationPeriod;
             double turnDeg = 360.0 * (turns - Math.Round(turns));
             if (Math.Abs(turnDeg) < MinTurnDeg)
@@ -97,6 +97,23 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(GhostPlaybackLogic.ResolveTailTurnBody(kerbinFall, pastMun) == null,
                 "a leg round the Mun was turned with Kerbin");
 
+            // The stage has recorded points before its fall; a recording with none (a piece that was
+            // only ever on rails) is placed and queried by other code, so both are flown.
+            CheckPath(flight, rec, legs, duna, ike, now, turnDeg, "no points");
+            for (int i = 2; i >= 1; i--)
+                rec.Points.Add(new TrajectoryPoint
+                {
+                    ut = legs[0].startUT - 100.0 * i, bodyName = "Duna", altitude = 60000.0,
+                    rotation = Quaternion.identity,
+                });
+            CheckPath(flight, rec, legs, duna, ike, now, turnDeg, "with points");
+        }
+
+        private static void CheckPath(ParsekFlight flight, Recording rec, OrbitSegment[] legs,
+            CelestialBody duna, CelestialBody ike, double now, double turnDeg, string shape)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            double enter = legs[1].startUT, leave = legs[1].endUT;
             ParsekFlightGhostPositioner positioner = flight.Positioner;
             IGhostPositioner ip = positioner;
             var ghost = new GameObject("ParsekLoopTailPastMoonProbe");
@@ -112,7 +129,7 @@ namespace Parsek.InGameTests
                     };
                     ip.PositionFromOrbit(ProbeIndex, rec, state, ut);
                     InGameAssert.IsTrue(positioner.TryResolvePlaybackWorldPosition(ProbeIndex, rec, state, ut, out Vector3d at),
-                        "no place at recorded UT " + ut.ToString("F2", ic));
+                        shape + ": no place at recorded UT " + ut.ToString("F2", ic));
                     worstTransform = Math.Max(worstTransform, ((Vector3d)ghost.transform.position - at).magnitude);
                     return at;
                 }
@@ -137,19 +154,19 @@ namespace Parsek.InGameTests
 
                 double soi = ike.sphereOfInfluence;
                 ParsekLog.Info("ReaimE2E", string.Format(ic,
-                    "loop tail past Ike: turnDeg={0:F1} enterGapKm={1:F1} leaveGapKm={2:F1} rawEnterGapKm={3:F1} rawLeaveGapKm={4:F1} worstMapM={5:F1} worstTransformM={6:F0} soiKm={7:F1}{8}",
+                    "loop tail past Ike: points={9} turnDeg={0:F1} enterGapKm={1:F1} leaveGapKm={2:F1} rawEnterGapKm={3:F1} rawLeaveGapKm={4:F1} worstMapM={5:F1} worstTransformM={6:F0} soiKm={7:F1}{8}",
                     turnDeg, enterGap / 1000.0, leaveGap / 1000.0, rawEnterGap / 1000.0, rawLeaveGap / 1000.0,
-                    worstMap, worstTransform, soi / 1000.0, rows.ToString()));
+                    worstMap, worstTransform, soi / 1000.0, rows.ToString(), rec.Points.Count));
                 InGameAssert.IsTrue(enterGap < JoinLimitSoi * soi,
-                    "entering Ike's sphere the path jumps " + (enterGap / 1000.0).ToString("F1", ic) + " km");
+                    shape + ": entering Ike's sphere the path jumps " + (enterGap / 1000.0).ToString("F1", ic) + " km");
                 InGameAssert.IsTrue(leaveGap < JoinLimitSoi * soi,
-                    "leaving Ike's sphere the path jumps " + (leaveGap / 1000.0).ToString("F1", ic) + " km");
+                    shape + ": leaving Ike's sphere the path jumps " + (leaveGap / 1000.0).ToString("F1", ic) + " km");
                 InGameAssert.IsTrue(rawEnterGap > RawFloorSoi * soi && rawLeaveGap > RawFloorSoi * soi,
-                    "the control shows no jump: " + (rawEnterGap / 1000.0).ToString("F1", ic) + " / " + (rawLeaveGap / 1000.0).ToString("F1", ic) + " km");
+                    shape + ": the control shows no jump: " + (rawEnterGap / 1000.0).ToString("F1", ic) + " / " + (rawLeaveGap / 1000.0).ToString("F1", ic) + " km");
                 InGameAssert.IsTrue(worstMap < MapLimitMeters,
-                    "the map's conic is " + worstMap.ToString("F1", ic) + " m off the ghost");
+                    shape + ": the map's conic is " + worstMap.ToString("F1", ic) + " m off the ghost");
                 InGameAssert.IsTrue(worstTransform < TransformLimitMeters,
-                    "the ghost is " + worstTransform.ToString("F0", ic) + " m off its queried place");
+                    shape + ": the ghost is " + worstTransform.ToString("F0", ic) + " m off its queried place");
             }
             finally
             {

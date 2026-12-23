@@ -233,7 +233,7 @@ namespace Parsek
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
             if (!surfaceSkip
                 && TryResolveOrbitWorldPosition(
-                    traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds))
+                    traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds, traj))
             {
                 return true;
             }

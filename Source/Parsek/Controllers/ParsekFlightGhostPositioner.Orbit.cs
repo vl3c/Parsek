@@ -1144,9 +1144,17 @@ namespace Parsek
                 riderState.landingTurnRiderLiveUT, riderState.bodyFixedShiftSeconds);
         }
 
+        /// <summary>
+        /// The place on the orbit segment covering <paramref name="targetUT"/>.
+        /// <paramref name="traj"/> is given when <paramref name="segments"/> are the ghost's own: a
+        /// recording with no points has no orbit tail to find
+        /// (<see cref="GhostPlaybackEngine.TryFindOrbitTailPlaybackSegment"/>), so its ground-ending
+        /// fall is read here and takes the turn it is drawn with (<see cref="ResolveQueryTailTurn"/>).
+        /// </summary>
         bool TryResolveOrbitWorldPosition(
             List<OrbitSegment> segments, double targetUT, int orbitCacheBase, out Vector3d worldPos,
-            GhostPlaybackState riderState = null, double coastLeadSeconds = 0.0)
+            GhostPlaybackState riderState = null, double coastLeadSeconds = 0.0,
+            IPlaybackTrajectory traj = null)
         {
             worldPos = Vector3d.zero;
             if (segments == null || segments.Count == 0)
@@ -1171,7 +1179,7 @@ namespace Parsek
 
                 try
                 {
-                    worldPos = ResolveQueryLandingRiderTurn(riderState, body, seg.bodyName, targetUT)
+                    worldPos = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT)
                         .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
                     if (!ParsekFlight.IsFiniteVector3d(worldPos))
                         return false;

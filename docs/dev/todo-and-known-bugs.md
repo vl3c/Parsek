@@ -1250,10 +1250,10 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 ---
 
-## ~~LOOP-FALL-DISTANCE-READ-UNTURNED~~: the distance to a looped falling stage is read a planet turn away from where it is drawn [FILED and FIXED 2026-12-23 (1.0.6) by lane LT-4's `LoopTailPastMoonInGameTest`, run `2026-12-23_0147` PARSEK-FAIL; re-flight owed]
+## ~~LOOP-FALL-DISTANCE-READ-UNTURNED~~: the distance to a looped falling stage is read a planet turn away from where it is drawn [FILED and FIXED 2026-12-23 (1.0.6) by lane LT-4's `LoopTailPastMoonInGameTest`, runs `2026-12-23_0147` and `2026-12-23_0230` PARSEK-FAIL; re-flight owed]
 
 - A loop cycle draws a predicted tail that ends on the ground turned with the planet (owner ruling R4b), so it falls on its real crash site. The query that answers "how far away is this ghost" without placing it (`TryResolvePlaybackWorldPosition`, read by the distance zones and the far watch) turned only a landing rider, so for every other looped falling stage it answered with the unturned path: up to a planet's width off (9,535 km at Duna in the lane), enough to hide a stage that falls beside the player.
-- Fix: `ResolveQueryTailTurn` gives the query the turn the placement uses (`ResolveLoopTailPlanetTurnSeconds`, else the rider's), for the tail, its continuity offset and the slide before it. Pinned by `LandingRiderTurnSourceGateTests` and the in-game cell.
+- Fix: `ResolveQueryTailTurn` gives the query the turn the placement uses (`ResolveLoopTailPlanetTurnSeconds`, else the rider's), for the tail, its continuity offset and the slide before it. The re-flight `2026-12-23_0230` (PARSEK-FAIL, same 5,196 km) found the second reader: a recording with no points has no tail to find, so its fall is read by `TryResolveOrbitWorldPosition`, which now takes the same turn when the segments are the ghost's own. Pinned by `LandingRiderTurnSourceGateTests` and the in-game cell, which flies the path with and without recorded points.
 - Not covered: callers that ask with no ghost state (the far watch's past-end hold when no ghost is drawn, the ghost CommNet, which counts the real run only) still read the recorded path.
 
 ---
