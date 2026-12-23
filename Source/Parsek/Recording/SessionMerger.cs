@@ -20,44 +20,30 @@ namespace Parsek
         private const double BoundaryPointUtTolerance = 1e-6;
         private const double RelativeAnchorLocalDeltaMaxDtSeconds = 0.001;
 
-        /// <summary>
-        /// Stock KSP body equatorial radii in meters. Used by ComputeBoundaryDiscontinuity
-        /// for lat/lon-to-meters conversion on the correct body.
-        /// Modded bodies (RSS, Kopernicus) fall back to Kerbin radius — acceptable for
-        /// this diagnostic-only calculation.
-        /// </summary>
-        private static readonly Dictionary<string, double> BodyRadii = new Dictionary<string, double>
-        {
-            { "Kerbol", 261600000 },
-            { "Moho", 250000 },
-            { "Eve", 700000 },
-            { "Gilly", 13000 },
-            { "Kerbin", 600000 },
-            { "Mun", 200000 },
-            { "Minmus", 60000 },
-            { "Duna", 320000 },
-            { "Ike", 130000 },
-            { "Dres", 138000 },
-            { "Jool", 6000000 },
-            { "Laythe", 500000 },
-            { "Vall", 300000 },
-            { "Tylo", 600000 },
-            { "Bop", 65000 },
-            { "Pol", 44000 },
-            { "Eeloo", 210000 }
-        };
+        private const double UnknownBodyRadiusMeters = 600000.0;
+
+        /// <summary>Test seam: stands in for the live body registry (null = no such body).</summary>
+        [ThreadStatic]
+        internal static Func<string, double?> LiveBodyRadiusReaderForTesting;
 
         /// <summary>
-        /// Returns the equatorial radius for a stock KSP body.
-        /// Falls back to Kerbin radius (600,000m) for null or unknown body names.
+        /// The body's equatorial radius: the live body first (a planet pack adds bodies and
+        /// resizes stock ones), then the stock table, then Kerbin's for a name neither knows.
         /// </summary>
         private static double GetBodyRadius(string bodyName)
         {
-            if (bodyName == null)
-                return 600000.0;
-            if (BodyRadii.TryGetValue(bodyName, out double radius))
+            if (string.IsNullOrEmpty(bodyName))
+                return UnknownBodyRadiusMeters;
+            Func<string, double?> reader = LiveBodyRadiusReaderForTesting;
+            double? injected = reader != null ? reader(bodyName) : null;
+            double radius = injected ?? RecordingOptimizer.ResolveBodyFacts(bodyName).Radius;
+            if (radius > 0.0 && IsFinite(radius))
                 return radius;
-            return 600000.0;
+            ParsekLog.WarnRateLimited(Tag, "unknown-body-radius|" + bodyName,
+                $"Body '{bodyName}' has no live body and no stock radius: " +
+                $"distances on it are measured with {UnknownBodyRadiusMeters.ToString("F0", CultureInfo.InvariantCulture)} m",
+                60.0);
+            return UnknownBodyRadiusMeters;
         }
 
         /// <summary>

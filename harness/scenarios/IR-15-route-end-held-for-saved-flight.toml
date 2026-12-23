@@ -1,0 +1,174 @@
+schema = 1
+id = "IR-15-route-end-held-for-saved-flight"
+tier = "operator"
+# =====================================================================================
+# IR-15: AFTER A REWIND A SUPPLY ROUTE WAITS FOR ITS OWN DESTINATION, WHICH A SAVED FLIGHT
+# STILL USES. Todo DESIGN-REVIEW-2026-12-23, X1-G1. AUTHORED 2026-12-23. First flights
+# `2026-12-23_0818` and `_0819` INVALID (driver-gate): CommitTree hands the committed flight
+# back to the ship still flown, and the rewind was refused `recording-active`. A second
+# StopRecording now follows it (as in CI-13 and SPW-2). Third flight `_0824` PARSEK-FAIL on
+# the two hold lines: this host is older than 1.0, see A'S NUMBER. `_0844` / `_0845` INVALID
+# (the Logistics window opened without the main window). `_0846` PARSEK-FAIL on the two hold
+# lines, a real miss: the mark a rewind puts on the flight it goes back to read as "this ship
+# never comes back"; fixed in `SavedFlightHold`. LIVE-PROVEN 2026-12-23: `_0858` PASS
+# attempt 1, 109 s (held until UT 1079.9, back at 0.81 m, 200 LiquidFuel at the next run).
+#
+# THE PLAYER'S STORY. A relay route picks fuel up at base B and delivers it to base A. The
+# player flies A itself for a while (a recorded flight of the destination), then rewinds to
+# the start of that flight. A is now out of the world until its saved flight ends. A run
+# that comes due in between must wait, with the date in the row, and must not call the base
+# lost; once A is back the next run delivers to it.
+#
+# RED WITH THE FIX REVERTED. The resolver finds no A and no other craft but the route's own
+# transport, so the run reads `BLOCKED kind=EndpointLost
+# reason=stop-1-no-candidate-after-transport-exclusion` (measured, `_0824`; the row then says
+# "destination vessel lost ... delete this route"), the `Endpoint HELD, not lost` line does
+# not exist, and the hold never names a date.
+#
+# THE HOST is IR-12's / RS-1's `rover-relay-c-recorded`: rover C loads from B (stop 0, pid
+# 90564594; 154.4 LiquidFuel, measured) and delivers 200 to A (stop 1, pid 4280917262, a
+# landed probe with a command part); a run lasts 116.02 s, stop 0's window about 44.4 s into a cycle, stop 1's at
+# its end. The boot focuses A (`focusPid`), so the recording is a flight of the destination.
+#
+# A'S NUMBER. The host's recordings are older than 1.0: they know A only as pid 2123618197,
+# its number before the undock, with no root part id, no launch id and no undock link row, so
+# nothing in the save says that the ship the player flies (pid 4280917262) is that A. The
+# first look the Logistics window or a due run takes finds A 0.24 m from the recorded spot and
+# rebinds the end to 4280917262 with both ids, the shape every recording since 1.0 has from
+# the start. A rewind gives a kept route's ends back what the loaded save names
+# (`RouteLoadReconcile.RestoreEndpointIdentitiesFromSave`), so the bind has to happen BEFORE
+# the rewind save: flight `_0824` bound only inside the saved flight, and after the rewind the
+# route asked for 2123618197 again and read lost. So the lane opens the Logistics window once
+# before StartRecording. Old recordings that never got that look are not repaired (no repair
+# paths for shapes older than 1.0).
+#
+# THE CLOCK. Route created Paused at the boot UT (~410.4); `TimeJump ut=1000`, `activate`
+# (loop anchor = the activation UT); `TimeJump ut=1030`; StartRecording there writes the
+# rewind save; `WarpToUT ut=1080` lets A stand recorded past stop 0's window (~1044.5) and
+# short of stop 1's (~1116.0), so the abandoned future delivers nothing to A; CommitTree.
+# `InvokeRewindToLaunch` loads the rewind save at the Space Center with the clock at ~1015
+# (15 s lead). From there: the pickup window of ~1044.5 is the run that must be HELD until
+# ~1080, A's end spawn brings A back at ~1080, and the next cycle picks up at ~1160.5 and
+# delivers at ~1232.
+#
+# MEASURED:
+#   * A records while the clock warps on rails, the Space Center spawns it at
+#     UT 1080.1, the blocked run is the whole cycle (skipped=1) and the next one delivers at
+#     ~1232 (completed=1, delivered=1, A's tank 200 -> 400 of 400).
+#   * A comes back at its own spot and the route finds it by its link row (`_0858`); that is
+#     not pinned here (RS-2 pins it), only that the next run delivers to `A`.
+# =====================================================================================
+description = "IR-15, LIVE-PROVEN 2026-12-23 (`2026-12-23_0858`): on rover-relay-c-recorded create and activate the two-stop relay route (pickup at B, delivery to A), open the Logistics window once so the route's end carries A's own ids, record and commit a flight of base A itself across the pickup window, then Rewind-to-Launch to its start. The run that comes due while A is out of the world is held until the saved flight ends (Endpoint HELD, not lost ... untilUT), the route stays Active, no other craft takes the end over, and after A's end spawn the next run delivers to A. RED with the X1-G1 fix reverted: the run reads EndpointLost with no-candidate-after-transport-exclusion and no date."
+instanceProfile = "stock-minimal"
+tags = ["IR-15", "logistics", "route", "multi-stop", "rewind-to-launch", "timeline-ops",
+        "design-review-2026-12-23", "recorded-fixture"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent", focusPid = "4280917262" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "DiscardTree",                                                        expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" },   expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "IR15 Relay" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1000" },                               expect = "OK", budget = 300 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "IR15 Relay" },  expect = "OK", budget = 120 },
+  { cmd = "TimeJump",     args = { ut = "1030" },                               expect = "OK", budget = 300 },
+  # The window's first refresh looks for every stop and binds A's end to its own ids, before
+  # the rewind save StartRecording writes. In flight a sub-window draws only while the main
+  # window is open.
+  { cmd = "UiAction",     args = { op = "open", window = "main" },              expect = "OK" },
+  { cmd = "UiAction",     args = { op = "open", window = "logistics" },         expect = "OK" },
+  { cmd = "DumpGuiTree",  args = { label = "ir15-logistics-bound" },            expect = "OK" },
+  { cmd = "UiAction",     args = { op = "close", window = "logistics" },        expect = "OK" },
+  { cmd = "UiAction",     args = { op = "close", window = "main" },             expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "ir15-bound" },                      expect = "OK" },
+  # THE SAVED FLIGHT OF THE DESTINATION: A itself, from ~1030 to ~1080.
+  { cmd = "StartRecording",                                                     expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",     args = { ut = "1080" },                               expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "CommitTree",                                                         expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active A; stop it (RC-6).
+  { cmd = "StopRecording",                                                      expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "ir15-committed" },                  expect = "OK" },
+  # THE REWIND to that flight's start, at the Space Center: A is out of the world.
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                   expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "ir15-rewound" },                    expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
+  # The run of ~1044.5 comes due while A's saved flight still uses it.
+  { cmd = "WarpToUT",     args = { ut = "1060" },                               expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "ir15-held" },                       expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
+  # A is back at ~1080, before the next pickup at ~1160.5.
+  { cmd = "WarpToUT",     args = { ut = "1130" },                               expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "ir15-back" },                       expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "1250" },                               expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "ir15-delivered" },                  expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
+  { cmd = "SaveGame",                                                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                       expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 10 committed recordings plus the flight of A.
+count = { min = 11, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=.* name='IR15 Relay' status=Paused",
+  "routecommand complete action=activate route=.* name='IR15 Relay' match=name statusBefore=Paused status=Active",
+  # The end carries A's own ids before the rewind save (the shape of a recording since 1.0).
+  "(?s)routecommand complete action=activate (?:(?!MISSIONMARK label=ir15-bound ).)*Route endpoint transferred: route=[0-9a-f]{8} stop=1 role=destination from=2123618197/[^\\r\\n]* to=4280917262/'A' step=proximity distance=0\\.[0-9]{2} ",
+  "Captured rewind save at UT 10[3-4][0-9]",
+  "invokerewindtolaunch complete ",
+  # THE HOLD: the run that came due asks "is this ship held for a saved flight?" first.
+  "(?s)MISSIONMARK label=ir15-rewound (?:(?!MISSIONMARK label=ir15-held ).)*Endpoint HELD, not lost: pid=4280917262 [^\\r\\n]* reason=endpoint-chain-ghosted source=Recording recording=\\S+ untilUT=10[7-9][0-9]",
+  "(?s)MISSIONMARK label=ir15-rewound (?:(?!MISSIONMARK label=ir15-held ).)*LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=cycle-0 cMin=[0-9]+ BLOCKED kind=EndpointLost reason=stop-1-endpoint-chain-ghosted:10[7-9][0-9]",
+  # The route goes on running, with the run counted as held.
+  "(?s)MISSIONMARK label=ir15-held (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR15 Relay' status=Active completed=0 skipped=1 [^\\r\\n]* delivered=0 ",
+  # A IS BACK at the end of its saved flight.
+  "(?s)MISSIONMARK label=ir15-held (?:(?!MISSIONMARK label=ir15-back ).)*Vessel spawned for #[0-9]+ \"A\" ",
+  # ...and the next run delivers to it.
+  "(?s)MISSIONMARK label=ir15-back (?:(?!MISSIONMARK label=ir15-delivered ).)*Delivery write: route=\\S+ dest=A pid=[0-9]+ resource=LiquidFuel ",
+  "(?s)MISSIONMARK label=ir15-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR15 Relay' status=Active completed=1 skipped=1 [^\\r\\n]* delivered=1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "listhandles rejected",
+  # THE DEFECT: the held base read as gone.
+  "BLOCKED kind=EndpointLost reason=stop-1-no-vessel-within-radius",
+  "BLOCKED kind=EndpointLost reason=stop-1-no-candidate-after-transport-exclusion",
+  "endpoint-destroyed-at-delivery",
+  # No craft takes A's place while A is held.
+  "(?s)MISSIONMARK label=ir15-rewound (?:(?!MISSIONMARK label=ir15-held ).)*Route endpoint transferred: ",
+  # The held run costs B nothing.
+  "(?s)MISSIONMARK label=ir15-rewound (?:(?!MISSIONMARK label=ir15-held ).)*Delivery write: route=",
+]
+
+[runtime]
+# Boot LoadGame 300, two TimeJumps 600, StartRecording 180, four warps 1200, commit 120, the
+# rewind 300, SaveGame 120, plus the short steps.
+budgetSeconds = 3400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

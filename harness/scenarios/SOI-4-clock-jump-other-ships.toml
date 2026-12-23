@@ -117,6 +117,8 @@ required = [
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=flyby kind=forward jump=40000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=inside kind=epoch-shift jump=14400 warpBody=Mun jumpBody=Mun gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=impact kind=forward jump=20000 goneByWarp=True goneByJump=True",
+  # The ship stock's own warp deleted at the Space Center is noted (todo SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED).
+  "Unrecorded vessel left the world: pid=[0-9]+ guid=[0-9a-f]+ \\('ClockJump impact warp'\\) destroyed at ut=",
   "\\[ClockJumpOtherShips\\] clock jump against warp: cell=air kind=forward jump=6000 warpBody=Kerbin jumpBody=Kerbin gapMeters=[0-9]+\\.[0-9]",
   "\\[ClockJumpOtherShips\\] clock jump keeps: cell=kept kind=forward jump=20000 heldAlive=True landedAlive=True",
   "\\[TimeJump\\] Time jump \\(forward\\): ship pid=[0-9]+ name=ClockJump held jump body=Kerbin left on its old orbit verdict=EndsInAirOrGround fate=KeptHeld",

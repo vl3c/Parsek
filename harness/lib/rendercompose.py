@@ -909,6 +909,9 @@ class Dwell:
     min_head_ut: float = NAN
     max_head_ut: float = NAN
     max_ut_step: float = NAN
+    # Additive DWELL key `jumpUtStep`: the widest UT span of this dwell the clock was SET
+    # across (a Parsek time jump), which maxUtStep leaves out. Absent when none.
+    jump_ut_step: float = NAN
     open_position: Optional[TruthPosition] = None
     close_position: Optional[TruthPosition] = None
     marker_decision: Optional[bool] = None
@@ -926,6 +929,15 @@ class Dwell:
     @property
     def duration(self) -> float:
         return self.close_ut - self.open_ut
+
+    @property
+    def resolution_step(self) -> float:
+        """What a window of this dwell can be judged at: the wider of its frame step and
+        its clock jump, because no frame rendered inside either. NaN when the dwell stamps
+        no step at all."""
+        if _finite(self.jump_ut_step) and _finite(self.max_ut_step):
+            return max(self.max_ut_step, self.jump_ut_step)
+        return self.max_ut_step
 
     @property
     def frames_above_1x(self) -> int:
@@ -1140,6 +1152,7 @@ def _parse_dwell(node: saveparse.SfsNode, is_open: bool) -> Dwell:
         min_head_ut=_num(node, "minHeadUT"),
         max_head_ut=_num(node, "maxHeadUT"),
         max_ut_step=_num(node, "maxUtStep"),
+        jump_ut_step=_num(node, "jumpUtStep"),
         open_position=_parse_position(node, "open"),
         close_position=_parse_position(node, "close"),
         marker_decision=_flag(node, "markerDecision"),
@@ -2134,7 +2147,7 @@ def _dwells_for_unit(snapshot: ManifestSnapshot, unit: PlanUnit) -> List[Dwell]:
 
 
 def _local_max_ut_step(ctx: "_Ctx", unit: PlanUnit, ut: float) -> float:
-    """The warp resolution local to ``ut`` for one unit: the maxUtStep of the
+    """The warp resolution local to ``ut`` for one unit: the ``resolution_step`` of the
     dwell(s) covering that instant, or - when nothing covers it - the unit's widest
     step. NaN when the unit has no step evidence at all, which the caller must treat
     as "the resolution is UNMEASURED", never as zero.
@@ -2145,12 +2158,12 @@ def _local_max_ut_step(ctx: "_Ctx", unit: PlanUnit, ut: float) -> float:
     reading it as one would make every dark window "wider than the resolution"
     and turn an unmeasured run into a wall of reds."""
     dwells = ctx.dwells_for_unit(unit)
-    covering = [d.max_ut_step for d in dwells
-                if _finite(d.max_ut_step) and _finite(d.open_ut) and _finite(d.close_ut)
+    covering = [d.resolution_step for d in dwells
+                if _finite(d.resolution_step) and _finite(d.open_ut) and _finite(d.close_ut)
                 and d.open_ut <= ut <= d.close_ut]
     if covering:
         return max(covering)
-    anywhere = [d.max_ut_step for d in dwells if _finite(d.max_ut_step)]
+    anywhere = [d.resolution_step for d in dwells if _finite(d.resolution_step)]
     return max(anywhere) if anywhere else NAN
 
 
@@ -2314,8 +2327,8 @@ def _cover_resolution(ctx: _Ctx, unit: PlanUnit, in_cycle: Sequence[Dwell],
     ``_local_max_ut_step`` gives for the instant. Only a POSITIVE step is
     evidence; NaN, zero and negative are all "unmeasured", and the caller must
     count an unmeasured window as defined-unevaluable rather than red it."""
-    local = [d.max_ut_step for d in in_cycle
-             if _finite(d.max_ut_step) and d.max_ut_step > 0.0]
+    local = [d.resolution_step for d in in_cycle
+             if _finite(d.resolution_step) and d.resolution_step > 0.0]
     if local:
         return max(local)
     step = _local_max_ut_step(ctx, unit, ut)
@@ -3129,8 +3142,8 @@ def _check_cut_containment(ctx: _Ctx, unit: PlanUnit,
         # The stamp is the recorder's latest per-unit sample, accurate to one frame
         # step; a sample within that of a cut edge is the stamp's own slop, not
         # evidence.
-        margin = (CUT_CONTAINMENT_MARGIN_STEP_FACTOR * d.max_ut_step
-                  if _finite(d.max_ut_step) and d.max_ut_step > 0.0 else 0.0)
+        margin = (CUT_CONTAINMENT_MARGIN_STEP_FACTOR * d.resolution_step
+                  if _finite(d.resolution_step) and d.resolution_step > 0.0 else 0.0)
         for i, cut in enumerate(cuts):
             if not (_finite(cut.start_ut) and _finite(cut.length_seconds)
                     and cut.length_seconds > 0.0):
@@ -3146,7 +3159,7 @@ def _check_cut_containment(ctx: _Ctx, unit: PlanUnit,
                         "dwell [pid=%s recId=%s] %s = %r lies %.9g s inside the cut "
                         "[%r, %r) the span clock compressed away, so a rendered "
                         "frame showed recording the cut removed (margin %.9g s = "
-                        "the dwell's own maxUtStep)"
+                        "the dwell's own step)"
                         % (d.pid, d.rec_id, label, sample, depth, cut.start_ut,
                            cut_end, margin))
     return True
@@ -4125,7 +4138,10 @@ def observed_composition_facets(
     if not cycles:
         cycles = sorted({(None, w[0]) for w in _windows(None)})
     max_step = NAN
+    max_jump = NAN
     for d in snapshot.dwells:
+        if _finite(d.jump_ut_step) and (math.isnan(max_jump) or d.jump_ut_step > max_jump):
+            max_jump = d.jump_ut_step
         if _finite(d.max_ut_step) and (math.isnan(max_step) or d.max_ut_step > max_step):
             max_step = d.max_ut_step
     residuals = metrics.get("cycleLengthResidualsSeconds") or []
@@ -4188,6 +4204,7 @@ def observed_composition_facets(
                 "maxInteriorGapSeconds": _facet_num(
                     metrics.get("maxInteriorGapSeconds")),
                 "maxUtStepSeconds": _facet_num(max_step),
+                "maxClockJumpSeconds": _facet_num(max_jump),
                 "planHoldSeconds": [_facet_num(v)
                                     for v in (metrics.get("planHoldSeconds") or [])],
                 "observedHoldSeconds": [

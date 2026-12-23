@@ -14,7 +14,7 @@ namespace Parsek
         internal struct KscRetirementDecision
         {
             public KscExclusionZone Zone;
-            /// <summary>Stock site name of the circle hit ("KSC" for the KSC pair).</summary>
+            /// <summary>Site name of the circle hit ("KSC" for the KSC pair).</summary>
             public string SiteName;
             public bool IsKsc;
             public double Latitude;
@@ -119,15 +119,15 @@ namespace Parsek
                     || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
                     || object.ReferenceEquals(body, null))
                     return decision;
-                if (!body.isHomeWorld)
+                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
+                if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, bodyName, body.isHomeWorld))
                     return decision;
 
                 // A known endpoint outside every launch-site circle settles it: whatever the
                 // snapshot says, the flight did not END on launch-site infrastructure.
-                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
                 if (haveEndpoint
-                    && !LaunchSiteExclusionZones.Classify(
-                        endpointLat, endpointLon, body.Radius,
+                    && !LaunchSiteExclusionZones.ClassifyOnBody(
+                        bodyName, body.isHomeWorld, endpointLat, endpointLon, body.Radius,
                         SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, altCircles).IsHit)
                     return decision;
 
@@ -154,7 +154,8 @@ namespace Parsek
                     terminal, isEva, body.isHomeWorld, lat, lon, body.Radius, altCircles,
                     positionIsSnapshot: source == SpawnCoordinateSource.Snapshot,
                     endpointLatitude: haveEndpoint ? endpointLat : double.NaN,
-                    endpointLongitude: haveEndpoint ? endpointLon : double.NaN);
+                    endpointLongitude: haveEndpoint ? endpointLon : double.NaN,
+                    bodyName: bodyName);
                 decision.Zone = hit.Kind;
                 decision.SiteName = hit.SiteName;
                 decision.IsKsc = hit.IsKsc;
@@ -190,7 +191,7 @@ namespace Parsek
         /// </summary>
         /// <summary>
         /// Zone phrase of the retirement log line. The KSC wording is unchanged
-        /// ("KSC exclusion zone (pad)", pinned by EX-1); another stock site reads
+        /// ("KSC exclusion zone (pad)", pinned by EX-1); another site reads
         /// "launch-site exclusion zone (Desert Launch Site pad)".
         /// </summary>
         internal static string FormatRetirementZone(KscRetirementDecision decision)
@@ -249,6 +250,50 @@ namespace Parsek
                 && rec.SpawnAbandoned
                 && rec.SpawnedVesselPersistentId == 0
                 && EvaluateKscEndOfFlightRetirement(rec).Retire;
+        }
+
+        /// <summary>
+        /// The first effective recording of <paramref name="recordingIds"/> that has ended by
+        /// <paramref name="nowUT"/> and whose ship has still to appear, in this scene or a later
+        /// one, or null. For the crew side (a stand-in's dismissal waits for the ship he is
+        /// aboard), so it reads the gates every scene's end spawn shares.
+        /// </summary>
+        internal static Recording FindFlightWhoseShipIsStillDue(ICollection<string> recordingIds, double nowUT)
+        {
+            if (recordingIds == null || recordingIds.Count == 0 || double.IsNaN(nowUT)) return null;
+            var effective = EffectiveState.ComputeERS();
+            for (int i = 0; effective != null && i < effective.Count; i++)
+            {
+                Recording rec = effective[i];
+                if (rec != null && recordingIds.Contains(rec.RecordingId) && IsShipStillDue(rec, nowUT))
+                    return rec;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// False once the spawn is settled (spawned, abandoned, retired at the KSC, out of attempts,
+        /// recovered or terminated since), for a historical flight nobody replays, and for a ship
+        /// a later committed flight carries on (its own tip answers).
+        /// </summary>
+        private static bool IsShipStillDue(Recording rec, double nowUT)
+        {
+            if (nowUT < rec.EndUT || GhostPlaybackLogic.IsSpawnSettledUnspawnable(rec))
+                return false;
+            if (GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
+                    loopingLike: rec.LoopPlayback,
+                    inReFlySessionTree: GhostPlaybackLogic.IsInReFlySessionTree(
+                        SessionSuppressionState.ActiveMarker, rec),
+                    scopeHistorical: PlaybackScopeTracker.IsHistoricalNeverReplayed(
+                        rec.RecordingId, nowUT, GhostPlaybackEngine.ResolveGhostActivationStartUT(rec)),
+                    forSpawn: true))
+                return false;
+            if (!GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
+                    rec, isActiveChainMember: false, treeContext: null,
+                    GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec)).needsSpawn)
+                return false;
+            return !GhostPlaybackLogic.ShouldSuppressSpawnForChain(
+                GhostChainWalker.ComputeAllGhostChains(RecordingStore.CommittedTrees, nowUT), rec).suppressed;
         }
 
         /// <summary>

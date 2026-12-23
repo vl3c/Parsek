@@ -11,7 +11,7 @@ namespace Parsek.InGameTests
     /// the PARTS, never from stock's cluster list, so the play-test failure (a station with no
     /// cluster at all) fails it: every loaded, landed, deployed part carrying
     /// <c>ModuleGroundExpControl</c> must have a stock cluster keyed by its own persistentId,
-    /// every part that cluster lists must name it, and every loaded, landed, deployed
+    /// every part that cluster lists must name it and carry a linked part's vessel type, and every loaded, landed, deployed
     /// experiment part within the controller's range must be linked to a controller whose
     /// cluster lists it. It only reads, and it skips with no loaded controller, so a batch can run
     /// it anywhere; lane RLH-3 builds the state and runs it. Ghost map
@@ -90,6 +90,11 @@ namespace Parsek.InGameTests
                             "cluster controller={0}: part {1} names controller {2}", controllerPid, id, link.Value));
                     else
                         linked++;
+                    if (FlightGlobals.FindLoadedPart(id, out Part member) && member != null && member.vessel != null
+                        && GroundScienceClusterRestore.ShouldRetypeLinkedPart(id, controllerPid, member.vessel.vesselType))
+                        problems.Add(string.Format(ic,
+                            "cluster controller={0}: part {1} is linked but its vessel keeps an unlinked part's type {2}",
+                            controllerPid, id, member.vessel.vesselType));
                 }
             }
 

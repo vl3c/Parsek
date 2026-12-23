@@ -219,7 +219,8 @@ namespace Parsek
         /// <paramref name="holder"/>'s vessel: the end spawn is then refused on every replay
         /// (<see cref="GhostPlaybackLogic"/>'s recovered / terminated after commit rules, no UT
         /// filter), so the holder's own replay never re-produces its vessel.
-        /// <paramref name="reason"/> is <c>recovered</c> or <c>terminated</c>.
+        /// <paramref name="reason"/> is <c>recovered</c> or <c>terminated</c> (also for a ship
+        /// another flight destroyed).
         /// </summary>
         internal static bool IsEndSpawnRefusedByLedgerRow(Recording holder, out string reason)
         {

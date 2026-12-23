@@ -92,6 +92,19 @@ namespace Parsek.Tests
         private static string CanonicalizeNumbers(string line)
             => NumberToken.Replace(line, m => Bits(double.Parse(m.Value, NumberStyles.Float, CultureInfo.InvariantCulture)));
 
+        private static readonly Regex AnchorBitsKey = new Regex(
+            @"^(Reaim\|(?:perloop-launch-advance|boundary-overlap-engaged|launch-instant|boundary-overlap-secondary-clock-launch))\.(-?\d+)\.(-?\d+)$",
+            RegexOptions.CultureInvariant);
+
+        // These four keys carry the phase anchor and span start as raw bits; the goldens hold the values.
+        internal static string WithReadableAnchor(string key)
+            => AnchorBitsKey.Replace(key, m => m.Groups[1].Value + "." + FromBits(m.Groups[2].Value)
+                + "." + FromBits(m.Groups[3].Value));
+
+        private static string FromBits(string bits)
+            => BitConverter.Int64BitsToDouble(long.Parse(bits, CultureInfo.InvariantCulture))
+                .ToString("R", CultureInfo.InvariantCulture);
+
         private static IEnumerable<string> RateLimitKeys()
         {
             var prop = typeof(ParsekLog).GetProperty(
@@ -99,7 +112,7 @@ namespace Parsek.Tests
             var dict = (IDictionary)prop.GetValue(null);
             var keys = new List<string>();
             foreach (object k in dict.Keys)
-                keys.Add(CanonicalizeNumbers(k.ToString()));
+                keys.Add(CanonicalizeNumbers(WithReadableAnchor(k.ToString())));
             keys.Sort(StringComparer.Ordinal);
             return keys;
         }
@@ -472,7 +485,7 @@ namespace Parsek.Tests
                 900.0, 1000.0, 300.0, 100.0, null, 0.0, 1000.0, 0.0, double.NaN));
             // Span start offset and a cut before the phase: decompression adds the cut back.
             Assert.Equal(5000.0 + 200.0 + 50.0, GhostPlaybackLogic.ComputeBoundaryOverlapSecondaryLoopUT(
-                900.0, 1000.0, 300.0, 5000.0 + 900.0, Cuts(5100.0, 50.0), 5000.0, 950.0, 0.0, double.NaN));
+                900.0, 1000.0, 300.0, 850.0, Cuts(5100.0, 50.0), 5000.0, 950.0, 0.0, double.NaN));
         }
 
         [Fact]
@@ -602,6 +615,9 @@ namespace Parsek.Tests
             Assert.Equal(0.0, slack);
         }
 
+        // The per-frame keys carry the anchor and span start as raw bits: a formatted double allocates.
+        private static readonly long AnchorKey = BitConverter.DoubleToInt64Bits(300.0);
+
         private static List<string> RawRateLimitKeys()
         {
             var prop = typeof(ParsekLog).GetProperty(
@@ -646,7 +662,7 @@ namespace Parsek.Tests
                     + "slack=100s cappedAdv=10s boundaryOverlap=False region=A-current secondaryActive=False "
                     + "secondaryLoopUT=(none) capped=False rawDeltaN=10s residualDeg=0",
             }, logLines);
-            Assert.Equal(new[] { "Reaim|perloop-launch-advance.300.0" }, RawRateLimitKeys());
+            Assert.Equal(new[] { $"Reaim|perloop-launch-advance.{AnchorKey}.0" }, RawRateLimitKeys());
         }
 
         [Fact]
@@ -676,10 +692,10 @@ namespace Parsek.Tests
                 + "currentUT=4321.5 secondaryLoopUT=125 spanStart=0", logLines[4]);
             Assert.Equal(new[]
             {
-                "Reaim|boundary-overlap-engaged.300.0",
-                "Reaim|boundary-overlap-secondary-clock-launch.300.0",
-                "Reaim|launch-instant.300.0",
-                "Reaim|perloop-launch-advance.300.0",
+                $"Reaim|boundary-overlap-engaged.{AnchorKey}.0",
+                $"Reaim|boundary-overlap-secondary-clock-launch.{AnchorKey}.0",
+                $"Reaim|launch-instant.{AnchorKey}.0",
+                $"Reaim|perloop-launch-advance.{AnchorKey}.0",
                 "W|Reaim|launch-advance-capped.300.0",
             }, RawRateLimitKeys());
         }

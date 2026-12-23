@@ -89,6 +89,7 @@ namespace Parsek
             pausedExplosionOneShotAudioSources.Clear();
             EnforceLoopedAudioPlaybackCapOverrideForTesting = null;
             StationApproachLiveQueryOverrideForTesting = null;
+            MoonStandsOverGroundForTesting = null;
             SceneStationLiveQuery.Shared.ResetForTesting();
         }
 
@@ -605,13 +606,13 @@ namespace Parsek
         /// </summary>
         internal static int FxMagnitudeWriteFailureCount;
 
-        // Injectable override for the scene-agnostic live-same-craft scan
-        // (AnyLiveRealVesselSharesRecordedCraft), so the Flight / KSC / Tracking-Station
-        // rewind-suppression lift is unit-testable without FlightGlobals. Pass null to
-        // restore the real scan. Deliberately separate from vesselExistsOverride /
+        // Injectable list of the live real vessels (persistentId, Vessel.id) that
+        // AnyLiveRealVesselIsRecordedShip compares with a rewound recording, so the Flight /
+        // KSC / Tracking-Station rewind-suppression lift is unit-testable without
+        // FlightGlobals. Null reads the game. Deliberately separate from vesselExistsOverride /
         // RealVesselExists: that primitive is per-frame cached and the KSC path never
         // invalidates the cache, so the rewind lift uses an uncached fresh scan instead.
-        private static Func<Recording, bool> liveSameCraftOverride;
+        private static Func<IReadOnlyList<(uint pid, string guid)>> liveVesselsOverride;
 
         #region Zone-Based Rendering
 
@@ -729,6 +730,8 @@ namespace Parsek
                 // Keep every 4th renderer for a coarse silhouette
                 if (i % 4 == 0) continue;
                 if (!renderers[i].enabled) continue;
+                // A Waterfall effect switches its own renderers every frame.
+                if (GhostVisualBuilder.IsUnderWaterfallFx(renderers[i].transform, state.ghost.transform)) continue;
                 renderers[i].enabled = false;
                 state.fidelityDisabledRenderers.Add(renderers[i]);
             }

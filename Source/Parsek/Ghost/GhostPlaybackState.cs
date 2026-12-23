@@ -36,6 +36,11 @@ namespace Parsek
         public int playbackIndex;
         public int kscPlaybackFrameSourceKey;
         public int partEventIndex;
+        // The first event at or after the part-event cursor that changes which parts are drawn, and
+        // the list and cursor it was looked up for (GhostPlaybackLogic.IsPartsChangeDue). Never persisted.
+        internal System.Collections.Generic.List<PartEvent> partsChangeEvents;
+        internal int partsChangeFromIndex = -1;
+        internal double partsChangeUT = double.PositiveInfinity;
         // The loop-unit part mask (a supply route's docked middle-stop stretch hides the
         // station's parts) was last applied at this part-event cursor and unit-set generation;
         // -1 = not applied to the current ghost hierarchy. Never persisted.
@@ -79,11 +84,23 @@ namespace Parsek
         // Absolute body-fixed point playback by it (TrajectoryMath.FrameTransform.Shift*). Never
         // persisted.
         public double bodyFixedShiftSeconds;
+        // A direct hop's coast lead (GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds): the
+        // seconds flown round the orbit while the loop clock is held; 0 for everything else.
+        // Stamped by GhostPlaybackEngine.UpdateUnitMemberPlayback before the draw, cleared with
+        // the loop turn-back stamp every entry; carried into the placement's LoopTurnBack. Never
+        // persisted.
+        internal double coastLeadSeconds;
+        // The launch cut bodyFixedShiftSeconds was worked out from, null when it is not a launch cut's
+        // (GhostPlaybackEngine stamps the two together). A position read asks it for the shift of the
+        // recorded time it reads (GhostPlaybackLogic.ResolveReadKnobShiftSeconds): on the tick that
+        // crosses the cut the stamped number is still the last frame's, hundreds of km off.
+        // Never persisted.
+        internal LaunchCutClock launchCut;
         // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH). The engine stamps the loop's
         // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
         // ghost in; each positioner entry writes the replay offset of the placement it draws
         // (live UT minus the drawn UT, 0 outside a loop) and turns an Absolute body-fixed point on
-        // an orbit-only body back by it (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds).
+        // an orbit-only body back by it (LoopTurnBack.ResolveShiftSeconds).
         // Never persisted.
         internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;
@@ -223,6 +240,8 @@ namespace Parsek
         // Lamps whose Waterfall light effects read the air (GhostPlaybackLogic.UpdateWaterfallLightFxAir's
         // work list); 0 on every ghost without one, so the per-frame drive returns at once.
         internal int waterfallAirLightFxCount;
+        // The Waterfall engine and thruster plumes; null on a ghost with none (every stock install).
+        internal GhostWaterfallPlumes waterfallPlumes;
         public Dictionary<uint, List<ColorChangerGhostInfo>> colorChangerInfos;
         public Dictionary<uint, FairingGhostInfo> fairingInfos;
         // M1 build-time module baselines read from the ghost snapshot, keyed by
@@ -274,6 +293,9 @@ namespace Parsek
         /// warp (GhostPlaybackLogic.ShouldKeepWarpExemptGhostLoaded).</summary>
         internal float warpZoneExemptLastRealtime = float.NaN;
         public Transform cameraPivot; // child of ghost; centroid of active parts — camera targets this
+        /// <summary>The middle of the parts shown, ghost-local: where the camera pivot belongs. The
+        /// pivot itself runs behind it for half a second on the watched ghost (WatchPivotEase).</summary>
+        internal Vector3 cameraPivotCentre;
         public Transform horizonProxy; // child of cameraPivot; horizon-aligned rotation for locked camera mode
         /// <summary>The successor state that took this state's ghost at a chain seam (todo
         /// SEAM-HANDOVER-NEAR-WATCH). Read only while this state holds no ghost, so the watch, which
@@ -313,6 +335,10 @@ namespace Parsek
         internal WheelGroundContactMemo wheelGroundContact;
         public Vector3 lastValidHorizonForward; // fallback forward direction when velocity near zero
         public RenderingZone currentZone = RenderingZone.Physics; // distance-based rendering zone
+        // The last zone pass hid this ghost by distance, so the positioning path is skipped and
+        // lastInterpolatedBodyName is old. True already inside RenderingZone.Visual, past
+        // DistanceThresholds.GhostFlight.LoopSimplifiedMeters.
+        internal bool hiddenByZone;
         public double lastDistance; // meters from active vessel, updated per frame in ApplyZonePolicy
         public double lastRenderDistance = double.NaN; // meters from the active render camera/reference, updated per frame in ApplyZonePolicy
         public int flagEventIndex;               // tracks which flags have been spawned
@@ -423,6 +449,7 @@ namespace Parsek
             lightInfos = null;
             lightPlaybackStates = null;
             waterfallAirLightFxCount = 0;
+            waterfallPlumes = null;
             colorChangerInfos = null;
             fairingInfos = null;
             snapshotBaselines = null;

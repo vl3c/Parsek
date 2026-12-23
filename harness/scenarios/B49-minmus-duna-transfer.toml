@@ -1,0 +1,244 @@
+# =====================================================================================
+# B49: Minmus orbit -> low Kerbin periapsis -> Duna orbit, one ship, one recording.
+# LIVE-PROVEN 2026-12-22 on its second flight day (2026-12-22_1806, PASS attempt 1, 1,261 s,
+# head d308345606, DLL sha256 prefix 7ba650a3de9f4147; two INVALID attempts before it, below).
+# Harvested as `minmus-duna-recorded`. Step 1 of docs/dev/plans/plan-reaim-moon-launch.md
+# (todo REAIM-MOON-LAUNCH). B49K and B50 are the same mission script with other numbers.
+#
+# WHAT IT IS FOR. No committed save holds a flight that starts at a moon and goes to
+# another planet, so what a loop of such a flight does is pinned on a model flight only.
+# The harvest `minmus-duna-recorded` is the shape the loop planner REFUSES to aim today
+# (loop lane V49M). The recording is the product; nothing here loops it.
+#
+# AS FLOWN (read off the harvested recording): Minmus SOI exit 5,290,911, Kerbin periapsis
+# burn 5,475,311, Kerbin SOI exit 5,556,623, Duna SOI 11,556,137, end 11,604,894 in Duna
+# orbit; one row, no cut.
+#
+# THE SHIP. `minmus-park-kerbalx`: the crewed Kerbal X upper stage at 38,435 x 38,492 m,
+# INC 7.30 deg, UT 277,205. LF 650.58 / Ox 795.16 on a Poodle (350 s): 14.286 t with
+# 7.227 t of propellant is 2,421 m/s from the part masses, 2,110 over B46's pessimistic
+# 8.5 t dry mass. It is enough; no other ship is needed.
+#
+# FLIGHT 1 (2026-12-22_1232 and its retry _1248_a2, driver-INVALID, the mission and not
+# Parsek). Every burn was on plan: depart 157.5 m/s at 5,281,192, Kerbin periapsis
+# 5,475,298, escape 151.7 m/s, SOI exit 5,556,697. Then no correction got a node: the ship
+# still had the target its save holds, Minmus, because B5 sets the target in PLAN-TRANSFER
+# and this flight has none. The mission now targets Duna itself, and stops within seconds
+# when a correction gets no node. The same check of the rest of the flight changed two
+# numbers: the third correction and escapeSoiSpeedMps (CORRECTIONS and IKE below).
+#
+# WARP TARGETS AND BURNS, computed headless on 2026-12-22 (patched conics over the stock
+# elements, this save's own orbit, a Lambert solve to Duna; the moon-return half of the
+# same code gives 217.5 m/s for CS-6's Mun return, which MechJeb priced at 216.9).
+#   wait          TimeJump to UT 5,278,500 (5.0 Ms from the save, before recording). A
+#                 TimeJump shifts the epoch and keeps the ship's phase round Minmus, so
+#                 the burn sits 2,693 s after ANY jump target. Rails warp is no use here:
+#                 stock allows 1,000x at 38 km over Minmus, 5,000 s of wall time.
+#   depart        node UT 5,281,193, 157.5 m/s prograde, aimed by MechJeb's moon return at
+#                 a 150 km Kerbin periapsis; Minmus SOI exit 5,290,911
+#   escape        Kerbin periapsis 5,475,344: 152 m/s prograde, sized by mlib to cross
+#                 Kerbin's SOI edge at 941.4 m/s; SOI exit 5,556,671
+#   corrections   planned one warp poll (about 53,000 s) after the exit; MechJeb puts the
+#                 node where it is cheapest, about UT 7,258,000: 15 m/s. Then one 500,000 s
+#                 and one 20,000 s before Duna, about 17 m/s together, 35 at most
+#   capture       Duna SOI UT 11,555,000, periapsis 11,604,000, v_inf 959 m/s: 524 m/s into
+#                 300 x 1,500 km
+#   total         about 870 m/s. Worst case with two full 450 m/s corrections 1,740 m/s.
+# CORRECTIONS. A correction stops with up to 2 m/s left to burn (correctionCutDvMps). At
+# 500,000 s out that moves the Duna periapsis by hundreds of km: B17 asked for 300 km and
+# got 718 and 864 (0.8 and 1.1 m/s left), and the same model gives both numbers. B17 fell
+# on the high side; this arrival falls on the low side as often, into the ground. The
+# third round, 20,000 s out, brings it to 176 to 429 km over 120 model flights.
+# WHY THIS DATE. The escape leaves along the ship's own fall, so its direction is set by
+# where Minmus is: one good date per Minmus orbit (1,077,311 s) near the window. Burns
+# from 5,273,900 to 5,290,500 cost within 35 m/s of this one, and a park orbit
+# (4,620 s) either side changes the correction by 7 m/s. Dates to avoid: near 5,255,400
+# the fall passes inside the Mun's SOI, and near 5,200,000 the way out does. On this date
+# the Mun stays 3.9 of its SOI radii off on the way in and 4.9 on the way out.
+# A return at 91 or 212 km instead of 150 makes the first correction 25 or 5 m/s and still
+# misses Ike.
+#
+# IKE. The park's top (1,500 km, gate 1,700 km) sits under Ike's SOI (1,734 km altitude),
+# so the committed orbit is safe. The way in crosses Ike's orbit once; the arrival date
+# follows the escape speed: one Ike orbit (65,518 s) per 4.1 m/s at Kerbin's SOI edge, and
+# the corrections keep it within 3,000 s. So escapeSoiSpeedMps picks where Ike is: 939.0 to
+# 939.7 and 943.3 to 943.9 meet it, 941.4 is in the middle of the clear stretch (flight 1's
+# 940 flew as 940.2). A retry flies the same orbit, so it does not help against Ike.
+#
+# FAIL FAST (all by name): park off the gate, node off its date or over 220 m/s, Kerbin
+# periapsis outside 90 to 350 km (predicted at the burn, read again at the SOI), a moon's
+# SOI on the way, escape node over 230 m/s, a correction with no node and no encounter, no
+# encounter after the last correction.
+#
+# COASTS. Every wait between burns is on rails (MechJeb's autowarp to each node, one
+# native warp to each SOI edge), so the recording holds orbit segments round Minmus,
+# Kerbin, the Sun and Duna. Burns run at 1x.
+#
+# PINNED from the first green flight: `Organized: rows=1` (no cut: a moon to a planet is one
+# transfer) and one recording file. WALL TIME: 1,261 s.
+#
+# CHECKLIST (harness/README.md "Authoring a fast lane"): no host flies this prefix past
+# Minmus; no idle waits; 60 s park; soiNativeLeadSeconds not armed because B17's 30 s
+# soiLeadSeconds is already shorter; transferNodeWaitWarp waits for a check flight.
+#
+# HARVEST after a green flight, from the run's own snapshot, never `--force`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save
+#       --target-name minmus-duna-recorded --expect-situation ORBITING --keep-parsek
+# It is registered in test_saveparse.RECORDED_FIXTURES; a re-harvest re-pins it there and in
+# the C# fixture sweeps.
+# =====================================================================================
+schema = 1
+id = "B49-minmus-duna-transfer"
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-22 (2026-12-22_1806, PASS attempt 1). A crewed Kerbal X parked at Minmus waits for the Duna window (one clock jump, before recording), drops to a 150 km Kerbin periapsis on MechJeb's moon-return plan, burns there for Duna and parks in a 300 x 1,500 km orbit under Ike; one recording, committed at Duna. Produces `minmus-duna-recorded`, the moon-launch loop the planner does not aim today (REAIM-MOON-LAUNCH step 1)."
+instanceProfile = "stock-minimal"
+tags = ["B49", "minmus", "kerbin", "duna", "moon-launch", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/minmus-park-kerbalx"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b49_moon_kerbin_planet"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },   expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                       expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  # The wait for the Duna window, BEFORE the recording starts (WARP TARGETS above).
+  { cmd = "TimeJump",   args = { ut = "5278500" },                             expect = "OK", budget = 300 },
+  { cmd = "StartRecording",                                                    expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 4200 },
+  { cmd = "FlushAndQuit",                                                      expect = "OK" },
+]
+
+[driver.missionParams]
+departBodyName               = "Minmus"
+parentBodyName               = "Kerbin"
+departParkMinPeriapsisMeters = 20000
+departParkMaxApoapsisMeters  = 100000
+departParkMaxEccentricity    = 0.05
+departPeriapsisMeters        = 150000
+departPeriapsisMinMeters     = 90000
+departPeriapsisMaxMeters     = 350000
+departNodeUtMin              = 5278900
+departNodeUtMax              = 5283500
+departMaxDvMps               = 220
+departPlanTimeoutSeconds     = 300
+departPlanRetrySeconds       = 10
+departBurnTimeoutSeconds     = 8000
+departCoastTimeoutSeconds    = 40000
+departSoiLeadSeconds         = 30
+
+[[driver.missionParams.legs]]
+startInOrbit                      = true
+startInOrbitMinPeriapsisMeters    = 80000
+startInOrbitMaxApoapsisMeters     = 60000000
+startInOrbitMaxEccentricity       = 0.985
+startInOrbitSituations            = ["ORBITING", "ESCAPING"]
+startInOrbitDebounceFrames        = 3
+startInOrbitSettleSeconds         = 120
+homeBodyName                      = "Kerbin"
+targetBodyName                    = "Duna"
+interplanetaryTransfer            = true
+parentRelayTransfer               = true
+relayParkAtParent                 = true
+escapeSoiSpeedMps                 = 941.4
+escapeMaxDeltaVMps                = 230
+escapeNodeMinLeadSeconds          = 300
+escapeTimeoutSeconds              = 8000
+returnBodyName                    = "Sun"
+viaBodyNames                      = ["Sun"]
+ejectionEccFloor                  = 0
+transferMinApoapsisMeters         = 0
+transferBurnTimeoutSeconds        = 260000
+courseCorrectPeriapsisMeters      = 300000
+maxCorrectionDvMps                = 450
+correctionTriggerAltsMeters       = []
+correctionTriggerTimeToSoiSeconds = [20000000, 500000, 20000]
+planTimeoutSeconds                = 300
+planRetrySeconds                  = 10
+planWarpFactor                    = 2
+coastTimeoutSeconds               = 9500000
+flybyTimeoutSeconds               = 600000
+coastWarpFactor                   = 7
+flybyWarpFactor                   = 5
+flybyMaxWarpFactor                = 6
+nodeArrivalMarginSeconds          = 15
+soiLeadSeconds                    = 30
+flipPhysicsWarpFactor             = 1
+targetPeriapsisFloorMeters        = 55000
+captureEnabled                    = true
+captureEllipticalApoapsisMeters   = 1500000
+capturePlanTimeoutSeconds         = 300
+captureBurnTimeoutSeconds         = 400000
+parkMinPeriapsisMeters            = 120000
+parkMaxApoapsisMeters             = 1700000
+parkMaxEccentricity               = 0.65
+parkMaxAngularVelocityRadPerSec   = 0.05
+parkSituations                    = ["ORBITING"]
+parkDwellSeconds                  = 60
+parkDebounceFrames                = 3
+parkTimeoutSeconds                = 600
+commitTimeoutSeconds              = 300
+burnStagnantSeconds               = 120
+burnNoStartSeconds                = 600
+correctionThrottle                = 0.25
+correctionCutDvMps                = 2.0
+correctionSettleSeconds           = 10
+maxAttitudeErrorDeg               = 30
+frozenTelemetrySamples            = 10
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi"]
+D14 = ["minmus", "kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required  = [
+  "Recording started",
+  "Recording stopped",
+  "SOI change boundary suppressed in tree mode: Minmus to Kerbin",
+  "SOI change boundary suppressed in tree mode: Kerbin to Sun",
+  "SOI change boundary suppressed in tree mode: Sun to Duna",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=1 \\(judged=1 eva-or-debris=0\\) still-pending=0 cuts placed=0",
+]
+# A second visit to a moon, or a pass through Ike, makes the recording another shape than
+# the one this lane is for.
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "SOI change boundary suppressed in tree mode: \\w+ to Minmus",
+  "SOI change boundary suppressed in tree mode: \\w+ to Mun",
+  "SOI change boundary suppressed in tree mode: Mun to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Ike",
+  "SOI change boundary suppressed in tree mode: Ike to \\w+",
+  "SOI change boundary suppressed in tree mode: Duna to \\w+",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[runtime]
+budgetSeconds = 4900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

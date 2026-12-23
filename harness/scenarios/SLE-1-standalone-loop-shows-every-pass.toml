@@ -1,0 +1,97 @@
+schema = 1
+id = "SLE-1-standalone-loop-shows-every-pass"
+# =====================================================================================
+# A RECORDINGS-TAB LOOP SHOWS ITS GHOST ON EVERY PASS, NOT ONLY THE FIRST
+# (todo LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END).
+#
+# A recording looped on its own (not through a Mission) keeps one ghost for all its passes.
+# A pass that ends in a crash, or that is followed by a wait, hides that ghost
+# (GhostPlaybackLogic.HideAllGhostParts switches off everything under the ghost root), and
+# the next pass must switch it on again (ReusePrimaryGhostAcrossCycle).
+#
+# THE HOST. The `standalone-loop-ends` preset
+# (Source/Parsek.Tests/Generators/StandaloneLoopEndsFixture.cs) injects two committed
+# single-recording trees into `pad-runway-pair` (save UT 25.26), each a three-part Jumping
+# Flea coming down beside the pad over UT 3..23:
+#   Loop Crash Flea: ends Destroyed, period 20 s = its duration, so the cycle boundary hides
+#     it. Passes start at 23, 43, 63.
+#   Loop Wait Flea: ends Landed, period 30 s, so a 10 s pause window hides it. Passes start
+#     at 33, 63.
+#
+# THE CHECK. The flight ghost census (harness/lib/flightcensus.py): from the second drawn
+# pass on, a ghost whose parts stay off reads `missing ... no-visible-parts` after the
+# census's 5 s grace. The dwell to UT 90 at 1x holds two whole passes after a hidden end for
+# each ship (the wait one is first built inside its pause). The two reuse lines prove the passes went through the
+# reuse path and not through a rebuilt ghost.
+# -------------------------------------------------------------------------------------
+tier = "nightly"
+description = "Two recordings looped on their own beside the pad, one ending in a crash and one with a wait between runs: the flight ghost census must see each ghost drawn whole on every pass (todo LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)."
+instanceProfile = "stock-minimal"
+tags = ["SLE-1", "standalone-loop", "ghost-census", "synthetic"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "standalone-loop-ends"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree",   expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  # Settle before the warp, as RL-1 does on this save (a WarpToUT sent before the pad vessel
+  # unpacks is refused `warp-locked`).
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "90", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["loop-period-modes"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "Ghost #[0-9]+ \"Loop Crash Flea\" ghost reused across loop cycle: from cycle=[0-9]+ to cycle=[0-9]+",
+  "Ghost #[0-9]+ \"Loop Wait Flea\" ghost reused across loop cycle: from cycle=[0-9]+ to cycle=[0-9]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "SanitizeNonLoopableLoopPlayback: cleared",
+]
+
+[expectations.flightCensus]
+gating = true
+missing = { max = 0 }
+partsWhole = true
+vessels = { "Loop Crash Flea" = { drawn = { min = 1 } }, "Loop Wait Flea" = { drawn = { min = 1 } } }
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -39,8 +39,8 @@ tier = "operator"
 # GATES. PP-6's: the partParity verifier row's instrument gates (controls, press,
 # recompute, completeness, host) gate; the part verdicts are REPORT-ONLY (`gating = false`).
 # The log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line,
-# the `state cases:` line with `contexts=air`, the in-game batch line (never flown: `total=7`
-# literal, the split regexed) and no `[Parsek][ERROR]`.
+# the `state cases:` line with `contexts=air`, the in-game batch line (`total=7`, pinned
+# whole) and no `[Parsek][ERROR]`.
 #
 # FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-6's host and steps; the
 # in-game category rides this lane's boot rather than its own. (2) No idle waits: no warp,
@@ -49,10 +49,10 @@ tier = "operator"
 # run keeps. (7) Recording count pinned at 0. (8)/(9) tier operator by purpose (a
 # report-only reading lane); flight_efficiency.py after the first green flight.
 #
-# AUTHORED 2026-12-20, never flown.
-description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), never flown: part ghost parity of every RealChute canopy on modded-realchute (RealChute's four parts and the five stock chutes its patch converts), each canopy opened for real to semi and full over the KSC showcase band beside its Parsek ghosts, two PartParitySweep contexts=air states=all steps on a pad host, then the RealChuteGhostVisual in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-20, LIVE-PROVEN 2026-12-21 (`2026-12-21_0057` PASS, total=7 passed=6 skipped=1).
+description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), LIVE-PROVEN 2026-12-21: part ghost parity of every RealChute canopy on modded-realchute (RealChute's four parts and the five stock chutes its patch converts), each canopy opened for real to semi and full over the KSC showcase band beside its Parsek ghosts, two PartParitySweep contexts=air states=all steps on a pad host, then the RealChuteGhostVisual in-game category; judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-realchute"
-tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-16"]
+tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-16", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/b1-pad-craft"
@@ -103,8 +103,9 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp16 elapsed=[0-9.]+s label=pp16 done=(true|false) ",
   # The step planned an air state run (PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=air install=[1-9][0-9]* \\(",
-  # The in-game category (never flown: total pinned, the split regexed).
-  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RealChuteGhostVisual scene=FLIGHT",
+  # The in-game category, whole off `2026-12-21_0057`: the patched-stock cell skips because
+  # ReStock's patch names no library.
+  "BATCH_COMPLETE v1 total=7 passed=6 failed=0 skipped=1 category=RealChuteGhostVisual scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

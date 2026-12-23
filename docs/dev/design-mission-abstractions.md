@@ -198,7 +198,8 @@ which branch(es) to include.
   instances of one recording (the loop-overlap path, capped by
   `MaxOverlapGhostsPerRecording`); rendering one recording on several Mission
   clocks is that same capability.
-- A selection is PERSISTED as the set of EXCLUDED through-line head ids; the included
+- A selection is PERSISTED as the set of EXCLUDED through-line head ids (since 2026-11-06:
+  excluded interval keys only, `ExcludedIntervalKeys`); the included
   set is DERIVED live from current topology, not stored as a frozen list of selected
   leg ids. So when the optimizer re-splits or re-merges legs inside an INCLUDED
   through-line on a later pass, the selection survives: new sub-legs inside the
@@ -303,9 +304,8 @@ reduction with its own [debrisStart, debrisEnd] window.
 Two cadences on the unit (`GhostPlaybackLogic.LoopUnit`):
 
 - `CadenceSeconds` (span-clock cadence): the loop period RAISED to at least the span so
-  a SINGLE span instance never truncates (Auto = span). Consumed by the single-instance
-  scenes - the Space Center and the Tracking Station have no overlap machinery and always
-  render one span instance - and by the flight engine's no-overlap branch.
+  a SINGLE span instance never truncates (Auto = span). Used in every scene by a mission
+  that does not overlap itself.
 - `OverlapCadenceSeconds` (true launch cadence): the loop period NOT raised to the span
   (Auto = the GLOBAL auto-loop interval `ParsekSettings.autoLoopIntervalSeconds`, same as
   single recordings), cap-clamped so `ceil(span / cadence)` stays within
@@ -360,7 +360,7 @@ Two helpers do not exist yet and must be added (both pure and unit-tested):
 - A RecordingId -> committed-index map (today `FindCommittedRecordingIndex` is
   private and callers do ad-hoc linear scans).
 - A Mission -> included-RecordingId-set extractor. The include cascade (a head is
-  included unless it or an upstream head is in `ExcludedThroughLineHeadIds`) currently
+  included unless it or an upstream head is in `ExcludedThroughLineHeadIds`, removed 2026-11-06) currently
   lives inline in `MissionsWindowUI`; extract it so the adapter and the UI share one
   definition.
 
@@ -451,6 +451,9 @@ but one per tree: turning loop on for a Mission turns it off only on other Missi
 share its tree, per the one-loop-per-tree decision in open question 7.
 
 ### KSC and Tracking Station parity (single span instance)
+
+As designed; superseded: both scenes now draw one copy per launch
+(`docs/parsek-missions-design.md` 7.2).
 
 The `LoopUnitSet` is computed once per frame from Missions + committed recordings and
 fed to every scene (the index space is shared), rather than each scene re-deriving
@@ -560,15 +563,17 @@ into stack "AB" and later undock:
   spans its env-splits, forks it continues through, and the docked stretch.
   Loopable as one selection. OK
 
-### Known gaps (deferred to after supply-routes v0 integration; do NOT fix yet)
+### Gaps found at design time (all four closed)
 
-1. **Dock is not an interval boundary.** `MissionCompositionBuilder.BuildNode`
-   creates interval edges only at structural *peel* UTs (children leaving),
+1. **Dock is not an interval boundary.** RESOLVED 2026-07-04 (M-MIS-5 P1, key
+   `<interval>@dockM`). At design time `MissionCompositionBuilder.BuildNode`
+   created interval edges only at structural *peel* UTs (children leaving),
    never at a Dock / Board *merge* UT (a vessel joining). So the docked "AB"
    stretch is lumped into the continuing vessel's pre-dock interval and CANNOT
    be isolated for looping on its own. Fix sketch: emit an interval edge on the
    continuing line at the merge UT when its controller count increases.
-2. **Docked composition is understated.** Interval composition is computed as
+2. **Docked composition is understated.** RESOLVED 2026-07-04 with gap 1 (the label is
+   rebased at the dock). At design time interval composition was computed as
    the head leg's start composition MINUS the structural peels removed so far
    (`BuildNode` step 4); it never ADDS controllers gained at a dock. A post-dock
    interval label therefore undercounts parts, and a later undock peel subtracts
@@ -646,7 +651,9 @@ into stack "AB" and later undock:
 2. Default Mission creation. RESOLVED: each recorded tree auto-spawns a default
    Mission (everything included) and keeps exactly that one (clone and delete were
    removed on 2026-11-22).
-3. Selection vs a changing tree. Persistence stores the set of EXCLUDED through-line
+3. Selection vs a changing tree. Superseded 2026-11-06: the head-id list was removed; only
+   interval keys (`ExcludedIntervalKeys`) are stored. The reasoning below holds for them.
+   As designed: persistence stores the set of EXCLUDED through-line
    head ids; the included set is DERIVED live from current topology. That split the
    problem into a robust part and a residual.
    (b) Re-split / re-merge of already-referenced legs: VERIFIED SAFE for the common
@@ -689,8 +696,7 @@ into stack "AB" and later undock:
    does not pull in the co-parent. PARTIALLY RESOLVED: the docking/undocking effect on
    Mission structure and looping is settled in "Docking & undocking (v1)" above (no
    Mission-entity lifecycle; loopable segments are interval selections; four gaps
-   listed and deferred to after supply-routes v0; gap 4, the cross-tree foreign
-   dock, shipped as M-MIS-8 on 2026-07-07). Still open: how the multi-path
+   listed there, all closed since). Still open: how the multi-path
    (whole-mission) outline renders a reconvergence.
 7. Overlapping looping Missions. RESOLVED (two parts):
    (a) SINGLE-mission self-overlap (DONE): a looping mission whose period is shorter than
@@ -700,8 +706,7 @@ into stack "AB" and later undock:
    (`MaxOverlapMissionInstances`) raises the effective cadence to keep the instance count
    bounded, mirroring `MaxOverlapGhostsPerRecording`. Implemented by reducing each member
    to a per-recording overlap loop over the existing `UpdateOverlapPlayback` machinery.
-   The Space Center and Tracking Station still render a single span instance (no overlap
-   machinery there); self-overlap is a flight-scene visual.
+   The Space Center (2026-05-25) and the Tracking Station (2026-06-06) draw the same copies.
    (b) CONCURRENT multi-Mission looping (DONE): multiple Missions loop at once, at most one
    per tree. Enabling loop on a Mission disables it only on other same-tree Missions;
    different-tree Missions loop concurrently. Missions on different trees have disjoint

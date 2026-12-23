@@ -33,9 +33,19 @@ namespace Parsek.Logistics
         public string OriginName;
         public string DestinationName;
         public List<RouteTrimPreviewStop> Stops = new List<RouteTrimPreviewStop>();
+        /// <summary>How long one run plays: the recorded run less the docked time its loop
+        /// leaves out.</summary>
         public double TransitSeconds;
         public double SpanStartUT;
         public double SpanEndUT;
+
+        /// <summary>The docked time the loop leaves out. Null when it is not known what the loop
+        /// does with the docked time.</summary>
+        public List<RouteStayCut> LeftOut;
+
+        /// <summary>The docked stays longer than the pause that the loop plays as recorded,
+        /// because it cannot leave them out. Null with <see cref="LeftOut"/>.</summary>
+        public List<RouteDockedStay> KeptStays;
 
         /// <summary>Per resource, what the Default run delivers that this one does not.</summary>
         public Dictionary<string, double> NoLongerDelivered = new Dictionary<string, double>(StringComparer.Ordinal);
@@ -134,13 +144,13 @@ namespace Parsek.Logistics
             if (loopRefusal != null)
                 return Refused(preview, RouteTrimRefusals.NotEligible, loopRefusal);
 
-            Func<RouteEndpoint, string> resolver = endpointName ?? DefaultEndpointName;
+            Func<RouteEndpoint, string> resolver = endpointName ?? RouteCreationFormatters.EndpointNameOrPlace;
             Func<RouteEndpoint, string> name = ep => NameOrPlace(resolver, ep);
             Route scratch = built.Route;
             preview.Eligible = true;
             preview.Scratch = scratch;
             preview.Analysis = analysis;
-            preview.TransitSeconds = scratch.TransitDuration;
+            FillDockedStays(preview, scratch);
             preview.SpanStartUT = scratch.DispatchWindowEpochUT;
             preview.SpanEndUT = scratch.RecordedDockUT;
             preview.OriginName = OriginName(analysis, tree, name);
@@ -164,6 +174,73 @@ namespace Parsek.Logistics
             if (run != null)
                 FillNoLongerDelivered(preview, RouteBuilder.ResolveAnalysisStops(run), scratch.Stops);
             return preview;
+        }
+
+        /// <summary>
+        /// The run length of <paramref name="preview"/> and what its loop does with each docked
+        /// stay, by the same plan and the same dry loop build the stored route switches on
+        /// (<see cref="RouteStaySwitch.TryResolveRunLength"/>). A run that touches an orbiting
+        /// station or depot is timed to it and takes no cuts, so its stays are kept without a dry
+        /// build, which would leave this scratch route's station reading in the session.
+        /// </summary>
+        private static void FillDockedStays(RouteTrimPreview preview, Route scratch)
+        {
+            preview.TransitSeconds = scratch.TransitDuration;
+            double runLength;
+            bool known;
+            using (ParsekLog.SuppressScope())
+            {
+                if (TouchesOrbit(scratch))
+                {
+                    RouteBackingMission.BuildMission(scratch, 0.0);
+                    runLength = double.NaN;
+                    known = scratch.StayCutPlan != null;
+                }
+                else
+                {
+                    known = RouteStaySwitch.TryResolveRunLength(scratch, 0.0, out runLength);
+                }
+            }
+            RouteStayCutPlan plan = scratch.StayCutPlan;
+            if (!known || plan == null)
+                return;
+            bool cut = !double.IsNaN(runLength);
+            if (cut)
+                preview.TransitSeconds = runLength;
+            preview.LeftOut = new List<RouteStayCut>();
+            preview.KeptStays = new List<RouteDockedStay>();
+            if (cut)
+                preview.LeftOut.AddRange(plan.Cuts);
+            else
+                preview.KeptStays.AddRange(plan.CutStays);
+            for (int i = 0; i < plan.Kept.Count; i++)
+            {
+                RouteKeptStay kept = plan.Kept[i];
+                if (kept.Stay.StaySeconds > RouteStayCuts.GroundPauseSecondsPerDock
+                    && !string.Equals(kept.Reason, RouteStayCuts.KeptShort, StringComparison.Ordinal))
+                    preview.KeptStays.Add(kept.Stay);
+            }
+        }
+
+        /// <summary>
+        /// Seconds one run of the route <paramref name="choice"/> would build on
+        /// <paramref name="tree"/> takes to play, the docked time its loop leaves out taken off:
+        /// what the Create Route window shows for the same ticks. NaN when no route is built.
+        /// </summary>
+        internal static double FlownRunSeconds(RecordingTree tree, RouteTrimChoice choice)
+        {
+            RouteTrimPreview preview = Preview(tree, choice);
+            return preview.Eligible ? preview.TransitSeconds : double.NaN;
+        }
+
+        private static bool TouchesOrbit(Route route)
+        {
+            if (!route.IsKscOrigin && !route.IsHarvestOrigin && !route.Origin.IsSurface)
+                return true;
+            for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
+                if (route.Stops[i] != null && !route.Stops[i].Endpoint.IsSurface)
+                    return true;
+            return false;
         }
 
         private static RouteBuilder.RouteBuildOutcome BuildScratch(
@@ -199,13 +276,8 @@ namespace Parsek.Logistics
             return preview;
         }
 
-        private static string DefaultEndpointName(RouteEndpoint endpoint)
-        {
-            return RouteCreationFormatters.FormatEndpointPlace(endpoint);
-        }
-
         /// <summary>The resolver's name for a stop, or its place when the resolver has no
-        /// name for it (no live vessel), as the window's rows name it.</summary>
+        /// name for it, as the window's rows name it.</summary>
         internal static string NameOrPlace(Func<RouteEndpoint, string> resolver, RouteEndpoint endpoint)
         {
             string resolved = resolver != null ? resolver(endpoint) : null;
@@ -365,6 +437,7 @@ namespace Parsek.Logistics
 
             CopyDefinition(scratch, route);
             ResetCaches(route);
+            RouteStaySwitch.SwitchIdle(route, ctx.CurrentUT, "trim");
             FilterAdoptions(route, out int kept, out int dropped);
             // The last hold names the old definition's endpoints and cargo; the next tick
             // records the new definition's own hold, if any.
@@ -377,7 +450,7 @@ namespace Parsek.Logistics
                 $"old=[{RouteTrimChoice.Describe(before)}] new=[{RouteTrimChoice.Describe(CurrentChoice(route))}] " +
                 $"oldSpan={oldSpanStart.ToString("R", IC)}..{oldSpanEnd.ToString("R", IC)} " +
                 $"newSpan={route.DispatchWindowEpochUT.ToString("R", IC)}..{route.RecordedDockUT.ToString("R", IC)} " +
-                $"transit={route.TransitDuration.ToString("R", IC)} interval={route.DispatchInterval.ToString("R", IC)} " +
+                $"transit={route.RunSeconds.ToString("R", IC)} interval={route.DispatchInterval.ToString("R", IC)} " +
                 $"cadence={route.CadenceMultiplier.ToString(IC)} stops={oldStops.ToString(IC)}->{route.Stops.Count.ToString(IC)} " +
                 $"adoptionsKept={kept.ToString(IC)} adoptionsDropped={dropped.ToString(IC)} " +
                 $"holdCleared={holdCleared} status={route.Status}");
@@ -452,11 +525,13 @@ namespace Parsek.Logistics
             to.Origin = from.Origin;
             to.Stops = from.Stops;
             to.IsKscOrigin = from.IsKscOrigin;
+            to.OriginSiteName = from.OriginSiteName;
             to.IsHarvestOrigin = from.IsHarvestOrigin;
             to.HarvestCaps = from.HarvestCaps;
             to.CostManifest = from.CostManifest;
             to.InventoryCostManifest = from.InventoryCostManifest;
             to.TransitDuration = from.TransitDuration;
+            to.RunLengthSeconds = from.RunLengthSeconds;
             to.DispatchInterval = from.DispatchInterval;
             to.DispatchWindowEpochUT = from.DispatchWindowEpochUT;
             to.DispatchWindowPeriod = from.DispatchWindowPeriod;
@@ -486,7 +561,7 @@ namespace Parsek.Logistics
         }
 
         /// <summary>Resets the route's own derived caches (the auto-exclude set, the
-        /// middle-stop render trim and the loop unit with its keys) so the next read
+        /// middle-stop render trim, the docked stay cuts and the loop unit with its keys) so the next read
         /// rebuilds them from the new definition.</summary>
         private static void ResetCaches(Route route)
         {
@@ -494,6 +569,8 @@ namespace Parsek.Logistics
             route.AutoExcludeTopologySignature = null;
             route.IntermediateStopRenderCache = null;
             route.IntermediateStopRenderSignature = null;
+            RouteBackingMission.ClearStayCutPlan(route);
+            route.StaySwitch = null;
             route.CachedLoopUnit = null;
             route.LoopUnitBuilderSignature = null;
             route.LoopUnitTopologySignature = null;

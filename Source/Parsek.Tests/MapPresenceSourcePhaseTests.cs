@@ -883,11 +883,18 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(GameActionType.VesselTerminated)]
         [InlineData(GameActionType.VesselRecovered)]
+        [InlineData(GameActionType.VesselDestroyed)] // another flight destroyed it
         public void ResolveSource_VesselThePlayerRemoved_GoesFromThatMomentOn(GameActionType type)
         {
             var rec = Leg("removed", 11u, 100, 200);
-            Ledger.AddAction(new GameAction { UT = 900, Type = type, RecordingId = "removed" });
-            Ledger.AddAction(new GameAction { UT = 600, Type = type, RecordingId = "removed" });
+            bool destroyed = type == GameActionType.VesselDestroyed;
+            foreach (double ut in new[] { 900.0, 600.0 })
+                Ledger.AddAction(new GameAction
+                {
+                    UT = ut, Type = type,
+                    RecordingId = destroyed ? "attacker" : "removed",
+                    LostRecordingId = destroyed ? "removed" : null,
+                });
             EffectiveState.ResetCachesForTesting();
 
             Assert.Equal(GhostMapPresence.TrackingStationGhostSource.TerminalOrbit,

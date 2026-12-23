@@ -129,6 +129,23 @@ namespace Parsek.Tests
             Assert.Equal(-7200.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
         }
 
+        [Theory]
+        [InlineData(1000.0)]
+        [InlineData(-1000.0)]
+        public void OrbitTurn_PastARetimedCoast_KeepsTheConicBesideTheStretchesNextToIt(double knobShift)
+        {
+            var bodies = new LoopTurnBackBodies(
+                new HashSet<string>(StringComparer.Ordinal) { "Kerbin" }, null, null);
+            var turnBack = new LoopTurnBack(7200.0, bodies) { KnobShiftSeconds = knobShift };
+
+            // A body-fixed frame rides the planet by the replay offset, less the shift it is drawn with.
+            Assert.Equal(turnBack.BodyFixedShiftFor("Kerbin").Seconds - 7200.0,
+                ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
+            Assert.Equal(knobShift - 7200.0,
+                ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
+            Assert.Equal(0.0, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Mun"));
+        }
+
         [Fact]
         public void Gate_TheSingleFrameHoldIsGoneFromTheCheckpointPositioner()
         {
@@ -178,7 +195,7 @@ namespace Parsek.Tests
                 "internal bool TryResolvePlaybackWorldPosition(");
             string orbitRead = "else if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint && section.frames != null "
                 + "&& section.frames.Count > 0) { if (TryResolveCheckpointSectionOrbitPoint( index, sectionIdx, section, playbackUT, "
-                + "WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId, out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint, queryRiderState: state)) "
+                + "WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds, unstampedCut), traj.RecordingId, out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint, queryRiderState: state)) "
                 + "{ worldPos = checkpointOrbitPoint.PlacedPos; return true; } if (TryResolvePointWorldPosition( section.frames,";
             Assert.Contains(orbitRead, body);
             // No other read of the checkpoint frames in the resolver.

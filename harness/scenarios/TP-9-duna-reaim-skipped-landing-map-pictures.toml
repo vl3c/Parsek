@@ -150,9 +150,9 @@ steps = [
 D14 = ["duna", "scene-map", "scene-flight", "sandbox"]
 
 [expectations]
-# Copied from TP-4 (which copies V25M-duna-park-player-loop), unchanged: the same two
-# jump shapes on the same fixture.
-allowedAnomalies = ["icon-teleport", "icon-off-orbit", "line-blink"]
+# EMPTIED 2026-12-23: the three tolerated tokens came from V25M with no reading of this lane. What
+# TP-4 raised was measured on an icon nobody drew (todo TP1-ICON-TELEPORT-FROM-A-HIDDEN-ICON).
+allowedAnomalies = []
 
 [expectations.recordings]
 # RE-PINNED 2026-12-22 (lane review) from {12, 22}: the last archived PASS

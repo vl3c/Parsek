@@ -195,9 +195,21 @@ required  = [
   #   frame at the arrival dwell (MapRenderTrace Tier-B body-orbit truth,
   #   measured on every green dwell): the ENCOUNTER criterion's structural
   #   half per the todo's validation standard.
-  "phase=body-orbit surface=ProtoOrbitLine pid=\\d+ recId=\\w+ frame=\\d+ currentUT=[0-9.]+ effUT=[0-9.]+ body=Duna",
+  "phase=body-orbit surface=ProtoOrbitLine pid=\\d+ recId=[\\w-]+ frame=\\d+ currentUT=[0-9.]+ effUT=[0-9.]+ body=Duna",
+  # THE DEPARTURE TURN (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), armed 2026-12-22, FLOWN GREEN 2026-12-22 (build 1ca784aa75, PASS); numbers
+  # and patterns held by DepartureTurnLaneSyncTests. The window turns its launch side by psiD (81
+  # degrees off before, 1 after) and lifts off `advance` seconds before the anchor; the depart dwell
+  # already holds D0 - 30 to D0 + 60 at 1x, so the crossing census measures the ghost over Kerbin's SOI
+  # edge. Before the turn the same dwell reads verdict=jump with a ratio near 1.
+  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
+  "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
 ]
-forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "departure turn declined: member=[\\w-]+ window=0 ",
+]
 
 [runtime]
 # 300 LoadGame + 1500 mission (arm + camera + three instant TimeJump legs +

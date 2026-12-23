@@ -103,6 +103,8 @@ namespace Parsek
                 state.fairingInfos = BuildDictByPid(result.fairingInfos, f => f.partPersistentId);
 
             PopulateRcsInfos(state, result);
+            state.waterfallPlumes = result.waterfallPlumes;
+            BindWaterfallPlumes(state);
             PopulateRoboticInfos(state, result);
 
             // S3: no dictionary — every family is walked whole each frame and the lists are short
@@ -188,8 +190,8 @@ namespace Parsek
                 var evt = new PartEvent { partPersistentId = pid };
                 SnapshotBaselineActions actions = ResolveSnapshotBaselineActions(baseline);
 
-                if (baseline.deployModuleStates != null
-                    && HasSeveralDeployClips(state, pid))
+                bool perModule = baseline.deployModuleStates != null && HasSeveralDeployClips(state, pid);
+                if (perModule)
                 {
                     // Several deploy modules: each clip starts where its own module was saved.
                     for (int m = 0; m < baseline.deployModuleStates.Count; m++)
@@ -199,8 +201,13 @@ namespace Parsek
                             deployableApplied++;
                     }
                 }
-                else if (actions.deployableTarget.HasValue)
+                // Beside per-module states only a cargo bay has a state of its own.
+                if (actions.deployableTarget.HasValue && (!perModule || actions.deployableThroughCargoBayCascade))
                 {
+                    evt.moduleIndex = 0;
+                    if (actions.deployableThroughCargoBayCascade)
+                        evt.eventType = actions.deployableTarget.Value
+                            ? PartEventType.CargoBayOpened : PartEventType.CargoBayClosed;
                     bool applied = actions.deployableThroughCargoBayCascade
                         ? ApplyCargoBayState(state, evt, actions.deployableTarget.Value)
                         : ApplyDeployableState(state, evt, actions.deployableTarget.Value);

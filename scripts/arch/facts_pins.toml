@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-22
+# Pinned from Parsek.dll 2026-12-23
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 399
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -168,18 +168,18 @@ keys = [
     "Parsek.GhostPlaybackLogic::SetIsGhostedOverride(System.Func`2<uint32,bool>)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
+    "Parsek.GhostVisualBuilder::IsPartInstalled(string)",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
     "Parsek.ISettingsWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
     "Parsek.ITestRunnerWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
-    "Parsek.InertRecordingTrees::ContainsTreeId(string)",
     "Parsek.InputFocusGuard::ResetTestOverrides()",
     "Parsek.KerbalsModule::CollectCrewCarriedAwayBySplit(Parsek.Recording,Parsek.RecordingTree,System.Collections.Generic.IReadOnlyDictionary`2<string,string>)",
     "Parsek.KerbalsModule::InvalidateCrewEndStatesForTerminalStamp(Parsek.Recording,System.Nullable`1<Parsek.TerminalState>,System.Nullable`1<Parsek.TerminalState>,string)",
     "Parsek.KerbalsModule::PopulateCrewEndStates(System.Collections.Generic.List`1<Parsek.Recording>)",
+    "Parsek.KerbalsModule::ReadSeatedStandIn(ConfigNode,string)",
     "Parsek.KerbalsModule::ResolveSplitHandoffUT(System.Collections.Generic.IReadOnlyDictionary`2<string,Parsek.KerbalsModule/SplitHandoff>,string,string,float64,string,string&)",
-    "Parsek.KerbalsModule::get_RetiredKerbals()",
     "Parsek.KspStatePatcher/DeferredContractPatch::Defer(Parsek.ContractsModule,float64)",
     "Parsek.KspStatePatcher/DeferredContractPatch::TryRun(System.Func`2<float64,float64>,System.Action`2<Parsek.ContractsModule,float64>)",
     "Parsek.KspStatePatcher::ApplyDrawdownGuard(float64,float64,float64,float64,bool,string,bool&)",
@@ -233,7 +233,6 @@ keys = [
     "Parsek.Logistics.RouteLoopClock::TryGetOwedDockCrossing(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64,int64,Parsek.Logistics.RouteLoopClock/OwedDockCrossing&)",
     "Parsek.Logistics.RouteOrchestrator::TryComputeSecondsToNextDispatchWindow(Parsek.Logistics.Route,float64,float64&,Parsek.Logistics.RouteWindowBasis&,string&)",
     "Parsek.Logistics.RoutePickupSourceGate::TryBuildReservations(Parsek.Logistics.Route,System.Func`2<Parsek.RouteEndpoint,Parsek.Logistics.RoutePickupSourceGate/PickupSourceResolution>,System.Collections.Generic.List`1<Parsek.Logistics.RoutePickupSourceGate/PickupSourceReservation>&,string&)",
-    "Parsek.Logistics.RouteStore::IsCandidatePrompted(string)",
     "Parsek.LogisticsCountdownPresentation::ResolveDetailCountdown(Parsek.Logistics.RouteStatus,System.Nullable`1<float64>,bool,float64,bool,float64,float64)",
     "Parsek.LogisticsCountdownPresentation::ResolveDetailCountdown(Parsek.Logistics.RouteStatus,System.Nullable`1<float64>,bool,float64,float64)",
     "Parsek.LogisticsRejectPresentation::DescribeNearMiss(Parsek.Logistics.RouteAnalysisStatus,bool,int32)",
@@ -345,10 +344,7 @@ keys = [
     "Parsek.ReFlyAutoSealPreviewResult::FormatHumanReadable()",
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
     "Parsek.ReFlyRevertDialog::Show(Parsek.ReFlySessionMarker,System.Action,System.Action,System.Action)",
-    "Parsek.Reaim.OrbitDepartureTurn::AngleDeg(Vector3d,Vector3d)",
-    "Parsek.Reaim.OrbitDepartureTurn::Solve(Parsek.Reaim.OrbitDepartureTurn/Inputs&)",
-    "Parsek.Reaim.OrbitDepartureTurn::SolveLeg(Parsek.Reaim.OrbitDepartureTurn/Inputs&,Vector3d,Vector3d,Vector3d&,Vector3d&,Parsek.BallisticExtrapolator/TwoBodyOrbit&,string&)",
-    "Parsek.Reaim.OrbitDepartureTurn::TurnedLaunchAdvanceSeconds(float64,float64,float64)",
+    "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility(Parsek.Reaim.OrbitDepartureTurn/EligibilityInputs&)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
@@ -416,6 +412,7 @@ keys = [
     "Parsek.SplitRuleV4/LambertCopy::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryPeriodBounds(float64,float64,float64&,float64&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryRelativeChangeBounds(float64,bool,float64,bool,float64&,float64&)",
+    "Parsek.StartupNotices::TakePending()",
     "Parsek.StationApproachPlanBuilder::FindApproachSection(Parsek.Recording,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow,uint32,string,float64)",
     "Parsek.StationMeetingPointMath::TryFromDockBranchPoint(Parsek.Recording,float64,System.Func`2<string,System.Nullable`1<Parsek.TrajectoryMath/BoundaryFrame/BodyRotation>>,Parsek.StationMeetingPoint&)",
     "Parsek.StockShadowStart::get_AppliedCount()",
@@ -498,14 +495,15 @@ keys = [
     "Parsek.GhostPlaybackLogic::FindNextWatchTarget",
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
-    "Parsek.GhostVisualBuilder::ResolveJettisonTransforms",
+    "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
+    "Parsek.GhostVisualBuilder::TryBuildDeployableInfo",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",
     "Parsek.KerbalsModule::ApplyToRoster",
     "Parsek.KerbalsModule::CollectDockClaims",
-    "Parsek.KerbalsModule::ProcessAction",
     "Parsek.KspStatePatcher::PatchContractsCore",
+    "Parsek.LedgerOrchestrator::GetActionKey",
     "Parsek.Logistics.RouteBackingMission::ComputeAutoExcludedNewIntervalKeys",
     "Parsek.Logistics.RouteBuilder::BuildRoute",
     "Parsek.Logistics.RouteCodec::SerializeInto",
@@ -514,7 +512,6 @@ keys = [
     "Parsek.MapRenderProbe::Sample",
     "Parsek.MissionCompositionBuilder::BuildNode",
     "Parsek.MissionLoopUnitBuilder::ApplyReaim",
-    "Parsek.MissionLoopUnitBuilder::BuildPhasingKnobInput",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionPeriodicity::ExtractConstraints",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",
@@ -527,11 +524,13 @@ keys = [
     "Parsek.ParsekKSC::SpawnAtKscEnd",
     "Parsek.ParsekPlaybackPolicy::FlushDeferredSpawns",
     "Parsek.ParsekPlaybackPolicy::HandlePlaybackCompleted",
+    "Parsek.ParsekPlaybackPolicy::RunSpawnDeathChecks",
     "Parsek.ParsekScenario::EnsureRecordingFilesCurrentForSaveCore",
     "Parsek.ParsekScenario::OnLoadFlowInSession",
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
     "Parsek.ReFlyInvokeHold::Classify",
+    "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
     "Parsek.RecordThresholdBook::Credit",
     "Parsek.RecordingOptimizer::BuildTransientStateSeeds",
     "Parsek.RecordingOptimizer::CanAutoMerge",
@@ -542,6 +541,7 @@ keys = [
     "Parsek.RecordingsTableUI::DrawRecordingsTableHeader",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
     "Parsek.RevertInterceptor::DiscardReFlyHandler",
+    "Parsek.RewatchRecoveryAddon::FinishFolderCore",
     "Parsek.RewatchReturnPoint::Restore",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
     "Parsek.ScienceHoldings::Diff",

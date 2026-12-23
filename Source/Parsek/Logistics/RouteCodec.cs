@@ -92,6 +92,9 @@ namespace Parsek.Logistics
 
             // --- Endpoints + flags ---
             node.AddValue("isKscOrigin", route.IsKscOrigin.ToString());
+            // Sparse: only an origin site off the home world is named.
+            if (!string.IsNullOrEmpty(route.OriginSiteName))
+                node.AddValue("originSiteName", route.OriginSiteName);
             // Sparse harvest-origin flag (M2, plan D7): false (the default,
             // every pre-M2 route) writes nothing - mirrors the lastHoldKind /
             // dispatchPriority sparse convention.
@@ -114,7 +117,16 @@ namespace Parsek.Logistics
 
             // --- Scheduling scalars ---
             node.AddValue("transitDuration", route.TransitDuration.ToString("R", ic));
-            node.AddValue("dispatchInterval", route.DispatchInterval.ToString("R", ic));
+            // Sparse: absent = the loop plays the recorded run (every route before the docked
+            // time was left out, and every route it cannot be left out of).
+            if (route.HasCutRun)
+                node.AddValue("runLength", route.RunLengthSeconds.ToString("R", ic));
+            // Always the recorded run's interval: a build that does not know runLength plays the
+            // recorded run, and a shorter interval would make its ghosts overlap. The cut run's
+            // interval is the same multiple of runLength, derived on load.
+            node.AddValue("dispatchInterval", (route.HasCutRun
+                ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
+                : route.DispatchInterval).ToString("R", ic));
             // Sparse cadence multiplier: 1 (the floor / default) writes nothing.
             if (route.CadenceMultiplier != 1)
                 node.AddValue("cadenceMultiplier",
@@ -255,6 +267,8 @@ namespace Parsek.Logistics
                 node.AddValue("ladderBaseRung", route.LadderBaseRung.ToString(ic));
                 if (route.LadderBaseLaps != 0)
                     node.AddValue("ladderBaseLaps", route.LadderBaseLaps.ToString(ic));
+                if (route.LadderBaseCoastLapSeconds > 0.0)
+                    node.AddValue("ladderBaseCoastLap", route.LadderBaseCoastLapSeconds.ToString("R", ic));
             }
             if (route.HasLadderNext)
             {
@@ -263,6 +277,8 @@ namespace Parsek.Logistics
                 node.AddValue("ladderNextRung", route.LadderNextRung.ToString(ic));
                 if (route.LadderNextLaps != 0)
                     node.AddValue("ladderNextLaps", route.LadderNextLaps.ToString(ic));
+                if (route.LadderNextCoastLapSeconds > 0.0)
+                    node.AddValue("ladderNextCoastLap", route.LadderNextCoastLapSeconds.ToString("R", ic));
             }
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
@@ -345,6 +361,7 @@ namespace Parsek.Logistics
             route.Name = node.GetValue("name");
 
             TryParseBool(node.GetValue("isKscOrigin"), out route.IsKscOrigin);
+            route.OriginSiteName = node.GetValue("originSiteName");
             // Sparse harvest-origin flag (M2): absent reads back false.
             TryParseBool(node.GetValue("isHarvestOrigin"), out route.IsHarvestOrigin);
             ConfigNode[] capNodes = node.GetNodes(HarvestCapNode);
@@ -367,11 +384,24 @@ namespace Parsek.Logistics
                 }
             }
             TryParseDouble(node.GetValue("transitDuration"), inv, ic, out route.TransitDuration);
+            TryParseDoubleWithDefault(node.GetValue("runLength"), inv, ic, double.NaN, out route.RunLengthSeconds);
+            // A run length that is not a positive number shorter than the recorded run is no cut
+            // run: the recorded run plays and the switch derives the length again.
+            bool unusableRunLength = route.HasCutRun
+                && !(route.RunLengthSeconds > 0.0 && route.RunLengthSeconds < route.TransitDuration);
+            if (unusableRunLength)
+            {
+                ParsekLog.Warn("Route", $"Route {route.Id ?? "<none>"} runLength={route.RunLengthSeconds.ToString("R", ic)} " +
+                    $"is not shorter than its recorded run {route.TransitDuration.ToString("R", ic)}: recorded run kept");
+                route.RunLengthSeconds = double.NaN;
+            }
             TryParseDouble(node.GetValue("dispatchInterval"), inv, ic, out route.DispatchInterval);
             // Sparse cadence multiplier: absent -> the floor (1). Clamp on read so a
             // hand-edited 0 / negative save never lands a sub-floor cadence.
             TryParseInt(node.GetValue("cadenceMultiplier"), ic, 1, out int cadenceN);
             route.CadenceMultiplier = Route.ClampCadenceMultiplier(cadenceN);
+            if (unusableRunLength || route.HasCutRun)
+                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
             TryParseDouble(node.GetValue("dispatchWindowEpochUT"), inv, ic, out route.DispatchWindowEpochUT);
             TryParseDouble(node.GetValue("dispatchWindowPeriod"), inv, ic, out route.DispatchWindowPeriod);
             TryParseDouble(node.GetValue("nextDispatchUT"), inv, ic, out route.NextDispatchUT);
@@ -431,6 +461,7 @@ namespace Parsek.Logistics
             // graceful default (pre-1.0, no migration). Missing scalar -> default,
             // missing node -> empty set, absent cycle index -> -1.
             route.BackingMissionTreeId = NullIfEmpty(node.GetValue("backingMissionTreeId"));
+            RestoreIntervalOfRecordedRun(route, ic);
             route.DockMemberRecordingId = NullIfEmpty(node.GetValue("dockMemberRecordingId"));
             // Missing -> field default (-1), so seed the out-default to -1.
             TryParseDoubleWithDefault(node.GetValue("recordedDockUT"), inv, ic, -1.0, out route.RecordedDockUT);
@@ -462,7 +493,8 @@ namespace Parsek.Logistics
 
             // Sparse station ladder base and announced launch: missing -> unset (the unit's
             // first build derives the base). A half-written or invalid point is dropped whole,
-            // and a next launch without a base is dropped too (it seeds nothing on its own).
+            // a bad base with its next launch; a next launch alone is a route that waits for its
+            // first one.
             TryParseLong(node.GetValue("ladderBaseCycle"), ic, -1L, out route.LadderBaseCycle);
             TryParseDoubleWithDefault(node.GetValue("ladderBaseUT"), inv, ic, double.NaN, out route.LadderBaseUT);
             TryParseInt(node.GetValue("ladderBaseRung"), ic, -1, out int ladderBaseRung);
@@ -473,17 +505,22 @@ namespace Parsek.Logistics
             TryParseInt(node.GetValue("ladderNextRung"), ic, -1, out int ladderNextRung);
             route.LadderNextRung = ladderNextRung >= 0 && ladderNextRung <= 255 ? (byte)ladderNextRung : (byte)255;
             TryParseLong(node.GetValue("ladderNextLaps"), ic, 0L, out route.LadderNextLaps);
-            if (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps))
+            TryParseDoubleWithDefault(node.GetValue("ladderBaseCoastLap"), inv, ic, 0.0, out double ladderBaseLap);
+            route.LadderBaseCoastLapSeconds = Route.LadderCoastLapFor(route.LadderBaseLaps, ladderBaseLap);
+            TryParseDoubleWithDefault(node.GetValue("ladderNextCoastLap"), inv, ic, 0.0, out double ladderNextLap);
+            route.LadderNextCoastLapSeconds = Route.LadderCoastLapFor(route.LadderNextLaps, ladderNextLap);
+            bool noBaseWritten = node.GetValue("ladderBaseCycle") == null && node.GetValue("ladderBaseUT") == null;
+            if (noBaseWritten)
+                route.LadderBaseRung = 0;
+            if (!noBaseWritten
+                && (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps)))
             {
                 route.ClearLadderBase();
             }
             else if (!route.HasLadderNext || !Route.IsValidLadderLaps(route.LadderNextRung, route.LadderNextLaps)
                 || route.LadderNextCycle <= route.LadderBaseCycle)
             {
-                route.LadderNextCycle = -1;
-                route.LadderNextUT = double.NaN;
-                route.LadderNextRung = 0;
-                route.LadderNextLaps = 0;
+                route.ClearLadderNext();
             }
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);
@@ -1083,6 +1120,22 @@ namespace Parsek.Logistics
             if (raw != null && double.TryParse(raw, inv, ic, out double parsed))
                 return parsed;
             return null;
+        }
+
+        /// <summary>
+        /// Raises a stored interval shorter than the recorded run of a loop route that plays that
+        /// run (no runLength) to the route's multiple of it: the loop would start copies of the
+        /// ghost faster than one finishes. Delivers nothing: the loop clock already repeats no
+        /// faster than the run, so the new clock is never ahead of the stored cursors.
+        /// </summary>
+        private static void RestoreIntervalOfRecordedRun(Route route, CultureInfo ic)
+        {
+            if (!route.IsLoopRoute || route.HasCutRun || !(route.DispatchInterval < route.TransitDuration))
+                return;
+            double stored = route.DispatchInterval;
+            route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration);
+            ParsekLog.Info(Tag, $"Route {route.Id ?? "<none>"} dispatchInterval={stored.ToString("R", ic)} is shorter than its " +
+                $"recorded run {route.TransitDuration.ToString("R", ic)}: interval {route.DispatchInterval.ToString("R", ic)}");
         }
 
         /// <summary>

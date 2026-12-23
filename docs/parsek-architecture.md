@@ -30,14 +30,14 @@ Historical note: the original 0.4.3-era architecture spec (class-level pseudo-co
          |                               v                           |
          |                       +-------------------+                |
          |                       | LedgerOrchestrator|                |
-         |                       | + 9 modules:      |                |
+         |                       | + 8 modules:      |                |
          |                       |   Funds, Science, |----------------+
          |                       |   Reputation,     |
          |                       |   Contracts,      |
          |                       |   Strategies,     |
          |                       |   Facilities,     |
          |                       |   Milestones,     |
-         |                       |   Kerbals, Routes |
+         |                       |   Kerbals         |
          |                       +-------------------+
          |                               |
          v                               v
@@ -70,7 +70,9 @@ Historical note: the original 0.4.3-era architecture spec (class-level pseudo-co
             dev/design-gui-inventory.md
 ```
 
-All UI windows are read-only views of the three stores above (`RecordingStore`, `Ledger`, `KerbalsModule`). Cache invalidation fans out through a single event (`LedgerTimelineSignal.OnTimelineDataChanged`) after every recalculation walk.
+Supply routes (`Logistics/`) keep their own store and event log in the PARSEK node and replay a mission through the loop engine; they write no ledger rows.
+
+The windows draw from the stores above and keep no career state of their own. They also act: rename, loop, archive, seal, rewind, warp, make and trim routes, change settings. Each action goes through its owning class, never by editing a store from a window. Cache invalidation fans out through a single event (`LedgerTimelineSignal.OnTimelineDataChanged`) after every recalculation walk.
 
 ---
 
@@ -87,7 +89,13 @@ Each of these is the authoritative source for its area. This index doesn't dupli
 - **Map / Tracking-Station ghost rendering**: [`parsek-ghost-trajectory-rendering-design.md`](parsek-ghost-trajectory-rendering-design.md) - the flight-scene ghost-geometry pipeline (smoothing / anchor-correction / terrain / outlier); the map / Tracking-Station draw layer is covered by [`dev/design-map-ts-render-architecture.md`](dev/design-map-ts-render-architecture.md).
 - **Rewind to Separation (v0.9)**: [`parsek-rewind-to-separation-design.md`](parsek-rewind-to-separation-design.md) — re-fly unfinished sibling missions from a past multi-controllable split. Effective-state model (ERS / ELS), append-only supersede relations, session-suppressed subtree, journaled staged merge, post-load strip, broad reviewed-career tombstone scope.
 - **Window structure (all windows)**: [`dev/design-gui-inventory.md`](dev/design-gui-inventory.md) - what each window draws; [`dev/design-ui-basic-advanced.md`](dev/design-ui-basic-advanced.md) - what Basic hides; [`dev/design-gui-kerbals-window.md`](dev/design-gui-kerbals-window.md) - the Kerbals window.
-- **Far watch (camera drone, live follow)**: [`dev/design-far-watch.md`](dev/design-far-watch.md) - watching any flying ghost past 300 km and at any body through a temporary drone vessel.
+- **Far watch (camera drone, live follow)**: [`dev/design-far-watch.md`](dev/design-far-watch.md) - watching any flying ghost past 200 km and at any body through a temporary drone vessel.
+- **Mission Profile**: [`dev/design-mission-profile.md`](dev/design-mission-profile.md); how a flight is cut into rows: [`dev/design-split-rule-v4.md`](dev/design-split-rule-v4.md); map lines by section: [`dev/design-map-lines-by-section.md`](dev/design-map-lines-by-section.md).
+- **Mission Rewatch**: [`dev/design-mission-rewatch.md`](dev/design-mission-rewatch.md).
+- **Saves**: [`dev/design-save-format-policy.md`](dev/design-save-format-policy.md) (formats), [`dev/design-load-restores-the-save.md`](dev/design-load-restores-the-save.md) (what F9 and Load do), [`dev/design-uninstall-gap-takeover.md`](dev/design-uninstall-gap-takeover.md) (played without Parsek in between).
+- **Vessel and mission names**: [`dev/design-vessel-and-mission-names.md`](dev/design-vessel-and-mission-names.md).
+- **All supply route documents and rulings**: [`dev/supply-routes-index.md`](dev/supply-routes-index.md).
+- **Multiplayer (Space Race, own branch)**: [`dev/design-competitive-multiplayer.md`](dev/design-competitive-multiplayer.md).
 
 Completed design specs (now implementation-historical) live under [`dev/done/`](dev/done/). Recent ones worth knowing:
 
@@ -104,7 +112,7 @@ Completed design specs (now implementation-historical) live under [`dev/done/`](
 | Scene | Class | What runs |
 |---|---|---|
 | Flight / Map | `ParsekFlight` | Recorder, ghost playback engine, watch mode, UI, toolbar button |
-| KSC | `ParsekKSC` | UI, game-state recorder, toolbar button |
+| KSC | `ParsekKSC` | UI, game-state recorder, toolbar button, ghosts near the Space Center, ships that become real at the end of their flight |
 | Tracking Station | `ParsekTrackingStation` | Ghost ProtoVessel + icon presence, ghost CommNet, the ghost Warp to Spawn popup (no Parsek window or toolbar button) |
 | (save/load glue) | `ParsekScenario` | All persistence: committed recordings, game-action ledger, milestones, kerbal slots |
 
@@ -121,7 +129,7 @@ The canonical, up-to-date map of key source files and their contracts is maintai
 ## Invariants worth remembering
 
 - `Ledger.Actions` is the single authoritative source of career-state truth per save. Modules hold terminal-state snapshots derived from walking the ledger.
-- Recording format 1, schema generation 4 is the 1.0 save-format baseline. Every versioned format is registered in `SaveFormat.cs` and every build loads every 1.0+ save: a shape change bumps its format and ships an upgrade step, and data newer than the build is held and written back (a recording tree inert, the ledger held). Pre-1.0 saves load best effort; recordings stamped below the baseline are rejected (`RecordingStore.IsRecordingSchemaCompatible`). Policy: `docs/dev/design-save-format-policy.md`. The legacy v5 world-offset RELATIVE contract was purged in PR #916, leaving a single current RELATIVE contract.
+- Recording format 1, schema generation 4 is the 1.0 save-format baseline. New recordings are format 2 since 1.0.5 (`RecordingSchema.CurrentRecordingFormatVersion`, `docs/dev/design-recorder-format-step.md`). Every versioned format is registered in `SaveFormat.cs` and every build loads every 1.0+ save: a shape change bumps its format and ships an upgrade step, and data newer than the build is held and written back (a recording tree inert, the ledger held). Pre-1.0 saves load best effort; recordings stamped below the baseline are rejected (`RecordingStore.IsRecordingSchemaCompatible`). Policy: `docs/dev/design-save-format-policy.md`. The legacy v5 world-offset RELATIVE contract was purged in PR #916, leaving a single current RELATIVE contract.
 - All recordings are tree recordings; the standalone format was removed in PR #214.
 - Save-file writes go through sidecar files under `saves/<save>/Parsek/Recordings/` (`.prec`, `_vessel.craft`, `_ghost.craft`; the legacy `.pcrf` ghost-geometry file is no longer written). Only lightweight metadata + mutable state live in `.sfs`.
 - KSP surface-frame rotation is stored unconditionally surface-relative since the format reset.

@@ -30,7 +30,9 @@ namespace Parsek
         public int RemappedRows;
         public int EndStateRewrites;
         public int TouristRowsSkipped;
-        public int RetiredStandInsRecreated;
+        /// <summary>Always 0: a retired stand-in missing from the roster is never made again
+        /// (owner ruling 2026-12-22). The summary line keeps its terms.</summary>
+        public const int RetiredStandInsRecreated = 0;
         public int RetiredStandInsKept;
         public int UnusedStandInsDeleted;
 
@@ -45,7 +47,6 @@ namespace Parsek
                     || RemappedRows > 0
                     || EndStateRewrites > 0
                     || TouristRowsSkipped > 0
-                    || RetiredStandInsRecreated > 0
                     || UnusedStandInsDeleted > 0;
             }
         }
@@ -182,15 +183,6 @@ namespace Parsek
             current.TouristRowsSkipped += count;
             current.AddSample(
                 "tourist-skip " + recordingId + " count=" + count.ToString(CultureInfo.InvariantCulture));
-        }
-
-        internal static void RecordRetiredStandInRecreated(string standIn)
-        {
-            if (current == null || string.IsNullOrEmpty(standIn))
-                return;
-
-            current.RetiredStandInsRecreated++;
-            current.AddSample("retired-recreated " + standIn);
         }
 
         internal static void RecordRetiredStandInKept(string standIn)

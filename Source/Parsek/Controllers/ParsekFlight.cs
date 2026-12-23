@@ -444,6 +444,9 @@ namespace Parsek
             // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
             // the two positions it re-reads.
             public bool coastArc;
+            // A turn that tilts, when both ends take the same one: the ends then stay as recorded and
+            // the point between them is turned whole, as every read of the place turns it.
+            public BodyFixedTurn pairTurn;
             public Quaternion interpolatedRot;
             public Vector3 velocityBefore;
             public Vector3 velocityAfter;
@@ -455,6 +458,10 @@ namespace Parsek
             // Orbit fields
             public long orbitCacheKey;
             public double orbitUT;
+            // The coast lead the orbit was read with (LoopTurnBack.CoastLeadSeconds): the re-apply
+            // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
+            public double orbitLeadSeconds;
+            internal double OrbitDrawUT => orbitUT + orbitLeadSeconds;
             public Vector3d orbitContinuityOffset;
             public bool hasOrbitContinuityOffset;
             public double orbitContinuityAnchorUT;
@@ -761,49 +768,10 @@ namespace Parsek
             int prevPointCount = treeRec.Points.Count;
             int prevEventCount = treeRec.PartEvents.Count;
 
-            // Append buffered data from the live recorder into the tree recording
-            treeRec.Points.AddRange(recorder.Recording);
-            treeRec.OrbitSegments.AddRange(recorder.OrbitSegments);
-            treeRec.PartEvents.AddRange(recorder.PartEvents);
-            treeRec.FlagEvents.AddRange(recorder.FlagEvents);
-            treeRec.SegmentEvents.AddRange(recorder.SegmentEvents);
-            treeRec.TrackSections.AddRange(recorder.TrackSections);
-
-            // Sort events chronologically — mixed sources can produce out-of-order data.
-            // PartEvents MUST use a STABLE sort so same-UT terminal Shutdowns stay before
-            // continuation seed EngineIgnited events (#287). LINQ OrderBy is stable;
-            // List<T>.Sort(Comparison) is not. FlagEvents uses the same stable pattern
-            // for consistency across every flush/merge site.
-            var sortedPartEvents = FlightRecorder.StableSortPartEventsByUT(treeRec.PartEvents);
-            treeRec.PartEvents.Clear();
-            treeRec.PartEvents.AddRange(sortedPartEvents);
-            var sortedFlagEvents = FlightRecorder.StableSortByUT(treeRec.FlagEvents, e => e.ut);
-            treeRec.FlagEvents.Clear();
-            treeRec.FlagEvents.AddRange(sortedFlagEvents);
-            var sortedSegmentEvents = FlightRecorder.StableSortByUT(treeRec.SegmentEvents, e => e.ut);
-            treeRec.SegmentEvents.Clear();
-            treeRec.SegmentEvents.AddRange(sortedSegmentEvents);
-
-            // Populate VesselPersistentId if not already set
-            if (treeRec.VesselPersistentId == 0 && recorder.RecordingVesselId != 0)
-                treeRec.VesselPersistentId = recorder.RecordingVesselId;
-
-            // Copy start location fields from recorder if not already set on the tree recording.
-            // FlushRecorderToTreeRecording (normal stop path) copies these from the captured
-            // recording, but this serialization flush runs during OnSave before BuildCaptureRecording.
-            if (string.IsNullOrEmpty(treeRec.StartBodyName))
-                treeRec.StartBodyName = recorder.StartBodyName;
-            if (string.IsNullOrEmpty(treeRec.StartBiome))
-                treeRec.StartBiome = recorder.StartBiome;
-            if (string.IsNullOrEmpty(treeRec.StartSituation))
-                treeRec.StartSituation = recorder.StartSituation;
-            if (string.IsNullOrEmpty(treeRec.LaunchSiteName))
-                treeRec.LaunchSiteName = recorder.LaunchSiteName;
+            RecordedDataAppend.Append(treeRec, recorder);
+            RecordedDataAppend.FillStart(treeRec, recorder);
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderIntoActiveTreeForSerialization");
-
-            // Mark tree recording dirty so the sidecar file is rewritten
-            treeRec.FilesDirty = true;
 
             // Clear the recorder's buffers so subsequent saves don't re-flush the same data.
             // The recorder stays IsRecording=true and will append new frames as they come in.
@@ -847,7 +815,8 @@ namespace Parsek
         internal FlightRecorder pendingSplitRecorder;
         internal DeferredSplitCheckTrigger pendingDeferredSplitCheckTrigger;
         // True from HandleJointBreakDeferredCheck's coroutine start until its finally: that
-        // coroutine owns the decouple captures, so no flush feeds them a second time.
+        // coroutine owns the decouple captures, so no flush feeds them a second time. A scene exit
+        // finishes it first (CompleteDeferredSplitBeforeSceneExit): it would never run otherwise.
         internal bool deferredJointBreakCheckInFlight;
         internal double pendingSplitTriggerUT = double.NaN;
         // Vessel PIDs that existed before a joint break (for filtering pre-existing vessels)
@@ -1140,8 +1109,12 @@ namespace Parsek
         void OnVesselsUndocking(Vessel oldVessel, Vessel newVessel) =>
             SplitBrancher.OnVesselsUndocking(oldVessel, newVessel);
         // Always subscribed: a decouple of the post-switch watched vessel while nothing records.
-        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel) =>
+        // And a piece off any ship: a recorded ship is not lost while a piece of it stands.
+        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel)
+        {
+            policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
+        }
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1422,7 +1395,9 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
-            engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
+            engine.ResolvePlaybackPlace =
+                (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
+                    => Positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place);
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
             engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
             // Copies of one re-aimed loop member fly different windows.
@@ -2018,6 +1993,7 @@ namespace Parsek
             // transient reset clears a parked split recorder and the tree is finalized.
             if (activeTree != null && !restoringActiveTree)
             {
+                SplitBrancher.CompleteDeferredSplitBeforeSceneExit("OnSceneChangeRequested:" + scene);
                 SplitBrancher.FlushPendingSplits("OnSceneChangeRequested:" + scene);
 
                 // A rewind point authored in the last frame (by the flush above, or by the flush
@@ -2301,6 +2277,12 @@ namespace Parsek
             return copy != null ? PlaybackHost.ResolveCopyTrajectory(index, slotTraj, copy.loopCycleIndex) : slotTraj;
         }
 
+        /// <summary>The launch cut the engine draws <paramref name="index"/> with, for a far-watch read
+        /// with no ghost state (the copy is not drawn), which would else miss its shift.</summary>
+        internal LaunchCutClock LaunchCutForFarWatch(int index, Recording rec)
+            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, cachedLoopUnits,
+                () => Planetarium.GetUniversalTime());
+
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
             GhostPlaybackState state = FindWatchedOverlapCopyForFarWatch(index);
@@ -2416,7 +2398,10 @@ namespace Parsek
             // rewind removes or holds it (todo REWIND-RESTORED-WORLD-PHASE-3 part B). A docking
             // absorption is no departure.
             if (v != null && !IsDockAbsorption(v.persistentId))
+            {
+                policy?.ShipLosses.NoteVesselEnding(v);
                 ParsekScenario.NoteUnrecordedVesselDestroyed(v, "destroyed-in-flight");
+            }
 
             // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
             // part was picked up into an inventory is a deliberate disassembly, not a loss.
@@ -2791,6 +2776,9 @@ namespace Parsek
                 Log($"Crew swap on flight ready: {swapResult} crew swapped out of active vessel");
             else if (CrewReservationManager.CrewReplacements.Count > 0)
                 Log($"Crew swap on flight ready: 0 swapped ({CrewReservationManager.CrewReplacements.Count} reservations exist but no matches on active vessel)");
+
+            // After every step that can restore, start or change something on the active vessel.
+            PostSwitchAutoRecorder.ArmPostSwitchAutoRecordAtFlightReady();
 
             var committed = RecordingStore.CommittedRecordings;
             Log($"Timeline has {committed.Count} committed recording(s)");
@@ -3825,6 +3813,8 @@ namespace Parsek
 
         /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
         internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
+        internal void ArmWatchCameraRollForFarWatch(string context, Vector3 fromForward, Vector3 fromUp, float seconds)
+            => watchMode?.ArmWatchCameraRoll(context, fromForward, fromUp, seconds);
         internal int WatchedRecordingIndexForDiagnostics => watchMode != null
             ? watchMode.WatchedRecordingIndex
             : -1;

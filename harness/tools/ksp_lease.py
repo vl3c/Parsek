@@ -9,6 +9,7 @@ own Parsek.dll builds. Contract: ``harness/lib/leases.py``; how-to:
     cd harness
     python tools/ksp_lease.py claim --owner "far-watch"          # lowest free copy
     python tools/ksp_lease.py claim --owner "mod-parts" --copy 2  # a given copy
+    python tools/ksp_lease.py claim --owner "far-watch" --wait 60 # wait up to 60 min in turn
     python provision/provision.py --profile stock-minimal --lease # this copy only
     python run.py --lease --id LANE-A                                 # flies the leased copy
     python tools/ksp_lease.py status
@@ -25,6 +26,7 @@ Stdlib only.
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import subprocess
@@ -49,6 +51,7 @@ import leaseio  # noqa: E402
 import leases  # noqa: E402
 import machinelock  # noqa: E402
 import provlib  # noqa: E402
+import slotrun  # noqa: E402
 import slots  # noqa: E402
 
 EXIT_OK = 0
@@ -62,6 +65,10 @@ KSP_EXE = "KSP_x64.exe"
 # A release waits this long for a machine owner's momentary hold (a refused
 # acquire releases at once) before giving up.
 RELEASE_LOCK_WAIT_SECONDS = 20.0
+
+# How often ``claim --wait`` asks again.
+WAIT_POLL_SECONDS = 20.0
+MAX_WAIT_MINUTES = 12 * 60
 
 
 def utcnow_iso() -> str:
@@ -118,6 +125,7 @@ class Context:
                  prefs_begin_fn: Optional[Callable[[str, Callable], str]] = None,
                  prefs_end_fn: Optional[Callable[[str, Callable], str]] = None,
                  sleep_fn: Callable[[float], None] = time.sleep,
+                 ksp_processes_fn: Optional[Callable[[], List]] = None,
                  out=None):
         self.umbrella_root = os.path.abspath(umbrella_root)
         self.worktree_root = os.path.abspath(worktree_root)
@@ -126,7 +134,9 @@ class Context:
         self.prefs_begin_fn = prefs_begin_fn
         self.prefs_end_fn = prefs_end_fn
         self.sleep_fn = sleep_fn
+        self.ksp_processes_fn = ksp_processes_fn
         self.out = out or sys.stdout
+        self.waitable = False   # did the last claim fail only because the copies are taken
 
     def say(self, text: str) -> None:
         self.out.write(text + "\n")
@@ -146,6 +156,20 @@ class Context:
             return []
         return [n for n in names
                 if os.path.isfile(os.path.join(self.automation_dir(), n, KSP_EXE))]
+
+    def flying_slots(self) -> List[str]:
+        """The ``automation/`` copies a KSP is running from right now. The
+        owner's own game (Steam, or anywhere else) is never in the list."""
+        fn = self.ksp_processes_fn
+        try:
+            if fn is None:
+                import provision  # provision/provision.py: the EC-1 process probe
+                fn = provision._list_ksp_processes
+            return slotrun.automation_slots_flying(fn(), self.umbrella_root)
+        except Exception as exc:  # noqa: BLE001 - the leases still bound the claim
+            self.say("[WARN] could not list the running KSPs (%s: %s); counting leases only"
+                     % (type(exc).__name__, exc))
+            return []
 
     def _prefs(self, begin: bool) -> None:
         fn = self.prefs_begin_fn if begin else self.prefs_end_fn
@@ -193,6 +217,39 @@ def _live_slot_lock(ctx: Context, slot: str):
     return live[0] if live else None
 
 
+def _locked_slots(ctx: Context) -> List[str]:
+    states = machinelock.read_slot_locks(ctx.umbrella_root)
+    return [st.slot for st in provlib.live_slot_locks(states, os.getpid(), ctx.now_fn(),
+                                                      ctx.pid_alive_fn)]
+
+
+def _update_waiting(ctx: Context, waiting: List[Dict], was: List) -> None:
+    """Never costs a claim: a list that cannot be written only loses the order."""
+    if waiting == was:
+        return
+    try:
+        leaseio.write_waiting(ctx.umbrella_root, waiting)
+    except OSError as exc:
+        ctx.say("[WARN] the waiting list could not be written (%s)" % exc)
+
+
+def _refuse_and_wait(ctx: Context, reason: str, detail: str, owner: str, profile: str,
+                     copy: Optional[int], cap: int) -> int:
+    """Print a refusal and, when a freed copy would end it, keep this worktree's
+    place on the waiting list. The caller holds the machine lock."""
+    ctx.say("REFUSED (%s): %s" % (reason, detail))
+    ctx.waitable = reason in leases.WAITABLE_REASONS
+    if ctx.waitable:
+        now = ctx.now_fn()
+        was = leaseio.read_waiting(ctx.umbrella_root)
+        waiting = leases.with_waiting(was, now, ctx.worktree_root, owner, profile, copy, cap)
+        _update_waiting(ctx, waiting, was)
+        place = [leases.same_worktree(e["worktree"], ctx.worktree_root) for e in waiting]
+        ctx.say("waiting: place %d of %d; ask again within %d min to keep it (or use --wait)"
+                % (place.index(True) + 1, len(waiting), leases.WAIT_TTL_SECONDS // 60))
+    return EXIT_REFUSED
+
+
 def _print_next_steps(ctx: Context, lease: Dict) -> None:
     profile, copy = slots.parse_slot_name(lease["slot"])
     ctx.say("next: python provision/provision.py --profile %s --lease   (deploys this "
@@ -204,18 +261,22 @@ def _print_next_steps(ctx: Context, lease: Dict) -> None:
 
 def cmd_claim(ctx: Context, owner: str, profile: str, copy: Optional[int], ttl: int,
               cap: int) -> int:
+    ctx.waitable = False
     lock = _take_machine_lock(ctx, "lease-claim owner=%s" % owner)
     if lock is None:
+        ctx.waitable = True
         return EXIT_MACHINE_BUSY
     try:
         now = ctx.now_fn()
         registry = leaseio.effective_leases(ctx.umbrella_root, now, ctx.pid_alive_fn)
-        provisioned = leases.provisioned_slot_names(ctx.provisioned_dirs(), profile)
-        decision = leases.decide_claim(registry, now, profile, ctx.worktree_root, cap=cap,
-                                       copy=copy, provisioned_slots=provisioned)
+        waiting = leaseio.read_waiting(ctx.umbrella_root)
+        decision = leases.decide_turn(registry, now, profile, ctx.worktree_root, waiting, cap=cap,
+                                      copy=copy,
+                                      provisioned_slots=slots.discover_slots(ctx.provisioned_dirs()),
+                                      flying_slots=ctx.flying_slots(),
+                                      locked_slots=_locked_slots(ctx))
         if not decision.ok:
-            ctx.say("REFUSED (%s): %s" % (decision.reason, decision.detail))
-            return EXIT_REFUSED
+            return _refuse_and_wait(ctx, decision.reason, decision.detail, owner, profile, copy, cap)
         slot = decision.slot
         if decision.reason == leases.CLAIM_ALREADY_HELD:
             current = leaseio.read_lease(ctx.umbrella_root, slot) or {}
@@ -227,9 +288,9 @@ def cmd_claim(ctx: Context, owner: str, profile: str, copy: Optional[int], ttl: 
             return EXIT_OK
         held = _live_slot_lock(ctx, slot)
         if held is not None:
-            ctx.say("REFUSED (slot-locked): %s; a run is still flying in that copy"
-                    % provlib.describe_slot_lock(held))
-            return EXIT_REFUSED
+            return _refuse_and_wait(ctx, leases.CLAIM_SLOT_LOCKED,
+                                    "%s; a run is still flying in that copy"
+                                    % provlib.describe_slot_lock(held), owner, profile, copy, cap)
         instance = slots.instance_dir(ctx.umbrella_root, slot)
         dll = sha256_file(os.path.join(instance, PARSEK_DLL_REL))
         lease = leases.build_lease(slot, leases.new_token(), owner, ctx.worktree_root, now,
@@ -242,6 +303,7 @@ def cmd_claim(ctx: Context, owner: str, profile: str, copy: Optional[int], ttl: 
             ctx._prefs(begin=True)
         leaseio.write_lease(ctx.umbrella_root, lease)
         leaseio.write_worktree_ref(ctx.worktree_root, lease)
+        _update_waiting(ctx, leases.without_waiting(waiting, now, ctx.worktree_root), waiting)
         ctx.say("lease claimed (%s) %s instance=%s" % (decision.detail, leases.describe_lease(lease, now),
                                                      instance))
         if not dll:
@@ -251,6 +313,24 @@ def cmd_claim(ctx: Context, owner: str, profile: str, copy: Optional[int], ttl: 
         return EXIT_OK
     finally:
         machinelock.release(lock, log_fn=ctx.log_fn)
+
+
+def cmd_claim_waiting(ctx: Context, wait_seconds: float, *args) -> int:
+    """``cmd_claim`` again and again until it gets a copy, is refused for good or
+    the time is up. Prints the first answer and the last one."""
+    deadline = ctx.now_fn() + wait_seconds
+    code = cmd_claim(ctx, *args)
+    out = ctx.out
+    while code != EXIT_OK and ctx.waitable and ctx.now_fn() < deadline:
+        ctx.sleep_fn(min(WAIT_POLL_SECONDS, max(0.0, deadline - ctx.now_fn())))
+        ctx.out = io.StringIO()
+        try:
+            code = cmd_claim(ctx, *args)
+        finally:
+            said, ctx.out = ctx.out.getvalue(), out
+        if code == EXIT_OK or not ctx.waitable or ctx.now_fn() >= deadline:
+            ctx.say(said.rstrip("\n"))
+    return code
 
 
 def _resolve_own(ctx: Context):
@@ -316,7 +396,7 @@ def cmd_release(ctx: Context) -> int:
 
 def cmd_status(ctx: Context, as_json: bool) -> int:
     now = ctx.now_fn()
-    registry = leaseio.read_leases(ctx.umbrella_root)
+    registry = leaseio.effective_leases(ctx.umbrella_root, now, ctx.pid_alive_fn)
     machine = machinelock.read_lock(machinelock.lock_path_for(ctx.umbrella_root))
     ref = leaseio.read_worktree_ref(ctx.worktree_root)
     rows = []
@@ -325,8 +405,12 @@ def cmd_status(ctx: Context, as_json: bool) -> int:
                      and lease.get("slot") == slot,
                      "mine": bool(ref and lease and ref.get("token") == lease.get("token")),
                      "lease": lease})
+    live = {row["slot"] for row in rows if row["live"]}
+    unleased = [s for s in ctx.flying_slots() if s not in live]
+    waiting = leases.live_waiting(leaseio.read_waiting(ctx.umbrella_root), now)
     if as_json:
-        ctx.say(json.dumps({"leases": rows, "machineLock": machine,
+        ctx.say(json.dumps({"leases": rows, "machineLock": machine, "waiting": waiting,
+                            "flyingWithoutLease": unleased,
                             "worktreeLease": ref}, indent=1, sort_keys=True))
         return EXIT_OK
     ctx.say("machine lock: %s" % (machinelock.describe_holder(machine) if machine else "free"))
@@ -337,6 +421,11 @@ def cmd_status(ctx: Context, as_json: bool) -> int:
         state = "LIVE" if row["live"] else "stale"
         desc = leases.describe_lease(lease, now) if lease else "slot=%s (unreadable)" % row["slot"]
         ctx.say("lease %s%s %s" % (state, " (this worktree)" if row["mine"] else "", desc))
+    for slot in unleased:
+        ctx.say("KSP running from %s with no live lease (counts against the cap)" % slot)
+    ctx.say("copies in use: %d" % (len(live) + len(unleased)))
+    for place, entry in enumerate(waiting, 1):
+        ctx.say("waiting %d: %s" % (place, leases.describe_waiting(entry, now)))
     if ref is not None and not any(r["mine"] for r in rows):
         ctx.say("this worktree's reference names %s, but the registry no longer has it"
                 % ref.get("slot"))
@@ -361,8 +450,10 @@ def main(argv=None, ctx: Optional[Context] = None) -> int:
                        help="time to live after the last renew (default 3; every leased run "
                             "renews at each attempt)")
     claim.add_argument("--cap", type=int, default=leases.DEFAULT_CAP,
-                       help="most live leases on the machine (default 2 while the owner uses "
+                       help="most copies in use on the machine, leased or running (default 2 while the owner uses "
                             "the PC; 3 when away)")
+    claim.add_argument("--wait", type=float, default=0.0, metavar="MINUTES",
+                       help="keep asking, in turn, for up to this many minutes")
     renew = sub.add_parser("renew", help="push this worktree's lease expiry out")
     renew.add_argument("--ttl-hours", type=float)
     sub.add_parser("release", help="give this worktree's copy back")
@@ -380,10 +471,15 @@ def main(argv=None, ctx: Optional[Context] = None) -> int:
                     slots.slot_name(args.profile, args.copy)
                 else:
                     slots.slot_name(args.profile, 1)
+                if not 0 <= args.wait <= MAX_WAIT_MINUTES:
+                    raise leases.LeaseError("--wait must be 0..%d minutes" % MAX_WAIT_MINUTES)
+                if not args.owner.strip():
+                    raise leases.LeaseError("a lease needs an owner label")
             except (leases.LeaseError, slots.SlotError) as exc:
                 ctx.say("REFUSED (bad-argument): %s" % exc)
                 return EXIT_REFUSED
-            return cmd_claim(ctx, args.owner, args.profile, args.copy, ttl, cap)
+            return cmd_claim_waiting(ctx, args.wait * 60, args.owner, args.profile, args.copy,
+                                     ttl, cap)
         if args.cmd == "renew":
             try:
                 ttl = _ttl_from_hours(args.ttl_hours)

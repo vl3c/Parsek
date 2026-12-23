@@ -20,6 +20,10 @@ namespace Parsek
             animationRestSampleCache.Clear();
             nozzleGlowSampleCache.Clear();
             waterfallLightFxPlanCache.Clear();
+            waterfallPlumePlanCache.Clear();
+            waterfallTemplateCache.Clear();
+            waterfallModelCache.Clear();
+            laterNamesakesCache.Clear();
             modClipSampleCache.Clear();
         }
 
@@ -209,6 +213,7 @@ namespace Parsek
                 }
 
                 AnimationState animState = anim[animationName];
+                StopOtherClips(anim);
                 animState.enabled = true;
                 animState.weight = 1f;
 

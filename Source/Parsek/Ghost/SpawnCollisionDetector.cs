@@ -101,7 +101,9 @@ namespace Parsek
                 bounds.Encapsulate(partBounds);
             }
 
-            ParsekLog.Verbose(Tag,
+            // Runs on every retry of a held spawn, and once per vessel standing near a landed one.
+            ParsekLog.VerboseRateLimited(Tag,
+                "bounds-from-parts|" + parts.Count.ToString(IC) + "|" + bounds.size.sqrMagnitude.ToString("F1", IC),
                 $"ComputeBoundsFromParts: {parts.Count} parts — center=({bounds.center.x.ToString("F2", IC)},{bounds.center.y.ToString("F2", IC)},{bounds.center.z.ToString("F2", IC)}) " +
                 $"size=({bounds.size.x.ToString("F2", IC)},{bounds.size.y.ToString("F2", IC)},{bounds.size.z.ToString("F2", IC)})");
 
@@ -308,17 +310,17 @@ namespace Parsek
         //  KSC exclusion zone (pure, unit-testable)
         // ────────────────────────────────────────────────────────────
 
-        /// <summary>KSC launch pad latitude in degrees.</summary>
-        internal const double KscPadLatitude = -0.0972;
+        /// <summary>Stock KSC launch pad latitude in degrees (<see cref="HomeSpaceCenter.StockPadLatitude"/>).</summary>
+        internal const double KscPadLatitude = HomeSpaceCenter.StockPadLatitude;
 
-        /// <summary>KSC launch pad longitude in degrees.</summary>
-        internal const double KscPadLongitude = -74.5575;
+        /// <summary>Stock KSC launch pad longitude in degrees (<see cref="HomeSpaceCenter.StockPadLongitude"/>).</summary>
+        internal const double KscPadLongitude = HomeSpaceCenter.StockPadLongitude;
 
-        /// <summary>KSC runway start (west threshold) latitude in degrees.</summary>
-        internal const double KscRunwayLatitude = -0.0502;
+        /// <summary>Stock KSC runway start spot latitude in degrees (<see cref="HomeSpaceCenter.StockRunwayStartLatitude"/>).</summary>
+        internal const double KscRunwayLatitude = HomeSpaceCenter.StockRunwayStartLatitude;
 
-        /// <summary>KSC runway start (west threshold) longitude in degrees.</summary>
-        internal const double KscRunwayLongitude = -74.7300;
+        /// <summary>Stock KSC runway start spot longitude in degrees (<see cref="HomeSpaceCenter.StockRunwayStartLongitude"/>).</summary>
+        internal const double KscRunwayLongitude = HomeSpaceCenter.StockRunwayStartLongitude;
 
         /// <summary>
         /// Default exclusion radius in meters around KSC infrastructure points.
@@ -329,15 +331,16 @@ namespace Parsek
 
         /// <summary>
         /// Pure decision: is the given lat/lon within any KSC exclusion zone?
-        /// Checks launch pad and runway start point.
+        /// Checks the launch pad and the runway start spot.
         /// Uses flat-Earth surface distance approximation (valid for short distances).
         /// Only meaningful on the home world (Kerbin) — caller must check body.isHomeWorld.
         /// </summary>
         internal static bool IsWithinKscExclusionZone(
             double latitude, double longitude, double bodyRadius, double exclusionRadiusMeters)
         {
-            double padDist = LaunchSiteSurfaceDistance(latitude, longitude, KscPadLatitude, KscPadLongitude, bodyRadius);
-            double runwayDist = LaunchSiteSurfaceDistance(latitude, longitude, KscRunwayLatitude, KscRunwayLongitude, bodyRadius);
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
+            double padDist = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude, home.PadLatitude, home.PadLongitude, bodyRadius);
+            double runwayDist = LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude, home.RunwayStartLatitude, home.RunwayStartLongitude, bodyRadius);
 
             bool withinPad = padDist < exclusionRadiusMeters;
             bool withinRunway = runwayDist < exclusionRadiusMeters;
@@ -367,15 +370,13 @@ namespace Parsek
         internal static KscExclusionZone ClassifyKscExclusionZone(
             double latitude, double longitude, double bodyRadius, double exclusionRadiusMeters)
         {
-            if (double.IsNaN(latitude) || double.IsNaN(longitude)
-                || double.IsNaN(bodyRadius) || bodyRadius <= 0.0)
-                return KscExclusionZone.None;
-
-            double padDist = LaunchSiteSurfaceDistance(latitude, longitude, KscPadLatitude, KscPadLongitude, bodyRadius);
-            if (padDist < exclusionRadiusMeters)
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
+            LaunchArea pad = LaunchArea.Circle(home.PadLatitude, home.PadLongitude, exclusionRadiusMeters);
+            if (LaunchAreaGeometry.Contains(pad, latitude, longitude, bodyRadius))
                 return KscExclusionZone.Pad;
-            double runwayDist = LaunchSiteSurfaceDistance(latitude, longitude, KscRunwayLatitude, KscRunwayLongitude, bodyRadius);
-            if (runwayDist < exclusionRadiusMeters)
+            LaunchArea runway = LaunchArea.Circle(
+                home.RunwayStartLatitude, home.RunwayStartLongitude, exclusionRadiusMeters);
+            if (LaunchAreaGeometry.Contains(runway, latitude, longitude, bodyRadius))
                 return KscExclusionZone.Runway;
             return KscExclusionZone.None;
         }
@@ -401,10 +402,10 @@ namespace Parsek
         /// <para>Rules: a non-EVA vessel (an EVA kerbal has no vessel to park and its pad
         /// spawn was never blocked) whose effective terminal state is Landed or Splashed
         /// (<see cref="VesselSpawner.IsSurfaceTerminal"/>, "at rest on the surface"; a
-        /// Splashed end inside a 50 m circle on the pad or the runway threshold is not
+        /// Splashed end inside a 50 m circle on the pad or the runway start spot is not
         /// physically reachable and is accepted only so there is one surface-terminal
         /// definition), on the home world, whose end position lies inside the pad or
-        /// runway-threshold circle of <see cref="DefaultKscExclusionRadiusMeters"/>. Any
+        /// runway start circle of <see cref="DefaultKscExclusionRadiusMeters"/>. Any
         /// other terminal (Orbiting, SubOrbital, Destroyed, Recovered, Docked, Boarded, or
         /// no evidence) is not a parked vessel and is never retired. Whether the recording
         /// is the FINAL segment of its flight is the caller's gate: the spawn entry points
@@ -438,12 +439,13 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The end-of-flight retirement predicate over EVERY stock launch site (owner ruling
-        /// 2026-09-27): the same rules as <see cref="DecideKscEndOfFlightRetirement"/> (which
-        /// is this with no non-KSC circles), with the KSC pad / runway circles checked first
-        /// and unchanged, then <paramref name="altSiteCircles"/> (the Making History sites,
-        /// <see cref="LaunchSiteExclusionZones.GetAltSiteCircles"/>). All stock sites are on
-        /// the home world. A snapshot-sourced position retires only when the known trajectory
+        /// The end-of-flight retirement predicate over EVERY launch site (owner ruling
+        /// 2026-09-27; mod sites on every body 2026-12-22): the same rules as
+        /// <see cref="DecideKscEndOfFlightRetirement"/> (which is this with no non-KSC circles),
+        /// with the KSC pad / runway circles checked first on the home world, then the
+        /// <paramref name="altSiteCircles"/> standing on <paramref name="bodyName"/> (the Making
+        /// History sites and every site a mod registered,
+        /// <see cref="LaunchSiteExclusionZones.GetAltSiteCircles"/>). A snapshot-sourced position retires only when the known trajectory
         /// endpoint also lies in a launch-site circle.
         /// </summary>
         internal static LaunchSiteZoneHit DecideLaunchSiteEndOfFlightRetirement(
@@ -456,20 +458,21 @@ namespace Parsek
             IList<LaunchSiteCircle> altSiteCircles,
             bool positionIsSnapshot = false,
             double endpointLatitude = double.NaN,
-            double endpointLongitude = double.NaN)
+            double endpointLongitude = double.NaN,
+            string bodyName = null)
         {
-            if (isEva || !bodyIsHomeWorld)
+            if (isEva)
                 return LaunchSiteZoneHit.None;
             if (!VesselSpawner.IsSurfaceTerminal(effectiveTerminal))
                 return LaunchSiteZoneHit.None;
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
-                latitude, longitude, bodyRadius, DefaultKscExclusionRadiusMeters, altSiteCircles);
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
+                bodyName, bodyIsHomeWorld, latitude, longitude, bodyRadius, DefaultKscExclusionRadiusMeters, altSiteCircles);
             if (!hit.IsHit)
                 return hit;
             if (positionIsSnapshot
                 && !double.IsNaN(endpointLatitude) && !double.IsNaN(endpointLongitude)
-                && !LaunchSiteExclusionZones.Classify(
-                    endpointLatitude, endpointLongitude, bodyRadius,
+                && !LaunchSiteExclusionZones.ClassifyOnBody(
+                    bodyName, bodyIsHomeWorld, endpointLatitude, endpointLongitude, bodyRadius,
                     DefaultKscExclusionRadiusMeters, altSiteCircles).IsHit)
                 return LaunchSiteZoneHit.None;
             return hit;
@@ -490,44 +493,6 @@ namespace Parsek
             return Math.Sqrt(dx * dx + dy * dy);
         }
 
-        /// <summary>
-        /// A longitude difference in degrees brought into (-180, 180]. A difference already in
-        /// that range is returned unchanged, bit for bit; only a wound difference (a stored
-        /// longitude such as -434.5, which is -74.5) moves. NaN or infinity gives NaN.
-        /// </summary>
-        internal static double WrapLongitudeDeltaDegrees(double deltaDegrees)
-        {
-            if (deltaDegrees > -180.0 && deltaDegrees <= 180.0)
-                return deltaDegrees;
-            if (double.IsNaN(deltaDegrees) || double.IsInfinity(deltaDegrees))
-                return double.NaN;
-            double wrapped = deltaDegrees % 360.0;
-            if (wrapped > 180.0)
-                wrapped -= 360.0;
-            else if (wrapped <= -180.0)
-                wrapped += 360.0;
-            return wrapped;
-        }
-
-        /// <summary>
-        /// <see cref="SurfaceDistance"/> with the longitude difference wrapped
-        /// (<see cref="WrapLongitudeDeltaDegrees"/>), for the launch-site circles: recorded
-        /// longitudes are not always in [-180, 180], and a point over the pad stored wound by
-        /// a full turn must still read as over the pad. Identical to
-        /// <see cref="SurfaceDistance"/> whenever the two longitudes differ by at most 180
-        /// degrees.
-        /// </summary>
-        internal static double LaunchSiteSurfaceDistance(
-            double lat1, double lon1, double lat2, double lon2, double bodyRadius)
-        {
-            double dLat = (lat1 - lat2) * Math.PI / 180.0;
-            double dLon = WrapLongitudeDeltaDegrees(lon1 - lon2) * Math.PI / 180.0;
-            double avgLat = (lat1 + lat2) * 0.5 * Math.PI / 180.0;
-            double dx = dLon * Math.Cos(avgLat) * bodyRadius;
-            double dy = dLat * bodyRadius;
-            return Math.Sqrt(dx * dx + dy * dy);
-        }
-
         // ────────────────────────────────────────────────────────────
         //  Landed-spawn de-overlap (pure, unit-testable)
         // ────────────────────────────────────────────────────────────
@@ -538,7 +503,8 @@ namespace Parsek
         /// leaf recordings of the SAME craft delivered to the SAME ground base land
         /// within a few metres of each other; without de-overlap they stack and explode
         /// when the player loads them into physics range. 15m clears a typical small/medium
-        /// rover footprint plus margin without scattering deliveries across the map.
+        /// rover footprint plus margin without scattering deliveries across the map. A pair of
+        /// larger ships is kept apart by the ground they cover (<see cref="LandedFootprint"/>).
         /// </summary>
         internal const double DefaultLandedSpawnSeparationMeters = 15.0;
 
@@ -560,13 +526,16 @@ namespace Parsek
             public double NearestBlockerMeters;
             /// <summary>True when the spiral exhausted without finding a clear slot (still returns the last candidate).</summary>
             public bool Exhausted;
+            /// <summary>True when the proposed position kept the minimum separation and only the ships' own size made it overlap.</summary>
+            public bool NudgedForSize;
         }
 
         /// <summary>
         /// Pure decision: compute a non-overlapping landed spawn position. Given a proposed
         /// (lat, lon) and the positions of existing same-body landed vessels, returns the
         /// proposed position unchanged when it is already at least <paramref name="minSeparationMeters"/>
-        /// from every existing vessel; otherwise spirals outward in fixed-metre steps (east/north
+        /// from every existing vessel and the ground the two ships cover does not meet
+        /// (<see cref="LandedFootprintsOverlap"/>); otherwise spirals outward in fixed-metre steps (east/north
         /// geodesic offsets, small-angle on a sphere) until a clear slot is found or the spiral
         /// is exhausted.
         ///
@@ -577,19 +546,23 @@ namespace Parsek
         /// </summary>
         /// <param name="proposedLat">Proposed spawn latitude (degrees).</param>
         /// <param name="proposedLon">Proposed spawn longitude (degrees).</param>
-        /// <param name="existing">Existing same-body landed vessel positions (lat, lon) in degrees.</param>
+        /// <param name="existing">Existing same-body landed vessels, their footprints on the axes of the proposed spot.</param>
         /// <param name="minSeparationMeters">Minimum lateral clearance to enforce.</param>
         /// <param name="bodyRadius">Body radius (metres) for the lat/lon -> metre conversion.</param>
+        /// <param name="spawnFootprint">The ground the new ship covers; unknown leaves the minimum separation alone.</param>
         internal static DeOverlapResult ComputeDeOverlappedLandedSpawn(
             double proposedLat,
             double proposedLon,
-            IList<(double lat, double lon)> existing,
+            IList<LandedSpot> existing,
             double minSeparationMeters,
-            double bodyRadius)
+            double bodyRadius,
+            LandedFootprint spawnFootprint = default)
         {
             double nearestProposed = NearestExistingDistance(proposedLat, proposedLon, existing, bodyRadius);
+            bool forSize = nearestProposed >= minSeparationMeters
+                && OverlapsAnyFootprint(proposedLat, proposedLon, spawnFootprint, existing, bodyRadius);
 
-            if (nearestProposed >= minSeparationMeters)
+            if (nearestProposed >= minSeparationMeters && !forSize)
             {
                 return new DeOverlapResult
                 {
@@ -629,7 +602,8 @@ namespace Parsek
                     double candLon = proposedLon + east * metersToDegLon;
 
                     double nearest = NearestExistingDistance(candLat, candLon, existing, bodyRadius);
-                    if (nearest >= minSeparationMeters)
+                    if (nearest >= minSeparationMeters
+                        && !OverlapsAnyFootprint(candLat, candLon, spawnFootprint, existing, bodyRadius))
                     {
                         return new DeOverlapResult
                         {
@@ -639,6 +613,7 @@ namespace Parsek
                             NudgeMeters = ringRadius,
                             NearestBlockerMeters = nearest,
                             Exhausted = false,
+                            NudgedForSize = forSize,
                         };
                     }
                     if (nearest > bestClearance)
@@ -660,6 +635,7 @@ namespace Parsek
                 NudgeMeters = SurfaceDistance(bestLat, bestLon, proposedLat, proposedLon, bodyRadius),
                 NearestBlockerMeters = bestClearance,
                 Exhausted = true,
+                NudgedForSize = forSize,
             };
         }
 
@@ -668,7 +644,7 @@ namespace Parsek
         /// Returns <see cref="double.MaxValue"/> for an empty/null list.
         /// </summary>
         internal static double NearestExistingDistance(
-            double lat, double lon, IList<(double lat, double lon)> existing, double bodyRadius)
+            double lat, double lon, IList<LandedSpot> existing, double bodyRadius)
         {
             if (existing == null || existing.Count == 0)
                 return double.MaxValue;
@@ -676,7 +652,7 @@ namespace Parsek
             double nearest = double.MaxValue;
             for (int i = 0; i < existing.Count; i++)
             {
-                double d = SurfaceDistance(lat, lon, existing[i].lat, existing[i].lon, bodyRadius);
+                double d = SurfaceDistance(lat, lon, existing[i].Lat, existing[i].Lon, bodyRadius);
                 if (d < nearest) nearest = d;
             }
             return nearest;

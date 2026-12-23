@@ -20,21 +20,22 @@ namespace Parsek
     // (MapBodyFixedShiftSeconds, the polyline leg longitude's and the flight mesh's), so the
     // conic, the polyline fill, the plain markers and the mesh agree. On the fall's own body
     // that shift is the phasing knob's alone: every replay set holding the recording counts its
-    // ground ending's body as surface-coupled.
+    // ground ending's body as surface-coupled. A moon passed on the way down is orbit-only for the
+    // set, so its leg takes the fall body's shift, never the moon's own (it would undo the turn).
     //
     // Only an Orbit built for display takes the turn. Stored segments, cache identities and
     // the comparisons against recorded segments keep reading the raw segment.
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
-        /// The longitude shift (seconds of spin, the
+        /// The turn (its shift is seconds of spin, the
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) the map
         /// draws a recorded body-fixed point on <paramref name="bodyName"/> at: the flight
         /// positioner's (<see cref="LoopTurnBack.BodyFixedShiftFor"/>), the whole replay offset on
         /// an orbit-only body and the phasing knob's shift on any other. The polyline leg
         /// longitude and the map's conic turn both read it. Pure.
         /// </summary>
-        internal static double MapBodyFixedShiftSeconds(LoopTurnBack turnBack, string bodyName)
+        internal static BodyFixedTurn MapBodyFixedShiftSeconds(LoopTurnBack turnBack, string bodyName)
             => turnBack.BodyFixedShiftFor(bodyName);
 
         /// <summary>
@@ -42,8 +43,8 @@ namespace Parsek
         /// for a map conic drawn <paramref name="replayOffsetSeconds"/> (live UT minus drawn UT,
         /// the loop epoch shift) behind the live clock: non-zero only for a loop replay (an offset
         /// of at least <see cref="LoopTurnBack.MinSeconds"/>) of a segment that is part of a
-        /// predicted path ending on the ground of its own body
-        /// (<see cref="IsGroundEndingPredictedTail"/>). Pure.
+        /// predicted path ending on the ground of its own body, or passing a moon that stands over
+        /// that ground (<see cref="ResolveTailTurnBody"/>, whose body also gives the shift).
         /// </summary>
         internal static double ResolveMapTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, double replayOffsetSeconds,
@@ -54,7 +55,9 @@ namespace Parsek
             // Only the difference playbackUT - currentUT is read: the drawn UT minus the live UT.
             return ResolveTailPlanetTurnSeconds(
                 traj, segment, isReplay: true, playbackUT: -replayOffsetSeconds, currentUT: 0.0,
-                bodyFixedShiftSeconds: MapBodyFixedShiftSeconds(turnBack, segment.bodyName));
+                bodyFixedShiftSeconds: MapBodyFixedShiftSeconds(
+                    // The body it ends on the ground of never takes a launch turn: the shift is all of it.
+                    turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName).Seconds);
         }
 
         /// <summary>

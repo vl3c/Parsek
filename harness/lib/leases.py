@@ -23,8 +23,17 @@ How the pieces fit (I/O lives in ``provision/leaseio.py`` and
   holder (a serial run.py, a plain provision.py, the parallel runner) refuses
   while any live lease exists, checked AFTER it took the machine lock. So a
   lease and a machine owner can never both hold the PC.
-- At most ``cap`` live leases at once (default 2: the owner's "two KSPs while I
-  use the PC" rule; 3 when the owner is away).
+- At most ``cap`` copies in use at once (default 2: the owner's "two KSPs while I
+  use the PC" rule; 3 when the owner is away). A copy is in use when it has a
+  live lease OR a KSP is running from it, so a game no lease accounts for still
+  takes its place. Only installs under ``automation/`` count: a KSP anywhere
+  else (the owner's own Steam game) is never counted.
+- Refused claims wait in turn. A claim refused because the copies are taken puts
+  its worktree on the waiting list (``automation/.ksp-copy-waiting.json``), and a
+  place that frees up goes to the worktree that has waited longest among those
+  that could take it (``decide_turn``). A worktree that stops asking for
+  ``WAIT_TTL_SECONDS`` drops out. The list only orders claims: it never frees,
+  shortens or takes a lease, and it never lifts the cap.
 - A lane that moves the cursor or takes the foreground (``parallel.exclusive_reason``)
   cannot fly under a lease; it needs the machine (no live lease).
 - The DLL pin: a claim pins the copy's deployed Parsek.dll (when it has one),
@@ -33,10 +42,11 @@ How the pieces fit (I/O lives in ``provision/leaseio.py`` and
   refused before boot instead of flying somebody else's build.
 """
 
+import math
 import os
 import secrets
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 import slots
 
@@ -63,8 +73,21 @@ CLAIM_NEW = "claimed"
 CLAIM_ALREADY_HELD = "already-held"
 CLAIM_CAP_REACHED = "cap-reached"
 CLAIM_SLOT_LEASED = "slot-leased"
+CLAIM_SLOT_FLYING = "slot-flying"
 CLAIM_NO_FREE_COPY = "no-free-copy"
 CLAIM_HOLDS_OTHER_SLOT = "holds-another-slot"
+CLAIM_SLOT_LOCKED = "slot-locked"
+CLAIM_NOT_YOUR_TURN = "waiting-turn"
+
+# Refusals that end by themselves when a copy frees up: these wait in turn.
+WAITABLE_REASONS = frozenset({CLAIM_CAP_REACHED, CLAIM_SLOT_LEASED, CLAIM_SLOT_FLYING,
+                              CLAIM_NO_FREE_COPY, CLAIM_SLOT_LOCKED, CLAIM_NOT_YOUR_TURN})
+
+# The waiting list: one entry per worktree. The name must not start with
+# LEASE_PREFIX, or every checkout would read the file as a lease.
+WAITING_FILE_NAME = ".ksp-copy-waiting.json"
+WAITING_SCHEMA = "parsek-ksp-copy-waiting/1"
+WAIT_TTL_SECONDS = 300
 
 # decide_use reasons
 USE_OK = "ok"
@@ -93,15 +116,10 @@ def lease_path(umbrella_root: str, slot: str) -> str:
 
 
 def slot_from_lease_name(filename: str) -> Optional[str]:
-    """The slot a registry file name belongs to, or None (temp files, other names)."""
-    if not (filename.startswith(LEASE_PREFIX) and filename.endswith(LEASE_SUFFIX)):
-        return None
-    slot = filename[len(LEASE_PREFIX):-len(LEASE_SUFFIX)]
-    try:
-        slots.parse_slot_name(slot)
-    except slots.SlotError:
-        return None
-    return slot
+    """The slot a registry file name belongs to, or None (temp files, other names).
+    A lease on a profile this checkout does not know counts like any other
+    (``slots.slot_from_file_name``)."""
+    return slots.slot_from_file_name(filename, LEASE_PREFIX, LEASE_SUFFIX)
 
 
 def worktree_lease_path(worktree_root: str) -> str:
@@ -241,10 +259,11 @@ def describe_lease(lease: Mapping, now: float) -> str:
     end = expires_at(lease)
     left = "?" if end is None else ("%dm" % max(0, int((end - now) // 60)))
     pin = lease.get("dllSha256")
-    return "slot=%s owner=%s worktree=%s since=%s expiresIn=%s dll=%s%s" % (
+    return "slot=%s owner=%s worktree=%s since=%s expiresIn=%s dll=%s%s%s" % (
         lease.get("slot"), lease.get("owner") or "?", lease.get("worktree") or "?",
         lease.get("claimedIso") or "?", left, (pin[:12] if pin else "unpinned"),
-        (" (%s)" % lease.get("dllSource")) if pin and lease.get("dllSource") else "")
+        (" (%s)" % lease.get("dllSource")) if pin and lease.get("dllSource") else "",
+        "" if slots.is_known_slot(lease.get("slot")) else " (profile unknown to this checkout)")
 
 
 # ---------------------------------------------------------------------------
@@ -262,7 +281,8 @@ class ClaimDecision:
 
 def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: str,
                  worktree: str, cap: int = DEFAULT_CAP, copy: Optional[int] = None,
-                 provisioned_slots: Iterable[str] = ()) -> ClaimDecision:
+                 provisioned_slots: Iterable[str] = (),
+                 flying_slots: Iterable[str] = ()) -> ClaimDecision:
     """Which slot this worktree gets, or why not.
 
     - A worktree holds at most one lease: claiming again returns the slot it
@@ -270,11 +290,19 @@ def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: s
     - ``copy`` asks for one copy; without it the lowest-numbered free copy of
       ``profile`` is chosen, provisioned copies first (so a thread that wants to
       provision its own may still pass ``--copy``).
-    - At most ``cap`` live leases machine-wide."""
+    - At most ``cap`` copies in use machine-wide: live leases plus
+      ``flying_slots``, the ``automation/`` copies a KSP is running from now
+      (``slotrun.automation_slots_flying``)."""
     live = live_leases(leases, now)
+    unleased = sorted(set(flying_slots) - set(live))
     wanted = slots.slot_name(profile, copy) if copy is not None else None
     for slot, lease in sorted(live.items()):
         if same_worktree(lease.get("worktree"), worktree):
+            if not slots.is_known_slot(slot):
+                return ClaimDecision(False, CLAIM_HOLDS_OTHER_SLOT, slot,
+                                     "this worktree already leases %s, a profile unknown to this "
+                                     "checkout; release it from the branch that claimed it, or "
+                                     "wait until it expires" % slot)
             if wanted is not None and wanted != slot:
                 return ClaimDecision(False, CLAIM_HOLDS_OTHER_SLOT, slot,
                                      "this worktree already leases %s; release it first" % slot)
@@ -283,16 +311,22 @@ def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: s
     if wanted is not None and wanted in live:
         return ClaimDecision(False, CLAIM_SLOT_LEASED, wanted,
                              describe_lease(live[wanted], now))
-    if len(live) >= cap:
+    if wanted is not None and wanted in unleased:
+        return ClaimDecision(False, CLAIM_SLOT_FLYING, wanted,
+                             "a KSP is running from %s with no live lease" % wanted)
+    if len(live) + len(unleased) >= cap:
         return ClaimDecision(False, CLAIM_CAP_REACHED, None,
-                             "%d live lease(s), cap %d: %s" % (
-                                 len(live), cap,
-                                 "; ".join(describe_lease(l, now) for _s, l in sorted(live.items()))))
+                             "%d copies in use (%d live lease(s), %d running KSP(s) with no "
+                             "lease), cap %d: %s" % (
+                                 len(live) + len(unleased), len(live), len(unleased), cap,
+                                 "; ".join([describe_lease(l, now) for _s, l in sorted(live.items())]
+                                           + ["slot=%s KSP running, no lease" % s
+                                              for s in unleased])))
     if wanted is not None:
         return ClaimDecision(True, CLAIM_NEW, wanted, "requested copy %d" % copy)
     provisioned = set(provisioned_slots)
     candidates = [slots.slot_name(profile, k) for k in range(1, slots.MAX_COPIES + 1)]
-    free = [s for s in candidates if s not in live]
+    free = [s for s in candidates if s not in live and s not in unleased]
     ready = [s for s in free if s in provisioned]
     if ready:
         return ClaimDecision(True, CLAIM_NEW, ready[0], "lowest free provisioned copy")
@@ -301,6 +335,134 @@ def decide_claim(leases: Mapping[str, Optional[Mapping]], now: float, profile: s
                              "no free provisioned copy; %s must be provisioned under the lease"
                              % free[0])
     return ClaimDecision(False, CLAIM_NO_FREE_COPY, None, "every copy of %s is leased" % profile)
+
+
+# ---------------------------------------------------------------------------
+# The waiting list
+# ---------------------------------------------------------------------------
+
+
+def waiting_path(umbrella_root: str) -> str:
+    return os.path.join(umbrella_root, slots.AUTOMATION_DIR, WAITING_FILE_NAME)
+
+
+def live_waiting(entries: Iterable, now: float) -> List[Dict]:
+    """The well-formed entries that asked within ``WAIT_TTL_SECONDS``, longest
+    waiting first, one per worktree. Anything else is dropped."""
+    out: List[Dict] = []
+    for entry in entries:
+        if not isinstance(entry, Mapping):
+            continue
+        first, last = _num(entry.get("firstAskedAt")), _num(entry.get("lastAskedAt"))
+        worktree, profile = entry.get("worktree"), entry.get("profile")
+        cap, copy = entry.get("cap"), entry.get("copy")
+        if (first is None or last is None or not math.isfinite(first)
+                or not math.isfinite(last) or abs(now - last) > WAIT_TTL_SECONDS
+                or not isinstance(worktree, str) or not worktree
+                or not isinstance(profile, str) or not profile
+                or not isinstance(cap, int) or not (copy is None or isinstance(copy, int))):
+            continue
+        out.append(dict(entry))
+    out.sort(key=lambda e: float(e["firstAskedAt"]))
+    seen, unique = set(), []
+    for entry in out:
+        key = _path_key(entry["worktree"])
+        if key not in seen:
+            seen.add(key)
+            unique.append(entry)
+    return unique
+
+
+def with_waiting(entries: Iterable, now: float, worktree: str, owner: str, profile: str,
+                 copy: Optional[int], cap: int) -> List[Dict]:
+    """The list after ``worktree`` asked again: it keeps the place it has (and
+    may ask for something else), or joins at the end."""
+    live = live_waiting(entries, now)
+    first = next((e["firstAskedAt"] for e in live if same_worktree(e["worktree"], worktree)), now)
+    mine = {"worktree": worktree, "owner": owner, "profile": profile, "copy": copy, "cap": cap,
+            "firstAskedAt": float(first), "lastAskedAt": float(now)}
+    return live_waiting([e for e in live if not same_worktree(e["worktree"], worktree)] + [mine],
+                        now)
+
+
+def without_waiting(entries: Iterable, now: float, worktree: str) -> List[Dict]:
+    return [e for e in live_waiting(entries, now) if not same_worktree(e["worktree"], worktree)]
+
+
+def describe_waiting(entry: Mapping, now: float) -> str:
+    copy = entry.get("copy")
+    return "owner=%s wants=%s%s cap=%s waiting=%dm lastAsked=%ds ago worktree=%s" % (
+        entry.get("owner") or "?", entry.get("profile"), "" if copy is None else " copy %d" % copy,
+        entry.get("cap"), max(0, int((now - entry["firstAskedAt"]) // 60)),
+        max(0, int(now - entry["lastAskedAt"])), entry.get("worktree"))
+
+
+def _slot_for_waiting(entry: Mapping, leases: Mapping[str, Optional[Mapping]], now: float,
+                      provisioned_slots: Iterable[str], flying_slots: Iterable[str],
+                      locked_slots: Iterable[str]) -> Optional[str]:
+    """The copy ``entry`` would get now, or None when it could not take one."""
+    profile, copy, cap = entry["profile"], entry.get("copy"), entry["cap"]
+    if profile in slots.PROFILE_PORT_BASE:
+        try:
+            decision = decide_claim(leases, now, profile, entry["worktree"], cap=cap, copy=copy,
+                                    provisioned_slots=provisioned_slots,
+                                    flying_slots=flying_slots)
+        except slots.SlotError:
+            return None
+        if not decision.ok or decision.reason == CLAIM_ALREADY_HELD:
+            return None
+        return None if decision.slot in set(locked_slots) else decision.slot
+    # A profile only a newer checkout knows: it waits its turn like any other,
+    # judged by the cap and, when it asked for one copy, by that copy's name.
+    live = live_leases(leases, now)
+    if any(same_worktree(l.get("worktree"), entry["worktree"]) for l in live.values()):
+        return None
+    used = set(live) | set(flying_slots)
+    name = profile if copy in (None, 1) else "%s-%d" % (profile, copy)
+    if len(used) >= cap or (copy is not None and name in used):
+        return None
+    while name in used:
+        name += "+"   # any free copy will do; only the place it takes matters here
+    return None if name in set(locked_slots) else name
+
+
+def decide_turn(leases: Mapping[str, Optional[Mapping]], now: float, profile: str,
+                worktree: str, waiting: Iterable, cap: int = DEFAULT_CAP,
+                copy: Optional[int] = None, provisioned_slots: Iterable[str] = (),
+                flying_slots: Iterable[str] = (), locked_slots: Iterable[str] = (),
+                ) -> ClaimDecision:
+    """``decide_claim``, then first come first served.
+
+    Every worktree that has waited longer and could take a copy now gets one set
+    aside; the claim passes only when it still fits beside them. One that could
+    not take a copy anyway (its lower cap, its copy in use) holds nobody up.
+    ``provisioned_slots`` spans every profile."""
+    provisioned = list(provisioned_slots)
+    decision = decide_claim(leases, now, profile, worktree, cap=cap, copy=copy,
+                            provisioned_slots=provisioned, flying_slots=flying_slots)
+    if not decision.ok or decision.reason == CLAIM_ALREADY_HELD:
+        return decision
+    aside: Dict[str, Optional[Mapping]] = dict(leases)
+    ahead: List[Mapping] = []
+    for entry in live_waiting(waiting, now):
+        if same_worktree(entry["worktree"], worktree):
+            break
+        slot = _slot_for_waiting(entry, aside, now, provisioned, flying_slots, locked_slots)
+        if slot is None:
+            continue
+        aside[slot] = {"slot": slot, "token": "set-aside", "owner": entry.get("owner"),
+                       "worktree": entry["worktree"], "renewedAt": float(now),
+                       "ttlSeconds": WAIT_TTL_SECONDS}
+        ahead.append(entry)
+    if not ahead:
+        return decision
+    beside = decide_claim(aside, now, profile, worktree, cap=cap, copy=copy,
+                          provisioned_slots=provisioned, flying_slots=flying_slots)
+    if beside.ok:
+        return beside
+    return ClaimDecision(False, CLAIM_NOT_YOUR_TURN, None,
+                         "a copy is free, but %d waited longer: %s" % (
+                             len(ahead), "; ".join(describe_waiting(e, now) for e in ahead)))
 
 
 @dataclass(frozen=True)
@@ -362,7 +524,3 @@ def parse_ksp_lease_ref(obj) -> Optional[Dict]:
     except slots.SlotError:
         return None
     return dict(obj)
-
-
-def provisioned_slot_names(dir_names: Sequence[str], profile: str) -> List[str]:
-    return slots.discover_slots(dir_names, [profile])

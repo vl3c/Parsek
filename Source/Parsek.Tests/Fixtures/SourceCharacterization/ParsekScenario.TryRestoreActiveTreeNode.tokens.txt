@@ -50,6 +50,7 @@ C:RecordingSidecarStore.LoadRecordingFiles
 A:sidecarHydrationFailures
 A:staleEpochHydrationFailures
 C:TryDeclineDiscardedActiveTree
+C:TryDeclineParkedCopyOfSetAsideTree
 C:ShouldKeepPendingTreeAfterHydrationFailure
 C:ParsekLog.Warn
 S:"Scenario"
@@ -58,6 +59,7 @@ S:$"'{PendingTreeSlot.PendingTree.TreeName}' because saved active tree "
 S:$"'{tree.TreeName}' had {staleEpochHydrationFailures} stale-sidecar epoch failure(s)"
 A:salvagedHydrationFailures
 C:RestoreHydrationFailedRecordingsFromPendingTree
+C:TryHoldFlightWithUnreadableRoot
 A:droppedHydrationFailures
 C:DropFailedSidecarHydrationRecordings
 S:"TryRestoreActiveTreeNode"

@@ -5,7 +5,7 @@
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies how the timeline aggregates and presents data from the flight recorder system (see `parsek-flight-recorder-design.md`) and the game actions system (see `parsek-game-actions-and-resources-recorder-design.md`).*
 
 **Version:** 1.0 (Implemented in v0.7)
-**Status:** Complete. Kept current through v0.10.5: the window layout in section 5 covers the Rewind/FF, Re-Fly and Career views (the Career view with its contract / strategy slot counts replaced the removed Career window), the six-button time range, Unfinished Flight Fly / Seal rows and the row hovers.
+**Status:** Complete. Kept current with each change: the window layout in section 5 covers the Rewind/FF, Re-Fly and Career views (the Career view with its contract / strategy slot counts replaced the removed Career window), the six-button time range, Unfinished Flight Fly / Seal rows and the row hovers.
 **Out of scope:** Recording, playback, ghost visuals, vessel spawning. See `parsek-flight-recorder-design.md`. Resource tracking, ledger, recalculation engine. See `parsek-game-actions-and-resources-recorder-design.md`. Vessel-level telemetry (part events, segment events) - these remain in the Missions window's Recordings tab.
 
 ---
@@ -58,10 +58,10 @@ There are no branches and no hidden future - the player recorded that future and
 |--------|-------------------|----------|
 | Organized by | Vessel (one row per recording) | Time (one row per event) |
 | Shows | Recording metadata, playback controls, chain/loop config, part events | Career events from all systems, interleaved chronologically |
-| Controls | Enable/disable, rewind / fast-forward, loop, group, archive, re-fly | Rewind/FF, re-fly, watch, filters, warp to time, GoTo cross-link |
+| Controls | Enable/disable, rewind / fast-forward, loop, group, archive, re-fly | Rewind/FF, re-fly, watch, filters, warp to time, Go to cross-link |
 | Answers | "What recordings do I have? What did this vessel do?" | "What happened at UT 5000? How did my career progress?" |
 
-Both windows can be open simultaneously. The GoTo button on timeline entries opens the Missions window on the recording's mission (section 5.4).
+Both windows can be open simultaneously. The `Go to` button on timeline entries opens the Missions window on the recording's mission (section 5.4).
 
 **Recordings tab grouping - a folder per mission.** In the Recordings tab a group (folder) is the UI abstraction for one mission, i.e. one launch / one committed tree. Every committed tree gets its own auto-generated folder, **including single-recording launches** - a lone launch is still its own mission and renders as its own folder, not a bare root row. Folder names come from the vessel name and are de-duplicated with a `#N` suffix (`RecordingGroupStore.GenerateUniqueGroupName`), so flying the same craft twice produces two separate folders (`GDLV3`, `GDLV3 #2`) instead of merging both launches into one. Debris and EVA crew of a mission nest in `.../ Debris` and `.../ Crew` subfolders under their mission's folder. Auto-grouping runs at commit (`RecordingGroupStore.AutoGroupTreeRecordings`); the orphan-adoption helper only folds genuinely tree-less, time-overlapping split-segments into a mission folder and never adopts a separate prior mission that merely reused the same vessel id.
 
@@ -72,13 +72,13 @@ Both windows can be open simultaneously. The GoTo button on timeline entries ope
 Each committed recording contributes:
 - A **launch event** at `rec.StartUT` with vessel name and MET duration. EVA recordings show `EVA: Kerbal from Vessel (MET 5s)`.
 - A **spawn event** at `rec.EndUT` with vessel situation context: `Spawn: Vessel (Landed on Mun)`. Boarded EVA kerbals show `Board: Kerbal (Vessel)`.
-- A **crew death entry** per dead kerbal (bug #229) at `rec.EndUT`, read from `Recording.CrewEndStates`: `Lost: Bob Kerman (Vessel)`.
-- A **separation entry** at the staging split point. A re-flyable slot emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline; a post-merge or non-re-flyable split emits a plain `Separation` row (`Separation: Booster`) with only GoTo. A split point is a branch point where a part came off (`JointBreak`, `Undock`, `Breakup`; `TimelineBuilder.IsSeparationBranchPointType`): a switch continuation, a dock, a board, an EVA or a placed part is not one and draws no plain `Separation` row (an `UnfinishedFlightSeparation` row follows the Unfinished Flight classifier alone).
+- A **crew death entry** per dead kerbal (bug #229) at `rec.EndUT`, read from `Recording.CrewEndStates`: `Lost: Bob Kerman (Vessel)`. The end states are keyed by the owner of each seat; the row names the kerbal who sat there (`KerbalsModule.WhoSatInSeatOf`: a stand-in's death is the stand-in's, and the respawn it names is his), and the crew in a launch row's hover are the kerbals who flew.
+- A **separation entry** at the staging split point. A re-flyable slot emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline; a post-merge or non-re-flyable split emits a plain `Separation` row (`Separation: Booster`) with only `Go to`. A split point is a branch point where a part came off (`JointBreak`, `Undock`, `Breakup`; `TimelineBuilder.IsSeparationBranchPointType`): a switch continuation, a dock, a board, an EVA or a placed part is not one and draws no plain `Separation` row (an `UnfinishedFlightSeparation` row follows the Unfinished Flight classifier alone).
 - Debris recordings and hidden recordings are skipped.
 
 **2. Game actions** (`EffectiveState.ComputeELS()` over `Ledger.Actions`)
 
-Each ledger action is a single timeline entry. Display text is humanized: science subjects split and spaced (`Crew Report @ Kerbin Launchpad`), tech nodes capitalized (`Basic Rocketry`), milestones with spaces (`First Launch`), strategy names from lookup table (`Aggressive Negotiations`). Crew assignments include vessel name (`Assign: Jeb (Pilot) on Mun Lander`). EVA self-assignments (kerbal assigned to own EVA vessel) are filtered out. A kerbal's assignment shows once per vessel per mission: every recording of a flight (optimizer sections, chain segments, switch continuations) books its crew again, so only the earliest listable row of a crew stay (the mission's tree, else chain, else the recording; the vessel's launch guid, else persistent id; the kerbal) is listed (V 2026-12-05).
+Each ledger action is a single timeline entry, except the kinds section 3.3 names. Display text is humanized: science subjects split and spaced (`Crew Report @ Kerbin Launchpad`), tech nodes capitalized (`Basic Rocketry`), milestones with spaces (`First Launch`), strategy names as stock shows them (`Aggressive Negotiations`). Crew assignments include vessel name (`Assign: Jeb (Pilot) on Mun Lander`). EVA self-assignments (kerbal assigned to own EVA vessel) are filtered out. A kerbal's assignment shows once per vessel per mission: every recording of a flight (optimizer sections, chain segments, switch continuations) books its crew again, so only the earliest listable row of a crew stay (the mission's tree, else chain, else the recording; the vessel's launch guid, else persistent id; the kerbal) is listed (V 2026-12-05).
 
 Game actions are classified as either **Actions** (deliberate player choices: tech unlock, build, hire, contract accept/cancel, facility upgrade/repair, strategies) or **Events** (gameplay consequences: milestones, science earned, contract complete/fail, reputation changes, crew assignment/rescue).
 
@@ -159,7 +159,7 @@ TimelineEntry
 **Recording lifecycle** (5 types):
 `RecordingStart`, `VesselSpawn`, `CrewDeath`, `UnfinishedFlightSeparation`, `Separation`
 
-**Game actions** (23 entry types; every live `GameActionType` member renders as a row; the nine reserved supply-route ids never reach the ledger since 0.10.6, when route events moved to the route event log, so the timeline has no route entries). Four later action types reuse an existing bucket instead of adding an entry type: `StrategyScienceDebit` / `StrategyScienceCredit` render as `ScienceSpending` / `ScienceEarning`, and `KerbalRecovered` (`Recovered: <name>`) and `KerbalExperience` (`XP: <name> (<career-log entries>)`, e.g. `XP: Jebediah Kerman (Landed Kerbin, Flight Kerbin, Recovered)`) render in the `KerbalAssignment` bucket. The entry types:
+**Game actions** (23 entry types. Not shown, because the player sees the same event elsewhere or nothing happened: `VesselRecovered`, `VesselTerminated`, `VesselDestroyed`, `StockPoolAdjustment`, `MilestoneKindAchieved`, `MilestoneRecordReached`, and a `FundsSpending` of 0. The rows of an uninstall gap show as one `Parsek resumed: ...` row. The nine reserved supply-route ids never reach the ledger since 0.10.6, when route events moved to the route event log, so the timeline has no route entries). Eight later action types reuse an existing bucket instead of adding an entry type: `ScienceLabEarning` renders as `ScienceEarning`, `ResourceScanUnlocked` as `MilestoneAchievement` (Overview), `ContractParameterComplete` as `ContractComplete` (Overview), `KerbalDismissal` (`Dismiss: <name>`) as `KerbalHire`, `StrategyScienceDebit` / `StrategyScienceCredit` render as `ScienceSpending` / `ScienceEarning`, and `KerbalRecovered` (`Recovered: <name>`) and `KerbalExperience` (`XP: <name> (<career-log entries>)`, e.g. `XP: Jebediah Kerman (Landed Kerbin, Flight Kerbin, Recovered)`) render in the `KerbalAssignment` bucket. The entry types:
 `ScienceEarning`, `ScienceSpending`, `FundsEarning`, `FundsSpending`, `ReputationEarning`, `ReputationPenalty`, `MilestoneAchievement`, `ContractAccept`, `ContractComplete`, `ContractFail`, `ContractCancel`, `KerbalAssignment`, `KerbalHire`, `KerbalRescue`, `KerbalStandIn`, `FacilityUpgrade`, `FacilityDestruction`, `FacilityRepair`, `StrategyActivate`, `StrategyDeactivate`, `FundsInitial`, `ScienceInitial`, `ReputationInitial`
 
 **Legacy** (1 type):
@@ -197,14 +197,14 @@ TimelineBuilder.Build(
 
 ### 3.5 Cache invalidation
 
-Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Current-UT divider updates every draw call via `Planetarium.GetUniversalTime()`.
+Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit, the clock reaching a committed row (every ledger recalculation). Current-UT divider updates every draw call via `Planetarium.GetUniversalTime()`.
 
 ### 3.6 Display text humanization
 
 - **Science subjects**: `crewReport@KerbinSrfLaunchpad` -> `Crew Report @ Kerbin Launchpad` (camelCase split, `Srf Landed`/`Srf Splashed`/standalone `Srf` stripped)
 - **Tech nodes**: `basicRocketry` -> `Basic Rocketry`
 - **Milestones**: `FirstLaunch` -> `First Launch`, `/` -> ` - ` (body separator)
-- **Strategies**: lookup table for 7 stock strategies (`AggressiveNeg` -> `Aggressive Negotiations`), camelCase fallback for mods
+- **Strategies**: stock's own title (`Outsourced R&D`); if the game cannot answer, the config name split into words without `Cfg`
 - **Duration**: `FormatDuration` with KSP calendar (6h days, 426d years), only non-zero components
 
 ---
@@ -219,8 +219,8 @@ Rebuilt on: recording commit, rewind, KSC spending, scene change, warp exit. Cur
 | VesselSpawn (not a Board, a controllable vessel) | Vessel materialization with terminal state - the outcome. A `Board:` row (an EVA kerbal that boarded a vessel) is T2; an EVA kerbal left standing somewhere keeps its T1 `Spawn:` row. The `Spawn:` row of a vessel the player cannot control directly is T2 (V 2026-12-11, section 4.2) |
 | CrewDeath | Crew fatality (bug #229) - roster loss; permanent, or until the stock crew respawn stamped at the death ("respawns after ...", owner ruling S8) |
 | UnfinishedFlightSeparation | Re-flyable staging split - carries Fly/Seal buttons |
-| MilestoneAchievement | One-time progression gate, often with large rewards |
-| ContractComplete | Mission objective achieved |
+| MilestoneAchievement | One-time progression gate, often with large rewards; also an unlocked resource scan |
+| ContractComplete | Mission objective achieved; also a paid objective inside a contract |
 | ContractFail | Mission objective failed |
 | FacilityUpgrade | KSC progression |
 | FacilityDestruction | KSC regression |
@@ -290,7 +290,7 @@ The measured layout of the window - every button width, hover and empty state - 
 ### 5.1 Window layout
 
 `Parsek - Timeline`, opened from the main window's `Timeline` button (kept in both UI
-complexity modes; nothing inside the window is mode-gated except that `GoTo` is gated by its
+complexity modes; nothing inside the window is mode-gated except that `Go to` is gated by its
 target's key, which is visible in both modes). Zones, top to bottom:
 
 **Zone 1: Filter area** - two or three rows on one six-cell grid; every button has the cell's
@@ -349,8 +349,8 @@ per-tourist objectives read four times): same source, type, text, colour and sty
 draw-time only; the entry list and the ledger keep every row. Past entries in full colour (green = earnings, red =
 penalties, light blue = player actions, pink = cheats, white = recordings); future entries dimmed; an
 ineffective entry grey. In flight, each RecordingStart entry shows a `W` (Watch) button; every
-RecordingStart entry shows `R` (past) or `FF` (future) plus `GoTo`. UnfinishedFlightSeparation
-rows carry `Fly` / `Seal` plus `GoTo`; plain Separation rows carry only `GoTo`; CrewDeath rows
+RecordingStart entry shows `R` (past) or `FF` (future) plus `Go to`. UnfinishedFlightSeparation
+rows carry `Fly` / `Seal` plus `Go to`; plain Separation rows carry only `Go to`; CrewDeath rows
 have no action buttons. The hovered row's details (the not-counted reason, the stock control a
 future row holds, the row kind's terms) show in the help strip. Empty state:
 `No timeline entries.`
@@ -418,9 +418,9 @@ UnfinishedFlightSeparation entries show `Fly` and `Seal` buttons. `Fly` opens th
 rewind-point slot through the same `RecordingsTableUI.ResolveUnfinishedFlightRewindRoute` path
 the Recordings tab uses.
 
-### 5.4 GoTo cross-link
+### 5.4 Go to cross-link
 
-`GoTo` on RecordingStart and separation entries opens the Missions window on its Missions tab
+`Go to` on RecordingStart and separation entries opens the Missions window on its Missions tab
 and scrolls to the recording's original mission (`RecordingsTableUI.ShowMissionForRecording`
 -> `MissionsWindowUI.RevealMissionForRecording`), expanding the mission if it is collapsed. Its
 hover is `Show this recording's mission`; a recording that belongs to no mission greys it with
@@ -438,7 +438,8 @@ Demoted one tier (T1 -> T2). Rendered grey. The row's hover says why it was not 
 - **Science mode**: fund / reputation / contract / strategy entries never appear; the Career
   view offers Facilities / Milestones / Tech; only the Science column shows (section 5.1).
 - Career shows both the Funds and Science columns; Sandbox shows neither.
-- **Sandbox**: no Career view; only recording lifecycle events are shown.
+- **Sandbox**: no Career view and no starting-money rows. Overview shows recordings and destroyed
+  buildings; Details also shows crew rows, hires, dismissals and repairs.
 
 ---
 
@@ -450,5 +451,4 @@ Demoted one tier (T1 -> T2). Rendered grey. The row's hover says why it was not 
   the spendable number per row instead).
 - **Individual event deletion**: read-only.
 - **Sorting by columns**: always UT order.
-- **Live UT marker during warp**: jumps on warp exit.
 - **Uncommitted events**: not shown.

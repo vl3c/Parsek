@@ -100,6 +100,13 @@ is worse - a ledger that agrees with a stale spec proves nothing. Keep the two i
 Budget check: `500000 - 150000 (upgrade) - 62113 (hire) = 287887 >= 0`. (Was written
 against the guessed 24000 hire cost; still comfortably positive at the measured one.)
 
+## career-observatory (GAME Mode = CAREER, derived from fresh-career)
+
+The RBD-1 host on `modded-discovery`. `harness/tools/build_career_observatory.py` adds one facility
+node to `fresh-career`, `SpaceCenter/Observatory` at level 0, as stock writes it for a career started
+with ResearchBodies; without it stock puts the building at its top level. `--check` runs in
+`harness/lib/test_modded_discovery_fixture.py`.
+
 ## career-pad-craft (GAME Mode = CAREER, 1 VESSEL)
 
 The first CAREER save in the repo carrying a flyable craft (roadmap item R11). Built for
@@ -490,6 +497,14 @@ nothing in the harness requires it (H71 flew green without it). Drift-gated by
 `harness/lib/test_career_earned_ksc.py` (`--check` byte identity, shape, and the pad
 sibling's ledger extending this one by exactly its accept row).
 
+## career-earned-ksc-jeb-home (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
+
+`career-earned-ksc` plus ONE `KerbalRecovered` ledger row (type 34, UT 348.08, tagged to
+`5436a7e8...`), the RW-29 host. The base was harvested before a crewed recovery wrote that row,
+so its Jebediah Kerman reads held for ever; here he is home, as in every career since 1.0.
+Built by `harness/tools/build_career_earned_ksc_jeb_home.py` and drift-gated by
+`harness/lib/test_career_earned_ksc_jeb_home.py`.
+
 ## career-earned-ksc-retired-milestone (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
 
 `career-earned-ksc` plus ONE `LEDGER_TOMBSTONES` entry (the ParsekScenario node's last
@@ -735,6 +750,19 @@ trajectory that leaves an SOI without a burn. Built and drift-gated by
 `harness/lib/test_mun_escape_probe_stack.py`, which also re-derives the exit time from the
 committed elements and checks SOI-3's WarpToUT target against it; no `AddOns/` and no
 `Ships/VAB` overlay (the lane launches nothing). Host of `SOI-3-bg-probe-mun-exit-on-rails`.
+
+## gs2-orbital-stack-career-station (GAME Mode = CAREER, 1 VESSEL + 1 asteroid, derived from gs2-orbital-stack + fresh-career)
+
+`gs2-orbital-stack` put through `build_route_career.py`'s career conversion (mode, PARAMETERS,
+career scenarios, tech, top-level facilities, the 3 pieces of KSC debris removed) plus one
+Offered `StationContract` (guid `9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41`) whose
+`SpecificVesselParameter` names the orbiting `Kerbal X` by guid and 41 part ids. No career
+save held such a contract, so the node is written from stock's decompiled `Contract.Save`
+code, not harvested; the reward amounts and the two display nouns are chosen. It is the host
+of `CT-6-station-contract-follows-ship-after-rewind`. Built and drift-gated by
+`harness/tools/build_gs2_orbital_stack_career_station.py` (`--check`) and
+`harness/lib/test_gs2_orbital_stack_career_station.py`; no `AddOns/`. `shared-ships.toml`
+overlays `Jumping Flea`, which the lane launches to reach the flight scene.
 
 ## graze-high-probe-stack / graze-low-probe-stack (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
 
@@ -1149,6 +1177,22 @@ identities are invented. Save edits are the Klaw hosts' (CommNet off, full SAS i
 and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron's push as
 derived is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_station_pair_lko.py`.
+
+## station-pair-rcs-lko (GAME Mode = SANDBOX, 3 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The host of the recording lanes STY-0 and RDK-4, written by the same builder as
+`station-pair-lko` (`harness/tools/build_station_pair_lko.py`), with the same vessels, vessel
+pids and part pids, and two differences:
+
+- `Station B` can fly: four RV-105 blocks and one Stratus-V pair (40 MonoPropellant) on its
+  OKTO, 0.8 m down, about the height of its centre of mass (12 parts instead of 6). RDK-4
+  switches to it and flies it onto the tug.
+- `Station A`'s Ore is 75 instead of 225, all in one tank (part pid 2710012003). The seam's
+  `PartAction transfer` fills a tank from every other part of the docked pair, the station's
+  parts first, so a station with ore in a second tank cannot be given any. STY-0 gives 5 back.
+
+Whether MechJeb docks with the station's ring is a first-flight observation. Drift-gated by
+`--check` and `harness/lib/test_station_pair_lko.py`.
 
 ## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
@@ -1919,6 +1963,31 @@ in-flight copy. Craft come from the shared library (`../shared-ships.toml`). It 
 carries the retained `Parsek/Recordings/_versions` bodies of the tail `192d9252` (`.prec`
 and `_vessel.craft`) that the save names; the harvest keeps exactly the versions the save
 names. Payload pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
+## minmus-duna-recorded / minmus-kpark-duna-recorded / mun-duna-recorded (GAME Mode = SANDBOX, 1 VESSEL, 1 committed tree each)
+
+PROVENANCE: the three flights that start at a moon and end at another planet (todo
+REAIM-MOON-LAUNCH), flown 2026-12-22 on branch `claude/s5-moon-lanes-1797937159` head
+d308345606, automation DLL sha256 prefix 7ba650a3de9f4147, each PASS attempt 1 and harvested with the command in B49's header
+(`--keep-parsek --expect-situation ORBITING`) from its run's own `_save` snapshot:
+
+| Fixture | Lane and run | Tree | Recordings | Leaves the moon | Leaves Kerbin | At Duna |
+| --- | --- | --- | --- | --- | --- | --- |
+| `minmus-duna-recorded` | B49, `2026-12-22_1806` | `d06940fe` | `7ae45eb7` | 5,290,911 | 5,556,623 | 11,556,137 |
+| `minmus-kpark-duna-recorded` | B49K, `2026-12-22_1828` | `3f264913` | `49f4edd3`, `3d61fdbd` | 5,287,996 | 5,652,514 | 11,671,599 |
+| `mun-duna-recorded` | B50, `2026-12-22_1904` | `8ce4f418` | `8b69e557` | 5,298,727 | 5,402,609 | 11,090,517 |
+
+A crewed Kerbal X upper stage, already in orbit of its moon (hosts `minmus-park-kerbalx`,
+`mun-park-kerbalx`), falls to a 150 km Kerbin periapsis, burns there for Duna and is captured
+into a 300 x 1,500 km Duna orbit. There is no pad and no staging: the recording starts about
+2,700 s before the burn out of the moon's orbit. B49 and B50 are one row (moon, Kerbin, Sun,
+Duna), the shape the loop planner refuses to aim; B49K brakes into a 150 x 8,000 km Kerbin
+orbit for three revolutions, so the split rules cut it at the braking burn (5,472,370.9) and its
+second row starts at Kerbin. Every coast is on rails; only the burns and a few seconds around
+warp changes are Absolute points. Each save writes its tree a second time as the
+`isActive = True` in-flight copy, and carries the `Parsek/Recordings/_versions` files it names.
+No `Ships/` folder: nothing launches from these saves. Payload pinned in
+`harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
 ## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
 

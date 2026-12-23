@@ -49,6 +49,12 @@ namespace Parsek.Reaim
         // is purely diagnostic so the ReaimDiag log shows WHY a Sun-predecessor mission engaged.
         public bool DepartedFromHeliocentricPark;
 
+        // True on a parking-orbit departure whose arrival no descent trigger times: the clock then plays the
+        // arrival at its recorded times, so each window solves its transfer for the recorded flight time
+        // first and the drawn arrival stays in step with it. Stamped by MissionLoopUnitBuilder
+        // (where the recorded leg is under one revolution). False = the geometric time, the trigger's contract.
+        public bool ParkingKeepsRecordedFlightTime;
+
         // S4 arrival re-stitch eligibility (docs/dev/plans/reaim-s4-arrival-restitch.md). NOT set by
         // the classifier: MissionLoopUnitBuilder stamps it true ONLY inside the descent-trigger engage
         // success block (the Supported single-destination LANDING profile), then stores the stamped
@@ -86,17 +92,40 @@ namespace Parsek.Reaim
         // Departure turn (OrbitDepartureTurn.DecideEligibility, plan-reaim-departure-restitch.md
         // section 6): stamped by MissionLoopUnitBuilder after every hold of the unit is settled, when
         // each window's launch-side orbits may turn by psiD about the launch planet's axis and the
-        // launch move to when the planet stands psiD further round. Independent of both arrival stamps. Read by no
-        // solve and no clock while OrbitDepartureTurn's switch is off.
+        // launch move to when the planet stands psiD further round. Independent of both arrival stamps.
         public bool DepartureTurnEligible;
 
         // The first failing reason when DepartureTurnEligible is false after the stamp ran (null when
         // it never ran). Diagnostic only.
         public string DepartureTurnDecline;
 
+        // The same turn on a flight that starts at a moon of the launch planet (MoonLaunchTurns): its
+        // launch time carries the turn, not a wait before the exit, so it is a decision of its own.
+        // Exclusive with DepartureTurnEligible, which refuses a launch moon.
+        public bool MoonTurnEligible;
+
+        // Set on an eligible unit whose moon goes round a tilted orbit: its windows then turn about that
+        // orbit's normal, not the planet's pole. Null everywhere else.
+        public LaunchTurnAxis MoonTurnAxis;
+
+        // With MoonTurnAxis, how far past its recorded place the moon stands for the departure being solved
+        // (ReaimPlaybackResolver.SolveMoonTurnAt sets it on its own copy). Never on a unit's plan, so not in
+        // the window digest.
+        public double MoonStandsDegrees;
+
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
         public bool DepartureTurnNoRoomBeforeFirst;
+
+        // The first copy's launch displacement (anchor minus span start) an eligible unit's untouched
+        // launch advance is worked out from; NaN on a pad-snapped unit, whose untouched advance is 0.
+        // For the engaged line only: every clock reads the loop unit.
+        public double DepartureTurnLaunchOffsetSeconds;
+
+        // The recorded UT every window waits its early launch out at, turned or not
+        // (OrbitDepartureTurn.LaunchHoldUT); NaN on a unit that never launches early, or whose wait has
+        // to stand on the exit. The builder hands it to every clock as the unit's RecordedSoiExitUT.
+        public double DepartureTurnHoldUT;
 
         // The loop riders (dropped stages) of a landing-turn plan whose orbit pieces on the target
         // follow the ship (OrbitArrivalTurn.ClassifyLandingRider, todo
@@ -110,13 +139,42 @@ namespace Parsek.Reaim
         // digest: with the switch off it moves no clock and no solve.
         public LaterPieceSet LaterPieces;
 
+        // The launch end's twin (OrbitDepartureTurn.IdentifyLaunchPieces, plan
+        // plan-reaim-departure-restitch.md, P4): every other member and every dropped stage with
+        // orbits about the launch planet, turned by the window's psiD; null when the departure turn is
+        // not eligible. Not in the window digest: a piece turns by the transfer member's solve and
+        // moves none, and its own segments key its own entry (LaterPieceSet.TryGetSubstitutedPiece).
+        public LaterPieceSet LaunchPieces;
+
+        /// <summary>True when either piece set is substituted at playback.</summary>
+        internal bool SubstitutesPieces
+            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn);
+
+        /// <summary>The switched-on set that turns <paramref name="recordingId"/> (no recording is in
+        /// both: <see cref="OrbitDepartureTurn.IdentifyLaunchPieces"/>), with its cache digest and
+        /// recording; false for every other recording.</summary>
+        internal bool TryGetSubstitutedPiece(
+            string recordingId, out LaterPieceSet set, out ulong digest, out Recording piece)
+        {
+            set = LaterPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = LaunchPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = null;
+            digest = 0UL;
+            piece = null;
+            return false;
+        }
+
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {
             return new ReaimMissionPlan { Supported = false, LaunchBody = launchBody, Reason = reason };
         }
     }
 
-    internal static class ReaimClassifier
+    internal static partial class ReaimClassifier
     {
         /// <summary>
         /// The missing-heliocentric-leg decline, verbatim. Hoisted to a constant so the

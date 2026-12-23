@@ -102,7 +102,7 @@ namespace Parsek
         /// </summary>
         internal delegate bool KscTailTurnLookup(
             string bodyName,
-            double shiftSeconds,
+            BodyFixedTurn shift,
             out GhostPlaybackLogic.TailPlanetTurn turn);
 
         internal const int KscFlatPointFrameSourceKey = 0;
@@ -150,6 +150,17 @@ namespace Parsek
             {
                 return TryResolveKscTailSlidePose(
                     rec, slideSegment, slideLastPointUT, targetUT, surfaceLookup, bodyStateLookup, out pose,
+                    tailTurnLookup, replayOffsetSeconds, loopTurnBack);
+            }
+
+            // A direct hop's held coast lies between recorded points, which would hold the ship at
+            // one place for the whole hold: it is flown on round the coast's own orbit.
+            if (bodyStateLookup != null && loopTurnBack.CoastLeadSeconds != 0.0
+                && rec.Points != null && rec.Points.Count > 0
+                && GhostPlaybackLogic.TryFindFlownOrbitAt(rec, targetUT, out OrbitSegment heldCoast))
+            {
+                return TryResolveKscTailPose(
+                    rec, heldCoast, targetUT, surfaceLookup, bodyStateLookup, out pose,
                     tailTurnLookup, replayOffsetSeconds, loopTurnBack);
             }
 
@@ -267,7 +278,7 @@ namespace Parsek
             KscBodyStateLookup bodyStateLookup, KscTailTurnLookup tailTurnLookup)
         {
             GhostPlaybackLogic.TailPlanetTurn turn;
-            double seconds;
+            BodyFixedTurn shift;
             if (section.HasValue && section.Value.referenceFrame == ReferenceFrame.Relative)
             {
                 // A Relative pose (anchor-resolved or its body-fixed primary) follows the recording
@@ -277,7 +288,7 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(pose.TurnSourceBodyName))
                     bodyName = pose.TurnSourceBodyName;
                 turn = ResolveKscAnchoredLoopTurnBack(
-                    pose.TurnSourceRecordingId, bodyName, loopTurnBack, tailTurnLookup, out seconds);
+                    pose.TurnSourceRecordingId, bodyName, loopTurnBack, tailTurnLookup, out shift);
             }
             else if (section.HasValue && section.Value.referenceFrame != ReferenceFrame.Absolute)
             {
@@ -285,7 +296,7 @@ namespace Parsek
             }
             else
             {
-                turn = ResolveKscLoopTurnBack(bodyName, loopTurnBack, tailTurnLookup, out seconds);
+                turn = ResolveKscLoopTurnBack(bodyName, loopTurnBack, tailTurnLookup, out shift);
             }
             if (!turn.Active || bodyStateLookup == null
                 || !bodyStateLookup(bodyName, out Vector3d bodyPos, out _))
@@ -294,7 +305,7 @@ namespace Parsek
             pose.WorldRot = turn.ApplyRotation(pose.WorldRot);
             if (ParsekLog.IsVerboseEnabled)
                 GhostPlaybackLogic.LogLoopTurnBackApplied(loopTurnBack.Bodies, "ksc",
-                    rec != null ? rec.RecordingId : null, bodyName, seconds,
+                    rec != null ? rec.RecordingId : null, bodyName, shift.Seconds,
                     turn.AngleRad * (180.0 / Math.PI));
             return true;
         }
@@ -304,13 +315,13 @@ namespace Parsek
         /// phasing knob's shift included, as the flight ghost) as a rigid planet turn.</summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscAnchoredLoopTurnBack(
             string anchorRecordingId, string bodyName, LoopTurnBack loopTurnBack,
-            KscTailTurnLookup tailTurnLookup, out double seconds)
+            KscTailTurnLookup tailTurnLookup, out BodyFixedTurn shift)
         {
-            seconds = loopTurnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName);
-            if (seconds == 0.0 || tailTurnLookup == null
-                || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+            shift = loopTurnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName);
+            if (shift.IsNone || tailTurnLookup == null
+                || !tailTurnLookup(bodyName, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
             {
-                seconds = 0.0;
+                shift = default(BodyFixedTurn);
                 return default(GhostPlaybackLogic.TailPlanetTurn);
             }
             return turn;
@@ -321,13 +332,13 @@ namespace Parsek
         /// knob's shift (LoopTurnBack.BodyFixedShiftFor), so identity without a retimed coast.</summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscLoopTurnBack(
             string bodyName, LoopTurnBack loopTurnBack,
-            KscTailTurnLookup tailTurnLookup, out double seconds)
+            KscTailTurnLookup tailTurnLookup, out BodyFixedTurn shift)
         {
-            seconds = loopTurnBack.BodyFixedShiftFor(bodyName);
-            if (seconds == 0.0 || tailTurnLookup == null
-                || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+            shift = loopTurnBack.BodyFixedShiftFor(bodyName);
+            if (shift.IsNone || tailTurnLookup == null
+                || !tailTurnLookup(bodyName, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
             {
-                seconds = 0.0;
+                shift = default(BodyFixedTurn);
                 return default(GhostPlaybackLogic.TailPlanetTurn);
             }
             return turn;
@@ -363,8 +374,10 @@ namespace Parsek
                 pose = KscPoseResolution.Failure(KscOrbitTailBranch, "body-not-found", null);
                 return false;
             }
+            // A direct hop's held coast is flown on round this orbit (LoopTurnBack.OrbitUT); the
+            // segment, the turn and the continuity blend keep the recorded UT.
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
-                    tailSegment, mu, targetUT, out Vector3d offset, out Vector3d velocity))
+                    tailSegment, mu, loopTurnBack.OrbitUT(targetUT), out Vector3d offset, out Vector3d velocity))
             {
                 pose = KscPoseResolution.Failure(KscOrbitTailBranch, "tail-propagation-failed", null);
                 ParsekLog.VerboseRateLimited("KSCGhost", $"ksc-tail-propagate-{rec.RecordingId}",

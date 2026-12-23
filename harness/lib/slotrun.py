@@ -164,19 +164,42 @@ def is_ksp_image(path_or_name: Optional[str]) -> bool:
     return os.path.basename(path_or_name.replace("\\", "/")).lower() == KSP_IMAGE_NAME.lower()
 
 
-def blocking_ksp_pid(procs: Iterable[Tuple[int, Optional[str]]], instance_dir: str,
-                     scoped: bool) -> Optional[int]:
-    """The pid of the first KSP that blocks a launch into ``instance_dir``, or None.
+@dataclass(frozen=True)
+class KspBlocker:
+    """A live KSP that blocks a launch. ``path_unreadable`` is set only for a
+    scoped probe, whose verdict hangs on the exe path."""
+    pid: int
+    path_unreadable: bool = False
+
+
+def find_ksp_blocker(procs: Iterable[Tuple[int, Optional[str]]], instance_dir: str,
+                     scoped: bool) -> Optional[KspBlocker]:
+    """The KSP that blocks a launch into ``instance_dir``, or None.
 
     ``procs`` is every live KSP as (pid, exe path or None when unreadable).
     Serial runs (``scoped`` False) are blocked by ANY KSP on the machine, the
-    pre-slot rule. A slot child is blocked only by a KSP whose exe lives in its
-    own instance; an unreadable path counts as its own (busy, never somebody
-    else's), per ``slots.exe_belongs_to_instance``."""
+    pre-slot rule. A slot or lease run is blocked only by a KSP whose exe lives
+    in its own instance; an unreadable path counts as its own (busy, never
+    somebody else's), per ``slots.exe_belongs_to_instance``. A KSP known to be
+    this instance's is named before an unreadable one: a process that is starting
+    or exiting hides its path for a moment, so only an unreadable blocker is
+    worth a second probe (run.py ``_reprobe_unreadable_blocker``)."""
+    unreadable: Optional[KspBlocker] = None
     for pid, exe in procs:
-        if not scoped or slots.exe_belongs_to_instance(exe, instance_dir):
-            return pid
-    return None
+        if not scoped:
+            return KspBlocker(pid)
+        if not exe:
+            unreadable = unreadable or KspBlocker(pid, True)
+        elif slots.exe_belongs_to_instance(exe, instance_dir):
+            return KspBlocker(pid)
+    return unreadable
+
+
+def blocking_ksp_pid(procs: Iterable[Tuple[int, Optional[str]]], instance_dir: str,
+                     scoped: bool) -> Optional[int]:
+    """``find_ksp_blocker``'s pid, or None."""
+    blocker = find_ksp_blocker(procs, instance_dir, scoped)
+    return None if blocker is None else blocker.pid
 
 
 def ksp_processes_from_listing(listing: Iterable[Tuple[int, Optional[str]]],
@@ -290,6 +313,25 @@ def is_harness_ksp_exe(exe_path: Optional[str], umbrella_root: str) -> bool:
         if parent == current:
             return False
         current = parent
+
+
+def automation_slots_flying(procs: Iterable[Tuple[int, Optional[str]]], umbrella_root: str
+                            ) -> List[str]:
+    """The install copies under ``<umbrella>/automation/`` a KSP is running from:
+    the directory names, sorted, whether or not this checkout knows their profile.
+    A KSP elsewhere (the owner's Steam game, the dev install) is left out, and so
+    is one whose path cannot be read: it cannot be told from the owner's game."""
+    if not umbrella_root:
+        return []
+    automation = _path_key(os.path.join(umbrella_root, slots.AUTOMATION_DIR))
+    out = set()
+    for _pid, exe in procs:
+        if not exe or not is_ksp_image(exe):
+            continue
+        install = os.path.dirname(_path_key(exe))
+        if os.path.dirname(install) == automation:
+            out.add(os.path.basename(install))
+    return sorted(out)
 
 
 def should_return_foreground(mode: str, foreground_exe: Optional[str],

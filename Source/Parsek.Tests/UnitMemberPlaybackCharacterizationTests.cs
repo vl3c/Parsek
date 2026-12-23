@@ -63,7 +63,7 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
-        private sealed class InertPositioner : IGhostPositioner
+        internal sealed class InertPositioner : IGhostPositioner
         {
             private readonly List<string> sink;
             internal InertPositioner(List<string> sink) { this.sink = sink; }
@@ -215,7 +215,7 @@ namespace Parsek.Tests
             var dict = (System.Collections.IDictionary)prop.GetValue(null);
             var keys = new List<string>();
             foreach (object k in dict.Keys)
-                keys.Add(k.ToString());
+                keys.Add(ComputeSpanLoopFrameCharacterizationTests.WithReadableAnchor(k.ToString()));
             keys.Sort(StringComparer.Ordinal);
             return keys;
         }
@@ -392,12 +392,14 @@ namespace Parsek.Tests
             Member(engine, 5, trajs[5], Ctx(DescentEntryUT + 10, 1000f), trajs, true, null, false, "transfer-loiter");
             Member(engine, 49, trajs[49], Ctx(DescentEntryUT - 1, 1000f), trajs, true, null, false, "descent-inert");
             Member(engine, 7, trajs[7], Ctx(trigger + 400, 1000f), trajs, true, null, false, "ride-along");
+            Assert.Contains(transcript, l => l.Contains("engine transfer/loiter member=7 cycle=0 unitDescentPhase=Descent")
+                && l.Contains("-> kept (loiter/normal ghost)"));
             // At normal rate the render path shows the clock each member is driven at (the re-anchored
             // descent head, the wrapped loiter head) before the ghost build is refused.
             Member(engine, 49, trajs[49], Ctx(trigger + 400, 1f), trajs, false, null, false, "descent-render-live");
             Member(engine, 5, trajs[5], Ctx(DescentEntryUT + 10, 1f), trajs, false, null, false, "transfer-loiter-live");
 
-            AssertGolden("7803BBB6DAF9CB5A", 64);
+            AssertGolden("063804C88E43175C", 63);
         }
 
         // ------------------------------------------------------------------
@@ -636,19 +638,19 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit hold = LaunchHoldUnit();
 
             var live = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                hold, Ctx(2150, 1f), 0, 500, descentMember: false, out double loopUT, out long cycle);
+                hold, 2150, 0, 500, descentMember: false, out double loopUT, out long cycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render, live);
             Assert.Equal(50.0, loopUT, 6);
             Assert.Equal(2, cycle);
 
             var descent = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                hold, Ctx(2150, 1f), 0, 500, descentMember: true, out loopUT, out cycle);
+                hold, 2150, 0, 500, descentMember: true, out loopUT, out cycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary, descent);
             Assert.Equal(0.0, loopUT);
             Assert.Equal(0, cycle);
 
             var notEngaged = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                SpanUnit(), Ctx(1320, 1f), 1000, 1050, descentMember: false, out loopUT, out cycle);
+                SpanUnit(), 1320, 1000, 1050, descentMember: false, out loopUT, out cycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary, notEngaged);
             Assert.Equal(1000.0, loopUT);
             Assert.Equal(0, cycle);
@@ -771,6 +773,27 @@ namespace Parsek.Tests
             Assert.False(engine.ghostStates.ContainsKey(1));
             Assert.False(engine.IsUnitLineEndHeld(1));
             Assert.DoesNotContain(transcript, l => l.Contains("still held hidden"));
+        }
+
+        // Todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: the hold is of the ended copy. The next copy in
+        // the slot is what the watch goes on with, not a copy still to wait for.
+        [UnityEntryFact]
+        public void WatchedLineEnd_TheNextCopyTookTheSlotDuringTheHold_IsNoLongerHeld()
+        {
+            var engine = NewEngine(Set(SpanUnit()));
+            var trajs = LineEndTrajs("Booster");
+            var state = new GhostPlaybackState { loopCycleIndex = 1 };
+            engine.ghostStates[1] = state;
+            HideWatched(engine, 1, trajs, GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail,
+                1450, 1100, 1050, 1100, 1, protectedCycle: 1, state);
+            Assert.True(engine.IsUnitLineEndHeld(1));
+
+            engine.ghostStates[1] = new GhostPlaybackState { loopCycleIndex = 2 };
+            Assert.False(engine.IsUnitLineEndHeld(1));
+
+            // No copy in the slot at all: still the ended line, so the watch waits.
+            engine.ghostStates.Remove(1);
+            Assert.True(engine.IsUnitLineEndHeld(1));
         }
 
         [UnityEntryFact]

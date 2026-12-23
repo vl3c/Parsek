@@ -45,8 +45,9 @@ namespace Parsek
         /// <param name="passesWithoutRecalculation">Optional, asked when the clock reaches a
         /// row: given the stretch since the last reached row (exclusive, inclusive), true when
         /// nothing in it changes the career
-        /// (<see cref="LedgerOrchestrator.ClockPassesCrewRowsOnly"/>, the flight scene). Null:
-        /// every row recalculates.</param>
+        /// (<see cref="LedgerOrchestrator.ClockPassesCrewRowsOnly"/>, the flight scene;
+        /// <see cref="LedgerOrchestrator.ClockPassesRecalculatedRowsOnly"/>, the Space Center and
+        /// the Tracking Station). Null: every row recalculates.</param>
         internal CareerLedgerClockCursor(
             string reasonPrefix,
             Func<double, double> nextActionUTAfter = null,

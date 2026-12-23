@@ -151,33 +151,10 @@ namespace Parsek
                 FlightRecorder.RemoveTerminalsFromList(parkedEvents, terminalEvents);
             SkippedTerminalEvents = beforeTerminalStrip - parkedEvents.Count;
 
-            if (parkedPoints != null)
-                target.Points.AddRange(parkedPoints);
-            if (parkedOrbitSegments != null)
-                target.OrbitSegments.AddRange(parkedOrbitSegments);
-            if (parkedTrackSections != null)
-                target.TrackSections.AddRange(parkedTrackSections);
-            target.PartEvents.AddRange(parkedEvents);
-            if (parkedFlagEvents != null)
-                target.FlagEvents.AddRange(parkedFlagEvents);
+            AddedPoints = RecordedDataAppend.Append(target, parkedPoints, parkedOrbitSegments, parkedEvents,
+                parkedFlagEvents, parkedSegmentEvents, parkedTrackSections);
 
-            var sortedPartEvents = FlightRecorder.StableSortPartEventsByUT(target.PartEvents);
-            target.PartEvents.Clear();
-            target.PartEvents.AddRange(sortedPartEvents);
-            var sortedFlagEvents = FlightRecorder.StableSortByUT(target.FlagEvents, e => e.ut);
-            target.FlagEvents.Clear();
-            target.FlagEvents.AddRange(sortedFlagEvents);
-            if (parkedSegmentEvents != null && parkedSegmentEvents.Count > 0)
-            {
-                target.SegmentEvents.AddRange(parkedSegmentEvents);
-                var sortedSegmentEvents = FlightRecorder.StableSortByUT(target.SegmentEvents, e => e.ut);
-                target.SegmentEvents.Clear();
-                target.SegmentEvents.AddRange(sortedSegmentEvents);
-            }
-
-            AddedPoints = parkedPoints != null ? parkedPoints.Count : 0;
             AddedPartEvents = parkedEvents.Count;
-            target.FilesDirty = true;
         }
 
         /// <summary>

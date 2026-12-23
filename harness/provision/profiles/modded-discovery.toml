@@ -1,0 +1,56 @@
+schema = 1
+name = "modded-discovery"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/modded-discovery" # created by CLONE
+
+# modded-discovery = stock-minimal PLUS ResearchBodies (planets hidden until found) and the
+# Contract Configurator it needs, both PINNED in pins.toml (todo RESEARCHBODIES-SUPPORT; owner go
+# 2026-12-22). It is a profile of its own because the mod hides planets in every save flown on it.
+#
+# EVERY other key is stock-minimal's: test_provlib.ModdedDiscoveryProfileTests asserts it.
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+  "KSPCommunityFixes",
+  "CommunityDeltaVMaps", "CommunityTechTree", "ProbesBeforeCrew",
+]
+
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+[[optionalMods]]
+name = "ContractConfigurator"
+required = true
+pin = "contractconfigurator"
+reason = "ResearchBodies' CKAN-declared dependency, pinned in pins.toml."
+
+[[optionalMods]]
+name = "ResearchBodies"
+required = true
+pin = "researchbodies"
+reason = "Owner go 2026-12-22: ResearchBodies 1.13.0, pinned in pins.toml; lane RBD-1."
+
+# Same settings as stock-minimal; see that profile for the reasons.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

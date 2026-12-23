@@ -184,9 +184,14 @@ namespace Parsek
         private readonly Dictionary<uint, int> prevSampleFrame = new Dictionary<uint, int>();
         // Pids whose proto icon was SUPPRESSED on the PREVIOUS sample. While suppressed the proto is parked
         // at a clamped endpoint UT and HIDDEN; the first visible frame after suppression lifts re-propagates
-        // it to its live phase, a position delta the user never saw. The teleport + off-orbit checks are
-        // skipped on that one lift frame (mirrors justReset / bodyChanged). Cleared on scene change.
+        // it to its live phase. Read by the position check (off-orbit), which is skipped on that one lift
+        // frame; the motion checks read hiddenLastSample below. Cleared on scene change.
         private readonly HashSet<uint> suppressedLastSample = new HashSet<uint>();
+
+        // Per-pid: the icon was not drawn at the previous sample, by the suppression flag or by
+        // drawIcons=NONE (MapRenderTrace.IsIconHidden). The motion checks judge a step only between two
+        // drawn samples. Cleared on scene change.
+        private readonly HashSet<uint> hiddenLastSample = new HashSet<uint>();
         // Soft rate-limit timestamps for the per-pid jump anomaly.
         private readonly Dictionary<uint, double> lastJumpEmitRealtime = new Dictionary<uint, double>();
         // Soft rate-limit timestamps for the per-pid in-window per-frame snapshot.
@@ -311,6 +316,7 @@ namespace Parsek
             prevSampleUT.Clear();
             prevSampleFrame.Clear();
             suppressedLastSample.Clear();
+            hiddenLastSample.Clear();
             lastJumpEmitRealtime.Clear();
             lastSnapshotEmitRealtime.Clear();
             lastOffOrbitEmitRealtime.Clear();
@@ -1080,13 +1086,22 @@ namespace Parsek
                 // Suppression-lift edge: while suppressed the proto is parked at a clamped endpoint UT and
                 // HIDDEN, so the first VISIBLE frame after suppression lifts re-propagates it to its live
                 // phase - a position delta (teleport) and an icon-vs-orbit angle (off-orbit) the user never
-                // saw. Skip both checks on that single lift frame (mirrors justReset / bodyChanged). That
+                // saw. The off-orbit check skips that single lift frame by this flag, the teleport check by
+                // iconRevealed below (both mirror justReset / bodyChanged). That
                 // reasoning holds only for a lift the drive placed THIS frame: one it did not place is
                 // compared with the Director's seed below instead of being skipped.
                 bool iconSuppressedNow = GhostMapPresence.IsIconSuppressed(pid);
                 bool suppressionLifted = suppressedLastSample.Contains(pid) && !iconSuppressedNow;
+                // The suppression flag is not the whole of "hidden": a loop member outside its run's
+                // window reads drawIcons=NONE with the flag cleared one frame after it is hidden, and
+                // its orbit then runs on at the unshifted live clock, far from where the next pass shows
+                // it. A step is motion on screen only when the icon was drawn at both of its ends, so
+                // the motion checks and the off-orbit raise below read the drawn state; which position check
+                // runs (and so what the parity and seam lenses sample) keeps the flag.
+                bool iconHiddenNow = MapRenderTrace.IsIconHidden(iconSuppressedNow, drawIcons);
+                bool iconRevealed = hiddenLastSample.Contains(pid) && !iconHiddenNow;
                 // A Placed lift sits at its record pose (the PlacedPose check below), never on a seed.
-                if (suppressionLifted
+                if (iconRevealed
                     && !placedThisFrame
                     && !GhostMapPresence.TryGetFreshIconDrivePropagateUT(
                         pid, frame, 0, out _))
@@ -1112,7 +1127,7 @@ namespace Parsek
                     motion.HistorySpeed = CheckPlacedIconMotion(
                         motionStep, motion, hadMotion,
                         placement, pid, pidKey, recId, frame, currentUT, realtime, foShiftFrame,
-                        iconPoseNow, conicMaxSpeed, body, bodyChanged, iconSuppressedNow, suppressionLifted,
+                        iconPoseNow, conicMaxSpeed, body, bodyChanged, iconHiddenNow, iconRevealed,
                         lineActive, drawIcons);
                 else
                     motion.HistorySpeed = conicMaxSpeed;
@@ -1188,12 +1203,12 @@ namespace Parsek
                             floatingOriginShiftFrame: foShiftFrame,
                             justReset: justReset,
                             bodyChanged: bodyChanged,
-                            suppressionLifted: suppressionLifted)
+                            suppressionLifted: iconRevealed)
                         && !frameRegimeChanged
-                        // Skip a SUPPRESSED icon: its proto position may still jump (stock propagates a
+                        // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
-                        && !iconSuppressedNow
+                        && !iconHiddenNow
                         && PassesJumpRateLimit(pid, realtime))
                     {
                         // dPosWorld is the raw world-frame delta, logged only as
@@ -1325,7 +1340,9 @@ namespace Parsek
                                 MapRenderTrace.FormatDouble(angleIconVsOrbitEff, "F2")),
                             1.0);
                     }
-                    if (offOrbitAngle && !timeJumpSettling
+                    // An icon nobody draws (drawIcons=NONE with the flag cleared) is on no orbit line to be
+                    // off of: a hidden loop member's vessel runs on at the live clock by design.
+                    if (offOrbitAngle && !timeJumpSettling && !iconHiddenNow
                         && PassesOffOrbitRateLimit(pid, realtime))
                     {
                         Vector3d orbitRelLive = OrbitRelativePositionYup(offOrbit, currentUT);
@@ -1453,6 +1470,10 @@ namespace Parsek
                 suppressedLastSample.Add(pid);
             else
                 suppressedLastSample.Remove(pid);
+            if (MapRenderTrace.IsIconHidden(GhostMapPresence.IsIconSuppressed(pid), drawIcons))
+                hiddenLastSample.Add(pid);
+            else
+                hiddenLastSample.Remove(pid);
             prevSampleUT[pid] = currentUT;
             prevSampleFrame[pid] = frame;
 
@@ -2895,10 +2916,14 @@ namespace Parsek
                 seedUnit = freshUnit;
 
             string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);
-            SeamEndpointSample sample = ComputeSeamEndpointGeometry(
-                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit,
-                seedMayBeReaimed: seedUnit.HasValue && seedUnit.Value.IsReaim,
-                nextRecording: NextRecordingOf(recId));
+            bool reaimed = seedUnit.HasValue && seedUnit.Value.IsReaim;
+            SeamEndpointSample sample = reaimed && renderedOrbit != null
+                && WaitsForSeedOrbit(pid, renderedOrbit.epoch, intendedSeed, loopShift)
+                ? SeamEndpointSample.Skip("orbit-behind-seed")
+                : ComputeSeamEndpointGeometry(
+                    renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit,
+                    seedMayBeReaimed: reaimed,
+                    nextRecording: NextRecordingOf(recId));
 
             // M-A7 render-composition SEAM-ENDPOINT capture: recorded BEFORE the skip / no-measurement
             // returns below, so the manifest carries the SKIPS too (a skip is the defined-unevaluable

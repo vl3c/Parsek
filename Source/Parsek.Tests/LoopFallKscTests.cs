@@ -223,6 +223,19 @@ namespace Parsek.Tests
             Assert.True(classify > 0 && branch > classify && ending > branch && destroy > ending);
         }
 
+        // catches: PAT-2, a ghost past the cull distance switched on to be placed and off again by the
+        // cull check on every frame. SetActive cannot run headless.
+        [Fact]
+        public void KscHost_NeverSwitchesOnAGhostTheCullWillHide()
+        {
+            string src = ReadKscSource();
+            string place = Body(src, "internal bool InterpolateAndPositionKsc(", "ShouldHideKscRelativeAnchorUnresolvedGhost(GhostPlaybackState");
+            Assert.Contains("if (!ghost.activeSelf && !IsPastKscCullDistance(ghost)) ghost.SetActive(true);", place);
+            Assert.Equal(1, place.Split(new[] { "SetActive(true)" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("else if (!state.ghost.activeSelf && !IsPastKscCullDistance(state.ghost))", src);
+            Assert.Equal(3, src.Split(new[] { "SetActive(true)" }, StringSplitOptions.None).Length - 1);
+        }
+
         private static string ReadKscSource()
         {
             return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
@@ -427,11 +440,11 @@ namespace Parsek.Tests
             // The member's hide and render paths spare the fall copies while they live (the
             // out-of-window hide, the station approach hide and the pre-activation hide).
             string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
-            Assert.Equal(3, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies)"));
-            Assert.Contains("if (!keepFallCopies)\n                DestroyAllKscOverlapGhosts(i);",
+            Assert.Equal(3, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies)"));
+            Assert.Contains("if (!keepOverlapCopies)\n                DestroyAllKscOverlapGhosts(i);",
                 member.Replace("\r\n", "\n"));
             string hide = Body(src, "void DestroyUnitMemberKscGhostIfActive(", "void LogUnitTransitionKscIfChanged(");
-            Assert.Contains("if (!keepFallCopies)", hide);
+            Assert.Contains("if (!keepOverlapCopies)", hide);
 
             // Every KSC overlap copy reads the flight engine's copy clock (fall clock included).
             string copies = Body(src, "void UpdateKscOverlapCopies(", "bool PositionGhostAtLoopEndpoint(");

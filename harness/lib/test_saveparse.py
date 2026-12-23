@@ -663,10 +663,11 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     """Corpus 1: every committed fixture save parses, and its structural counts
     are pinned EXACTLY. Twenty-one fixtures carry a ParsekScenario node (a flyable
     template MUST, or the FLIGHT route records nothing - see
-    `test_every_node_less_fixture_is_vessel_less`); five carry none - the three
+    `test_every_node_less_fixture_is_vessel_less`); six carry none - the three
     fresh-* templates, `strategy-career` (which is `fresh-career` plus a reputation
-    seed), and `preparsek-brandnew-career` (`fresh-career` retitled) - and every one
-    of the five is VESSEL-LESS, which is what makes the absence safe. ALL committed
+    seed), `preparsek-brandnew-career` (`fresh-career` retitled) and
+    `career-observatory` (`fresh-career` plus a mod facility) - and every one of the six
+    is VESSEL-LESS, which is what makes the absence safe. ALL committed
     fixtures carry zero trees / staging rows - the rich payloads are injected at
     stage time and deliberately NOT committed. A fixture edit that changes any of
     this reds here instead of on the next nightly."""
@@ -923,7 +924,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # host). Inherits the node.
         "rover-crash-watched": True,
         "fresh-career": False,
+        # `fresh-career` plus the ResearchBodies Observatory at level 0, as a career started with
+        # the mod has it (harness/tools/build_career_observatory.py, the RBD-1 host).
+        "career-observatory": False,
         "fresh-sandbox": False,
+        # `fresh-sandbox` plus KSC Switcher's scenario node naming the moved test space center
+        # (harness/tools/build_sandbox_ksc_moved.py, the KSW-1 host).
+        "sandbox-ksc-moved": False,
         # `fresh-sandbox` plus the HH1 Hitchhiker Drop craft in the VAB (CX-2).
         "hitchhiker-pad": False,
         # `fresh-sandbox` plus the SEAT1 Seat Pod craft in the VAB (SEAT-1).
@@ -1051,6 +1058,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # carries the same node.
         "career-gs1-leadership-pad": True,
         "gs2-orbital-stack": True,
+        # gs2-orbital-stack-career-station is gs2-orbital-stack converted to CAREER plus one
+        # Offered StationContract (harness/tools/build_gs2_orbital_stack_career_station.py), so
+        # it carries gs2's inert node.
+        "gs2-orbital-stack-career-station": True,
         # mun-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved onto a
         # Mun escape hyperbola (harness/tools/build_mun_escape_probe_stack.py), so it
         # carries gs2's inert node.
@@ -1099,12 +1110,16 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # two stations; harness/tools/build_station_pair_lko.py, the LSD-5 host), so it
         # carries the base's node.
         "station-pair-lko": True,
-        # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
+        # station-pair-rcs-lko is the same builder's variant with an RCS ring on Station B
+        # and Station A's Ore in one tank (the STY-0 / RDK-4 host).
+        "station-pair-rcs-lko": True,
+        # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-6 hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
+        "dkn-drift-dock-depot": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
@@ -1249,6 +1264,53 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "969581eb797845a59f7daca9f32900c4",
                              "b0fe960c660a485e81984b3f6b243b43",
                              "e2dc8fe2a5954d3c80293443e14f137e"],
+            "schemaGeneration": 4,
+        },
+        # --- THE FLIGHTS THAT START AT A MOON (REAIM-MOON-LAUNCH) --------
+        # PROVENANCE, all three 2026-12-22, PASS attempt 1, head d308345606,
+        # automation DLL sha256 prefix 7ba650a3de9f4147, harvested with the command
+        # in B49's header (--keep-parsek --expect-situation ORBITING)
+        # from each run's own `_save` snapshot:
+        #   minmus-duna-recorded        <- B49-minmus-duna-transfer, _1806
+        #   minmus-kpark-duna-recorded  <- B49K-minmus-kerbin-park-duna-transfer, _1828
+        #   mun-duna-recorded           <- B50-mun-duna-transfer, _1904
+        # A crewed Kerbal X upper stage already in orbit of the moon falls to a low
+        # Kerbin periapsis, burns there for Duna and is captured at Duna. No pad, no
+        # staging, so `branchPoints` is empty. The first and third are ONE row
+        # moon > Kerbin > Sun > Duna, the shape the loop planner refuses; the second
+        # brakes into a Kerbin orbit for three revolutions, so split rule 4 cuts it
+        # once and its transfer row starts at Kerbin. Each save writes its tree a
+        # second time as `isActive = True` (the ship flew on after the commit), which
+        # saveparse dedupes.
+        "minmus-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 4,
+            "recordingIds": ["7ae45eb766c840029ca328a7c8e71238"],
+            "schemaGeneration": 4,
+        },
+        "minmus-kpark-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 7,
+            "recordingIds": ["49f4edd3d185452aaf942f60f03e133e",
+                             "3d61fdbdb78140ce80763c38041cc229"],
+            "schemaGeneration": 4,
+        },
+        "mun-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 4,
+            "recordingIds": ["8b69e55795574189baf7b11636cbf412"],
             "schemaGeneration": 4,
         },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
@@ -2903,6 +2965,20 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "career-earned-ksc-retired-milestone": {
             "trees": 1, "committedTrees": 1, "recordings": 2,
             "supersedes": 0, "tombstones": 1, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["1d611e7533a64508ae6f3b305a51615e",
+                             "5436a7e8840b4c5885afcbaedc9dc037"],
+            "schemaGeneration": 4,
+        },
+        # career-earned-ksc-jeb-home is career-earned-ksc plus ONE KerbalRecovered ledger row
+        # (harness/tools/build_career_earned_ksc_jeb_home.py, the RW-29 host); the save file
+        # is the base's.
+        "career-earned-ksc-jeb-home": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
             "terminalStates": {"Landed": 1},
             "branchPoints": {},

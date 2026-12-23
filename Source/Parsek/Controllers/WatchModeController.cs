@@ -68,8 +68,12 @@ namespace Parsek
         // Blocking S as well is intentional: the input lock is axis-granular,
         // not key-granular, and pitch-up on an unattended vessel is the same
         // unattended-flight hazard the rest of the mask already mitigates.
+        // The wheels are in it for the same keys: stock binds W / S to the wheel
+        // throttle and A / D to the wheel steering too, so W drove a parked rover
+        // off. THROTTLE_CUT_MAX is Z / X, which stock reads apart from THROTTLE.
         internal const ControlTypes WatchModeLockMask =
-            ControlTypes.STAGING | ControlTypes.THROTTLE |
+            ControlTypes.STAGING | ControlTypes.THROTTLE | ControlTypes.THROTTLE_CUT_MAX |
+            ControlTypes.WHEEL_THROTTLE | ControlTypes.WHEEL_STEER |
             ControlTypes.VESSEL_SWITCHING | ControlTypes.EVA_INPUT |
             ControlTypes.CAMERAMODES | ControlTypes.PITCH;
         // Manual watch entry reaches 200 km (V, 2026-11-30; 300 km before). Exit adds a
@@ -1025,6 +1029,7 @@ namespace Parsek
             string trajectoryBodyName = null;
             string cachedBodyName = hasState ? state.lastInterpolatedBodyName : null;
             RenderingZone zone = hasState ? state.currentZone : RenderingZone.Beyond;
+            bool hiddenByZone = hasState && state.hiddenByZone;
             string recordingId = null;
 
             var committed = RecordingStore.CommittedRecordings;
@@ -1032,7 +1037,7 @@ namespace Parsek
             if (rec != null)
                 recordingId = rec.RecordingId;
 
-            if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone))
+            if (hasState && !IsWatchBodyReadingCurrent(cachedBodyName, zone, hiddenByZone))
             {
                 var traj = rec as IPlaybackTrajectory;
                 if (traj != null)
@@ -1052,7 +1057,7 @@ namespace Parsek
 
             WatchBodyDecision decision = ResolveAndLogWatchSameBodyDecision(
                 index, recordingId, hasState, cachedBodyName, zone,
-                trajectoryResolved, trajectoryBodyName, activeBodyName);
+                trajectoryResolved, trajectoryBodyName, activeBodyName, hiddenByZone);
 
             sameBodyTermMemoByIndex[index] = new SameBodyTermMemo
             {
@@ -1110,8 +1115,9 @@ namespace Parsek
         ///
         /// <para>WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE: the field is seeded once at spawn
         /// (<c>CreatePendingSpawnState</c>) and refreshed only on the POSITIONING path, which
-        /// the render-zone hide skips - so a ghost in <see cref="RenderingZone.Beyond"/>
-        /// holds a spawn-time value that can be arbitrarily stale. V7M measured a ghost
+        /// the render-zone hide skips - so a ghost in <see cref="RenderingZone.Beyond"/>, or one
+        /// the distance LOD hides inside <see cref="RenderingZone.Visual"/>
+        /// (<c>GhostPlaybackState.hiddenByZone</c>), holds a spawn-time value that can be arbitrarily stale. V7M measured a ghost
         /// holding <c>Kerbin</c> across both refusals while the observer AND the ghost's own
         /// replay were at Minmus. Reporting that refusal as "different body" is a claim the
         /// product never observed; this predicate is what lets the affordance say
@@ -1130,7 +1136,8 @@ namespace Parsek
             GhostPlaybackState state;
             if (!ghostStates.TryGetValue(index, out state) || state == null)
                 return false;
-            return IsWatchBodyReadingCurrent(state.lastInterpolatedBodyName, state.currentZone);
+            return IsWatchBodyReadingCurrent(
+                state.lastInterpolatedBodyName, state.currentZone, state.hiddenByZone);
         }
 
         // The watch overlay box in scaled-root units (one title line, no far-watch clause, at
@@ -3908,6 +3915,8 @@ namespace Parsek
         {
             if (watchedRecordingIndex < 0)
             {
+                if (pivotEase.HasCentre)
+                    EndWatchPivotEase();
                 TickPostExitCameraProbe();
                 return;
             }
@@ -4040,6 +4049,7 @@ namespace Parsek
             flightCamera.pivotTranslateSharpness = 0f;
 
             // Drive camera orbit center to the cameraPivot's world position
+            TickWatchPivotEase(state);
             cameraParent.position = state.cameraPivot.position;
 
             // Update horizon proxy rotation and auto-detect camera mode
@@ -4061,6 +4071,7 @@ namespace Parsek
             if (watchedRecordingIndex < 0)
                 return;
             KeepCameraOnDuringEndHold();
+            TickWatchPivotEase(FindWatchedGhostState());
             TickNearWatchFrameCarry();
             TickNearModeEase();
         }

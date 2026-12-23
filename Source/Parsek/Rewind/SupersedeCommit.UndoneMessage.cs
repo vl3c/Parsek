@@ -93,8 +93,8 @@ namespace Parsek
                     $"no death / contract failure / reputation penalty) retiring={retiringRecordingId ?? "<none>"}");
                 return;
             }
-            ParsekLog.Info(Tag, $"Re-Fly undone message shown: \"{message}\" retiring={retiringRecordingId ?? "<none>"}");
-            ParsekLog.ScreenMessage(message, 6f);
+            ParsekLog.Info(Tag, $"Re-Fly undone message raised: \"{message}\" retiring={retiringRecordingId ?? "<none>"}");
+            SettledSceneNotices.Post(message, 6f);
         }
     }
 }

@@ -108,7 +108,27 @@ namespace Parsek
         /// <see cref="GameActionType.MilestoneRecordReached"/> row. Explicitly numbered and
         /// append-only, like <see cref="ExperienceGained"/>.
         /// </summary>
-        MilestoneRecordReached = 29
+        MilestoneRecordReached = 29,
+
+        /// <summary>
+        /// Another mod's own progress a flight made (todo MOD-PROGRESS-RETURNS-ON-ITS-DATE).
+        /// <c>key</c> is <c>&lt;mod id&gt;/&lt;subject&gt;</c>; <c>detail</c> carries
+        /// <c>payload=</c>, an optional <c>label=</c> and <c>clear=1</c> for a reset. Converted
+        /// to a <see cref="GameActionType.ModProgress"/> row. Progress no flight made writes its
+        /// row directly, with no event. Explicitly numbered and append-only.
+        /// </summary>
+        ModProgressMade = 30,
+
+        /// <summary>
+        /// A ship a committed recording left in the world was destroyed, and the running flight
+        /// does not record it (another ship rammed it, stock deleted it). <c>key</c> is that
+        /// committed recording's id, <c>detail</c> <c>pid=</c>, <c>guid=</c> and <c>vessel=</c> of
+        /// the lost ship. Tagged to the recording of the ship that did it, so a revert, a dropped
+        /// flight or a Re-Fly of that ship takes it back. Converted to a
+        /// <see cref="GameActionType.VesselDestroyed"/> row. Explicitly numbered and append-only,
+        /// like <see cref="ExperienceGained"/>.
+        /// </summary>
+        VesselDestroyed = 31
     }
 
     public struct GameStateEvent
@@ -264,6 +284,10 @@ namespace Parsek
                     return "Strategy";
                 case GameStateEventType.ResourceScanCompleted:
                     return "Scan";
+                case GameStateEventType.ModProgressMade:
+                    return "Mod";
+                case GameStateEventType.VesselDestroyed:
+                    return "Vessel";
                 default:
                     return "Event";
             }
@@ -336,12 +360,12 @@ namespace Parsek
                 }
                 case GameStateEventType.FacilityUpgraded:
                 {
-                    string levelInfo = FormatLevelChange(e.valueBefore, e.valueAfter);
+                    string levelInfo = FormatLevelChange(e.key, e.valueBefore, e.valueAfter);
                     return levelInfo != null ? $"\"{key}\" {levelInfo}" : $"\"{key}\"";
                 }
                 case GameStateEventType.FacilityDowngraded:
                 {
-                    string levelInfo = FormatLevelChange(e.valueBefore, e.valueAfter);
+                    string levelInfo = FormatLevelChange(e.key, e.valueBefore, e.valueAfter);
                     return levelInfo != null ? $"\"{key}\" {levelInfo}" : $"\"{key}\"";
                 }
                 case GameStateEventType.BuildingDestroyed:
@@ -395,6 +419,10 @@ namespace Parsek
                     string record = ExtractDetailField(detail, "record");
                     return $"Record reached: {key} {record ?? "unknown"}";
                 }
+                case GameStateEventType.ModProgressMade:
+                    return ExtractDetailField(detail, "label") ?? "Mod progress: " + key;
+                case GameStateEventType.VesselDestroyed:
+                    return $"\"{ExtractDetailField(detail, "vessel") ?? key}\" destroyed";
                 case GameStateEventType.ResourceScanCompleted:
                 {
                     string biome = ExtractDetailField(detail, "biome");
@@ -415,13 +443,13 @@ namespace Parsek
             return $"\"{display}\" {verb}";
         }
 
-        private static string FormatLevelChange(double before, double after)
+        private static string FormatLevelChange(string facilityId, double before, double after)
         {
             if (before == 0 && after == 0)
                 return null;
             // KSP facility levels are normalized 0-1; convert to integer-ish levels
-            int lvBefore = (int)System.Math.Round(before * 2);
-            int lvAfter = (int)System.Math.Round(after * 2);
+            int lvBefore = StockFacilityLevels.LevelFromNormalized(facilityId, before) - 1;
+            int lvAfter = StockFacilityLevels.LevelFromNormalized(facilityId, after) - 1;
             return $"(lv {lvBefore} \u2192 {lvAfter})";
         }
 

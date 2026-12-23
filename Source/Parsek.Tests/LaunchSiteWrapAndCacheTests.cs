@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Reflection;
 using Xunit;
 
@@ -11,7 +12,8 @@ namespace Parsek.Tests
     /// owner answer "Fix both"): the launch-site circles wrap the longitude difference, so a
     /// flight that ends parked on the pad with a wound stored longitude (-434.5 is -74.5) is
     /// retired; and a first runtime read of the stock launch sites that missed a site (filled
-    /// from the fallback table) is not kept for the process.
+    /// from the fallback table) is not kept for the process. Also when a kept read is dropped:
+    /// the home space center's version changed, or the game returned to the main menu.
     /// </summary>
     [Collection("Sequential")]
     public class LaunchSiteWrapAndCacheTests : IDisposable
@@ -29,6 +31,7 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             LaunchSiteExclusionZones.ResetForTesting();
             LaunchSiteExclusionZones.MakingHistoryInstalledOverrideForTesting = () => true;
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = null;
 
             var kerbin = TestBodyRegistry.CreateBody("Kerbin", KerbinRadius, 3.5316e12);
             FieldInfo field = typeof(CelestialBody).GetField("isHomeWorld");
@@ -46,56 +49,13 @@ namespace Parsek.Tests
             LiveVesselSnapshot.BodyResolverForTesting = null;
             VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
             LaunchSiteExclusionZones.ResetForTesting();
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = null;
             RecordingStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
 
-        // ---------------- the longitude wrap ----------------
-
-        [Theory]
-        [InlineData(2.0, 2.0)]
-        [InlineData(-179.0 - 179.0, 2.0)]
-        [InlineData(179.0 - (-179.0), -2.0)]
-        [InlineData(-434.5 - (-74.5), 0.0)]
-        [InlineData(180.0, 180.0)]
-        [InlineData(-180.0, 180.0)]
-        [InlineData(540.0, 180.0)]
-        [InlineData(-720.25, -0.25)]
-        public void WrapLongitudeDelta_BringsIntoHalfOpenRange(double delta, double expected)
-        {
-            Assert.Equal(expected, SpawnCollisionDetector.WrapLongitudeDeltaDegrees(delta), 9);
-        }
-
-        [Fact]
-        public void WrapLongitudeDelta_NonFinite_IsNaN()
-        {
-            Assert.True(double.IsNaN(SpawnCollisionDetector.WrapLongitudeDeltaDegrees(double.NaN)));
-            Assert.True(double.IsNaN(SpawnCollisionDetector.WrapLongitudeDeltaDegrees(double.PositiveInfinity)));
-        }
-
-        // catches: the wrap changing any distance whose longitudes are already within 180
-        // degrees of each other (every decision on an unwound longitude must stay identical).
-        [Fact]
-        public void LaunchSiteDistance_EqualsSurfaceDistanceBitForBit_WithinHalfTurn()
-        {
-            int checkedCount = 0;
-            for (double lat = -80.0; lat <= 80.0; lat += 7.3)
-            {
-                for (double lon = -254.5; lon <= 105.4; lon += 3.7)
-                {
-                    double a = SpawnCollisionDetector.SurfaceDistance(
-                        lat, lon, SpawnCollisionDetector.KscPadLatitude,
-                        SpawnCollisionDetector.KscPadLongitude, KerbinRadius);
-                    double b = SpawnCollisionDetector.LaunchSiteSurfaceDistance(
-                        lat, lon, SpawnCollisionDetector.KscPadLatitude,
-                        SpawnCollisionDetector.KscPadLongitude, KerbinRadius);
-                    Assert.Equal(BitConverter.DoubleToInt64Bits(a), BitConverter.DoubleToInt64Bits(b));
-                    checkedCount++;
-                }
-            }
-            Assert.True(checkedCount > 1000);
-        }
+        // ---------------- the longitude wrap (the arithmetic itself: LaunchAreaTests) ----
 
         [Theory]
         [InlineData(-360.0)]
@@ -117,7 +77,7 @@ namespace Parsek.Tests
         public void Classify_WoundAltSiteLongitude_HitsThatSite()
         {
             var desert = LaunchSiteExclusionZones.FallbackAltSiteCircles[0];
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody("Kerbin", true, 
                 desert.Latitude, desert.Longitude - 360.0, KerbinRadius,
                 SpawnCollisionDetector.DefaultKscExclusionRadiusMeters,
                 LaunchSiteExclusionZones.FallbackAltSiteCircles);
@@ -132,7 +92,7 @@ namespace Parsek.Tests
         public void Classify_AcrossDateLine_HitsWoomerang()
         {
             var woomerang = LaunchSiteExclusionZones.FallbackAltSiteCircles[2];
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody("Kerbin", true, 
                 woomerang.Latitude, woomerang.Longitude - 360.0, KerbinRadius,
                 SpawnCollisionDetector.DefaultKscExclusionRadiusMeters,
                 LaunchSiteExclusionZones.FallbackAltSiteCircles);
@@ -255,7 +215,102 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Launch-site retirement circles resolved"));
         }
 
+        // ---------------- when a kept read is dropped ----------------
+
+        // catches: circles read for one home space center surviving a move to another, and a
+        // drop that does not re-key the cache (every later read would then drop again).
+        [Fact]
+        public void GetAltSiteCircles_HomeVersionChange_DropsOnceAndRereads()
+        {
+            int reads = 0;
+            LaunchSiteExclusionZones.RuntimeAltSiteReaderForTesting = () => { reads++; return FullRead(); };
+
+            IList<LaunchSiteCircle> stock = LaunchSiteExclusionZones.GetAltSiteCircles();
+            Assert.Same(stock, LaunchSiteExclusionZones.GetAltSiteCircles());
+            Assert.Equal(1, reads);
+            Assert.Empty(CacheDropLines());
+
+            HomeSpaceCenter moved = StockPositionsAtVersion(7);
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = () => moved;
+            IList<LaunchSiteCircle> second = LaunchSiteExclusionZones.GetAltSiteCircles();
+            Assert.NotSame(stock, second);
+            Assert.Same(second, LaunchSiteExclusionZones.GetAltSiteCircles());
+            Assert.Equal(2, reads);
+            string line = Assert.Single(CacheDropLines());
+            Assert.Contains("[VERBOSE][LaunchSiteZones]", line);
+            Assert.Contains("launch-site circle cache dropped reason=home-version old=0 new=7", line);
+
+            // The mirror: back to the stock center, the moved center's circles go too.
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = null;
+            LaunchSiteExclusionZones.GetAltSiteCircles();
+            LaunchSiteExclusionZones.GetAltSiteCircles();
+            Assert.Equal(3, reads);
+            Assert.Contains("old=7 new=0", CacheDropLines()[1]);
+            Assert.Equal(2, CacheDropLines().Count);
+        }
+
+        [Fact]
+        public void InvalidateCachedCircles_DropsTheKeptRead_AndLogsOnce()
+        {
+            int reads = 0;
+            LaunchSiteExclusionZones.RuntimeAltSiteReaderForTesting = () => { reads++; return FullRead(); };
+
+            LaunchSiteExclusionZones.InvalidateCachedCircles("main-menu");
+            Assert.Empty(CacheDropLines());
+
+            LaunchSiteExclusionZones.GetAltSiteCircles();
+            LaunchSiteExclusionZones.InvalidateCachedCircles("main-menu");
+            LaunchSiteExclusionZones.InvalidateCachedCircles("main-menu");
+            string line = Assert.Single(CacheDropLines());
+            Assert.Contains("[VERBOSE][LaunchSiteZones]", line);
+            Assert.Contains("launch-site circle cache dropped reason=main-menu had=6", line);
+
+            LaunchSiteExclusionZones.GetAltSiteCircles();
+            Assert.Equal(2, reads);
+        }
+
+        // catches: the drop moved off the main-menu branch, where it would re-read the stock
+        // sites at every scene change, or a second caller added on another path.
+        [Fact]
+        public void InvalidateCachedCircles_IsCalledOnce_InTheMainMenuBranch()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "Parsek"));
+            string source = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(
+                Path.Combine(root, "Controllers", "ParsekScenario.SceneTransitions.cs")));
+            const string call = "LaunchSiteExclusionZones.InvalidateCachedCircles(";
+            int site = source.IndexOf(call, StringComparison.Ordinal);
+            Assert.True(site >= 0, "the main-menu drop is gone");
+            Assert.True(source.IndexOf(call, site + 1, StringComparison.Ordinal) < 0, "more than one drop");
+
+            int handler = source.IndexOf(
+                "private void OnMainMenuTransition(GameScenes newScene)", StringComparison.Ordinal);
+            Assert.True(handler >= 0);
+            int gate = source.IndexOf("if (newScene == GameScenes.MAINMENU)", handler, StringComparison.Ordinal);
+            Assert.True(gate > handler);
+            string branch = SourceScanText.BraceMatchedBlock(source, source.IndexOf('{', gate));
+            Assert.Contains(call, branch);
+        }
+
         // ---------------- helpers ----------------
+
+        private List<string> CacheDropLines()
+            => logLines.FindAll(l => l.Contains("launch-site circle cache dropped"));
+
+        private static List<LaunchSiteCircle> FullRead()
+        {
+            List<LaunchSiteCircle> full = KscOnly();
+            full.AddRange(RuntimeAltSites());
+            return full;
+        }
+
+        // The stock positions under another version: a test outside this collection that reads
+        // Current meanwhile still gets the stock answers.
+        private static HomeSpaceCenter StockPositionsAtVersion(int version)
+            => new HomeSpaceCenter(
+                HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude,
+                HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude,
+                version);
 
         private static double MetersToDegrees(double meters)
             => meters / (KerbinRadius * Math.PI / 180.0);

@@ -242,10 +242,12 @@ namespace Parsek
         /// Owner ruling 2026-11-18 ("never drop one"): emits every open background separation
         /// window now, before the tree is saved, committed, torn down or the live recording
         /// changes. A split whose deferred scan has not run yet is left to that scan (the new
-        /// vessel may not exist before it). Returns the number of windows emitted.
+        /// vessel may not exist before it). A noted dock of two background ships is branched
+        /// first (<see cref="CompletePendingMemberDocks"/>). Returns the number of windows emitted.
         /// </summary>
         internal int FlushBackgroundSeparationWindows(string reason)
         {
+            CompletePendingMemberDocks(reason);
             if (separationWindows.Count == 0) return 0;
 
             int emitted = 0;

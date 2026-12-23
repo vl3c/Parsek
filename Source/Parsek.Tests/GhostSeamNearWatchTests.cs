@@ -129,6 +129,8 @@ namespace Parsek.Tests
                 ZoneRenderingResult result = Real.ApplyZoneRendering(index, state, traj, distance, playbackUT, protectedIndex);
                 Distance[index] = distance;
                 Hidden[index] = result.hiddenByZone;
+                // The watch entry's body term reads the state's copy of this decision.
+                Assert.Equal(result.hiddenByZone, state.hiddenByZone);
                 if (!result.hiddenByZone) throw new OperationCanceledException();
                 return result;
             }

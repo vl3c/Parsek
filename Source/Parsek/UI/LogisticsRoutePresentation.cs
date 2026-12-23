@@ -261,7 +261,8 @@ namespace Parsek
         /// <summary>
         /// Classifies the merged Status cell. Precedence: a hard-broken status first (it
         /// cannot run whatever else is true), then the two armed states (the player's last
-        /// click), then a displayable hold (yellow, on Paused rows too: a route that was
+        /// click), then a lost end of a running route (red: it keeps its status, but no run
+        /// can deliver until the player acts), then a displayable hold (yellow, on Paused rows too: a route that was
         /// refused twice must not read "New"), then the three wait statuses with no hold
         /// recorded, then Paused / New by whether it ever delivered, then Delivering /
         /// Scheduled.
@@ -273,18 +274,16 @@ namespace Parsek
         /// (<see cref="LogisticsHoldPresentation.StatusCellText"/> behind
         /// <see cref="LogisticsHoldPresentation.ShouldDisplayHold"/>), else null.</param>
         /// <param name="completedRuns">Runs that delivered.</param>
-        /// <param name="originLost">An EndpointLost route whose ORIGIN (not destination)
-        /// vessel is gone.</param>
+        /// <param name="originLost">The lost end is the ORIGIN (not a destination).</param>
+        /// <param name="endLost">A running route has lost an end (<see cref="RouteLostEnd.TryGet"/>).</param>
         internal static StatusCell ClassifyStatus(
             RouteStatus status, bool sendingOnce, bool pausingAfterRun,
-            string holdCellText, int completedRuns, bool originLost)
+            string holdCellText, int completedRuns, bool originLost, bool endLost = false)
         {
             switch (status)
             {
                 case RouteStatus.EndpointLost:
-                    return Cell(StatusWord.Broken,
-                        originLost ? BrokenPrefix + "origin lost" : BrokenPrefix + "destination lost",
-                        ParsekUI.StatusColorKind.Red);
+                    return LostEndCell(originLost);
                 case RouteStatus.MissingSourceRecording:
                     return Cell(StatusWord.Broken, BrokenPrefix + "flight missing", ParsekUI.StatusColorKind.Red);
                 case RouteStatus.SourceChanged:
@@ -296,6 +295,8 @@ namespace Parsek
             if (pausingAfterRun)
                 return Cell(StatusWord.PausingAfterRun, PausingAfterRunText, ParsekUI.StatusColorKind.Cyan);
 
+            if (endLost)
+                return LostEndCell(originLost);
             if (!string.IsNullOrEmpty(holdCellText))
                 return Cell(StatusWord.Held, holdCellText, ParsekUI.StatusColorKind.Yellow);
 
@@ -316,6 +317,13 @@ namespace Parsek
                 : Cell(StatusWord.Scheduled, ScheduledText, null);
         }
 
+        private static StatusCell LostEndCell(bool originLost)
+        {
+            return Cell(StatusWord.Broken,
+                originLost ? BrokenPrefix + "origin lost" : BrokenPrefix + "destination lost",
+                ParsekUI.StatusColorKind.Red);
+        }
+
         private static StatusCell Cell(StatusWord word, string text, ParsekUI.StatusColorKind? color)
         {
             return new StatusCell { Word = word, Text = text, Color = color };
@@ -327,10 +335,14 @@ namespace Parsek
         /// detail block's dated hold line (<see cref="LogisticsHoldPresentation.FormatHoldDetailLine"/>) and wins for a Held
         /// or Broken word that has one; <paramref name="nextRunUT"/> is the countdown's
         /// target (NaN when none). Never names the raw status enum.
+        /// <paramref name="rescanOffered"/> is whether a stopped route's detail block draws a live
+        /// Re-scan (<see cref="LogisticsDeliveryPresentation.ShouldOfferRouteEndpointRescan"/>): the
+        /// sentence names the button only then.
         /// </summary>
         internal static string StatusTooltip(
             StatusCell cell, RouteStatus status, string heldSentence, int completedRuns,
-            double createdUT, double nextRunUT, bool originLost, Func<double, string> formatDate)
+            double createdUT, double nextRunUT, bool originLost, Func<double, string> formatDate,
+            bool rescanOffered = true)
         {
             switch (cell.Word)
             {
@@ -366,12 +378,21 @@ namespace Parsek
                     }
                 case StatusWord.Broken:
                 default:
+                    // A running route that lost an end is not stopped: its hold says what to do.
+                    if (!RouteStatusPolicy.Broken(status))
+                        return !string.IsNullOrEmpty(heldSentence)
+                            ? heldSentence
+                            : originLost
+                                ? "Held: the origin vessel could not be found."
+                                : "Held: the destination vessel could not be found.";
                     switch (status)
                     {
                         case RouteStatus.EndpointLost:
-                            return originLost
-                                ? "Stopped: the origin vessel is gone (recovered or destroyed). Delete this route and create it again from the mission."
-                                : "Stopped: the destination vessel is gone (recovered or destroyed). Use Re-scan to find it, or delete this route.";
+                            if (originLost)
+                                return "Stopped: the origin vessel is gone (recovered or destroyed). Delete this route and create it again from the mission.";
+                            return rescanOffered
+                                ? "Stopped: the destination vessel is gone (recovered or destroyed). Use Re-scan to find it, or delete this route."
+                                : "Stopped: the destination vessel is gone (recovered or destroyed). Delete this route and create it again from a new flight.";
                         case RouteStatus.SourceChanged:
                             return "Stopped: a flight this route copies has changed. Delete this route and create it again from the mission.";
                         default:
@@ -509,14 +530,15 @@ namespace Parsek
 
         /// <summary>
         /// The origin's short name for the Route cell's second line: "KSC" for a
-        /// Space Center launch, "Harvested" for a harvest route, else the resolved origin
+        /// Space Center launch (the site's name for a launch site on another world, passed as
+        /// <paramref name="originName"/>), "Harvested" for a harvest route, else the resolved origin
         /// vessel name, else "-".
         /// </summary>
-        internal static string FormatOriginShort(bool kscOrigin, bool harvestOrigin, string originVesselName)
+        internal static string FormatOriginShort(bool kscOrigin, bool harvestOrigin, string originName)
         {
-            if (kscOrigin) return "KSC";
+            if (kscOrigin) return RouteCreationFormatters.FormatLaunchSiteOrigin(originName);
             if (harvestOrigin) return "Harvested";
-            return string.IsNullOrEmpty(originVesselName) ? "-" : originVesselName;
+            return string.IsNullOrEmpty(originName) ? "-" : originName;
         }
 
         /// <summary>

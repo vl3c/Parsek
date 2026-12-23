@@ -44,6 +44,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            Parsek.Reaim.OrbitDepartureTurn.SwitchOffForTesting = false;
             OptimizerRepeatPassSweepTests.Reset();
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
@@ -71,10 +72,16 @@ namespace Parsek.Tests
             "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-orbit-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=-",
             "jool-pol-recorded 6ec68e87 direct trig=False T=901902.62 fence=- cad=30272707 reserved=False landingTurn=not-landing",
-            "jool-tour-recorded 6ec68e87 direct trig=False T=211923.516 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            // The hold's shared period, with each moon's tolerance from its real orbital speed as in the game.
+            "jool-tour-recorded 6ec68e87 direct trig=False T=211924.18 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            // The three flights that start at a moon leave when it is back in place, on the exact window
+            // spacing (no snap to Kerbin's day); their arrivals are orbits.
+            "minmus-duna-recorded d06940fe direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
+            "minmus-kpark-duna-recorded 3f264913 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
             "moho-orbit-recorded da917056 direct trig=False T=none fence=- cad=2909172 reserved=False landingTurn=-",
+            "mun-duna-recorded 8ce4f418 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
         };
 
         [Fact]
@@ -186,6 +193,9 @@ namespace Parsek.Tests
             Assert.True(expected.SequenceEqual(rows), "whole-loiter census changed:\n" + string.Join("\n", rows));
         }
 
+        internal static readonly string[] MoonLaunchFixtures =
+            { "minmus-duna-recorded", "minmus-kpark-duna-recorded", "mun-duna-recorded" };
+
         /// <summary>
         /// W1 landings PR C (still true after PR E1, which turns only the landing-turn eligible units
         /// and the census above has none): no committed unit carries an arrival turn source, and every clock
@@ -193,13 +203,19 @@ namespace Parsek.Tests
         /// delivery clock, the Tracking Station sample, the loop falls, the Missions T- and the first
         /// launch instant) reads the same bits it read before the source was plumbed through. The
         /// pinned digest was computed by this cell, less its two reads of the source, on the parent
-        /// commit (origin/main 98a302537), with every reading rounded to the millisecond.
+        /// commit (origin/main 98a302537), with every reading rounded to the millisecond. The
+        /// departure turn, which gives its own units a source, is off here: DepartureTurnClockTests
+        /// holds those units against the same readings.
         /// </summary>
         [Fact]
         public void EveryCommittedLoopUnit_ClockReadings_AreByteIdenticalWithTheTurnPlumbing()
         {
-            ulong digest = 14695981039346656037UL;
-            int units = 0;
+            Parsek.Reaim.OrbitDepartureTurn.SwitchOffForTesting = true;
+            // Bank 0: every other unit. Bank 1: the flights that start at a moon, so a change made for
+            // them (plan-reaim-moon-launch.md) shows on its own and cannot hide one to the rest.
+            var digests = new[] { 14695981039346656037UL, 14695981039346656037UL };
+            var units = new int[2];
+            int bank = 0;
             var turned = new List<string>();
             void Mix(double v)
             {
@@ -211,13 +227,14 @@ namespace Parsek.Tests
                 ulong bits = (ulong)BitConverter.DoubleToInt64Bits(v);
                 for (int b = 0; b < 8; b++)
                 {
-                    digest ^= (bits >> (8 * b)) & 0xFF;
-                    digest *= 1099511628211UL;
+                    digests[bank] ^= (bits >> (8 * b)) & 0xFF;
+                    digests[bank] *= 1099511628211UL;
                 }
             }
             double B(bool v) => v ? 1.0 : 0.0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
+                bank = MoonLaunchFixtures.Contains(fx) ? 1 : 0;
                 OptimizerRepeatPassSweepTests.Reset();
                 OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
                 var trees = RecordingStore.CommittedTrees.ToList();
@@ -238,7 +255,7 @@ namespace Parsek.Tests
                         turned.Add(fx);
                         continue;
                     }
-                    units++;
+                    units[bank]++;
                     var set = new GhostPlaybackLogic.LoopUnitSet(
                         new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
                         unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
@@ -259,7 +276,7 @@ namespace Parsek.Tests
                                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
                             Mix(B(f.Resolved)); Mix(f.LoopUT); Mix(f.CycleIndex); Mix(B(f.IsInInterCycleTail));
                             Mix(B(f.HasSecondary)); Mix(f.HasSecondary ? f.SecondaryLoopUT : 0.0);
                             Mix(f.HasSecondary ? f.SecondaryCycleIndex : 0);
@@ -279,8 +296,8 @@ namespace Parsek.Tests
                     }
                 }
             }
-            string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
-                + digest.ToString("x16", CultureInfo.InvariantCulture);
+            string Got(int b) => units[b].ToString(CultureInfo.InvariantCulture) + " units digest="
+                + digests[b].ToString("x16", CultureInfo.InvariantCulture);
             // 133 units since the committed fixture station-direct-recorded (its one tree); without
             // it the other 132 read the earlier digest unchanged.
             // 132 units since the derived fixture rover-relay-c-trimmed-only (a unit for each of its
@@ -288,7 +305,16 @@ namespace Parsek.Tests
             // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
             // unchanged, and the landing piece switch moves nothing here (same digest off and on).
-            Assert.Equal("133 units digest=ecd303999551630e", got);
+            // Until 2026-12-22 the stock table gave no orbital speed, so a moon's tolerance was a
+            // fraction of its period and not its sphere over its speed: b4ad9adfe13b5649 (129 units), ecd303999551630e (133). The game's
+            // own values move 19 loops that wait for a moon (a Mun trip repeats every 280,143 s, not
+            // every 15,149,246 s); the others read the same bits.
+            // 134 units since the derived fixture career-earned-ksc-jeb-home (one pad flight); without it
+            // the other 133 read 7546e10a8b9535d5 unchanged.
+            Assert.Equal("134 units digest=eadb8c6e86301036", Got(0));
+            // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
+            // bare recorded span and one aimed as a Kerbin launch).
+            Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));
             Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
         }
     }

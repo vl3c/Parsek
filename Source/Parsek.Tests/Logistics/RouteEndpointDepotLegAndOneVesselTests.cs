@@ -712,6 +712,31 @@ namespace Parsek.Tests.Logistics
                 DestinationPid, null, 0u, others, out _));
         }
 
+        // catches: a route whose silo came back under a new identity (the end keeps the recorded one)
+        // and whose depot is gone for good taking the silo as its depot too: it would load from and
+        // deliver into one craft. The link row the respawn writes says the two are one ship.
+        [Fact]
+        public void IsOtherRouteEndpoint_TheOtherEndsShipBackUnderANewIdentity_IsTheOtherEndpoint()
+        {
+            const string returnedGuid = "5d1c3c0b00000000000000000000bbbb";
+            var others = new List<RouteEndpointTransfer.EndpointIdentity>
+            {
+                new RouteEndpointTransfer.EndpointIdentity
+                {
+                    Pid = DestinationPid, RootPartUId = DestinationRootPartUId, LaunchGuid = DestinationGuid,
+                },
+            };
+            Assert.False(RouteEndpointTransfer.IsOtherRouteEndpoint(77u, returnedGuid, 78u, others, out _));
+
+            Assert.True(VesselNameStore.AddLink(
+                returnedGuid, DestinationGuid, VesselIdentityLinkKind.Spawn, "test"));
+            Assert.True(RouteEndpointTransfer.IsOtherRouteEndpoint(77u, returnedGuid, 78u, others, out string reason));
+            Assert.Equal("route-other-endpoint", reason);
+            // Mirror: a relaunch of the same craft file, which no row joins, is another ship.
+            Assert.False(RouteEndpointTransfer.IsOtherRouteEndpoint(
+                RoverPid, RoverGuid, RoverRootPartUId, others, out _));
+        }
+
         // catches: the guard reading the owners themselves, an identity-less KSC origin, or a
         // second endpoint recorded on the SAME vessel as a conflict.
         [Fact]

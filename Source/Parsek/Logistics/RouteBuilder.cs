@@ -576,6 +576,9 @@ namespace Parsek.Logistics
                 SourceRefs = sourceRefs,
                 Origin = origin,
                 IsKscOrigin = isKscOrigin,
+                OriginSiteName = isKscOrigin && !HomeWorld.IsHomeBodyName(originRec.StartBodyName)
+                    ? originRec.LaunchSiteName
+                    : null,
                 IsHarvestOrigin = isHarvestOrigin,
                 HarvestCaps = SelectRouteHarvestCaps(analysis, isHarvestOrigin, isPickupOrigin, isKscOrigin),
                 Stops = stops,
@@ -661,9 +664,7 @@ namespace Parsek.Logistics
                     $"spanEndUT={recordedDockUT.ToString("R", ic)} " +
                     $"stops={stops.Count.ToString(ic)}");
             }
-            // Measured only (plan-route-instant-docks.md step 1a): the docked stays inside
-            // the run, one line; nothing reads them.
-            LogDockedStays(routeId, analysis, committedTree, spanStartUT, recordedDockUT);
+            LogDockedStays(route.Id, analysis, committedTree, spanStartUT, recordedDockUT);
 
             return new RouteBuildOutcome { Route = route };
         }
@@ -676,7 +677,8 @@ namespace Parsek.Logistics
         /// </summary>
         internal static List<RouteDockedStay> ReadDockedStays(
             RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT,
-            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod)
+            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
+            Func<string, double> bodyRadius = null)
         {
             if (analysis == null || !analysis.IsEligible)
                 return new List<RouteDockedStay>();
@@ -684,15 +686,17 @@ namespace Parsek.Logistics
                 ResolveAnalysisStops(analysis),
                 tree?.Recordings,
                 tree != null ? RouteAnalysisEngine.CollectSourcePathRecordingIds(tree) : null,
-                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod);
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius);
         }
 
         /// <summary>
-        /// The build's one <c>Docked stays:</c> Info line (plan-route-instant-docks.md step
-        /// 1a). Skipped while logging is suppressed: the Trim window's Quiet scratch builds
-        /// and dry probes run inside <see cref="ParsekLog.SuppressScope"/>, so only a real
-        /// build (create, Trim Apply) reads and writes. Body data from the live bodies. Never
-        /// throws: a reader fault is one Warn and the build is unchanged.
+        /// The build's <c>Docked stays:</c> Info line (plan-route-instant-docks.md): the stays as
+        /// the analysis holds them. What the loop leaves out of them is planned from the stored
+        /// route (<see cref="RouteBackingMission.ResolveStayCutPlan"/>), which writes its own
+        /// line. Skipped while logging is suppressed: the Trim window's Quiet scratch builds and
+        /// dry probes run inside <see cref="ParsekLog.SuppressScope"/>, so only a real build
+        /// (create, Trim Apply) reads and writes. Body data from the live bodies. Never throws: a
+        /// reader fault is one Warn and the build is unchanged.
         /// </summary>
         private static void LogDockedStays(
             string routeId, RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT)
@@ -703,7 +707,7 @@ namespace Parsek.Logistics
             {
                 IBodyInfo bodies = FlightGlobalsBodyInfo.Instance;
                 List<RouteDockedStay> stays = ReadDockedStays(analysis, tree, spanStartUT, spanEndUT,
-                    bodies.GravParameter, bodies.RotationPeriod);
+                    bodies.GravParameter, bodies.RotationPeriod, bodies.Radius);
                 ParsekLog.Info(Tag, RouteDockedStays.FormatLogLine(routeId, spanStartUT, spanEndUT, stays));
             }
             catch (Exception ex)
@@ -766,8 +770,7 @@ namespace Parsek.Logistics
             // the harvest branch), so both skip the KSC and start-docked branches.
             isKscOrigin =
                 !isTrimmedStart
-                && !string.IsNullOrEmpty(originRec.LaunchSiteName)
-                && HomeWorld.IsHomeBodyName(originRec.StartBodyName);
+                && RouteAnalysisEngine.IsKscOriginRecording(originRec);
 
             // M3 pickup direction (plan D8): an originless PURE-PICKUP run loads
             // its cargo FROM the dock endpoint (the reverse of delivery), so it
@@ -796,12 +799,13 @@ namespace Parsek.Logistics
                 origin = new RouteEndpoint
                 {
                     VesselPersistentId = 0,
-                    // The home world's name (the guard above proved StartBodyName is it).
+                    // The launch site's body: the home world, or the body a mod site stands on.
                     BodyName = originRec.StartBodyName,
                     // v0: launch-site coordinates resolved at dispatch time by name.
                     // TODO: item 5 scheduler must resolve KSC coords via source ref → recording →
-                    // LaunchSiteName, going through EffectiveState.ComputeERS(). The Route does NOT
-                    // persist LaunchSiteName - only Origin.BodyName (the home world) and IsKscOrigin == true.
+                    // LaunchSiteName, going through EffectiveState.ComputeERS(). The Route keeps
+                    // Origin.BodyName and IsKscOrigin == true, and the site's name only off the
+                    // home world (Route.OriginSiteName).
                     Latitude = 0.0,
                     Longitude = 0.0,
                     Altitude = 0.0,
