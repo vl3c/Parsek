@@ -382,6 +382,11 @@ Not released yet.
 - **A space center moved with KSC Switcher is now found where it stands,** so ships left on its
   pad are put away there. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 
+### ResearchBodies
+
+- **Planets hidden by ResearchBodies are only found by you, never by a replay.**
+- **What ResearchBodies pays and charges for a planet is counted once after a rewind.**
+
 ### Performance
 
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for

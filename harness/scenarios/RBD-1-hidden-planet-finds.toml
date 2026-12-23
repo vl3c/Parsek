@@ -1,0 +1,81 @@
+schema = 1
+id = "RBD-1-hidden-planet-finds"
+# =====================================================================================
+# RBD-1: RESEARCHBODIES (PLANETS HIDDEN UNTIL FOUND) WITH PARSEK'S LEDGER. Todo
+# RESEARCHBODIES-SUPPORT (owner go 2026-12-22). NEVER FLOWN.
+#
+# WHAT ONLY THE REAL MOD CAN PROVE. The xUnit layer runs the rules on stand-ins; here the hooks
+# bind to the released mod's methods and every cell calls the mod's own code:
+#   * a replayed flight handed to the mod's arrival method finds no planet and is paid nothing,
+#     a real vessel finds it and is paid under the planet's name;
+#   * a research plan started and stopped files its bills and its refund under the planet's name
+#     and leaves a recalculation nothing to adjust (without the scope they are nameless pool
+#     adjustments, counted again after a rewind);
+#   * a planet put back to hidden, as a rewind's load does, shows at stock's discovery level again
+#     once Parsek raises it;
+#   * the Observatory, upgraded by the step before the batch, is on the ledger at its own level 2
+#     and a recalculation does not upgrade it again (stock's three-level reading made it 3).
+#
+# THE HOST is `fresh-career` (HV-2's) on `modded-discovery`: 500,000 funds, 100 science, no vessel.
+# The save has no ResearchBodies node, so the mod starts it as a new game with its planets hidden.
+#
+# FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, one short rails warp off UT 0.
+# =====================================================================================
+tier = "operator"
+description = "ResearchBodies (owner go 2026-12-22) at the Space Center: a replayed flight never finds a hidden planet, what the mod pays and charges for a planet is on the ledger once under the planet's name, a found planet Parsek brings back shows at stock's discovery level, and the two-level Observatory is upgraded once. Flies on modded-discovery only."
+instanceProfile = "modded-discovery"
+tags = ["RBD-1", "research-bodies", "modded-discovery", "ingame-batch", "ledger", "career"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "30", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "KscAction",  args = { action = "upgrade-facility", facility = "SpaceCenter/Observatory" }, expect = "OK", budget = 60 },
+  { cmd = "RunTests",   args = { category = "ResearchBodies" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["facilities", "funds", "science", "ksp-state-patcher"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ResearchBodies scene=SPACECENTER",
+  "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Replay discovery fence resolved",
+  "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Money scope resolved on 4 of 4 method\\(s\\)",
+  "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Money scope resolved on 1 of 1 method\\(s\\)",
+  "kscaction action=upgrade-facility .* applied=true",
+  "\\[ResearchBodiesTest\\] arrival live check passed: replayFound=0 realFound=1 percent=[1-9][0-9]* rows=[1-9][0-9]* science=",
+  "\\[ResearchBodiesTest\\] research plan live check passed: bills=2 charged=[1-9][0-9]* refunded=[1-9][0-9]* adjustments=0",
+  "\\[ResearchBodiesTest\\] planet shown live check passed: hidden=Presence found=Appearance researched=Owned",
+  "\\[ResearchBodiesTest\\] observatory live check passed: rows=1 toLevel=2 upgradesOnRecalculation=0",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "StackOverflowException",
+  "\\[ResearchBodies\\] ResearchBodies is loaded but",
+]
+
+[runtime]
+budgetSeconds = 720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
