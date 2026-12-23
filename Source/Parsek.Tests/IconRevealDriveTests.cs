@@ -259,6 +259,8 @@ namespace Parsek.Tests
             Assert.Contains("&& !iconHiddenNow", gate);
             int placed = src.IndexOf("CheckPlacedIconMotion(", reveal, StringComparison.Ordinal);
             Assert.Contains("iconHiddenNow, iconRevealed", src.Substring(placed, conic - placed));
+            // The off-orbit raise too: lane TP-4 counted 38 of them on an icon that was not drawn.
+            Assert.Contains("if (offOrbitAngle && !timeJumpSettling && !iconHiddenNow", src);
             // Every sample stamps the drawn state for the next one.
             Assert.Contains(
                 "if (MapRenderTrace.IsIconHidden(GhostMapPresence.IsIconSuppressed(pid), drawIcons)) hiddenLastSample.Add(pid); else hiddenLastSample.Remove(pid);",

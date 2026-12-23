@@ -33,7 +33,15 @@ The start, rails-span and promotion events carry the signed deploy angle of an o
 - What the red runs show: the looped Kerbal X waits between two passes, so its Mun icon is hidden (`mode=Hidden`, `drawIcons=NONE`). Hidden, its orbit runs on at the live clock and sits 94.7 Mm from the Mun. The time jump to the next pass shows it in its right place at once, driven by the reveal in the same frame, and the check read hidden place to shown place: `icon-teleport dPos=95954551m`.
 - Not a regression a player can see: the last green run (`2026-12-09_1116`) has the same hidden place, the same reveal and the same shown orbit. It was quiet only because a floating-origin move fell on the same frame, which the check skips; since the active ship stays packed after a forward jump (PR 3332) none does. That link is from reading the two logs and the code, no flight pins the commit.
 - Cause: the check skips the step out of a hidden stretch, but it knew "hidden" only as Parsek's suppression flag, and a loop member outside its window has that flag cleared one frame after it is hidden. `drawIcons=NONE` draws no icon either (stock `OrbitRendererBase.CanDrawAnyIcons`).
-- Fix: a step is judged only between two samples whose icon was drawn (`MapRenderTrace.IsIconHidden`: the flag or `drawIcons=NONE`), for the orbit check and the placed one. The first drawn frame is still compared with the Director's seed when the drive did not place it, now also after a `NONE` stretch; a reveal the drive placed is judged by the off-orbit and pose checks. Given up on purpose: an icon drawn at A, hidden for one frame and drawn at B is not reported as a teleport. The position checks keep the flag alone.
+- Fix: a step is judged only between two samples whose icon was drawn (`MapRenderTrace.IsIconHidden`: the flag or `drawIcons=NONE`), for the orbit check and the placed one. The first drawn frame is still compared with the Director's seed when the drive did not place it, now also after a `NONE` stretch; a reveal the drive placed is judged by the off-orbit and pose checks. Given up on purpose: an icon drawn at A, hidden for one frame and drawn at B is not reported as a teleport. Which position check runs keeps the flag alone, but the `icon-off-orbit` raise asks for a drawn icon too: TP-4 raised 38 of them (`2026-12-23_0933`) on one hidden icon.
+- Flown on 48f1d43224: TP-1 `2026-12-23_0931`, TP-3 `_0937` and TP-4 `_0933` PASS with no `icon-teleport`. TP-4 and TP-9 tolerate no anomaly any more; both owe the flight with the off-orbit part.
+
+---
+
+## ~~S17-HEAD-PUBLISH-CELL-HIDDEN-AS-HISTORY~~: the in-game map test of the polyline head drew nothing [FOUND and FIXED 2026-12-23 (1.0.6), S1.7 PARSEK-FAIL `2026-12-22_1854` and `2026-12-23_0935`; in-game test only, low; re-flight owed]
+
+- `PolylineHeadPublish_MatchesTheDrawnHead` commits two made-up recordings that began a minute ago. Since PR 3390 the map draws no line for a past flight nobody replays, so both were hidden (`hidden=2 historical=2`) and the cell compared nothing. The map is right, the test's setup was out of date.
+- Fix: the cell notes the playhead before both starts, as after a rewind to before them, and puts the replay scope back at its end.
 
 ---
 

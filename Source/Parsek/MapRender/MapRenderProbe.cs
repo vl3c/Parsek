@@ -1096,7 +1096,8 @@ namespace Parsek
                 // window reads drawIcons=NONE with the flag cleared one frame after it is hidden, and
                 // its orbit then runs on at the unshifted live clock, far from where the next pass shows
                 // it. A step is motion on screen only when the icon was drawn at both of its ends, so
-                // the motion checks below read the drawn state; the position checks keep the flag.
+                // the motion checks and the off-orbit raise below read the drawn state; which position check
+                // runs (and so what the parity and seam lenses sample) keeps the flag.
                 bool iconHiddenNow = MapRenderTrace.IsIconHidden(iconSuppressedNow, drawIcons);
                 bool iconRevealed = hiddenLastSample.Contains(pid) && !iconHiddenNow;
                 // A Placed lift sits at its record pose (the PlacedPose check below), never on a seed.
@@ -1339,7 +1340,9 @@ namespace Parsek
                                 MapRenderTrace.FormatDouble(angleIconVsOrbitEff, "F2")),
                             1.0);
                     }
-                    if (offOrbitAngle && !timeJumpSettling
+                    // An icon nobody draws (drawIcons=NONE with the flag cleared) is on no orbit line to be
+                    // off of: a hidden loop member's vessel runs on at the live clock by design.
+                    if (offOrbitAngle && !timeJumpSettling && !iconHiddenNow
                         && PassesOffOrbitRateLimit(pid, realtime))
                     {
                         Vector3d orbitRelLive = OrbitRelativePositionYup(offOrbit, currentUT);
