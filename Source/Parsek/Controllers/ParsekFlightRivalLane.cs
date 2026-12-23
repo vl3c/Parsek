@@ -204,14 +204,7 @@ namespace Parsek
             stopped = true;
             ParsekLog.Error(RivalFlight.LogTag, "stopped for this scene: " + where + " threw "
                 + ParsekLog.DescribeException(ex));
-            try
-            {
-                Teardown("fault");
-            }
-            catch (Exception second)
-            {
-                ParsekLog.Error(RivalFlight.LogTag, "teardown threw " + ParsekLog.DescribeException(second));
-            }
+            Teardown("fault");
         }
 
         internal void Dispose()
@@ -232,12 +225,20 @@ namespace Parsek
 
         private void Teardown(string reason)
         {
-            // Each is null when the lane could not be built.
-            policy?.Dispose();
-            engine?.Dispose();
-            positioner?.ClearOrbitPlaybackCaches();
-            lane?.ghostPosEntries.Clear();
-            lane?.ClearForTeardown("rival-lane-" + reason);
+            try
+            {
+                // Each is null when the lane could not be built.
+                policy?.Dispose();
+                engine?.Dispose();
+                positioner?.ClearOrbitPlaybackCaches();
+                lane?.ghostPosEntries.Clear();
+                lane?.ClearForTeardown("rival-lane-" + reason);
+            }
+            catch (Exception ex)
+            {
+                // The callers go on with the player's own frame or scene end.
+                ParsekLog.Error(RivalFlight.LogTag, "teardown threw " + ParsekLog.DescribeException(ex));
+            }
         }
 
         // ------------------------------------------------------------------ nothing of a rival is watched
