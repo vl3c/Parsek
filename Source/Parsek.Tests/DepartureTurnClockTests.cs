@@ -731,7 +731,7 @@ namespace Parsek.Tests
         }
 
         private static readonly string[] MoonFixtures =
-            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded" };
+            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded", "minmus-ground-duna-recorded" };
 
         // turns null: the windows are the resolver's own, solved.
         private static void CheckCommittedUnits(Func<long, double> turns)

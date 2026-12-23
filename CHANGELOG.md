@@ -267,8 +267,10 @@ Not released yet.
   where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
 - **Watching a looped landing on another planet from far away now follows the ship down,** instead
   of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
-- **A looped trip from the Mun or Minmus into orbit at another planet now meets it.** From Minmus's
-  ground it first waits in orbit; only there it still jumps at Kerbin's edge. (REAIM-MOON-LAUNCH)
+- **A looped trip from the Mun or Minmus into orbit at another planet now meets it,** from orbit or
+  from the ground, and no longer jumps where it leaves Kerbin. (REAIM-MOON-LAUNCH)
+- **Watch on a looped mission far away now follows the ship that is flying,** not a part of the
+  flight that is already over. (WATCH-PICKS-ENDED-LOOP-ROW)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging

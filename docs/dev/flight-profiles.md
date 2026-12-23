@@ -2883,7 +2883,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V44M-laythe-tylo-player-loop | operator | laythe-tylo-recorded | seam | Jool, Laythe, Tylo | - | - | LIVE-PROVEN 2026-11-16 |
 | V45M-tylo-bop-player-loop | operator | tylo-bop-recorded | seam | Jool, Tylo, Bop | - | - | LIVE-PROVEN 2026-11-16 |
 | V46M-minmus-mun-player-loop | operator | minmus-mun-recorded | seam | Kerbin, Mun, Minmus | - | - | LIVE-PROVEN 2026-11-16 |
-| V49G-minmus-ground-duna-player-loop | operator | minmus-ground-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| V49G-minmus-ground-duna-player-loop | operator | minmus-ground-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | FLOWN ONCE 2026-12-23 2026-12-23_0924, PA... |
 | V49K-minmus-kerbin-park-duna-player-loop | operator | minmus-kpark-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | V49M-minmus-duna-player-loop | operator | minmus-duna-recorded | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | V5-ts-loop-arrival | operator | duna-direct-recorded | seam | Duna | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |

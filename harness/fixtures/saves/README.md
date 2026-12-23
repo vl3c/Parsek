@@ -1999,8 +1999,8 @@ recorded, then one flight is recorded from standing there to a Duna orbit (tree
 `6a3e28e5dca84a378e7f79ce864be820`): `79330180` on the ground (5,280,003.6 to 5,280,025.8),
 `845b89ee` the climb (to 5,280,624.8), `ca5992f5` space (to 11,778,075.3: Minmus exit 5,301,702,
 Kerbin exit 5,571,786, Duna entry 11,731,180). It is the only recording that starts on the ground
-of Minmus. Its loop (lane V49G) repeats the last whole revolution round Minmus flown on rails
-(4,587.2 s, ending at 5,285,597.2) until Minmus is back in place. The save writes its tree a second
+of Minmus. Its loop (lane V49G) lifts off when the ground and Minmus have turned alike; a window that cannot
+turn repeats the last whole revolution flown on rails (4,587.2 s, ending at 5,285,597.2). The save writes its tree a second
 time as the `isActive = True` in-flight copy. No `Ships/` folder: nothing launches from it. Payload
 pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 

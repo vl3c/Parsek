@@ -105,7 +105,8 @@ namespace Parsek
 
         /// <summary>Set on the clock of a wait round a launch moon: that moon, whose recorded orbits are
         /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBody</c>). The moon
-        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is.</summary>
+        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is. Set
+        /// too on a turned launch from that moon's ground, whose window hands its orbits out turned.</summary>
         internal string InertialConicBody { get; set; }
 
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
