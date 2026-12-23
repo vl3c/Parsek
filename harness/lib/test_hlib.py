@@ -11443,6 +11443,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-33-part-parity-rockets-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-rockets (todo PART-PACK-SUPPORT): the parts of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY, Tundra Exploration and Kerbal Reusability Expansion in every orbit state case beside their Parsek ghosts in LKO over five resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0401)",
         "PP-34-part-parity-bluedog-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-bluedog with PP-18's one-filter labels (todo PART-PACK-SUPPORT): the parts of Bluedog Design Bureau with special modules by name and every twentieth case of the whole mod, stowed beside their Parsek ghosts in LKO over nine PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0602)",
         "PP-35-part-parity-bluedog-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-bluedog (todo PART-PACK-SUPPORT): every sixth orbit state case of Bluedog Design Bureau beside its Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0817)",
+        "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. NOT YET GREEN: never flown",
+        "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. NOT YET GREEN: never flown",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
         "CI-13-found-rover-destroyed-base-missing-part.toml": "tier=operator by the calibration discipline (the put-back second and everything after the first rewind are unmeasured), NOT debt; todo DESIGN-REVIEW-2026-12-23 (S1-G1, S14-G1, S2-G1) on MINE-13's host plus the spawn-missing-part preset: an unowned rover is recorded when driven, a ship with a part not installed is held, a base another flight destroyed stays destroyed; AUTHORED 2026-12-23, flown twice (2026-12-23_0438 and _0439), INVALID at step 17 of 43 on a wrong recording index; LIVE-PROVEN 2026-12-23 (2026-12-23_0700); owed: the ordinary promotion call",
@@ -22520,6 +22522,59 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                                             for p in required))
                 counts = [p for p in required if "state cases:" in p]
                 self.assertEqual(1 if states else 0, len(counts), required)
+
+
+class PartParityProceduralLanesShapeTests(unittest.TestCase):
+    """PP-49 and PP-50 (todo PROCEDURAL-PART-SUPPORT): the parts of the three procedural part mods
+    as placed, reshaped, and reshaped at work, report-only."""
+
+    MODS = "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings"
+    LANES = {
+        "PP-49-part-parity-procedural-stowed.toml": {
+            "pp49": ({"source": MODS, "skins": "default"}, 1),
+            "pp49s": ({"source": MODS, "skins": "shaped"}, 2)},
+        "PP-50-part-parity-procedural-moving.toml": {
+            "pp50fx": ({"filter": "proceduralTankSRB", "fx": "plume", "skins": "shaped"}, 1),
+            "pp50st": ({"source": MODS, "states": "all", "skins": "shaped"}, 1),
+            "pp50mo": ({"source": "B9_Aerospace_ProceduralWings", "motion": "control-surface",
+                        "skins": "shaped"}, 1)},
+    }
+
+    def test_each_lane_sweeps_its_selections_and_forbids_a_failed_shape(self):
+        for name, labels in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-procedural", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual(list(labels), partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                contracts = spec["expectations"]["logContracts"]
+                for label, (selection, runs) in labels.items():
+                    mine = [s for s in sweeps if s["args"]["label"] == label]
+                    self.assertEqual({"label": label, "op": "reset"}, mine[0]["args"])
+                    self.assertEqual(runs, len(mine[1:]), label)
+                    for step in mine[1:]:
+                        args = dict(step["args"])
+                        self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                        self.assertEqual(dict(selection, label=label, op="run", controls="true"), args)
+                    line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                            "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                            "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                    matched = [p for p in contracts["required"] if re.search(p, line)]
+                    self.assertEqual(1, len(matched), label)
+                    self.assertIsNone(re.search(matched[0], line.replace("done=true", "done=false")))
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+                failed = ("[Parsek][WARN][GhostVisual] ProceduralShape failed part='proceduralTankSRB' "
+                          "pid=1 kind=ProceduralPart: MissingMethodException: x; the ghost keeps the default shape")
+                self.assertTrue(any(re.search(p, failed) for p in contracts["forbidden"]))
+                built = ("[Parsek][VERBOSE][GhostVisual] ProceduralShape built part='proceduralTankSRB' "
+                         "pid=3 kind=Wing copy=#4 ms=12.5 kept=4")
+                self.assertEqual(1, sum(bool(re.search(p, built)) for p in contracts["required"]))
 
 
 class PartParityStateLaneShapeTests(unittest.TestCase):

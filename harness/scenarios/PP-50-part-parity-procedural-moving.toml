@@ -1,0 +1,94 @@
+schema = 1
+id = "PP-50-part-parity-procedural-moving"
+tier = "operator"
+# PART GHOST PARITY OF PROCEDURAL PARTS THAT BURN, OPEN OR TURN (todo
+# PROCEDURAL-PART-SUPPORT).
+# PP-49's install and parts, reshaped (`skins=shaped`), with what moves on them.
+#
+# THREE LABELS. `pp50fx`: the booster's plume, which leaves the bell the player chose, scaled
+# and tilted. `pp50st`: every orbit state (a fairing shell opened on its hinge, a heat shield's
+# skirt jettisoned). `pp50mo`: the wings that turn as control surfaces.
+#
+# GATES. PP-49's.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-33's host and steps. (2) The
+# one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the measurement.
+# (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's `op=reset` would clear
+# the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
+# flight_efficiency.py check owed.
+#
+# NOT YET GREEN: never flown.
+description = "NOT YET GREEN (todo PROCEDURAL-PART-SUPPORT): part ghost parity of reshaped procedural parts at work on modded-procedural: booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-procedural"
+tags = ["part-parity", "ghost-visual", "modded-procedural", "PP-50"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # The booster burning, in each shape.
+  { cmd = "PartParitySweep", args = { label = "pp50fx", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp50fx", op = "run", filter = "proceduralTankSRB", fx = "plume", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Every orbit state.
+  { cmd = "PartParitySweep", args = { label = "pp50st", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp50st", op = "run", source = "ProceduralParts,ProceduralFairings,B9_Aerospace_ProceduralWings", states = "all", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # Control surfaces.
+  { cmd = "PartParitySweep", args = { label = "pp50mo", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp50mo", op = "run", source = "B9_Aerospace_ProceduralWings", motion = "control-surface", skins = "shaped", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp50fx op=run ok=true label=pp50fx done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp50fx elapsed=[0-9.]+s label=pp50fx done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp50st op=run ok=true label=pp50st done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp50st elapsed=[0-9.]+s label=pp50st done=true ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp50mo op=run ok=true label=pp50mo done=true next=[0-9]+ cases=[1-9][0-9]* complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp50mo elapsed=[0-9.]+s label=pp50mo done=true ",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=ProceduralPart copy=#[0-9]+ ms=",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=FairingSide copy=#[0-9]+ ms=",
+  "\\[Parsek\\]\\[VERBOSE\\]\\[GhostVisual\\] ProceduralShape built part='[^']+' pid=[0-9]+ kind=Wing copy=#[0-9]+ ms=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "ProceduralShape failed part=",
+]
+
+[runtime]
+# LoadGame 300, the warp 120, three resets of 120 s and three run steps of 540 s come to 2400 s;
+# the rest is the boot.
+budgetSeconds = 2580
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
