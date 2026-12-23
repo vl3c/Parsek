@@ -14,7 +14,7 @@ namespace Parsek.InGameTests
     internal sealed class RaceContentDump
     {
         /// <summary>Known to the script, which refuses another number.</summary>
-        internal const int Format = 1;
+        internal const int Format = 2;
 
         internal readonly List<string> Lines = new List<string> { "dumpFormat = " + Format };
 
@@ -50,6 +50,11 @@ namespace Parsek.InGameTests
                 .Concat(multipliers.Select(m => ((double)m).ToString("R", CultureInfo.InvariantCulture))).ToArray());
         }
 
+        internal void AddResource(string name, string values)
+        {
+            Add("resource", name, values);
+        }
+
         internal void AddPart(string name, string url, string node, int entryCost, GameplayValues values)
         {
             Add("part", GameplayFingerprint.Clean(name), url.Replace('|', '_'), GameplayFingerprint.Clean(node),
@@ -81,16 +86,17 @@ namespace Parsek.InGameTests
             return values;
         }
 
-        /// <summary>What of this dump's tree, upgrades, experiments and bodies is not in the table, or not there.</summary>
+        /// <summary>What of this dump's tree, upgrades, experiments, bodies and resources is not in the table, or not there.</summary>
         internal List<string> CompareTree(RaceContentTable table)
         {
             IEnumerable<string> known = table.Nodes.Values.Select(n => "node = " + n.Line)
                 .Concat(table.Upgrades.Select(u => "upgrade = " + u.Key + "|" + u.Value))
                 .Concat(table.Experiments.Select(e => "experiment = " + e.Key + "|" + e.Value))
-                .Concat(table.Bodies.Select(b => "body = " + b.Key + "|" + b.Value));
+                .Concat(table.Bodies.Select(b => "body = " + b.Key + "|" + b.Value))
+                .Concat(table.Resources.Select(r => "resource = " + r.Key + "|" + r.Value));
             var here = new HashSet<string>(Lines.Where(l => l.StartsWith("node = ", StringComparison.Ordinal)
                 || l.StartsWith("upgrade = ", StringComparison.Ordinal) || l.StartsWith("experiment = ", StringComparison.Ordinal)
-                || l.StartsWith("body = ", StringComparison.Ordinal)));
+                || l.StartsWith("body = ", StringComparison.Ordinal) || l.StartsWith("resource = ", StringComparison.Ordinal)));
             here.SymmetricExceptWith(known);
             return here.OrderBy(l => l, StringComparer.Ordinal).ToList();
         }

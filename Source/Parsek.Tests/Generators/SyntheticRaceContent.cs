@@ -90,6 +90,17 @@ namespace Parsek.Tests.Generators
             return parts;
         }
 
+        internal static Dictionary<string, string> Resources()
+        {
+            return new Dictionary<string, string>
+            {
+                { "Ablator", RaceContentTable.ResourceValues(0.002f, 0.6f, 350, "NO_FLOW", "NONE") },
+                { "ElectricCharge", RaceContentTable.ResourceValues(0, 0, 0, "STAGE_PRIORITY_FLOW", "PUMP") },
+                { "LiquidFuel", RaceContentTable.ResourceValues(0.004f, 0.7f, 2000, "STAGE_STACK_FLOW", "PUMP") },
+                { "Oxidizer", RaceContentTable.ResourceValues(0.006f, 0.2f, 1500, "STAGE_STACK_FLOW", "PUMP") },
+            };
+        }
+
         internal static string Dump(string source)
         {
             var dump = new RaceContentDump();
@@ -108,6 +119,8 @@ namespace Parsek.Tests.Generators
             dump.AddExperiment(Cfg("id = look; baseValue = 3; scienceCap = 6; dataScale = 1; situationMask = 7"));
             dump.AddBody("Kerbin", 0.3f, 0.4f, 0.7f, 0.9f, 1f, 1.5f, 1f);
             dump.AddBody("Mun", 4f, 1f, 1f, 1f, 3f, 2f, 2f);
+            foreach (KeyValuePair<string, string> resource in Resources())
+                dump.AddResource(resource.Key, resource.Value);
             foreach (Part part in Parts(source))
                 dump.AddPart(part.Name, part.Url, part.Node, part.EntryCost, part.Values);
             return string.Join("\n", dump.Lines) + "\n";

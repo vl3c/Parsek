@@ -15,7 +15,7 @@ namespace Parsek.Tests
             + " minimum_drag = 0.15; angularDrag = 2; rescaleFactor = 1; title = A; node_stack_top = 0, 1, 0, 0, 1, 0;"
             + " MODEL { model = a/b } EFFECTS { x { y = 1 } } RESOURCE { name = LiquidFuel; amount = 90; maxAmount = 90 }"
             + " DRAG_CUBE { cube = Default, 1.2,0.9,0.7 }"
-            + " MODULE { name = ModuleEnginesFX; minThrust = 0; maxThrust = 215; useVelCurve = True; EngineType = LiquidFuel; atmChangeFlow = True; flowMultCap = 1.2; flowMultCapSharpness = 2; multFlow = 1; multIsp = 1.01; heatProduction = 100; allowRestart = True; atmosphereCurve { key = 0 320; key = 1 270 } velCurve { key = 0 1 } PROPELLANT { name = LiquidFuel; ratio = 0.9; DrawGauge = True } PROPELLANT { name = Oxidizer; ratio = 1.1 } }"
+            + " MODULE { name = ModuleEnginesFX; minThrust = 0; maxThrust = 215; useVelCurve = True; EngineType = LiquidFuel; exhaustDamage = True; atmChangeFlow = True; flowMultCap = 1.2; flowMultCapSharpness = 2; multFlow = 1; multIsp = 1.01; heatProduction = 100; allowRestart = True; allowShutdown = True; throttleLocked = False; CLAMP = 0.01; flameoutBar = 0.07; disableUnderwater = False; atmosphereCurve { key = 0 320; key = 1 270 } velCurve { key = 0 1 } PROPELLANT { name = LiquidFuel; ratio = 0.9; DrawGauge = True } PROPELLANT { name = Oxidizer; ratio = 1.1 } }"
             + " MODULE { name = ModuleEnginesFX; engineID = Second; maxThrust = 80; PROPELLANT { name = IntakeAir; ratio = 6; ignoreForIsp = True; ignoreForThrustCurve = True; resourceFlowMode = STACK_PRIORITY_SEARCH } }"
             + " MODULE { name = ModuleGimbal; gimbalRange = 4; useGimbalResponseSpeed = True; gimbalResponseSpeed = 10; xMult = 1 }"
             + " MODULE { name = ModuleGimbal; gimbalRange = 3; gimbalRangeXP = 3.1; gimbalRangeXN = 3.2; gimbalRangeYP = 3.3; gimbalRangeYN = 3.4 }"
@@ -36,14 +36,14 @@ namespace Parsek.Tests
             + " MODULE { name = ModuleEvaChute; fullyDeployedDrag = 35 }"
             + " MODULE { name = ModuleDecouple; ejectionForce = 251; explosiveNodeID = top } MODULE { name = ModuleAnchoredDecoupler; ejectionForce = 261 }"
             + " MODULE { name = ModuleAblator; ablativeResource = Ablator; lossExp = -7500; lossConst = 0.11; pyrolysisLossFactor = 6000; ablationTempThresh = 501; reentryConductivity = 0.012; useNode = True; nodeName = bottom; outputResource = Smoke; outputMult = 0.9; charMax = 0.85 }"
-            + " MODULE { name = FXModuleAnimateThrottle; animationName = glow } MODULE { name = ModuleCommand; minimumCrew = 0 }";
+            + " MODULE { name = FXModuleAnimateThrottle; animationName = glow } MODULE { name = ModuleDockingNode; acquireRange = 1 }";
 
         private const string Upgradable =
             "MODULE { name = ModuleEngines; maxThrust = 60; upgradesApply = True; UPGRADES {"
-            + " UPGRADE { name__ = moreThrust; techRequired__ = heavy; IsAdditiveUpgrade__ = False; description__ = A; maxThrust = 70; throttleLocked = True; atmosphereCurve { key = 0 330 } PROPELLANT { name = LiquidFuel; ratio = 0.9 } }"
+            + " UPGRADE { name__ = moreThrust; techRequired__ = heavy; IsAdditiveUpgrade__ = False; description__ = A; maxThrust = 70; exhaustDamage = True; atmosphereCurve { key = 0 330 } PROPELLANT { name = LiquidFuel; ratio = 0.9 } }"
             + " BETTER { name__ = evenMore; ExclusiveWith__ = moreThrust; IsExclusiveUpgrade__ = True; maxThrust = 80 } } }"
             + " MODULE { name = PartStatsUpgradeModule; PartStats { massAdd = 0.1 } UPGRADES { UPGRADE { name__ = lighter; PartStats { mass = -0.2; maxTemp = 2100; costAdd = 50; title = A } } } }"
-            + " MODULE { name = ModuleCommand; UPGRADES { UPGRADE { name__ = smart; minimumCrew = 0 } } }";
+            + " MODULE { name = ModuleDockingNode; UPGRADES { UPGRADE { name__ = smart; acquireRange = 0 } } }";
 
         private static string Print(string config, float cost = 100)
         {
@@ -167,7 +167,17 @@ namespace Parsek.Tests
         [InlineData("cost = -100", "cost = -101")]
         [InlineData("addedMass = 0.1", "addedMass = 0.2")]
         [InlineData("tankType = LF", "tankType = LFO")]
-        [InlineData("name = ModuleCommand", "name = ModuleOther")]
+        [InlineData("name = ModuleDockingNode", "name = ModuleOther")]
+        [InlineData("rate = 0.4", "rate = 0.1")]
+        [InlineData("allowRestart = True", "allowRestart = False")]
+        [InlineData("allowShutdown = True", "allowShutdown = False")]
+        [InlineData("throttleLocked = False", "throttleLocked = True")]
+        [InlineData("CLAMP = 0.01", "CLAMP = 1")]
+        [InlineData("flameoutBar = 0.07", "flameoutBar = 0")]
+        [InlineData("disableUnderwater = False", "disableUnderwater = True")]
+        // A rate says which tanks it draws from under one of two names.
+        [InlineData("rate = 0.75", "rate = 0.75; resourceFlowMode = ALL_VESSEL")]
+        [InlineData("Ratio = 0.55", "Ratio = 0.55; FlowMode = ALL_VESSEL")]
         // The part as it comes is a variant as well.
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseMass = -1;")]
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseName = Plain; baseCost = -50;")]
@@ -189,16 +199,15 @@ namespace Parsek.Tests
         [InlineData("EngineType = LiquidFuel", "EngineType = Generic")]
         [InlineData("VARIANT { name = Grey }", "")]
         [InlineData("MODULE { name = FXModuleAnimateThrottle; animationName = glow }", "")]
-        [InlineData("minimumCrew = 0", "minimumCrew = 3")]
+        [InlineData("acquireRange = 1", "acquireRange = 3")]
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseVariant = Grey; baseMass = -1;")]
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseName = Plain; baseMass = 0;")]
         // The two differ in how the flame is played, nothing else.
         [InlineData("name = ModuleEnginesFX; minThrust", "name = ModuleEngines; minThrust")]
         [InlineData("name = ModuleRCSFX", "name = ModuleRCS")]
-        [InlineData("rate = 0.4", "rate = 0.1")]
         [InlineData("DrawGauge = True", "DrawGauge = False")]
         [InlineData("xMult = 1", "xMult = -1")]
-        [InlineData("allowRestart = True", "allowRestart = False")]
+        [InlineData("exhaustDamage = True", "exhaustDamage = False")]
         [InlineData("packetSize = 2", "packetSize = 20")]
         [InlineData("transformName = w", "transformName = v")]
         [InlineData("spreadAngle = 7", "spreadAngle = 9")]
@@ -248,10 +257,10 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("description__ = A", "description__ = B")]
-        [InlineData("throttleLocked = True", "throttleLocked = False")]
+        [InlineData("exhaustDamage = True", "exhaustDamage = False")]
         [InlineData("title = A", "title = B")]
         [InlineData("BETTER {", "UPGRADE {")]
-        [InlineData("minimumCrew = 0", "minimumCrew = 1")]
+        [InlineData("acquireRange = 0", "acquireRange = 1")]
         public void AnUpgradesOtherValuesDoNot(string from, string to)
         {
             Assert.Contains(from, Upgradable);
@@ -275,7 +284,87 @@ namespace Parsek.Tests
                 "PartStats.massAdd=0.1", "UPGRADE.lighter", "UPGRADE.lighter.PartStats.mass=-0.2", "UPGRADE.lighter.PartStats.maxTemp=2100",
                 "UPGRADE.lighter.PartStats.costAdd=50",
             }, v.Modules[1].Lines);
-            Assert.Equal("ModuleCommand", v.Modules[2].Entry);
+            Assert.Equal("ModuleDockingNode", v.Modules[2].Entry);
+        }
+
+        // The part's own keys and those of the modules above that are not spelled out there.
+        [Theory]
+        [InlineData("", "dragModel PhysicsSignificance bodyLiftMultiplier bodyLiftOnlyUnattachedLift buoyancy CoMOffset CoPOffset CoLOffset"
+            + " thermalMassModifier skinThermalMassModifier skinMassPerArea heatConductivity heatConvectiveConstant emissiveConstant"
+            + " absorptiveConstant skinInternalConductionMult skinSkinConductionMult radiatorMax radiatorHeadroom breakingForce"
+            + " breakingTorque gTolerance maxPressure fuelCrossFeed NoCrossFeedNodeKey")]
+        [InlineData("ModuleCommand", "minimumCrew requiresPilot remoteControl requiresTelemetry")]
+        [InlineData("ModuleProbeControlPoint", "minimumCrew multiHop")]
+        [InlineData("ModuleSAS", "SASServiceLevel standalone")]
+        [InlineData("ModuleDeployableSolarPanel", "efficiencyMult resourceName useCurve type panelType isTracking isBreakable windResistance")]
+        [InlineData("ModuleResourceIntake", "resourceName area intakeSpeed unitScalar kPaThreshold checkForOxygen disableUnderwater underwaterOnly")]
+        [InlineData("ModuleActiveRadiator", "maxEnergyTransfer overcoolFactor energyTransferScale isCoreRadiator parentCoolingOnly")]
+        [InlineData("ModuleDragModifier", "dragCubeName dragModifier")]
+        [InlineData("ModuleDragAreaModifier", "dragCubeName areaModifier")]
+        [InlineData("ModuleProceduralFairing", "UnitAreaMass UnitAreaCost baseRadius maxRadius")]
+        [InlineData("ModuleJettison", "modifyJettisonedMass useCalculatedMass jettisonedObjectMass")]
+        [InlineData("ModuleInventoryPart", "InventorySlots packedVolumeLimit massLimit")]
+        [InlineData("ModuleCargoPart", "packedVolume stackableQuantity")]
+        [InlineData("ModuleRoboticServoRotor", "maxMotorOutput efficiency baseResourceConsumptionRate servoMass motorizedMassPerKN"
+            + " traverseVelocityLimits maxTorque brakeTorque rotorSpoolTime LFPerkN OxidizerPerkN")]
+        [InlineData("ModuleRoboticServoHinge", "maxMotorOutput")]
+        [InlineData("ModuleRoboticServoPiston", "maxMotorOutput")]
+        [InlineData("ModuleRoboticRotationServo", "maxMotorOutput")]
+        [InlineData("ModuleWheelMotor", "wheelSpeedMax driveResponse idleDrain")]
+        [InlineData("ModuleWheelMotorSteering", "wheelSpeedMax")]
+        [InlineData("KerbalEVA", "linPower rotPower PropellantConsumption propellantResourceName propellantResourceDefaultAmount massMultiplier")]
+        [InlineData("ModuleScienceExperiment", "experimentID xmitDataScalar rerunnable dataIsCollectable")]
+        [InlineData("ModuleScienceLab", "crewsRequired SurfaceBonus ContextBonus homeworldMultiplier dataStorage")]
+        [InlineData("ModuleResourceConverter", "ConvertByMass EfficiencyBonus UseSpecialistBonus SpecialistBonusBase SpecialistEfficiencyFactor"
+            + " FillAmount TakeAmount GeneratesHeat")]
+        [InlineData("ModuleResourceHarvester", "ConvertByMass Efficiency PowerConsumption ResourceName HarvesterType HarvestThreshold")]
+        [InlineData("ModuleAsteroidDrill", "PowerConsumption")]
+        [InlineData("ModuleCometDrill", "PowerConsumption")]
+        public void EachKeyOfTheOtherModulesCounts(string module, string keys)
+        {
+            foreach (string key in keys.Split(' '))
+            {
+                string of = module == "" ? key + " = {0}" : "MODULE {{ name = " + module + "; " + key + " = {0} }}";
+                Assert.True(Print(string.Format(of, 1)) != Print(string.Format(of, 2)), module + " " + key);
+            }
+        }
+
+        [Theory]
+        [InlineData("ModuleDeployableSolarPanel", "powerCurve temperatureEfficCurve timeEfficCurve")]
+        [InlineData("ModuleResourceIntake", "machCurve")]
+        [InlineData("ModuleWheelMotor", "torqueCurve")]
+        [InlineData("ModuleResourceConverter", "ThermalEfficiency TemperatureModifier")]
+        [InlineData("ModuleCometDrill", "ThermalEfficiency")]
+        public void EachCurveOfTheOtherModulesCounts(string module, string curves)
+        {
+            foreach (string curve in curves.Split(' '))
+            {
+                string of = "MODULE {{ name = " + module + "; " + curve + " {{ key = 0 {0} }} }}";
+                Assert.True(Print(string.Format(of, 1)) != Print(string.Format(of, 2)), module + " " + curve);
+            }
+        }
+
+        [Theory]
+        [InlineData("ModuleReactionWheel", "RESOURCE")]
+        [InlineData("ModuleCommand", "INPUT_RESOURCE")]
+        [InlineData("ModuleActiveRadiator", "RESOURCE")]
+        [InlineData("ModuleRoboticServoRotor", "RESOURCE")]
+        [InlineData("ModuleWheelMotor", "RESOURCE")]
+        [InlineData("ModuleScienceLab", "RESOURCE_PROCESS")]
+        [InlineData("ModuleResourceHarvester", "REQUIRED_RESOURCE")]
+        public void WhatTheOtherModulesUseCounts(string module, string node)
+        {
+            string of = "MODULE {{ name = " + module + "; " + node + " {{ name = Fuel; amount = {0} }} }}";
+            Assert.NotEqual(Print(string.Format(of, 1)), Print(string.Format(of, 2)));
+            Assert.Equal(new[] { "Fuel" }, GameplayFingerprint.Read(SyntheticRaceContent.Cfg(string.Format(of, 1)), 1).Resources);
+        }
+
+        [Fact]
+        public void TheResourcesAreThoseItHoldsAndUses()
+        {
+            Assert.Equal(new[] { "Ablator", "ElectricCharge", "IntakeAir", "LiquidFuel", "MonoPropellant", "Ore", "Oxidizer", "Smoke" },
+                GameplayFingerprint.Read(SyntheticRaceContent.Cfg(Part), 100).Resources.OrderBy(r => r, StringComparer.Ordinal));
+            Assert.Equal(new[] { "LiquidFuel" }, GameplayFingerprint.Read(SyntheticRaceContent.Cfg(Upgradable), 100).Resources);
         }
 
         [Fact]
@@ -297,7 +386,7 @@ namespace Parsek.Tests
         public void AModuleWithNoListedValueIsItsNameAlone()
         {
             GameplayValues v = GameplayFingerprint.Read(SyntheticRaceContent.Cfg(Part), 100);
-            Assert.Equal("ModuleCommand", v.Modules.Last().Entry);
+            Assert.Equal("ModuleDockingNode", v.Modules.Last().Entry);
             Assert.Matches("^ModuleEngines/[0-9a-f]{16}$", v.Modules[0].Entry);
         }
 

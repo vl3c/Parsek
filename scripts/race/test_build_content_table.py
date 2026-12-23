@@ -101,12 +101,22 @@ class BuildTests(unittest.TestCase):
         self.assertIn("restock: part rtg is of making-history here and of base before",
                       self.refused({"restock": [("Squad/Parts/Electrical/i", "SquadExpansion/MakingHistory/i")]}))
 
+    def test_another_resource_in_one_install_is_refused(self):
+        self.assertIn("restock: resource lines differ from the stock install's: LiquidFuel",
+                      self.refused({"restock": [("\nresource = LiquidFuel|", "\nresource = LiquidFuel|1")]}))
+
+    def test_a_kind_of_line_missing_or_unknown_is_refused(self):
+        why = self.refused({s: [("\nresource = ", "\ntitle = "), ("\nbody = ", "\ntitle = ")] for s in bct.SOURCES})
+        self.assertIn("stock: no resource line", why)
+        self.assertIn("stock: no body line", why)
+        self.assertIn("restock-plus: lines the dump tool does not write: title", why)
+
     def test_other_formats_and_ids_are_refused(self):
-        self.assertIn("stock: dumpFormat is ['2'], this script reads 1", self.refused({"stock": [("dumpFormat = 1", "dumpFormat = 2")]}))
+        self.assertIn("stock: dumpFormat is ['1'], this script reads 2", self.refused({"stock": [("dumpFormat = 2", "dumpFormat = 1")]}))
         self.assertIn("is no table id", self.refused({}, "race-content-01"))
 
     def test_a_damaged_dump_is_refused(self):
-        for text in ("dumpFormat = 1\npart = a|b", "nonsense\n", "value = mass=1\n", "part = a|b\n"):
+        for text in ("dumpFormat = 2\npart = a|b", "nonsense\n", "value = mass=1\n", "part = a|b\n"):
             with self.assertRaises(bct.Refused):
                 bct.Dump(text)
 

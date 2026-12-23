@@ -1339,6 +1339,8 @@ nodes, so there's no cheating". It holds:
   (dots, not underscores), its set, and for each version of it a player may have (stock's,
   ReStock's, ReStock+'s) its node, its entry cost and a fingerprint of its gameplay values (below). The base set also holds the kerbal EVA parts in every suit, the
   flag and the stock asteroid and comet parts;
+- every stock resource's density, unit cost, specific heat, and how it flows and is pumped, because
+  they are part of every tank and engine without standing in one;
 - the science value of every experiment (base value, cap, data scale) and each body's
   science multipliers, because they set how fast science buys the tree (13.B).
 
@@ -1351,11 +1353,14 @@ every older one, and a Parsek update never changes what counts in a game that ex
 does not know a game's table refuses the join, like an unknown ladder (`content-table-unknown`).
 
 **Gameplay values.** The fingerprint covers a fixed list of the values that change how a
-part flies: mass, cost, crew capacity, resource capacities, heat limits, crash tolerance, the fields
-drag is computed from; of its modules engine thrust, flow and Isp curves, propellants with their
+part flies: mass, cost, crew capacity, resource capacities, heat limits and how heat is held and given off, crash
+tolerance and joint strength, whether fuel flows through, the fields drag and lift are computed from; of its
+modules engine thrust, flow and Isp curves, propellants with their
 ratios and how they are drawn (in each engine mode), gimbal range and speed, reaction wheel torque, the
 lift and drag of wings, control surfaces and parachutes, heat shield values, decoupler force, antenna
-power and how antennas combine, generator, converter, drill and solar panel rates; the same values in a
+power and how antennas combine, generator, converter, drill and solar panel rates, the electricity a part
+uses, air intakes, radiators, robot and wheel motors, crew needs of a command module, how much science an
+experiment sends home; the same values in a
 module's upgrades, because an unlocked upgrade sets them in play; and the list of its modules by
 type. What stays unread is listed with its reason in plan R1-19. Cosmetic fields (model, textures, effects,
 sounds, a variant that only changes looks) and modules that only draw are never part of it, so a
@@ -1376,7 +1381,9 @@ gimbal turns the engine further (the one ReStock gives an engine is in ReStock's
 a kind the part does not have at all is not a change (an autopilot module, a plume module): it is
 named, and the mod list shows the mod (7.12, 7.15). A variant that changes gameplay values
 (a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged by the variant it flew. A
-rescaled part reads as changed values.
+rescaled part reads as changed values. A resource with other values than the table's (a lighter
+fuel), or one that is missing, makes every part that holds or uses it "changed", because each such tank
+and engine is another one; a resource a mod adds is no difference.
 
 **One tree for everyone** (owner, 2026-11-15). In Science and Career every player scores under
 one tech tree. In the first build it is always the stock tree of the content table: "for the

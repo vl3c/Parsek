@@ -10,7 +10,7 @@ namespace Parsek
     {
         /// <summary>The installs whose version it is, or, with <see cref="Changes"/>, whose version is closest.</summary>
         internal string[] Sources;
-        /// <summary><c>values</c>, <c>node</c>, <c>entry-cost</c>, <c>missing:&lt;module&gt;</c>, <c>changed:&lt;module&gt;</c> or <c>added:&lt;module&gt;</c>; empty: a known version.</summary>
+        /// <summary><c>values</c>, <c>node</c>, <c>entry-cost</c>, <c>missing:&lt;module&gt;</c>, <c>changed:&lt;module&gt;</c>, <c>added:&lt;module&gt;</c> or <c>resource:&lt;name&gt;</c>; empty: a known version.</summary>
         internal readonly List<string> Changes = new List<string>();
         /// <summary>Variants with values the version does not have. A part flown in another variant is not changed.</summary>
         internal readonly List<string> ChangedVariants = new List<string>();
@@ -48,10 +48,18 @@ namespace Parsek
         /// </summary>
         /// <param name="node">Null: not compared (Sandbox has no tree).</param>
         /// <param name="entryCost">Null: not compared.</param>
-        internal RacePartMatch Match(GameplayValues seen, string node, int? entryCost)
+        /// <param name="changedResources">
+        /// Of <see cref="RaceContentTable.ChangedResources"/>. A resource that is another one here changes
+        /// every part that holds or uses it, though the part itself reads as it should: a lighter fuel
+        /// makes each tank lighter and each engine burn more of it.
+        /// </param>
+        internal RacePartMatch Match(GameplayValues seen, string node, int? entryCost, ICollection<string> changedResources)
         {
-            return Versions.Select(v => MatchOne(v, seen, node, entryCost))
+            RacePartMatch match = Versions.Select(v => MatchOne(v, seen, node, entryCost))
                 .OrderBy(m => m.Changes.Count).ThenBy(m => m.ChangedVariants.Count).ThenBy(m => m.ExtraModules.Count).First();
+            match.Changes.AddRange(seen.Resources.Where(changedResources.Contains).OrderBy(r => r, StringComparer.Ordinal)
+                .Select(r => "resource:" + r));
+            return match;
         }
 
         private static RacePartMatch MatchOne(RacePartVersion version, GameplayValues seen, string node, int? entryCost)
@@ -143,6 +151,30 @@ namespace Parsek
         internal readonly Dictionary<string, string> Upgrades = new Dictionary<string, string>(StringComparer.Ordinal);
         internal readonly Dictionary<string, string> Experiments = new Dictionary<string, string>(StringComparer.Ordinal);
         internal readonly Dictionary<string, string> Bodies = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Each stock resource's <see cref="ResourceValues"/> by name.</summary>
+        internal readonly Dictionary<string, string> Resources = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// What a resource is, as a line of the dump and the table holds it behind the name: the loaded
+        /// values of stock's <c>PartResourceDefinition</c> (density, unit cost, specific heat, and how it
+        /// flows and is pumped when nothing else says so).
+        /// </summary>
+        internal static string ResourceValues(float density, float unitCost, float specificHeat, string flowMode, string transferMode)
+        {
+            return string.Join("|", new[] { density, unitCost, specificHeat }
+                .Select(v => ((double)v).ToString("R", CultureInfo.InvariantCulture)).Concat(new[] { flowMode, transferMode }));
+        }
+
+        /// <summary>
+        /// The table's resources that are other ones in this install, or are not there. One only this
+        /// install has is no difference: no part of the table uses it.
+        /// </summary>
+        internal HashSet<string> ChangedResources(IDictionary<string, string> here)
+        {
+            string values;
+            return new HashSet<string>(Resources.Where(r => !here.TryGetValue(r.Key, out values) || values != r.Value)
+                .Select(r => r.Key), StringComparer.Ordinal);
+        }
 
         /// <summary>False with the reason of <see cref="RaceCfgText.TryParse"/> or the line that does not read.</summary>
         internal static bool TryParse(byte[] bytes, out RaceContentTable table, out string reason)
@@ -162,7 +194,7 @@ namespace Parsek
                     return false;
                 }
             }
-            reason = string.IsNullOrEmpty(read.Id) || read.Nodes.Count == 0 || read.Parts.Count == 0
+            reason = string.IsNullOrEmpty(read.Id) || read.Nodes.Count == 0 || read.Parts.Count == 0 || read.Resources.Count == 0
                 || read.Parts.Values.Any(p => p.Versions.Count == 0) ? "incomplete" : null;
             if (reason == null)
                 table = read;
@@ -191,6 +223,8 @@ namespace Parsek
                     return TryAddRest(Experiments, cells);
                 case "body":
                     return TryAddRest(Bodies, cells);
+                case "resource":
+                    return TryAddRest(Resources, cells);
                 case "part":
                     if (cells.Length != 2 || Parts.ContainsKey(cells[0])
                         || (cells[1] != BaseSet && Array.IndexOf(RacePartSets.All, cells[1]) < 0))

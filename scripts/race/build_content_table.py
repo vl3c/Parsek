@@ -14,7 +14,7 @@ the three dumps to Source/Parsek.Tests/Fixtures/RaceContent/<id>/, which the tes
 computes no value: the hashes were made in the game by GameplayFingerprint.cs.
 
 It refuses, naming each cause, a dump that is not what its option says, a changed tech tree, a mod
-that is not on its list, dumps that disagree about the tree, and an id whose table exists: a table
+that is not on its list, dumps that disagree about the tree or the resources, and an id whose table exists: a table
 is frozen once a game can name it, so new values are a new id. Stdlib only.
 """
 
@@ -27,7 +27,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 TABLES = os.path.join(ROOT, "Source", "Parsek", "RaceCore", "ContentTables")
 DUMPS = os.path.join(ROOT, "Source", "Parsek.Tests", "Fixtures", "RaceContent")
 
-FORMAT = "1"
+FORMAT = "2"
 ID_RE = re.compile(r"^race-content-[1-9][0-9]*$")
 SOURCES = ("stock", "restock", "restock-plus")
 # What each install adds to the stock game.
@@ -41,7 +41,11 @@ TREE_MODS = {"CommunityTechTree", "ProbesBeforeCrew"}
 SETS = (("Squad/", "base"), ("SquadExpansion/MakingHistory/", "making-history"),
         ("SquadExpansion/Serenity/", "breaking-ground"), ("ReStockPlus/", "restock-plus"))
 SET_ORDER = [name for _prefix, name in SETS]
-TREE_KEYS = ("node", "upgrade", "experiment", "body")
+TREE_KEYS = ("node", "upgrade", "experiment", "body", "resource")
+PART_KEYS = ("value", "module", "moduleValue", "variant", "variantValue")
+# Every line the dump tool writes. The dumps are committed to a public repository, so a line of
+# another kind is refused, not copied.
+KNOWN_KEYS = {"dumpFormat", "folder", "trees", "stockNode", "part"} | set(TREE_KEYS) | set(PART_KEYS)
 
 
 class Refused(Exception):
@@ -71,7 +75,7 @@ class Dump:
                 if len(cells) != 5:
                     raise Refused("line %d: a part has 5 cells, not %d" % (number, len(cells)))
                 self.parts.append(Part(*cells))
-            elif key in ("value", "module", "moduleValue", "variant", "variantValue"):
+            elif key in PART_KEYS:
                 if not self.parts:
                     raise Refused("line %d: %s before any part" % (number, key))
                 if key == "module":
@@ -126,8 +130,14 @@ def check_dump(source, dump):
     here, stock = set(dump.get("node")), set(dump.get("stockNode"))
     if not stock or here != stock:
         bad.append("the game's tech tree is not the stock file's: " + few(line.split("|")[0] for line in here ^ stock))
+    unknown = set(dump.rows) - KNOWN_KEYS
+    if unknown:
+        bad.append("lines the dump tool does not write: " + few(unknown))
     for key in TREE_KEYS:
         names = [line.split("|")[0] for line in dump.get(key)]
+        # The stock game has every kind but part upgrades of its own.
+        if not names and key != "upgrade":
+            bad.append("no %s line" % key)
         twice = {n for n in names if names.count(n) > 1}
         if twice:
             bad.append("%s twice: %s" % (key, few(twice)))
@@ -199,8 +209,8 @@ def summary(table_id, text, dumps):
     lines = [line for line in text.split("\n") if line]
     parts = [line.split(" = ")[1].split("|") for line in lines if line.startswith("part = ")]
     nodes = {line.split(" = ")[1].split("|")[0] for line in lines if line.startswith("node = ")}
-    out = ["%s: %d nodes, %d parts (%s), %d versions" % (
-        table_id, len(nodes), len(parts), ", ".join("%s %d" % (s, sum(p[1] == s for p in parts)) for s in SET_ORDER),
+    out = ["%s: %d nodes, %d resources, %d parts (%s), %d versions" % (
+        table_id, len(nodes), sum(line.startswith("resource = ") for line in lines), len(parts), ", ".join("%s %d" % (s, sum(p[1] == s for p in parts)) for s in SET_ORDER),
         sum(line.startswith("values = ") for line in lines))]
     names = {source: {p.name: p for p in dumps[source].parts} for source in SOURCES}
     for source in SOURCES[1:]:
