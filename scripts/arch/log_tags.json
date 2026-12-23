@@ -2823,6 +2823,26 @@
    },
    "sites": 25
   },
+  "RaceExchangeInGame": {
+   "levels": {
+    "INFO": 2
+   },
+   "modules": {
+    "InGameTests": 2
+   },
+   "sites": 2
+  },
+  "RaceExport": {
+   "levels": {
+    "ERROR": 1,
+    "INFO": 2,
+    "VERBOSE": 1
+   },
+   "modules": {
+    "RaceWorld": 4
+   },
+   "sites": 4
+  },
   "RaceLooks": {
    "levels": {
     "WARN": 1
@@ -2854,12 +2874,23 @@
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 15
+    "INFO": 10
    },
    "modules": {
-    "InGameTests": 15
+    "InGameTests": 10
    },
-   "sites": 15
+   "sites": 10
+  },
+  "RaceSync": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2,
+    "WARN": 1
+   },
+   "modules": {
+    "RaceWorld": 4
+   },
+   "sites": 4
   },
   "ReFlySession": {
    "levels": {
@@ -4310,7 +4341,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12859,
-  "tags": 367
+  "sites": 12864,
+  "tags": 370
  }
 }
