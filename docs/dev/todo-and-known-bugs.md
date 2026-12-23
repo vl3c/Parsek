@@ -636,16 +636,6 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT: a science recovery in a Science game, and a deployed experiment's result, recalculate the career more than once~~ DONE 2026-12-22, flight owed
-
-- Built: one recalculation per Science-mode recovery (`LiveRecalcBatchTests`) and one per deployed-experiment result (`CrewRowCrossingTests`).
-- Owed: `CS-1` (exists, operator, stock-tree; a Science-mode recovery with several readings). Proof: `Coalesced live-event recalc: site=recovery` present and no `Live-event recalc not coalesced` with `funds-seed-owed`. Pin both when it flies.
-- No lane sends a deployed experiment's result while a flight clock runs. The owner's next long career log shows it too: `Flight clock crossing: window=(...] passed, 1 row(s) already recalculated by their own live event`.
-
-Full history: `done/todo-and-known-bugs-v13.md`.
-
----
-
 ## REAIM-LANDING-CONTROLLED-CHILD-TURN: a looped direct landing that releases a controlled child (probe, lander) at the target keeps the SOI-edge jump [FILED 2026-12-20 with REAIM-LANDING-DROPPED-STAGE-TURN (owner decision D3: riders only in that change); re-aim, loops, map, medium]
 
 - What happens: a controlled-decoupled child (`ParentAnchorRecordingId` set, `IsDebris` false) is a mission member, not a loop rider, so a child with data at the target after the arrival declines the landing turn (`member-at-target`) and the landing keeps today's jump at the SOI edge.

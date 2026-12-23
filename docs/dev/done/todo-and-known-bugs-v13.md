@@ -11418,3 +11418,15 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
+
+## ~~LEDGER-RECOVERY-RECALC-PER-SUBJECT: a science recovery in a Science game, and a deployed experiment's result, recalculate the career more than once~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in CS-1 `2026-12-23_0219`, both lines pinned there (PR 3480).
+
+- Built: one recalculation per Science-mode recovery (`LiveRecalcBatchTests`) and one per deployed-experiment result (`CrewRowCrossingTests`).
+- Owed: `CS-1` (exists, operator, stock-tree; a Science-mode recovery with several readings). Proof: `Coalesced live-event recalc: site=recovery` present and no `Live-event recalc not coalesced` with `funds-seed-owed`. Pin both when it flies.
+- No lane sends a deployed experiment's result while a flight clock runs. The owner's next long career log shows it too: `Flight clock crossing: window=(...] passed, 1 row(s) already recalculated by their own live event`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---

@@ -52,7 +52,9 @@
 # `[retry] policy = "once"`. 7 the recordings count is a window until the first flight. 8-9 owed on
 # the first green flight.
 #
-# STATUS: AUTHORED 2026-12-22 (branch `closeout/lanes`), NEVER FLOWN.
+# STATUS: AUTHORED 2026-12-22 (branch `closeout/lanes`). FLOWN `2026-12-23_0223` INVALID, both
+# attempts: the warp after E's in-flight Recover was refused, so nothing of the subject ran. E and G
+# are now recovered from the Space Center. Re-flight owed.
 # =====================================================================================
 schema = 1
 id = "RSQ-6-rescued-before-the-landing"
@@ -71,9 +73,9 @@ craft = []
 [driver]
 kind = "seam"
 # Budget arithmetic: 300 LoadGame + 2 x 300 rewinds + 5 x 120 warps + 180 (the 1x warp) + 60 KscAction
-# + 3 x (120 GoToEditor + 180 LaunchFromEditor + 180 StartRecording + 120 CommitTree) + 2 x 120
-# Recover + 2 x 120 EvaExit + 2 x 120 switch + 2 x 60 PlaceBeside + 2 x 120 settle warps + 120
-# EvaBoard + 120 exit + 120 SaveGame = 4980; runtime 5400 adds the inert steps and FlushAndQuit.
+# + 3 x (120 GoToEditor + 180 LaunchFromEditor + 180 StartRecording + 120 CommitTree) + 2 x 180
+# exit and marker Recover + 2 x 120 EvaExit + 2 x 120 switch + 2 x 60 PlaceBeside + 2 x 120 settle warps + 120
+# EvaBoard + 120 exit + 120 SaveGame = 5100; runtime 5400 adds the inert steps and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
@@ -94,7 +96,11 @@ steps = [
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   # CommitTree re-takes the committed tree for the still-active Flea; stop it (RC-6).
   { cmd = "StopRecording",                                                                 expect = "OK" },
-  { cmd = "Recover",        args = { pid = "${e.pid}" },                                   expect = "OK", budget = 120 },
+  # Out to the Space Center and the marker Recover (RW-23's shape): the in-flight press leaves
+  # stock's recovery summary open, which refuses the next warp (`warp-locked
+  # holders=MissionSummaryDialog`, flights 2026-12-23_0223 and _0229).
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${e.pid}" },                                 expect = "OK", budget = 60 },
   # ---- G: the launch the check rewinds to; its save (T2) holds the pod with Rayvan aboard ----
   { cmd = "WarpToUT",       args = { ut = "186500", maxRate = "100" },                     expect = "OK", budget = 120 },
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
@@ -104,7 +110,8 @@ steps = [
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
-  { cmd = "Recover",        args = { pid = "${g.pid}" },                                   expect = "OK", budget = 120 },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "KscMarkerRecover", args = { pid = "${g.pid}" },                                 expect = "OK", budget = 60 },
   # ---- back onto E, past its end ----
   { cmd = "MissionMark",    args = { label = "rsq6-before-back" },                         expect = "OK" },
   { cmd = "InvokeRewindToLaunch", args = { tree = "${ea.tree}" },                          expect = "OK", budget = 300 },
