@@ -2843,12 +2843,12 @@
   },
   "RaceSetupMenuInGame": {
    "levels": {
-    "INFO": 4
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 4
+    "InGameTests": 7
    },
-   "sites": 4
+   "sites": 7
   },
   "RaceSites": {
    "levels": {
@@ -3713,16 +3713,16 @@
   },
   "StartNew": {
    "levels": {
-    "ERROR": 1,
-    "INFO": 2,
+    "ERROR": 2,
+    "INFO": 4,
     "VERBOSE": 1,
-    "WARN": 1
+    "WARN": 2
    },
    "modules": {
-    "Controllers": 2,
-    "UI": 3
+    "Controllers": 4,
+    "UI": 5
    },
-   "sites": 5
+   "sites": 9
   },
   "StationApproach": {
    "levels": {
@@ -4322,7 +4322,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12848,
+  "sites": 12855,
   "tags": 368
  }
 }
