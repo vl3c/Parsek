@@ -278,7 +278,7 @@ How it works out for a loop, as put to him before the ruling of 20:41:
 Kerbin, Eve and Duna come back to almost the same places every 6.4 years, with long gaps when they drift apart: the longest is
 about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees and 50 years at 20 (circular orbits).
 
-### Rare alignments: a proposal (12-23, not decided)
+### Rare alignments (line 4 decided 12-23 22:23, the other lines proposed)
 
 Asked by him, 12-23 21:54 and 21:55: "how do we loop a fly-by of 2-3 Jool moons which were aligned?", "lets find some rules to
 make the best of a bad situation".
@@ -289,7 +289,7 @@ make the best of a bad situation".
 3. What still does not fit is hidden at the edge of a planet's space, as at Moho: a corner, and above about 90 degrees the icon
    jumps. The speed there may differ too. No fuel is counted, and no path goes through a planet.
 4. A loop flies every launch that fits cleanly (corner of at most 10 degrees). When none comes within 10 years, it flies the best one
-   of those 10 years. So every loop flies, and no part is left out.
+   of those 10 years. So every loop flies, and no part is left out. Decided by card, 12-23 22:23: "At most 10 years".
 5. A pass that hardly bent the path (less than about 5 degrees) does not hold up a launch.
 6. There and back in one recording: the stay is cut only as far as the way home still works. With two planets only, such a
    flight fits at every window.
