@@ -1,12 +1,19 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
-    // One committed recording that throws while the Tracking Station creates or refreshes its map
-    // ghost stays alone (todo PAT-3): the startup create and the lifecycle tick catch the throw of
+    // One committed recording that throws while the Tracking Station creates, refreshes, removes or
+    // hands over its map ghost stays alone (todo PAT-3): the startup create and every per-recording
+    // loop of the lifecycle tick (end spawns, refresh, overlap copies, create) catch the throw of
     // that recording, log it, and pause it with the same rule the flight engine and the Space
-    // Center use (PlaybackEntryFailurePause), so the other recordings still get their map ghost.
+    // Center use (PlaybackEntryFailurePause), so the other recordings still get their turn. The
+    // overlap sweep is shared with the flight map, so its guard and pause hold there too.
+    //
+    // A recording is forgotten only by the last loop that has a turn for it (the create loop, or
+    // the overlap sweep for a recording it drives): an earlier pass that works would otherwise
+    // drop the failure count of a later one that throws on every retry.
     internal static partial class GhostMapPresence
     {
         // Keyed by recording id, so a committed-list shift cannot move a pause.
@@ -18,6 +25,12 @@ namespace Parsek
 
         /// <summary>Recordings the Tracking Station remembers as failed (tests).</summary>
         internal static int TrackingStationFailedRecordingCountForTesting => trackingStationFailurePause.Count;
+
+        /// <summary>The recording at <paramref name="index"/>, or null when there is none.</summary>
+        private static Recording CommittedRecordingAt(IReadOnlyList<Recording> committed, int index)
+        {
+            return committed != null && index >= 0 && index < committed.Count ? committed[index] : null;
+        }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static double ReadFailurePauseRealtime()
@@ -48,11 +61,11 @@ namespace Parsek
             string key = PlaybackEntryFailurePause.ResolveKey(rec?.RecordingId, null);
             if (trackingStationFailurePause.RecordSuccess(key, out int failures))
                 ParsekLog.Info(Tag, string.Format(ic,
-                    "Tracking Station map ghost of a recording works again after it threw: #{0} id={1} vessel='{2}' failures={3}",
+                    "Map ghost of a recording works again after it threw: #{0} id={1} vessel='{2}' failures={3}",
                     index, key ?? "(none)", rec?.VesselName ?? "?", failures));
         }
 
-        /// <summary>The catch of one recording's turn in a Tracking Station pass. Never throws.</summary>
+        /// <summary>The catch of one recording's turn in a map ghost pass. Never throws.</summary>
         private static void ContainTrackingStationRecordingFailure(string pass, int index, Recording rec, Exception ex)
         {
             string key = null;
@@ -67,7 +80,7 @@ namespace Parsek
             catch (Exception inner)
             {
                 ParsekLog.Error(Tag,
-                    "Containing a failed Tracking Station recording threw too: pass=" + pass + " #" + index
+                    "Containing a failed map ghost recording threw too: pass=" + pass + " #" + index
                     + " id=" + (key ?? "(none)") + " first="
                     + (ex != null ? ex.GetType().Name + ": " + ex.Message : "(null)")
                     + " then=" + inner.GetType().Name + ": " + inner.Message);

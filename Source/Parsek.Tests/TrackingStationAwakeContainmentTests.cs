@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Xunit;
@@ -43,6 +44,9 @@ namespace Parsek.Tests
             GhostMapPresence.ResetForTesting();
             RecordingStore.ClearCommittedInternal();
             RecordingStore.CommittedTrees.Clear();
+            SceneEntryVesselScope.ResetForTesting();
+            PlaybackScopeTracker.ResetForTesting();
+            GhostPlaybackLogic.ResetVesselCacheForTesting();
             ParsekSettingsPersistence.ResetForTesting();
         }
 
@@ -161,6 +165,267 @@ namespace Parsek.Tests
                 && l.Contains("scene=tracking-station-lifecycle #0") && l.Contains("id=bad"));
             Assert.Contains(logLines, l => l.Contains("tracking-station-lifecycle: recordings that threw this pass=1 paused=0"));
             Assert.Equal(1, GhostMapPresence.TrackingStationFailedRecordingCountForTesting);
+        }
+
+        // ---- the passes that run before the create loop -------------------------------------
+
+        private static void Tick()
+        {
+            GhostMapPresence.UpdateTrackingStationGhostLifecycle(refreshStockList: false);
+        }
+
+        // The tick's closing summary reads Unity members of every tracked vessel, which this host
+        // refuses; it is a verbose line, so a case with a tracked ghost runs with verbose off.
+        private static void SkipTheVesselSummary() => ParsekLog.VerboseOverrideForTesting = false;
+
+        // The create loop stores this for every recording whose source it resolved.
+        private static bool GotItsCreateTurn(int index) =>
+            TrackingStationRefreshCharacterizationTests.SvCachedIndices.ContainsKey(index);
+
+        private int FailureLines(string pass) => logLines.Count(l => l.Contains("scene=" + pass + " #"));
+
+        // Recording 0 has a map ghost and is still being replayed (its end is ahead, so no end
+        // spawn is due); its live-vessel lookup throws. Recording 1 has no ghost and is due.
+        private Recording AddTrackedBadAndUntrackedGood()
+        {
+            SkipTheVesselSummary();
+            GhostMapPresence.CurrentUTNow = () => 500.0;
+            Recording bad = TrackingStationRefreshCharacterizationTests.Orbiting("bad");
+            bad.VesselName = "Bad Ship";
+            bad.VesselPersistentId = BadPid;
+            RecordingStore.AddCommittedInternal(bad);
+            RecordingStore.AddCommittedInternal(new Recording
+                { RecordingId = "good", VesselName = "Good", TerminalStateValue = null });
+            TrackingStationRefreshCharacterizationTests.Ghost(0, 9001u);
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid =>
+                pid == BadPid ? throw new NullReferenceException("vessel lookup failed") : false);
+            return bad;
+        }
+
+        [Fact]
+        public void ATrackedGhostThatThrowsInTheRefresh_LeavesTheOthersTheirTurn_AndIsRetriedAfterItsPause()
+        {
+            AddTrackedBadAndUntrackedGood();
+
+            Assert.Null(Record.Exception(Tick));
+
+            Assert.Contains(logLines, l => l.Contains("[WARN][GhostMap]")
+                && l.Contains("scene=tracking-station-refresh #0") && l.Contains("id=bad")
+                && l.Contains("vessel='Bad Ship'") && l.Contains("NullReferenceException: vessel lookup failed"));
+            Assert.Contains(logLines, l => l.Contains("tracking-station-refresh: recordings that threw this pass=1 paused=0"));
+            Assert.True(GotItsCreateTurn(1));
+            // The failed one keeps its map ghost and is remembered: the create loop, which only
+            // counts it as tracked, does not forget it.
+            Assert.True(TrackingStationRefreshCharacterizationTests.GhostsByIndex.ContainsKey(0));
+            Assert.Equal(1, GhostMapPresence.TrackingStationFailedRecordingCountForTesting);
+
+            // Paused: not tried again within 10 s.
+            realtime += 9.0;
+            Assert.Null(Record.Exception(Tick));
+            Assert.Equal(1, FailureLines("tracking-station-refresh"));
+            Assert.True(TrackingStationRefreshCharacterizationTests.GhostsByIndex.ContainsKey(0));
+
+            // Tried again after the pause; it still throws, and counts on (no second stack trace).
+            realtime += 1.0;
+            Assert.Null(Record.Exception(Tick));
+            Assert.Contains(logLines, l => l.Contains("scene=tracking-station-refresh #0") && l.Contains("failures=2"));
+        }
+
+        [Fact]
+        public void ATrackedGhostPausedInTheRefresh_IsRetriedAfterACommittedListChange()
+        {
+            AddTrackedBadAndUntrackedGood();
+            Tick();
+            Assert.Equal(1, FailureLines("tracking-station-refresh"));
+
+            RecordingStore.AddCommittedInternal(new Recording { RecordingId = "new", TerminalStateValue = null });
+            Tick();
+
+            Assert.Equal(2, FailureLines("tracking-station-refresh"));
+        }
+
+        [Fact]
+        public void ATrackedGhostThatWorksAgain_IsForgotten()
+        {
+            Recording bad = AddTrackedBadAndUntrackedGood();
+            Tick();
+            Assert.Equal(1, GhostMapPresence.TrackingStationFailedRecordingCountForTesting);
+
+            // Its refresh works now.
+            bad.VesselPersistentId = 0;
+            bad.OrbitSegments = null;
+            realtime += 10.0;
+            Tick();
+
+            Assert.Equal(0, GhostMapPresence.TrackingStationFailedRecordingCountForTesting);
+            Assert.Contains(logLines, l => l.Contains("works again") && l.Contains("id=bad") && l.Contains("failures=1"));
+        }
+
+        // Recording 0 is past its end and due for its end spawn; recording 1 is a plain one.
+        private void AddSpawnDueAndGood()
+        {
+            Recording due = SpawnDue("bad", BadPid);
+            RecordingStore.AddCommittedInternal(due);
+            RecordingStore.AddCommittedInternal(new Recording
+                { RecordingId = "good", VesselName = "Good", TerminalStateValue = null });
+            GhostMapPresence.CurrentUTNow = () => 2001.0;
+        }
+
+        private static Recording SpawnDue(string id, uint pid)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("sit", "ORBITING");
+            snapshot.AddValue("type", "Ship");
+            snapshot.AddValue("name", "Ship " + id);
+            return new Recording
+            {
+                RecordingId = id,
+                VesselName = "Ship " + id,
+                VesselPersistentId = pid,
+                ExplicitStartUT = 1000,
+                ExplicitEndUT = 2000,
+                VesselSnapshot = snapshot,
+                PlaybackEnabled = true,
+                TerminalStateValue = TerminalState.Orbiting,
+                TerminalOrbitBody = "Mun",
+                TerminalOrbitSemiMajorAxis = 250000,
+                Points = new List<TrajectoryPoint>
+                {
+                    new TrajectoryPoint { ut = 1000, bodyName = "Mun", altitude = 15000 },
+                    new TrajectoryPoint { ut = 2000, bodyName = "Mun", altitude = 15000 }
+                }
+            };
+        }
+
+        [Fact]
+        public void ARecordingThatThrowsInItsEndSpawnDecision_LeavesTheOthersTheirTurn()
+        {
+            AddSpawnDueAndGood();
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid =>
+                pid == BadPid ? throw new NullReferenceException("vessel lookup failed") : false);
+
+            Assert.Null(Record.Exception(Tick));
+
+            Assert.Contains(logLines, l => l.Contains("scene=tracking-station-spawn-decision #0") && l.Contains("id=bad"));
+            Assert.Contains(logLines, l => l.Contains("tracking-station-spawn-decision: recordings that threw this pass=1 paused=0"));
+            // Paused for the rest of the tick too, and the good one had its turn.
+            Assert.Contains(logLines, l => l.Contains("tracking-station-lifecycle: recordings that threw this pass=0 paused=1"));
+            Assert.True(GotItsCreateTurn(1));
+            Assert.Equal(1, GhostMapPresence.TrackingStationFailedRecordingCountForTesting);
+
+            realtime += 9.0;
+            Tick();
+            Assert.Equal(1, FailureLines("tracking-station-spawn-decision"));
+            realtime += 1.0;
+            Tick();
+            Assert.Contains(logLines, l => l.Contains("scene=tracking-station-spawn-decision #0") && l.Contains("failures=2"));
+        }
+
+        [Fact]
+        public void AnEndSpawnThatThrows_LeavesTheOtherSpawnsTheirTurn()
+        {
+            // Both recorded vessels are live, so each handoff adopts its vessel; the first one's
+            // lookup throws the second time it is asked, in the handoff itself.
+            RecordingStore.AddCommittedInternal(SpawnDue("bad", BadPid));
+            RecordingStore.AddCommittedInternal(SpawnDue("good", 777u));
+            GhostMapPresence.CurrentUTNow = () => 2001.0;
+            SceneEntryVesselScope.SceneEntryActiveVesselPid = 777;
+            bool deciding = true;
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid =>
+            {
+                if (pid == 777u)
+                    deciding = false;
+                if (pid == BadPid && !deciding)
+                    throw new NullReferenceException("vessel lookup failed");
+                return true;
+            });
+
+            Assert.Null(Record.Exception(Tick));
+
+            Assert.Contains(logLines, l => l.Contains("scene=tracking-station-spawn-handoff #0") && l.Contains("id=bad"));
+            Assert.Contains(logLines, l => l.Contains("tracking-station-spawn-handoff: recordings that threw this pass=1"));
+            Assert.False(RecordingStore.CommittedRecordings[0].VesselSpawned);
+            Assert.True(RecordingStore.CommittedRecordings[1].VesselSpawned);
+        }
+
+        [Fact]
+        public void ALoopedRecordingThatThrowsInTheOverlapSweep_KeepsItsCopies_AndLeavesTheOthersTheirTurn()
+        {
+            GhostMapPresence.CurrentUTNow = () => 5000.0;
+            Recording looped = TrackingStationRefreshCharacterizationTests.Orbiting("bad");
+            looped.VesselPersistentId = BadPid;
+            looped.LoopPlayback = true;
+            looped.LoopIntervalSeconds = 100.0;
+            RecordingStore.AddCommittedInternal(looped);
+            RecordingStore.AddCommittedInternal(new Recording
+                { RecordingId = "good", VesselName = "Good", TerminalStateValue = null });
+            GhostMapPresence.StoreOverlapCopy(0, 7L, TrackingStationRefreshCharacterizationTests.FakeGhost(9100u));
+            GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid =>
+                pid == BadPid ? throw new NullReferenceException("vessel lookup failed") : false);
+
+            Assert.Null(Record.Exception(Tick));
+
+            Assert.Contains(logLines, l => l.Contains("scene=map-overlap-sweep #0") && l.Contains("id=bad"));
+            Assert.Contains(logLines, l => l.Contains("map-overlap-sweep: recordings that threw this pass=1 paused=0"));
+            Assert.True(GotItsCreateTurn(1));
+            Assert.Equal(1, GhostMapPresence.GetOverlapInstanceCount(0));
+
+            // Paused: neither driven nor reaped.
+            realtime += 9.0;
+            Tick();
+            Assert.Equal(1, FailureLines("map-overlap-sweep"));
+            Assert.Equal(1, GhostMapPresence.GetOverlapInstanceCount(0));
+            realtime += 1.0;
+            Tick();
+            Assert.Contains(logLines, l => l.Contains("scene=map-overlap-sweep #0") && l.Contains("failures=2"));
+        }
+
+        [Fact]
+        public void AGhostRemovalThatThrows_LeavesTheOtherRemovals_AndIsNotLoggedOnEveryTick()
+        {
+            // Two ghosts whose recordings are gone; the first has lost its vessel object, so its
+            // removal throws. It names no recording, so nothing can be paused.
+            SkipTheVesselSummary();
+            GhostMapPresence.CurrentUTNow = () => 500.0;
+            RecordingStore.AddCommittedInternal(new Recording
+                { RecordingId = "good", VesselName = "Good", TerminalStateValue = null });
+            TrackingStationRefreshCharacterizationTests.GhostsByIndex[5] = null;
+            TrackingStationRefreshCharacterizationTests.Ghost(6, 9006u);
+
+            Assert.Null(Record.Exception(Tick));
+
+            Assert.Contains(logLines, l => l.Contains("scene=tracking-station-removal #5") && l.Contains("id=(none)"));
+            Assert.False(TrackingStationRefreshCharacterizationTests.GhostsByIndex.ContainsKey(6));
+            Assert.Equal(0, GhostMapPresence.TrackingStationFailedRecordingCountForTesting);
+
+            Tick();
+            Tick();
+            Assert.Equal(1, FailureLines("tracking-station-removal"));
+        }
+
+        // The remaining guards of the tick cannot be made to throw headless, so their source is
+        // checked: the call stands in a try whose catch contains the failure under that pass name.
+        [Theory]
+        [InlineData("GhostMapPresence.TrackingStationLifecycle.cs", "TrySwitchTrackingStationGhostToPlaced(", "tracking-station-placed-switch")]
+        [InlineData("GhostMapPresence.PlacedModes.cs", "ShouldDeferTrackingStationChainRemoval(", "tracking-station-chain-removal")]
+        [InlineData("GhostMapPresence.OverlapInstances.cs", "DestroyAllOverlapInstancesForRecording(", "map-overlap-reap")]
+        public void AGuardThatCannotBeDrivenHeadless_IsInTheSource(string file, string call, string pass)
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "Ghost", file);
+            string code = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(path));
+            int label = code.IndexOf("\"" + pass + "\"", StringComparison.Ordinal);
+            Assert.True(label >= 0, "no containment under " + pass);
+            int tryAt = code.LastIndexOf("try\n", label, StringComparison.Ordinal);
+            Assert.True(tryAt >= 0);
+            int open = code.IndexOf('{', tryAt);
+            string guarded = SourceScanText.BraceMatchedBlock(code, open);
+            Assert.Contains(call, guarded);
+            string rest = code.Substring(open + guarded.Length).TrimStart();
+            Assert.Matches(@"^catch \((System\.)?Exception ex\)", rest);
+            string handler = SourceScanText.BraceMatchedBlock(rest, rest.IndexOf('{'));
+            Assert.Contains("ContainTrackingStationRecordingFailure(", handler);
+            Assert.Contains("\"" + pass + "\"", handler);
         }
     }
 }

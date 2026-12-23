@@ -33,6 +33,7 @@ namespace Parsek.Tests
         {
             GhostPlaybackEngine.MeshTraceUTOverrideForTesting = null;
             GhostPlaybackEngine.RealtimeSinceStartupOverrideForTesting = null;
+            ParsekSettings.CurrentOverrideForTesting = null;
             GhostPlaybackLogic.ResetForTesting();
             ParsekLog.ResetRateLimitsForTesting();
             ParsekLog.ResetTestOverrides();
@@ -133,6 +134,21 @@ namespace Parsek.Tests
 
             Assert.Equal(ids, h.Completions);
             Assert.Equal(0, h.Engine.FailedPlaybackEntryCountForTesting);
+        }
+
+        [UnityEntryFact]
+        public void WithTheGhostCensusOn_AFailedFlightIsARow_AndTheFrameKeepsItsEvents()
+        {
+            ParsekSettings.CurrentOverrideForTesting = new ParsekSettings { ghostRenderTracing = true };
+            var trajs = new List<IPlaybackTrajectory> { Flight("a"), Flight("b") };
+            ((FailingTrajectory)trajs[0]).ThrowOnPoints = true;
+            var h = new Harness();
+
+            Assert.Null(h.Run(trajs, new[] { Flags("a"), Flags("b") }, Frame(500)));
+
+            Assert.Equal(new[] { "b" }, h.Completions);
+            Assert.Contains(logLines, l => l.Contains("[GhostCensus] ut=500.0")
+                && l.Contains(FlightGhostCensus.ReasonPlaybackFailed));
         }
 
         [UnityEntryFact]

@@ -128,13 +128,14 @@ namespace Parsek
 
         /// <summary>
         /// Logs a caught failure: the first one of a recording at Warn with its stack trace, the
-        /// repeats rate-limited per recording id (their type name and message kept).
+        /// repeats rate-limited per recording id (their type name and message kept). A recording
+        /// with no id is never paused and has no count, so its lines are rate-limited per index.
         /// </summary>
         internal static void LogFailure(string subsystem, string scene, int index, string recordingId,
             string vesselName, Exception ex, int failures, string cleanup, double pauseSeconds)
         {
             string line = FormatFailure(scene, index, recordingId, vesselName, ex, failures, cleanup, pauseSeconds);
-            if (failures <= 1)
+            if (failures == 1)
                 ParsekLog.Warn(subsystem, line);
             else
                 ParsekLog.WarnRateLimited(subsystem,
