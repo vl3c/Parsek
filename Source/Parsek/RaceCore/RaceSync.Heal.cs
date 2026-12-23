@@ -30,12 +30,14 @@ namespace Parsek
         /// <summary>
         /// The shared folder has a standing above the own highest, and not from this game: its history was all here
         /// before in this visit of the save. Where it never was, the standing can belong to it (<see cref="IsBringingHistory"/>).
+        /// It can too while the player has done nothing in the loaded save: that is a backup perhaps, and the sync program
+        /// brings what came after it.
         /// </summary>
         private static bool HasUnknownNewer(SyncInputs inputs)
         {
             SharedOwnFiles shared = inputs.Memory.Shared;
             return shared != null && shared.Answered && !inputs.InFlight && inputs.Memory.HistoryIsHere && !inputs.Memory.Heal.IsStopped
-                && shared.HighestSeq > inputs.Mirror.HighestSeq && (shared.Stop == null || IsSharedNewer(shared.Stop));
+                && !inputs.Memory.LoadedContent.HasValue && shared.HighestSeq > inputs.Mirror.HighestSeq && (shared.Stop == null || IsSharedNewer(shared.Stop));
         }
 
         private static bool IsSharedNewer(string reason)

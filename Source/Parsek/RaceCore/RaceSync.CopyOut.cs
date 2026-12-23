@@ -322,6 +322,12 @@ namespace Parsek
             if (arrival.Reason != null)
             {
                 bool conflict = arrival.Reason == RaceReadReasons.AlreadyExists;
+                if (conflict && isStanding && !NotOutYet(inputs).Contains(shared.Seq))
+                {
+                    // Passed over before, and a later one is out, which says more. A new number would put it after that one.
+                    PassOver(inputs, shared.Seq, name, arrival.Reason);
+                    return;
+                }
                 if (conflict && (isStanding ? Renumber(ports, inputs, name) : ReplacesWrongFile(ports, inputs, name)))
                     return;
                 shared.Stop = shared.Stop ?? (conflict ? ConflictPrefix + name : CopyPrefix + arrival.Reason);

@@ -26,13 +26,15 @@ namespace Parsek
 
         /// <summary>
         /// Goes on with the own history once the folder has answered what it holds. True while it waits for a file.
-        /// Only until it was whole once in this visit of the save: what comes after that is from another PC,
-        /// which plays the same save now, and is not this game's history.
+        /// Only until it was whole once in this visit of the save and the player has done something in it: what comes after
+        /// that is from another PC, which plays the same save now, and is not this game's history.
         /// </summary>
         private static bool IsBringingHistory(SyncPorts ports, SyncInputs inputs)
         {
             SharedOwnFiles shared = inputs.Memory.Shared;
-            if (inputs.Memory.HistoryIsHere || shared.Stop != null || inputs.Mirror.ListReason != null)
+            bool isWhole = inputs.Memory.HistoryIsHere
+                && (!inputs.Memory.LoadedContent.HasValue || shared.HighestSeq <= inputs.Mirror.HighestSeq);
+            if (isWhole || shared.Stop != null || inputs.Mirror.ListReason != null)
                 return false;
             if (shared.Brought == null)
             {
@@ -63,7 +65,7 @@ namespace Parsek
                 if (inputs.Mirror.Standings.ContainsKey(seq))
                     inputs.Memory.SharedThrough = Math.Max(seq, inputs.Memory.SharedThrough);
             }
-            inputs.Memory.HistoryIsHere = Math.Max(shared.HighestSeq, inputs.Memory.SharedThrough) <= inputs.Mirror.HighestSeq;
+            inputs.Memory.HistoryIsHere |= Math.Max(shared.HighestSeq, inputs.Memory.SharedThrough) <= inputs.Mirror.HighestSeq;
             if (shared.StandingsTaken > 0)
                 ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                     "own mirror rebuilt: standings={0} files={1} through={2}", shared.StandingsTaken,

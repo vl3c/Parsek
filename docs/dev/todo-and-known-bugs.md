@@ -3277,6 +3277,9 @@ Decided in it:
 - **Two computers on one seat come to an end:** a file put back twice and wrong again within ten polls each time stops the
   sharing until the player presses Sync now or loads the save again (`two-computers`). One message says so, and how to go on.
 - **An own number that rivals can have seen is never given to another standing.**
+- **While the player has done nothing in a loaded save, an unknown newer standing is its own history** when it fits, however late
+  it comes: an older backup must not withdraw what came after it. One that does not fit waits until the player plays on.
+- **An own standing that was passed over and whose number is taken stays behind** when a later one is out.
 - **An unknown standing that is there at the load and does not fit the own history** holds the sharing (`shared-newer:`), as
   before. It can be the player's own newer one.
 - **`race.cfg` put back is a log line, no message**: every player's game does it.

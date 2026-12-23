@@ -490,7 +490,7 @@ namespace Parsek.Tests.Race
         }
 
         [Fact]
-        public void ALookAtAnOlderSave_DoesNotFollowAnUnknownOne_UntilThePlayerIsBack()
+        public void ALookAtAnOlderSave_DoesNotFollowOneThatDoesNotFit_UntilThePlayerIsBack()
         {
             Share(1);
             var b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
@@ -500,7 +500,11 @@ namespace Parsek.Tests.Race
             source.Flights.Remove(b);
             Scene();
             AssertSaid("not shared: reason=withdrawal");
-            AnotherPcShares(3, 2);
+            Standing foreign = Own(2);
+            foreign.Seq = 3;
+            foreign.PrevSeq = 2;
+            foreign.PrevHash = new string('0', 64);
+            store.Write(Pc, Mine + "standings/000003.pstd", StandingCodec.Write(foreign, 1));
             AMinuteLater();
             Assert.Equal(new[] { 1, 2 }, Seqs(false));
             Assert.Empty(messages);
@@ -508,6 +512,75 @@ namespace Parsek.Tests.Race
             AMinuteLater();
             Assert.Equal("replaces 3..3", Own(4).ShareNote);
             Assert.Equal(2, Own(4).Recordings.Count);
+        }
+
+        // catches: the player's own later results, which the sync program brings after the first look, taken for another
+        // computer's: an old copy of the save withdrew them and gave their numbers out again.
+        [Theory]
+        [InlineData(3, 4)]
+        [InlineData(4, 3)]
+        public void AnOlderBackup_TakesInWhatCameAfterIt_WhenTheFolderBringsItLate(int first, int second)
+        {
+            Share(2);
+            Dictionary<string, byte[]> backup = folder.Files.ToDictionary(f => f.Key, f => f.Value);
+            int throughThen = through, versionThen = a.Version;
+            double endThen = a.EndUT;
+            var b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
+            var c = new FakePublicState.Flight { Id = "c", Tree = "t3" };
+            source.Flights.Add(b);
+            Share(1);
+            source.Flights.Add(c);
+            Share(1);
+            var real = new Dictionary<int, byte[]>();
+            foreach (int seq in new[] { 3, 4 })
+                real[seq] = TakeAway(Mine + "standings/" + RaceFileNames.Standing(seq));
+            folder.Files.Clear();
+            foreach (KeyValuePair<string, byte[]> file in backup)
+                folder.Files[file.Key] = file.Value;
+            through = throughThen;
+            a.Version = versionThen;
+            a.EndUT = endThen;
+            source.Flights.Remove(b);
+            source.Flights.Remove(c);
+            StartGame();
+            Scene();
+            foreach (int seq in new[] { first, second })
+            {
+                store.Write(Pc, Mine + "standings/" + RaceFileNames.Standing(seq), real[seq]);
+                for (int poll = 0; poll < 3; poll++)
+                {
+                    AMinuteLater();
+                    Assert.Empty(messages);
+                    AssertSaid("reason=withdrawal");
+                }
+            }
+            Assert.Equal(4, Seqs(false).Last());
+            Assert.All(real, r => Assert.Equal(r.Value, There(Mine + "standings/" + RaceFileNames.Standing(r.Key))));
+            // It leaves once the player flies on in the old save.
+            Share(1);
+            Assert.Equal(new[] { "a" }, Own(5).Recordings.Select(r => r.Id));
+            Assert.Equal(4, Own(5).PrevSeq);
+            Assert.Null(Own(5).ShareNote);
+        }
+
+        // catches: the newest results renumbered without end because of an older one that never went out.
+        [Fact]
+        public void ATakenNumberBelowTheLastOneThatWentOut_IsPassedOver()
+        {
+            Share(1);
+            transport.Missing = true;
+            Share(1);
+            folder.Files.Remove(folder.Files.Keys.Last(p => p.EndsWith(".prec") && There(Mine + p.Substring("own/".Length)) == null));
+            Share(1);
+            transport.Missing = false;
+            Scene();
+            Assert.Equal(new[] { 1, 3 }, Seqs(true));
+            store.Write(Pc, Mine + "standings/000002.pstd", Other);
+            Share(1);
+            Assert.Equal(new[] { 1, 2, 3, 4 }, Seqs(true));
+            Assert.Equal(new[] { 1, 2, 3, 4 }, Seqs(false));
+            Assert.False(Said("renumbered"));
+            Assert.DoesNotContain("conflict", memory.LoggedShare);
         }
 
         [Fact]
@@ -728,17 +801,17 @@ namespace Parsek.Tests.Race
         [Fact]
         public void NewerStandingsForTheThirdTime_StopTheSharing()
         {
-            Share(1);
-            foreach (int seq in new[] { 2, 4 })
+            Share(2);
+            foreach (int seq in new[] { 3, 5 })
             {
-                AnotherPcShares(seq, 1);
+                AnotherPcShares(seq, 2);
                 AMinuteLater();
                 Assert.Equal(seq + 1, Seqs(true).Last());
                 Assert.Equal(new[] { RaceSync.MessageReplaced }, messages);
             }
-            AnotherPcShares(6, 1);
+            AnotherPcShares(7, 2);
             AMinuteLater();
-            Assert.Equal(new[] { 1, 3, 5 }, Seqs(false));
+            Assert.Equal(new[] { 1, 2, 4, 6 }, Seqs(false));
             Assert.Equal(new[] { RaceSync.MessageTwoComputers }, messages);
             Assert.StartsWith("Held reason=two-computers", memory.LoggedShare);
             AMinuteLater();

@@ -2882,7 +2882,9 @@ version; the hardening steps are listed so the formats leave room for them.
      it may be this same player's export from another machine or from before a restored
      backup. Instead the game writes a fresh standing after it at once, with a note saying
      which numbers it replaces (`replaces 12..14`). It does so only when its own history was all here
-     before; otherwise the unknown one may belong to that history, and nothing is shared (6.3). A standing
+     before and the player has done something in the save since it was loaded; otherwise the unknown one may belong to
+     that history (an older backup, whose later standings the sync program still brings), so it is taken in when it fits, and
+     when it does not nothing is shared (6.3). A standing
      is a full snapshot, so whatever the unknown files
      claimed is replaced, and the others see the note and clear the mark.
    - The same files changed back again and again means two games write this subfolder (the
