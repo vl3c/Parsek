@@ -139,9 +139,15 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   save different fields, so the case asks the installed module's own fields which one it is and
   authors the size that mod's way (`PartParityCaseAuthoring.AuthorScale`, one Verbose
   `authored size factor=` line). A `skins=scaled` run with `states=`, `fx=` or `motion=` plans those
-  cases once per size (`PartParitySkinRules.AtScaledSizes`) instead of at the base skin; burst, dust
+  cases once per size (`PartParitySkinRules.AtSelectedSkins`) instead of at the base skin; burst, dust
   and fairing configurations author their own vessels and get none. Lane PP-18 (`modded-parts`),
   green 2026-12-22 (run `2026-12-22_0403`).
+- **A procedural part** (Procedural Parts, Procedural Fairings, B9 Procedural Wings): one case per
+  shape of `PartParityShapeRules.All` its config's modules allow (`shape=cone`, `shape=swept`, ...),
+  selected ONLY by `skins=shaped`, with `states=` / `fx=` / `motion=` as for `skins=scaled`. No shape
+  is a part's default, so a ghost built from the plain prefab cannot match. The shape's fields are
+  written into the authored MODULE nodes and read back from the live modules (`real`) and the
+  snapshot; `ghost` is the label when the builder used a hidden copy (`GhostAppliedSkin.proceduralShape`).
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 

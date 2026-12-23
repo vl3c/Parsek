@@ -754,3 +754,57 @@ version = "1.0.11"
 downloadUrl = "https://github.com/meirumeiru/DockingFunctions/releases/download/v1.0.11/DockingFunctions_v1.0.11.zip"
 sha256 = "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085"
 gamedataFolders = ["DockingFunctions"]
+
+# ---------------------------------------------------------------------------
+# Procedural part mods of modded-procedural (2026-12-23, todo PROCEDURAL-PART-SUPPORT). Each
+# zip hashed to the digest CKAN records for it when it was downloaded. None of their files is
+# ever committed here.
+# ---------------------------------------------------------------------------
+
+[proceduralparts]
+# Procedural Parts 2.8.0.0 (KSP-RO). CC-BY-SA. 3815589 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.8.0.0"
+downloadUrl = "https://github.com/KSP-RO/ProceduralParts/releases/download/v2.8.0.0/ProceduralParts-v2.8.0.0.zip"
+sha256 = "2a306673f3094f431f855ce8ad738061b7cfd85183492938b905ff32ee12b45e"
+gamedataFolders = ["ProceduralParts"]
+
+[proceduralfairings]
+# Procedural Fairings 6.8.1.0 (KSP-RO). CC-BY-4.0. 15742679 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.8.1.0"
+downloadUrl = "https://github.com/KSP-RO/ProceduralFairings/releases/download/v6.8.1.0/ProceduralFairings-v6.8.1.0.zip"
+sha256 = "30d8378086d62153ef7e2daad9b5e5f47063e1055117bbb861cadee7d63457f4"
+gamedataFolders = ["ProceduralFairings"]
+
+[b9proceduralwings]
+# B9 Procedural Wings 0.46.1, the B9-PWings-Modified fork CKAN lists as B9-PWings-Fork. Code
+# MIT, assets CC-BY-NC-SA-4.0. Its example craft (GameData/Ships) stay in the zip. 2404125 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.46.1"
+downloadUrl = "https://github.com/B9-Procedural-Wings/B9-PWings-Modified/releases/download/0.46.1/B9_Aerospace_ProceduralWings-1.12.5-0.46.1.zip"
+sha256 = "a6e5c36b2f4b4f097ed2186b607ba261c6dbc276809ad1478d8bc7c0f998e458"
+gamedataFolders = ["B9_Aerospace_ProceduralWings"]
+
+[routils]
+# ROUtils 1.2.0.0 (KSP-RO), the library Procedural Parts and Procedural Fairings share.
+# 46954 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.2.0.0"
+downloadUrl = "https://github.com/KSP-RO/ROUtils/releases/download/v1.2.0.0/ROUtils-v1.2.0.0.zip"
+sha256 = "3118abbe9cbf61cbaa6f395d3bf0786ed402a8eaa54833799869dd57fdc99d39"
+gamedataFolders = ["ROUtils"]
+
+[serializationfix]
+# KSP Serialization Fix 1.0.1 (Phantomical), a dependency ROUtils 1.2 declares. MIT.
+# 14781 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.1"
+downloadUrl = "https://github.com/Phantomical/KSPSerializationFix/releases/download/v1.0.1/KSPSerializationFix.zip"
+sha256 = "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445"
+gamedataFolders = ["000_SerializationFix"]

@@ -224,132 +224,160 @@ namespace Parsek
             int alreadyTracked = 0;
             int loopMemberHidden = 0; // Phase F: members outside their loop window this cycle (skip create)
             int chainRepointed = 0;   // map icons step 9: later chain members that took a vessel over
+            int lifecycleFailed = 0, lifecyclePaused = 0; // todo PAT-3: recordings that threw / still paused
             for (int i = 0; i < committed.Count; i++)
             {
                 // Skip recordings that already have a ghost
                 if (vesselsByRecordingIndex.ContainsKey(i))
                 {
                     alreadyTracked++;
+                    // Not paused here: every pass of this tick worked for it (todo PAT-3).
+                    if (!IsTrackingStationRecordingPaused(committed[i]))
+                        NoteTrackingStationRecordingWorked(i, committed[i]);
                     continue;
                 }
 
                 var rec = committed[i];
 
-                // Slice (i): overlap recordings are created by the per-instance sweep above, not here.
-                if (ShouldDriveOverlapPerInstance(rec, i, committed, loopUnits))
-                    continue;
-
-                // Phase F: substitute the shared Mission span-clock loopUT for the live UT when this
-                // committed index is a loop-unit member, and a Recordings-tab loop's own loop-clock UT
-                // when it is not. Inert (effUT == currentUT, renderHidden false) for every other
-                // recording and when loopUnits is Empty.
-                double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
-                    i, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
-                if (renderHidden)
+                if (IsTrackingStationRecordingPaused(rec))
                 {
-                    loopMemberHidden++;
-                    continue; // member outside its window this cycle: do not create a ghost
-                }
-
-                bool isSuppressed = suppressed.Contains(rec.RecordingId);
-                bool realVesselExists = rec.VesselPersistentId != 0
-                    && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
-                // Step 2: suppress this rec's OWN loop-ghost double ONLY while its
-                // guid-gated launch-matched live vessel is loaded AND it was the LIVE
-                // docking anchor of an in-window relative member this-or-last frame (the
-                // Step-1 live-bind event), NOT for the whole loop (which over-suppressed
-                // every parked route craft). realVesselExists is the same guid-gated
-                // RealVesselExistsForRecording, so a same-craft different-launch vessel
-                // never suppresses; a member watched from afar with no live vessel draws.
-                // Best-effort on this map/TS path: the live-bind is stamped at member
-                // resolution (ghost (re)creation), not per on-rails frame, so the
-                // duplicate can briefly show until the next resolve (see
-                // WasLiveBoundThisOrLastFrame).
-                bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
-                    && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
-                int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
-                    ? cached
-                    : -1;
-                TrackingStationGhostSource source = ResolveTrackingStationGhostSourceCore(
-                    rec,
-                    isSuppressed,
-                    realVesselExists,
-                    effUT,
-                    ref cachedStateVectorIndex,
-                    out OrbitSegment segment,
-                    out TrajectoryPoint stateVectorPoint,
-                    out _,
-                    sourceBatch,
-                    i,
-                    "tracking-station-lifecycle",
-                    // Loop member replaying in its window (effUT != live currentUT): allow the
-                    // map ghost to be created alongside any persisted real terminal vessel.
-                    loopMemberInWindow: (currentUT - effUT) != 0.0,
-                    liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
-                    // COSMETIC fix: retire ONLY the descent-trigger DESTINATION transfer member's ghost
-                    // (TransferMemberIndex) once the shared descent has handed off / landed (phase Descent/Done, at
-                    // the LIVE currentUT - NOT effUT) so it does not synthesize the sub-surface endpoint-tail
-                    // looping ghost. False (byte-identical) for the owner, every ride-along in a different/unshifted
-                    // frame (e.g. a launch-body-orbit probe - it must keep rendering), every descent-set member,
-                    // and any non-re-aim unit, plus Inert/Loiter (loiter conic preserved).
-                    transferMemberDescentContinuation:
-                        GhostPlaybackLogic.IsTransferMemberDescentContinuation(
-                            loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
-                    // Map icons step 8: a ghost inside its life gets its whole-life map vessel.
-                    allowPlacedSource: true,
-                    // Map icons step 9: one map vessel per chain past a member's end.
-                    oneOwnerPerChain: true);
-                trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
-                if (source == TrackingStationGhostSource.None) continue;
-
-                // Loop-shift the orbit + body-frame cache at create-time so the orbit-line
-                // and arc-clip patches see correctly-shifted bounds on the very first frame.
-                // Without this the create writes shift=0 bounds and the next lifecycle pass
-                // (up to LifecycleCheckIntervalSec later) refreshes them, producing an
-                // orbit-line blackout at TS entry for any loop-shifted member.
-                double tsLoopEpochShift = ResolveMapLoopEpochShift(
-                    i, rec, source, currentUT, effUT, loopUnits);
-                ChainRepointDecision chainDecision = TryRepointTrackingStationChainGhost(
-                    i, rec, source, segment, stateVectorPoint, effUT, currentUT, loopUnits,
-                    deferredChainRemovals);
-                if (chainDecision == ChainRepointDecision.Repoint)
-                {
-                    chainRepointed++;
+                    lifecyclePaused++;
                     continue;
                 }
-                if (chainDecision == ChainRepointDecision.Wait)
-                    continue;
-                Vessel v = CreateGhostVesselFromSource(
-                    i,
-                    rec,
-                    source,
-                    segment,
-                    stateVectorPoint,
-                    effUT,
-                    loopEpochShiftSeconds: tsLoopEpochShift);
 
-                if (v != null)
+                // One recording that throws stays alone (todo PAT-3): it is logged and paused, and
+                // the later recordings still get their map ghost.
+                bool recordingThrew = false;
+                try
                 {
-                    if (IsLoopSampleSegmentSource(source)
-                        && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                        ForceImmediateIconDrive(v, "create-in-coast-hold");
-                    lifecycleCreated++;
-                    if (IsStateVectorGhostSource(source))
-                        trackingStationStateVectorOrbitTrajectories[i] = rec;
-                    else
-                        trackingStationStateVectorOrbitTrajectories.Remove(i);
-                    if (source == TrackingStationGhostSource.Placed)
-                        trackingStationPlacedTrajectories[i] = rec;
-                    else
-                        trackingStationPlacedTrajectories.Remove(i);
-                    // Ensure orbit renderer exists (MapView.fetch should be available by now)
-                    EnsureGhostOrbitRenderers();
-                    ParsekLog.Info(Tag,
-                        string.Format(ic,
-                            "Deferred ghost creation for #{0} \"{1}\" — UT {2:F1} entered visible orbit range source={3}",
-                            i, rec.VesselName ?? "(null)", effUT, FormatTrackingStationGhostSource(source)));
+                    // Slice (i): overlap recordings are created by the per-instance sweep above, not here.
+                    if (ShouldDriveOverlapPerInstance(rec, i, committed, loopUnits))
+                        continue;
+
+                    // Phase F: substitute the shared Mission span-clock loopUT for the live UT when this
+                    // committed index is a loop-unit member, and a Recordings-tab loop's own loop-clock UT
+                    // when it is not. Inert (effUT == currentUT, renderHidden false) for every other
+                    // recording and when loopUnits is Empty.
+                    double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                        i, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
+                    if (renderHidden)
+                    {
+                        loopMemberHidden++;
+                        continue; // member outside its window this cycle: do not create a ghost
+                    }
+
+                    bool isSuppressed = suppressed.Contains(rec.RecordingId);
+                    bool realVesselExists = rec.VesselPersistentId != 0
+                        && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
+                    // Step 2: suppress this rec's OWN loop-ghost double ONLY while its
+                    // guid-gated launch-matched live vessel is loaded AND it was the LIVE
+                    // docking anchor of an in-window relative member this-or-last frame (the
+                    // Step-1 live-bind event), NOT for the whole loop (which over-suppressed
+                    // every parked route craft). realVesselExists is the same guid-gated
+                    // RealVesselExistsForRecording, so a same-craft different-launch vessel
+                    // never suppresses; a member watched from afar with no live vessel draws.
+                    // Best-effort on this map/TS path: the live-bind is stamped at member
+                    // resolution (ghost (re)creation), not per on-rails frame, so the
+                    // duplicate can briefly show until the next resolve (see
+                    // WasLiveBoundThisOrLastFrame).
+                    bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
+                        && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
+                    int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
+                        ? cached
+                        : -1;
+                    TrackingStationGhostSource source = ResolveTrackingStationGhostSourceCore(
+                        rec,
+                        isSuppressed,
+                        realVesselExists,
+                        effUT,
+                        ref cachedStateVectorIndex,
+                        out OrbitSegment segment,
+                        out TrajectoryPoint stateVectorPoint,
+                        out _,
+                        sourceBatch,
+                        i,
+                        "tracking-station-lifecycle",
+                        // Loop member replaying in its window (effUT != live currentUT): allow the
+                        // map ghost to be created alongside any persisted real terminal vessel.
+                        loopMemberInWindow: (currentUT - effUT) != 0.0,
+                        liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
+                        // COSMETIC fix: retire ONLY the descent-trigger DESTINATION transfer member's ghost
+                        // (TransferMemberIndex) once the shared descent has handed off / landed (phase Descent/Done, at
+                        // the LIVE currentUT - NOT effUT) so it does not synthesize the sub-surface endpoint-tail
+                        // looping ghost. False (byte-identical) for the owner, every ride-along in a different/unshifted
+                        // frame (e.g. a launch-body-orbit probe - it must keep rendering), every descent-set member,
+                        // and any non-re-aim unit, plus Inert/Loiter (loiter conic preserved).
+                        transferMemberDescentContinuation:
+                            GhostPlaybackLogic.IsTransferMemberDescentContinuation(
+                                loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
+                        // Map icons step 8: a ghost inside its life gets its whole-life map vessel.
+                        allowPlacedSource: true,
+                        // Map icons step 9: one map vessel per chain past a member's end.
+                        oneOwnerPerChain: true);
+                    trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
+                    if (source == TrackingStationGhostSource.None) continue;
+
+                    // Loop-shift the orbit + body-frame cache at create-time so the orbit-line
+                    // and arc-clip patches see correctly-shifted bounds on the very first frame.
+                    // Without this the create writes shift=0 bounds and the next lifecycle pass
+                    // (up to LifecycleCheckIntervalSec later) refreshes them, producing an
+                    // orbit-line blackout at TS entry for any loop-shifted member.
+                    double tsLoopEpochShift = ResolveMapLoopEpochShift(
+                        i, rec, source, currentUT, effUT, loopUnits);
+                    ChainRepointDecision chainDecision = TryRepointTrackingStationChainGhost(
+                        i, rec, source, segment, stateVectorPoint, effUT, currentUT, loopUnits,
+                        deferredChainRemovals);
+                    if (chainDecision == ChainRepointDecision.Repoint)
+                    {
+                        chainRepointed++;
+                        continue;
+                    }
+                    if (chainDecision == ChainRepointDecision.Wait)
+                        continue;
+                    Vessel v = CreateGhostVesselFromSource(
+                        i,
+                        rec,
+                        source,
+                        segment,
+                        stateVectorPoint,
+                        effUT,
+                        loopEpochShiftSeconds: tsLoopEpochShift);
+
+                    if (v != null)
+                    {
+                        if (IsLoopSampleSegmentSource(source)
+                            && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
+                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                        lifecycleCreated++;
+                        if (IsStateVectorGhostSource(source))
+                            trackingStationStateVectorOrbitTrajectories[i] = rec;
+                        else
+                            trackingStationStateVectorOrbitTrajectories.Remove(i);
+                        if (source == TrackingStationGhostSource.Placed)
+                            trackingStationPlacedTrajectories[i] = rec;
+                        else
+                            trackingStationPlacedTrajectories.Remove(i);
+                        // Ensure orbit renderer exists (MapView.fetch should be available by now)
+                        EnsureGhostOrbitRenderers();
+                        ParsekLog.Info(Tag,
+                            string.Format(ic,
+                                "Deferred ghost creation for #{0} \"{1}\" — UT {2:F1} entered visible orbit range source={3}",
+                                i, rec.VesselName ?? "(null)", effUT, FormatTrackingStationGhostSource(source)));
+                    }
+                }
+                catch (Exception ex)
+                {
+                    recordingThrew = true;
+                    lifecycleFailed++;
+                    ContainTrackingStationRecordingFailure("tracking-station-lifecycle", i, rec, ex);
+                }
+                finally
+                {
+                    if (!recordingThrew)
+                        NoteTrackingStationRecordingWorked(i, rec);
                 }
             }
+            LogTrackingStationPassFailures("tracking-station-lifecycle", lifecycleFailed, lifecyclePaused);
 
             // The deferred chain removals no later member took over go now.
             ApplyTrackingStationGhostRemovals(deferredChainRemovals, currentUT);
@@ -437,10 +465,29 @@ namespace Parsek
 
             List<(int idx, string reason)> toRemove = null;
             List<int> churnRemovals = null;
+            int refreshFailed = 0, refreshPaused = 0;
             foreach (var kvp in vesselsByRecordingIndex)
             {
-                string removeReason = RefreshTrackingStationGhost(
-                    kvp.Key, kvp.Value, committed, suppressed, currentUT, loopUnits);
+                // One recording that throws stays alone (todo PAT-3): its map ghost keeps the orbit
+                // it has while it is paused, the others are refreshed.
+                Recording refreshed = CommittedRecordingAt(committed, kvp.Key);
+                if (IsTrackingStationRecordingPaused(refreshed))
+                {
+                    refreshPaused++;
+                    continue;
+                }
+                string removeReason;
+                try
+                {
+                    removeReason = RefreshTrackingStationGhost(
+                        kvp.Key, kvp.Value, committed, suppressed, currentUT, loopUnits);
+                }
+                catch (Exception ex)
+                {
+                    refreshFailed++;
+                    ContainTrackingStationRecordingFailure("tracking-station-refresh", kvp.Key, refreshed, ex);
+                    continue;
+                }
                 if (removeReason != null && IsWithinLifeChurnRemovalReason(removeReason))
                 {
                     if (churnRemovals == null) churnRemovals = new List<int>();
@@ -461,11 +508,22 @@ namespace Parsek
                 {
                     if (!churnRemovals.Contains(toRemove[i].idx))
                         continue;
-                    if (TrySwitchTrackingStationGhostToPlaced(
-                            toRemove[i].idx, committed, suppressed, currentUT, loopUnits, toRemove[i].reason))
-                        toRemove.RemoveAt(i);
+                    try
+                    {
+                        if (TrySwitchTrackingStationGhostToPlaced(
+                                toRemove[i].idx, committed, suppressed, currentUT, loopUnits, toRemove[i].reason))
+                            toRemove.RemoveAt(i);
+                    }
+                    catch (Exception ex)
+                    {
+                        // Its removal stands, as for a switch that was declined.
+                        refreshFailed++;
+                        ContainTrackingStationRecordingFailure("tracking-station-placed-switch",
+                            toRemove[i].idx, CommittedRecordingAt(committed, toRemove[i].idx), ex);
+                    }
                 }
             }
+            LogTrackingStationPassFailures("tracking-station-refresh", refreshFailed, refreshPaused);
 
             List<(int idx, string reason)> deferred =
                 TakeDeferredTrackingStationChainRemovals(toRemove, committed, currentUT, loopUnits);
@@ -1141,11 +1199,24 @@ namespace Parsek
             if (toRemove == null)
                 return;
 
+            int removalFailed = 0;
             for (int i = 0; i < toRemove.Count; i++)
             {
                 int idx = toRemove[i].idx;
                 string reason = toRemove[i].reason;
-                RemoveGhostVesselForRecording(idx, reason);
+                try
+                {
+                    RemoveGhostVesselForRecording(idx, reason);
+                }
+                catch (Exception ex)
+                {
+                    // Still tracked when the throw came before the stores were cleared: the refresh
+                    // asks for the removal again after the pause (todo PAT-3).
+                    removalFailed++;
+                    ContainTrackingStationRecordingFailure("tracking-station-removal", idx,
+                        CommittedRecordingAt(RecordingStore.CommittedRecordings, idx), ex);
+                    continue;
+                }
                 trackingStationStateVectorOrbitTrajectories.Remove(idx);
                 trackingStationStateVectorCachedIndices.Remove(idx);
                 trackingStationPlacedTrajectories.Remove(idx);
@@ -1154,6 +1225,7 @@ namespace Parsek
                         "Removed tracking-station ghost #{0} — UT {1:F1} reason={2}",
                         idx, currentUT, reason));
             }
+            LogTrackingStationPassFailures("tracking-station-removal", removalFailed, 0);
         }
 
         internal static void TryRunTrackingStationSpawnHandoffs(
@@ -1166,6 +1238,8 @@ namespace Parsek
             if (loopUnits == null)
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
+            // Not guarded per recording (todo PAT-3): the chain walk here and the timeline-inactive
+            // set below are built over all the trees at once, so a throw in them names no recording.
             var chains = GhostChainWalker.ComputeAllGhostChains(RecordingStore.CommittedTrees, currentUT);
             List<int> eligibleIndices;
             // The decisions below change no recording's chain fields, loop flag or trajectory, so
@@ -1185,14 +1259,28 @@ namespace Parsek
 
             GhostPlaybackLogic.InvalidateVesselCache();
 
+            int handoffsFailed = 0;
             for (int i = 0; i < eligibleIndices.Count; i++)
             {
-                RunTrackingStationSpawnHandoffForEligibleIndex(
-                    committed,
-                    eligibleIndices[i],
-                    currentUT,
-                    chains);
+                // One recording whose spawn throws stays alone (todo PAT-3). A retry spawns no
+                // second vessel: the spawner catches its own throws and removes the half-built
+                // vessel, and VesselSpawned is set before the ghost handoff that follows it.
+                try
+                {
+                    RunTrackingStationSpawnHandoffForEligibleIndex(
+                        committed,
+                        eligibleIndices[i],
+                        currentUT,
+                        chains);
+                }
+                catch (Exception ex)
+                {
+                    handoffsFailed++;
+                    ContainTrackingStationRecordingFailure("tracking-station-spawn-handoff",
+                        eligibleIndices[i], committed[eligibleIndices[i]], ex);
+                }
             }
+            LogTrackingStationPassFailures("tracking-station-spawn-handoff", handoffsFailed, 0);
         }
 
         /// <summary>The committed indices whose end spawn the Tracking Station runs now (null when
@@ -1205,62 +1293,93 @@ namespace Parsek
         {
             var timelineInactiveIds = CurrentTimelineInactiveRecordingIds(committed);
             List<int> eligibleIndices = null;
+            int decisionsFailed = 0, decisionsPaused = 0;
             for (int i = 0; i < committed.Count; i++)
             {
                 var rec = committed[i];
-                var (needsSpawn, _) = ShouldSpawnAtTrackingStationEnd(
-                    rec,
-                    currentUT,
-                    chains,
-                    timelineInactiveIds);
-                if (!needsSpawn)
-                    continue;
-
-                // BUG-B: in the unconditional per-frame Tracking Station lifecycle, do NOT
-                // auto-spawn a NEW duplicate vessel for a purely-historical recording (the
-                // player progressed past it in normal forward time and never rewound to
-                // replay it). The adoption path (the recorded vessel already exists live)
-                // is harmless and still runs; the active re-fly session's own tree is exempt
-                // (IsInReFlySessionTree). A looping
-                // / mission-unit member is NOT exempt here: this is its first-run terminal
-                // spawn, a real spawn gated like any recording's (only its render ignores
-                // the scope gate). Explicit "Warp to Spawn"
-                // (TryRunTrackingStationSpawnHandoffForIndex / ForRecordingId) does not route
-                // through here, so a user-initiated spawn is never gated. Mirrors the flight
-                // and Space Center spawn gates.
-                bool realVesselExists = rec.VesselPersistentId != 0
-                    && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
-                bool wouldAdoptExistingVessel =
-                    ShouldSkipTrackingStationDuplicateSpawn(rec, realVesselExists);
-                if (!wouldAdoptExistingVessel)
+                // One recording that throws stays alone (todo PAT-3).
+                if (IsTrackingStationRecordingPaused(rec))
                 {
-                    double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                    PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
-                    bool loopingLike = rec.LoopPlayback || loopUnits.IsMember(i);
-                    if (GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                            loopingLike,
-                            inReFlySessionTree: GhostPlaybackLogic.IsInReFlySessionTree(
-                                SessionSuppressionState.ActiveMarker, rec),
-                            scopeHistorical: PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                                rec.RecordingId, currentUT, activationStartUT),
-                            forSpawn: true))
-                    {
-                        ParsekLog.VerboseRateLimited(Tag,
-                            "ts-spawn-historical-" + i.ToString(ic),
-                            string.Format(ic,
-                                "Tracking-station spawn handoff skipped #{0} \"{1}\": historical "
-                                + "(never replayed during normal forward play)",
-                                i, rec.VesselName ?? "(null)"),
-                            5.0);
-                        continue;
-                    }
+                    decisionsPaused++;
+                    continue;
                 }
-
+                try
+                {
+                    if (!ShouldRunTrackingStationSpawnHandoff(
+                            i, rec, currentUT, loopUnits, chains, timelineInactiveIds))
+                        continue;
+                }
+                catch (Exception ex)
+                {
+                    decisionsFailed++;
+                    ContainTrackingStationRecordingFailure("tracking-station-spawn-decision", i, rec, ex);
+                    continue;
+                }
                 if (eligibleIndices == null)
                     eligibleIndices = new List<int>();
                 eligibleIndices.Add(i);
             }
+            LogTrackingStationPassFailures("tracking-station-spawn-decision", decisionsFailed, decisionsPaused);
             return eligibleIndices;
+        }
+
+        /// <summary>One recording's end-spawn decision of the periodic pass.</summary>
+        private static bool ShouldRunTrackingStationSpawnHandoff(
+            int i,
+            Recording rec,
+            double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits,
+            Dictionary<uint, GhostChain> chains,
+            IReadOnlyDictionary<string, TimelineInactiveReason> timelineInactiveIds)
+        {
+            var (needsSpawn, _) = ShouldSpawnAtTrackingStationEnd(
+                rec,
+                currentUT,
+                chains,
+                timelineInactiveIds);
+            if (!needsSpawn)
+                return false;
+
+            // BUG-B: in the unconditional per-frame Tracking Station lifecycle, do NOT
+            // auto-spawn a NEW duplicate vessel for a purely-historical recording (the
+            // player progressed past it in normal forward time and never rewound to
+            // replay it). The adoption path (the recorded vessel already exists live)
+            // is harmless and still runs; the active re-fly session's own tree is exempt
+            // (IsInReFlySessionTree). A looping
+            // / mission-unit member is NOT exempt here: this is its first-run terminal
+            // spawn, a real spawn gated like any recording's (only its render ignores
+            // the scope gate). Explicit "Warp to Spawn"
+            // (TryRunTrackingStationSpawnHandoffForIndex / ForRecordingId) does not route
+            // through here, so a user-initiated spawn is never gated. Mirrors the flight
+            // and Space Center spawn gates.
+            bool realVesselExists = rec.VesselPersistentId != 0
+                && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
+            bool wouldAdoptExistingVessel =
+                ShouldSkipTrackingStationDuplicateSpawn(rec, realVesselExists);
+            if (!wouldAdoptExistingVessel)
+            {
+                double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
+                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
+                bool loopingLike = rec.LoopPlayback || loopUnits.IsMember(i);
+                if (GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
+                        loopingLike,
+                        inReFlySessionTree: GhostPlaybackLogic.IsInReFlySessionTree(
+                            SessionSuppressionState.ActiveMarker, rec),
+                        scopeHistorical: PlaybackScopeTracker.IsHistoricalNeverReplayed(
+                            rec.RecordingId, currentUT, activationStartUT),
+                        forSpawn: true))
+                {
+                    ParsekLog.VerboseRateLimited(Tag,
+                        "ts-spawn-historical-" + i.ToString(ic),
+                        string.Format(ic,
+                            "Tracking-station spawn handoff skipped #{0} \"{1}\": historical "
+                            + "(never replayed during normal forward play)",
+                            i, rec.VesselName ?? "(null)"),
+                        5.0);
+                    return false;
+                }
+            }
+            return true;
         }
 
         internal static bool TryRunTrackingStationSpawnHandoffForIndex(
@@ -1757,134 +1876,159 @@ namespace Parsek
             int skippedChainContinued = 0, skippedSpawnSuperseded = 0;
             int skippedBranchContinued = 0, skippedVesselRemoved = 0;
             int sourceVisibleSegment = 0, sourceTerminalOrbit = 0, sourceEndpointTail = 0, sourceStateVector = 0;
+            int startupFailed = 0, startupPaused = 0; // todo PAT-3: recordings that threw / still paused
             var sourceBatch = new TrackingStationGhostSourceBatch("tracking-station-startup");
 
             for (int i = 0; i < committed.Count; i++)
             {
                 var rec = committed[i];
 
-                // Phase F: substitute the shared Mission span-clock loopUT for the live UT when this
-                // committed index is a loop-unit member, and a Recordings-tab loop's own loop-clock UT
-                // when it is not. Inert (effUT == currentUT, renderHidden false) for every other
-                // recording and when loopUnits is Empty. A member outside its loop window this
-                // cycle is skipped (no ghost created); the first lifecycle tick after TS entry creates /
-                // removes it as its window dictates.
-                double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
-                    i, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
-                if (renderHidden)
+                if (IsTrackingStationRecordingPaused(rec))
                 {
-                    loopMemberHidden++;
+                    startupPaused++;
                     continue;
                 }
 
-                bool isSuppressed = suppressed.Contains(rec.RecordingId);
-                bool realVesselExists = rec.VesselPersistentId != 0
-                    && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
-                // Step 2: suppress this rec's OWN loop-ghost double ONLY while its
-                // guid-gated launch-matched live vessel is loaded AND it was the LIVE
-                // docking anchor of an in-window relative member this-or-last frame (the
-                // Step-1 live-bind event), NOT for the whole loop. Mirrors the lifecycle
-                // pass; realVesselExists is guid-gated so a same-craft different-launch
-                // vessel never suppresses. Best-effort on this map/TS path: the
-                // live-bind is stamped at member resolution (ghost (re)creation), not
-                // per on-rails frame, so the duplicate can briefly show until the next
-                // resolve (see WasLiveBoundThisOrLastFrame).
-                bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
-                    && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
-                int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
-                    ? cached
-                    : -1;
-
-                TrackingStationGhostSource source = ResolveTrackingStationGhostSourceCore(
-                    rec,
-                    isSuppressed,
-                    realVesselExists,
-                    effUT,
-                    ref cachedStateVectorIndex,
-                    out OrbitSegment segment,
-                    out TrajectoryPoint stateVectorPoint,
-                    out string skipReason,
-                    sourceBatch,
-                    i,
-                    "tracking-station-startup",
-                    // Loop member replaying in its window (effUT != live currentUT): allow the map ghost
-                    // to be created alongside any persisted real terminal vessel, matching the lifecycle pass.
-                    loopMemberInWindow: (currentUT - effUT) != 0.0,
-                    liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
-                    // COSMETIC fix: retire ONLY the descent-trigger DESTINATION transfer member's ghost
-                    // (TransferMemberIndex) once the shared descent has handed off / landed (phase Descent/Done at
-                    // the LIVE currentUT) so the one-shot startup create never seeds the sub-surface endpoint-tail
-                    // looping ghost. Byte-identical off for the owner / ride-alongs (different/unshifted frame) /
-                    // descent-set members / non-re-aim unit, and pre-seam.
-                    transferMemberDescentContinuation:
-                        GhostPlaybackLogic.IsTransferMemberDescentContinuation(
-                            loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
-                    // Map icons step 9: one map vessel per chain past a member's end.
-                    oneOwnerPerChain: true);
-                trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
-                if (source == TrackingStationGhostSource.None)
+                // One recording that throws stays alone (todo PAT-3): it is logged and paused, and
+                // the later recordings still get their map ghost.
+                bool recordingThrew = false;
+                try
                 {
-                    if (skipReason == "debris") skippedDebris++;
-                    else if (skipReason == TrackingStationGhostSkipSuppressed) skippedSuppressed++;
-                    else if (skipReason == TrackingStationGhostSkipAlreadySpawned) skippedSpawned++;
-                    // Step-2 live-anchor double (live-bind event) is an already-materialized
-                    // duplicate; bucket it with skippedSpawned so it is not mis-attributed
-                    // to skippedNoOrbit in the startup summary.
-                    else if (skipReason == TrackingStationGhostSkipLiveAnchorDouble) skippedSpawned++;
-                    else if (skipReason == TrackingStationGhostSkipEndpointConflict) skippedEndpointConflict++;
-                    else if (skipReason == TrackingStationGhostSkipUnseedableTerminalOrbit) skippedUnseedableTerminalOrbit++;
-                    // Before the "terminal" prefix bucket: terminal-spawn-superseded shares the prefix.
-                    else if (skipReason == TrackingStationGhostSkipChainContinued) skippedChainContinued++;
-                    else if (skipReason == TrackingStationGhostSkipTerminalSpawnSuperseded) skippedSpawnSuperseded++;
-                    else if (skipReason == TrackingStationGhostSkipBranchContinued) skippedBranchContinued++;
-                    else if (skipReason == TrackingStationGhostSkipVesselRemoved) skippedVesselRemoved++;
-                    else if (skipReason != null && skipReason.StartsWith("terminal")) skippedTerminal++;
-                    else if (skipReason == "before-activation") skippedBeforeActivation++;
-                    else if (skipReason == "before-terminal-orbit") skippedBeforeTerminalOrbit++;
-                    else skippedNoOrbit++;
-                    continue;
+                    // Phase F: substitute the shared Mission span-clock loopUT for the live UT when this
+                    // committed index is a loop-unit member, and a Recordings-tab loop's own loop-clock UT
+                    // when it is not. Inert (effUT == currentUT, renderHidden false) for every other
+                    // recording and when loopUnits is Empty. A member outside its loop window this
+                    // cycle is skipped (no ghost created); the first lifecycle tick after TS entry creates /
+                    // removes it as its window dictates.
+                    double effUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                        i, rec.StartUT, rec.EndUT, currentUT, loopUnits, out bool renderHidden);
+                    if (renderHidden)
+                    {
+                        loopMemberHidden++;
+                        continue;
+                    }
+
+                    bool isSuppressed = suppressed.Contains(rec.RecordingId);
+                    bool realVesselExists = rec.VesselPersistentId != 0
+                        && GhostPlaybackLogic.RealVesselExistsForRecording(rec);
+                    // Step 2: suppress this rec's OWN loop-ghost double ONLY while its
+                    // guid-gated launch-matched live vessel is loaded AND it was the LIVE
+                    // docking anchor of an in-window relative member this-or-last frame (the
+                    // Step-1 live-bind event), NOT for the whole loop. Mirrors the lifecycle
+                    // pass; realVesselExists is guid-gated so a same-craft different-launch
+                    // vessel never suppresses. Best-effort on this map/TS path: the
+                    // live-bind is stamped at member resolution (ghost (re)creation), not
+                    // per on-rails frame, so the duplicate can briefly show until the next
+                    // resolve (see WasLiveBoundThisOrLastFrame).
+                    bool liveLaunchMatchedAnchorOfActiveMember = realVesselExists
+                        && RelativeAnchorResolver.WasLiveBoundThisOrLastFrame(rec.RecordingId);
+                    int cachedStateVectorIndex = trackingStationStateVectorCachedIndices.TryGetValue(i, out int cached)
+                        ? cached
+                        : -1;
+
+                    TrackingStationGhostSource source = ResolveTrackingStationGhostSourceCore(
+                        rec,
+                        isSuppressed,
+                        realVesselExists,
+                        effUT,
+                        ref cachedStateVectorIndex,
+                        out OrbitSegment segment,
+                        out TrajectoryPoint stateVectorPoint,
+                        out string skipReason,
+                        sourceBatch,
+                        i,
+                        "tracking-station-startup",
+                        // Loop member replaying in its window (effUT != live currentUT): allow the map ghost
+                        // to be created alongside any persisted real terminal vessel, matching the lifecycle pass.
+                        loopMemberInWindow: (currentUT - effUT) != 0.0,
+                        liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember,
+                        // COSMETIC fix: retire ONLY the descent-trigger DESTINATION transfer member's ghost
+                        // (TransferMemberIndex) once the shared descent has handed off / landed (phase Descent/Done at
+                        // the LIVE currentUT) so the one-shot startup create never seeds the sub-surface endpoint-tail
+                        // looping ghost. Byte-identical off for the owner / ride-alongs (different/unshifted frame) /
+                        // descent-set members / non-re-aim unit, and pre-seam.
+                        transferMemberDescentContinuation:
+                            GhostPlaybackLogic.IsTransferMemberDescentContinuation(
+                                loopUnits, i, currentUT, rec.StartUT, rec.EndUT),
+                        // Map icons step 9: one map vessel per chain past a member's end.
+                        oneOwnerPerChain: true);
+                    trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
+                    if (source == TrackingStationGhostSource.None)
+                    {
+                        if (skipReason == "debris") skippedDebris++;
+                        else if (skipReason == TrackingStationGhostSkipSuppressed) skippedSuppressed++;
+                        else if (skipReason == TrackingStationGhostSkipAlreadySpawned) skippedSpawned++;
+                        // Step-2 live-anchor double (live-bind event) is an already-materialized
+                        // duplicate; bucket it with skippedSpawned so it is not mis-attributed
+                        // to skippedNoOrbit in the startup summary.
+                        else if (skipReason == TrackingStationGhostSkipLiveAnchorDouble) skippedSpawned++;
+                        else if (skipReason == TrackingStationGhostSkipEndpointConflict) skippedEndpointConflict++;
+                        else if (skipReason == TrackingStationGhostSkipUnseedableTerminalOrbit) skippedUnseedableTerminalOrbit++;
+                        // Before the "terminal" prefix bucket: terminal-spawn-superseded shares the prefix.
+                        else if (skipReason == TrackingStationGhostSkipChainContinued) skippedChainContinued++;
+                        else if (skipReason == TrackingStationGhostSkipTerminalSpawnSuperseded) skippedSpawnSuperseded++;
+                        else if (skipReason == TrackingStationGhostSkipBranchContinued) skippedBranchContinued++;
+                        else if (skipReason == TrackingStationGhostSkipVesselRemoved) skippedVesselRemoved++;
+                        else if (skipReason != null && skipReason.StartsWith("terminal")) skippedTerminal++;
+                        else if (skipReason == "before-activation") skippedBeforeActivation++;
+                        else if (skipReason == "before-terminal-orbit") skippedBeforeTerminalOrbit++;
+                        else skippedNoOrbit++;
+                        continue;
+                    }
+
+                    if (source == TrackingStationGhostSource.TerminalOrbit)
+                        sourceTerminalOrbit++;
+                    else if (source == TrackingStationGhostSource.EndpointTail)
+                        sourceEndpointTail++;
+                    else if (source == TrackingStationGhostSource.Segment)
+                        sourceVisibleSegment++;
+                    else if (IsStateVectorGhostSource(source))
+                        sourceStateVector++;
+
+                    // Loop-shift the orbit + body-frame cache at create-time (effUT seed + tsLoopEpochShift)
+                    // so the orbit-line and arc-clip patches see correctly-shifted bounds on the very first
+                    // frame, matching the lifecycle create pass. Zero shift for non-loop members (effUT ==
+                    // currentUT), so their seed is byte-identical to before.
+                    double tsLoopEpochShift = ResolveMapLoopEpochShift(
+                        i, rec, source, currentUT, effUT, loopUnits);
+                    Vessel v = CreateGhostVesselFromSource(
+                        i,
+                        rec,
+                        source,
+                        segment,
+                        stateVectorPoint,
+                        effUT,
+                        loopEpochShiftSeconds: tsLoopEpochShift);
+
+                    if (v != null)
+                    {
+                        if (IsLoopSampleSegmentSource(source)
+                            && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
+                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                        created++;
+                        if (IsStateVectorGhostSource(source))
+                        {
+                            trackingStationStateVectorOrbitTrajectories[i] = rec;
+                        }
+                        else
+                        {
+                            trackingStationStateVectorOrbitTrajectories.Remove(i);
+                        }
+                    }
                 }
-
-                if (source == TrackingStationGhostSource.TerminalOrbit)
-                    sourceTerminalOrbit++;
-                else if (source == TrackingStationGhostSource.EndpointTail)
-                    sourceEndpointTail++;
-                else if (source == TrackingStationGhostSource.Segment)
-                    sourceVisibleSegment++;
-                else if (IsStateVectorGhostSource(source))
-                    sourceStateVector++;
-
-                // Loop-shift the orbit + body-frame cache at create-time (effUT seed + tsLoopEpochShift)
-                // so the orbit-line and arc-clip patches see correctly-shifted bounds on the very first
-                // frame, matching the lifecycle create pass. Zero shift for non-loop members (effUT ==
-                // currentUT), so their seed is byte-identical to before.
-                double tsLoopEpochShift = ResolveMapLoopEpochShift(
-                    i, rec, source, currentUT, effUT, loopUnits);
-                Vessel v = CreateGhostVesselFromSource(
-                    i,
-                    rec,
-                    source,
-                    segment,
-                    stateVectorPoint,
-                    effUT,
-                    loopEpochShiftSeconds: tsLoopEpochShift);
-
-                if (v != null)
+                catch (Exception ex)
                 {
-                    if (IsLoopSampleSegmentSource(source)
-                        && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                        ForceImmediateIconDrive(v, "create-in-coast-hold");
-                    created++;
-                    if (IsStateVectorGhostSource(source))
-                    {
-                        trackingStationStateVectorOrbitTrajectories[i] = rec;
-                    }
-                    else
-                    {
-                        trackingStationStateVectorOrbitTrajectories.Remove(i);
-                    }
+                    recordingThrew = true;
+                    startupFailed++;
+                    ContainTrackingStationRecordingFailure("tracking-station-startup", i, rec, ex);
+                }
+                finally
+                {
+                    if (!recordingThrew)
+                        NoteTrackingStationRecordingWorked(i, rec);
                 }
             }
+            LogTrackingStationPassFailures("tracking-station-startup", startupFailed, startupPaused);
 
             ParsekLog.Info(Tag,
                 string.Format(ic,

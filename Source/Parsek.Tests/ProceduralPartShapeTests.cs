@@ -1,0 +1,220 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Parsek.TestCommands;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Procedural Parts, Procedural Fairings and B9 Procedural Wings: what a saved PART node says about
+    /// the shape (<see cref="ProceduralPartShape"/>), the reflection lookups that call the mods, and the
+    /// shapes the parity sweep authors.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ProceduralPartShapeTests : IDisposable
+    {
+        public ProceduralPartShapeTests() => ParsekLog.ResetTestOverrides();
+
+        public void Dispose() => ParsekLog.ResetTestOverrides();
+
+        private static ConfigNode Module(string name, params string[] keysAndValues)
+        {
+            var m = new ConfigNode("MODULE");
+            m.AddValue("name", name);
+            m.AddValue("isEnabled", "True");
+            for (int i = 0; i < keysAndValues.Length; i += 2) m.SetValue(keysAndValues[i], keysAndValues[i + 1], true);
+            return m;
+        }
+
+        private static ConfigNode Part(params ConfigNode[] modules)
+        {
+            var part = new ConfigNode("PART");
+            part.AddValue("name", "someProceduralPart");
+            part.AddNode("MODULE").AddValue("name", "ModuleOther");
+            foreach (ConfigNode m in modules) part.AddNode(m);
+            return part;
+        }
+
+        private static ConfigNode Tank(string length, string moduleCost = "10", string textureSet = "Original")
+            => Part(Module("ProceduralPart", "shapeName", "Cylinder", "textureSet", textureSet, "moduleCost", moduleCost),
+                Module("ProceduralShapeCylinder", "diameter", "2", "length", length),
+                Module("ProceduralShapeCone", "isEnabled", "False", "topDiameter", "40", "bottomDiameter", "40", "length", "40"));
+
+        [Theory]
+        [InlineData("ProceduralPart", (int)ProceduralPartKind.ProceduralPart)]
+        [InlineData("ProceduralFairingBase", (int)ProceduralPartKind.FairingBase)]
+        [InlineData("ProceduralFairingSide", (int)ProceduralPartKind.FairingSide)]
+        [InlineData("WingProcedural", (int)ProceduralPartKind.Wing)]
+        [InlineData("ProceduralShapeCone", (int)ProceduralPartKind.None)]
+        [InlineData("ModuleProceduralFairing", (int)ProceduralPartKind.None)]
+        public void KindComesFromTheModsOwnModule(string module, int kind)
+            => Assert.Equal((ProceduralPartKind)kind, ProceduralPartShape.KindOf(Part(Module(module))));
+
+        [Fact]
+        public void ShapeKey_ChangesWithTheShapeAndNotWithTheBookkeeping()
+        {
+            string Key(ConfigNode p) => ProceduralPartShape.ShapeKey(ProceduralPartKind.ProceduralPart, "tank", p);
+            Assert.Equal(Key(Tank("3")), Key(Tank("3", moduleCost: "99")));
+            Assert.NotEqual(Key(Tank("3")), Key(Tank("4")));
+            Assert.NotEqual(Key(Tank("3")), Key(Tank("3", textureSet: "Saturn")));
+            Assert.NotEqual(Key(Tank("3")), ProceduralPartShape.ShapeKey(ProceduralPartKind.ProceduralPart, "other", Tank("3")));
+            Assert.Null(ProceduralPartShape.ShapeKey(ProceduralPartKind.Wing, "tank", Tank("3")));
+            Assert.Null(Key(Part(Module("ProceduralShapeCone"))));
+        }
+
+        [Fact]
+        public void ShapeKey_LeavesOutTheWingsShadowFields()
+        {
+            string Key(string cached) => ProceduralPartShape.ShapeKey(ProceduralPartKind.Wing, "wing",
+                Part(Module("WingProcedural", "sharedBaseLength", "4", "sharedBaseLengthCached", cached)));
+            Assert.Equal(Key("4"), Key("-1"));
+        }
+
+        [Fact]
+        public void Reach_IsHalfTheLargestSizeOfTheChosenTankShape()
+        {
+            Assert.True(ProceduralPartShape.TryReadReach(Tank("9"), out float reach));
+            Assert.Equal(4.5f, reach, 1e-3f);
+            Assert.True(ProceduralPartShape.TryReadReach(Tank("0.1"), out reach));
+            Assert.Equal(1f, reach, 1e-3f);
+            Assert.False(ProceduralPartShape.TryReadReach(Part(), out _));
+            Assert.False(ProceduralPartShape.TryReadReach(Tank("Infinity"), out _));
+        }
+
+        [Fact]
+        public void Reach_OfFairingsAndWings()
+        {
+            float Reach(ConfigNode m) => ProceduralPartShape.TryReadReach(Part(m), out float r) ? r : -1f;
+            Assert.Equal(2.5f, Reach(Module("ProceduralFairingBase", "baseSize", "5")), 1e-3f);
+            Assert.Equal(8f, Reach(Module("ProceduralFairingSide", "maxRad", "2", "cylEnd", "4", "noseHeightRatio", "2")), 1e-3f);
+            Assert.Equal(5f, Reach(Module("ProceduralFairingSide", "maxRad", "1", "cylEnd", "4", "noseHeightRatio", "2", "inlineHeight", "5")), 1e-3f);
+            Assert.Equal(6f, Reach(Module("WingProcedural", "sharedBaseLength", "6", "sharedBaseWidthRoot", "4")), 1e-3f);
+            Assert.Equal(-1f, Reach(Module("WingProcedural")));
+        }
+
+        [Fact]
+        public void SpawnBox_GrowsForALargePartAndNeverShrinks()
+        {
+            float Extent(ConfigNode part) => SpawnCollisionDetector.ResolvePartHalfExtent(part, null, out _);
+            Assert.Equal(6f, Extent(Tank("12")), 1e-3f);
+            Assert.Equal(Extent(Part()), Extent(Tank("0.5")), 1e-3f);
+        }
+
+        // ----- the calls into the mods -----
+
+        private abstract class ShapeBase
+        {
+            protected int built;
+            internal int Built => built;
+            internal abstract void UpdateShape(bool force = true);
+            private void Setup() => built += 100;
+        }
+
+        private sealed class Shape : ShapeBase
+        {
+            internal override void UpdateShape(bool force = true) => built += force ? 1 : 10;
+        }
+
+        [Fact]
+        public void Reflection_FindsOverridesAndPrivateBaseMembers()
+        {
+            var shape = new Shape();
+            ProceduralPartCopy.MethodOf(typeof(Shape), "UpdateShape", new object[] { true }).Invoke(shape, new object[] { true });
+            ProceduralPartCopy.MethodOf(typeof(Shape), "Setup", new object[0]).Invoke(shape, new object[0]);
+            Assert.Equal(101, shape.Built);
+            Assert.Null(ProceduralPartCopy.MethodOf(typeof(Shape), "UpdateShape", new object[0]));
+            Assert.Null(ProceduralPartCopy.MethodOf(typeof(Shape), "Missing", new object[0]));
+            FieldInfo f = ProceduralPartCopy.FieldOf(typeof(Shape), "built");
+            Assert.Equal(101, f.GetValue(shape));
+            Assert.Null(ProceduralPartCopy.FieldOf(typeof(Shape), "missing"));
+        }
+
+        // ----- the sweep's shapes -----
+
+        private static ConfigNode TankConfig()
+            => Part(Module("ProceduralPart", "shapeName", "Cylinder"),
+                Module("ProceduralShapeCylinder", "displayName", "Cylinder"),
+                Module("ProceduralShapeBezierCone", "displayName", "Smooth Cone"),
+                Module("ProceduralSRB"));
+
+        [Fact]
+        public void ShapeCases_FollowThePartsModules()
+        {
+            string[] Labels(ConfigNode c) => PartParityShapeRules.CasesOf(c).Select(s => s.Label).ToArray();
+            Assert.Equal(new[] { "cylinder", "smooth-cone", "vacuum-bell" }, Labels(TankConfig()));
+            ConfigNode shield = Part(Module("ProceduralPart"), Module("ProceduralShapeBezierCone"), Module("ProceduralHeatshield"));
+            Assert.Equal(new[] { "shield" }, Labels(shield));
+            Assert.Equal(new[] { "wide", "narrow" }, Labels(Part(Module("ProceduralFairingBase"))));
+            Assert.Equal(new[] { "half-shell", "third-interstage" }, Labels(Part(Module("ProceduralFairingSide"))));
+            Assert.Equal(new[] { "swept", "mirrored-coloured" }, Labels(Part(Module("WingProcedural"))));
+            Assert.Empty(Labels(Part()));
+        }
+
+        [Fact]
+        public void AShapeIsWrittenWithTheNameThePartGivesItAndReadsBack()
+        {
+            PartParitySkinOption o = PartParityShapeRules.EnumerateOptions(TankConfig(), 4)[1];
+            Assert.Equal("shape=smooth-cone", o.Skin);
+            Assert.Equal(5, o.Ordinal);
+            ConfigNode part = TankConfig();
+            Assert.False(PartParityShapeRules.Author(Part(), TankConfig(), o));
+            Assert.False(PartParityShapeRules.Author(part, TankConfig(), new PartParitySkinOption()));
+            PartParitySkinProof proof = PartParitySkinRules.NewProof(o, null, null);
+            Assert.NotEqual("smooth-cone", PartParitySkinRules.SnapshotSkin(part, proof));
+            Assert.True(PartParityShapeRules.Author(part, TankConfig(), o));
+            Assert.Equal("Smooth Cone", part.GetNodes("MODULE")[1].GetValue("shapeName"));
+            Assert.Equal("smooth-cone", PartParitySkinRules.SnapshotSkin(part, proof));
+            proof.Real = proof.Requested;
+            proof.Ghost = PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin { proceduralShape = true });
+            Assert.Empty(PartParitySkinRules.GhostFlags(proof));
+            proof.Ghost = PartParitySkinRules.GhostSkin(proof, new GhostAppliedSkin());
+            Assert.Equal(new[] { PartParitySkinRules.FlagSkinMismatch }, PartParitySkinRules.GhostFlags(proof));
+        }
+
+        [Fact]
+        public void OnlySkinsShapedSelectsTheShapes()
+        {
+            var e = new PartParityPartEntry { Name = "tank" };
+            e.SkinOptions = PartParityShapeRules.EnumerateOptions(TankConfig(), 1);
+            List<PartParityCaseKey> keys = PartParitySkinRules.CaseKeys(e);
+            int Count(PartParitySkinSelection s)
+                => TestCommandPartParitySweep.SelectCases(keys, new PartParitySweepArgs { Skins = s }).Count;
+            Assert.Equal(3, Count(PartParitySkinSelection.Shaped));
+            Assert.Equal(1, Count(PartParitySkinSelection.All));
+            Assert.Equal(0, Count(PartParitySkinSelection.Scaled));
+            Assert.Equal(3, PartParitySkinRules.Count(keys).Shaped);
+            Assert.All(keys, k => Assert.True(TestCommandCaptureScreenshot.IsValidLabel(TestCommandPartParitySweep.CaseId(k))));
+            Assert.True(TestCommandPartParitySweep.TryParseArgs(
+                new Dictionary<string, string> { { "label", "x" }, { "skins", "shaped" } }, out PartParitySweepArgs a, out _, out _));
+            Assert.Equal(PartParitySkinSelection.Shaped, a.Skins);
+            Assert.Equal("shaped", PartParitySkinRules.SelectionToken(a.Skins));
+        }
+
+        /// <summary>A shape that only repeats a part's defaults would pass on a ghost that ignores it.</summary>
+        [Fact]
+        public void EveryShapeLabelIsUniqueAndSetsAField()
+        {
+            Assert.Equal(PartParityShapeRules.All.Length, PartParityShapeRules.All.Select(c => c.Label).Distinct().Count());
+            Assert.All(PartParityShapeRules.All, c => Assert.True(c.Fields.Length > 0 && c.SizeMeters > 0));
+        }
+
+        /// <summary>The clip length is stored under the hidden copy's own name, so a lookup by the plain part
+        /// name misses it on a reshaped part and a 10 s petal plays in the 3 s default.</summary>
+        [Fact]
+        public void NoClipLengthIsLookedUpByThePlainPartName()
+        {
+            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                System.AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost"));
+            int lookups = 0;
+            foreach (string path in System.IO.Directory.GetFiles(dir, "GhostVisualBuilder*.cs"))
+            {
+                string src = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
+                Assert.DoesNotContain("ResolveDeployableClipSeconds(partName", src);
+                lookups += src.Split(new[] { "ResolveDeployableClipSeconds(" }, System.StringSplitOptions.None).Length - 1;
+            }
+            Assert.True(lookups > 5, "the scan found no clip length lookup to check");
+        }
+    }
+}

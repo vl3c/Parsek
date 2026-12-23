@@ -1539,6 +1539,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             CurrentUTNow = GetCurrentUTSafe;
+            ResetTrackingStationFailurePauseForTesting();
             ghostNamesAppliedVersion = int.MinValue;
             TrackingStationSpawnOverrideForTesting = null;
             FindBodyByNameForTesting = null;

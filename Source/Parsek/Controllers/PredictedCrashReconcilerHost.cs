@@ -41,6 +41,9 @@ namespace Parsek
         private int lastStateVersion = int.MinValue;
         private double nextDueUT = double.PositiveInfinity;
         private float nextRecheckRealtime = float.PositiveInfinity;
+        // After a pass that threw: no trigger runs a pass before this real time (todo PAT-7).
+        private float retryAfterRealtime = float.NegativeInfinity;
+        private bool loggedPassStack;
         private readonly Dictionary<string, double> firstObserved =
             new Dictionary<string, double>(StringComparer.Ordinal);
         private readonly HashSet<string> failedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -69,11 +72,49 @@ namespace Parsek
             }
             catch (Exception ex)
             {
-                // A broken pass must never take the scene with it; the next trigger retries.
-                ParsekLog.WarnRateLimited(Tag, "tick-threw-" + SceneName,
-                    $"Pass threw {ex.GetType().Name}: {ex.Message} (scene={SceneName})");
-                nextRecheckRealtime = ReadRealtimeCore() + PendingRecheckRealSeconds;
+                // A broken pass must never take the scene with it. It waits its full retry time
+                // whatever else would make a pass due (the committed list moving, the clock
+                // passing a predicted crash), then the recheck trigger tries again.
+                float now = ReadRealtimeCore();
+                retryAfterRealtime = RetryAfterFailedPass(now);
+                nextRecheckRealtime = retryAfterRealtime;
+                string line = $"Pass threw {ex.GetType().Name}: {ex.Message} (scene={SceneName}); next try in "
+                    + PendingRecheckRealSeconds.ToString("F0", CultureInfo.InvariantCulture) + "s real time";
+                if (!loggedPassStack)
+                {
+                    loggedPassStack = true;
+                    ParsekLog.Warn(Tag, line + "\n" + ex.StackTrace);
+                }
+                else
+                {
+                    ParsekLog.WarnRateLimited(Tag, "tick-threw-" + SceneName, line);
+                }
             }
+        }
+
+        /// <summary>
+        /// Pure: is a pass due now? A pass that threw blocks every trigger until
+        /// <paramref name="retryAfterRealtime"/> (todo PAT-7); otherwise a pass runs at the first
+        /// settled tick, when the committed list moved, when the clock reached the earliest
+        /// predicted end still ahead, or when a candidate's real-time recheck came.
+        /// </summary>
+        internal static bool IsPassDue(
+            bool evaluatedOnce, int stateVersion, int lastStateVersion,
+            double ut, double nextDueUT,
+            float nowRealtime, float nextRecheckRealtime, float retryAfterRealtime)
+        {
+            if (nowRealtime < retryAfterRealtime)
+                return false;
+            return !evaluatedOnce
+                || stateVersion != lastStateVersion
+                || ut >= nextDueUT
+                || nowRealtime >= nextRecheckRealtime;
+        }
+
+        /// <summary>Pure: the real time before which no pass runs after one threw at <paramref name="nowRealtime"/>.</summary>
+        internal static float RetryAfterFailedPass(float nowRealtime)
+        {
+            return nowRealtime + PendingRecheckRealSeconds;
         }
 
         private void Tick()
@@ -91,10 +132,8 @@ namespace Parsek
 
             double ut = ReadUniversalTimeCore();
             int stateVersion = RecordingStore.StateVersion;
-            bool due = !evaluatedOnce
-                || stateVersion != lastStateVersion
-                || ut >= nextDueUT
-                || now >= nextRecheckRealtime;
+            bool due = IsPassDue(evaluatedOnce, stateVersion, lastStateVersion, ut, nextDueUT,
+                now, nextRecheckRealtime, retryAfterRealtime);
             if (!due)
                 return;
 

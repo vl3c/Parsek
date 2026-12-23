@@ -12606,3 +12606,14 @@ Shape: ledger action `ModProgress` (46) with the mod, a key and packed data; `Mo
 Two decisions that go a little past the wording of the ruling, told to the owner on 2026-12-23: an undone Re-Fly that reloads the world drops the rows it made; and maps a save already holds when Parsek first sees them are filed at that date, not at the unknown date they were made.
 
 ---
+
+## ~~RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS~~: in a young career a plane left on its runway start spot comes back as a real ship [FOUND by SITES-1 on the `multiplayer` branch and FIXED 2026-12-23 (1.0.6); career, low]
+
+- Closed 2026-12-23: LS-3 `2026-12-23_1208` PASS on all three levels; on the old build the first level's ship came back and blocked the Runway. RLH-6 and BAY-1 green on the same build.
+- What a player saw: with the runway at its first or second level, a plane that never left its start spot stood on the runway as a real ship after its replay, instead of being put away like on the full runway (owner ruling 2026-12-22) or on the launch pad.
+- Cause: stock starts a plane at a different place on each level (measured 2026-12-23, lat / lon: first -0.048904 / -74.710160, second -0.048549 / -74.713163, full -0.048600 / -74.724472). KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT measured only the full one, 150 m and 119 m away, and the circle is 50 m.
+- Fix: a lower level's spot counts for a flight that began on it, read from the first recording of its tree (`LaunchSiteExclusionZones.WithOwnRunwayStart`), for the retirement, the crew and the hidden ghost alike. Not every spot for every flight: on a full runway the lower spots are mid-runway, and a plane that taxied there (BAY-1 rolls 171 m) must stay. Not the level that stands now: the answer for a flown flight must not change with an upgrade.
+- Left as it is: on a Space Center a mod moved (KSC Switcher), only the start spot of the runway level that stands counts; and a recording started by hand on a plane that already stood on a lower-level spot counts as a flight that began there.
+- Tests: `KscPadRetirementTests` (both spots, taxied or landed there, a kerbal stepping out there, rolled off, the overlap of the two circles, a moved KSC), `LaunchSiteOnlyGhostTests`; lane `LS-3-runway-start-every-level` flies all three levels.
+
+---
