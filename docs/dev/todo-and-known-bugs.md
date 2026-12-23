@@ -38,7 +38,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Log: `landing turn ELIGIBLE` ends with ` airPassUT=<recorded UT>` for this shape; the one new decline is `cut-at-target` (the loop had no room for the whole parking orbit).
 - Tests: `ReaimTurnedArrivalBurnTests.AirPass` (synthetic and recorded flights, windows 0 to 5: the gap at the edge, before, in and after each pass, the map legs, the capture burn before a first parking orbit, the whole parking orbits, a dropped heat shield and stage), `LandingTurnTests.AirPass` (the gate), `ReaimMoonLaunchTests`.
 - Not covered, all keep the old look: a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, a flight straight from the Mun or Minmus (not aimed when it touches air or ground at the target).
-- Recorded: B17A flew green 2026-12-23 (`2026-12-23_1218`: one pass, lowest 16.7 km, then 99.6 x 1,470.5 km) and is the fixture `duna-aerocapture-recorded`. Its loop, headless on that recording: `landing turn ELIGIBLE ... airPassUT=9169426.97`, the row of the pass and the orbit turned with the arrival (54.79 and 112.42 degrees on launches 0 and 1), clean at Duna's edge.
+- Recorded: B17A flew green 2026-12-23 (`2026-12-23_1218`: one pass, lowest 20.1 km, then 99.6 x 1,470.5 km) and is the fixture `duna-aerocapture-recorded`. Its loop, headless on that recording: `landing turn ELIGIBLE ... airPassUT=9169426.97`, the row of the pass and the orbit turned with the arrival (54.79 and 112.42 degrees on launches 0 and 1), clean at Duna's edge.
 - Left: the flight of its loop, lane V3A (`V3A-duna-aerocapture-loop`, written 2026-12-23).
 
 ---

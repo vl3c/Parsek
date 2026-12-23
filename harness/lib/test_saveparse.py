@@ -1339,7 +1339,7 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # PROVENANCE: duna-aerocapture-recorded <- B17A-duna-aerocapture-orbit, run
         # 2026-12-23_1218, PASS attempt 1 (1317 s), head a30cd268fa, automation DLL
         # sha256 prefix 42b2abb639ee, --keep-parsek --expect-situation ORBITING from the
-        # run's own `_save` snapshot. B17's DD1 probe, one pass at 16.7 km. The commit cut
+        # run's own `_save` snapshot. B17's DD1 probe, one pass, lowest 20.1 km. The commit cut
         # it at the air into 95dbb062 / 6ec91e0f / a307eab9 (launch to the entry) and
         # bcfd8682 (the pass, the burn after it and the parked orbit); bcb3b583 is the booster.
         "duna-aerocapture-recorded": {
