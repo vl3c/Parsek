@@ -22,7 +22,8 @@ namespace Parsek
         /// <summary>Puts the race mark in the game and writes the save file again. False with a detail when the file does not hold it.</summary>
         bool Mark(RaceLink link, out string detail);
 
-        void Start();
+        /// <summary>False when the start was turned back (<see cref="ParsekRaceBoot.AllowsStart"/>).</summary>
+        bool Start();
 
         /// <summary>Removes the save again. False when some of it is still there.</summary>
         bool Discard();
@@ -121,7 +122,7 @@ namespace Parsek
         internal static bool TryReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
         {
             reason = ReadRace(folder, out view, out install, out _, out _)
-                ?? RaceInstallCheck.Check(view.Race, Array.IndexOf(install.PartSets, RacePartSets.MakingHistory) >= 0);
+                ?? RaceInstallCheck.Check(view.Race, install);
             return Accept("Join", reason);
         }
 
@@ -245,7 +246,12 @@ namespace Parsek
                 plan.Link.ContentTableId ?? "none", plan.Link.AllowUnscoredPlay ? "on" : "off", wrote, plan.LogTail));
             try
             {
-                save.Start();
+                if (!save.Start())
+                {
+                    // The refusal has told the player and the log why.
+                    reason = RaceSetupReasons.StartFailed;
+                    return false;
+                }
             }
             catch (Exception ex)
             {
@@ -378,9 +384,9 @@ namespace Parsek
                 return detail == null;
             }
 
-            public void Start()
+            public bool Start()
             {
-                NewSaveStarter.StartGame(game);
+                return NewSaveStarter.StartGame(game);
             }
 
             public bool Discard()

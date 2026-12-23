@@ -365,7 +365,9 @@ cells and stay their own pull requests; the one member that waits for a later ta
   so single-player logs do not change. `skipReasonDetail` no longer exists: R3W-07 returns the cause
   and the lane logs it. Left for R3W-09: the engine's frame summary is rate limited under one static
   key (`Engine` / `frame-summary`), so two engines in one scene would share it and one would
-  silence the other.
+  silence the other. The flight ghost census (main, #3461) is settled: an engine writes its
+  `[GhostCensus]` lines only when its diagnostics sink answers `WritesGhostCensus`, and R3W-09's
+  sink answers no.
 
 ### R3W-02 `RivalFlight` value type
 

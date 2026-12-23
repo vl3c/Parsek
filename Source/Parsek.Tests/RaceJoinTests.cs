@@ -192,6 +192,7 @@ namespace Parsek.Tests
             InMemoryRaceFolder shared = Shared();
             Assert.Equal("display-name-empty", Refused(Request(" "), shared));
             Assert.Equal("display-name-characters", Refused(Request("a{b"), shared));
+            Assert.Equal("kerbin-changed mod:Kopernicus", Refused(Request(), shared, i => i.KerbinDifference = "mod:Kopernicus"));
             // A name nobody has flown under yet is offered back; losing it costs nothing.
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request(" vera"), shared));
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request("<Vera>"), shared));

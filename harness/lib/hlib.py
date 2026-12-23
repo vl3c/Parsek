@@ -123,15 +123,17 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
-# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science and Kerbal Planetary
-# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
+# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, SCANsat and Kerbal Planetary
+# Base Systems, the host of the mod part parity lanes PP-20 to PP-29, PP-46 and of SCN-1 to SCN-3 (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
-# LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
+# modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
+# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
-                                      "modded-sites")
+                                      "modded-sites", "modded-discovery")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -353,6 +355,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # SLM-1-standalone-loop-map-position.
                                         "standalone-loop-map",
+                                        # standalone-loop-ends: TWO committed
+                                        # single-recording trees on
+                                        # pad-runway-pair, a 20 s three-part
+                                        # descent beside the pad each, looping
+                                        # on their OWN toggles: one crashes with
+                                        # no wait between runs, one lands and
+                                        # waits 10 s. `--filter
+                                        # InjectStandaloneLoopEnds`; the injector
+                                        # refuses a target save at another UT. No
+                                        # RP. Consumer:
+                                        # SLE-1-standalone-loop-shows-every-pass.
+                                        "standalone-loop-ends",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished
@@ -1404,7 +1418,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -6687,6 +6701,7 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
     "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
+    "kerbin-changed",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
     "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
@@ -11631,6 +11646,13 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                         "leak scan runs report-only and a rival id in the produced save "
                         "cannot red the run" % (RACE_FIXTURE_TABLE, raceparse.RACE_BLOCK,
                                                 raceparse.GATING_KEY))
+
+    # Flight-scene ghost census spec surface: [expectations.flightCensus].
+    if flightcensus.FLIGHT_CENSUS_BLOCK in expectations:
+        errors.extend(flightcensus.validate_flight_census_expectations(
+            expectations.get(flightcensus.FLIGHT_CENSUS_BLOCK)))
+    warnings.extend(flightcensus.flight_census_expectation_warnings(expectations, steps))
+
     # Career-compare verifier spec surface: [expectations.careerCompare]
     # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
     # or an unknown tolerance key is a pre-launch rejection; a pair file no
@@ -12639,6 +12661,7 @@ import raceoverlay  # noqa: E402  (the pure `[fixture.raceOverlay]` module; same
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import flightcensus  # noqa: E402  (the flight-scene ghost census pure sibling; same reason)
 import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
 import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
@@ -15914,6 +15937,11 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # Ships REPORT-ONLY with NO committed spec arming it; the GHOSTLIFE_ARMED_SPECS
     # sweep in test_hlib.py keeps that set deliberate.
     "ghost-lifecycle",
+    # A GATING-armed [expectations.flightCensus] mismatch (flightcensus.evaluate_flight_census):
+    # a recording a clock puts on screen was never drawn, was drawn without its parts, or was
+    # left out for a reason the lane does not allow. The FLIGHTCENSUS_ARMED_SPECS sweep in
+    # test_flightcensus.py keeps the armed set deliberate.
+    "flight-census",
     # A GATING-armed [expectations.partParity] block with a failing part case
     # (partparity.evaluate_sweep). Its own class: a red names a part whose ghost looks
     # different from the real part, which no log line states. Ships REPORT-ONLY with
@@ -16870,6 +16898,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "ladder-unknown": "driver-gate",
     "site-table-unknown": "driver-gate",
     "content-table-unknown": "driver-gate",
+    "kerbin-changed": "driver-gate",
     "install-unreadable": "driver-gate",
     "save-path-too-long": "driver-gate",
     "save-name-unusable": "driver-arg",
@@ -17552,6 +17581,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # career ledger.
                 base = V(VERDICT_PARSEK_FAIL, "ghost-lifecycle",
                          "gating ghost-lifecycle expectations mismatch")
+            elif verifiers.get("flight_census_mismatch", False):
+                # Only reachable for a scenario that DECLARED [expectations.flightCensus]
+                # with gating = true (the FLIGHTCENSUS_ARMED_SPECS sweep). After
+                # ghost-lifecycle: that row names a mesh that came or stayed wrongly, this
+                # one a ghost that should have been there.
+                base = V(VERDICT_PARSEK_FAIL, "flight-census",
+                         "gating flight-census expectations mismatch")
             elif verifiers.get("part_parity_mismatch", False):
                 # Only reachable for a scenario that DECLARED [expectations.partParity]
                 # with gating = true; the part verdicts are report-only otherwise (the

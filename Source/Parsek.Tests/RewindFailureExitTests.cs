@@ -23,6 +23,10 @@ namespace Parsek.Tests
         private static int saveAttempts;
         private static int recalculations;
         private static int sceneLoads;
+        private static string staticSaveDir;
+        private static Action whenLoading;
+        private static Action whenWriting;
+        private readonly HighLogic highLogicBefore = HighLogic.fetch;
         private static readonly List<string> IdTableSteps = new List<string>();
         private readonly string saveDir;
         private string PersistentPath => Path.Combine(saveDir, "persistent.sfs");
@@ -39,6 +43,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             harmony.UnpatchAll(harmony.Id);
+            HighLogic.fetch = highLogicBefore;
             Reset();
             try { Directory.Delete(saveDir, true); } catch (IOException) { }
         }
@@ -58,6 +63,11 @@ namespace Parsek.Tests
             RewindInvoker.FlightReadyProbeOverrideForTesting = null;
             RewindLauncher.RewindWritePersistentForTesting = null;
             SceneExitInterceptor.ResetTestOverrides();
+            RevertInterceptor.ResetTestOverrides();
+            RewindContext.TakePendingRestoredWorldInventory(RewindSpawnScope.RestoredWorldContextDiscardReFly, out _);
+            staticSaveDir = null;
+            whenLoading = null;
+            whenWriting = null;
             IdTableSteps.Clear();
             Messages.Clear();
             saveAttempts = 0;
@@ -432,10 +442,19 @@ namespace Parsek.Tests
         {
             WatchTheIdTables(loadGame);
 
+            string copy = Path.Combine(saveDir, "Parsek_Rewind_probe.sfs");
+            File.WriteAllText(copy, "staged");
+            Type stagedType = typeof(RevertInterceptor).GetNestedType("StagedRewindPoint", BindingFlags.NonPublic);
+            object staged = Activator.CreateInstance(stagedType, nonPublic: true);
+            stagedType.GetField("Path", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(staged, copy);
+            stagedType.GetField("LoadName", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(staged, "Parsek_Rewind_probe");
+
             Assert.False((bool)typeof(RevertInterceptor).GetMethod("TryLoadGameAndAssign", S)
-                .Invoke(null, new object[] { null, "Parsek_Rewind_probe", "rp_ids", "sess_ids" }));
+                .Invoke(null, new[] { staged, "rp_ids", "sess_ids" }));
 
             Assert.Equal(new[] { "clear", "refill" }, IdTableSteps);
+            Assert.False(File.Exists(copy));
         }
 
         // By the time the write finds the file held, a Re-Fly under way has ended: the message says so.
@@ -493,6 +512,258 @@ namespace Parsek.Tests
             Assert.False(RewindContext.IsRewinding);
             Assert.Contains(logLines, l => l.Contains("newInScope=1"));
             Assert.Equal(0, PlaybackScopeTracker.InReplayScopeCount);
+        }
+
+        // ---------- Discard Re-Fly while a save file is in use
+
+        private const string SessionWorld = "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t}\n}\n";
+        private const string DiscardRpId = "rp_held";
+        private string DiscardPointPath => Path.Combine(saveDir, "Parsek", "RewindPoints", DiscardRpId + ".sfs.gz");
+
+        // The two stock calls, with stock's own file access (decompiled GamePersistence.LoadGame:
+        // ConfigNode.Load of the named save; SaveGame: ConfigNode.Save over persistent.sfs).
+        public static bool LoadsTheStagedFile(string filename, ref Game __result)
+        {
+            Assert.NotNull(ConfigNode.Load(Path.Combine(staticSaveDir, filename + ".sfs")));
+            whenLoading?.Invoke();
+            __result = BareGame();
+            return false;
+        }
+        public static bool WritesPersistent(ref string __result)
+        {
+            if (++saveAttempts == 1) whenWriting?.Invoke();
+            var node = new ConfigNode();
+            node.AddValue("world", "rewind point");
+            node.Save(Path.Combine(staticSaveDir, "persistent.sfs"));
+            __result = "persistent";
+            return false;
+        }
+
+        private ParsekScenario LiveReFlyWithStockFileAccess()
+        {
+            RecordingPaths.SaveRootOverrideForTesting = saveDir;
+            staticSaveDir = saveDir;
+            // HighLogic.CurrentGame reads and writes HighLogic.fetch, which is null headless.
+            HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
+            HighLogic.CurrentGame = BareGame();
+            Directory.CreateDirectory(Path.GetDirectoryName(DiscardPointPath));
+            File.WriteAllBytes(DiscardPointPath, RewindFileContainer.Encode(
+                System.Text.Encoding.UTF8.GetBytes("GAME\n{\n\tversion = 1.12.5\n}\n")));
+            File.WriteAllText(PersistentPath, SessionWorld);
+            Prefix(typeof(ScenarioNodeLookup).GetMethod("FindInProtoList", S), nameof(FakeNode));
+            Prefix(typeof(GamePersistence).GetMethod("LoadGame",
+                new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), nameof(LoadsTheStagedFile));
+            Prefix(typeof(GamePersistence).GetMethod("SaveGame",
+                new[] { typeof(Game), typeof(string), typeof(string), typeof(SaveMode) }), nameof(WritesPersistent));
+            RevertInterceptor.DiscardReFlyLoadSceneForTesting = (scene, facility) => sceneLoads++;
+            RevertInterceptor.ScreenMessagePostForTesting = Messages.Add;
+            RecordingStore.AddProvisional(new Recording
+            {
+                RecordingId = "fork", MergeState = MergeState.NotCommitted, CreatingSessionId = "live",
+            });
+            var scenario = new ParsekScenario
+            {
+                ActiveReFlySessionMarker = new ReFlySessionMarker
+                {
+                    SessionId = "live", TreeId = "t", ActiveReFlyRecordingId = "fork",
+                    OriginChildRecordingId = "origin", RewindPointId = DiscardRpId,
+                },
+                RewindPoints = new List<RewindPoint>
+                {
+                    new RewindPoint
+                    {
+                        RewindPointId = DiscardRpId,
+                        QuicksaveFilename = RecordingPaths.BuildRewindPointRelativePath(DiscardRpId),
+                        SessionProvisional = true, CreatingSessionId = "live",
+                        ChildSlots = new List<ChildSlot>
+                            { new ChildSlot { SlotIndex = 0, OriginChildRecordingId = "origin" } },
+                    },
+                },
+            };
+            ParsekScenario.SetInstanceForTesting(scenario);
+            return scenario;
+        }
+
+        // Holds the file for less than the tries last (nine waits of 25 ms).
+        private static System.Threading.Thread HoldForAMoment(string path, FileShare share)
+        {
+            var held = new FileStream(path, FileMode.Open, FileAccess.Read, share);
+            var release = new System.Threading.Thread(() => { System.Threading.Thread.Sleep(60); held.Dispose(); });
+            release.Start();
+            return release;
+        }
+
+        private string[] StagedCopies() => Directory.GetFiles(saveDir, "Parsek_Rewind_*.sfs");
+
+        public enum HeldAt { Nothing, TheRewindPoint, PersistentBeforeItIsRead, PersistentAsItIsWritten }
+
+        // Each hold starts just before the handler reaches the file. FileShare.ReadWrite is a
+        // reader (a backup tool), which fails the write alone.
+        [Theory]
+        [InlineData(HeldAt.Nothing, FileShare.None, null)]
+        [InlineData(HeldAt.TheRewindPoint, FileShare.None, "staged on attempt")]
+        [InlineData(HeldAt.PersistentBeforeItIsRead, FileShare.None, "free on attempt")]
+        [InlineData(HeldAt.PersistentBeforeItIsRead, FileShare.ReadWrite, "free on attempt")]
+        [InlineData(HeldAt.PersistentAsItIsWritten, FileShare.ReadWrite, null)]
+        public void DiscardReFly_WhileAFileIsHeldForAMoment_LandsAtTheRewindPoint(
+            HeldAt at, FileShare share, string waited)
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            System.Threading.Thread release = null;
+            if (at == HeldAt.TheRewindPoint)
+                RevertInterceptor.DiscardReFlyQuicksaveExistsForTesting = _ =>
+                {
+                    release = HoldForAMoment(DiscardPointPath, share);
+                    return true;
+                };
+            else if (at == HeldAt.PersistentBeforeItIsRead)
+                whenLoading = () => release = HoldForAMoment(PersistentPath, share);
+            else if (at == HeldAt.PersistentAsItIsWritten)
+                whenWriting = () => release = HoldForAMoment(PersistentPath, share);
+
+            RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker);
+            release?.Join();
+
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.Equal(1, sceneLoads);
+            Assert.True(File.ReadAllText(PersistentPath).Contains("rewind point"),
+                "persistent.sfs was not written: " + string.Join("\n", logLines));
+            Assert.Contains(logLines, l => l.Contains("End reason=discardReFly sess=live")
+                && l.Contains("dispatched=true") && l.Contains("persistentWritten=true"));
+            if (waited != null)
+                Assert.Contains(logLines, l => l.Contains("[RewindSave]") && l.Contains(waited));
+            else
+                Assert.Equal(at == HeldAt.PersistentAsItIsWritten, saveAttempts > 1);
+            Assert.Empty(Messages);
+            Assert.Empty(StagedCopies());
+        }
+
+        // Held to the end before anything is changed: the Re-Fly goes on whole, and the next
+        // Discard works.
+        [Fact]
+        public void DiscardReFly_WhileTheRewindPointStaysHeld_LeavesTheReFlyAsItWas()
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            ReFlySessionMarker marker = scenario.ActiveReFlySessionMarker;
+            int version = RecordingStore.StateVersion;
+            Game before = HighLogic.CurrentGame;
+            using (new FileStream(DiscardPointPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                RevertInterceptor.DiscardReFlyHandler(marker);
+
+            Assert.Same(marker, scenario.ActiveReFlySessionMarker);
+            Assert.True(scenario.RewindPoints[0].SessionProvisional);
+            Assert.Equal("live", scenario.RewindPoints[0].CreatingSessionId);
+            Assert.Contains(RecordingStore.CommittedRecordings, r => r.RecordingId == "fork");
+            Assert.Equal(version, RecordingStore.StateVersion);
+            Assert.Same(before, HighLogic.CurrentGame);
+            Assert.Equal(SessionWorld, File.ReadAllText(PersistentPath));
+            Assert.Equal(0, sceneLoads);
+            Assert.Empty(StagedCopies());
+            Assert.Equal(RevertInterceptor.DiscardSaveFileInUseMessage, Assert.Single(Messages));
+            Assert.DoesNotContain(logLines, l => l.Contains("End reason=discardReFly"));
+
+            RevertInterceptor.DiscardReFlyHandler(marker);
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.Equal(1, sceneLoads);
+            Assert.Single(Messages);
+        }
+
+        // A Discard is never refused for persistent.sfs (owner ruling 2026-12-22): it lands on the
+        // file as it is.
+        [Theory]
+        [InlineData(FileShare.None)]
+        [InlineData(FileShare.ReadWrite)]
+        public void DiscardReFly_WhilePersistentStaysHeld_StillEndsTheReFly(FileShare share)
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            using (new FileStream(PersistentPath, FileMode.Open, FileAccess.Read, share))
+                RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker);
+
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.DoesNotContain(RecordingStore.CommittedRecordings, r => r.RecordingId == "fork");
+            Assert.Equal(1, sceneLoads);
+            Assert.Equal(SessionWorld, File.ReadAllText(PersistentPath));
+            Assert.Contains(logLines, l => l.Contains("End reason=discardReFly sess=live")
+                && l.Contains("dispatched=true") && l.Contains("persistentWritten=false"));
+            Assert.Empty(Messages);
+            Assert.Empty(StagedCopies());
+        }
+
+        public static bool AccessRefused() { throw new UnauthorizedAccessException("injected"); }
+
+        // A damaged rewind point, or one the game may not open, can be so on every click, and
+        // stopping would then refuse every Discard: the Re-Fly ends.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DiscardReFly_OfARewindPointThatStaysUnreadable_StillEndsTheReFly(bool damaged)
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            if (damaged)
+                File.WriteAllBytes(DiscardPointPath, new byte[] { 1, 2, 3, 4 });
+            else
+                Prefix(typeof(RewindFileContainer).GetMethod("ExpandTo", S), nameof(AccessRefused));
+
+            RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker);
+
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.Equal("Discard Re-fly failed: could not stage rewind point", Assert.Single(Messages));
+            Assert.Equal(0, sceneLoads);
+            Assert.Empty(StagedCopies());
+        }
+
+        public static void DiskFullHalfWay(string plainTarget)
+        {
+            File.WriteAllText(plainTarget, "GAME {");
+            throw new IOException("There is not enough space on the disk.");
+        }
+
+        public static void SessionEndThrows() => throw new InvalidOperationException("test");
+
+        // No way out of a Discard leaves its copy in the save folder, where the Load menu lists it.
+        [Fact]
+        public void DiscardReFly_WhoseCopyFailsHalfWay_LeavesNoCopy()
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            Prefix(typeof(RewindFileContainer).GetMethod("ExpandTo", S), nameof(DiskFullHalfWay));
+
+            RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker);
+
+            Assert.Null(scenario.ActiveReFlySessionMarker);
+            Assert.Equal("Discard Re-fly failed: could not stage rewind point", Assert.Single(Messages));
+            Assert.Empty(StagedCopies());
+        }
+
+        [Fact]
+        public void DiscardReFly_ThatThrowsWhileItEndsTheSession_LeavesNoCopy()
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            Prefix(typeof(MergeDialog).GetMethod("EndDiscardedReFlySession", S), nameof(SessionEndThrows));
+
+            Assert.Throws<InvalidOperationException>(
+                () => RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker));
+
+            Assert.Empty(StagedCopies());
+        }
+
+        public static void TriesToTakeTheStagedCopy()
+        {
+            string staged = Assert.Single(Directory.GetFiles(staticSaveDir, "Parsek_Rewind_*.sfs"));
+            Assert.Throws<IOException>(() =>
+                new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.None).Dispose());
+        }
+
+        // Nobody can take the staged copy between the end of the session and the load that reads it.
+        [Fact]
+        public void DiscardReFly_KeepsItsStagedCopyOpenUntilItIsLoaded()
+        {
+            ParsekScenario scenario = LiveReFlyWithStockFileAccess();
+            Prefix(typeof(MergeDialog).GetMethod("EndDiscardedReFlySession", S), nameof(TriesToTakeTheStagedCopy));
+
+            RevertInterceptor.DiscardReFlyHandler(scenario.ActiveReFlySessionMarker);
+
+            Assert.Equal(1, sceneLoads);
+            Assert.Empty(StagedCopies());
         }
 
         [Fact]

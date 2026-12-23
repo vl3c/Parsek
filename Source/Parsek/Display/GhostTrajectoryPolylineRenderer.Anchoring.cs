@@ -85,6 +85,16 @@ namespace Parsek.Display
                 ? landingTurned
                 : null;
 
+        /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, string, string)"/> for both
+        /// ends of a window: the landing's list for a leg on its target, the departure's
+        /// (<see cref="GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments"/>) for a leg on its launch
+        /// planet. PURE.</summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> landingTurned, string landingTurnBody,
+            List<OrbitSegment> launchTurned, string launchTurnBody, string legBodyName)
+            => SelectLegAnchorSegments(landingTurned, landingTurnBody, legBodyName)
+                ?? SelectLegAnchorSegments(launchTurned, launchTurnBody, legBodyName);
+
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
             => !double.IsNaN(v.x) && !double.IsInfinity(v.x)
@@ -134,9 +144,11 @@ namespace Parsek.Display
         /// replaced transfer: drawn, they land where the RECORDED transfer went (the Duna supply ship's
         /// two Sun legs, 12.4 Gm off its icon), and anchored they meet only the recorded conics. True
         /// when <paramref name="effective"/> is a re-aimed list (not the recorded list by reference),
-        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and a same-body effective
-        /// segment spans the whole leg. A faithful member (effective == recorded by reference) and a
-        /// leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
+        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and same-body effective
+        /// segments that touch end to start span the whole leg (a folded transfer is two of them, and
+        /// its fold may lie inside a recorded burn). A gap of any length between them is not spanned.
+        /// Reads the list in its start order. A faithful member (effective == recorded by reference)
+        /// and a leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
         /// </summary>
         internal static bool IsLegSupersededByReaimedConic(
             List<OrbitSegment> effective, List<OrbitSegment> recorded, string reaimedBodyName,
@@ -149,12 +161,15 @@ namespace Parsek.Display
                 return false;
             if (double.IsNaN(legStartUT) || double.IsNaN(legEndUT) || legEndUT < legStartUT)
                 return false;
+            double coveredToUT = legStartUT;
             for (int i = 0; i < effective.Count; i++)
             {
                 OrbitSegment s = effective[i];
                 if (s.endUT <= s.startUT) continue;
                 if (!string.Equals(s.bodyName, reaimedBodyName, StringComparison.Ordinal)) continue;
-                if (s.startUT <= legStartUT && s.endUT >= legEndUT)
+                if (s.startUT > coveredToUT || s.endUT < coveredToUT) continue;
+                coveredToUT = s.endUT;
+                if (coveredToUT >= legEndUT)
                     return true;
             }
             return false;
@@ -169,7 +184,8 @@ namespace Parsek.Display
         internal static bool TryResolveReaimedLegFilter(
             int recordingIndex, Recording rec, double currentUT,
             GhostPlaybackLogic.LoopUnitSet loopUnits,
-            out List<OrbitSegment> effective, out string reaimedBodyName)
+            out List<OrbitSegment> effective, out string reaimedBodyName,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             effective = null;
             reaimedBodyName = null;
@@ -179,7 +195,7 @@ namespace Parsek.Display
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue)
                 return false;
             List<OrbitSegment> resolved = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits);
+                recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
             effective = resolved;

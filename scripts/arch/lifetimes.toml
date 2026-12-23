@@ -1074,6 +1074,9 @@ modClipSampleCache = "process: prefab-derived mod part clip sample cache, cleare
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
 waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and subtype, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
+waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
@@ -1211,6 +1214,11 @@ default = "scoped"
 reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
 
 [[type]]
+name = "Parsek.ModMoneyScope"
+default = "scoped"
+reason = "opened around one ResearchBodies method that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
 default = "scoped"
 reason = "opened around one debug-menu contract handler call, closed by its Finalizer"
@@ -1344,6 +1352,16 @@ default = "save"
 reason = "the links (recorded vessel and part -> new part and vessel) of the Parsek spawns made in this save and the stations queued from them; every load of the same save (scene change, F9, pause-menu load, stock revert) keeps them, a new save session (cold load, another save folder) or a restored-world load clears them (OnScenarioLoad -> ResetForLoad)"
 
 [[type]]
+name = "Parsek.ModProgressHooks"
+default = "process"
+reason = "the keeper's subscriptions, made once in its static constructor"
+
+[[type]]
+name = "Parsek.ModProgressKeeper"
+default = "scene"
+reason = "what the keeper knows of each other mod's live progress and the poll clock; every OnLoad clears them (OnScenarioLoad), because the mod reads its own save again at the same load"
+
+[[type]]
 name = "Parsek.ParsekRemovalContractGuard"
 default = "scene"
 reason = "the launch guids of vessels Parsek removed in this scene, for the stock contract triggers their removal fires; every OnLoad clears them (ResetForLoad)"
@@ -1407,6 +1425,8 @@ name = "Parsek.RaceSites"
 reason = "Kerbin's objects outlive a save, so what a race changed on them does too"
 [type.fields]
 applied = "process: the sites that stand; reconciled with the entered game's race mark at every scene request, the main menu included"
+LiveWorld = "process: the one hand on Kerbin's objects; it holds the race's own objects while they stand and none after a restore"
+WorldForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.RaceFreeze"

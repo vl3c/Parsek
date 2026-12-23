@@ -215,7 +215,8 @@ namespace Parsek.Tests
         /// silently reintroduce the 2026-04-09 data-loss bug.
         ///
         /// The guards grep the source file for each target method and assert its
-        /// body contains at least one <c>MarkFilesDirty()</c> call. The file
+        /// body appends through <see cref="RecordedDataAppend"/>, which marks the recording, or
+        /// contains at least one <c>MarkFilesDirty()</c> call. The file
         /// scrape is deliberately simple — it's not an AST walk, just a body
         /// substring search bounded by brace depth — because the goal is to
         /// catch accidental removal of a single line, not to prove semantic
@@ -262,8 +263,10 @@ namespace Parsek.Tests
 
             string body = src.Substring(openBrace, closeBrace - openBrace + 1);
 
-            Assert.True(SourceScanText.ContainsIdentifier(body, "MarkFilesDirty"),
-                $"'{methodSignature}' in {fileName} no longer calls MarkFilesDirty(): " +
+            // RecordedDataAppend.Append marks the recording itself (RecordedDataAppendTests).
+            Assert.True(SourceScanText.ContainsIdentifier(body, "MarkFilesDirty")
+                    || body.Contains("RecordedDataAppend.Append("),
+                $"'{methodSignature}' in {fileName} neither appends through RecordedDataAppend nor calls MarkFilesDirty(): " +
                 "the in-flight Points / PartEvents / OrbitSegments / TrackSections mutation " +
                 "would not be persisted to the .prec sidecar (bug #273 data loss).");
         }

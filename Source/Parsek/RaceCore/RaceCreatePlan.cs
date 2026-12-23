@@ -35,6 +35,8 @@ namespace Parsek
         internal string[] PartSets;
         /// <summary>What the creator's game counts days in (<c>ParsekTimeFormat.Calendar</c>).</summary>
         internal GameCalendar Calendar;
+        /// <summary>How Kerbin differs from stock's; null: it does not.</summary>
+        internal string KerbinDifference;
         internal string ParsekVersion;
         internal ConfigNode ModList;
         /// <summary>Characters in the full path of the <c>saves</c> folder.</summary>
@@ -112,7 +114,7 @@ namespace Parsek
                 ParsekVersion = install.ParsekVersion,
                 ModList = install.ModList,
             };
-            bad = RaceInstallCheck.Check(race, Array.IndexOf(install.PartSets, RacePartSets.MakingHistory) >= 0);
+            bad = RaceInstallCheck.Check(race, install);
             if (bad != null)
                 return Refuse(bad, out reason);
 

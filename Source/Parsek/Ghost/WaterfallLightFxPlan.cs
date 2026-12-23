@@ -69,6 +69,8 @@ namespace Parsek
         public string texturePath;
         public Vector2 scale = Vector2.one;
         public Vector2 offset = Vector2.zero;
+        /// <summary>The texture, once the build has found it.</summary>
+        public Texture2D loaded;
     }
 
     /// <summary>A Waterfall MATERIAL: which renderer, which shader, which initial properties.</summary>
@@ -77,6 +79,8 @@ namespace Parsek
         public string transformName = "";
         public string baseTransformName = "";
         public string shaderName;
+        /// <summary>The shader, once the build has found it.</summary>
+        public Shader shader;
         public bool randomizeSeed = true;
         public List<KeyValuePair<string, float>> floats = new List<KeyValuePair<string, float>>();
         public List<KeyValuePair<string, Color>> colors = new List<KeyValuePair<string, Color>>();
@@ -145,7 +149,7 @@ namespace Parsek
         internal const float MinimumEffectIntensity = 0.005f;
 
         /// <summary>Waterfall <c>WaterfallConstants.ShaderPropertyHideFloatNames</c>.</summary>
-        private static readonly string[] HideFloatNames = { "_Brightness", "_Intensity", "_Strength" };
+        internal static readonly string[] HideFloatNames = { "_Brightness", "_Intensity", "_Strength" };
 
         // Waterfall modifier node names the ghost does not model; an effect carrying one of
         // them is left out (named in the skip reason).
@@ -323,36 +327,16 @@ namespace Parsek
             ConfigNode effectNode, Dictionary<string, WaterfallControllerKind> controllers,
             string overrideParent, out string skipReason)
         {
-            skipReason = null;
-            string name = effectNode?.GetValue("name") ?? "";
-            string label = "effect '" + name + "': ";
-            string parentName = effectNode?.GetValue("parentName");
-            if (!string.IsNullOrEmpty(overrideParent)) parentName = overrideParent;
-            if (string.IsNullOrEmpty(parentName)) { skipReason = label + "no parentName"; return null; }
-            ConfigNode model = effectNode.GetNode("MODEL");
-            string modelPath = model?.GetValue("path");
-            if (string.IsNullOrEmpty(modelPath)) { skipReason = label + "no MODEL path"; return null; }
-            if (!string.IsNullOrEmpty(model.GetValue("asset"))) { skipReason = label + "particle asset"; return null; }
-            if (model.HasNode("LIGHT")) { skipReason = label + "model LIGHT"; return null; }
-            if (model.HasNode("PARTICLE")) { skipReason = label + "model PARTICLE"; return null; }
+            WaterfallEffectPlan effect = ParseEffectLook(effectNode, overrideParent, out skipReason);
+            if (effect == null) return null;
+            string label = "effect '" + effect.name + "': ";
+            if (effectNode.GetNode("MODEL").HasNode("LIGHT")) { skipReason = label + "model LIGHT"; return null; }
             for (int i = 0; i < UnmodelledModifierNodeNames.Length; i++)
                 if (effectNode.HasNode(UnmodelledModifierNodeNames[i]))
                 {
                     skipReason = label + "modifier " + UnmodelledModifierNodeNames[i] + " not modelled";
                     return null;
                 }
-
-            var effect = new WaterfallEffectPlan
-            {
-                name = name,
-                parentName = parentName,
-                modelPath = modelPath,
-                modelPosition = ParseVector3(model.GetValue("positionOffset"), Vector3.zero),
-                modelRotation = ParseVector3(model.GetValue("rotationOffset"), Vector3.zero),
-                modelScale = ParseVector3(model.GetValue("scaleOffset"), Vector3.one),
-            };
-            foreach (ConfigNode materialNode in model.GetNodes("MATERIAL"))
-                effect.materials.Add(ParseMaterial(materialNode));
 
             bool lightDriven = false;
             foreach (ConfigNode modifier in effectNode.GetNodes(FloatModifierNodeName))
@@ -374,6 +358,39 @@ namespace Parsek
                 });
             }
             if (!lightDriven) { skipReason = label + "not light-driven"; return null; }
+            return effect;
+        }
+
+        /// <summary>
+        /// Pure: an EFFECT node's place, model and materials, for a lamp and for an engine plume
+        /// (<see cref="WaterfallPlumePlan"/>). Null with the reason when the ghost cannot draw it:
+        /// no parent, no model, or a particle system (an asset bundle prefab or a model PARTICLE).
+        /// </summary>
+        internal static WaterfallEffectPlan ParseEffectLook(
+            ConfigNode effectNode, string overrideParent, out string skipReason)
+        {
+            skipReason = null;
+            string name = effectNode?.GetValue("name") ?? "";
+            string label = "effect '" + name + "': ";
+            string parentName = effectNode?.GetValue("parentName");
+            if (!string.IsNullOrEmpty(overrideParent)) parentName = overrideParent;
+            if (string.IsNullOrEmpty(parentName)) { skipReason = label + "no parentName"; return null; }
+            ConfigNode model = effectNode.GetNode("MODEL");
+            string modelPath = model?.GetValue("path");
+            if (string.IsNullOrEmpty(modelPath)) { skipReason = label + "no MODEL path"; return null; }
+            if (!string.IsNullOrEmpty(model.GetValue("asset"))) { skipReason = label + "particle asset"; return null; }
+            if (model.HasNode("PARTICLE")) { skipReason = label + "model PARTICLE"; return null; }
+            var effect = new WaterfallEffectPlan
+            {
+                name = name,
+                parentName = parentName,
+                modelPath = modelPath,
+                modelPosition = ParseVector3(model.GetValue("positionOffset"), Vector3.zero),
+                modelRotation = ParseVector3(model.GetValue("rotationOffset"), Vector3.zero),
+                modelScale = ParseVector3(model.GetValue("scaleOffset"), Vector3.one),
+            };
+            foreach (ConfigNode materialNode in model.GetNodes("MATERIAL"))
+                effect.materials.Add(ParseMaterial(materialNode));
             return effect;
         }
 

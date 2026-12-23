@@ -65,6 +65,7 @@ namespace Parsek
             { RaceSetupReasons.LadderUnknown, "This game has milestones this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.SiteTableUnknown, "This game has space centers this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.ContentTableUnknown, "This game has a list of parts this version of Parsek does not know." + UpdateParsek },
+            { RaceSetupReasons.KerbinChanged, "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin." },
             { RaceSetupReasons.InstallUnreadable, "Parsek could not read the parts and mods of this KSP. KSP.log says why." },
             { RaceSetupReasons.SavePathTooLong, "KSP lies too deep on this PC for a multiplayer save. Move it to a shorter path." },
             { RaceSetupReasons.SaveNameUnusable, "KSP cannot name a save after this game and you. Change one of the two names." },

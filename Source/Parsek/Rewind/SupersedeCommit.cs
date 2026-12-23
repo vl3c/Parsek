@@ -2282,6 +2282,10 @@ namespace Parsek
                 // retires it through IsSupersedeTombstoneEligible, so a strict block would
                 // protect nothing.
                 case GameActionType.MilestoneRecordReached:
+                // ModProgress: a record of progress the other mod already holds; the merge
+                // retires it through IsSupersedeTombstoneEligible, so a strict block would
+                // protect nothing.
+                case GameActionType.ModProgress:
                 // ScienceLabEarning: the lab's subject-less science credit. The merge
                 // retires it through IsSupersedeTombstoneEligible exactly like the
                 // StrategyScienceCredit above, so a strict block would only refuse a merge

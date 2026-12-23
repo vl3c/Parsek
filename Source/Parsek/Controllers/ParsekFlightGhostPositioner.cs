@@ -245,8 +245,9 @@ namespace Parsek
         /// else by the phasing knob's shift, as that recording's own ghost is
         /// (LoopTurnBack.AnchoredBodyFixedShiftFor, the rule of the section's body-fixed primary).
         /// A rigid turn about the body's spin axis, the same as shifting the samples' longitudes
-        /// and surface attitudes. Identity outside a loop, for an inertial or live pose, and,
-        /// without a retimed coast, for an anchor drawn on the live clock.
+        /// and surface attitudes. The knob's shift is a launch cut's too (a re-aimed loop past its cut
+        /// parking orbit). Identity outside a loop, for an inertial or live pose, and, without a
+        /// retimed coast, for an anchor drawn on the live clock.
         /// </summary>
         private void TurnRecordedAnchorPoseBack(LoopTurnBack turnBack, AnchorPose source,
             string recordingId, ref Vector3d worldPos, ref Quaternion worldRotation)

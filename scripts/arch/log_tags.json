@@ -1082,14 +1082,14 @@
   "Engine": {
    "levels": {
     "INFO": 16,
-    "VERBOSE": 96,
+    "VERBOSE": 97,
     "WARN": 6
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 115
+    "Ghost": 116
    },
-   "sites": 118
+   "sites": 119
   },
   "EngineFx": {
    "levels": {
@@ -1448,25 +1448,25 @@
    "levels": {
     "INFO": 3,
     "VERBOSE": 13,
-    "WARN": 12
+    "WARN": 13
    },
    "modules": {
-    "GameActions": 28
+    "GameActions": 29
    },
-   "sites": 28
+   "sites": 29
   },
   "GameStateRecorder": {
    "levels": {
     "INFO": 45,
-    "VERBOSE": 101,
+    "VERBOSE": 102,
     "WARN": 30
    },
    "modules": {
-    "GameActions": 167,
+    "GameActions": 168,
     "Patches": 7,
     "Rewind": 2
    },
-   "sites": 176
+   "sites": 177
   },
   "GameStateStore": {
    "helperSites": 3,
@@ -1520,6 +1520,15 @@
     "Ghost": 24
    },
    "sites": 28
+  },
+  "GhostCensus": {
+   "levels": {
+    "INFO": 2
+   },
+   "modules": {
+    "Ghost": 2
+   },
+   "sites": 2
   },
   "GhostCommNet": {
    "levels": {
@@ -1735,6 +1744,16 @@
    },
    "sites": 10
   },
+  "GhostWaterfallPlume": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 3
+   },
+   "modules": {
+    "Ghost": 4
+   },
+   "sites": 4
+  },
   "Ghoster": {
    "levels": {
     "ERROR": 6,
@@ -1763,14 +1782,14 @@
   "GroundScience": {
    "levels": {
     "INFO": 7,
-    "VERBOSE": 4,
+    "VERBOSE": 7,
     "WARN": 3
    },
    "modules": {
-    "Controllers": 11,
+    "Controllers": 14,
     "Recording": 3
    },
-   "sites": 14
+   "sites": 17
   },
   "GroundScienceRestore": {
    "levels": {
@@ -1938,14 +1957,14 @@
   },
   "KSCGhost": {
    "levels": {
-    "INFO": 5,
+    "INFO": 6,
     "VERBOSE": 63,
     "WARN": 2
    },
    "modules": {
-    "Controllers": 70
+    "Controllers": 71
    },
-   "sites": 70
+   "sites": 71
   },
   "KSCSpawn": {
    "helperSites": 2,
@@ -2283,6 +2302,15 @@
    },
    "sites": 21
   },
+  "MapNodes": {
+   "levels": {
+    "VERBOSE": 1
+   },
+   "modules": {
+    "Patches": 1
+   },
+   "sites": 1
+  },
   "MapPresence": {
    "levels": {
     "VERBOSE": 1
@@ -2317,12 +2345,12 @@
   "MapRenderTrace": {
    "levels": {
     "INFO": 1,
-    "VERBOSE": 13
+    "VERBOSE": 14
    },
    "modules": {
-    "MapRender": 14
+    "MapRender": 15
    },
-   "sites": 14
+   "sites": 15
   },
   "MergeDialog": {
    "levels": {
@@ -2429,6 +2457,26 @@
     "InGameTests": 4
    },
    "sites": 4
+  },
+  "ModMoney": {
+   "levels": {
+    "WARN": 1
+   },
+   "modules": {
+    "GameActions": 1
+   },
+   "sites": 1
+  },
+  "ModProgress": {
+   "levels": {
+    "INFO": 7,
+    "VERBOSE": 4,
+    "WARN": 6
+   },
+   "modules": {
+    "GameActions": 17
+   },
+   "sites": 17
   },
   "NewSave": {
    "levels": {
@@ -2810,30 +2858,19 @@
    "sites": 7
   },
   "Race": {
-   "helperSites": 1,
    "levels": {
-    "ERROR": 6,
-    "INFO": 25,
+    "ERROR": 5,
+    "INFO": 15,
     "VERBOSE": 4,
-    "WARN": 7,
-    "mixed": 1
+    "WARN": 7
    },
    "modules": {
     "Controllers": 22,
     "Patches": 2,
-    "RaceCore": 3,
-    "RaceWorld": 16
+    "RaceCore": 2,
+    "RaceWorld": 5
    },
-   "sites": 43
-  },
-  "RaceDevInGame": {
-   "levels": {
-    "INFO": 3
-   },
-   "modules": {
-    "InGameTests": 3
-   },
-   "sites": 3
+   "sites": 31
   },
   "RaceExchangeInGame": {
    "levels": {
@@ -2878,15 +2915,6 @@
   },
   "RaceModeInGame": {
    "levels": {
-    "INFO": 8
-   },
-   "modules": {
-    "InGameTests": 8
-   },
-   "sites": 8
-  },
-  "RaceSetupMenuInGame": {
-   "levels": {
     "INFO": 7
    },
    "modules": {
@@ -2896,13 +2924,24 @@
   },
   "RaceSites": {
    "levels": {
-    "INFO": 2,
-    "WARN": 2
+    "ERROR": 1,
+    "INFO": 5,
+    "VERBOSE": 6,
+    "WARN": 4
    },
    "modules": {
-    "RaceWorld": 4
+    "RaceWorld": 16
    },
-   "sites": 4
+   "sites": 16
+  },
+  "RaceSitesInGame": {
+   "levels": {
+    "INFO": 17
+   },
+   "modules": {
+    "InGameTests": 17
+   },
+   "sites": 17
   },
   "RaceSync": {
    "levels": {
@@ -2967,18 +3006,18 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 29,
-    "VERBOSE": 20,
+    "INFO": 34,
+    "VERBOSE": 21,
     "WARN": 3
    },
    "modules": {
-    "Controllers": 5,
-    "Ghost": 8,
+    "Controllers": 4,
+    "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 25,
-    "Reaim": 11
+    "Missions": 27,
+    "Reaim": 15
    },
-   "sites": 52
+   "sites": 58
   },
   "ReaimArrival": {
    "levels": {
@@ -3022,24 +3061,24 @@
   },
   "ReaimE2E": {
    "levels": {
-    "INFO": 19,
+    "INFO": 21,
     "VERBOSE": 1,
     "WARN": 2
    },
    "modules": {
-    "InGameTests": 22
+    "InGameTests": 24
    },
-   "sites": 22
+   "sites": 24
   },
   "ReaimPlayback": {
    "levels": {
-    "VERBOSE": 7,
+    "VERBOSE": 8,
     "WARN": 5
    },
    "modules": {
-    "Reaim": 12
+    "Reaim": 13
    },
-   "sites": 12
+   "sites": 13
   },
   "ReaimSeam": {
    "levels": {
@@ -3264,6 +3303,28 @@
    },
    "sites": 20
   },
+  "ResearchBodies": {
+   "levels": {
+    "INFO": 3,
+    "VERBOSE": 2,
+    "WARN": 3
+   },
+   "modules": {
+    "GameActions": 2,
+    "Patches": 6
+   },
+   "sites": 8
+  },
+  "ResearchBodiesTest": {
+   "levels": {
+    "INFO": 5,
+    "VERBOSE": 1
+   },
+   "modules": {
+    "InGameTests": 6
+   },
+   "sites": 6
+  },
   "ResourceScanCapture": {
    "levels": {
     "VERBOSE": 6,
@@ -3341,9 +3402,9 @@
    "helperSites": 8,
    "levels": {
     "ERROR": 31,
-    "INFO": 124,
+    "INFO": 125,
     "VERBOSE": 85,
-    "WARN": 82,
+    "WARN": 83,
     "mixed": 3
    },
    "modules": {
@@ -3352,10 +3413,10 @@
     "InGameTests": 3,
     "Logistics": 7,
     "Recording": 24,
-    "Rewind": 233,
+    "Rewind": 235,
     "UI": 2
    },
-   "sites": 325
+   "sites": 327
   },
   "RewindContext": {
    "levels": {
@@ -3404,19 +3465,19 @@
    "sites": 5
   },
   "RewindSave": {
-   "helperSites": 3,
+   "helperSites": 4,
    "levels": {
     "ERROR": 12,
-    "INFO": 13,
+    "INFO": 14,
     "VERBOSE": 4,
-    "WARN": 21,
-    "mixed": 3
+    "WARN": 23,
+    "mixed": 4
    },
    "modules": {
     "Controllers": 2,
-    "Rewind": 51
+    "Rewind": 55
    },
-   "sites": 53
+   "sites": 57
   },
   "RewindTest": {
    "levels": {
@@ -3683,15 +3744,6 @@
    },
    "sites": 6
   },
-  "SpaceRaceInGame": {
-   "levels": {
-    "INFO": 1
-   },
-   "modules": {
-    "InGameTests": 1
-   },
-   "sites": 1
-  },
   "SpawnCollision": {
    "levels": {
     "INFO": 13,
@@ -3784,19 +3836,6 @@
     "Controllers": 5
    },
    "sites": 5
-  },
-  "StartNew": {
-   "levels": {
-    "ERROR": 2,
-    "INFO": 4,
-    "VERBOSE": 1,
-    "WARN": 3
-   },
-   "modules": {
-    "Controllers": 2,
-    "UI": 8
-   },
-   "sites": 10
   },
   "StationApproach": {
    "levels": {
@@ -4055,14 +4094,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 474,
+    "INFO": 473,
     "VERBOSE": 52,
-    "WARN": 440
+    "WARN": 439
    },
    "modules": {
-    "TestCommands": 1146
+    "TestCommands": 1144
    },
-   "sites": 1146
+   "sites": 1144
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4078,19 +4117,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 5,
+   "helperSites": 6,
    "levels": {
     "ERROR": 11,
-    "INFO": 488,
+    "INFO": 491,
     "VERBOSE": 237,
     "WARN": 195,
-    "mixed": 3
+    "mixed": 4
    },
    "modules": {
-    "InGameTests": 933,
+    "InGameTests": 937,
     "TestCommands": 1
    },
-   "sites": 934
+   "sites": 938
   },
   "TestSub": {
    "levels": {
@@ -4371,15 +4410,15 @@
   },
   "WaterfallCompat": {
    "levels": {
-    "INFO": 3,
+    "INFO": 5,
     "VERBOSE": 4,
     "WARN": 4
    },
    "modules": {
     "Ghost": 10,
-    "InGameTests": 1
+    "InGameTests": 3
    },
-   "sites": 11
+   "sites": 13
   },
   "Zone": {
    "levels": {
@@ -4396,7 +4435,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12898,
-  "tags": 375
+  "sites": 12959,
+  "tags": 379
  }
 }

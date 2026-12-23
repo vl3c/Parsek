@@ -630,7 +630,8 @@ namespace Parsek
             //
             // The sections are the wheel-spin ground-contact gate's only input; a null / empty
             // list holds the wheels still (see GhostPlaybackLogic.ResolveWheelGroundContact).
-            GhostPlaybackLogic.UpdateActiveRobotics(state, ut, traj?.TrackSections);
+            GhostPlaybackLogic.UpdateActiveRobotics(
+                state, ut, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, ut)?.TrackSections);
 
             // S2: advance any deployable stow<->deploy clip in flight. Progress is a pure
             // function of the RECORDED event UT, so this call is idempotent within a frame and
@@ -665,6 +666,7 @@ namespace Parsek
             GhostPlaybackLogic.StopAllEngineFx(state);
             GhostPlaybackLogic.StopAllRcsFx(state);
             GhostPlaybackLogic.StopAllRcsEmissions(state);
+            GhostPlaybackLogic.HideWaterfallPlumes(state);
             GhostPlaybackLogic.ResetReentryFx(state, index);
             DriveLaunchDustToZero(state);
             GhostPlaybackLogic.MuteAllAudio(state);
@@ -814,6 +816,9 @@ namespace Parsek
 
             // A lit lamp's Waterfall beam is drawn by the air it shines through (none in vacuum).
             GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);
+
+            // The engines' and thrusters' Waterfall plumes, from the powers the events above set.
+            GhostPlaybackLogic.UpdateWaterfallPlumes(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

@@ -33,8 +33,9 @@ namespace Parsek.Tests
             DiagnosticsState.ResetForTesting();
         }
 
-        private sealed class NullSink : IGhostPlaybackDiagnosticsSink
+        internal sealed class NullSink : IGhostPlaybackDiagnosticsSink
         {
+            public bool WritesGhostCensus => false;
             public void CountGhostBuild() { }
             public void CountReentryFxDeferred() { }
             public void CountReentryFxSkipped() { }

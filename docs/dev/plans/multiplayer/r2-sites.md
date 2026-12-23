@@ -97,10 +97,10 @@ still to fly:
 | Spike | What it says, or the outcome this plan assumes | Tasks |
 |-------|-------------------------------------|---------------------------------|
 | S1b (finer scan), open | Exact centre longitude for sites 1 to 3 at the KSC footprint latitude, each with the whole footprint on dry ground at the KSC orientation; heights about 135, 520, 676 m. S4b found the provisional centres dry over 3 x 3 km and within 30 m of the building level | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
-| S2 (science), open | Building mini-biomes and the KSC area are tag-driven and follow the moved objects; copies with retagged colliders give none | R2-09, R2-10, R2-15 |
+| S2 (science), settled by R2-09's flight (2026-12-23) | At sites 1, 2 and 3 a craft on the own pad is at `LaunchPad` and one on the space center's ground at `KSC`, both from the tags; on a copy it is landed at nothing and gets the biome map's own (Shores at site 0, Grasslands elsewhere). No override is needed, so R2-10 is not built | R2-09, R2-10, R2-15 |
 | S4a (probe), done | The scene load request comes before the space center is set up on every way in. At a request into FLIGHT `HighLogic.CurrentGame` is still the old game: the entered one is in `FlightDriver.FlightStateCache`, which R1-04 already reads. A race save can be turned back at the main menu | R2-01, R2-02 |
 | S4b (move), done | The move is a change of fields at that request (under 1 ms); launch, recovery and Space Center work at all three sites; the camera must be lowered by the height difference; moving back is exact to the bit; a live move fails | R2-03, R2-04, R2-08, R2-11, R2-15 |
-| S5 (scenery, terrain), done | Full copies from the max-level prefabs, stripped by allow list and untagged, are solid and inert; a cloned stock ground patch gives the same heights to the bit in every process; three copies cost 20 ms, one terrain restart of about 1.3 s, 4 MB and no measurable frame time | R2-02, R2-03, R2-06, R2-07, R2-15 |
+| S5 (scenery, terrain), done | Full copies from the max-level prefabs, stripped by allow list and untagged, are solid and inert; a cloned stock ground patch gives the same heights to the bit in every process; three copies cost 20 ms, 4 MB and no measurable frame time | R2-02, R2-03, R2-06, R2-07, R2-15 |
 
 Two things R2 does were not flown together, so R2-04 and R2-07 check them: S4b moved the stock ground
 patch along with the city, while R2 leaves it at site 0 and stands the moved city on a cloned patch;
@@ -166,8 +166,9 @@ Terrain:
   `ResetSphere` plus a non-forced `StartSphere`; `ForceStart` (:1363) forces it. Settled 2026-12-22:
   a change of FIELDS on the stock city or patch needs no rebuild, because stock runs the forced
   start itself at every Space Center (`PSystemSetup.SetSpaceCentre`) and every launch
-  (`FlightDriver.setStartupNewVessel`), and that reruns `OnSetup` and `OnPostSetup`. An ADDED patch
-  needs one `PSystemSetup.Instance.SetPQSActive(sphere)`, which re-reads the mod list (about 1.3 s).
+  (`FlightDriver.setStartupNewVessel`), and that reruns `OnSetup` and `OnPostSetup`. The same
+  start re-reads the list, so a patch added or removed at a scene request needs no rebuild either
+  (R2-03), only `ResetModList` for the scenes that start no terrain.
   The Tracking Station starts no terrain. A rebuild inside a loaded scene can leave two terrain
   update loops running.
 
@@ -226,7 +227,7 @@ Readers of the space center position or of launch-site names:
 | `SpawnCollisionDetector.IsWithinKscExclusionZone` (:240), `ClassifyKscExclusionZone` (:271), `DecideLaunchSiteEndOfFlightRetirement` (:353) | those constants | follows `HomeSpaceCenter` after P1 |
 | `LaunchSiteExclusionZones.Classify` (LaunchSiteExclusionZones.cs:182), `GetAltSiteCircles` (:236), cache `cachedRuntimeCircles` (:133) | KSC via the detector, Making History sites from `PSystemSetup.LaunchSites` | the alternate sites do not move, and the KSC's own pad and runway are never in this list: stock keeps them in `SpaceCenterFacilityLaunchSites` (decompiled 2026-12-22, OV-52). Nothing to filter; P1-03 keys the cache on `HomeSpaceCenter`'s version all the same |
 | `VesselSpawner.EvaluateKscEndOfFlightRetirement` (VesselSpawner.KscRetirement.cs:88, :127, :153) | the classifier above | follows `HomeSpaceCenter` |
-| `LaunchSiteOnlyGhost` hidden set (LaunchSiteOnlyGhost.cs:36-39, :274) | classifier, cached against `RecordingStore.StateVersion` and the tree count | stale across a move unless the key also holds `HomeSpaceCenter`'s version; R2-05 adds it (OV-53) |
+| `LaunchSiteOnlyGhost` hidden set (LaunchSiteOnlyGhost.cs:36-39, :274) | classifier, cached against `RecordingStore.StateVersion` and the tree count | recomputed after a move: the key holds `LiveHomeSpaceCenter`'s version since #3463 |
 | `FlightRecorder.ResolveLandedAtLaunchSite` (FlightRecorder.StartRecording.cs:336-342) and `CaptureStartLocation` (:247-272) | the live `landedAt` name, then `FlightDriver.LaunchSiteName` (:364) | stock names at the own site; a copy with retagged colliders gives no name |
 | `RecordingOptimizer.IsLaunchSiteStart` (RecordingOptimizer.cs:647) and `IsLaunchSiteDepartureBoundary` (:724) | `LaunchSiteName` and `StartSituation` only, no position | no change |
 | `RouteAnalysisEngine.IsKscOriginRecording` (Logistics/RouteAnalysisEngine.cs:1453) | a non-empty `LaunchSiteName` on Kerbin | a copy must never give a launch-site name, or a route from a rival's pad reads as a KSC origin |
@@ -252,8 +253,8 @@ Hooks and patterns R2 reuses:
 Module placement today (the folder is the module): `SpawnCollisionDetector.cs` sits in `Ghost/`,
 `LaunchSiteExclusionZones.cs` in `Controllers/`, `LaunchSiteOnlyGhost.cs` in `Ghost/`, and the
 `ParsekScenario*.cs` files in `Controllers/`. `RaceWorld` (features) therefore must not call
-`LaunchSiteExclusionZones` (a backward edge into entry); it only sets `HomeSpaceCenter` (Core)
-and the Parsek readers follow that value.
+`LaunchSiteExclusionZones` (a backward edge into entry); it moves the space center, and
+the Parsek readers follow that (`LiveHomeSpaceCenter`, R2-05).
 
 ### 3.3 How the known mods do it (from memory, every point to verify)
 
@@ -287,11 +288,12 @@ Files (all new unless stated):
 | `RaceCore/KerbinFingerprint.cs` | RaceCore | expected stock Kerbin values and the pure comparison |
 | `RaceCore/SceneryStripPolicy.cs` | RaceCore | pure keep / remove / retag decision per component type name, tag and trigger flag |
 | `RaceCore/RaceLaunchRules.cs` | RaceCore | pure "may this game launch from site name X" |
-| `RaceWorld/RaceSites.cs` | RaceWorld | the live owner: applied state, stock baseline, `Reconcile(wanted, reason)`, the `IRaceSitesWorld` adapter (partials below) |
-| `RaceWorld/RaceSites.Terrain.cs` | RaceWorld | add / remove the three clones of the stock ground patch, one `SetPQSActive` after |
-| `RaceWorld/RaceSites.Move.cs` | RaceWorld | move / restore the "KSC" city, refresh the stock caches at the request and again at scene ready, lower the Space Center camera |
+| `RaceWorld/RaceSites.cs` | RaceWorld | the live owner: applied state, `Reconcile(wanted, scene)` |
+| `RaceWorld/RaceSitesWorld.Terrain.cs` | RaceWorld | the live Kerbin behind `IRaceSitesWorld` (class `RaceSitesWorld`, one partial per kind of object): add / remove the three copies of the stock ground patch |
+| `RaceWorld/RaceSitePatch.cs` | RaceWorld | such a copy: stock's patch, answering for its own side of Kerbin only |
+| `RaceWorld/RaceSitesWorld.Move.cs` | RaceWorld | move / restore the "KSC" city, refresh the stock caches at the request and again at scene ready, lower the Space Center camera |
 | `RaceWorld/RaceScenery.cs` | RaceWorld | build / destroy one KSC copy |
-| `RaceWorld/KerbinProbe.cs` | RaceWorld | the live reads behind the fingerprint |
+| `RaceWorld/RaceSitesWorld.Kerbin.cs` | RaceWorld | the live reads behind the fingerprint |
 | `ParsekRaceBoot.cs` (R1-04's, edited) | Controllers | R1-04's one process-lifetime addon; its handler `OnSceneRequest(GameScenes)` runs on every `onGameSceneLoadRequested` request (the main menu included); R2-01 adds a call inside it: the wanted state from the gate decision the handler just applied, then `RaceSites.Reconcile` (OV-51; no second addon, no empty hook); it also hosts R2-04's scene-ready step |
 | `Patches/RaceLaunchGuardPatch.cs` | Patches | prefix on `FlightDriver.StartWithNewLaunch`, postfix on `EditorDriver.OtherLaunchSitesValid` |
 | `Patches/RaceLoadGatePatch.cs` | Patches | prefix on `Game.Start()`: the refused load and the first apply of a race save, before its first scene (R2-02) |
@@ -332,15 +334,14 @@ and logs nothing.
 
 Logging (tag `RaceSites`, design section 10):
 
-- Info `Sites applied: table=<id> home=<slot> lat=<f4> lon=<f4> height=<f1> decals=<n>
-  copies=<n> moved=<bool> ms=<n>`;
-- Info `Sites restored to stock: reason=<main-menu|single-player-save|other-race-save>
-  decals=<n> copies=<n> ms=<n>`;
+- Info `Sites applied: table=<id> home=<slot> lat=<f4> lon=<f4> height=<f1> ms=<f1>` (R2-07 adds
+  its copies);
+- Info `Sites restored to stock: scene=<s> ms=<f1>`;
 - Info `Reconcile: scene=<s> applied=<state> wanted=<state> action=<action>` (only when
   either state is not Stock);
 - Info per copy `Scenery copy built: slot=<n> objects=<n> removedComponents=<n>
   retaggedColliders=<n> removedTriggers=<n> levelPrefabs=<n>` (at most three per apply);
-- Warn `Sites apply failed at step=<step>: <reason>; restored to stock` and
+- Warn `Sites apply|restore failed at step=<step>: <reason>; standing=<state> ms=<f1>` and
   `Kerbin is modified: <reason>`; Warn `Stock baseline drift: <field>` on a restore that
   finds stock values changed;
 - Verbose for each step of the sequence.
@@ -407,13 +408,12 @@ Logging (tag `RaceSites`, design section 10):
   - **The save's folder and Parsek being off are read at the request too**, not carried over from the
     scene before: a game loaded from another folder, or one in which Parsek went inert, is judged as
     what it is at that moment.
-  - The line reads `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`, with
-    `executed=False` while the action is only recorded (until R2-03 and R2-04 do it), and nothing at all
-    while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's.
+  - The line reads `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`, and nothing at all
+    while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's (built since).
   - After each load `CheckLoadedGame` warns `Loaded game wants other sites` when a scene was built for
     the wrong game. No known way in causes it.
-  - Provisional until S1b and S4a's footprint dump are read in: the places of sites 1 to 3, the runway's
-    east end and its half width.
+  - Provisional until S1b: the places of sites 1 to 3. The runway's half width stays 35 m, the paved
+    strip; its solid box is 190 m wide (S4a). Its two ends are S4a's measured ones (R2-03).
   - **The areas of stock's other launch sites are NOT in the site table.** `SiteRow.LaunchAreas` is the
     pad and the runway of the four space centers. What a rival's leftover on one of the other sites does
     is R3W-12's to decide.
@@ -501,19 +501,34 @@ Logging (tag `RaceSites`, design section 10):
   rulings of 2026-11-15).
 - **Risk:** medium; a too-tight tolerance refuses honest installs, which the two-process
   sample settles (S5: no difference at all; a second machine cross-checks it).
+- **As built** (todo id `MP-RACE-SITES`):
+  - **No `KerbinProbe.cs`.** The reads are a partial of the live world, `RaceWorld/RaceSitesWorld.Kerbin.cs`,
+    behind `IRaceSitesWorld.ReadKerbin`, because the test world of `RaceSitesTests` answers there.
+    `KerbinFingerprint.FindDifference` answers null or the first difference in words.
+  - **The KSC's ground patch is checked by the ground it makes**, the height at the stock pad, not by its
+    own numbers: what a race needs is the ground.
+  - **Heights at the main menu.** A terrain that was never started answers height queries without its
+    height map's coordinates (decompiled `PQS.StartSphere`, `SetupBuildDelegates`), so the reads set it up
+    first through stock's own `SetupExternalRender`.
+  - **Kerbin is read only while stock stands.** A moved space center is what a race made of a Kerbin that
+    passed; planets are built once per process, so the answer still holds.
+  - **A failed setup is a `Refuse` too**, with `site-setup-failed <step>: <why>`; `RaceSites.Reconcile`
+    returns it, and `ParsekRaceBoot.AllowsStart` turns the load back.
+  - **The start of a game just created or joined** can be turned back as well: `start-failed`, and the race
+    and its save stay.
+  - The seam's `LoadGame` answers `ERROR load-refused` for a load turned back at the main menu. Its flight
+    route calls `StartAndFocusVessel` itself and never asks.
 
 #### R2-03 The three terrain patches in every race save
 
-- **Change:** `RaceSites.Terrain.cs`: for slots 1, 2, 3 a new GameObject under Kerbin's PQS
+- **Change:** `RaceSitesWorld.Terrain.cs`: for slots 1, 2, 3 a new GameObject under Kerbin's PQS
   holding a `PQSMod_MapDecalTangent` whose fields are copied from the stock "KSC" decal, with
   `position` = the site's radial and `absoluteOffset` = the site's height from
-  `SitePlacementMath` (created here with only those two members, the ones this task calls);
-  then one `PSystemSetup.Instance.SetPQSActive(sphere)`, which makes the terrain re-read its mod list
-  (S5, about 1.3 s once per apply, not per patch). S5's recipe: a new GameObject under the sphere
+  `SitePlacementMath`; then the terrain reads its mod list again. S5's recipe: a new GameObject under the sphere
   with a `PQSMod_MapDecalTangent`, the stock patch's public fields copied, and only `position`,
   `angle` and `absoluteOffset` changed. The stock decal is never touched, so site 0 keeps its stock
-  patch (design 7.3). Restore destroys the three objects and re-collects and rebuilds.
-  `RaceSitesSequence` gets its first two steps (`AddDecals`, `RemoveDecals`); `IRaceSitesWorld` is
+  patch (design 7.3). Restore destroys the three objects and re-reads the list.
+  `RaceSitesSequence` gets its first two steps (`add-ground`, `remove-ground`); `IRaceSitesWorld` is
   declared with them. `RaceSites.Reconcile` now applies and restores (decals only).
 - **Proof:** xUnit `RaceSitesSequenceTests` with a fake world (order of steps, rollback after
   a failed step, restore removes exactly what apply added, a second apply is a no-op);
@@ -523,21 +538,38 @@ Logging (tag `RaceSites`, design section 10):
   sites; `RaceSitesStock.NoPatchesWhenStock` (single-player save; hosted by SITES-2): no
   `ParsekRaceSiteDecal*` object and natural heights at site 1 to 3 points.
 - **Registers:** `scripts/arch/lifetimes.toml` entries for the `RaceSites` statics (process,
-  with reasons) and `lifetime_pins.toml` if needed; R1-06's `race-no-writer` allowlist names
-  `RaceSites` (the stock space center objects, design 15.4); CLAUDE.md key-file entry for
+  with reasons) and `lifetime_pins.toml` if needed; CLAUDE.md key-file entry for
   `RaceSites` (process-lifetime Kerbin state, apply / restore as a pair), copied to
   AGENTS.md.
 - **Size:** M. **Depends on:** R2-01. **Spike:** none open (S4b, S5): the added patches work, and
   removing them gives the natural ground back bit for bit.
-- **Checks S5 leaves to it:** no patch appears on the far side of Kerbin (a tangent patch could
-  mirror; none did); one terrain update loop runs after an apply and after a restore (S4b counted 2
-  against 1, on the restored stock KSC too, so the count itself is what needs looking at).
 - **PC:** yes.
 - **Risk:** low since the spikes (was medium).
+- **As built** (todo id `MP-RACE-SITES`):
+  - **No terrain restart.** The plan had one `SetPQSActive` per apply (about 1.3 s, and a second terrain
+    update loop beside the scene's own, S4b's "2 against 1"). Stock starts the terrain anew for every
+    Space Center and every flight and reads the list of patches then (`PQS.StartSphere`, `SetupMods`),
+    so the change at the request is enough. The Tracking Station and the editors start none, but height
+    queries read the list there too, so it is re-read at once through the internal
+    `PQS.ResetModList`, which only collects and sets up the parts.
+  - **A patch does answer on the far side of Kerbin.** S5 looked for it at the wrong point. Stock's
+    `OnVertexBuildHeight` tests only the sideways distance from the patch's axis; drawn ground is
+    filtered per quad before that, a height query is not. The sites stand nearly opposite each other,
+    so about 13 to 16 km from each space center the altitude above ground would have been another
+    site's. `RaceSitePatch` refuses points on the far side. Stock's own patch keeps doing it, as in
+    every game.
+  - **The ground is compared with the stock KSC's, not with one number.** The stock ground is not flat
+    to 0.5 m over the whole footprint, so `PatchHeights` asks that the pad, the runway's west end and
+    the centre equal the stock KSC's, raised by the site's height, within 0.5 m. Elsewhere stock's patch
+    lets some of the natural ground through (7 m off at site 1's worst point, first flight 2026-12-22);
+    there the ground may not reach the paving, and each point is logged.
+  - A failed step takes back what stood before it and leaves stock Kerbin; the next scene request tries
+    again. The file that names `PQSCity` and `SpaceCenter` is R2-04's, so R2-03 needs no
+    `race-no-writer` line.
 
 #### R2-04 Move the working space center to the home site
 
-- **Change:** `RaceSites.Move.cs`: when the home slot is not 0, capture the stock baseline
+- **Change:** `RaceSitesWorld.Move.cs`: when the home slot is not 0, capture the stock baseline
   (once per process), set the "KSC" city's `repositionRadial` to the home radial,
   `repositionRadiusOffset` to the home height plus the stock city-minus-decal difference
   read from the baseline, and `reorientFinalAngle` to the stock angle corrected by the
@@ -582,6 +614,27 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** yes.
 - **Risk:** medium (was high): the move is proven; a missed cache shows only in game (contracts, the
   morning warp).
+- **As built** (todo id `MP-RACE-SITES`):
+  - `RaceSitesWorld.Move.cs`, steps `move-home` (after `add-ground`) and `move-home-back` (before
+    `remove-ground`, and both run whatever the other did). A failed move takes the ground away again.
+  - **The stock numbers are read at each move**, because every apply starts from stock Kerbin, and dropped
+    when they are written back. There is no baseline to check a restore against; `StockRestored` checks
+    the numbers and the launch points in the game.
+  - **The copies of the place are turned, not read again**, so there is one step, at the request, and no
+    second one in the built scene. The space center's latitude and longitude, the launch points' and the
+    ground stations' get the site's shift in longitude and rise in height, and the same taken off on the
+    way back. Reading them from the objects fails twice: launch points have no object while a scene
+    changes, and a flight near another planet rounds the space center's position to hundreds of metres
+    (the origin is at the vessel), which stock never meets because it reads it once, on Kerbin.
+  - **The camera's 55.5 m** (S4b, once): `SpaceCenterCamera2.Update` returns while a dialog holds the
+    camera, and the one after a recovery does, so lowering its height changed nothing on screen until the
+    dialog was closed. The code now has the camera place itself at once. The lowering is asked for from
+    the first frame of the scene until the camera is there, not 15 frames in, so the jump is not seen.
+  - S4b's 55, 363 and 488 m are 0.8 of the height differences: the space center object is scaled by 0.8,
+    and `altitudeInitial` is counted in its scale too.
+  - The runway's launch point depends on the building's level, and what stock remembers of it is from the
+    first load, up to 150 m off, in every game. `HomeSiteMoved` therefore asks that the live points lie
+    within 10 m of the pad's middle and of the runway's middle line.
 
 #### R2-05 Parsek's own home position follows the home site
 
@@ -611,6 +664,14 @@ Logging (tag `RaceSites`, design section 10):
   RACE-10): the KSC zone classifier answers Pad at the home pad's spawn point. The
   single-player suite and lanes EX-1, LF-1, LF-2 stay green (stock value unchanged outside a
   race).
+- **As built** (todo id `MP-RACE-SITES`): no code. Main solved it another way with the KSC Switcher support
+  (#3463): `Recording/LiveHomeSpaceCenter.cs` reads where the game's own launch pad and runway stand, once per
+  frame, and gives a new version when they moved; the circles, their cache and `LaunchSiteOnlyGhost` read
+  that. A race's move is seen the same way, so `HomeSpaceCenter.Apply`, `RestoreStock` and
+  `SiteTable.HomePointsFor` are not needed and nothing sets the home position. The proof is
+  `RaceSitesFlight.RetirementCirclesAtHome`, flown at sites 1, 2 and 3 on 2026-12-23; the rest is held by `ModdedLaunchSiteTests` and lane KSW-1. One
+  difference remains between players: at sites 1 to 3 the runway circle lies on the launch point itself, at
+  the stock KSC on stock's constant beside it (todo entry of the runway circle, owner ruling 2026-09-23).
 - **Registers:** `scripts/arch/lifetimes.toml`: `HomeSpaceCenter`'s static tagged `process`
   ("the home center of the loaded game; written only by Apply / RestoreStock, which
   `RaceSites` calls at every scene request that changes the sites") and
@@ -651,6 +712,18 @@ Logging (tag `RaceSites`, design section 10):
   layer 15 (`VesselSpawner.EndOfRecording`, `FarWatchController`,
   `GhostPlaybackEngine.LaunchDust`), so the test also casts one onto the copy's pad and records
   what it hits: a copy's surface must read as ground at its true height, as the stock pad does.
+- **As built** (todo id `MP-RACE-SITES`):
+  - Every building is put to its top level's prefab, also one that stands there already, so a copy looks the
+    same whatever the player has built or lost. A prefab's ruins are switched off by hand: stock does that
+    in `DestructibleBuilding.Start`, which never runs on a copy.
+  - Stock switches the KSC's drawn parts off while the view is far from it, and a copy taken then would
+    inherit that. The copy is switched on as from near (`RaceScenery.DrawAsFromNear`).
+  - One behaviour of our own is on the copy, `RaceSceneryCopy`, a terrain part without work per vertex: it
+    draws the copy only within the range stock draws the KSC in. Without it a copy on the far side of Kerbin
+    would show through the planet from orbit, where no terrain is drawn.
+  - Stock's launch point lies 1.8 m from the table's pad, so the 2 m above would test nothing but luck: the
+    test compares the copy's launch point with the real one's, turned, within 1 m.
+  - `Build` takes the site the real space center stands at, so it can run before or after the move.
 - **Registers:** headless pins; `scripts/grep-audit-*` none.
 - **Size:** M. **Depends on:** R2-04 (shares `SitePlacementMath` angle correction).
   **Spike:** S5, done: the inactive clone with the prefab swap gives the full look, with 0 scripts,
@@ -676,6 +749,13 @@ Logging (tag `RaceSites`, design section 10):
   R2-06 for each; `RaceSitesStock.NoCopiesWhenStock` (single-player save, SITES-2). The
   `Sites applied` line reports copy count and milliseconds (S5's numbers, pinned loosely in
   SITES-1's logContract).
+- **As built** (todo id `MP-RACE-SITES`):
+  - Steps `build-copies` (last of apply) and `destroy-copies` (first of restore), in
+    `RaceWorld/RaceSitesWorld.Scenery.cs`. No terrain restart: stock starts the terrain after the request.
+  - Each copy logs its own `Scenery copy built:` line with its cost; the `Sites applied` line has the total ms.
+  - `CopiesPresent` took over R2-06's `CopyIsInert`: apply is the caller now, and what is checked is what stands.
+  - `RaceSitesFlight.CraftStandsOnEachCopy` puts the craft on every copy's pad. No flight into a copy's building:
+    stock's damage goes to a `DestructibleBuilding`, and `CopiesPresent` finds none on a copy.
 - **Registers:** lifetimes; CLAUDE.md entry (copies, the allowlist and why).
 - **Size:** M (S in code). **Depends on:** R2-06. **Spike:** S5, done.
 - **Checks S5 leaves to it:** the copies beside a MOVED space center, one of them at site 0 on the
@@ -774,8 +854,8 @@ Logging (tag `RaceSites`, design section 10):
     only them.
   - The in-game cells are one category of their own, `RaceLaunch` (two at the Space Center, one in
     the editor), so SITES-3 drives it once per scene.
-  - Proof: xUnit `RaceLaunchRulesTests`. Owed on the PC: `RaceLaunch` in a race save, and a look at the
-    tooltip of the grey switch.
+  - Proof: xUnit `RaceLaunchRulesTests`. Flown on 2026-12-23: `RaceLaunch` passes in a race save, and the
+    switch is grey in the picture.
 
 #### R2-09 Science parity: the KSC mini-biomes at home, none at a copy
 
@@ -789,6 +869,12 @@ Logging (tag `RaceSites`, design section 10):
   onto a copy's pad, VAB roof and grounds hits only `Untagged`, non-trigger colliders, which
   by Part.cs:7787-7791 and :9561-9583 cannot set `landedAt`).
 - **Proof:** the three tests above; a note in the test file citing the stock lines.
+- **As built** (todo id `MP-RACE-SITES`): one test, `RaceSitesFlight.HomeMiniBiomes`, stands the craft on the
+  home pad and on the space center's grounds; it is also what S2 was to measure at a moved site. "None at a
+  copy" is `CopiesPresent` (no tag, no trigger on any copy) and `CraftStandsOnEachCopy` (`landedAt` empty).
+  The decompiled code leaves no third place: the name comes from the tag of the shape under the craft
+  (`Part.LandedCollisionChecks`, `Part.OnTriggerEnter`), the rest from the biome map. So flying low over a
+  site reads that site's natural biome, and R2-10 is needed only if a site's grounds turn out untagged.
 - **Registers:** RACE-10's pinned tally (`CommittedBatchTallySourceSyncTests`), if T-35's
   spec is committed by then; until T-35 no spec pins the category and nothing is re-pinned.
 - **Size:** S. **Depends on:** R2-04, R2-07. **Spike:** S2, which can fly now on S4b's and S5's
@@ -827,6 +913,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** in-game `RaceSites.SpaceCenterCamera` (RACE-9),
   `RaceSitesTrackingStation.MapKscNode` (RACE-11), `RaceSitesFlight.RecoveryDistance` and
   `RaceSitesFlight.CommNetHome` (RACE-10).
+- **As built** (todo id `MP-RACE-SITES`): `RaceSitesTrackingStation.MapKscNode`,
+  `RaceSitesFlight.RecoveryDistance` and `RaceSitesFlight.HomeGroundStation` (the plan's `CommNetHome`), in
+  `RaceSitesInGameTests.Home.cs`; no fix was needed so far. The recovery distance is read for the launch pads of
+  all four sites, not for the craft, so the order of the tests does not matter. The Space Center's camera and
+  the longitude of the morning warp are read by R2-04's `HomeSiteMoved`, in every Space Center visit.
+  The camera's opening view must hang 459 m (within 20 m) over the space center, as flown at the stock KSC
+  and at sites 1 to 3 on 2026-12-23 (458.1 to 459.2 m).
 - **Registers:** the pinned tallies of RACE-9, RACE-10 and RACE-11, if their specs (T-29,
   T-35, T-36) are committed by then; the lane catalog (`python harness/tools/lane_catalog.py`) for a
   category's first test.
@@ -1062,8 +1155,8 @@ PC (flights). Unit tests run anywhere.
   each pure piece lands with its production caller in the same task (4.1).
 - **Log tags:** `RaceSites`, `RaceLaunchGuard` added to `scripts/arch/log_tags.json`.
 - **Grep audits:** the background-thread gate is untouched (no threads). R1-06's
-  `race-no-writer` allowlist names `RaceSites` (stock space center objects) explicitly
-  (R2-03).
+  `race-no-writer` allowlist names `RaceSitesWorld.Move.cs` (stock space center objects)
+  explicitly (R2-04).
 - **Save format:** none. R2 persists nothing; `siteSlot` and `siteTableId` are R1-03's
   `RaceLink`. A new site table is a new id, never an edited row (design 15.10).
 - **LoadReconcilePolicy:** no new load and no new state category; the reconcile reads the
@@ -1111,6 +1204,11 @@ PC (flights). Unit tests run anywhere.
   scene, which S4a's turn-back step proved (2026-12-22). Stock itself rewrites `persistent.sfs` from the
   game it just read before `Game.Start()` on the load dialog and quickload paths; that is
   stock's round trip of the file, with no Parsek code and no scene. 
+- **The set-up at `Game.Start()` runs while the old Space Center is still open** (R2-02):
+  stock then holds the camera's carrier outside the KSC object (`SurfaceObject`,
+  `SpaceCenterCamera2`) and puts it back at the scene request, after the move. Seen on
+  2026-12-23, a load from one Space Center straight to a race's: the camera stood about
+  120 m low. The move puts such parts back first (`RaceSitesWorld.ReturnLooseParts`).
 - **Cost** (R2-07): three building sets. Measured by S5: none worth a fallback.
 - **Another mod moves the KSC** (KSCSwitcher, Kopernicus, Kerbal Konstructs edits): the
   fingerprint refuses (R2-02); SITES lanes run on stock installs only.

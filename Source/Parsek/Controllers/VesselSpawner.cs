@@ -486,6 +486,7 @@ namespace Parsek
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
+                ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "SpawnAtPosition");
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a
                 // persistentId, mark each rescued kerbal with the new vessel's

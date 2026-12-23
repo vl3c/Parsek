@@ -16,7 +16,8 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static RaceInstall Read(Game.Modes mode, GameParameters parameters, GameCalendar calendar)
         {
-            string root = KSPUtil.ApplicationRootPath;
+            string root = KSPUtil.ApplicationRootPath, difference;
+            RaceSites.CheckKerbinStock(out difference);
             return new RaceInstall
             {
                 UtcNow = DateTime.UtcNow,
@@ -25,6 +26,7 @@ namespace Parsek
                     parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>()),
                 PartSets = ReadPartSets(Path.Combine(root, "GameData")),
                 Calendar = calendar,
+                KerbinDifference = difference,
                 ParsekVersion = typeof(RaceInstallFacts).Assembly.GetName().Version.ToString(3),
                 ModList = ReadMods(),
                 SavesRootLength = Path.GetFullPath(Path.Combine(root, "saves")).Length,

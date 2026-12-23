@@ -663,10 +663,11 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     """Corpus 1: every committed fixture save parses, and its structural counts
     are pinned EXACTLY. Twenty-one fixtures carry a ParsekScenario node (a flyable
     template MUST, or the FLIGHT route records nothing - see
-    `test_every_node_less_fixture_is_vessel_less`); five carry none - the three
+    `test_every_node_less_fixture_is_vessel_less`); six carry none - the three
     fresh-* templates, `strategy-career` (which is `fresh-career` plus a reputation
-    seed), and `preparsek-brandnew-career` (`fresh-career` retitled) - and every one
-    of the five is VESSEL-LESS, which is what makes the absence safe. ALL committed
+    seed), `preparsek-brandnew-career` (`fresh-career` retitled) and
+    `career-observatory` (`fresh-career` plus a mod facility) - and every one of the six
+    is VESSEL-LESS, which is what makes the absence safe. ALL committed
     fixtures carry zero trees / staging rows - the rich payloads are injected at
     stage time and deliberately NOT committed. A fixture edit that changes any of
     this reds here instead of on the next nightly."""
@@ -923,6 +924,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # host). Inherits the node.
         "rover-crash-watched": True,
         "fresh-career": False,
+        # `fresh-career` plus the ResearchBodies Observatory at level 0, as a career started with
+        # the mod has it (harness/tools/build_career_observatory.py, the RBD-1 host).
+        "career-observatory": False,
         "fresh-sandbox": False,
         # `fresh-sandbox` plus KSC Switcher's scenario node naming the moved test space center
         # (harness/tools/build_sandbox_ksc_moved.py, the KSW-1 host).

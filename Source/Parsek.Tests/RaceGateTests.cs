@@ -22,6 +22,7 @@ namespace Parsek.Tests
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
             RaceGate.Clear(out _);
+            RaceSites.WorldForTesting = new FakeRaceSitesWorld();
             RaceSites.Reconcile(SitesState.Stock, "test");
         }
 
@@ -30,6 +31,7 @@ namespace Parsek.Tests
             RaceSession.Current?.Detach();
             RaceGate.Clear(out _);
             RaceSites.Reconcile(SitesState.Stock, "test");
+            RaceSites.WorldForTesting = null;
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }

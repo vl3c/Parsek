@@ -181,6 +181,7 @@ namespace Parsek.Tests
             Assert.Null(Refused(r => r.AlternateSites = true));
             Assert.Equal("making-history-missing",
                 Refused(r => r.AlternateSites = true, i => i.PartSets = new[] { "breaking-ground" }));
+            Assert.Equal("kerbin-changed mod:Kopernicus", Refused(r => { }, i => i.KerbinDifference = "mod:Kopernicus"));
             Assert.Equal("save-path-too-long", Refused(r => { }, i => i.SavesRootLength = 120));
             Assert.Equal("save-path-too-long",
                 Refused(r => r.SaveName = new string('a', 31), i => i.SavesRootLength = 101));
@@ -274,12 +275,13 @@ namespace Parsek.Tests
             public bool Create(out string detail) => Step("create", out detail);
             public bool Mark(RaceLink link, out string detail) => Step("mark", out detail);
 
-            public void Start()
+            public bool Start()
             {
                 BeforeStart?.Invoke();
                 Steps.Add("start");
-                if (FailAt == "start")
+                if (FailAt == "start" && Throws)
                     throw new InvalidOperationException();
+                return FailAt != "start";
             }
 
             public bool Discard()
@@ -430,11 +432,21 @@ namespace Parsek.Tests
         public void AGameThatDoesNotStart_KeepsTheRaceAndItsSave()
         {
             var shared = new InMemoryRaceFolder();
-            var save = new FakeSave { FailAt = "start" };
+            var save = new FakeSave { FailAt = "start", Throws = true };
             Assert.Equal("start-failed InvalidOperationException", Run(save, shared));
             Assert.DoesNotContain("discard", save.Steps);
             Assert.False(shared.Undone);
             Assert.True(shared.Files.ContainsKey("race.cfg"));
+        }
+
+        [Fact]
+        public void AStartThatIsTurnedBack_KeepsTheRaceAndItsSaveToo()
+        {
+            var shared = new InMemoryRaceFolder();
+            var save = new FakeSave { FailAt = "start" };
+            Assert.Equal("start-failed", Run(save, shared));
+            Assert.DoesNotContain("discard", save.Steps);
+            Assert.False(shared.Undone);
         }
     }
 
@@ -491,24 +503,28 @@ namespace Parsek.Tests
                 DateUnit = "SECOND", Calendar = "KERBIN", LadderId = "standard-1", SiteTableId = "kerbin-equator-1",
                 PartSets = new[] { "restock-plus" },
             };
-            Assert.Null(RaceInstallCheck.Check(race, false));
+            var stock = new RaceInstall { PartSets = new string[0] };
+            var makingHistory = new RaceInstall { PartSets = new[] { "making-history" } };
+            Assert.Null(RaceInstallCheck.Check(race, stock));
             race.AlternateSites = true;
-            Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, false));
-            Assert.Null(RaceInstallCheck.Check(race, true));
+            Assert.Equal("making-history-missing", RaceInstallCheck.Check(race, stock));
+            Assert.Null(RaceInstallCheck.Check(race, makingHistory));
+            makingHistory.KerbinDifference = "mod:Kopernicus";
+            Assert.Equal("kerbin-changed mod:Kopernicus", RaceInstallCheck.Check(race, makingHistory));
             race.PartSets = new[] { "restock-plus", "near-future" };
-            Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, true));
+            Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, makingHistory));
             // A race of a newer Parsek names a table this build does not ship.
             race.ContentTableId = "race-content-0";
-            Assert.Equal("content-table-unknown", RaceInstallCheck.Check(race, true));
+            Assert.Equal("content-table-unknown", RaceInstallCheck.Check(race, makingHistory));
             race.SiteTableId = "kerbin-equator-2";
-            Assert.Equal("site-table-unknown", RaceInstallCheck.Check(race, true));
+            Assert.Equal("site-table-unknown", RaceInstallCheck.Check(race, makingHistory));
             race.LadderId = "standard-2";
-            Assert.Equal("ladder-unknown", RaceInstallCheck.Check(race, true));
+            Assert.Equal("ladder-unknown", RaceInstallCheck.Check(race, makingHistory));
             race.DateUnit = "DAY";
-            Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, true));
+            Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, makingHistory));
             race.DateUnit = "SECOND";
             race.Calendar = "MARS";
-            Assert.Equal("calendar-unknown", RaceInstallCheck.Check(race, true));
+            Assert.Equal("calendar-unknown", RaceInstallCheck.Check(race, makingHistory));
         }
     }
 }
