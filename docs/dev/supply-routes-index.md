@@ -277,6 +277,11 @@ decisions behind it.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
+- 12-23 21:33, 21:49 ("35-38 look good", examples 35 to 38) from a moon of one planet to a moon of
+  another: leave when the first moon is back in place, aim so that the second is in place on arrival. A
+  station or ship round the Sun is timed like a planet, with a new path for every window. Two ships of one
+  mission that part and meet again stay together as recorded, laps change for both at once. A slingshot
+  past a moon needs that moon in place too.
 - 12-22 18:03 no jump on leaving the launch planet. 18:04 a small bend on the way to a tilted planet.
 - 12-23 19:16 one lap for every kind of wait; round the Sun the last part of a turn, landed about 10 s.
   16:28 route stops 10 s. 16:29 every trip goes forward.
@@ -286,8 +291,7 @@ decisions behind it.
 - 12-16 (O10) all waits are solved once, up front, each in its most natural place.
 
 My reading of the above, not ruled in so many words: a route with a Duna depot and then a landing waits
-docked at the depot; the start station pays the extra fuel of an aimed trip; a flight that starts round
-the Sun may leave at any time.
+docked at the depot; the start station pays the extra fuel of an aimed trip.
 
 Looped missions:
 
