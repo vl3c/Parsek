@@ -432,8 +432,8 @@ Not released yet.
   brought back. (CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND)
 - **After a rewind, a kerbal already rescued by then is no longer still in their pod.**
   (REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING)
-- **A plane left where it was rolled out on the runway is retired at the end of its flight,** like a
-  rocket left on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
+- **A plane left where it was rolled out on the runway is retired at the end of its flight,** at
+  every runway level, like a rocket on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
 - **Long ships that come back near each other at the Space Center no longer overlap,** and one moved
   aside stands on the ground of its new spot. (SPAWN-AT-SPACE-CENTER-FIXED-GAP)
 - **After a crash or forced close in mid-flight, a rewind brings that flight's ship back** at its

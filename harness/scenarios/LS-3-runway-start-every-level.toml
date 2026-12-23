@@ -8,16 +8,23 @@ id = "LS-3-runway-start-every-level"
 #
 # THE BUG. Stock starts a plane at a different place on each level of the Runway building. The
 # 50 m circle knew only the fully built one's (RLH-6 proves that one, in sandbox), so on a
-# career's first runway, about 150 m further east, the parked plane came back as a real ship.
+# career's first runway (150 m further east) and on the second (119 m further east) the parked
+# plane came back as a real ship. A lower level's spot counts only for a flight that began on
+# it: on a fully built runway it is the middle of the runway, where a plane that taxied there
+# stays (BAY-1 rolls 171 m).
+# Measured in game 2026-12-23 (lat, lon): -0.048904, -74.710160; -0.048549, -74.713163;
+# -0.048600, -74.724472.
 #
-# HOW THE LANE MAKES THE SHAPE, on `fresh-career` (career, 500 000 funds, every building at its
-# first level, no vessel), three times, once per Runway level (75 000 and 281 000 funds for the two upgrades):
-#   launch     the stock Jumping Flea from the SPH onto the Runway, recorded 12 s at 1x,
-#              committed, left there.
-#   rewind     Rewind-to-Launch onto that flight: the Flea is taken off the Runway and the
+# HOW THE LANE MAKES THE SHAPE, on `career-pad-craft` (career, 500 000 funds, every building at
+# its first level, one rocket on the pad, which plays no part), three times,
+# once per Runway level (75 000 and 281 250 funds for the two upgrades):
+#   launch     the one-part Settings Probe (its core is known from the start,
+#              the Jumping Flea's pod is not on stock-minimal) from the SPH onto the Runway,
+#              recorded about 12 s at 1x, committed, left there.
+#   rewind     Rewind-to-Launch onto that flight: the probe is taken off the Runway and the
 #              flight replays (which also clears the Runway for the next launch).
 #   settle     past the replay's end at the Space Center: THE CLAIM is one `Spawn RETIRED for #N
-#              (Jumping Flea): flight ended within KSC exclusion zone (runway)` per level and no
+#              (Settings Probe): flight ended within KSC exclusion zone (runway)` per level and no
 #              `Vessel spawned for`.
 #
 # FAST-LANE CHECKLIST: (1) reuse: no host launches from a first or second level Runway and
@@ -28,13 +35,13 @@ id = "LS-3-runway-start-every-level"
 # STATUS: NEVER FLOWN. Authored 2026-12-23.
 # =====================================================================================
 tier = "nightly"
-description = "A plane left on the Runway's start spot is put away at its flight's end on every Runway level (owner ruling 2026-12-22): on fresh-career a Jumping Flea is launched onto the Runway, recorded 12 s and committed on the first, second and third level of the building, each time followed by a Rewind-to-Launch whose replay must end in the runway retirement and no real ship."
+description = "A plane left on the Runway's start spot is put away at its flight's end on every Runway level (owner ruling 2026-12-22): on career-pad-craft a Settings Probe is launched onto the Runway, recorded 12 s and committed on the first, second and third level of the building, each time followed by a Rewind-to-Launch whose replay must end in the runway retirement and no real ship."
 instanceProfile = "stock-minimal"
 tags = ["LS-3", "career", "runway", "launch-site", "facility-upgrade", "rewind",
         "rewind-to-launch", "spawn", "retirement", "editor-route", "timeline-ops"]
 
 [fixture]
-saveTemplate       = "fixtures/saves/fresh-career"
+saveTemplate       = "fixtures/saves/career-pad-craft"
 injectedRecordings = "none"
 craft              = []
 
@@ -52,7 +59,7 @@ steps = [
 
   # ---- Runway level 1 ----
   { cmd = "WarpToUT",       args = { ut = "100", maxRate = "100" },                        expect = "OK", budget = 120 },
-  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Settings Probe" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "115", maxRate = "1" },                          expect = "OK", budget = 60 },
@@ -71,7 +78,7 @@ steps = [
   # ---- Runway level 2 ----
   { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "300", maxRate = "100" },                        expect = "OK", budget = 120 },
-  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Settings Probe" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "315", maxRate = "1" },                          expect = "OK", budget = 60 },
@@ -90,7 +97,7 @@ steps = [
   # ---- Runway level 3 ----
   { cmd = "KscAction",      args = { action = "upgrade-facility", facility = "SpaceCenter/Runway" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",       args = { ut = "500", maxRate = "100" },                        expect = "OK", budget = 120 },
-  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "SPH", craft = "Settings Probe" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
   { cmd = "WarpToUT",       args = { ut = "515", maxRate = "1" },                          expect = "OK", budget = 60 },
@@ -123,14 +130,14 @@ count = { min = 3, max = 3 }
 [expectations.logContracts]
 required = [
   # ---- the first level: launched before any upgrade ----
-  "\\A(?:(?!kscaction action=upgrade-facility )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=Runway situation=PRELAUNCH[\\s\\S]*?MISSIONMARK label=ls3-l1-before-rewind ut=",
+  "\\A(?:(?!kscaction action=upgrade-facility )[\\s\\S])*?launchfromeditor complete scene=FLIGHT vessel=Settings Probe pid=[0-9]+ site=Runway situation=PRELAUNCH[\\s\\S]*?MISSIONMARK label=ls3-l1-before-rewind ut=",
   # ---- the second and third: one upgrade each, then the launch ----
-  "MISSIONMARK label=ls3-l1-settled ut=(?:(?!MISSIONMARK label=ls3-l2-before-rewind )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true [\\s\\S]*?observedAfter=level=1[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=Runway situation=PRELAUNCH",
-  "MISSIONMARK label=ls3-l2-settled ut=(?:(?!MISSIONMARK label=ls3-l3-before-rewind )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true [\\s\\S]*?observedAfter=level=2[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=Runway situation=PRELAUNCH",
+  "MISSIONMARK label=ls3-l1-settled ut=(?:(?!MISSIONMARK label=ls3-l2-before-rewind )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true [\\s\\S]*?observedAfter=level=1[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Settings Probe pid=[0-9]+ site=Runway situation=PRELAUNCH",
+  "MISSIONMARK label=ls3-l2-settled ut=(?:(?!MISSIONMARK label=ls3-l3-before-rewind )[\\s\\S])*?kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true [\\s\\S]*?observedAfter=level=2[\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Settings Probe pid=[0-9]+ site=Runway situation=PRELAUNCH",
   # ---- THE CLAIM: each replay ends with the plane put away, at that level's start spot ----
-  "MISSIONMARK label=ls3-l1-rewound ut=(?:[89][0-9]|1[01][0-9])\\.(?:(?!MISSIONMARK label=ls3-l1-settled )[\\s\\S])*?Spawn RETIRED for #0 \\(Jumping Flea\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.04[0-9]{2} lon=-74\\.71[0-9]{2} ",
-  "MISSIONMARK label=ls3-l2-rewound ut=(?:2[89][0-9]|3[01][0-9])\\.(?:(?!MISSIONMARK label=ls3-l2-settled )[\\s\\S])*?Spawn RETIRED for #1 \\(Jumping Flea\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.04[0-9]{2} lon=-74\\.7[0-9]{3} ",
-  "MISSIONMARK label=ls3-l3-rewound ut=(?:4[89][0-9]|5[01][0-9])\\.(?:(?!MISSIONMARK label=ls3-l3-settled )[\\s\\S])*?Spawn RETIRED for #2 \\(Jumping Flea\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.04[0-9]{2} lon=-74\\.7245 ",
+  "MISSIONMARK label=ls3-l1-rewound ut=(?:[89][0-9]|1[01][0-9])\\.(?:(?!MISSIONMARK label=ls3-l1-settled )[\\s\\S])*?Spawn RETIRED for #0 \\(Settings Probe\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.04[0-9]{2} lon=-74\\.71[0-9]{2} ",
+  "MISSIONMARK label=ls3-l2-rewound ut=(?:2[89][0-9]|3[01][0-9])\\.(?:(?!MISSIONMARK label=ls3-l2-settled )[\\s\\S])*?Spawn RETIRED for #1 \\(Settings Probe\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.04[0-9]{2} lon=-74\\.7132 ",
+  "MISSIONMARK label=ls3-l3-rewound ut=(?:4[89][0-9]|5[01][0-9])\\.(?:(?!MISSIONMARK label=ls3-l3-settled )[\\s\\S])*?Spawn RETIRED for #2 \\(Settings Probe\\): flight ended within KSC exclusion zone \\(runway\\) - no vessel lat=-0\\.04[0-9]{2} lon=-74\\.7245 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -143,7 +150,7 @@ forbidden = [
   "Spawn ABANDONED",
   "Spawn FAILED",
   # The parked plane never comes back as a real ship.
-  "Vessel spawned for #[0-9]+ \"Jumping Flea\" ",
+  "Vessel spawned for #[0-9]+ \"Settings Probe\" ",
 ]
 
 [runtime]

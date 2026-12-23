@@ -119,7 +119,9 @@ namespace Parsek
                     || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
                     || object.ReferenceEquals(body, null))
                     return decision;
-                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
+                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.WithOwnRunwayStart(
+                    LaunchSiteExclusionZones.GetAltSiteCircles(),
+                    rec, body.isHomeWorld, bodyName, body.Radius);
                 if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, bodyName, body.isHomeWorld))
                     return decision;
 

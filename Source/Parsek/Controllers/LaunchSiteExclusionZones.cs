@@ -78,6 +78,22 @@ namespace Parsek
                 Latitude = -1.5178, Longitude = -71.9103, Source = "fallback" },
         };
 
+        /// <summary>
+        /// Where stock starts a plane while the KSC Runway stands at its first or second level.
+        /// Not part of the KSC pair: on a higher level these are places in the middle of the
+        /// runway, where a plane that taxied there is an ordinary parked ship, so each one counts
+        /// only for a recording that began on it (<see cref="WithOwnRunwayStart"/>).
+        /// </summary>
+        private static readonly LaunchSiteCircle[] LowerLevelRunwayStarts =
+        {
+            new LaunchSiteCircle { SiteName = KscSiteName, Kind = KscExclusionZone.Runway,
+                Latitude = HomeSpaceCenter.FirstLevelRunwayStartLatitude,
+                Longitude = HomeSpaceCenter.FirstLevelRunwayStartLongitude, Source = "stock" },
+            new LaunchSiteCircle { SiteName = KscSiteName, Kind = KscExclusionZone.Runway,
+                Latitude = HomeSpaceCenter.SecondLevelRunwayStartLatitude,
+                Longitude = HomeSpaceCenter.SecondLevelRunwayStartLongitude, Source = "stock" },
+        };
+
         /// <summary>Test seam: replaces the runtime read + fallback merge.</summary>
         internal static Func<IList<LaunchSiteCircle>> AltSiteCirclesOverrideForTesting;
 
@@ -186,6 +202,46 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <paramref name="circles"/> plus the lower-level runway start spot
+        /// <paramref name="rec"/> began on; the same list when it began on none. The recording's own
+        /// start decides, not the level that stands now: the runway may have been upgraded since the
+        /// flight, and the answer for a committed flight must not change with it. Only while the KSC
+        /// stands at its stock position: on a moved one these spots are open ground.
+        /// </summary>
+        internal static IList<LaunchSiteCircle> WithOwnRunwayStart(
+            IList<LaunchSiteCircle> circles, Recording rec, bool bodyIsHomeWorld, string bodyName, double bodyRadius)
+        {
+            if (!bodyIsHomeWorld || rec == null || rec.Points == null || rec.Points.Count == 0
+                || LiveHomeSpaceCenter.Current.Version != 0)
+                return circles;
+            // The first flat point of a parent-anchored recording is an offset in metres.
+            if (FlatPointFrameDispatch.Classify(rec.TrackSections, rec.Points[0], out TrajectoryPoint start)
+                    == FlatPointFrame.RelativeNoShadow
+                || !string.Equals(start.bodyName, bodyName, StringComparison.Ordinal))
+                return circles;
+            // The nearest one: the two circles overlap (the spots are 32 m apart).
+            int own = -1;
+            double ownDistance = SpawnCollisionDetector.DefaultKscExclusionRadiusMeters;
+            for (int i = 0; i < LowerLevelRunwayStarts.Length; i++)
+            {
+                double distance = LaunchAreaGeometry.SurfaceDistanceMeters(
+                    start.latitude, start.longitude,
+                    LowerLevelRunwayStarts[i].Latitude, LowerLevelRunwayStarts[i].Longitude, bodyRadius);
+                if (distance < ownDistance)
+                {
+                    own = i;
+                    ownDistance = distance;
+                }
+            }
+            if (own < 0)
+                return circles;
+            var extended = new List<LaunchSiteCircle>((circles?.Count ?? 0) + 1) { LowerLevelRunwayStarts[own] };
+            if (circles != null)
+                extended.AddRange(circles);
+            return extended;
+        }
+
+        /// <summary>
         /// Classification of a position on one body: on the home world the KSC pad / runway
         /// circles first (<see cref="SpawnCollisionDetector.ClassifyKscExclusionZone"/>), then the
         /// other circles standing on that body in list order.
@@ -214,7 +270,12 @@ namespace Parsek
                     continue;
                 LaunchArea area = LaunchArea.Circle(c.Latitude, c.Longitude, exclusionRadiusMeters);
                 if (LaunchAreaGeometry.Contains(area, latitude, longitude, bodyRadius))
-                    return new LaunchSiteZoneHit { Kind = c.Kind, SiteName = c.SiteName, IsKsc = false };
+                    return new LaunchSiteZoneHit
+                    {
+                        Kind = c.Kind,
+                        SiteName = c.SiteName,
+                        IsKsc = string.Equals(c.SiteName, KscSiteName, StringComparison.Ordinal),
+                    };
             }
             return LaunchSiteZoneHit.None;
         }

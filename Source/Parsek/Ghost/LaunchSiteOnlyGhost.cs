@@ -263,6 +263,10 @@ namespace Parsek
                             return false;
                     }
                 }
+                string startBody = rec.Points[0].bodyName;
+                IList<LaunchSiteCircle> circles = LaunchSiteExclusionZones.WithOwnRunwayStart(
+                    altCircles, rec, HomeWorld.IsHomeBodyName(startBody), startBody,
+                    bodyRadius(startBody) ?? double.NaN);
                 for (int p = 0; p < rec.Points.Count; p++)
                 {
                     TrajectoryPoint pt = rec.Points[p];
@@ -273,14 +277,14 @@ namespace Parsek
                     if (maxAlt - minAlt > GroundBandMeters)
                         return false;
                     bool onHomeWorld = HomeWorld.IsHomeBodyName(pt.bodyName);
-                    if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, pt.bodyName, onHomeWorld))
+                    if (!LaunchSiteExclusionZones.HasSiteOnBody(circles, pt.bodyName, onHomeWorld))
                         return false;
                     double? radius = bodyRadius(pt.bodyName);
                     if (!radius.HasValue)
                         return false;
                     LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody(
                         pt.bodyName, onHomeWorld, pt.latitude, pt.longitude, radius.Value,
-                        SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, altCircles);
+                        SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, circles);
                     if (!hit.IsHit)
                         return false;
                     if (site == null)

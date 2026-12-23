@@ -325,6 +325,67 @@ namespace Parsek.Tests
             Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(rec).Retire);
         }
 
+        // Where stock starts a plane on the first and second level of the Runway (literals, read in
+        // game by lane LS-3; todo RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS).
+        private const double Level1Lat = -0.048904, Level1Lon = -74.710160;
+        private const double Level2Lat = -0.048549, Level2Lon = -74.713163;
+
+        [Theory]
+        [InlineData(Level1Lat, Level1Lon)]
+        [InlineData(Level2Lat, Level2Lon)]
+        public void Evaluate_NeverLeftALowerLevelRunwayStart_RetiresAsKscRunway(double lat, double lon)
+        {
+            var decision = VesselSpawner.EvaluateKscEndOfFlightRetirement(
+                MakeParked("rec-low-runway", lat, lon, startLat: lat, startLon: lon));
+            Assert.Equal(KscExclusionZone.Runway, decision.Zone);
+            Assert.Equal("KSC exclusion zone (runway)", VesselSpawner.FormatRetirementZone(decision));
+        }
+
+        // On a fully built runway the lower levels' spots are the middle of the runway: a plane
+        // that taxied there from the start spot (lane BAY-1 rolls 171 m), or landed there, stays.
+        [Theory]
+        [InlineData(-0.048685, -74.724506, Level1Lat, Level1Lon)]
+        [InlineData(1.0, -70.0, Level1Lat, Level1Lon)]
+        [InlineData(1.0, -70.0, Level2Lat, Level2Lon)]
+        public void Evaluate_CameToALowerLevelRunwayStartFromElsewhere_IsNotRetired(
+            double startLat, double startLon, double lat, double lon)
+        {
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(
+                MakeParked("rec-taxied", lat, lon, startLat: startLat, startLon: startLon)).Retire);
+        }
+
+        [Fact]
+        public void Evaluate_RolledOffALowerLevelRunwayStart_IsNotRetired()
+        {
+            Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(
+                MakeParked("rec-rolled-off", Level1Lat, Level1Lon + MetersToDegrees(55.0),
+                    startLat: Level1Lat, startLon: Level1Lon)).Retire);
+        }
+
+        // The two lower spots are 32 m apart, so their circles overlap: a plane that crept 40 m west
+        // of the second level's is still at its own start spot, and 72 m from the first level's.
+        [Fact]
+        public void Evaluate_CreptFromTheSecondLevelRunwayStart_IsJudgedByItsOwnSpot()
+        {
+            Assert.True(VesselSpawner.EvaluateKscEndOfFlightRetirement(
+                MakeParked("rec-crept", Level2Lat, Level2Lon - MetersToDegrees(40.0),
+                    startLat: Level2Lat, startLon: Level2Lon)).Retire);
+        }
+
+        // On a KSC a mod moved, the stock spots are open ground.
+        [Fact]
+        public void Evaluate_LowerLevelRunwayStart_OnAMovedSpaceCenter_IsNotRetired()
+        {
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = () => new HomeSpaceCenter(28.6, -80.6, 28.61, -80.7, 7);
+            try
+            {
+                Assert.False(VesselSpawner.EvaluateKscEndOfFlightRetirement(
+                    MakeParked("rec-moved-ksc", Level1Lat, Level1Lon,
+                        startLat: Level1Lat, startLon: Level1Lon)).Retire);
+            }
+            finally { LiveHomeSpaceCenter.CurrentOverrideForTesting = null; }
+        }
+
         [Fact]
         public void Evaluate_PadCoordinatesOnTheMun_IsNotRetired()
         {
