@@ -84,12 +84,12 @@ namespace Parsek
         }
 
         // An announced run's circling on its way on, under this build's reading: as LadderRetimeCircling,
-        // null when the leg needs a new search.
+        // null when the leg needs a new search. Kept as it is while the later dock is not timed.
         private LadderCircling LadderRetimeCirclingBack(
             LadderCircling announced, StationLadderGrid grid, long k, double firstLegSeconds, long[] later)
         {
             int target = Array.FindIndex(ladder.Strict, s => s.LaterPlaces > 0);
-            return target < 0 ? null : LadderRetime(ladder.CirclingBack, announced, ladder.Strict[target].ToleranceSeconds,
+            return target < 0 ? LadderRestoreCircling(ladder.CirclingBack, announced, out _) : LadderRetime(ladder.CirclingBack, announced, ladder.Strict[target].ToleranceSeconds,
                 LadderStrictError(grid, k, firstLegSeconds, later, ladder.Strict[target], announced), out _);
         }
     }

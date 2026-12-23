@@ -198,7 +198,9 @@ namespace Parsek.Logistics
                     return false;
                 // A circling this build could not fly stays the run's.
                 StationLadderBase built = schedule.LadderBuiltBase;
-                bool notFlown = built.Circling != null && built.Cycle == newest.Cycle && newest.Circling == null;
+                bool sameRun = built.Set && built.Cycle == newest.Cycle;
+                bool notFlown = sameRun && built.Circling != null && newest.Circling == null;
+                bool backNotFlown = sameRun && newest.CirclingBack == null && StationLadder.ReadCirclingBack(built.Later) != null;
                 recordBase = new StationLadderBase
                 {
                     Set = true,
@@ -207,7 +209,7 @@ namespace Parsek.Logistics
                     Rung = notFlown ? built.Rung : newest.Rung,
                     Laps = newest.Laps,
                     CoastLapSeconds = newest.CoastLapSeconds,
-                    Later = newest.Later,
+                    Later = backNotFlown ? built.Later : newest.Later,
                     Circling = notFlown ? built.Circling : newest.Circling,
                 };
             }

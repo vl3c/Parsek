@@ -502,7 +502,8 @@ namespace Parsek
                 input.SpanSeconds = circling.SpanSeconds;
             if (stay.IsSet || coastBack != null)
                 ApplyLaterPlaces(input, stay, coastBack);
-            if (input.SearchesLater)
+            // Also while the later dock is not timed: a run under way keeps the laps it was launched with.
+            if (input.Later.Length > 0)
                 input.CirclingBack = circlingBack;
             // With nowhere to wait before it the next station cannot be met on purpose (its dock
             // is then flown as recorded): what the recording holds decides that, never the stations.

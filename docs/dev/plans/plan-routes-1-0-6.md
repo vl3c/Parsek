@@ -179,8 +179,8 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
 | T5.2 | B2 | A station route that holds when either station moves and resumes when it is back (start half: LSD-5 green; destination half: LSD-6 hold half): DONE, LSD-6 hold half green `2026-12-20_0001` | T2.1a |
 | T5.3 | B3 | A route ended at an earlier stop (end-only trim). DONE, green `2026-12-23_0934`: `RVR-29-route-ended-at-earlier-stop` on `depot-route-ground-stop-derived` (its ground stop is edited in, not flown) | a PC turn |
-| T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other). Lane RVR-30 built 2026-12-23, first flight owed | nothing |
-| T5.5 | B5 | Watch and Go to on a route row. Lane RVR-30 built 2026-12-23, first flight owed | nothing |
+| T5.4 | B4 | The Trim window's own Apply pressed by the seam (if it needs a new seam op, it touches `TestCommands/` and the hlib verb sets like T2.0b: merge one after the other). DONE: lane RVR-30 green 2026-12-23 (`_1417`) | nothing |
+| T5.5 | B5 | Watch and Go to on a route row. DONE: lane RVR-30 green 2026-12-23 (`_1417`) | nothing |
 | T5.6 | B6, A2 | Route ship seen docking as the cargo lands, destination loaded (LSD-6's last phase): DONE, in LSD-10, green `2026-12-20_1047` | T2.3 |
 | T5.7a | B7 | Duna route through real warp to a real delivery, gated | solver W1 landing step, T1.7, T1.2b |
 | T5.7b | B7 | A Minmus depot route | T1.2b |
@@ -190,8 +190,8 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.9 | B9 | Routes on the modded installs: re-fly MC-6 and the route lanes of RVR-7, IR-5 and LSD-1 on `modded-compat` and `modded-restock`, and RVR-7 plus one station lane on `steam-mirror` (the copy of the owner's game) | T1.2b, so the pins hold |
 | T5.10 | B10 | Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route. The F9 and cold-load half: DONE, green `2026-12-23_0941`, `LSD-17-route-orbital-f9-and-cold-load`, on LSD-10's host with no jump. Rewind and Re-Fly: not started | a PC turn for LSD-17; the rest: T1.2b, T2.3 (or pins timing does not move), T6.3 for any lane that jumps |
 | T5.11 | B11 | The clamp half of the mining start | T5.0e |
-| T5.12 | B12 | Depot route with two delivering stops (depot loss equals the stations' gain) | T5.0a |
-| T5.13 | B13 | Multi-stop route whose middle stop is a foreign station | T5.0b |
+| T5.12 | B12 | Depot route with two delivering stops (depot loss equals the stations' gain). DONE: lane LSD-18 green 2026-12-23 | T5.0a |
+| T5.13 | B13 | Multi-stop route whose middle stop is a foreign station. DONE: lane LSD-18 green 2026-12-23 | T5.0b |
 | T5.14 | GUI-26, V18T, V18M | Re-fly the lanes still owed a flight | nothing |
 | T5.15 | index section 4 | A live claw grab of a derelict and a route through it; the `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE` lane; a lane for `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER` (proven by xUnit only) | T1.2b for the last |
 

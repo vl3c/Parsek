@@ -541,10 +541,11 @@ namespace Parsek.Tests
 
             // Phase: how far B is on at the start, in laps; biasA: how late the ship is at A as recorded.
             public MissionRelaunchSchedule At(double phase, double biasA, bool circlesBack = true, StationLadderBase chain = default,
-                IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN, bool circlesOut = true)
+                IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN, bool circlesOut = true, bool timesHome = true)
             {
                 List<PhaseConstraint> stations = Pair(Out, Out.Flight - phase * Out.TB);
-                stations.Add(Station(StationRole.Return, Out.TA, DockA, biasA, Out.TA * 3.0 / 360.0, 100u));
+                if (timesHome)
+                    stations.Add(Station(StationRole.Return, Out.TA, DockA, biasA, Out.TA * 3.0 / 360.0, 100u));
                 return Build(stations, circlesOut ? Out.Table() : null, Span, chainBase: chain, pins: pins, now: now, stay: Stay,
                     tableBack: circlesBack ? TableBack : null);
             }
@@ -639,12 +640,28 @@ namespace Parsek.Tests
             LadderLaunch flying = Get(trip.At(0.35, biasA + 300.0, pins: pins, now: was.LaunchUT + 10.0), 0);
             Assert.True(LadderCircling.Same(was.CirclingBack, flying.CirclingBack));
 
-            // No departure left on the way home: a run under way is flown as recorded there, one Warn.
+            // The dock at A is not timed at one build: a run under way and an announced one keep their laps.
+            foreach (MissionRelaunchSchedule untimed in new[]
+            {
+                trip.At(0.35, biasA, chain: At(was), now: was.LaunchUT + 10.0, timesHome: false),
+                trip.At(0.35, biasA, pins: pins, now: was.LaunchUT - 10.0, timesHome: false),
+            })
+            {
+                Assert.True(LadderCircling.Same(was.CirclingBack, Get(untimed, 0).CirclingBack));
+                Assert.Equal(whole.LadderExtraSeconds(0), untimed.LadderExtraSeconds(0), 6);
+            }
+
+            // No departure left on the way home: a run under way is flown as recorded there, one Warn,
+            // and the route keeps its numbers.
             logLines.Clear();
-            LadderLaunch gone = Get(trip.At(0.35, biasA, circlesBack: false, chain: At(was), now: was.LaunchUT + 10.0), 0);
+            MissionRelaunchSchedule without = trip.At(0.35, biasA, circlesBack: false, chain: At(was), now: was.LaunchUT + 10.0);
+            LadderLaunch gone = Get(without, 0);
             Assert.Null(gone.CirclingBack);
             Assert.Equal(was.LaunchUT, gone.LaunchUT);
             Assert.Contains(logLines, x => x.Contains("[WARN]") && x.Contains("cannot fly the circling orbit of its way on"));
+            route = new Route { Id = "r-gone", Stops = new List<RouteStop> { new RouteStop() } };
+            RouteOrchestrator.RecordLadderBase(route, without, was.LaunchUT + 10.0);
+            Assert.True(StationLadder.SameWaits(was.Later, route.LadderBaseWaits));
         }
 
         // No wait at B meets the way back (one lap of B is one of A, and the way back is off): the
