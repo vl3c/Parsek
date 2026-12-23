@@ -190,6 +190,10 @@ namespace Parsek.Tests.Race.Sim
         internal readonly FakeClock Clock;
         internal readonly InMemoryRaceFolder Files = new InMemoryRaceFolder().With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
         private readonly FakeSyncedStore store;
+        /// <summary>The race as this PC reads it; without an end, unless a test says another one.</summary>
+        internal RaceManifest Race;
+        /// <summary>The bodies of this PC's game; null: not known.</summary>
+        internal ICollection<string> KnownBodies;
 
         // The save.
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
@@ -230,6 +234,8 @@ namespace Parsek.Tests.Race.Sim
 
         // The game that runs.
         private SyncMemory memory;
+        /// <summary>What the save's SHARED node says: every save has what the game knew then or earlier.</summary>
+        internal int SharedThrough;
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
@@ -244,6 +250,8 @@ namespace Parsek.Tests.Race.Sim
             Name = name;
             PlayerId = playerId;
             Clock = new FakeClock(now);
+            RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out Race, out _);
+            Race.EndRealTime = null;
             Mark = RaceLinkCodecTests.BuildLinkNode();
             Mark.SetValue(RaceLinkCodec.KeyPlayerId, playerId);
             NewGame();
@@ -252,17 +260,22 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>The space center the last scene was entered at.</summary>
         internal int Site => int.Parse(Mark.GetValue(RaceLinkCodec.KeySiteSlot), CultureInfo.InvariantCulture);
 
-        /// <summary>
-        /// Joins in the first look, as everybody does who joins at that moment, on site <paramref name="slot"/>.
-        /// </summary>
-        /// <param name="keepsRecord">Without the own copy of the join record a game settles no clash.</param>
-        internal void Join(bool keepsRecord, int slot = 2)
+        /// <summary>A look and a space center of the player's own: one of each to every player, so no two share one.</summary>
+        private int Seat => Math.Max(0, "1234".IndexOf(PlayerId[PlayerId.Length - 1]));
+
+        /// <summary>He joined where others are, in the look they all wear, and what is settled holds.</summary>
+        internal bool Settles;
+
+        /// <summary>Joins in the first look, as everybody does who joins at that moment, on site
+        /// <paramref name="slot"/>; without one on his own <see cref="Seat"/>.</summary>
+        internal void Join(int? slot = null)
         {
-            Mark = RaceLinkCodec.WithSlot(Mark, slot);
-            byte[] record = System.Text.Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.PlayerCfg(PlayerId, Name, slot: slot)));
+            Settles = slot != null;
+            Mark = RaceLinkCodec.WithSlot(Mark, slot ?? Seat);
+            byte[] record = System.Text.Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(
+                InMemoryRaceFolder.PlayerCfg(PlayerId, Name, Settles ? 1 : Seat, slot ?? Seat)));
             store.Write(Name, RacePaths.SharedPlayer(PlayerId) + "/" + RaceManifestCodec.PlayerFileName, record);
-            if (keepsRecord)
-                Files.Files[RacePaths.OwnPlayer] = record;
+            Files.Files[RacePaths.OwnPlayer] = record;
             Joined = true;
         }
 
@@ -270,6 +283,8 @@ namespace Parsek.Tests.Race.Sim
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
+        /// <summary>What the scene's last run of the exchange came to; null outside a scene.</summary>
+        internal SyncResult Result => driver != null ? ResultOf(driver) : null;
         /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
         internal string Share => memory.LoggedShare;
 
@@ -329,8 +344,9 @@ namespace Parsek.Tests.Race.Sim
             // As RaceSession.StartSync does.
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
-                Look = new StandingLook { DisplayName = Name, Look = local.Look, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
+                SharedThrough = SharedThrough,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                Look = new StandingLook { DisplayName = Name, Look = Settles ? local.Look : Seat, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
             NoteRivals();
@@ -385,6 +401,7 @@ namespace Parsek.Tests.Race.Sim
         internal bool Frame()
         {
             bool goesOn = driver.Step();
+            SharedThrough = driver.SharedThrough;
             NoteRivals();
             return goesOn;
         }
@@ -432,6 +449,11 @@ namespace Parsek.Tests.Race.Sim
                     lies.Add(new RaceArrival { SharedPath = request.SharedPath, Proof = request.Proof });
                 else
                     real.RequestCopy(request);
+            }
+
+            public void RequestDeletion(string sharedPath)
+            {
+                real.RequestDeletion(sharedPath);
             }
 
             public void Forget(string sharedPath)

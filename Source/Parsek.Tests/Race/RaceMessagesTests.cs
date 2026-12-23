@@ -190,5 +190,89 @@ namespace Parsek.Tests.Race
             world.Reached(Bogdan, Landing, Day(30));
             Assert.Equal("bBogdan took Mun Landing: day 30 beats your day 42", Since(told, world.Board()).Messages.Single());
         }
+
+        // ------------------------------------------------------------------ the end (R6-08)
+
+        /// <summary>The final board of a world written as in <see cref="World"/>; "carol -" is not on it.</summary>
+        private static RaceFinal Final(string dates, params string[] absent)
+        {
+            var world = new BoardFixture();
+            foreach (string player in new[] { Ana, Bogdan, Carol }.Except(absent))
+                world.Of(player);
+            Add(world, dates, Landing);
+            var race = new RaceManifest { LadderId = RaceFormat.LadderStandard1, EndRealTime = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
+            var players = world.Board().Players.ToList();
+            foreach (RacePlayerRecord player in players)
+                player.BeforeEnd = player.Applied;
+            return RaceFinal.Compute(race, players, null, race.EndRealTime.Value);
+        }
+
+        private static RaceNews After(RaceTold told, RaceBoard now, RaceFinal final)
+        {
+            return RaceMessages.Since(told, now, Ana, GameCalendar.StockKerbin, true, final);
+        }
+
+        private static RaceTold NextGame(RaceTold told)
+        {
+            return RaceTold.Read(told.Write());
+        }
+
+        [Theory]
+        [InlineData("bogdan 40, ana 42", "The race is over: Bogdan wins")]
+        [InlineData("ana 42", "The race is over: you win")]
+        [InlineData("bogdan 40, carol 40", "The race is over: Bogdan and Carol are joint winners")]
+        [InlineData("bogdan 40, ana 40", "The race is over: you and Bogdan are joint winners")]
+        [InlineData("", "The race is over: nobody holds a first")]
+        public void TheEndIsSaidOnce_AlsoAWeekLate(string dates, string said)
+        {
+            RaceBoard board = World(dates);
+            foreach (RaceTold told in new[] { null, Told(board), Told(World("ana 1")) })
+            {
+                RaceNews news = After(told, board, Final(dates));
+                Assert.Equal(new[] { said }, news.Messages);
+                Assert.Empty(After(news.Told, board, Final(dates)).Messages);
+                Assert.Same(news.Told, After(news.Told, board, Final(dates)).Told);
+                Assert.Empty(After(NextGame(news.Told), board, Final(dates)).Messages);
+            }
+        }
+
+        [Theory]
+        [InlineData("ana 42, carol 40", "A late share changed the final board: Carol wins now")]
+        [InlineData("ana 42, bogdan 42", "A late share changed the final board: you and Bogdan are joint winners now")]
+        [InlineData("ana 41", "A late share changed the final board")]
+        [InlineData("ana 42", null)]
+        [InlineData("ana 42, bogdan 43", null)]
+        public void ALateShare_IsSaidOnce_WhenItChangesTheFinalBoard(string late, string said)
+        {
+            RaceBoard board = World("ana 42");
+            RaceTold told = NextGame(After(Told(board), board, Final("ana 42")).Told);
+            RaceNews news = After(told, World(late), Final(late));
+            Assert.Equal(said != null ? new[] { said } : new string[0], news.Messages);
+            Assert.Empty(After(NextGame(news.Told), World(late), Final(late)).Messages);
+        }
+
+        /// <summary>The window shows them, and the log.</summary>
+        [Fact]
+        public void AfterTheEnd_AFirstThatChangesHands_SendsNothing()
+        {
+            RaceBoard board = World("ana 42");
+            RaceTold told = After(Told(board), board, Final("ana 42")).Told;
+            RaceNews news = After(told, World("ana 42, bogdan 30"), Final("ana 42"));
+            Assert.Empty(news.Messages);
+            Assert.Single(news.Changes);
+            Assert.NotNull(news.Told.End);
+        }
+
+        /// <summary>A player whose file does not read for a while: the next look has it again.</summary>
+        [Fact]
+        public void APlayerMissingFromTheFinalBoard_IsNoNews()
+        {
+            RaceBoard board = World("bogdan 40, ana 42");
+            RaceTold told = After(null, board, Final("bogdan 40, ana 42")).Told;
+            RaceNews news = After(told, board, Final("ana 42", Bogdan));
+            Assert.Empty(news.Messages);
+            Assert.Same(told, news.Told);
+            Assert.Equal(new[] { "The race is over: Carol wins" }, After(null, board, Final("carol 9", Bogdan)).Messages);
+        }
     }
 }

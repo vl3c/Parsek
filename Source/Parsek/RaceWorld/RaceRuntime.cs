@@ -134,6 +134,9 @@ namespace Parsek
         /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>
         internal RaceBoard Board => Session.Sync.Board;
 
+        /// <summary>The board at the race's end, worked out with <see cref="Board"/>; null while the race goes on.</summary>
+        internal RaceFinal Final => Session.Sync.Final;
+
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
         /// a sync program keeps online can hold the read for seconds (design 15.9).

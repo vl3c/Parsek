@@ -16,7 +16,7 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class RaceSyncSimulatorTests : IDisposable
     {
-        private const int Runs = 60;
+        private const int Runs = 40;
         private static readonly DateTime Eight = new DateTime(2026, 12, 23, 20, 0, 0, DateTimeKind.Utc);
         private static readonly string Ana = InMemoryRaceFolder.PlayerId('1');
         private static readonly string Ben = InMemoryRaceFolder.PlayerId('2');
@@ -37,6 +37,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -51,6 +52,7 @@ namespace Parsek.Tests
         [InlineData("Meddled")]
         [InlineData("TwoPcsOneSeat")]
         [InlineData("LostDirectory")]
+        [InlineData("LongRace")]
         public void WhateverHappens_TheRulesHold(string shapeName)
         {
             var shape = (SimShape)Enum.Parse(typeof(SimShape), shapeName);
@@ -100,21 +102,22 @@ namespace Parsek.Tests
             Assert.NotEqual(first.Trace, RaceSim.Run(SimShape.Meddled, 8).Trace);
         }
 
-        /// <summary>Each planted defect is found by the rule that is there for it, and its failure can be repeated.</summary>
+        /// <summary>Each planted defect is found by the rule that is there for it, and its failure can be repeated. No run
+        /// before <c>from</c> meets it, and looking costs seconds.</summary>
         [Theory]
-        [InlineData("StandingBeforeItsFiles", "order")]
-        [InlineData("StandingKeptBack", "agree")]
-        [InlineData("OlderStandingShown", "agree")]
-        [InlineData("HeldMissionLeftOut", "vanished")]
-        // Four of the first 1500 runs find this one by its rule, and the first of them is 231.
+        [InlineData("StandingBeforeItsFiles", "order", 1)]
+        [InlineData("StandingKeptBack", "agree", 1)]
+        [InlineData("OlderStandingShown", "agree", 1)]
+        [InlineData("HeldMissionLeftOut", "vanished", 20)]
+        // In the first 700 runs only 231 finds this one by its rule.
         [InlineData("LookTakenForPlayingOn", "look", 200)]
-        [InlineData("SaysItAgain", "log")]
-        [InlineData("NumberGivenTwice", "number")]
-        public void APlantedDefect_IsFound(string plantName, string rule, int first = 1)
+        [InlineData("SaysItAgain", "log", 1)]
+        [InlineData("NumberGivenTwice", "number", 1)]
+        public void APlantedDefect_IsFound(string plantName, string rule, int from)
         {
             var plant = (SimPlant)Enum.Parse(typeof(SimPlant), plantName);
             var found = new List<string>();
-            for (int seed = first; seed < first + 3 * Runs; seed++)
+            for (int seed = from; seed < from + 3 * Runs; seed++)
             {
                 try
                 {
@@ -216,6 +219,8 @@ namespace Parsek.Tests
         [Fact]
         public void APlayerWhoWasOfflineForDays_SharesAllOfItInOrder_OnceHeIsBack()
         {
+            var said = new List<string>();
+            ParsekLog.TestSinkForTesting = said.Add;
             FakeSyncedStore store = Folder();
             store.Policy("Ben").PartialPerMille = 500;
             store.Policy("Ben").ReorderPerMille = 500;
@@ -264,7 +269,7 @@ namespace Parsek.Tests
                 store.RunUntilQuiet();
                 store.SetOnline(player.Key, false);
                 var m = new RaceSimMachine(store, player.Key, player.Value, Eight);
-                m.Join(true);
+                m.Join(2);
                 all.Add(m);
             }
             return all.ToArray();

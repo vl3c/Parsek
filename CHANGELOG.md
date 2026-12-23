@@ -24,6 +24,8 @@ Not released yet.
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
 - **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
   one from them, also after you were away. (MP-RACE-MESSAGES)
+- **When a multiplayer game's end date has passed, the Space Race window and a message name the
+  winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
 - **If two friends join at the same moment and get the same space center, the later one moves** to

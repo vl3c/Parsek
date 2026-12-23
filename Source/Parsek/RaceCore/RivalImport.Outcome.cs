@@ -52,7 +52,7 @@ namespace Parsek
         /// </summary>
         internal void Report(SyncPorts syncPorts, ImportingPlayer player, SyncResult result)
         {
-            if (ports == null)
+            if (ports == null || self.EndRealTime != player.EndRealTime)
                 ReadKnown(syncPorts, player);
             Fill(result);
         }
@@ -69,6 +69,8 @@ namespace Parsek
                 isConcluded = true;
                 Settle(result);
             }
+            if (isConcluded && !isPruned)
+                Prune();
             bool isIdle = !HasWork && !ports.Transport.HasWork;
             if (isIndexDue && (isConcluded || isIdle))
                 WriteIndex();
@@ -297,7 +299,7 @@ namespace Parsek
             var verdict = new RivalStandingVerdict
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
-                Manifest = rival.Record, Marks = rival.Witness.Marks(), Disagreements = new List<string>(rival.Disagreements),
+                BeforeEnd = LastBeforeEnd(rival), Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(), Disagreements = new List<string>(rival.Disagreements),
             };
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;

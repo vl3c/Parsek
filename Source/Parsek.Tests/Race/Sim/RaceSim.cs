@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.Race.Sim
@@ -18,6 +19,8 @@ namespace Parsek.Tests.Race.Sim
         TwoPcsOneSeat,
         /// <summary>A PC loses the save's race directory.</summary>
         LostDirectory,
+        /// <summary>Weeks go by, so files that are of no use any more are deleted (design 6.3).</summary>
+        LongRace,
     }
 
     /// <summary>One thing that happens.</summary>
@@ -81,7 +84,7 @@ namespace Parsek.Tests.Race.Sim
             this.plant = plant;
             schedule = SimSchedule.FromSeed(seed);
             store = new FakeSyncedStore(schedule);
-            checks = new RaceSimChecks(store, RivalAsTaken);
+            checks = new RaceSimChecks(store, RivalAsTaken, shape == SimShape.LongRace);
         }
 
         /// <summary>
@@ -107,7 +110,8 @@ namespace Parsek.Tests.Race.Sim
             RaceSimMachine playing = null;
             Action<string> before = ParsekLog.TestSinkForTesting;
             Func<bool> rewatch = RaceFreeze.Install(() => playing != null && playing.IsRewatching);
-            ParsekLog.TestSinkForTesting = line => sim.checks.Hear(line);
+            // The one number of a run that the computer decides.
+            ParsekLog.TestSinkForTesting = line => sim.checks.Hear(Regex.Replace(line, "tookMs=[0-9]+", "tookMs=n"));
             try
             {
                 sim.onTurn = m => playing = m;
@@ -201,10 +205,9 @@ namespace Parsek.Tests.Race.Sim
             byte[] race;
             if (m.Joined || !store.TryOpen(m.Name, RaceFile, out race, out _) || !RaceCfgText.TryParse(race, out _, out _))
                 return false;
-            // The first has the creator's site. All others join on one site, and all wear one look, which they
-            // settle in the runs that are about nothing else.
-            bool settles = shape == SimShape.Race;
-            m.Join(settles, settles && m == machines[0] ? RaceSlots.CreatorSlot : 2);
+            // Two looks or sites that are one get settled in the runs that are about nothing else: there the first has
+            // the creator's site, all others join on one, and all wear one look.
+            m.Join(shape == SimShape.Race ? m == machines[0] ? RaceSlots.CreatorSlot : 2 : (int?)null);
             return true;
         }
 
@@ -233,6 +236,8 @@ namespace Parsek.Tests.Race.Sim
                 CopySave();
             if (step == Steps / 2 && shape == SimShape.LostDirectory)
                 LoseDirectory(machines[0]);
+            if (step % 6 == 0 && shape == SimShape.LongRace)
+                LaterThisWeek(1 + Draw(3));
             foreach (RaceSimMachine held in machines.Where(x => x.IsHindered))
             {
                 if (OneIn(9))
@@ -331,6 +336,13 @@ namespace Parsek.Tests.Race.Sim
                     m.Clock.AdvanceReal(TimeSpan.FromMinutes(7));
             }
             checks.Look();
+        }
+
+        private void LaterThisWeek(int days)
+        {
+            machines.ForEach(m => m.Clock.AdvanceReal(TimeSpan.FromDays(days)));
+            Wait(1);
+            trace.Add(days.ToString(CultureInfo.InvariantCulture) + " days later");
         }
 
         private void StartGame(RaceSimMachine m)
@@ -609,8 +621,10 @@ namespace Parsek.Tests.Race.Sim
             b.Flights = Copy(a.Today ?? a.Flights);
             b.Flies = a.Today != null ? a.TodayFlies : a.Flies;
             b.TakenBack.UnionWith(a.TakenBack);
+            b.SharedThrough = a.SharedThrough;
             b.Joined = true;
             b.Mark = a.Mark;
+            b.Settles = a.Settles;
             // The folder's files come to the new PC.
             store.SetOnline(b.Name, false);
             store.SetOnline(b.Name, true);
@@ -626,7 +640,12 @@ namespace Parsek.Tests.Race.Sim
             foreach (string path in m.Files.Files.Keys.Where(p => all || p != RaceManifestCodec.LocalFileName).ToArray())
                 m.Files.Files.Remove(path);
             if (all)
-                m.Files.With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
+            {
+                // As Settings makes it anew, once the player has named the folder again.
+                ConfigNode local = InMemoryRaceFolder.LocalCfg();
+                local.SetValue(RaceManifestCodec.KeyLastStandingDigest, RaceSync.DigestNotKnown, true);
+                m.Files.With(RaceManifestCodec.LocalFileName, local);
+            }
             m.LoseRivals();
             checks.LoseDirectory(m);
             trace.Add("the race directory of " + m.Name + " is gone" + (all ? "" : ", but for local.cfg"));
@@ -682,6 +701,20 @@ namespace Parsek.Tests.Race.Sim
                 throw new SimFailure("agree", open);
             if (shape == SimShape.TwoPcsOneSeat)
                 return;
+            // Once to see what is of no use, and once to delete it; and then the rivals.
+            for (int round = 0; round < 3 && shape == SimShape.LongRace; round++)
+            {
+                LaterThisWeek(4);
+                foreach (RaceSimMachine m in machines)
+                {
+                    Leave(m);
+                    Play(m, MaxFrames);
+                }
+                store.RunUntilQuiet();
+                checks.Look();
+            }
+            if (shape == SimShape.LongRace)
+                checks.LookAtClutter();
             foreach (RaceSimMachine m in machines)
             {
                 // An own file that was found damaged is made again in the next scene, and an older standing that

@@ -26,6 +26,11 @@ flown.` on a switch to one in flight, and the same with `renamed` when stock's r
 one; the Tracking Station's Fly, Delete and Recover refusals use this text for a rival's ghost in place of
 theirs. The map ghost menu has no Watch entry on it. Nothing changes in single player.
 
+SURFACE CHANGE 2026-12-23, the end of a race (owner rulings 2026-11-15, multiplayer R6-02, R6-03, R6-07
+and R6-08, todo MP-NO-RETAKES and MP-RACE-END): the Space Race window (3.7d) gains the time left beside the
+game's name, after the end a line with the winner and the buttons `Final board` and `Now`, and three marks.
+The race's one message site says the result once, and no more changes of hands after it.
+
 STRUCTURAL CHANGE 2026-12-23, the Space Race window (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R4-09 and R4-10, todo MP-SPACE-RACE-WINDOW): one new window (3.7d) with a launcher in
 the main window (3.1), both only in a running multiplayer game, in both modes and both scenes. So
@@ -1916,7 +1921,8 @@ Top to bottom:
 
 | part | what it shows |
 |---|---|
-| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text |
+| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
+| the result (only with a final board) | `Ana wins with 14.00 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
 | first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
 | one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
@@ -1933,7 +1939,9 @@ A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another pla
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
 stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
 `?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
-not checked here, `*` cannot be watched here because this game lacks the body. (SURFACE CHANGE 2026-12-23:
+not checked here, `*` cannot be watched here because this game lacks the body; in a game with "No
+retakes" `s` flown after the player's game had seen a rival's (0 points) and `#` cannot be checked for that; and `>`
+first shared after the end. (SURFACE CHANGE 2026-12-23:
 `!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
@@ -1948,12 +1956,12 @@ not a button. What does not fit the strip's 248 characters is left out, the leas
 
 A name too long for its column ends in dots. (SURFACE CHANGE 2026-12-23, after the first pictures: 900
 instead of 760 wide, the table's columns under their headers, black on the holder's color, a solid
-background, a title in stock's own color.) `RACE-9` checks on the five sample boards that no text is cut
+background, a title in stock's own color.) `RACE-9` checks on the seven sample boards that no text is cut
 and no column is off its header.
 
 The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
 choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
-file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, five
+file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, seven
 sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
 
 ### 3.8 Parsek - Settings
@@ -2361,6 +2369,7 @@ message; its texts are in the table.
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Multiplayer, the race is over | the same 1 | once, at the first look after the end date that could see the rivals: `The race is over: Bogdan wins`, `you win`, `you and Bogdan are joint winners`, `nobody holds a first`; later only when a share from before the end that came late changes who holds what: `A late share changed the final board: Carol wins now` (owner, 2026-11-15). No change of hands is told after the end. Never in flight |
 | Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun Landing: day 30 beats your day 42`, `Mun Landing is yours: day 31 beats Bogdan's day 40`, `Mun Landing is yours now: day 42`, `Bogdan now holds Mun Landing: day 50`, `Bogdan matched your day 42 on Mun Landing: you share its points`, `You share Mun Landing with Bogdan: day 42`, `Bogdan no longer shares Mun Landing with you`; at most two at once, else `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...` after a load). The time of day joins when both dates are on one day. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game`, `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |

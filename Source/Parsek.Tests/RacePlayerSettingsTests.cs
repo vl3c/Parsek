@@ -97,6 +97,8 @@ namespace Parsek.Tests
             RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
             Assert.Equal("Vera", next.Local.DisplayName);
             Assert.Equal(1, next.Local.Look);
+            // They may have shared before: an own mirror that is empty waits for the folder.
+            Assert.Equal(RaceSync.DigestNotKnown, next.Local.LastStandingDigest);
         }
 
         [Fact]

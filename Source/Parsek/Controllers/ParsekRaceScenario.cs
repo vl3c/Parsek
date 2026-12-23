@@ -40,6 +40,7 @@ namespace Parsek
         private bool held;
         private RaceSession session;
         private List<IRaceScenarioChild> childHandlers = new List<IRaceScenarioChild>();
+        private RaceSharedMark shared = new RaceSharedMark();
 
         /// <summary>The parsed race mark, or null when the mark is held verbatim (inert, newer, invalid).</summary>
         internal RaceLink Link => link;
@@ -47,8 +48,9 @@ namespace Parsek
         public override void OnAwake()
         {
             // The children of the race scenario node register here, one handler each with its own
-            // LoadReconcilePolicy row (R3E-15 adds RACE_FACTS). Empty until then.
-            childHandlers = new List<IRaceScenarioChild>();
+            // LoadReconcilePolicy row (R3E-15 adds RACE_FACTS).
+            shared = new RaceSharedMark();
+            childHandlers = new List<IRaceScenarioChild> { shared };
         }
 
         public override void OnLoad(ConfigNode node)
@@ -78,6 +80,8 @@ namespace Parsek
             }
             held = false;
             int handled = RaceScenarioChildren.DispatchLoad(keptNode, childHandlers);
+            if (session != null)
+                session.SharedThrough = shared.Through;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Mark loaded: raceId={0} playerId={1} slot={2} format={3} children={4} handled={5}",
                 link.RaceId, link.PlayerId, link.SiteSlot, link.RaceLinkFormat,
@@ -133,6 +137,7 @@ namespace Parsek
         public override void OnSave(ConfigNode node)
         {
             bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
+            shared.Note(RaceSession.Current?.Sync.SharedThrough ?? 0);
             int handlerWritten;
             int written = RaceScenarioChildren.WriteBack(
                 keptNode, node, verbatim ? null : childHandlers, out handlerWritten);

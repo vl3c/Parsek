@@ -302,7 +302,8 @@ namespace Parsek
                     return LocalNewer;
                 if (reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal))
                     return RaceSetupReasons.With(LocalNotWritten, reason);
-                local = session.Local != null ? session.Local.Copy() : new RaceLocal { Look = -1 };
+                local = session.Local != null ? session.Local.Copy()
+                    : new RaceLocal { Look = -1, LastStandingDigest = RaceSync.DigestNotKnown };
             }
             local.DisplayName = local.DisplayName ?? session.DisplayName;
             if (local.Look < 0)

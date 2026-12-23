@@ -801,9 +801,10 @@ Dropped: replaced by R1-06 (OV-11).
     before. `LookAtOlderSave` draws every save but one that holds a flight never shared and lacks one that was (R3E-17's one exception).
   - **A run is `RaceSim.Run(shape, seed)`**: 90 drawn steps, then everything comes to rest. A failure starts
     with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
-    same way. Four shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
+    same way. The shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
     (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
-    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
+    `TwoPcsOneSeat` and `LostDirectory`; with R3E-21 a fifth, `LongRace`, in which weeks pass and files get old
+    (rule `clutter`). Forty runs of each are committed; 1 to 500 of each were looked at with R3E-21; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
     of `Meddled` and 1 to 1000 of the others when `vanished` was put right.
   - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
     (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
@@ -816,17 +817,17 @@ Dropped: replaced by R1-06 (OV-11).
     and each standing in sight has its files) and `rest` (another scene changes nothing).
   - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and six planted
     defects (`SimPlant`) are each found by the rule that is there for them.
-  - **The import's seam is `RaceSim.Rival`**, one line: until **R3E-18** is there, `PlainRivalReader` reads the
-    shared folder itself. R3E-18 answers there with its verdict's `Shared`, and all of this tests the import;
-    the planted "drops every second import" is `OlderStandingShown` until then. Owed by R3E-18 with it: its
-    messages, "receiving n of m" and nothing imported while the own flight is not out.
-  - **What R3E-20 and R3E-29 have to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
-    one seat, and a PC without its race directory, which may stay held as `shared-newer:` or `conflict:`. The other rules
-    hold there today. R1-27 added its five told cases, and the players of `SimShape.Race` join on one site in one look: at
-    rest no look is worn twice, and of two on one site the later has flown.
-  - **Since R3E-19 `RaceSim.Rival` is the import's own verdict** (`RaceSimMachine.VerdictOf`), and `PlainRivalReader` is left
-    to the planted defects. A new rule, `accused`: an honest race marks nobody, and at rest, with everything put back, no
-    PC has a mark. `log` gives the line of an applied standing its place once per player and number in a game.
+  - **The import's seam is `RaceSim.Rival`**: since R3E-19 the import's own verdict (`RaceSimMachine.VerdictOf`), so all of
+    this tests the import. `PlainRivalReader` reads the shared folder itself and is left to the planted defects. A file of
+    a rival that stays cut off for three looks passes for a changed one, and its standing is withdrawn; `back` and `accused`
+    let that pass, `agree` wants it back at the end.
+  - **What R3E-20 has to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
+    one seat, which may stay held as `shared-newer:` or `conflict:`. The other rules hold there today; what one of the two
+    says after it took the other's standings in is what its own save holds. A PC without its race directory has to
+    agree like any other since R3E-29. R1-27 added its five told cases, and the players of `SimShape.Race` join on one
+    site in one look: at rest no look is worn twice, and of two on one site the later has flown.
+  - **A rule of R3E-19, `accused`:** an honest race marks nobody, and at rest, with everything put back, no PC has a
+    mark. `log` gives the line of an applied standing its place once per player and number in a game.
   - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
     compare contents, and `TryPeek` looks without opening. `FakeRaceTransport` answers a file kept online that is opened
     without a connection with an error; it threw.
@@ -1133,6 +1134,15 @@ after the end date are T-37 (wave 12).
 - **Registers:** none.
 - **Size:** M. **Depends on:** T-16, T-18, R4-04. **PC:** no.
 - **Risk:** low.
+- **As built** (2026-12-23, branch `mp/r6-07-final-board`): `Source/Parsek.Tests/SameFilesSameBoardPropertyTests.cs`,
+  200 races in ten cases of about 5 s. It has the inputs of R4-05, R6-01, R6-02 and R6-03 from the start.
+  - The files come from T-16's builder and are given to T-18's machines share by share. A PC whose
+    save holds none of its flights shares nothing new itself, as a look at an older save does.
+  - Every PC's present and final board are compared with the board worked out from the builder's
+    standings, so they cannot all be wrong together. `CannotWatchHere` is left out: it is about this PC.
+  - The shared folder is cleared by `KeepRule` before the end, and in half the races one PC looks only then.
+  - Found by it: a PC that never had a rival's older standing marked his dates "history incomplete"
+    under "no retakes", and with R3E-19's receipts it would have scored them otherwise than the rest.
 
 ### T-32 Lane RACE-7-holder-change-folder-update
 

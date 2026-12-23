@@ -222,7 +222,7 @@ namespace Parsek.Tests.Race
         [InlineData("a misspelt milestone", "wrong=0", "wrong=1")]
         [InlineData("a missing body", "absentBodies=0", "absentBodies=1")]
         [InlineData("skipped: the window", ".*WindowDraws.*", "")]
-        [InlineData("a sample board not drawn", "boards=5", "boards=4")]
+        [InlineData("a sample board not drawn", "boards=7", "boards=6")]
         [InlineData("the save is not put back", ".*Disk-only batch isolation torn down.*", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

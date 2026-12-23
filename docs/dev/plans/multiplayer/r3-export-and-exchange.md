@@ -1960,6 +1960,38 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   pruned only on import ticks outside FLIGHT.
 - **Proof:** `KeepRuleTests`; prune tests with T-02's `FakeClock`; `endRealTime` from
   R1-08's `RaceManifest`.
+- **As built, the own files (2026-12-23):**
+  - **When:** once per poll, only while the share reads `UpToDate` (everything is out and nothing is held), never
+    in a flight, on the way to the main menu, or while `race.cfg` does not read (it says whether there is an end).
+  - **What is not known is kept.** When one of the 3 newest standings or the last before the end does not
+    read, or one above that last one does not (it may be it), nothing is deleted.
+  - **Order:** the file in the shared folder first (`IRaceTransport.RequestDeletion`), the own one when that is
+    answered. So a file that is still there is always found again by the next poll, and a mark in
+    `own/index.cfg` (`copiedOut`) goes with the last of the two. At most 100 files a poll.
+  - **What a deleted standing said** stays in `own/index.cfg` (`OwnHistory`): every flight's id with its ends, which
+    tells a look at an older save from playing on, and the number each date was first shared under. That is
+    written before the first file goes; when it cannot be, nothing goes. It survives another `indexVersion`.
+  - A file that is of use again (an older version of a flight came back) gets its three days anew, and a mark
+    later than the clock counts from now.
+  - `.parsek-part` files in the own shared subfolder go the same way. Other names there are left alone.
+  - **For R3E-20:** a kept standing older than the 3 newest has no files here any more, so
+    `TakeNext` passes it over where the shared folder lost it. To put it back it must go out without them.
+- **As built, what this PC keeps of the rivals (2026-12-23, `RivalImport.Prune.cs`):**
+  - **When:** once per poll, after the import has concluded for every rival, never in a flight and never while
+    `RaceFreeze` holds the writes or `race.cfg` does not read (it says whether there is an end). No three days here: nobody is on the way to a file of the own cache. At most
+    100 files a poll, for all rivals together.
+  - **The same `KeepRule`**, over the standings up to the one in effect. The standing that counts at the end stays
+    with its files, also when it is much older than the 3 newest.
+  - **Nothing of a rival is deleted** while a standing that decides does not read, or while a newer standing is
+    withdrawn for a wrong file: it still names the right ones.
+  - Standings of a newer race format are kept for the update that reads them. A name that is not one of the
+    exchange's is left alone; a `.parsek-part` file goes with the whole name it stands for.
+  - A deleted standing is not fetched again in the same visit (`RivalState.AfterEnd`). In a later one it is not
+    asked for either: the import asks for the newest one and, after the end, for the last one before it.
+  - **The import also fetches what "no retakes" asks for:** in a race with that rule, every standing that a date
+    of the rival's newest or counting one names as `since`, when this PC never had it (`IsFirstOfADate`). Its
+    flights' files may be gone; only one that could count at the end waits for them.
+  - `RivalStandingVerdict.BeforeEnd` and `.Kept` are filled from the same standings, each read once in a visit.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-11, R3E-18. **PC:** no.
 - **Risk:** low.
 
@@ -2276,6 +2308,37 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
   is exported until it is back; a changed standing in the middle: the good ones before it are taken;
   a folder pruned by R3E-21 (kept: some old `since` standings and the last 20): every one is taken;
   R6-11 gains the "no retakes" row (a new PC loses no first).
+- **As built (2026-12-23):**
+  - **When:** it belongs to the first questions of a poll (`RaceSync.IsAsking`), so a run says `asking` until it is
+    done, and the export sees the whole mirror. It ends for this visit of the save (`SyncMemory.HistoryIsHere`)
+    once the mirror held all that the folder has. What comes after that is from another PC that plays the same save
+    now: `shared-newer:` holds this one until the save is loaded again, or R3E-20 decides.
+  - **A save from an older backup** goes the same way: only the standings that the mirror lacks are asked for.
+  - **Judged before it counts:** a standing arrives in `incoming/own/`, and goes to `own/standings/` when it is whole, this
+    player's and does not contradict the one before it. The oldest first, so a cut leaves a mirror to go on
+    from. `prevSeq = 0` contradicts nothing: its writer could read none of the older ones. The first that does not
+    come or fit ends it for this poll (`own mirror not rebuilt past:`, once), and the next poll tries again.
+  - **The files of flights and missions** that `KeepRule` keeps are then asked for where the own mirror lacks them, at
+    the first poll of every visit, so it also mends a mirror that lost one. They hold nothing up: what does not
+    come is derived again. The index's notes of what they were derived from are not brought back.
+  - **`race.cfg`** is put back from the shared copy when the save's own does not read. The session holds the
+    race's settings from the next scene on.
+  - **The hold is `own-history`:** the mirror is empty, this player shared before, and the folder does not answer.
+    "Shared before" is the digest in `local.cfg`; `not-known` stands there when `local.cfg` was lost, also after Settings made
+    it anew. An empty mirror no longer reads as "nothing new" by that digest.
+  - **It also holds while the folder may still be arriving** (added after the review). A new PC's sync program
+    brings the files one by one, and a standing written in between would take a number that is given out. So
+    the save itself remembers the highest own number that was in the shared folder: `SHARED { through }` in the
+    race scenario node (`RaceSharedMark`, the first `IRaceScenarioChild`, with its `LoadReconcilePolicy` row). While
+    the mirror ends below it nothing is exported, and every poll asks again. A save that is older than the last
+    share catches up from the folder: a number that is there and in the own mirror too was shared. One that is
+    only in the folder can be anybody's file and raises nothing. Three days after the folder first
+    answered without them (`RaceSync.HistoryArrivesIn`, `historyAwaitedSince` in `own/index.cfg`) it goes on with what is
+    there, with one WARN: nobody has the rest. Not noticed: a standing that went out after the last save was
+    written, or before this build. Its number may then be given out twice, which R3E-20 has to solve.
+  - **The own join record** (`own/player.cfg`) comes back with the first look too, if it is this player's: the import reads it.
+  - **An `own/index.cfg` that another program holds open** is asked for again at every run and not written until
+    then (`own-index:`): it alone knows the dates of deleted standings.
 - **Registers:** log tags; `RaceSyncDriver.cs` order of steps.
 - **Size:** S. **Depends on:** R3E-11, R3E-16, R3E-18. **PC:** no.
 - **Risk:** medium; it writes what the player's history is, so it accepts only a whole chain.
