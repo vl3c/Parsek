@@ -103,7 +103,7 @@ namespace Parsek.InGameTests
                     pair.Value.PutBack(pair.Key);
                 race?.Looks.Start();
             }
-            ParsekLog.Info("InGameTest", $"RaceLooks: looks={looks} crewDressed={dressed} joined={joined} dyed={dyed} raceLook={race?.Look ?? -1}");
+            ParsekLog.Info("InGameTest", $"RaceLooks: looks={looks} crewDressed={dressed} joined={joined} raceLook={race?.Look ?? -1} dyed={dyed}");
         }
 
         private static ProtoCrewMember Add(KerbalRoster roster, List<ProtoCrewMember> added, ProtoCrewMember.KerbalType type)

@@ -2039,6 +2039,8 @@ orbit line while it is on an orbit (R3W-18, `RivalMapPresence`, branch `mp/r3w-1
 focused and targeted; flying, deleting, recovering or renaming it is refused with a text that names it as a
 rival's (R3W-19, branch `mp/r3w-19-whose-ghost`).
 The Tracking Station shows the same icons and lists the rivals (R3W-20, `ParsekTrackingStationRivalLane`, same branch).
+A rival's row in that list has its icon in the player's color too (owner ruling 2026-12-23, `GhostTrackingRowColorPatch`);
+own icons keep stock's grey. Open: white, the color of the base suit, is close to that grey (picture owed to the owner).
 
 Decided in it:
 

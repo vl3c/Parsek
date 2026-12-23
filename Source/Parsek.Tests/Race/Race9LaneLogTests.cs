@@ -115,7 +115,7 @@ namespace Parsek.Tests.Race
         {
             Assert.Equal(1, link.SiteSlot);
             Line("RaceLooksInGameTests.cs", "InGameTest", "RaceLooks: looks=", RaceLookTable.LookCount.ToString(),
-                " crewDressed=", "16", " joined=", (2 * RaceLookTable.LookCount).ToString(), " raceLook=", "1");
+                " crewDressed=", "16", " joined=", (2 * RaceLookTable.LookCount).ToString(), " raceLook=", "1", " dyed=", "3");
             Line("RaceSuitPickerInGameTests.cs", "InGameTest", "RaceSuitPicker: suits=", "4", " choices=", "4", " labelWidth=", "150");
         }
 

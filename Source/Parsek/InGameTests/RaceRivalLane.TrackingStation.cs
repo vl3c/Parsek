@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using HarmonyLib;
 using KSP.UI.Screens;
+using Parsek.Patches;
 using UnityEngine;
 
 namespace Parsek.InGameTests
@@ -41,6 +42,8 @@ namespace Parsek.InGameTests
                     yield break;
                 }
 
+                Color stockIcon = ((UnityEngine.UI.Image)GhostTrackingRowColorPatch.IconImage.GetValue(
+                    UnityEngine.Object.FindObjectOfType<SpaceTracking>().listItemPrefab.iconSprite)).color;
                 double ut = flight.StartUT + 0.3 * (flight.EndUT - flight.StartUT);
                 double giveUp = Time.realtimeSinceStartup + 20.0;
                 while (lane.Map.PidOf(flight) == 0u && Time.realtimeSinceStartup < giveUp)
@@ -59,6 +62,19 @@ namespace Parsek.InGameTests
                 SpaceTracking station = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
                 Traverse stock = Traverse.Create(station);
                 InGameAssert.IsTrue(stock.Field("trackedVessels").GetValue<List<Vessel>>().Contains(ghost), "The station lists it");
+                Color color = new RivalStyleSource(race.Rivals.Looks).StyleOf(flight).Color;
+                int ownRows = 0, rivalRows = 0;
+                foreach (TrackingStationWidget row in stock.Field("vesselWidgets").GetValue<List<TrackingStationWidget>>())
+                {
+                    Color icon = ((UnityEngine.UI.Image)GhostTrackingRowColorPatch.IconImage.GetValue(row.iconSprite)).color;
+                    bool rival = GhostMapVessels.TryGetForeignOwner(row.vessel.persistentId, out _);
+                    InGameAssert.IsTrue(icon == (rival ? color : stockIcon), "The list icon of " + row.vessel.vesselName + ", got " + icon);
+                    if (rival)
+                        rivalRows++;
+                    else
+                        ownRows++;
+                }
+                InGameAssert.IsTrue(rivalRows > 0, "The rival has a row");
 
                 stock.Method("SetVessel", ghost, false).GetValue();
                 InGameAssert.IsTrue(stock.Field("selectedVessel").GetValue<Vessel>() == null, "A click selects no vessel");
@@ -94,8 +110,8 @@ namespace Parsek.InGameTests
                 InGameAssert.IsFalse(FlightGlobals.FindVessel(again, out _), "Its vessel is gone");
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
-                    "RaceRivalLane station vessel OK: player={0} rec={1} pid={2} again={3}", playerId,
-                    flight.Header.RecordingId, pid, again));
+                    "RaceRivalLane station vessel OK: player={0} rec={1} pid={2} again={3} rows={4} ownRows={5}", playerId,
+                    flight.Header.RecordingId, pid, again, rivalRows, ownRows));
             }
             finally
             {

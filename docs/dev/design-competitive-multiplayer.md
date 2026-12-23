@@ -1829,7 +1829,9 @@ headless race core.
 
 Each look's UI color is fixed by the mod to match the suit's dominant color: white for the base
 suit, green for the slim suit (a dark olive gray, too dark for a line on the map), blue for the
-vintage suit, orange for the future suit (spike S3, 2026-12-23). The color is used for that player's ghost labels and map icons, orbit
+vintage suit, orange for the future suit (spike S3, 2026-12-23). The color is used for that player's ghost labels and map icons, the icon
+of their row in the Tracking Station's list (owner, 2026-12-23: every rival icon in map view and in the Tracking Station
+has a tinge of its player's color, and the player's own icons stay grey as in singleplayer), orbit
 lines, and their column and cells in the Space Race window. The color belongs to the look
 and is not chosen separately, so four players always have four different colors.
 
@@ -1892,7 +1894,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
 - Rival vessels keep their own appearance. Their label, map icon and orbit line carry the
   color. A rival map vessel the player focuses shows the stock focus color instead, like any
   focused vessel. The label and the map name also carry the rival's display name, because
-  colors are hard to tell apart for some players and the Tracking Station list has no color:
+  colors are hard to tell apart for some players:
   `Ana - Kerbal X` beside a ghost in flight, `Ghost: Ana - Kerbal X` on the map and in the
   Tracking Station (owner, 2026-11-15).
 
