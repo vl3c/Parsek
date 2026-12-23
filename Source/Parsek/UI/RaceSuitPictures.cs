@@ -35,6 +35,7 @@ namespace Parsek
         // The models with their lights and cameras, and the materials made for them.
         private readonly List<UnityEngine.Object> props = new List<UnityEngine.Object>();
         private readonly RenderTexture[] photos = new RenderTexture[RaceLookTable.LookCount];
+        private readonly Camera[] cameras = new Camera[RaceLookTable.LookCount];
 
         /// <summary>
         /// One for each look of <see cref="RaceLookTable"/>; null where no photograph could be taken. Taken
@@ -74,7 +75,14 @@ namespace Parsek
         private IEnumerator Film()
         {
             for (int frame = 0; frame < FramesFilmed; frame++)
-                yield return null;
+            {
+                yield return new WaitForEndOfFrame();
+                // A camera takes the content of its texture with it when it is destroyed (measured 2026-12-23),
+                // so the pictures are copies.
+                for (int look = 0; look < cameras.Length; look++)
+                    if (cameras[look] != null)
+                        Graphics.Blit(cameras[look].targetTexture, photos[look]);
+            }
             ClearStage();
         }
 
@@ -117,14 +125,12 @@ namespace Parsek
             Light light = Prop("Light", kerbal.transform.position + LightPlace).AddComponent<Light>();
             light.type = LightType.Point;
             light.range = 15f;
-            light.intensity = 0.9f;
+            light.intensity = 1.3f;
             light.cullingMask = layer;
 
-            var photo = new RenderTexture((int)ShownWidth * PixelsPerUnit, (int)ShownHeight * PixelsPerUnit, 24)
-            {
-                antiAliasing = 4,
-                useMipMap = true,
-            };
+            const int width = (int)ShownWidth * PixelsPerUnit, height = (int)ShownHeight * PixelsPerUnit;
+            var film = new RenderTexture(width, height, 24) { antiAliasing = 4 };
+            props.Add(film);
             Camera camera = Prop("Camera", kerbal.transform.position + CameraPlace).AddComponent<Camera>();
             camera.transform.eulerAngles = new Vector3(0f, 180f, 0f);
             camera.orthographic = true;
@@ -133,9 +139,10 @@ namespace Parsek
             camera.farClipPlane = 10f;
             camera.clearFlags = CameraClearFlags.Color;
             camera.backgroundColor = Color.clear;
-            camera.targetTexture = photo;
-            photos[look] = photo;
-            return suitName + "/" + photo.width.ToString(CultureInfo.InvariantCulture) + "x" + photo.height.ToString(CultureInfo.InvariantCulture);
+            camera.targetTexture = film;
+            cameras[look] = camera;
+            photos[look] = new RenderTexture(width, height, 0) { useMipMap = true };
+            return suitName + "/" + width.ToString(CultureInfo.InvariantCulture) + "x" + height.ToString(CultureInfo.InvariantCulture);
         }
 
         private GameObject Prop(string name, Vector3 place)

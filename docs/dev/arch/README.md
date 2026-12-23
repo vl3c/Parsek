@@ -874,13 +874,13 @@ for instructions, and the leaks of the headless ones (`*`):
 | MapRender | 846 | 15% | 7% | 9% | 35,540 | 34% | 19% |  |
 | Rewind | 1,439 | 20% | 8% | 12% | 124,929 | 34% | 12% |  |
 | Crew | 408 | 25% | 18% | 7% | 32,721 | 38% | 22% |  |
-| RaceWorld | 565 | 28% | 20% | 8% | 28,472 | 38% | 24% |  |
+| RaceWorld | 568 | 28% | 20% | 8% | 28,500 | 38% | 24% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 386 | 23% | 18% | 5% | 34,442 | 48% | 42% |  |
 | Ghost | 4,691 | 34% | 25% | 9% | 362,253 | 56% | 45% |  |
-| UI | 2,736 | 37% | 25% | 12% | 152,259 | 57% | 43% |  |
+| UI | 2,736 | 37% | 25% | 12% | 152,325 | 57% | 43% |  |
 | Config | 134 | 34% | 15% | 19% | 4,187 | 63% | 12% |  |
-| Controllers | 5,524 | 42% | 29% | 14% | 403,672 | 64% | 47% |  |
+| Controllers | 5,524 | 42% | 29% | 14% | 403,679 | 64% | 47% |  |
 | Patches | 1,320 | 66% | 49% | 17% | 59,168 | 79% | 65% |  |
 At the pin: 339 leaks in 155 methods, 53 seam calls.
 The live things leaked to most: `CelestialBody` 61, `UnityEngine.Object` 53, `Orbit` 52, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.

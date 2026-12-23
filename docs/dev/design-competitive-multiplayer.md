@@ -1883,6 +1883,8 @@ orange future suit, the reverse of the players' colors. So the race puts the ora
 (`vintage_<gender>_0`) and the blue future one (`future_<gender>_1`) on its kerbals, own and rival
 alike (owner, 2026-12-23: "future suit has a lot of blue, vintage should be orange"). The glowing lines
 of the future suit are the kerbal's suit light, which stays the player's choice (orange in stock).
+The kerbals of the player's own ghosts wear his look as well, so nobody changes color when a ghost becomes
+the real kerbal.
 
 **Where a DLC is missing.** The base game itself brings the base suit in four colors. A machine
 that lacks the DLC shows the orange one where the vintage look would show and the blue one where

@@ -42,5 +42,12 @@ namespace Parsek.Tests
             Assert.Null(RaceLookDresser.SuitToPutOn(part, 3));
             Assert.Null(new RaceLookDresser(3).DressMaterials(part, null, null, null, null));
         }
+
+        [Fact]
+        public void WithoutARace_OwnGhostsAreBuiltAsRecorded()
+        {
+            Assert.Null(RaceLooks.Active);
+            Assert.Null(new RaceOwnSuits().OptionsFor(0, null));
+        }
     }
 }

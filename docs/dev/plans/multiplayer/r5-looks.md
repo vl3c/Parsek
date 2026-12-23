@@ -43,8 +43,9 @@ Not built here:
   the color they read.
 - The Space Race window and its use of the colors (R4-09 to R4-10): R4 reads the colors from
   the look table this plan fills.
-- Own ghosts (the player's own recordings) keep today's look: no suit color, default grey.
-  A single-player change is out of scope.
+- Own ghosts (the player's own recordings) keep today's name and icon: default grey, "Ghost: Kerbal X".
+  Their kerbals wear the player's look in a race since 2026-12-23 (`RaceLooks.OwnGhosts`), or a kerbal
+  would change color when his ghost becomes the real one. A single-player change is out of scope.
 - No new player-facing surface. No co-op behavior.
 
 ## 2. Starts after

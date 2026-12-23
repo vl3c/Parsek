@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using KSP.UI;
@@ -380,6 +381,24 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>Four looks, the base game's two with a picture, and <paramref name="taken"/> alone greyed.</summary>
+        /// <summary>The part of a photograph that shows something.</summary>
+        private static float Filled(Texture photo)
+        {
+            var seen = new Texture2D(photo.width, photo.height, TextureFormat.ARGB32, false);
+            RenderTexture before = RenderTexture.active;
+            RenderTexture.active = photo as RenderTexture;
+            seen.ReadPixels(new Rect(0f, 0f, photo.width, photo.height), 0, 0);
+            RenderTexture.active = before;
+            Color[] pixels = seen.GetPixels();
+            UnityEngine.Object.Destroy(seen);
+            Color[] kerbal = pixels.Where(p => p.a > 0.5f).ToArray();
+            float filled = (float)kerbal.Length / pixels.Length;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "photograph filled={0:F2} color={1:F2},{2:F2},{3:F2}", filled,
+                kerbal.Select(p => p.r).DefaultIfEmpty().Average(), kerbal.Select(p => p.g).DefaultIfEmpty().Average(),
+                kerbal.Select(p => p.b).DefaultIfEmpty().Average()));
+            return filled;
+        }
+
         private static void CheckSuits(int taken)
         {
             List<DialogGUIToggleButton> suits = Suits();
@@ -391,7 +410,8 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(i != taken || !suits[i].toggle.isOn, "the taken look is not picked");
                 var parts = new List<DialogGUIBase>();
                 Walk(suits[i], parts);
-                bool picture = parts.OfType<DialogGUIImage>().First().image != Texture2D.whiteTexture;
+                Texture image = parts.OfType<DialogGUIImage>().First().image;
+                bool picture = image != Texture2D.whiteTexture && Filled(image) > 0.15f;
                 ParsekLog.Info(Tag, "suit " + i + " picture=" + picture + " text="
                     + string.Join(" / ", parts.OfType<DialogGUILabel>().Select(l => l.OptionText).ToArray()));
                 InGameAssert.IsTrue(picture, "there is a photograph of suit " + i);
