@@ -725,6 +725,8 @@ Done:
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod, Kronometer's calendar, Kerbal Konstructs
   launch sites, KSC Switcher.
 - **Career** - rewards a mod pays are kept once across a rewind.
+- **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
+  date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
   `modded-planets`, `modded-sites`, and `steam-mirror`, a copy of the owner's own modded game.

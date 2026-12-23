@@ -661,6 +661,21 @@ Each step ships its oracle and Timeline changes.
 - The plan ends it exact.
 - An F9 needs no rule: it is a cold load, and pools, ledger and stock state all come from the quicksave (`docs/dev/design-load-restores-the-save.md`).
 
+### 3.16 Progress a mod keeps in its own save data (built 2026-12-23, owner's word on the rule owed)
+
+**Game rule.** Some mods keep progress of their own: the maps SCANsat has scanned, the planets ResearchBodies has discovered. After a rewind that progress is back where it was at the rewind point, and every later piece returns when the clock reaches the date it was first made. It never arrives before its date, and nothing the player holds is taken away while the clock runs forward. Making a piece earlier with a new flight is allowed; the old date then adds nothing. This is the resource scan ruling of 2026-10-06 (section 15.1) applied to mods.
+
+**Worked example.** A satellite maps half of the Mun by day 20 and all of it by day 40. The player rewinds to day 10: the Mun map is empty. On day 20 half of it is back, on day 40 all of it, whether or not the player watches the satellite's replay. A second satellite launched on day 12 fills cells of its own as it scans; those stay, and day 20 adds only what is still missing.
+
+**Rows.** `ModProgress` (46) holds the mod, a key (for SCANsat body and scanner type) and packed data. It carries no money, science or reputation, blocks nothing, and is no part of a recalculation: crossing its date asks for none, and a walk leaves it out, so a map row past an open contract's deadline does not end the contract. A row has a Timeline line only when the adapter gives it a text; a map has none. A mod that says which flight made a piece can file it under that flight, and then a Re-Fly that replaces the flight takes it along; a mod that does not, like SCANsat, files it under no flight (section 3.14) and it stays. A reset the player makes in the mod is a dated row as well: what was made before it does not come back after its date.
+
+**Mechanism.** `ModProgressKeeper` polls each `IModProgressAdapter` (one per mod, inert without the mod). It compares the mod's live state with the fold of all rows up to now: what the mod has and the rows lack becomes a new row at the clock, what the rows have and the mod lacks is written into the mod, add-only. Both start from the same fold, so a repeat adds nothing.
+
+- Before a save, a scene change and a rewind the pending remainder is filed at once.
+- An undone Re-Fly (Retry, Discard from the pause menu, or a rewind out of it) reloads the rewind point, so its rows are dropped and nothing is read or written until that load. A Discard that keeps the world keeps the rows.
+- F9 and the Load menu need no rule: rows and mod data both come from the save.
+- Progress a save already holds when Parsek first sees it is filed at that moment, since its real date is unknown.
+
 ---
 
 ## 4. Persistence Architecture
@@ -819,6 +834,7 @@ Each module has a corresponding KSP internal state that must agree with the ledg
 | Kerbals | `HighLogic.CurrentGame.CrewRoster` | Roster entries (active, reserved, retired, stand-ins), XP per kerbal, alive/dead/MIA status |
 | Facilities | `ScenarioUpgradeableFacilities` | Building levels, destroyed/intact state |
 | Resource scans (no module) | `ResourceMap` / `ResourceScenario` | Scanned bodies and biomes, add-only |
+| Mod progress (no module, section 3.16) | the mod's own scenario module, through its adapter | What the rows up to now hold and the mod lacks, add-only |
 
 **Implementation note: resource scans (owner ruling 2026-10-06).** A resource scan is committed career progress. Harmony prefix / postfix pairs on `ResourceMap.UnlockPlanet` (orbital survey) and `ResourceMap.UnlockBiome` (surface scanner) capture each locked-to-unlocked transition as a `ResourceScanCompleted` event (key = body name, `biome=` detail for a biome), tagged and forwarded like any other career event, which converts to a non-economic `ResourceScanUnlocked` ledger action (`scanBody`, `scanBiome`). `KspStatePatcher.PatchResourceScans` unlocks every effective row at or before the part-purchase cutoff (the supplied cutoff clamped to the live clock), add-only: stock has no re-lock, a future scan must not arrive early, and a rewind needs no re-lock because its quicksave predates every later scan. A Re-Fly supersede retires a superseded flight's scan row; it never strict-blocks. Todo RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED.
 

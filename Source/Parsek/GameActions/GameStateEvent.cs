@@ -108,7 +108,16 @@ namespace Parsek
         /// <see cref="GameActionType.MilestoneRecordReached"/> row. Explicitly numbered and
         /// append-only, like <see cref="ExperienceGained"/>.
         /// </summary>
-        MilestoneRecordReached = 29
+        MilestoneRecordReached = 29,
+
+        /// <summary>
+        /// Another mod's own progress a flight made (todo MOD-PROGRESS-RETURNS-ON-ITS-DATE).
+        /// <c>key</c> is <c>&lt;mod id&gt;/&lt;subject&gt;</c>; <c>detail</c> carries
+        /// <c>payload=</c>, an optional <c>label=</c> and <c>clear=1</c> for a reset. Converted
+        /// to a <see cref="GameActionType.ModProgress"/> row. Progress no flight made writes its
+        /// row directly, with no event. Explicitly numbered and append-only.
+        /// </summary>
+        ModProgressMade = 30
     }
 
     public struct GameStateEvent
@@ -264,6 +273,8 @@ namespace Parsek
                     return "Strategy";
                 case GameStateEventType.ResourceScanCompleted:
                     return "Scan";
+                case GameStateEventType.ModProgressMade:
+                    return "Mod";
                 default:
                     return "Event";
             }
@@ -395,6 +406,8 @@ namespace Parsek
                     string record = ExtractDetailField(detail, "record");
                     return $"Record reached: {key} {record ?? "unknown"}";
                 }
+                case GameStateEventType.ModProgressMade:
+                    return ExtractDetailField(detail, "label") ?? "Mod progress: " + key;
                 case GameStateEventType.ResourceScanCompleted:
                 {
                     string biome = ExtractDetailField(detail, "biome");

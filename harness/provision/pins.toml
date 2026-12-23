@@ -441,3 +441,24 @@ version = "1.6.16"
 downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/releases/download/1.6.16/Kerbal_Planetary_Base_Systems-1.6.16.zip"
 sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
 gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
+
+[ksptextureloader]
+# KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
+# 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.47"
+downloadUrl = "https://github.com/Phantomical/KSPTextureLoader/releases/download/v1.0.47/KSPTextureLoader.zip"
+sha256 = "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9"
+gamedataFolders = ["KSPTextureLoader"]
+
+[scansat]
+# SCANsat 22.3 (KSPModStewards): surface scanners and maps (todo SCANSAT-SCANNERS-AND-MAPS). Its
+# licence is restricted, so its files are never committed here. It needs ModuleManager
+# (from the dev install) and KSPTextureLoader 1.0.36 or newer (pinned above). 20958330 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "22.3"
+downloadUrl = "https://github.com/KSPModStewards/SCANsat/releases/download/v22.3/SCANsat-22.3.zip"
+sha256 = "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca"
+gamedataFolders = ["SCANsat"]

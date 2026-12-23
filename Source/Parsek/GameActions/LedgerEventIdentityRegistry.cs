@@ -576,6 +576,7 @@ namespace Parsek
                 NoEffect(GameActionType.ResourceScanUnlocked, "body + biome").WithStock(MirrorScan, false),
                 NoEffect(GameActionType.MilestoneKindAchieved, "progress node id + kind"),
                 NoEffect(GameActionType.MilestoneRecordReached, "world record id + owner recording"),
+                NoEffect(GameActionType.ModProgress, "mod + subject + payload (merged add-only)"),
                 Enforced(GameActionType.StockPoolAdjustment, null, "pool + patch UT",
                     LedgerIdentityRule.AsRecorded,
                     "StockPoolReference (an older save's pool difference, or an earning under a reason a channel names "
