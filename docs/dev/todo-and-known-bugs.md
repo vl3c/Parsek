@@ -2070,7 +2070,7 @@ line: stock's line is held there for every ghost, and the path an own ghost draw
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), the lanes RACE-3 and RACE-10 (T-26, T-35).
 
-## MP-RIVAL-LEFTOVERS: the stations and landers a rival left behind are shown [BUILT 2026-12-23, branch `mp/r3w-11-leftovers`; multiplayer R3W-11 and R3W-12, design 7.3, 7.7]
+## MP-RIVAL-LEFTOVERS: the stations and landers a rival left behind are shown [BUILT 2026-12-23, branch `mp/r3w-23-rival-flags`; multiplayer R3W-11 and R3W-12, design 7.3, 7.7]
 
 What: a craft that a rival's flight left in orbit or on the ground stays visible from the flight's end until the date the
 rival's own game gives. On the map and in the Tracking Station it has its icon at once, of the type its owner
