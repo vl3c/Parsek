@@ -4346,7 +4346,17 @@ while you hold the machine (no `run.py` or `provision.py` in flight).
 ```
 missions/.venv/Scripts/python tools/kerbin_equator_scan.py            # about 90,000 samples
 missions/.venv/Scripts/python tools/kerbin_equator_scan.py --selftest # no game, no kRPC
+python tools/kerbin_equator_scan.py --rescore <dir>                   # no game, no kRPC
 ```
+
+`--rescore` (spike S1b) scores every centre on the KSC's latitude within 3.5 degrees of each ideal place
+from height bands read before: `band_stock.f32` and `band_site1.f32` to `band_site3.f32` in `<dir>`. A band
+is one ASCII line `lat0 lon0 step rows columns` and then the heights as little-endian 32-bit floats, row by
+row from the south-west corner. A centre passes when its 3 km footprint is at least 5 m above the sea, no
+sea lies within 1 km of it, and the step from its level to the natural ground just outside the
+KSC's ground patch (95th percentile; a turned 15 km square centred 2.3 km south of the space center) is at most 1.5 times the stock KSC's. It writes `score.txt` and `score.json` into
+the same folder and also scores the centres the site table has now. The bands come from a scratch in-game
+test that calls `PQS.GetSurfaceHeight` in a leased run, far faster than kRPC.
 
 Output goes to `<umbrella>/logs/terrain/<YYYY-MM-DD>/` (`coarse.csv`, `biomes.csv`,
 `ksc_fine.csv`, `fine_<target>_<n>.csv`, `summary.json`, `summary.txt`), never into

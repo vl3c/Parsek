@@ -2845,14 +2845,15 @@
   },
   "RaceLooks": {
    "levels": {
-    "VERBOSE": 1,
+    "INFO": 1,
+    "VERBOSE": 2,
     "WARN": 2
    },
    "modules": {
     "RaceCore": 1,
-    "RaceWorld": 2
+    "RaceWorld": 4
    },
-   "sites": 3
+   "sites": 5
   },
   "RaceModeInGame": {
    "levels": {

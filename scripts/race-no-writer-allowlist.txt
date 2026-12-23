@@ -30,11 +30,10 @@
 # .RaceNoWriter_EverySaveLifetimeTypeIsDenied reds while a save-lifetime type of lifetimes.toml
 # has no `deny type` line here.
 #
-# The two writes design 15.4 names, reserved for the tasks that write them. Each allow line
-# lands with its file (a line naming a file that does not exist yet would be stale):
+# The write design 15.4 names that is still reserved for its task. Its allow lines land with
+# the file (a line naming a file that does not exist yet would be stale):
 #   R2-03:  allow Source/Parsek/RaceWorld/RaceSites.cs PQSCity the stock space center objects moved to the race site (design 15.4)
 #           allow Source/Parsek/RaceWorld/RaceSites.cs SpaceCenter the same, the space center's cached position
-#   R5-11:  allow Source/Parsek/RaceWorld/RaceLooks.cs .suit the suit of the player's OWN kerbals, stock roster field, cosmetic (design 15.4)
 # Not a design 15.4 write but expected: Controllers/ParsekRaceSetup.cs creates the race save
 # (R1-10, R1-11), before any race runs in it; its allow lines say so.
 
@@ -60,7 +59,7 @@ deny type NewSaveStarter creates, loads, writes and starts a save (the race setu
 
 # --- the save's own stock state the race is known to touch (design 15.4's two writes) ---
 deny type KerbalRoster the save's crew roster (hire, add, remove)
-deny member suit a kerbal's suit, a stock roster field (RaceLooks's reserved write)
+deny member suit a kerbal's suit, a stock roster field (RaceLooks alone writes it)
 deny type PQSCity the stock space center objects (RaceSites's reserved write)
 deny type SpaceCenter the stock space center and its cached position (RaceSites's reserved write)
 
@@ -112,6 +111,7 @@ allow Source/Parsek/Controllers/ParsekRaceSetup.cs NewSaveStarter creates and st
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race mark's node, put in that new save before its first start
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs FactCapture turns the race-only facts on and off for the loaded save; the switch is not in the save
+allow Source/Parsek/RaceWorld/RaceLooks.cs .suit the suit of the player's OWN kerbals, stock roster field, cosmetic (design 15.4)
 allow Source/Parsek/RaceExport/RaceExportSource.cs MissionStore reads a mission's name to share it; writes nothing
 allow Source/Parsek/RaceExport/RaceExportSource.cs InertRecordingTrees reads which missions this build could not read at load, to say they are not shared; writes nothing
 allow Source/Parsek/RaceExport/RacePublicNames.cs CrewReservationManager reads the stand-ins and the crew in a snapshot, whose names are never shared (R3E-02)

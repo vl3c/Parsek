@@ -1541,7 +1541,7 @@ footprint; the same latitude as the KSC, so every player launches into the same 
 with the same rotation speed; room for the full footprint at the KSC's orientation (pad to
 the east); and the same terrain patch data in every game. The survey alone cannot give the
 exact spots: its fine grid does not cover them all, its fine step is about 262 m, and none of
-its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 20 m around
+its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 40 m around
 each spot and checks that the whole footprint is dry. Spike S4b has already stood the space center
 on all three spots at the KSC's latitude (2026-12-22): the 3 x 3 km under the buildings is dry and
 within 30, 15 and 2 m of the level the buildings stand at.
@@ -1792,7 +1792,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   `KerbalEVA.SetDefaultTextures`).
 - Inside the cockpit and on the crew portraits stock shows no such color:
   `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
-  KSP 1.12.5). There Parsek paints the suit itself, if the model inside can carry it (R5-11).
+  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS).
 
 **Applying the look.**
 
@@ -3328,7 +3328,7 @@ running game.
 | The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery is not explained; the task that builds it looks again |
 | Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. Left for the task that builds it: a crash that surely hits a copy, daylight pictures of every site |
 | Same terrain in every game | The patch is data on a PQS mod; the same patch data gives the same heights | PROVEN 2026-12-22 (S5): 150 heights are the same to the last bit in every process and on two installs; a second machine is a cross-check |
-| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 20 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
+| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 40 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
 | KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is probably named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | S2: prove both at a moved site; a biome override is designed only if S2 shows the KSC area is read from the biome map; prove the scenery copies give none |
 | The shared launch sites | All stock alternate launch sites belong to Making History; a game without it has none (`LaunchSiteExclusionZones` already checks for the expansion) | None; it is a race setting (7.3) |
 | The race mark survives an older build | Stock holds each scenario node as data and writes it back; a node whose module type is not installed is kept the same way (decompiled, 2026-12-22: `Game(ConfigNode)`, `ProtoScenarioModule(ConfigNode)`; 6.2) | None by a spike; an in-game test saves and reloads the mark |
@@ -3488,7 +3488,7 @@ so none was asked; the owner can overrule any of them.
    `ladderId`. The first table assumes Jool at 3 (flyby, orbit, return from orbit), the Sun
    left out, and one "kerbal on the surface" step worth 1.
 2. **The exact coordinates of the three new sites.** Their height is decided (natural
-   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 20 m around
+   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 40 m around
    106.7 E, 18.8 E and 162.3 W to pick the exact spot where the whole footprint is dry at
    the KSC's orientation, and a look at what water lies near each. Biomes near each spot
    come from the stock biome function in the game (spike S2), not from the survey's data.
