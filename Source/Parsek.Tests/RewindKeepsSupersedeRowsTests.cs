@@ -421,7 +421,7 @@ namespace Parsek.Tests
                 rec, now: 10.0, out string reason, isRecording: false);
 
             Assert.False(canFastForward);
-            Assert.Contains("rewound out", reason);
+            Assert.Contains("removed by a rewind", reason);
         }
 
         [Fact]

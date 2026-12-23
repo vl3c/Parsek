@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Xunit;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 using MarginReading = Parsek.MeasuredOrbit.MarginReading;
@@ -1012,6 +1013,48 @@ namespace Parsek.Tests
             BuildProfile(r);
             Assert.Contains(logLines, l => l.Contains("Profile build: mission=m")
                 && l.Contains("measured=0/1 measureRefused=no-usable-points:1"));
+        }
+
+        // GAP3-1: a recorder stop writes EngineShutdown at the UT where the next recording's seed
+        // writes EngineIgnited, and the profile reads the pieces' events as one list. The sort must
+        // keep that pair in piece order (List.Sort does not above 16 entries) or the burn reads as
+        // off from the seam on.
+        [Fact]
+        public void EngineIntervals_ABurnAcrossARecordingSeam_StaysOn()
+        {
+            const BindingFlags S = BindingFlags.Static | BindingFlags.NonPublic;
+            const BindingFlags I = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
+            Type analyzer = typeof(MissionPhaseAnalyzer);
+            Type ctxType = analyzer.GetNestedType("Ctx", BindingFlags.NonPublic);
+            PartEvent E(double ut, PartEventType t, float v) => new PartEvent
+                { ut = ut, partPersistentId = 7u, partName = "engine", eventType = t, value = v };
+            int bad = 0;
+            for (int before = 0; before <= 40; before++)
+            for (int after = 0; after <= 40; after++)
+            {
+                var a = new Recording { RecordingId = "a" };
+                a.PartEvents.Add(E(0, PartEventType.EngineIgnited, 1f));
+                for (int k = 1; k <= before; k++)
+                    a.PartEvents.Add(E(50.0 * k / (before + 1), PartEventType.EngineThrottle, 0.5f));
+                a.PartEvents.Add(E(50, PartEventType.EngineShutdown, 0f));
+                var b = new Recording { RecordingId = "b" };
+                b.PartEvents.Add(E(50, PartEventType.EngineIgnited, 1f));
+                for (int k = 1; k <= after; k++)
+                    b.PartEvents.Add(E(76 + 20.0 * k / (after + 1), PartEventType.EngineThrottle, 0.5f));
+                b.PartEvents.Add(E(100, PartEventType.EngineShutdown, 0f));
+
+                var line = new VesselLineInput();
+                line.Pieces.Add(a);
+                line.Pieces.Add(b);
+                object ctx = Activator.CreateInstance(ctxType, line, new PhasePlan { EndUT = 200 });
+                analyzer.GetMethod("BuildEngineIntervals", S).Invoke(null, new[] { ctx });
+                bool on75 = false;
+                foreach (object f in (System.Collections.IEnumerable)ctxType.GetField("Firings", I).GetValue(ctx))
+                    on75 |= (double)f.GetType().GetField("Start", I).GetValue(f) <= 75
+                        && (double)f.GetType().GetField("End", I).GetValue(f) >= 75;
+                if (!on75) bad++;
+            }
+            Assert.True(bad == 0, "the burn reads as off after the seam in " + bad + " of 1681 shapes");
         }
     }
 }

@@ -39,8 +39,20 @@ namespace Parsek
         /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
         /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
         internal const int MaxSpans = 5000;
-        // Asking the install for a part it lacks compares the name with every part there is.
-        private const long PartLookupUnits = 20000;
+        // Asking the install for a part compares the name with those of the parts it has, one by one
+        // (decompiled PartLoader.getPartInfoByName); for one it lacks, with every part there is, and in
+        // several spellings.
+        private const long PartFoundUnits = 1000;
+        private const long PartMissingUnits = 10000;
+        // Holding a time against a span that is two numbers in an array.
+        private const int SpanTestsPerUnit = 16;
+        // What one question of the coverage rule costs per section and per orbit segment: it goes over the
+        // sections for the one that holds the time, for a seam, for the row's end and for the predicted
+        // tail, and over the segments for the last two.
+        private const long SectionUnitsPerQuestion = 2;
+        private const long SegmentUnitsPerQuestion = 4;
+        // The rule copies the samples it finds in the flat list.
+        private const long FlatPointUnitsPerQuestion = 2;
 
         /// <summary>
         /// Loads the flight's payload and attaches it: decode, check every number, flatten the relative
@@ -125,6 +137,7 @@ namespace Parsek
                 out int parts, out List<string> missing, ref detail);
             if (reason != null)
                 return reason;
+            payload.MissingParts = missing;
             double ghostMs = clock.Elapsed.TotalMilliseconds - decodeMs - flattenMs;
             int notDrawn = flat.NotDrawn.Count;
             if (!flight.AttachPayload(payload, bodies, out reason, budget))
@@ -133,10 +146,13 @@ namespace Parsek
             ParsekLog.Info(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
                 "Payload loaded: player={0} rec={1} format={2} sections={3} flattened={4} unplaced={5} repaired={6} "
                 + "notDrawn={7} points={8} parts={9} missingParts={10} work={11} ms={12:F1} (decode={13:F1} "
-                + "flatten={14:F1} ghost={15:F1}){16}",
+                + "flatten={14:F1} ghost={15:F1})",
                 flight.Header.PlayerId, flight.Header.RecordingId, decoded.FormatVersion, flat.Sections.Count,
                 flat.FlattenedCount, flat.UnplacedCount, flat.RepairedCount, notDrawn, payload.Points.Count, parts, missing.Count,
-                budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs, DescribeMissing(missing)));
+                budget.Spent, clock.Elapsed.TotalMilliseconds, decodeMs, flattenMs, ghostMs));
+            if (flight.MissingParts.Count > 0)
+                ParsekLog.Info(RivalFlight.LogTag, "Missing parts: player=" + flight.Header.PlayerId
+                    + " rec=" + flight.Header.RecordingId + DescribeMissing(flight.MissingParts));
             return null;
         }
 
@@ -337,39 +353,77 @@ namespace Parsek
             else
             {
                 List<TrackSection> relative = decoded.TrackSections.FindAll(s => s.referenceFrame == ReferenceFrame.Relative);
-                ChargeClassification(relative, decoded.Points.Count, budget);
-                for (int i = 0; i < decoded.Points.Count; i++)
-                    if (FlatPointFrameDispatch.Classify(relative, decoded.Points[i],
-                            out TrajectoryPoint bodyFixed) != FlatPointFrame.RelativeNoShadow)
-                        points.Add(bodyFixed);
+                AddPlacedPoints(relative, decoded.Points, points, budget);
             }
             TrajectoryTextSidecarCodec.DropNonMonotonicTrajectoryPoints(points);
             return points;
         }
 
-        // Every point is held against every Relative section, and against each sample of one that shares
-        // its time.
-        private static void ChargeClassification(List<TrackSection> relative, int points, RivalWorkBudget budget)
+        // FlatPointFrameDispatch.Classify over every Relative section, asked only of the sections whose
+        // span holds the point's time. Sections may overlap, so a point can still be searched for in all
+        // of them: each search is charged for before it is made.
+        internal static void AddPlacedPoints(
+            List<TrackSection> relative, List<TrajectoryPoint> flat, List<TrajectoryPoint> points, RivalWorkBudget budget)
         {
-            for (int i = 0; i < relative.Count; i++)
+            var starts = new double[relative.Count];
+            var ends = new double[relative.Count];
+            var alone = new TrackSection[relative.Count][];
+            var searchUnits = new long[relative.Count];
+            for (int k = 0; k < relative.Count; k++)
             {
-                List<TrajectoryPoint> frames = relative[i].frames;
-                int sharing = 1;
-                int run = 1;
-                for (int k = 1; k < Count(frames); k++)
-                {
-                    // Out of order a search can start anywhere and walk to the end.
-                    if (frames[k].ut < frames[k - 1].ut)
-                    {
-                        sharing = frames.Count;
-                        break;
-                    }
-                    run = frames[k].ut - frames[k - 1].ut <= 2.0 * FlatPointFrameDispatch.UtToleranceSeconds
-                        ? run + 1 : 1;
-                    sharing = Math.Max(sharing, run);
-                }
-                budget.Charge((long)points * sharing);
+                TrackSection section = relative[k];
+                starts[k] = section.startUT - FlatPointFrameDispatch.UtToleranceSeconds;
+                // A section that ends before it starts counts as still open there.
+                ends[k] = section.endUT >= section.startUT
+                    ? section.endUT + FlatPointFrameDispatch.UtToleranceSeconds : double.PositiveInfinity;
+                alone[k] = new[] { section };
+                searchUnits[k] = SearchUnits(section);
             }
+            budget.Charge((long)flat.Count * relative.Count / SpanTestsPerUnit);
+            for (int i = 0; i < flat.Count; i++)
+            {
+                TrajectoryPoint point = flat[i];
+                FlatPointFrame frame = FlatPointFrame.BodyFixed;
+                for (int k = 0; k < starts.Length && frame == FlatPointFrame.BodyFixed; k++)
+                {
+                    if (point.ut < starts[k] || point.ut > ends[k])
+                        continue;
+                    budget.Charge(searchUnits[k]);
+                    frame = FlatPointFrameDispatch.Classify(alone[k], flat[i], out point);
+                }
+                if (frame != FlatPointFrame.RelativeNoShadow)
+                    points.Add(point);
+            }
+        }
+
+        // The most samples one search can look at: a halving search in both lists, and every sample that
+        // shares the point's time.
+        private static long SearchUnits(TrackSection section)
+        {
+            List<TrajectoryPoint> frames = section.frames;
+            int sharing = 1;
+            int run = 1;
+            for (int k = 1; k < Count(frames); k++)
+            {
+                // Out of order a search can start anywhere and walk to the end.
+                if (frames[k].ut < frames[k - 1].ut)
+                {
+                    sharing = frames.Count;
+                    break;
+                }
+                run = frames[k].ut - frames[k - 1].ut <= 2.0 * FlatPointFrameDispatch.UtToleranceSeconds
+                    ? run + 1 : 1;
+                sharing = Math.Max(sharing, run);
+            }
+            return SearchSteps(Count(frames)) + SearchSteps(Count(section.bodyFixedFrames)) + sharing;
+        }
+
+        private static int SearchSteps(int count)
+        {
+            int steps = 1;
+            for (; count > 0; count >>= 1)
+                steps++;
+            return steps;
         }
 
         // An own ghost that is anchored to a parent is hidden wherever its samples do not cover the time
@@ -377,7 +431,8 @@ namespace Parsek
         // answers with null. So the rule is asked here, about the sections as recorded, once per span
         // between two times at which its answer can change. The engine also counts a coast bridge as
         // cover; RivalFlight.AttachPayload takes the bridges out of what is found here. Each question
-        // walks every section and segment, so this step alone grows with the square of their number.
+        // walks every section and segment several times, so this step alone grows with the square of
+        // their number.
         private static void AddUncoveredSpans(
             RivalFlight flight, RecordingTrajectoryPayload decoded, List<RivalUtWindow> notDrawn, RivalWorkBudget budget)
         {
@@ -390,7 +445,8 @@ namespace Parsek
                 TrackSections = decoded.TrackSections
             };
             var edges = new List<double> { flight.StartUT, flight.EndUT };
-            long perQuestion = decoded.OrbitSegments.Count + decoded.TrackSections.Count;
+            long perQuestion = decoded.OrbitSegments.Count * SegmentUnitsPerQuestion
+                + decoded.TrackSections.Count * SectionUnitsPerQuestion;
             AddEnds(edges, decoded.Points);
             for (int i = 0; i < decoded.OrbitSegments.Count; i++)
             {
@@ -404,18 +460,25 @@ namespace Parsek
                 edges.Add(section.endUT);
                 AddEnds(edges, section.frames);
                 AddEnds(edges, section.bodyFixedFrames);
-                // The rule looks for the samples of a section without any in the flat list.
-                if (section.referenceFrame == ReferenceFrame.Relative && Count(section.frames) == 0)
-                    perQuestion = decoded.OrbitSegments.Count + decoded.TrackSections.Count + (long)decoded.Points.Count;
             }
             edges.Sort();
-            budget.Charge(edges.Count * perQuestion);
             for (int i = 0; i + 1 < edges.Count; i++)
             {
                 double startUT = edges[i];
                 double endUT = edges[i + 1];
                 // The rule's own tolerance around an edge.
-                if (endUT - startUT <= 4e-6 || !IsUncovered(asOwn, startUT + (endUT - startUT) * 0.5))
+                if (endUT - startUT <= 4e-6)
+                    continue;
+                double middle = startUT + (endUT - startUT) * 0.5;
+                budget.Charge(perQuestion);
+                // The rule looks for the samples of a section that has none in the flat list, for any
+                // section, though it hides nothing in one that is not Relative: such a one is not asked about.
+                int at = TrajectoryMath.FindTrackSectionForUT(decoded.TrackSections, middle);
+                if (at >= 0 && decoded.TrackSections[at].referenceFrame != ReferenceFrame.Relative)
+                    continue;
+                if (at >= 0 && Count(decoded.TrackSections[at].frames) == 0)
+                    budget.Charge(decoded.Points.Count * FlatPointUnitsPerQuestion);
+                if (!IsUncovered(asOwn, middle))
                     continue;
                 int last = notDrawn.Count - 1;
                 if (last >= 0 && notDrawn[last].EndUT == startUT)
@@ -480,11 +543,11 @@ namespace Parsek
         private static readonly string[] PartPlaceKeys = { "pos", "position", "rot", "rotation" };
         private static readonly string[] CraftPlaceKeys = { "CoM" };
         // What it shapes or turns a piece of a part by: a line's far end, a fairing's rings, a light, a
-        // RealChute canopy. Everything else in the file is a name, a state or a number it checks itself.
+        // servo, a RealChute canopy. Everything else in the file is a name, a state or a number it checks itself.
         private static readonly string[] ShapeKeys =
         {
             "pos", "rot", "h", "r", "rotationAngle", "pitchAngle", "originalSize",
-            "forcedOrientation", "maxRotation", "deployedDiameter", "referenceDiameter"
+            "forcedOrientation", "maxRotation", "deployedDiameter", "referenceDiameter", "servoTransformPosition"
         };
 
         /// <summary>
@@ -580,8 +643,8 @@ namespace Parsek
                     continue;
                 if (!known.TryGetValue(name, out bool here))
                 {
-                    budget.Charge(PartLookupUnits);
                     here = RaceLookTable.IsKerbalEvaPartName(name) || hasPart(name);
+                    budget.Charge(here ? PartFoundUnits : PartMissingUnits);
                     known[name] = here;
                     if (!here)
                         missing.Add(name);
@@ -598,12 +661,14 @@ namespace Parsek
             return left;
         }
 
-        private static string DescribeMissing(List<string> missing)
+        private static string DescribeMissing(IReadOnlyList<string> missing)
         {
             const int MaxNamed = 10;
-            if (missing.Count == 0)
-                return "";
-            return " missing=" + ForLog(string.Join(",", missing.GetRange(0, Math.Min(MaxNamed, missing.Count)).ToArray()))
+            var named = new string[Math.Min(MaxNamed, missing.Count)];
+            for (int i = 0; i < named.Length; i++)
+                named[i] = missing[i];
+            return " count=" + missing.Count.ToString(CultureInfo.InvariantCulture)
+                + " names=" + ForLog(string.Join(",", named))
                 + (missing.Count > MaxNamed ? ",..." : "");
         }
 

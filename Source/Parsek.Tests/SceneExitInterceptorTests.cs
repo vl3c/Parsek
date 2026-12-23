@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -443,6 +446,186 @@ namespace Parsek.Tests
             Assert.Equal(GameScenes.LOADING, SceneExitInterceptor.s_AllowNextLoadSceneDestination);
         }
 
+        // ---------- KSP's vessel id tables after a refused exit -----------
+
+        [Theory]
+        [InlineData(false, GameScenes.FLIGHT, true)]
+        [InlineData(true, GameScenes.FLIGHT, false)]
+        [InlineData(false, GameScenes.SPACECENTER, false)]
+        [InlineData(false, GameScenes.TRACKSTATION, false)]
+        public void IdTables_AreRefilledOnlyWhenALoadOutOfFlightDidNotRun(
+            bool loadRan, GameScenes loadedScene, bool expected)
+        {
+            Assert.Equal(expected, SceneExitInterceptor.ShouldRefillVesselIdTables(loadRan, loadedScene));
+        }
+
+        [Fact]
+        public void RunPostChoice_RefillsTheIdTablesOnlyWhenTheSaveFailed()
+        {
+            // The save step clears the tables itself, so a failed one keeps the player in a
+            // flight whose tables are empty.
+            var refills = new List<string>();
+            VesselIdTables.RefillForTesting = refills.Add;
+
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => true;
+            SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            Assert.Empty(refills);
+
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => false;
+            SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            Assert.Equal(new[] { "save-failed" }, refills);
+        }
+
+        [Theory]
+        [InlineData(true, false, 0)]
+        [InlineData(false, false, 1)]
+        [InlineData(false, true, 0)]
+        public void RunPostChoice_SaveFailed_ClosesThePauseMenuStockLeftOpen(bool saved, bool keyReleased, int closes)
+        {
+            int closed = 0;
+            VesselIdTables.RefillForTesting = _ => { };
+            SceneExitInterceptor.SafeWritePersistentForTesting = _ => saved;
+            RevertInterceptor.PauseMenuOpenForTesting = () => true;
+            RevertInterceptor.PauseKeyReleasedForTesting = () => keyReleased;
+            RevertInterceptor.ClosePauseMenuForTesting = () => closed++;
+            try
+            {
+                SceneExitInterceptor.RunPostChoice(GameScenes.MAINMENU, _ => { });
+            }
+            finally
+            {
+                RevertInterceptor.ResetTestOverrides();
+            }
+            Assert.Equal(closes, closed);
+        }
+
+        [Fact]
+        public void LoadScenePostfix_RefillsAfterARefusedLoadAndNotAfterOneThatRan()
+        {
+            var refills = new List<string>();
+            VesselIdTables.RefillForTesting = refills.Add;
+            GameScenes priorScene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            try
+            {
+                HighLogic_LoadScene_Outcome_Patch.Postfix(GameScenes.SPACECENTER, Outcome(ran: true));
+                Assert.Empty(refills);
+
+                HighLogic_LoadScene_Outcome_Patch.Postfix(GameScenes.SPACECENTER, Outcome(ran: false));
+                Assert.Equal(new[] { "scene-load-refused dest=SPACECENTER" }, refills);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = priorScene;
+            }
+        }
+
+        private static bool Outcome(bool ran)
+        {
+            HighLogic_LoadScene_Outcome_Patch.Prefix(ran, out bool state);
+            return state;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void LoadStandIn(GameScenes scene) { }
+
+        private static bool RefuseSpaceCenter(GameScenes scene) => scene != GameScenes.SPACECENTER;
+
+        // The shipped prefix and postfix under the real Harmony, on a method shaped like LoadScene.
+        [Fact]
+        public void LoadSceneOutcomePair_UnderHarmony_RefillsAfterARefusedLoadOnly()
+        {
+            var refills = new List<string>();
+            VesselIdTables.RefillForTesting = refills.Add;
+            GameScenes priorScene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.FLIGHT;
+            string id = "parsek.tests.load-outcome." + Guid.NewGuid().ToString("N");
+            var harmony = new HarmonyLib.Harmony(id);
+            HarmonyLib.HarmonyMethod Patch(Type type, string name, int priority)
+                => new HarmonyLib.HarmonyMethod(HarmonyLib.AccessTools.Method(type, name)) { priority = priority };
+            Type pair = typeof(HighLogic_LoadScene_Outcome_Patch);
+            // The priority the class ships with; -1 would read as "not set" and run before the refusal.
+            int shipped = HarmonyLib.HarmonyMethodExtensions.GetMergedFromType(pair).priority;
+            try
+            {
+                MethodInfo load = HarmonyLib.AccessTools.Method(typeof(SceneExitInterceptorTests), nameof(LoadStandIn));
+                harmony.Patch(load, prefix: Patch(pair, "Prefix", shipped),
+                    postfix: Patch(pair, "Postfix", shipped));
+                harmony.Patch(load, prefix: Patch(typeof(SceneExitInterceptorTests), nameof(RefuseSpaceCenter),
+                    HarmonyLib.Priority.Last));
+
+                LoadStandIn(GameScenes.FLIGHT);
+                Assert.Empty(refills);
+
+                LoadStandIn(GameScenes.SPACECENTER);
+                Assert.Equal(new[] { "scene-load-refused dest=SPACECENTER" }, refills);
+            }
+            finally
+            {
+                harmony.UnpatchAll(id);
+                HighLogic.LoadedScene = priorScene;
+            }
+        }
+
+        // The installed Harmony gives a postfix or finalizer that asks for __runOriginal a constant
+        // false (found in flight 2026-12-22: every load into FLIGHT read as refused).
+        [Fact]
+        public void NoHarmonyPostfixOrFinalizer_ReadsRunOriginal()
+        {
+            const BindingFlags all = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            int prefixes = 0;
+            var bad = new List<string>();
+            foreach (Type type in typeof(HighLogic_LoadScene_Patch).Assembly.GetTypes())
+                foreach (MethodInfo m in type.GetMethods(all))
+                {
+                    if (!m.GetParameters().Any(p => p.Name == "__runOriginal")) continue;
+                    if (m.Name == "Prefix" || m.GetCustomAttributes(typeof(HarmonyLib.HarmonyPrefix), false).Length > 0) prefixes++;
+                    else bad.Add(type.FullName + "." + m.Name);
+                }
+            Assert.Empty(bad);
+            Assert.True(prefixes >= 4, "prefixes that read __runOriginal: " + prefixes);
+        }
+
+        // A save that was parsed and not loaded leaves rows with a null vessel, which the refill
+        // keeps: the clear has to come first, and a failed clear must not lose the refill.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void RebuildVesselIdTables_EmptiesThenRefills(bool clearThrows)
+        {
+            var table = new DictionaryValueList<uint, string>();
+            table.Add(7u, null);
+            Assert.False(VesselIdTables.AddIfMissing(table, 7u, "live"));
+            var steps = new List<string>();
+            VesselIdTables.ClearForTesting = () =>
+            {
+                steps.Add("clear");
+                if (clearThrows) throw new InvalidOperationException("injected");
+                table.Clear();
+            };
+            VesselIdTables.RefillForTesting = why =>
+            {
+                steps.Add("refill " + why);
+                VesselIdTables.AddIfMissing(table, 7u, "live");
+            };
+
+            VesselIdTables.Rebuild("probe");
+
+            Assert.Equal(new[] { "clear", "refill probe" }, steps);
+            Assert.Equal(clearThrows ? null : "live", table[7u]);
+        }
+
+        [Fact]
+        public void AddIfMissing_KeepsARowThatIsThereAndSkipsIdZero()
+        {
+            var table = new DictionaryValueList<uint, string>();
+            Assert.True(VesselIdTables.AddIfMissing(table, 7u, "first"));
+            Assert.False(VesselIdTables.AddIfMissing(table, 7u, "second"));
+            Assert.False(VesselIdTables.AddIfMissing(table, 0u, "none"));
+            Assert.Equal(1, table.Count);
+            Assert.Equal("first", table[7u]);
+        }
+
         // ---------- SafeWritePersistent test seam -----------------------
 
         [Fact]
@@ -506,6 +689,32 @@ namespace Parsek.Tests
                     && l.Contains("SafeWritePersistent: skipped dest=EDITOR")
                     && l.Contains("stock revert (Prelaunch)"));
                 Assert.DoesNotContain(logLines, l => l.Contains("persistent.sfs written"));
+            }
+            finally
+            {
+                RevertDetector.ResetForTesting();
+            }
+        }
+
+        // "written" says whether persistent.sfs now holds the scene being left; the return value
+        // is true after a failed save too, for every destination but MAINMENU.
+        [Theory]
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        public void SafeWritePersistent_Written_IsTrueOnlyAfterARealWrite(
+            bool saveThrows, bool revertPending, bool expectedWritten)
+        {
+            SceneExitInterceptor.PersistentSaveStepForTesting = _ =>
+            {
+                if (saveThrows) throw new IOException("save volume is full");
+            };
+            try
+            {
+                RevertDetector.SetPendingForTesting(revertPending ? RevertKind.Launch : RevertKind.None);
+
+                Assert.True(SceneExitInterceptor.SafeWritePersistent(GameScenes.SPACECENTER, out bool written));
+                Assert.Equal(expectedWritten, written);
             }
             finally
             {

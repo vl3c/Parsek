@@ -824,6 +824,8 @@ namespace Parsek.Tests
             List<RecordingSupersedeRelation> supersedes)
         {
             int disjointRps = 0, doubleClaims = 0;
+            // One pass over the whole graph, as the Unfinished Flights list and the timeline build ask.
+            var claims = new EffectiveState.RewindSlotClaims();
             for (int rp = 0; rp < g.RewindPoints.Count; rp++)
             {
                 var point = g.RewindPoints[rp];
@@ -846,6 +848,11 @@ namespace Parsek.Tests
                         "ResolveRewindPointSlotIndexForRecording(" + point.RewindPointId + "," + rec.RecordingId + ", out second)",
                         supersedes, budget,
                         s => EffectiveState.ResolveRewindPointSlotIndexForRecording(point, rec, s, out second));
+                    int passFirst = EffectiveState.ResolveRewindPointSlotIndexForRecording(
+                        point, rec, supersedes, out int passSecond, claims);
+                    Check(passFirst == first && passSecond == second, g,
+                        "a pass sharing EffectiveState.RewindSlotClaims answered " + passFirst + "/" + passSecond +
+                        " instead of " + first + "/" + second + " for " + Show(rec.RecordingId));
                     string what = "rp=" + point.RewindPointId + " rec=" + Show(rec.RecordingId);
                     if (first < 0)
                     {

@@ -1007,8 +1007,13 @@ namespace Parsek.Tests
                 parentVesselAlive: true,
                 continuationRecordingId: Guid.NewGuid().ToString("N"),
                 liveParentGuid: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                controllers: null);
+                controllers: null,
+                liveParentSnapshot: new ConfigNode("VESSEL"));
             Assert.NotNull(parentContRec);
+            // REC2-6: the continuation shows the ship as it is after the split.
+            Assert.NotNull(parentContRec.GhostVisualSnapshot);
+            Assert.NotNull(parentContRec.VesselSnapshot);
+            Assert.NotSame(parentContRec.GhostVisualSnapshot, parentContRec.VesselSnapshot);
             string parentContRecId = parentContRec.RecordingId;
 
             // Add child

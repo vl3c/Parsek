@@ -141,8 +141,9 @@ namespace Parsek
             if (watchedCycle < 0 || slotCycle < 0 || watchedCycle == slotCycle)
                 return FarWatchFollowSource.Trajectory;
             // A per-recording overlap loop resolves each copy on its own cycle clock (the watch
-            // clock is read with the watched copy's state); a mission loop-unit member's clock
-            // pins the newest copy, so an older one is read where it is drawn.
+            // clock is read with the watched copy's state). A mission loop-unit member's clock is
+            // the watched copy's only while that copy flies and the newest one's after it, so an
+            // older one is read where it is drawn.
             if (copyHasOwnClock)
                 return FarWatchFollowSource.Trajectory;
             return olderCopyDrawn ? FarWatchFollowSource.DrawnCopy : FarWatchFollowSource.HoldLast;

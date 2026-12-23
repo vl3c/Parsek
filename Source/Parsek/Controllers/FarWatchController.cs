@@ -751,6 +751,8 @@ namespace Parsek
                     settleShipPid, settleWatch.Ticks));
                 settleWatch.Disarm();
             }
+            DropGroundHold("new-far-watch");
+            awaitingShipUnload = false;
             settleShip = null;
             settleShipPid = 0;
             shipSpotCaptured = false;
@@ -848,6 +850,7 @@ namespace Parsek
                 return;
             }
             framesInState++;
+            ReassertInputLock();
             CheckShipLiveness();
             CheckCamera();
             terrainReset.Tick();
@@ -1010,6 +1013,8 @@ namespace Parsek
                     HandleShipLost();
                 return;
             }
+            if (StepShipUnloadFirst())
+                return;
             if (!ship.loaded)
             {
                 shipLoadedFrames = 0;
@@ -1125,6 +1130,7 @@ namespace Parsek
         {
             if (!IsRunning)
             {
+                TickGroundHold();
                 TickShipSettle();
                 return;
             }
@@ -1248,18 +1254,16 @@ namespace Parsek
             Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;
             if (teardownWaitTerrain && tv != null && tv.mainBody != null)
             {
-                Vector3d sp = tv.GetWorldPos3D();
-                Vector3d up = (sp - tv.mainBody.position).normalized;
                 RaycastHit hit;
-                bool hitTerrain = Physics.Raycast((Vector3)(sp + up * 20.0), (Vector3)(-up), out hit, 200f, 1 << 15);
+                bool hitTerrain = RaycastGroundUnder(tv, endSpawnSwitched ? double.NaN : shipRestHeight, out hit);
                 RecordTeardownHit(hitTerrain, hit);
                 terrainReadyTicks = hitTerrain ? terrainReadyTicks + 1 : 0;
-                if (terrainReadyTicks < HoldTicksAfterTerrain && teardownTicks < TerrainWaitMaxTicks)
+                FarWatchTerrainStep step = FarWatchHandbackGround.DecideTerrainWait(terrainReadyTicks,
+                    HoldTicksAfterTerrain, teardownTicks, TerrainWaitMaxTicks);
+                if (step == FarWatchTerrainStep.Wait)
                     return;
-                if (terrainReadyTicks < HoldTicksAfterTerrain)
-                    ParsekLog.Warn(Tag, string.Format(ic,
-                        "terrain under the {0} never answered in {1} ticks; releasing the hold",
-                        endSpawnSwitched ? "spawned vessel" : "ship", teardownTicks));
+                if (step == FarWatchTerrainStep.KeepOnRails)
+                    BeginGroundHold(tv, endSpawnSwitched);
             }
             else if (teardownTicks < HoldTicksAfterTerrain)
             {
@@ -1282,12 +1286,14 @@ namespace Parsek
                 teardownTicks, teardownWaitTerrain));
             LogHoldReleaseGround();
             // The ship's own hand-back only: the end spawn's vessel is stock's spawn, left to stock.
-            if (!endSpawnSwitched)
-                PlaceShipForRelease();
+            // A ship whose ground never answered is placed and watched when the ground hold ends.
+            bool held = !ReferenceEquals(groundHoldVessel, null);
+            if (!endSpawnSwitched && !held)
+                PlaceShipForRelease(ship, shipRestHeight);
             EndPrelaunchGuard(!endSpawnSwitched, "hold-released");
             // After the end spawn's switch the ship stays on rails, far away: no settle to watch.
-            if (!endSpawnSwitched)
-                ArmShipSettle();
+            if (!endSpawnSwitched && !held)
+                ArmShipSettle(ship);
             ClearRefs();
         }
 
@@ -1322,16 +1328,16 @@ namespace Parsek
         }
 
         /// <summary>The hand-back reached Idle with the ship active: watch it settle (landed ships only).</summary>
-        private void ArmShipSettle()
+        private void ArmShipSettle(Vessel s)
         {
-            if (!shipSpotCaptured || ship == null)
+            if (!shipSpotCaptured || s == null)
                 return;
-            settleShip = ship;
-            settleShipPid = ship.persistentId;
+            settleShip = s;
+            settleShipPid = s.persistentId;
             settleWatch.Arm();
             unpackTrace.Reset();
             ParsekLog.Verbose(Tag, string.Format(ic,
-                "ship settle check armed shipPid={0} packed={1}", settleShipPid, ship.packed));
+                "ship settle check armed shipPid={0} packed={1}", settleShipPid, s.packed));
         }
 
         /// <summary>One physics tick of the settle check while Idle; logs the verdict once.</summary>
@@ -1987,7 +1993,8 @@ namespace Parsek
             if (endSpawnTarget != null)
                 return;
             ArmPrelaunchGuard();
-            PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
+            if (!BeginShipUnloadFirst())
+                PlaceBesideShip(CameraDrone.HandbackOffsetMeters);
         }
 
         /// <summary>
@@ -2006,6 +2013,7 @@ namespace Parsek
             if (!IsRunning)
             {
                 // A hand-back carry or a resume's camera carry may still wait for the idle tick.
+                DropGroundHold("test-runner-reset");
                 DropWarpCarries("test-runner-reset");
                 DropCameraCarry("test-runner-reset");
                 return true;
@@ -2060,6 +2068,7 @@ namespace Parsek
             if (!IsRunning)
             {
                 // A hand-back carry or a resume's camera carry may still wait for the idle tick.
+                DropGroundHold("scene-exit");
                 DropWarpCarries("scene-exit");
                 DropCameraCarry("scene-exit");
                 return;
@@ -2086,6 +2095,7 @@ namespace Parsek
         {
             if (IsRunning)
                 OnSceneExit();
+            DropGroundHold("controller-destroyed");
             DropWarpCarries("controller-destroyed");
             DropCameraCarry("controller-destroyed");
         }
@@ -2553,6 +2563,18 @@ namespace Parsek
             inputLockSet = true;
             ParsekLog.Info(Tag, "input lock set " + InputLockId + ": " + mask);
             HideStageStack();
+        }
+
+        // Docking mode picked on the map empties stock's whole lock list (see
+        // WatchModeController.ShouldReassertControlLock); the far watch goes on.
+        private void ReassertInputLock()
+        {
+            if (!WatchModeController.ShouldReassertControlLock(
+                    inputLockSet, InputLockManager.lockStack.ContainsKey(InputLockId)))
+                return;
+            InputLockManager.SetControlLock(InputLockMaskFor(rewatch), InputLockId);
+            ParsekLog.InfoRateLimited(Tag, "input-lock-reasserted",
+                "input lock " + InputLockId + " was cleared by something else: set again");
         }
 
         private void RemoveInputLock()

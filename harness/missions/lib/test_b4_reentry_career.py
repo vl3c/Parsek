@@ -295,7 +295,8 @@ class NativeCircularizationTests(unittest.TestCase):
         # ORBIT is the default walk's waypoint from here on.
         state, actions = mlib.b4_decide(state, snap(ut=301.0, periapsis=75600.0))
         self.assertEqual(mlib.B4_DEORBIT, state.phase)
-        self.assertEqual([Action(mlib.ACTION_AP_POINT_RETROGRADE)], actions)
+        self.assertEqual([Action(mlib.ACTION_AP_POINT_RETROGRADE,
+                                 B4_PARAMS["retroStoppingTimeSeconds"])], actions)
 
     def test_an_engine_that_never_lights_is_a_named_loss_and_never_stages(self):
         state = _native_state(mlib.B4_NATIVE_BURN, native_last_pitch=0.0)

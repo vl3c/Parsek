@@ -1,5 +1,7 @@
 schema = 1
 id = "CI-2-refly-claim-tip-pid"
+# ABSORBED RH-1-live-rp-handle-rewind 2026-12-22 (lane review): the same handle read and the same invoke
+# on the same fixture, ended there. Its StartInvoke / ConsumePostLoad / bundle tokens are below.
 tier = "operator"
 # =====================================================================================
 # THE CHAIN-INTERACTION WAVE, LANE 2 (roadmap priority register item 2, riding R10):
@@ -150,6 +152,8 @@ steps = [
 ]
 
 [dimensionsCovered]
+# `rewind-to-separation`, `refly-gate` from RH-1-live-rp-handle-rewind, absorbed 2026-12-22 with its gates.
+D9 = ["rewind-to-separation", "refly-gate"]
 # CLAIM-IS-NOT-GATE: both D18 values are backed by REQUIRED tokens, all OBSERVED on
 # reading run 1 (`2026-09-08_1100_CI-2-refly-claim-tip-pid`):
 #   `committed-interaction-claiming` <- `claimed by tree=... via MERGE` + the chain-built
@@ -217,6 +221,16 @@ required  = [
   "Chain tip spawn: pid=3620499050 vessel=Kerbal X preserveIdentity=true",
   "Chain tip spawn complete: #[0-9]+ \"Kerbal X\" pid=3620499050",
   "answermergedialog choice=merge result=committed",
+  # ABSORBED from RH-1-live-rp-handle-rewind (lane review 2026-12-22):
+  # The consumer verb acted on a well-formed RewindPoint id. A CLASS, not a literal -
+  # see the header: the identity proof is the substituted/captured pair in the run's
+  # own artifacts, and pinning the literal would assert the opposite of the claim.
+  "Re-Fly \\(Rewind-to-Separation\\) StartInvoke: sess=.* rp=rp_[0-9a-f]{32}",
+  # S1.5's two UNCONDITIONAL post-load lines (its header establishes that the
+  # conditional route-retire / dropped-science lines cannot be required). Inherited,
+  # not re-derived on this fixture - the first pins to relax if the reading reds.
+  "ConsumePostLoad: restoring bundle with route-retire cutoffUT=",
+  "Restored: recs=.* pendingScience=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -225,6 +239,9 @@ forbidden = [
   "listhandles rejected",
   "listhandles kind=chains .* evaluated=false",
   "timejump rejected",
+  # ABSORBED from RH-1-live-rp-handle-rewind (lane review 2026-12-22):
+  "kind-arg-missing",
+  "kind-arg-invalid",
 ]
 
 [runtime]

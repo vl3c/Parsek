@@ -234,7 +234,7 @@ namespace Parsek.Tests
             Assert.Equal(ExtrapolationFailureReason.None, result.failureReason);
         }
 
-        // ---- TryFindAtmosphericReentryClip: clip a re-entering predicted orbit
+        // ---- TryFindFallToBodyClip: clip a re-entering predicted orbit
         // tail (sub-orbital impact arc captured as a closed ellipse) at the
         // descending atmosphere-entry crossing, so playback hands the descent to
         // the ballistic extrapolator instead of flying the ellipse underground.
@@ -267,7 +267,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryFindAtmosphericReentryClip_SuborbitalReentry_ClipsAtAtmosphereEntry()
+        public void TryFindFallToBodyClip_SuborbitalReentry_ClipsAtAtmosphereEntry()
         {
             var bodies = new Dictionary<string, ExtrapolationBody>
             {
@@ -284,7 +284,7 @@ namespace Parsek.Tests
                     meanAnomalyAtEpoch: Math.PI, epoch: 0.0)
             };
 
-            bool clipped = BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            bool clipped = BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, bodies, out int clipIndex, out double entryUT);
 
             Assert.True(clipped);
@@ -299,7 +299,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryFindAtmosphericReentryClip_GenuineOrbitalCoast_DoesNotClip()
+        public void TryFindFallToBodyClip_GenuineOrbitalCoast_DoesNotClip()
         {
             var bodies = new Dictionary<string, ExtrapolationBody>
             {
@@ -315,7 +315,7 @@ namespace Parsek.Tests
                     meanAnomalyAtEpoch: Math.PI, epoch: 0.0)
             };
 
-            bool clipped = BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            bool clipped = BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, bodies, out int clipIndex, out _);
 
             Assert.False(clipped);
@@ -323,7 +323,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryFindAtmosphericReentryClip_PeriapsisJustAboveAtmosphere_DoesNotClip()
+        public void TryFindFallToBodyClip_PeriapsisJustAboveAtmosphere_DoesNotClip()
         {
             var bodies = new Dictionary<string, ExtrapolationBody>
             {
@@ -339,22 +339,21 @@ namespace Parsek.Tests
                     meanAnomalyAtEpoch: Math.PI, epoch: 0.0)
             };
 
-            bool clipped = BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            bool clipped = BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, bodies, out _, out _);
 
             Assert.False(clipped);
         }
 
-        [Fact]
-        public void TryFindAtmosphericReentryClip_AirlessBody_DoesNotClip()
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(7061.0)]
+        public void TryFindFallToBodyClip_AirlessBody_ClipsAtTheHighestTerrain(double highestTerrain)
         {
-            // Sub-surface periapsis on an airless body is handled by the
-            // solver-impact short-circuit, not this atmospheric clip.
-            var bodies = new Dictionary<string, ExtrapolationBody>
-            {
-                ["Mun"] = MakeBody("Mun", MunGravParameter, MunRadius, atmosphereDepth: 0.0)
-            };
-            // Apoapsis 270 km above Mun, periapsis 90 km below its surface.
+            ExtrapolationBody mun = MakeBody("Mun", MunGravParameter, MunRadius, atmosphereDepth: 0.0);
+            mun.MaxTerrainAltitude = highestTerrain;
+            var bodies = new Dictionary<string, ExtrapolationBody> { ["Mun"] = mun };
+            // Apoapsis 70 km above Mun, periapsis 110 km below its surface.
             var segments = new List<OrbitSegment>
             {
                 MakeOrbitSegment(
@@ -363,15 +362,36 @@ namespace Parsek.Tests
                     meanAnomalyAtEpoch: Math.PI, epoch: 0.0)
             };
 
-            bool clipped = BallisticExtrapolator.TryFindAtmosphericReentryClip(
-                segments, bodies, out int clipIndex, out _);
+            Assert.True(BallisticExtrapolator.TryFindFallToBodyClip(
+                segments, bodies, out int clipIndex, out double clipUT));
 
-            Assert.False(clipped);
+            Assert.Equal(0, clipIndex);
+            Assert.True(BallisticExtrapolator.TryPropagate(
+                segments[0], MunGravParameter, clipUT, out Vector3d pos, out _));
+            Assert.InRange(Altitude(pos, MunRadius), highestTerrain - 50.0, highestTerrain + 50.0);
+        }
+
+        [Fact]
+        public void TryFindFallToBodyClip_AirlessBody_LowPointAboveTheHighestTerrain_DoesNotClip()
+        {
+            ExtrapolationBody mun = MakeBody("Mun", MunGravParameter, MunRadius, atmosphereDepth: 0.0);
+            mun.MaxTerrainAltitude = 7061.0;
+            var bodies = new Dictionary<string, ExtrapolationBody> { ["Mun"] = mun };
+            var segments = new List<OrbitSegment>
+            {
+                MakeOrbitSegment(
+                    "Mun", startUT: 0.0, endUT: 5000.0,
+                    semiMajorAxis: 220000.0, eccentricity: 0.05,
+                    meanAnomalyAtEpoch: Math.PI, epoch: 0.0)
+            };
+
+            Assert.False(BallisticExtrapolator.TryFindFallToBodyClip(
+                segments, bodies, out int clipIndex, out _));
             Assert.Equal(-1, clipIndex);
         }
 
         [Fact]
-        public void TryFindAtmosphericReentryClip_SecondSegmentReenters_ClipsLaterSegment()
+        public void TryFindFallToBodyClip_SecondSegmentReenters_ClipsLaterSegment()
         {
             var bodies = new Dictionary<string, ExtrapolationBody>
             {
@@ -393,7 +413,7 @@ namespace Parsek.Tests
                     meanAnomalyAtEpoch: Math.PI, epoch: 100.0)
             };
 
-            bool clipped = BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            bool clipped = BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, bodies, out int clipIndex, out double entryUT);
 
             Assert.True(clipped);
@@ -402,7 +422,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TryFindAtmosphericReentryClip_SegmentStartsBelowAtmosphere_ClipsAtSegmentStart()
+        public void TryFindFallToBodyClip_SegmentStartsBelowAtmosphere_ClipsAtSegmentStart()
         {
             var bodies = new Dictionary<string, ExtrapolationBody>
             {
@@ -427,7 +447,7 @@ namespace Parsek.Tests
             Assert.True(startAltitude < KerbinAtmosphereDepth,
                 $"test fixture start altitude {startAltitude} should be below the atmosphere top");
 
-            bool clipped = BallisticExtrapolator.TryFindAtmosphericReentryClip(
+            bool clipped = BallisticExtrapolator.TryFindFallToBodyClip(
                 segments, bodies, out int clipIndex, out double entryUT);
 
             Assert.True(clipped);

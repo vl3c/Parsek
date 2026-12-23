@@ -42,6 +42,9 @@ id = "RB-4-rewind-to-launch-keeps-open-refly"
 # RE-PINNED 2026-10-25 to the audit line and RE-FLOWN green on it (`2026-10-25_1005` PASS
 # attempt 1, DLL 19207fb7). An older DLL has no such line and the lane reds by design.
 # =====================================================================================
+# ABSORBED RF-1-continuation-stays-open 2026-12-22 (lane review): it flew this lane up to the
+# unsealed merge at the Space Center, so its tokens (the split, the commit, the slot left open,
+# the point not reaped) and its armed structure block are below. Its long header is in git history.
 tier = "nightly"
 description = "Rewind-to-LAUNCH keeps a merged Re-Fly whose slot is still OPEN (todo REWIND-TO-LAUNCH-UNDOES-AN-OPEN-REFLY, owner ruling 2026-10-24): fly RF-1's two-stage profile so a real launch mints a rewind quicksave and leaves an open slot, re-fly that slot and merge it WITHOUT sealing, then rewind the whole tree to launch and pin that the supersede rollback kept the open fork (no drop, no retirement, mergeState still CommittedProvisional)."
 instanceProfile = "stock-minimal"
@@ -119,6 +122,14 @@ siblingAirborneAtExit = true
 siblingDownTimeoutSeconds = 240
 
 [dimensionsCovered]
+# `rewind-to-separation`, `refly-gate`, `unfinished-flights-stash` from RF-1-continuation-stays-open, absorbed 2026-12-22 with its gates.
+D9 = ["rewind-to-separation", "refly-gate", "unfinished-flights-stash"]
+# `controlled-decoupled-child` from RF-1-continuation-stays-open, absorbed 2026-12-22 with its gates.
+D5 = ["controlled-decoupled-child"]
+# `surface-graze-suppression` from RF-1-continuation-stays-open, absorbed 2026-12-22 with its gates.
+D4 = ["surface-graze-suppression"]
+# `auto-record-launch`, `commit-scene-exit`, `auto-merge` from RF-1-continuation-stays-open, absorbed 2026-12-22 with its gates.
+D1 = ["auto-record-launch", "commit-scene-exit", "auto-merge"]
 D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc"]
 
 [expectations]
@@ -126,7 +137,18 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RF-4's window; a first reading measures the real count.
-count = { min = 2, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 12}: the last archived PASS
+# `2026-12-13_0521` read 4; this window holds on its last 6 PASS runs.
+count = { min = 3, max = 5 }
+
+# From RF-1 (armed 2026-09-29 there), absorbed 2026-12-22; read on this lane's last archived green.
+[expectations.recordings.structure]
+gating         = true
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 2 }
+terminalStates = { Landed = { min = 1 }, Destroyed = { min = 1 } }
+branchPoints   = { JointBreak = { min = 1 } }
 
 [expectations.logContracts]
 required = [
@@ -146,6 +168,18 @@ required = [
   "Rewind keeps supersede rows: rows=[1-9][0-9]* forks=1 sealed=0 open=1 dangling=0 ",
   "Kept re-fly fork across rewind: rec=\\S+ mergeState=CommittedProvisional ",
   "rewindtolaunch complete",
+  # ABSORBED from RF-1-continuation-stays-open (lane review 2026-12-22):
+  "Recording started",
+  "Controllable split children: \\[[0-9]+,[0-9]+\\]",
+  "ProcessBreakupEvent: controlled child created: pid=[0-9]+",
+  "RewindPoint slot capture: rp=\\S+ populated=2/2 disabled=0",
+  "exittospacecenter start scene=FLIGHT autoMerge=true hasActiveTree=true hasPendingTree=false",
+  "Silent full-fidelity auto-commit \\(scene-exit\\): tree='.+' recordings=[1-9][0-9]*",
+  "IsUnfinishedFlight=true rec=\\S+ reason=crashed terminal=Destroyed[\\s\\S]*Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
+  "ReapOrphanedRPs: reaped=0 remaining=1",
+  "ConsumePostLoad: restoring bundle with route-retire cutoffUT=",
+  "Restored: recs=.* pendingScience=",
+  "Split summary: rec=[0-9a-f]{32} evaluated=2 grazeForward=0 grazeBackward=0 surfaceGrazeForward=1 surfaceGrazeBackward=1 seamSkipped=0 exoCoastBodyChangeKept=0 splittableButRejected=0",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -154,14 +188,22 @@ forbidden = [
   "Demoted fork preservation to drop",
   # The defence-in-depth path: a committed fork that reached the retirement writer.
   "Skipping retirement for committed fork",
+  # ABSORBED from RF-1-continuation-stays-open (lane review 2026-12-22):
+  "reason=sealedTipClosed",
+  "not re-deriving MergeState",
+  "Reaped rp=",
+             # The pre-Q14 open-slot verdict at the exit commit (owner ruling Q14).
+  "reason=predictedTouchdown [\\s\\S]*Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
 ]
 
 [expectations.rewind]
-# REPORT-ONLY (no `gating`), derived:
+# Report-only until 2026-12-22, derived:
 #   rewindPoints  1: the slot stays open, so its point is not reaped, and the rewind carries
 #                 the in-memory list (todo RP-SURVIVES-REWIND-TO-LAUNCH).
 #   supersedeRows at least 1: the merge's row survives the rewind (pre-fix: dropped).
 #   tombstones    0: nobody dies on this profile (RF-4's reading).
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0521`; every bound inverted reds.
+gating        = true
 rewindPoints  = { min = 1, max = 1 }
 supersedeRows = { min = 1 }
 tombstones    = { max = 0 }

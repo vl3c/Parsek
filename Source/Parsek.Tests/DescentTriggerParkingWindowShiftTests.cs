@@ -358,6 +358,8 @@ namespace Parsek.Tests
                 k++;
             }
             Assert.Contains("ResolveDescentCaptureShiftSeconds(unit, unitCycle)", src.Substring(i, k - i));
+            // The S4 site-align offset (detailF) is in the same trigger, so it rides the same way.
+            Assert.Contains("ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle)", src.Substring(i, k - i));
         }
 
         [Fact]

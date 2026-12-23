@@ -248,6 +248,145 @@ namespace Parsek.Tests
             Assert.DoesNotContain("Kerman", Text(state.Trees[0]));
         }
 
+        private static ConfigNode Walk(string kerbal)
+        {
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("name", kerbal);
+            snapshot.AddValue("type", "EVA");
+            ConfigNode part = snapshot.AddNode("PART");
+            part.AddValue("name", "kerbalEVA");
+            part.AddValue("crew", kerbal);
+            return snapshot;
+        }
+
+        /// <summary>A kerbal who left a ship that was not recorded: only the snapshot says it is one.</summary>
+        private static RecordingTree CommitWalk(string id, string kerbal, double start)
+        {
+            Recording rec = Rec("walk-" + id, start, start + 5, kerbal);
+            rec.GhostVisualSnapshot = Walk(kerbal);
+            rec.VesselSnapshot = Walk(kerbal);
+            var tree = new RecordingTree { Id = id, TreeName = kerbal, RootRecordingId = rec.RecordingId };
+            rec.TreeId = id;
+            tree.AddOrReplaceRecording(rec);
+            KerbalsModule.PopulateCrewEndStates(rec, tree);
+            RecordingGroupStore.AutoGroupTreeRecordings(tree, RecordingStore.CommittedRecordings.ToList());
+            RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.AddCommittedTreeInternal(tree);
+            MissionStore.EnsureDefaultForCommittedTree(tree, "test");
+            return tree;
+        }
+
+        private static string AllNames(PublicState state)
+        {
+            return string.Join("|", state.Trees.Select(t => t.Name).Concat(state.Recordings.Select(r => r.VesselName))
+                .Concat(state.Trees.Select(Text)));
+        }
+
+        [Fact]
+        public void TheSecondWalkOfAKerbal_KeepsItsNumberButNotTheName()
+        {
+            CommitWalk("t1", "Jebediah Kerman", 10);
+            CommitWalk("t2", "Jebediah Kerman", 30);
+            PublicState state = Snapshot();
+            Assert.Equal(new[] { "Kerbal on EVA", "Kerbal on EVA #2" }, state.Trees.Select(t => t.Name).OrderBy(n => n));
+            Assert.All(state.Recordings, r => Assert.Equal("Kerbal on EVA", r.VesselName));
+            Assert.DoesNotContain("Jebediah", AllNames(state));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AStandInOnAWalk_IsNotNamed(bool snapshotsInMemory)
+        {
+            CrewReservationManager.SetReplacement("Jebediah Kerman", "Leia Kerman");
+            try
+            {
+                Recording rec = CommitWalk("t1", "Leia Kerman", 10).Recordings["walk-t1"];
+                if (snapshotsInMemory)
+                    CrewReservationManager.ResetReplacementsForTesting();
+                else
+                {
+                    rec.GhostVisualSnapshot = rec.VesselSnapshot = null;
+                    rec.StartSituation = "EVA";
+                }
+                Assert.DoesNotContain("Kerman", AllNames(Snapshot()));
+            }
+            finally
+            {
+                CrewReservationManager.ResetReplacementsForTesting();
+            }
+        }
+
+        [Fact]
+        public void AVesselOrMissionNamedAfterSomebodySeatedInIt_IsNotNamed_AlsoWhenThatFlightIsNotShared()
+        {
+            Recording old = Rec("old"), rover = Rec("rover", name: "Leia Kerman");
+            old.GhostVisualSnapshot = Walk("Leia Kerman");
+            old.GhostVisualSnapshot.SetValue("type", "Rover");
+            RecordingTree tree = AddTree("t1", old, rover);
+            tree.TreeName = "Leia Kerman #2 #a1b2c3";
+            Scenario(null, "old");
+            PublicState state = Snapshot();
+            Assert.Equal("Kerbal on EVA", Assert.Single(state.Recordings).VesselName);
+            Assert.Equal("Kerbal on EVA #2 #a1b2c3", state.Trees[0].Name);
+            Assert.DoesNotContain("Kerman", AllNames(state));
+        }
+
+        /// <summary>
+        /// Stock's texts as RecoverAsset asks for them. The grammar is stock's own library; this one only
+        /// answers a name that is marked as stock marks one.
+        /// </summary>
+        private static string StockText(string rescueShip, string tag, string[] arguments)
+        {
+            if (tag == "#autoLOC_6100052")
+            {
+                Assert.Matches(@"^\S+\^[MF]$", arguments[0]);
+                return string.Format(rescueShip, arguments[0].Split('^')[0], arguments[1]);
+            }
+            return tag == "#autoLOC_6100040" ? "Shipwreck" : tag == "#autoLOC_6100045" ? "Derelict" : tag;
+        }
+
+        [Theory]
+        [InlineData("{0}'s {1}", "{0} Debris")]
+        [InlineData("{1} de {0}", "D\u00e9bris de {0}")]
+        public void ARescuedKerbalsShip_IsSharedWithoutTheKerbal_AndAPlayersOwnNameStays(string rescueShip, string debris)
+        {
+            Func<string, string, string> ship = (who, word) => string.Format(rescueShip, who, word);
+            Recording pod = Rec("pod", name: ship("Rayvan", "Shipwreck")),
+                part = Rec("part", name: string.Format(debris, ship("Rayvan", "Derelict"))),
+                own = Rec("own", name: "Rayvan's Hope");
+            pod.GhostVisualSnapshot = Walk("Rayvan Kerman");
+            pod.GhostVisualSnapshot.SetValue("type", "Ship");
+            AddTree("t1", pod, part, own).TreeName = pod.VesselName + " #2";
+            PublicState state = new RaceExportSource() { Localize = (tag, args) => StockText(rescueShip, tag, args) }
+                .Snapshot().Shared;
+            Func<string, string> nameOf = id => state.Recordings.Single(r => r.Id == id).VesselName;
+            Assert.Equal(ship("Kerbal", "Shipwreck"), nameOf("pod"));
+            Assert.Equal(string.Format(debris, ship("Kerbal", "Derelict")), nameOf("part"));
+            Assert.Equal("Rayvan's Hope", nameOf("own"));
+            Assert.Equal(ship("Kerbal", "Shipwreck") + " #2", state.Trees[0].Name);
+        }
+
+        [Fact]
+        public void AShipsOwnName_KeepsItsNumber()
+        {
+            AddTree("t1", Rec("a", name: "Kerbal X #2")).TreeName = "Kerbal X #3";
+            PublicState state = Snapshot();
+            Assert.Equal("Kerbal X #2", state.Recordings[0].VesselName);
+            Assert.Equal("Kerbal X #3", state.Trees[0].Name);
+        }
+
+        [Fact]
+        public void AFlightWhoseFilesCouldNotBeRead_HoldsItsMissionBack()
+        {
+            Recording rec = Rec("a");
+            AddTree("t1", rec);
+            RecordingSidecarStore.MarkSidecarLoadFailure(rec, "trajectory-missing");
+            PublicState state = Snapshot();
+            Assert.Empty(state.Recordings);
+            Assert.Equal(RaceExportSource.ReasonNoTrajectory, Assert.Single(state.NotReadyTrees).Reason);
+        }
+
         [Fact]
         public void ANameNoCfgCanHold_IsMadeFit_AndTheRecordedNameStaysInTheTree()
         {
@@ -313,6 +452,7 @@ namespace Parsek.Tests
             rec.RecordingId = "full";
             rec.TreeId = "t1";
             rec.FilesDirty = false;
+            rec.SidecarLoadFailed = false;
             rec.MergeState = MergeState.Immutable;
             rec.SupersedeTargetId = null;
             var node = new ConfigNode("RECORDING");

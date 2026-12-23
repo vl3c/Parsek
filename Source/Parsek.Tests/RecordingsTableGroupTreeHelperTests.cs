@@ -276,7 +276,7 @@ namespace Parsek.Tests
             string tip = RecordingsTableUI.BuildGroupWatchTooltip(
                 new WatchResult("b", 2, 2, false, false), true, 1, "a", list);
 
-            Assert.Equal("switch to Probe", tip);
+            Assert.Equal("Watch Probe instead", tip);
         }
 
         [Fact]

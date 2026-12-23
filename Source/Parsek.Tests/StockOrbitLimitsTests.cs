@@ -63,10 +63,10 @@ namespace Parsek.Tests
                 Assert.InRange(StandardSteps(M, e, out double solved), 1, 6);
                 Assert.True(IsNumber(solved));
 
-                e = 1.0 + StockOrbitLimits.MinAboveParabola * Math.Pow(10.0, random.NextDouble() * 20.0);
-                M = random.Next(2) == 0 ? Math.Pow(10.0, random.NextDouble() * 60.0 - 30.0)
+                e = 1.0 + StockOrbitLimits.MinAboveParabola * Math.Pow(10.0, random.NextDouble() * 17.0);
+                M = random.Next(2) == 0 ? Math.Pow(10.0, random.NextDouble() * 47.0 - 30.0)
                     : -e * Math.Pow(10.0, random.NextDouble() * 36.0 - 30.0);
-                Assert.True(StockOrbitLimits.CanSolve(Orbit(e, -7e5, M), 0.0));
+                Assert.True(StockOrbitLimits.CanSolve(Orbit(e, -1.0, M), 0.0));
                 Assert.InRange(HyperbolicSteps(M, e, out solved), 1, 400);
                 Assert.True(IsNumber(solved), "e=" + e + " M=" + M);
             }
@@ -128,6 +128,15 @@ namespace Parsek.Tests
             open.meanAnomalyAtEpoch = double.NaN;
             Assert.False(StockOrbitLimits.CanSolve(open, Mu));
         }
+
+        // Vectors are floats once they are placed: past about 1e19 m a length is infinite.
+        [Theory]
+        [InlineData(1.5, -7e5, 1e6, true)]
+        [InlineData(1e18, -1e18, 0.0, false)]
+        [InlineData(1.5, -1e6, 1e13, false)]
+        [InlineData(1.5, -1e6, double.PositiveInfinity, false)]
+        public void AnOpenOrbit_StaysWhereItCanBePlaced(double e, double a, double meanAnomaly, bool solved)
+            => Assert.Equal(solved, StockOrbitLimits.CanSolve(Orbit(e, a, meanAnomaly), Mu));
 
         [Fact]
         public void AnglesStockUnwindsTurnByTurn_AreBounded()

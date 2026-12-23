@@ -200,10 +200,9 @@ namespace Parsek
         /// taking a pre-built id → recording index. The walker's chain-hop
         /// branch does a <see cref="FindRecordingById"/> call on every
         /// iteration; without the index that's an O(N) linear scan of
-        /// <see cref="RecordingStore.CommittedRecordings"/>. Batch callers
-        /// (e.g. <see cref="ResolveRewindPointSlotIndexForRecording"/>
-        /// iterating <c>rp.ChildSlots</c>) build the index once before the
-        /// loop and pass it in. Pass <c>null</c> to fall back to the linear
+        /// <see cref="RecordingStore.CommittedRecordings"/>. A pass over many
+        /// recordings (<see cref="RewindSlotClaims"/>) builds the index once
+        /// and passes it in. Pass <c>null</c> to fall back to the linear
         /// scan (single-shot callers, tests, the legacy overload above).
         /// Pass 5 review M2.
         /// </summary>
@@ -411,11 +410,9 @@ namespace Parsek
         /// Pass 5 review M2: dict-aware lookup. Returns
         /// <paramref name="recById"/>[<paramref name="recordingId"/>] when
         /// the index is present, falling back to
-        /// <see cref="FindRecordingById"/>'s linear scan otherwise. Batches
-        /// of walker calls (the hot path in
-        /// <see cref="ResolveRewindPointSlotIndexForRecording"/>) build the
-        /// index once and pass it through to amortize lookups across the
-        /// slot loop.
+        /// <see cref="FindRecordingById"/>'s linear scan otherwise. A pass over
+        /// many recordings (<see cref="RewindSlotClaims"/>) builds the index
+        /// once; a single question scans.
         /// </summary>
         private static Recording LookupRecordingId(
             string recordingId,
@@ -431,10 +428,10 @@ namespace Parsek
         /// Pass 5 review M2: builds the id → recording index used by the
         /// walker / forward-trail dict overloads. Equivalent to
         /// <see cref="SupersedeCommit"/>'s internal builder but lives here
-        /// so EffectiveState's hot batch callers (in particular
-        /// <see cref="ResolveRewindPointSlotIndexForRecording"/>) don't need
-        /// to cross-reference another file's private helper. Returns an
-        /// empty dictionary on null store.
+        /// so a <see cref="RewindSlotClaims"/> pass doesn't need
+        /// to cross-reference another file's private helper. Building it costs
+        /// a walk of the whole committed list, so build it once per pass, never
+        /// per recording. Returns an empty dictionary on null store.
         /// </summary>
         internal static Dictionary<string, Recording> BuildRecordingIdIndex()
         {
@@ -474,9 +471,10 @@ namespace Parsek
         internal static int ResolveRewindPointSlotIndexForRecording(
             RewindPoint rp,
             Recording rec,
-            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            RewindSlotClaims claims = null)
         {
-            return ResolveRewindPointSlotIndexForRecording(rp, rec, supersedes, out _);
+            return ResolveRewindPointSlotIndexForRecording(rp, rec, supersedes, out _, claims);
         }
 
         /// <summary>
@@ -487,13 +485,16 @@ namespace Parsek
         /// it, or -1: two claimants mean the slot a Re-Fly picks for this
         /// recording is decided by slot order alone, so a second claimant is
         /// logged (rate-limited: the recordings table resolves per draw). The
-        /// returned index is the first claimant either way.
+        /// returned index is the first claimant either way. A caller that asks for many
+        /// recordings in one synchronous pass passes one <paramref name="claims"/>, so each
+        /// slot's walks run once instead of once per recording.
         /// </summary>
         internal static int ResolveRewindPointSlotIndexForRecording(
             RewindPoint rp,
             Recording rec,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
-            out int secondClaimantIndex)
+            out int secondClaimantIndex,
+            RewindSlotClaims claims = null)
         {
             secondClaimantIndex = -1;
             if (rp == null || rp.ChildSlots == null || rec == null)
@@ -502,19 +503,16 @@ namespace Parsek
                 return -1;
 
             var effectiveSupersedes = supersedes ?? Array.Empty<RecordingSupersedeRelation>();
-            // Pass 5 review M2: build the id → recording index once before
-            // the slot loop. Both EffectiveTipRecordingId and
-            // IsInSupersedeForwardTrail iterate FindRecordingById in their
-            // chain-hop branches; the dict overload amortizes those scans
-            // across every slot iteration.
-            Dictionary<string, Recording> recById = null;
             int first = -1;
             for (int i = 0; i < rp.ChildSlots.Count; i++)
             {
                 var slot = rp.ChildSlots[i];
                 if (slot == null) continue;
-                if (!SlotClaimsRecording(slot.OriginChildRecordingId, rec.RecordingId,
-                        effectiveSupersedes, ref recById))
+                bool claimed = claims != null
+                    ? claims.ClaimedBy(slot.OriginChildRecordingId, effectiveSupersedes)
+                        .Contains(rec.RecordingId)
+                    : SlotClaimsRecording(slot.OriginChildRecordingId, rec.RecordingId, effectiveSupersedes);
+                if (!claimed)
                     continue;
                 if (first < 0)
                 {
@@ -539,8 +537,7 @@ namespace Parsek
         private static bool SlotClaimsRecording(
             string origin,
             string recordingId,
-            IReadOnlyList<RecordingSupersedeRelation> effectiveSupersedes,
-            ref Dictionary<string, Recording> recById)
+            IReadOnlyList<RecordingSupersedeRelation> effectiveSupersedes)
         {
             if (string.Equals(origin, recordingId, StringComparison.Ordinal))
                 return true;
@@ -551,28 +548,87 @@ namespace Parsek
             // a fork can match its slot's origin even when a rewind-UT split
             // separates the slot's origin id (HEAD) from the supersede target
             // (TIP) via a chain hop before the supersede edge to fork.
-            if (recById == null) recById = BuildRecordingIdIndex();
-            string compositeEffective = EffectiveTipRecordingId(origin, effectiveSupersedes, recById);
+            // The walks look up two or three ids each: a scan of the committed list per id costs
+            // far less than an id index of the whole list built for one question.
+            string compositeEffective = EffectiveTipRecordingId(origin, effectiveSupersedes, recById: null);
             if (!string.IsNullOrEmpty(compositeEffective)
                 && !string.Equals(compositeEffective, effective, StringComparison.Ordinal)
                 && string.Equals(compositeEffective, recordingId, StringComparison.Ordinal))
                 return true;
-            return IsInSupersedeForwardTrail(origin, recordingId, effectiveSupersedes, recById);
+            return IsInSupersedeForwardTrail(origin, recordingId, effectiveSupersedes);
         }
 
         /// <summary>
-        /// Pass 5 review M2: dict-aware overload, mirrors
-        /// <see cref="EffectiveTipRecordingId(string, IReadOnlyList{RecordingSupersedeRelation}, IReadOnlyDictionary{string, Recording})"/>.
-        /// The BFS frontier in this method also does
-        /// <see cref="FindRecordingById"/> on every dequeue for the chain-hop
-        /// branch — pre-built index amortizes the same linear scan across
-        /// the search.
+        /// The recording ids each rewind point slot claims, collected once per slot origin for one
+        /// synchronous pass that asks about many recordings (the Unfinished Flights member list, the
+        /// timeline build). Made at the start of the pass and dropped with it, never kept: the walks
+        /// read chain links, branch points and supersede rows, and no version moves with all of them.
+        /// A pass uses one supersede list throughout.
         /// </summary>
+        internal sealed class RewindSlotClaims
+        {
+            private readonly Dictionary<string, HashSet<string>> claimedByOrigin =
+                new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            private Dictionary<string, Recording> recordingsById;
+
+            /// <summary>What <see cref="CollectSlotClaimedIds"/> returns for this origin.</summary>
+            internal HashSet<string> ClaimedBy(
+                string origin, IReadOnlyList<RecordingSupersedeRelation> supersedes)
+            {
+                string key = origin ?? string.Empty;
+                if (claimedByOrigin.TryGetValue(key, out HashSet<string> claimed))
+                    return claimed;
+                if (recordingsById == null)
+                    recordingsById = BuildRecordingIdIndex();
+                claimed = CollectSlotClaimedIds(origin, supersedes, recordingsById);
+                claimedByOrigin[key] = claimed;
+                return claimed;
+            }
+        }
+
+        /// <summary>
+        /// Every recording id <see cref="SlotClaimsRecording"/> answers true for with this origin:
+        /// the origin, its supersede walk, its composite tip and its whole forward trail. None of
+        /// them depends on the recording asked about, so one set answers every recording.
+        /// </summary>
+        internal static HashSet<string> CollectSlotClaimedIds(
+            string origin,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            IReadOnlyDictionary<string, Recording> recById)
+        {
+            var claimed = new HashSet<string>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(origin))
+                return claimed;
+            WalkSupersedeForwardTrail(origin, null, supersedes, recById, claimed);
+            claimed.Add(EffectiveRecordingId(origin, supersedes));
+            claimed.Add(EffectiveTipRecordingId(origin, supersedes, recById));
+            return claimed;
+        }
+
         private static bool IsInSupersedeForwardTrail(
             string originRecordingId,
             string targetRecordingId,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes)
+        {
+            if (string.IsNullOrEmpty(originRecordingId)
+                || string.IsNullOrEmpty(targetRecordingId))
+                return false;
+            return WalkSupersedeForwardTrail(originRecordingId, targetRecordingId, supersedes,
+                recById: null, visited: new HashSet<string>(StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// Walks the forward trail of <paramref name="originRecordingId"/> into
+        /// <paramref name="visited"/>, stopping with true at
+        /// <paramref name="targetRecordingId"/>; a null target walks the whole trail.
+        /// <paramref name="recById"/> replaces the committed-list scan per id when given.
+        /// </summary>
+        private static bool WalkSupersedeForwardTrail(
+            string originRecordingId,
+            string targetRecordingId,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
-            IReadOnlyDictionary<string, Recording> recById)
+            IReadOnlyDictionary<string, Recording> recById,
+            HashSet<string> visited)
         {
             // Needed for hybrid legacy-star plus new-linear graphs where a
             // mid-chain recording is still part of the slot even when it is no
@@ -581,13 +637,8 @@ namespace Parsek
             // chain tip of each dequeued node — required after rewind-UT splits
             // separate the slot's origin (HEAD) from the supersede edge target
             // (TIP) via a chain link.
-            if (string.IsNullOrEmpty(originRecordingId)
-                || string.IsNullOrEmpty(targetRecordingId))
-                return false;
-
             bool hasSupersedes = supersedes != null && supersedes.Count > 0;
 
-            var visited = new HashSet<string>(StringComparer.Ordinal);
             var queue = new Queue<string>();
             visited.Add(originRecordingId);
             queue.Enqueue(originRecordingId);
@@ -1039,9 +1090,16 @@ namespace Parsek
         /// </summary>
         public static bool IsUnfinishedFlight(Recording rec)
         {
+            return IsUnfinishedFlight(rec, null);
+        }
+
+        /// <summary><see cref="IsUnfinishedFlight(Recording)"/> inside a pass over many
+        /// recordings that shares one <paramref name="claims"/>.</summary>
+        internal static bool IsUnfinishedFlight(Recording rec, RewindSlotClaims claims)
+        {
             RewindPoint rp;
             int slotListIndex;
-            return TryResolveUnfinishedFlight(rec, out rp, out slotListIndex);
+            return TryResolveUnfinishedFlight(rec, out rp, out slotListIndex, claims);
         }
 
         /// <summary>
@@ -1092,24 +1150,19 @@ namespace Parsek
         /// entirely from the UI.
         /// </para>
         /// <para>
-        /// Perf TODO: the wrapper does an O(supersedes) walk per call (the
-        /// <see cref="EffectiveTipRecordingId"/> fallback), and
-        /// <see cref="IsChainMemberOfUnfinishedFlight"/> calls this wrapper
-        /// inside its own O(ERS) scan, so chain-aware UI rendering is
-        /// O(N·supersedes) per row, O(N²·supersedes) per frame in the
-        /// worst case. Acceptable at expected save sizes (≤ a few hundred
-        /// committed recordings); memoize on
-        /// (<see cref="RecordingStore.StateVersion"/>,
-        /// <see cref="ParsekScenario.SupersedeStateVersion"/>) if it ever
-        /// shows up in a profile.
+        /// A pass over many recordings passes one <paramref name="claims"/>: the slot walks then
+        /// run once per slot instead of once per recording and slot (todo
+        /// RECORDINGS-WINDOW-SLOW-REFLY). The answer itself is not kept between passes: it reads
+        /// merge states, terminal states, slots and the ledger, which no one version covers.
         /// </para>
         /// </summary>
         internal static bool TryResolveUnfinishedFlight(
             Recording rec,
             out RewindPoint rp,
-            out int slotListIndex)
+            out int slotListIndex,
+            RewindSlotClaims claims = null)
         {
-            if (!TryResolveUnfinishedFlightRaw(rec, out rp, out slotListIndex))
+            if (!TryResolveUnfinishedFlightRaw(rec, claims, out rp, out slotListIndex))
                 return false;
 
             // Slot-anchor dedupe: choose one row per (RP, slot) regardless
@@ -1184,6 +1237,7 @@ namespace Parsek
 
         private static bool TryResolveUnfinishedFlightRaw(
             Recording rec,
+            RewindSlotClaims claims,
             out RewindPoint rp,
             out int slotListIndex)
         {
@@ -1208,7 +1262,7 @@ namespace Parsek
 
             string resolveReason;
             if (!UnfinishedFlightClassifier.TryResolveRewindPointForRecording(
-                    rec, out rp, out slotListIndex, out resolveReason))
+                    rec, out rp, out slotListIndex, out resolveReason, claims))
             {
                 ParsekLog.VerboseRateLimited("UnfinishedFlights",
                     $"{resolveReason}-{recId}",
@@ -1270,13 +1324,14 @@ namespace Parsek
             var ers = ComputeERS();
             if (ers == null) return false;
 
+            var claims = new RewindSlotClaims();
             for (int i = 0; i < ers.Count; i++)
             {
                 var candidate = ers[i];
                 if (candidate == null) continue;
                 if (!string.Equals(candidate.ChainId, rec.ChainId, StringComparison.Ordinal)) continue;
                 if (candidate.ChainBranch != rec.ChainBranch) continue;
-                if (IsUnfinishedFlight(candidate))
+                if (IsUnfinishedFlight(candidate, claims))
                     return true;
             }
             return false;
@@ -2582,7 +2637,7 @@ namespace Parsek
                 // sees subtreeCount=2 with both members chain-skipped, and
                 // 0 supersede rows are written → the destroyed run stays
                 // visible in mission list / ghost playback. Gated on
-                // StartUT > marker.InvokedUT so pre-rewind PID history is
+                // StartUT >= the rewind point's UT so pre-rewind PID history is
                 // not collapsed into the closure.
                 EnqueuePidPeerSiblings(
                     currentRec, recById, queue, result, marker, ref pidPeersAdded);
@@ -2937,8 +2992,8 @@ namespace Parsek
         // recordings that belong in the suppressed closure but escape both the
         // ChainId walk and the BranchPoint walk because they have neither a
         // parent BP linking back to origin nor a shared ChainId. Match by
-        // (TreeId, VesselPersistentId) and gate strictly on StartUT >
-        // InvokedUT-epsilon so prior-flight history for the same physical
+        // (TreeId, VesselPersistentId) and gate strictly on StartUT >=
+        // rewind UT - epsilon (ResolvePidPeerMinStartUT) so prior-flight history for the same physical
         // vessel — which legitimately predates the rewind point — is never
         // collapsed into the closure.
         //
@@ -2946,10 +3001,31 @@ namespace Parsek
         // (which derives from sampler-stamped UTs) without admitting any real
         // pre-rewind sample. The recorder samples at ≥10 Hz; 0.05 s is half a
         // typical sample interval, so a recording whose first sample is at
-        // marker.InvokedUT exactly is treated as part of the closure (it was
+        // the rewind UT exactly is treated as part of the closure (it was
         // started by the re-fly resume), while one stamped 0.1+ s before is
         // treated as prior history.
         internal const double PidPeerStartUtEpsilonSeconds = 0.05;
+
+        /// <summary>
+        /// The earliest StartUT at which a recording of the same vessel counts as a part of the
+        /// flight this session replaces: the rewind point's own UT when the marker has one, less
+        /// the sampling epsilon. <see cref="ReFlySessionMarker.InvokedUT"/> is the clock after
+        /// the load and the wait for the vessel, a different length each time: compared with it,
+        /// an earlier attempt into the slot whose load was quicker read as history from before
+        /// the rewind and its ghost played beside the live ship (todo
+        /// SECOND-REFLY-SHOWS-FIRST-ATTEMPT). Play writes InvokedUT at or after the rewind
+        /// point's UT; a marker holding them the other way round (an injected rewind point) keeps
+        /// the smaller one. NaN when the marker has no usable time. Pure.
+        /// </summary>
+        internal static double ResolvePidPeerMinStartUT(ReFlySessionMarker marker)
+        {
+            if (marker == null || double.IsNaN(marker.InvokedUT) || double.IsInfinity(marker.InvokedUT))
+                return double.NaN;
+            double rewindUT = marker.RewindPointUT;
+            bool hasRewindUT = !double.IsNaN(rewindUT) && !double.IsInfinity(rewindUT) && rewindUT > 0.0;
+            double cutoffUT = hasRewindUT ? Math.Min(rewindUT, marker.InvokedUT) : marker.InvokedUT;
+            return cutoffUT - PidPeerStartUtEpsilonSeconds;
+        }
 
         private static void EnqueuePidPeerSiblings(
             Recording rec,
@@ -2962,10 +3038,8 @@ namespace Parsek
             if (rec == null) return;
             if (rec.VesselPersistentId == 0) return;
             if (string.IsNullOrEmpty(rec.TreeId)) return;
-            if (marker == null) return;
-            if (double.IsNaN(marker.InvokedUT) || double.IsInfinity(marker.InvokedUT)) return;
-
-            double minStart = marker.InvokedUT - PidPeerStartUtEpsilonSeconds;
+            double minStart = ResolvePidPeerMinStartUT(marker);
+            if (double.IsNaN(minStart)) return;
             foreach (var cand in recById.Values)
             {
                 if (cand == null) continue;

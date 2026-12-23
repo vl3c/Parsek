@@ -107,6 +107,8 @@ namespace Parsek.Tests
             ConfigNode file = Node();
             file.GetNode("STANDING").SetValue("raceFormat", "2");
             Assert.Equal(RaceFormatClass.Newer, Read(Bytes(file)).FormatClass);
+            file.GetNode("STANDING").GetNode("LOOK").SetValue("look", "99");
+            Assert.Equal("format-newer", Refusal(Bytes(file)));
             file.GetNode("STANDING").SetValue("raceFormat", "0");
             Assert.Equal("format-older", Refusal(Bytes(file)));
         }

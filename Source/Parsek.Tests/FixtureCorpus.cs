@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
 
 namespace Parsek.Tests
 {
@@ -77,10 +76,32 @@ namespace Parsek.Tests
         {
             if (contentKeys.TryGetValue(fullPath, out string key)) return key;
             byte[] bytes = File.ReadAllBytes(fullPath);
-            using (var sha = SHA256.Create())
-                key = Convert.ToBase64String(sha.ComputeHash(bytes));
+            key = Hash(bytes);
             contentKeys[fullPath] = key;
             return key;
+        }
+
+        /// <summary>The length and two independent 64-bit hashes over the content's 8-byte words
+        /// (mono's managed SHA-256 took a seventh of a sweep).</summary>
+        internal static string Hash(byte[] bytes)
+        {
+            ulong a = 14695981039346656037UL, b = 0x9E3779B97F4A7C15UL;
+            unchecked
+            {
+                void Mix(ulong word)
+                {
+                    a = (a ^ word) * 1099511628211UL;
+                    a ^= a >> 32;
+                    b = (b + word) * 0xFF51AFD7ED558CCDUL;
+                    b ^= b >> 29;
+                }
+                int i = 0;
+                for (; i + 8 <= bytes.Length; i += 8) Mix(BitConverter.ToUInt64(bytes, i));
+                ulong tail = 0;
+                for (; i < bytes.Length; i++) tail = (tail << 8) | bytes[i];
+                Mix(tail);
+            }
+            return bytes.Length.ToString("X") + "-" + a.ToString("X16") + b.ToString("X16");
         }
 
         /// <summary>The first path of each distinct file content, in the given order: a byte
@@ -154,6 +175,102 @@ namespace Parsek.Tests
                     UnpackInto(child, node.AddNode(child.Name), withoutParts);
         }
 
+        /// <summary>
+        /// What ConfigNode.Load(path) returns, read several times faster. Stock's reader
+        /// (decompiled ConfigNode.PreFormatConfig) searches every line for "//" and the braces by
+        /// culture rules and rebuilds it in a list, which was two thirds of the first sweep's time.
+        /// This one reads the lines the way a save or sidecar is written (a value, a node name, or a
+        /// brace alone on its line) with the same trimming, comment and split rules, and hands the
+        /// whole file to stock at the first line of any other form. Nodes and values go through
+        /// stock's own constructors and lists. <c>FixtureCorpusReaderTests</c> compares the two.
+        /// With <paramref name="parent"/>, a child of a top-level node of that name is read only
+        /// when it is called <paramref name="childOnly"/>.
+        /// </summary>
+        internal static ConfigNode LoadNode(string path, string parent = null, string childOnly = null)
+        {
+            return TryReadPlain(File.ReadAllText(path), parent, childOnly, out ConfigNode root) ? root : ConfigNode.Load(path);
+        }
+
+        internal static bool TryReadPlain(string text, string parent, string childOnly, out ConfigNode root)
+        {
+            root = null;
+            var open = new List<ConfigNode> { new ConfigNode("root") };
+            string pending = null;      // a node name whose "{" is still to come
+            int skipDepth = 0;          // open braces inside a child that is not read
+            bool any = false;
+            int next = 0;
+            while (next < text.Length)
+            {
+                // One line, [start, end), as File.ReadAllLines cuts it (the empty line a "\r\n"
+                // leaves is skipped like any other); then the comment, and the trim.
+                int start = next, equal = -1, slash = -1;
+                bool brace = false, foreign = false;
+                int end = start;
+                for (; end < text.Length; end++)
+                {
+                    char c = text[end];
+                    if (c == '\n' || c == '\r') break;
+                    if (c == '=') { if (equal < 0) equal = end; }
+                    else if (c == '/') { if (slash < 0) slash = end; }
+                    else if (c == '{' || c == '}') brace = true;
+                    else if (c > 0x7E || (c < 0x20 && c != '\t')) foreign = true;
+                }
+                next = end + 1;
+                if (slash >= 0)
+                {
+                    // Stock looks for "//" by culture rules, which see through some characters.
+                    if (foreign) return false;
+                    for (; slash + 1 < end; slash++)
+                        if (text[slash] == '/' && text[slash + 1] == '/') { end = slash; break; }
+                    if (equal >= end) equal = -1;
+                }
+                while (start < end && char.IsWhiteSpace(text[start])) start++;
+                while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+                if (start == end) continue;
+                any = true;
+                if (brace && end - start > 1) return false;
+                if (text[start] == '{')
+                {
+                    if (pending == null) return false;
+                    if (skipDepth > 0) { skipDepth++; pending = null; continue; }
+                    if (parent != null && open.Count == 2 && open[1].name == parent && pending != childOnly)
+                    {
+                        skipDepth = 1;
+                        pending = null;
+                        continue;
+                    }
+                    var child = new ConfigNode(pending);
+                    open[open.Count - 1].nodes.Add(child);
+                    open.Add(child);
+                    pending = null;
+                    continue;
+                }
+                if (pending != null) return false;
+                if (text[start] == '}')
+                {
+                    if (skipDepth > 0) { skipDepth--; continue; }
+                    if (open.Count == 1) return false;
+                    open.RemoveAt(open.Count - 1);
+                    continue;
+                }
+                if (equal < 0) { pending = text.Substring(start, end - start); continue; }
+                if (skipDepth > 0) continue;
+                open[open.Count - 1].values.Add(new ConfigNode.Value(
+                    Trimmed(text, start, equal), Trimmed(text, equal + 1, end)));
+            }
+            // An unclosed node, a name with no body and an empty file are stock's to judge.
+            if (!any || pending != null || skipDepth > 0 || open.Count != 1) return false;
+            root = open[0];
+            return true;
+        }
+
+        private static string Trimmed(string text, int start, int end)
+        {
+            while (start < end && char.IsWhiteSpace(text[start])) start++;
+            while (end > start && char.IsWhiteSpace(text[end - 1])) end--;
+            return text.Substring(start, end - start);
+        }
+
         internal static string RepoRoot()
         {
             return Path.GetFullPath(Path.Combine(
@@ -223,7 +340,8 @@ namespace Parsek.Tests
                     string sfs = Path.Combine(key, "persistent.sfs");
                     if (!File.Exists(sfs))
                         return null;
-                    ConfigNode root = ConfigNode.Load(sfs);
+                    // Only the SCENARIO children are asked for; the vessels are most of the file.
+                    ConfigNode root = LoadNode(sfs, "GAME", "SCENARIO");
                     if (root == null)
                         return null;
                     ConfigNode game = root.GetNode("GAME") ?? root;
@@ -260,7 +378,7 @@ namespace Parsek.Tests
                 string key = ContentKey(full);
                 if (!textNodes.TryGetValue(key, out Packed cached))
                 {
-                    ConfigNode loaded = ConfigNode.Load(full);
+                    ConfigNode loaded = LoadNode(full);
                     if (loaded == null)
                         return null;
                     cached = Pack(loaded);

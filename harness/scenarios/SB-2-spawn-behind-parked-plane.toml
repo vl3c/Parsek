@@ -1,0 +1,84 @@
+schema = 1
+id = "SB-2-spawn-behind-parked-plane"
+# =====================================================================================
+# WHAT THIS LANE SHOWS (todo SPAWN-BOX-IGNORES-ROTATION). A recorded plane comes to rest and
+# another plane is parked in line behind it, nose to tail and a few metres too close. When the
+# recording ends, the plane must not appear inside the parked one: the spawn check sees the
+# parked plane and the recorded one appears behind it, back along its own track.
+#
+# BATCH ONLY, SB-1's shape. The one cell of category SpawnBehindPlane builds both planes as
+# uncrewed copies of the plane the player sits in and puts both into the world through the
+# production end-of-recording spawn (`VesselSpawner.SpawnOrRecoverIfTooClose`), the parked one
+# first, 150 m to the side of the player. The parked cockpit is 16 m behind the recorded
+# cockpit; the Mallard reaches 24 m behind its own.
+# The cell counts part pairs whose colliders overlap by 0.1 m or more in the first frame, and
+# the parts destroyed over the next 6 s. Both must be 0.
+#
+# RED ON THE OLD CODE, flown 2026-12-22 on build 6889e9293e
+# (run 2026-12-22_1307_SB-2-spawn-behind-parked-plane): the spawn box stood on the plane's tail
+# whatever the craft's attitude, so it reached 8 m behind the cockpit on the heading the cell
+# picks. `endpointCheckBlocked=False`, `penetratingPairs=21` (up to 1.04 m deep), 25 parts
+# destroyed within 6 s. The box now follows the recorded attitude; flown green on
+# 6dd640401 the same day.
+# READINGS on the fixed code:
+#   SpawnBehindPlane fixture: ... endpointCheckBlocked=True blocker='ParsekTestPlane-parked'
+#   SpawnBehindPlane placed: penetratingPairs=0 ... movedFromEndpoint=<over 16, about 50>m
+#   SpawnBehindPlane after 6s: partsDestroyed=0 parkedParts=38/38 spawnedParts=38/38
+# A SKIPPED line names the premise that did not hold.
+#
+# FAST-LANE CHECKLIST: one load and one batch cell of about 40 s; no warp, no flight.
+# =====================================================================================
+tier = "operator"
+description = "SB-2: on mallard-splashed a recorded copy of the Mallard ends its flight 16 m ahead of a second Mallard parked in line behind it; the end-of-recording spawn sees it and puts the recorded one clear behind it, no part overlapping and none lost."
+instanceProfile = "stock-minimal"
+tags = ["ingame-batch", "spawn-safety", "plane", "SB-2"]
+
+[fixture]
+# The active vessel is the stock Mallard, afloat east of the Space Center, outside every KSC
+# retirement circle; the cell's copies float beside it.
+saveTemplate = "fixtures/saves/mallard-splashed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# verboseLogging=true is LOAD-BEARING: the runner's PASSED line is Verbose.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "RunTests",   args = { category = "SpawnBehindPlane" },            expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpawnBehindPlane scene=FLIGHT",
+  "PASSED: SpawnBehindPlaneInGameTests\\.RecordedPlaneIsNotSpawnedInsideThePlaneParkedBehindIt \\(",
+  "SpawnBehindPlane fixture: plane='Mallard' .* endpointCheckBlocked=True ",
+  "SpawnBehindPlane placed: penetratingPairs=0 ",
+  "SpawnBehindPlane after [0-9]+s: partsDestroyed=0 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "FAILED: SpawnBehindPlaneInGameTests\\.RecordedPlaneIsNotSpawnedInsideThePlaneParkedBehindIt",
+  "SKIPPED: SpawnBehindPlaneInGameTests\\.RecordedPlaneIsNotSpawnedInsideThePlaneParkedBehindIt",
+]
+
+[runtime]
+budgetSeconds = 600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

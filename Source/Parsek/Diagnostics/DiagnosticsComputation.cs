@@ -553,6 +553,13 @@ namespace Parsek
             }
             catch { /* not available outside KSP */ }
 
+            // The report is a deliberate click, and this UT stands still between commits, so the
+            // storage cache would never run out: measure the files again.
+            int cachedSizes = DiagnosticsState.storageBreakdownCache.Count;
+            DiagnosticsState.storageBreakdownCache.Clear();
+            ParsekLog.Verbose("Diagnostics",
+                $"Report: storage sizes measured again (dropped {cachedSizes} cached)");
+
             var snapshot = ComputeSnapshot(currentUT);
             string report = FormatReport(snapshot);
 

@@ -79,6 +79,49 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Seeds <see cref="PartEventType.InventoryPartRemoved"/> at <paramref name="splitUT"/>
+        /// for every part whose LAST inventory state in the first half is removed: the second
+        /// half keeps the first half's starting snapshot, so a part a kerbal took off or moved
+        /// (EVA construction) before the cut would show again after it. A part whose last state
+        /// is placed gets no seed: the snapshot already carries it, and a Placed seed would hide
+        /// it until the cut (<c>GhostPlaybackLogic.InitializeInventoryPlacementVisibility</c>).
+        /// A part the second half re-states at the cut itself is left alone.
+        /// </summary>
+        internal static int SeedRemovedInventoryParts(
+            List<PartEvent> firstHalf, List<PartEvent> secondHalf, double splitUT)
+        {
+            if (firstHalf == null || secondHalf == null) return 0;
+
+            var removed = new List<PartEvent>();
+            for (int i = 0; i < firstHalf.Count; i++)
+            {
+                PartEvent evt = firstHalf[i];
+                if (!IsInventoryPartEvent(evt.eventType)) continue;
+                removed.RemoveAll(e => e.partPersistentId == evt.partPersistentId);
+                if (evt.eventType == PartEventType.InventoryPartRemoved)
+                    removed.Add(evt);
+            }
+            removed.RemoveAll(e => secondHalf.Exists(s => s.partPersistentId == e.partPersistentId
+                && IsInventoryPartEvent(s.eventType) && Math.Abs(s.ut - splitUT) <= SplitSeedTimeEpsilon));
+            if (removed.Count == 0) return 0;
+
+            for (int i = 0; i < removed.Count; i++)
+            {
+                PartEvent seed = removed[i];
+                seed.ut = splitUT;
+                removed[i] = seed;
+            }
+            secondHalf.InsertRange(0, removed);
+            ParsekLog.Info("Optimizer",
+                $"Seeded {removed.Count.ToString(CultureInfo.InvariantCulture)} removed part(s) at the cut " +
+                $"UT={splitUT.ToString("F1", CultureInfo.InvariantCulture)}: {FormatForwardedSeedList(removed)}");
+            return removed.Count;
+        }
+
+        private static bool IsInventoryPartEvent(PartEventType type)
+            => type == PartEventType.InventoryPartPlaced || type == PartEventType.InventoryPartRemoved;
+
+        /// <summary>
         /// The forwarded seed list as one bracketed, comma-separated run with one
         /// <c>Type:partName#pid</c> entry per seed, sorted by type name, then part name,
         /// then pid (all ordinal), so one seed set always prints the same text whatever

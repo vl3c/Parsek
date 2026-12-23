@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -112,7 +111,7 @@ namespace Parsek
             string path;
             if (!TryResolve(root, relativePath, out path, out reason) || !MayWrite(out reason))
                 return false;
-            if (!TryDeleteFile(path))
+            if (!RaceWriteTrail.TryDeleteFile(path))
                 reason = RaceReadReasons.CannotDelete;
             return reason == null;
         }
@@ -157,9 +156,10 @@ namespace Parsek
         /// <summary>
         /// Writes a file that must not exist yet, for both race folders: a temporary file beside it,
         /// flushed to the disk, then a rename, which the file system refuses when the name is taken
-        /// meanwhile. The folders it makes go to <paramref name="madeDirectories"/>, outermost first.
+        /// meanwhile. In a shared folder <paramref name="trail"/> does the rename and notes what was made;
+        /// null: the save's own folder.
         /// </summary>
-        internal static bool TryWriteNewFile(string path, byte[] bytes, List<string> madeDirectories, out string reason)
+        internal static bool TryWriteNewFile(string path, byte[] bytes, RaceWriteTrail trail, out string reason)
         {
             if (!MayWrite(out reason))
                 return false;
@@ -172,41 +172,29 @@ namespace Parsek
                     reason = RaceReadReasons.AlreadyExists;
                     return false;
                 }
-                MakeDirectories(Path.GetDirectoryName(path), madeDirectories);
+                MakeDirectories(Path.GetDirectoryName(path), trail?.Directories);
                 using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
                 {
                     stream.Write(bytes, 0, bytes.Length);
                     stream.Flush(true);
                 }
-                File.Move(temporary, path);
+                if (trail != null)
+                    trail.Rename(temporary, path, bytes);
+                else
+                    File.Move(temporary, path);
                 reason = null;
                 return true;
             }
             catch (Exception ex)
             {
-                TryDeleteFile(temporary);
+                trail?.AddTemporary(temporary);
+                RaceWriteTrail.TryDeleteFile(temporary);
                 // A network folder can report a failure for a rename that happened. The bytes hold
                 // this race's or player's own id, so the same bytes are this very write.
-                byte[] there = ReadIfAny(path);
-                if (there != null && there.SequenceEqual(bytes))
-                {
-                    reason = null;
-                    return true;
-                }
-                reason = there != null ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
-                return false;
-            }
-        }
-
-        private static byte[] ReadIfAny(string path)
-        {
-            try
-            {
-                return File.Exists(path) ? File.ReadAllBytes(path) : null;
-            }
-            catch (Exception)
-            {
-                return new byte[0];
+                RaceFileState there = RaceWriteTrail.Compare(path, bytes);
+                reason = there == RaceFileState.Same ? null
+                    : there == RaceFileState.Other ? RaceReadReasons.AlreadyExists : ReasonOf(ex);
+                return reason == null;
             }
         }
 
@@ -215,27 +203,9 @@ namespace Parsek
             if (Directory.Exists(directory))
                 return;
             MakeDirectories(Path.GetDirectoryName(directory), made);
-            Directory.CreateDirectory(directory);
+            // Noted first: a folder can report a failure for a step that happened.
             made?.Add(directory);
-        }
-
-        /// <summary>True when the file is not there afterwards.</summary>
-        internal static bool TryDeleteFile(string path)
-        {
-            try
-            {
-                File.Delete(path);
-                return true;
-            }
-            catch (DirectoryNotFoundException)
-            {
-                return true;
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn("Race", "A race file could not be removed: " + ex.GetType().Name);
-                return false;
-            }
+            Directory.CreateDirectory(directory);
         }
 
         /// <summary>

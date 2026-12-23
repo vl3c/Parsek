@@ -1977,8 +1977,8 @@ namespace Parsek.InGameTests
 
             // Pick a position 5km away from active vessel — should have no overlap
             Vector3d farPos = vessel.GetWorldPos3D() + new Vector3d(5000, 0, 0);
-            var smallBounds = new Bounds(Vector3.zero, Vector3.one * 2f);
-            var result = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(farPos, smallBounds, 5f);
+            var smallBox = new SpawnBox(new Bounds(Vector3.zero, Vector3.one * 2f), Quaternion.identity);
+            var result = SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(farPos, smallBox, 5f);
 
             InGameAssert.IsFalse(result.overlap,
                 $"Overlap detected 5km from active vessel (blocker={result.blockerName}, dist={result.closestDistance:F0}m)");
