@@ -73,6 +73,9 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp35", op = "run", source = "Bluedog_DB", states = "all", shard = "1/6", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp35", op = "run", source = "Bluedog_DB", states = "all", shard = "1/6", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp35", op = "run", source = "Bluedog_DB", states = "all", shard = "1/6", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The part with two solar panels of one clip each, in clip components of their own.
+  { cmd = "PartParitySweep", args = { label = "pp35two", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp35two", op = "run", filter = "bluedog.Skylab.powerModuleSolar*", states = "all", controls = "true", maxSeconds = "180" }, expect = "OK", budget = 240 },
   # The packs' own modules, which the sweep does not plan.
   { cmd = "RunTests",   args = { category = "PartPacks" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -98,6 +101,8 @@ required = [
   # then the seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp35 op=run ok=true label=pp35 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp35 elapsed=[0-9.]+s label=pp35 done=(true|false) ",
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp35two op=run ok=true label=pp35two done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp35two elapsed=[0-9.]+s label=pp35two done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # Never flown: the total is exact, the split regexed (a cell skips when no installed pack
@@ -109,9 +114,9 @@ forbidden = [
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 resets of 120 s, 3 run steps, the in-game batch 300) come to 2460 s;
+# The step budgets (LoadGame 300, the warp 120, 2 resets of 120 s, 4 run steps, the in-game batch 300) come to 2820 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 2760
+budgetSeconds = 3120
 
 [retry]
 policy = "none"

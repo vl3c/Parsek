@@ -513,11 +513,12 @@ namespace Parsek
         /// </summary>
         private enum AnimLookup
         {
-            /// <summary>GetComponentInChildren (simplest — used by ModuleDeployablePart).</summary>
+            /// <summary>GetComponentInChildren (simplest).</summary>
             Simple,
             /// <summary>Try named transform first, fallback to GetComponentInChildren (used by landing gear).</summary>
             ByTransformName,
-            /// <summary>Search all Animation components for one containing the clip, fallback to GetComponentInChildren (used by cargo bays).</summary>
+            /// <summary>Search all Animation components for one containing the clip, fallback to GetComponentInChildren (used by cargo bays and ModuleDeployablePart, whose own search goes through every
+            /// Animation component: a part with two panels can hold each clip in its own).</summary>
             ByClipSearch,
             /// <summary>Try named transform, then search all for clip. Intentionally NO GetComponentInChildren fallback (used by ladders/animation groups).</summary>
             ByTransformThenClipSearch
@@ -1229,7 +1230,7 @@ namespace Parsek
             }
 
             var result = SampleAnimationStates(prefab, animName, "Deployable",
-                AnimLookup.Simple, null, 0f, 1f, false);
+                AnimLookup.ByClipSearch, null, 0f, 1f, false);
             animationSampleCache[key] = result;
             return result;
         }

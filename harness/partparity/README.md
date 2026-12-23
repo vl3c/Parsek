@@ -45,7 +45,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | no, never flown |
 | PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | no, never flown |
 | PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | no, never flown |
-| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau) | no, never flown |
+| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | no, never flown |
 | PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
 | PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |

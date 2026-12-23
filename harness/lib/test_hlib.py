@@ -22386,7 +22386,8 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
              for label, f in BLUEDOG_FILTERS.items()]
             + [("pp34all", ({"source": "Bluedog_DB", "skins": "all", "shard": "1/20"}, 1))])),
         "PP-35-part-parity-bluedog-states.toml": ("modded-bluedog", True, {
-            "pp35": ({"source": "Bluedog_DB", "states": "all", "shard": "1/6"}, 3)}),
+            "pp35": ({"source": "Bluedog_DB", "states": "all", "shard": "1/6"}, 3),
+            "pp35two": ({"filter": "bluedog.Skylab.powerModuleSolar*", "states": "all"}, 1)}),
     }
 
     def test_each_lane_sweeps_its_selection_in_resumable_steps(self):
