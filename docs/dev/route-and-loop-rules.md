@@ -75,7 +75,9 @@ Edge cases, by what the recording shows at each end:
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
 | Arrives and lands directly, with no orbit | Aims the new path for the landing place, as a route does; the edge only for Moho and windows that cost too much. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus, which turns once in 11.2 hours) | Nothing to wait for on arrival from that planet. | The same. |
-| Arrives at a moon of another planet | The edge, until the moon is there. | Laps cannot bring the moon into place. Open. The simulator takes the cheapest path of each window that has the moon in place. |
+| Goes straight to a moon of another planet | Aims the new path so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |
+| Goes to a moon of another planet, with an orbit round that planet on the way | Keeps that orbit, and waits there until the moon is in place, then flies on as recorded. The windows no longer depend on the moon. Decided, 12-23 20:36. | Flies straight to the moon and leaves the orbit out: in the page's model the orbit round Duna costs about 640 m/s more on the way to Ike (2,149 against 1,508, without air braking). A dock or a landing on the way is a stop, and stays. Decided, 12-23 20:36. |
+| Passes other planets on the way (a slingshot) | See `fits-no-rule`. | Leaves the slingshot out and flies straight to its target (proposal, 12-23 20:39). |
 | Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
 | Two ends that never fit within the search | Takes the closest launch, as today. | The same, open. |
 
@@ -94,6 +96,11 @@ So the planner has to check the cost at every window, and take a nearby path or 
 planets were not checked with the real orbits. Aiming handles one target clock: a landing place or a station, not a landing
 place and a moon together. It is planned, not in the game: today the arrival is fixed on the loop clock,
 and both loops and routes still wait at the edge.
+
+The page has a switch for the orbit at the start of a route, one for the orbit at its end, and one for an orbit round the
+planet on the way to its moon. They show the same route with and without that orbit. A new example starts with what the rules
+say. On the page, an aimed path between two planets may cost at most 100 m/s more than the path with the orbits, or the orbit
+is flown after all; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
 
@@ -203,7 +210,18 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | As recorded. | Same. |
-| **Decided** | Keeps looping as recorded (12-23 19:11). | |
+| **Decided** | Keeps the mission as it was flown (12-23 19:11). "KSC to Eve slingshot to Duna airbrake to Ike.. we need to be able to loop it trimmed but accurately" (20:39). "We just trim the loitering and do a mid-flight correction to adjust the timing, i think thats the best way to keep the original mission profile" (20:41). | |
+| **Open** | How far the planets may be from where they were. | Leaves the slingshot out and flies straight to its target (proposal). |
+
+How it works out for a loop, as put to him before the ruling of 20:41:
+
+1. It launches when all the planets that the flight used are close to where they were.
+2. Every part near a planet keeps its shape: the launch, the slingshot, the air braking, the arrival. It is only turned.
+3. Only the long arcs round the Sun are bent, by a correction on the way, so that they join those parts at the right time.
+4. Long coasts are trimmed. Where the flight had an orbit, it waits there for a moon, a station or a landing place.
+
+Kerbin, Eve and Duna come back to almost the same places every 6.4 years, with long gaps when they drift apart: the longest is
+about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees and 50 years at 20 (circular orbits).
 
 ## 15. `long-wait`: a long wait in the recording
 

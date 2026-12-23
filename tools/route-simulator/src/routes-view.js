@@ -14,6 +14,8 @@ let ST = [],
   T0 = 0,
   go = false,
   lt = 0,
+  // the switches: null is what the rules say
+  SW = { dep: null, arr: null, via: false },
   vw = "auto",
   DR = null;
 const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
@@ -22,7 +24,7 @@ const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
     s.g
       ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
       : `${The(s.b)}, ${km(s.h)}`;
-const nm = (p) => "stop " + p.o.no,
+const nm = (p) => (p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b)),
   KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
@@ -80,7 +82,7 @@ const inPlace = (l) => {
     const c = l.c;
     return c.turn
       ? `${c.k1 ? The(c.k1) : cap(nm(l.X))} and ${c.k2 ? the(c.k2) : nm(l.Y)} are in the right position to each other`
-      : mo == "plan" && turns(l)
+      : mo == "plan" && (turns(l) || tilts(l))
         ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
         : `${the(c.k1 || c.k2)} is back at its recorded place`;
   },
@@ -92,7 +94,8 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
-  if (p.k == "circ" && r.at) return `until ${the(l.c.k2)} is in the right position`;
+  if (p.k == "circ" && r.at)
+    return `until ${l.kind == "same" ? nm(Y) : l.c.k2 ? the(l.c.k2) : `the way to ${the(Y.b)} is right`}${l.kind == "same" || l.c.k2 ? " is in the right position" : ""}`;
   if (p.k == "circ")
     return l.w && mo == "old"
       ? oldTurned(R) ? "as recorded" : "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
@@ -100,6 +103,8 @@ function why2(p) {
   if (p.k == "circ2")
     return r.hold
       ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
+      : Y.g && locked(Y.b)
+        ? "once round before the landing"
       : Y.g
         ? "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
@@ -115,8 +120,10 @@ function why2(p) {
           : "";
   if (p.k == "trip") {
     const e = Math.max(r.x, 0);
-    if (mo == "plan" && tilt(l)) return `with a change of plane on the way, for ${nf(e, e < 10 ? 1 : 0)} m/s`;
-    return e >= 0.05 ? `${nf(e, e < 10 ? 1 : 0)} m/s extra fuel in all` : "";
+    if (mo == "plan" && tilt(l)) return `with a change of plane on the way, for ${nf(e, e < 10 ? 1 : 0)} m/s${r.aim ? ", aimed so that both ends are in place" : ""}`;
+    return [r.aim ? "on a path aimed so that both ends are in place" : "", e >= 0.05 ? `${nf(e, e < 10 ? 1 : 0)} m/s extra fuel in all` : ""]
+      .filter(Boolean)
+      .join(", ");
   }
   return "";
 }
@@ -134,7 +141,9 @@ function what(p) {
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
         : `Flies ${l.kind == "cross" ? `from ${the(X.b)} to ${the(Y.b)}` : `up or down to ${nm(Y)}`.replace("up or down", Y.o.r > X.o.r * 1.0001 ? "up" : Y.o.r < X.o.r * 0.9999 ? "down" : "across")}`,
-    circ2: r.hold
+    circ2: r.at2
+      ? `Circles ${the(Y.b)}`
+      : r.hold
       ? `Waits far out from ${the(Y.b)}`
       : `Circles ${the(Y.b)}, ${r.nb} lap${r.nb > 1 ? "s" : ""} of ${dur(r.Tb)}`,
     down: `Lands at ${nm(Y)}`,
@@ -178,6 +187,7 @@ function ship(p, u) {
   }
   if (p.k == "circ" && r.at) return pol(X.o.r, r.at(u));
   if (p.k == "circ") return rotv(pos(O[X.b].mu, X.o.r, otherEnd(p), u - p.a), R.ang(X.o, r.L) + X.sw);
+  if (p.k == "circ2" && r.at2) return pol(Y.o.r, r.at2(u));
   if (p.k == "circ2")
     return r.hold ? null : rotv(pos(O[Y.b].mu, Y.o.r, otherEnd(p), u - p.a), R.ang(Y.o, r.dock) - Y.sd);
   if (l.kind == "hop") {
@@ -195,14 +205,15 @@ function ship(p, u) {
       h = 1 + 4 * f * (1 - f) * Math.min(0.35, 0.08 + w * 0.12);
     return rotv([(m * a[0] + n * b[0]) * h * O[X.b].R, (m * a[1] + n * b[1]) * h * O[X.b].R], (TAU * u) / X.o.T);
   }
-  if (l.kind == "same") return rotv(pos(O[X.b].mu, X.o.r, Y.o.r, f * l.c.tau), R.ang(X.o, r.L) + X.sw);
+  if (l.kind == "same")
+    return rotv(pos(O[X.b].mu, X.o.r, Y.o.r, f * l.c.tau), r.at ? r.at(r.G) : R.ang(X.o, r.L) + X.sw);
   const c = l.c,
     off = mo == "old" && r.miss >= 1e9,
     Gt = off ? l.G0 : r.G,
     Et = off ? l.E0 : r.E,
     g1 = c.k1 ? bang(c.k1, Gt) : r.at ? r.at(Gt) : R.ang(X.o, off ? l.s0 : r.L) + X.sw,
     g2 = c.k2 ? bang(c.k2, Et) : R.ang(Y.o, off ? l.e0 : r.dock) - Y.sd,
-    sw = c.turn ? mod(g2 - g1, TAU) : Math.PI;
+    sw = c.turn || r.aim ? mod(g2 - g1, TAU) : Math.PI;
   const e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2),
     out = c.r1 < c.r2,
     Ek = kep(Math.PI * f + (out ? 0 : Math.PI), e),
@@ -525,6 +536,7 @@ function solve() {
   if (R) {
     T0 = 0;
     R.over = false;
+    setEnds(R, SW.dep, SW.arr, SW.via);
     const n = runsNew(R, 6),
       o = runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
@@ -564,12 +576,51 @@ function show() {
   E("rvw").innerHTML = [["auto", "Follow the ship"], ...bs.map((b) => [b, The(b)])]
     .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v == vw}">${l}</button>`)
     .join("");
+  orbits();
   lines();
   nums();
   one();
   how();
   tickR();
 }
+// ---- the switches for the orbits at the two ends of the route
+function orbits() {
+  const a = R.legs[0],
+    z = R.legs[R.legs.length - 1],
+    A = ends(a).dep,
+    Z = ends(z).arr,
+    old = mo == "old",
+    b = (k, t, v, free) =>
+      `<button type="button" data-k="${k}" aria-pressed="${v}" ${free && !old ? "" : "disabled"}>${t}: ${v ? "on" : "off"}</button>`,
+    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean)));
+  E("rsw").innerHTML =
+    b("dep", `Departure orbit round ${the(a.X.b)}`, on(a, "dep"), A[1]) +
+    b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
+    (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
+  const say = [];
+  if (old) say.push("The switches change the optimized flights only.");
+  else {
+    const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
+    if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);
+    if (need.size)
+      say.push(
+        "In some windows a straight way costs too much fuel, so the ship still circles" +
+          (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
+          ".",
+      );
+  }
+  E("rswn").textContent = say.join(" ");
+}
+E("rsw").onclick = (e) => {
+  const b = e.target.closest("button"),
+    k = b && b.dataset.k;
+  if (!k) return;
+  const z = R.legs[R.legs.length - 1];
+  SW[k] = k == "via" ? !SW.via : !on(k == "dep" ? R.legs[0] : z, k);
+  ri = -1;
+  solve();
+  E("rsw").querySelector(`[data-k="${k}"]`).focus();
+};
 function tickR() {
   const Q = K();
   if (!R) return;
@@ -846,6 +897,8 @@ function load(i) {
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
+  SW.dep = SW.arr = null;
+  SW.via = false;
   solve();
   edit();
   E("rex")

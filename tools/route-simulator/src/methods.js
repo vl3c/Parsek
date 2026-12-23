@@ -106,6 +106,14 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// what a switch at the start or the end of the route changes on its trip
+const SWITCHED = {
+  dep: [" Departure orbit off: leaves straight from its start when that is in the right place.", " Departure orbit on: sets off at once and circles until it can leave."],
+  arr: [" Arrival orbit off: goes straight to its target, on a path aimed so that the target is in place.", " Arrival orbit on: circles its target first."],
+  via: " Goes by a low orbit round the planet and waits there for the moon.",
+};
+const switched = (l) =>
+  ["dep", "arr"].map((k) => (on(l, k) != ends(l)[k][0] ? SWITCHED[k][+on(l, k)] : "")).join("") + (l.via ? SWITCHED.via : "");
 function methods(R) {
   return R.legs.map((l, i) => {
     const id = situation(l, i);
@@ -119,5 +127,5 @@ function methods(R) {
         ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
         : {}),
     };
-  });
+  }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
 }

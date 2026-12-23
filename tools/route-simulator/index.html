@@ -583,6 +583,7 @@ th.l {
   gap: 4px;
 }
 #rst button,
+#rsw button,
 #rvw button,
 #rex button {
   font:
@@ -596,10 +597,20 @@ th.l {
   padding: 6px 10px;
   cursor: pointer;
 }
+#rsw button[aria-pressed="true"],
 #rvw button[aria-pressed="true"],
 #rex button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
+}
+#rsw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#rsw button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 #rst #radd {
   background: var(--ink);
@@ -775,7 +786,12 @@ select:focus-visible {
             <legend>How the ships are timed</legend>
             <div class="seg" id="rmo"></div>
           </fieldset>
+          <fieldset>
+            <legend>Orbits at the start and the end</legend>
+            <div id="rsw"></div>
+          </fieldset>
         </div>
+        <p class="l" id="rswn"></p>
         <div class="fig" id="rfig"></div>
         <p style="margin-top: 18px; font-size: 19px; font-weight: 600"><span id="rbad"></span></p>
         <div class="stage" style="margin-top: 26px">
@@ -1405,9 +1421,10 @@ function lamb(mu, r1, r2, th, dt) {
     [(gd * r2 * c - r1) / g, (gd * r2 * s) / g],
   ];
 }
-function trip(c, G, E) {
-  const th = c.a2 + c.w2 * E - c.a1 - c.w1 * G,
-    m = lamb(c.mu, c.r1, c.r2, th, E - G),
+const trip = (c, G, E) => costOf(c, c.a2 + c.w2 * E - c.a1 - c.w1 * G, E - G);
+// what a path costs more than the recorded one, when it goes `th` round the middle body in dt seconds
+function costOf(c, th, dt) {
+  const m = lamb(c.mu, c.r1, c.r2, th, dt),
     C = Math.cos(th),
     S = Math.sin(th),
     v1 = Math.sqrt(c.mu / c.r1),
@@ -2834,25 +2851,7 @@ function build(stops, back, wl = waits(stops), at = null) {
 const EVEN = { Mun: 1, Laythe: 1, Vall: 1, Tylo: 1 };
 const turns = (l) =>
   l.kind == "same" ? !!(l.X.g || l.Y.g) : l.kind == "cross" && !l.c.turn && !!(EVEN[l.c.k1 || l.c.k2] || TILT[l.c.k1]);
-function turned(l, due) {
-  const c = l.c,
-    m = c.k1 || c.k2,
-    Tm = O[m].T,
-    X = l.X,
-    Y = l.Y,
-    q = 1 / X.o.T - 1 / Tm,
-    S = Math.abs(q) * Tm < 1e-5 ? 0 : 1 / Math.abs(q),
-    k = S ? Math.ceil((due - l.s0) / S - 1e-9) : 0,
-    L = S ? l.s0 + k * S : due,
-    sp = (L - l.s0) / Tm,
-    G = L + X.up,
-    E = G + c.tau,
-    b = Y.g && locked(Y.b) ? { w: 0, n: 0, Tp: 0 } : fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + Y.o.T * sp - Y.dn - E);
-  return { L, G, E, dock: E + b.w + Y.dn, n: 0, Tp: 0, nb: b.n, Tb: b.Tp, x: tilt(l) ? wayTilt(l, O[m].l0 + (TAU * G) / Tm - tilt(l).lan) : 0, ok: true };
-}
-// A trip up to a moon on a round but tilted orbit. The ship leaves at once and goes round in its low orbit until the moon will
-// be on the far side when it gets there. It moves into the moon's plane on the way, so the moon can be met anywhere on its
-// orbit. The way back is a turned leg, with the same change of plane.
+// Moons on a round but tilted orbit. The ship moves into the moon's plane on the way, or out of it on the way back.
 const TILT = { Minmus: { inc: 6 * RAD, lan: 78 * RAD } };
 const tilt = (l) => (l.kind == "cross" && !l.c.turn && TILT[l.c.k1 || l.c.k2]) || null,
   tilts = (l) => !!tilt(l) && !l.c.k1;
@@ -2871,44 +2870,246 @@ function wayTilt(l, th) {
   }
   return b;
 }
-function tilted(l, due) {
-  const c = l.c,
-    X = l.X,
-    Y = l.Y,
-    Tm = O[c.k2].T,
-    T = per(c.mu, c.r1),
-    a = due + X.up,
+// ---- the orbits at the two ends of a route, which the page can switch on and off
+// dep: the ship circles the body it starts from before it flies on. arr: it circles its target before it docks or lands.
+// For each end: what the rules say, and whether the other way can be flown at all. A trip from or to a moon of another
+// planet has to wait for that moon already, so its orbit stays: a path can be aimed for one moving target at each end.
+function ends(l) {
+  const { X, Y, c } = l,
+    fix = (s) => s.g && locked(s.b);
+  if (l.kind == "hop") return { dep: [false, false], arr: [false, false] };
+  if (l.kind == "same") {
+    // a station at the very height of the low orbit: circling there never brings it nearer
+    if (X.g) return { dep: [false, Math.abs(X.o.r / Y.o.r - 1) > 1e-3], arr: [false, false] };
+    if (Y.g) return { dep: [false, false], arr: [false, true] };
+    const p = c.pl.length > 1;
+    return { dep: [true, true], arr: [p, p] };
+  }
+  if (!c.turn && (turns(l) || tilts(l))) return { dep: [tilts(l), true], arr: [!fix(Y), true] };
+  if (!c.turn) return { dep: [!fix(X), false], arr: [!fix(Y), false] };
+  return { dep: [!fix(X), !fix(X) && !c.m1], arr: [!fix(Y), !fix(Y) && !c.m2] };
+}
+const on = (l, k) => {
+  const [v, free] = ends(l)[k];
+  return free && l[k] != null ? l[k] : v;
+};
+// sets the switches of a route: null is what the rules say. via: an orbit round the planet on the way to one of its moons
+function setEnds(R, dep, arr, via) {
+  for (const q of [R, R.best])
+    if (q) {
+      const z = q.legs[q.legs.length - 1];
+      q.legs[0].dep = dep;
+      z.arr = arr;
+      z.via = via && canVia(z);
+    }
+}
+const canVia = (l) => l.kind == "cross" && l.c.anc == "Sun" && !!l.c.m2;
+// a ship in the low orbit of X from `a` on, first at the angle f0
+function park(b, r, a, f0) {
+  const T = per(O[b].mu, r);
+  return { T, w: TAU / T, at: (t) => f0 + (TAU * (t - a)) / T };
+}
+// The most that aiming a path between two planets, or two moons, may cost more than the path with the orbits (m/s). Above it
+// the orbit is flown after all.
+const AIM = 100;
+// A trip between a planet and its own moon. Without a departure orbit it is a turned leg: it leaves when its start stands to
+// the moon as in the flight. With one it leaves at once and circles until it does. The way up to a tilted moon moves into the
+// moon's plane on the way, so the moon can be met anywhere on its orbit, and the way back does the same.
+function ownMoon(l, due, D, A) {
+  const { X, Y, c } = l,
+    m = c.k1 || c.k2,
+    Tm = O[m].T,
+    moon = (t) => O[m].l0 + (TAU * t) / Tm,
     f0 = l.ang(X.o, due) + X.sw,
-    at = (t) => f0 + (TAU * (t - a)) / T,
-    moon = (t) => O[c.k2].l0 + (TAU * t) / Tm,
-    G = a + mod(moon(a + c.tau) - Math.PI - f0, TAU) / (TAU / T - TAU / Tm),
+    a = due + X.up,
+    q = 1 / X.o.T - 1 / Tm,
+    S = Math.abs(q) * Tm < 1e-5 ? 0 : 1 / Math.abs(q),
+    p = D ? park(X.b, X.o.r, a, f0) : null,
+    fix = Y.g && locked(Y.b);
+  const L = D ? due : S ? l.s0 + Math.ceil((due - l.s0) / S - 1e-9) * S : due,
+    lap = D ? TAU / (p.w - TAU / Tm) : 0,
+    G = D ? a + (mod(l.ang(X.o, l.s0) + X.sw - moon(l.G0) - f0 + moon(a), TAU) / TAU) * lap : L + X.up,
+    out = (r) => ({
+      L: due,
+      n: 0,
+      Tp: D ? p.T : 0,
+      nb: 0,
+      ok: true,
+      ...(D ? { at: p.at } : {}),
+      ...r,
+      x: (r.x || 0) + (tilt(l) ? wayTilt(l, moon(c.k2 ? r.E : r.G) - tilt(l).lan) : 0),
+    });
+  if (A || fix) {
+    const E = G + c.tau,
+      T = per(O[Y.b].mu, Y.o.r),
+      b = !fix
+        ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + (Y.o.T * (G - l.G0)) / Tm - Y.dn - E)
+        : A
+          ? { w: T, n: 1, Tp: T }
+          : { w: 0, n: 0, Tp: 0 };
+    return out({ L, G, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
+  }
+  // straight to the target: a path a little faster or slower than the flown one, so that the target is there on arrival
+  if (c.k2) {
+    const S2 = Y.o.T / (1 - Y.o.T / Tm),
+      g1 = D ? p.at : (t) => l.ang(X.o, t - X.up) + X.sw,
+      w = D ? p.w : TAU / X.o.T;
+    for (let k = Math.ceil((a + 0.7 * c.tau - l.E0) / S2), z = 0; z < 2000; z++, k++) {
+      const E = l.E0 + k * S2,
+        g = E - c.tau + near(moon(E) - Math.PI - g1(E - c.tau), TAU) / w;
+      if (Math.abs(g - E + c.tau) > 0.3 * c.tau) continue;
+      const [G, x] = best((t) => costOf(c, moon(E) - g1(t), E - t), g, Math.min(0.1 * c.tau, 0.6 / w));
+      if (G >= a - 1 && x <= c.max) return out({ L: D ? due : G - X.up, G, E, dock: E + Y.dn, x, aim: true });
+    }
+  } else {
+    const g2 = (t) => l.ang(Y.o, t + Y.dn) - Y.sd,
+      w = TAU / Y.o.T;
+    for (let z = 0; z < 2000; z++) {
+      const g = G + z * (D ? lap : S || 600),
+        e = g + c.tau + near(moon(g) + Math.PI - g2(g + c.tau), TAU) / w;
+      if (Math.abs(e - g - c.tau) > 0.3 * c.tau) continue;
+      const [E, x] = best((t) => costOf(c, g2(t) - moon(g), t - g), e, Math.min(0.1 * c.tau, 0.6 / w));
+      if (x <= c.max) return out({ L: D ? due : g - X.up, G: g, E, dock: E + Y.dn, x, aim: true });
+    }
+  }
+  return null;
+}
+// A trip round one body with an orbit that is not in the rules: up from the ground at once, then low circles until the
+// station is in place; or down at once, then low circles until the landing place is under the ship.
+function round(l, due) {
+  const { X, Y, c } = l,
+    f0 = l.ang(X.o, due) + X.sw,
+    a = due + X.up;
+  if (X.g) {
+    const p = park(X.b, X.o.r, a, f0),
+      d = p.w - TAU / Y.o.T,
+      w = mod((l.ang(Y.o, a + c.tau) - Math.PI - f0) * Math.sign(d), TAU) / Math.abs(d);
+    if (!(w < 100 * KD)) return null;
+    return { L: due, G: a + w, dock: a + w + c.tau, n: 0, Tp: p.T, nb: 0, x: 0, at: p.at, ok: true };
+  }
+  const E = a + c.tau,
+    p = park(Y.b, Y.o.r, E, f0 + Math.PI),
+    e = E + mod(l.ang(Y.o, E + Y.dn) - Y.sd - f0 - Math.PI, TAU) / (p.w - TAU / Y.o.T);
+  return { L: due, G: a, E, dock: e + Y.dn, n: 0, Tp: 0, nb: 1, Tb: p.T, x: 0, at2: p.at, ok: true };
+}
+// A trip between two planets, or two moons, without an orbit at one end or both: the new path of each window leaves, or
+// arrives, when the place at that end is where it has to be. null when that costs more than `lim` m/s.
+function aimed(l, due, D, A, lim) {
+  const c = l.c,
+    x = l.x,
+    d1 = !D && x.TA,
+    d2 = !A && x.TB,
+    list = (t, T, n) => Array.from({ length: 2 * n + 1 }, (_, i) => t + (i - n) * T);
+  for (let j = Math.max(0, Math.floor((due - c.W0) / c.P)), z = 0; z < 400; z++, j++) {
+    const W = c.W0 + j * c.P,
+      F = W + c.tau,
+      Gs = d1
+        ? list(W + near(x.s0 + x.up - W, x.TA), x.TA, 1)
+        : c.M1
+          ? list(W + near(c.p1 - W, c.M1), c.M1, 3)
+          : null,
+      Es = (
+        d2 ? list(F + near(x.e0 - x.dn - F, x.TB), x.TB, 2) : c.M2 ? list(F + near(c.p2 - F, c.M2), c.M2, 12) : []
+      ).filter((e) => Math.abs(e - F) < 0.35 * c.tau);
+    let b = null;
+    const add = (g, e, q) => {
+      if (!b || q < b.q) b = { g, e, q };
+    };
+    if (Gs && (d2 || c.M2)) for (const g of Gs) for (const e of Es) add(g, e, trip(c, g, e));
+    else if (Gs)
+      for (const g of Gs) {
+        const [e, q] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g + c.tau, 0.2 * c.tau);
+        add(g, e, q);
+      }
+    else
+      for (const e of Es) {
+        const [g, q] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e - c.tau, 0.2 * c.tau);
+        add(g, e, q);
+      }
+    if (!b || !(b.q <= lim)) return null;
+    const N = { w: 0, n: 0, Tp: 0 },
+      a = D && x.TA ? fit(x.TA, c.la[0], c.la[1], b.g - x.up - x.s0) : N,
+      L = b.g - x.up - a.w;
+    if (L < due - 1) continue;
+    const e = A && x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - b.e) : N;
+    return { L, G: b.g, E: b.e, dock: b.e + e.w + x.dn, n: a.n, Tp: a.Tp, nb: e.n, Tb: e.Tp, x: b.q, aim: true, ok: true };
+  }
+  return null;
+}
+// To a moon of another planet by a low orbit round that planet: two trips in one. The first one no longer has to meet the
+// moon, and the ship circles the planet until the moon is in the right place.
+function byPlanet(l, due) {
+  if (!l.v) {
+    const { X, Y, c, i, ang } = l,
+      p = O[c.k2],
+      r = p.R + p.lo * 1e3,
+      V = { b: c.k2, h: p.lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b: c.k2, h: p.lo, r, T: per(p.mu, r), th: 0, no: 0 } };
+    l.v = [
+      { i, ang, X, Y: V, kind: "cross", c: cross(X.b, X.o.h, V.b, V.h), x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0 },
+      { i, ang, X: V, Y, kind: "cross", c: cross(V.b, V.h, Y.b, Y.o.h) },
+    ];
+  }
+  const [u, v] = l.v,
+    D = on(l, "dep"),
+    A = on(l, "arr"),
+    r = (!D && aimed(u, due, D, true, AIM)) || crossGen(u.c, due, 0, u.x);
+  if (!r) return null;
+  const c = v.c,
+    Y = v.Y,
+    m = O[c.k2],
+    a = r.dock,
+    p = park(v.X.b, v.X.o.r, a, 0),
+    G = a + mod(m.l0 + (TAU * (a + c.tau)) / m.T - Math.PI, TAU) / (p.w - TAU / m.T),
     E = G + c.tau,
-    b =
-      Y.g && locked(Y.b)
-        ? { w: 0, n: 0, Tp: 0 }
-        : fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + (Y.o.T * (G - l.G0)) / Tm - Y.dn - E);
-  return { L: due, G, E, dock: E + b.w + Y.dn, n: 0, Tp: T, nb: b.n, Tb: b.Tp, x: wayTilt(l, moon(E) - tilt(l).lan), at, ok: true };
+    b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
+  return [
+    { ...r, l: u, due },
+    { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: u.c.dv + c.dv - l.c.dv, at: p.at, ok: true, l: v, due: a },
+  ];
 }
 // one leg flown from `due` on
 function fly(l, due) {
   let r;
+  const D = on(l, "dep"),
+    A = on(l, "arr");
   if (l.kind == "hop") r = { L: due, G: due, E: due + l.dur, dock: due + l.dur, n: 0, nb: 0, x: 0 };
   else if (l.kind == "same") {
     const q = Math.abs(1 / l.X.o.T - 1 / l.Y.o.T),
       S = q * l.X.o.T < 1e-7 ? 0 : 1 / q,
-      L = l.s0 + Math.ceil((due - l.s0) / (S || 1) - 1e-9) * S;
-    r = turns(l)
-      ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
-      : sameGen(l.x, due - l.s0, l.e0 - l.s0);
+      L = l.s0 + Math.ceil((due - l.s0) / (S || 1) - 1e-9) * S,
+      pass = () => ({ L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true });
+    if (turns(l)) {
+      r = (D || A) && round(l, due);
+      if (r) return { E: r.dock - l.Y.dn, ...r, l, due };
+      r = pass();
+    } else if (D && (A || l.c.pl.length < 2)) r = sameGen(l.x, due - l.s0, l.e0 - l.s0);
+    else if (!D && !A) r = pass();
+    else {
+      // circles only beside the first station, or only beside the second one
+      const pl = l.x.pl.map((p, i) => ((i ? A : D) ? p : { ...p, la: [1, 0] }));
+      r = sameGen({ ...l.x, pl, lim: pl[D ? 0 : 1].la }, due - l.s0, l.e0 - l.s0);
+    }
     if (!r) return null;
     r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
     r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
-  } else if (turns(l)) r = turned(l, due);
-  else if (tilts(l)) r = tilted(l, due);
-  else r = crossGen(l.c, due, 0, l.x);
+  } else if (!l.c.turn && (turns(l) || tilts(l))) {
+    r = ownMoon(l, due, D, A);
+    if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
+  } else if (l.via) return byPlanet(l, due);
+  else {
+    // an end that cannot be aimed for a fair price gets its orbit after all
+    const e = ends(l),
+      d = D || !e.dep[1],
+      a = A || !e.arr[1],
+      r0 = crossGen(l.c, due, 0, l.x),
+      go = (d, a) => aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM);
+    if (!d || !a) r = go(d, a) || (!d && !a && (tag(go(false, true), "arr") || tag(go(true, false), "dep")));
+    if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
+  }
   return r && { ...r, l, due };
 }
+const tag = (r, need) => r && (need ? { ...r, need } : r);
 function runNew(R, due, minG = -1) {
   const go = (d) => {
     let t = d,
@@ -2916,14 +3117,15 @@ function runNew(R, due, minG = -1) {
     for (const l of R.legs) {
       const r = fly(l, l.i == R.wi ? Math.max(t, minG) : t);
       if (!r) return null;
-      o.push(r);
-      t = r.dock + (l.Y.stay || 0);
+      o = o.concat(r);
+      t = o[o.length - 1].dock + (l.Y.stay || 0);
     }
     return o;
   };
   let o = go(due);
   if (!o) return null;
   if (R.wi > 0) {
+    // the legs before this one are one flight each, so its place in the list is its number
     const w = o[R.wi].L - (o[R.wi - 1].dock + R.legs[R.wi].X.stay);
     if (w > 3600)
       for (const f of [0.995, 0.98, 0.95, 0.9, 0.8, 0.6, 0.3]) {
@@ -3441,6 +3643,14 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// what a switch at the start or the end of the route changes on its trip
+const SWITCHED = {
+  dep: [" Departure orbit off: leaves straight from its start when that is in the right place.", " Departure orbit on: sets off at once and circles until it can leave."],
+  arr: [" Arrival orbit off: goes straight to its target, on a path aimed so that the target is in place.", " Arrival orbit on: circles its target first."],
+  via: " Goes by a low orbit round the planet and waits there for the moon.",
+};
+const switched = (l) =>
+  ["dep", "arr"].map((k) => (on(l, k) != ends(l)[k][0] ? SWITCHED[k][+on(l, k)] : "")).join("") + (l.via ? SWITCHED.via : "");
 function methods(R) {
   return R.legs.map((l, i) => {
     const id = situation(l, i);
@@ -3454,7 +3664,7 @@ function methods(R) {
         ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
         : {}),
     };
-  });
+  }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
 }
 
 // ---- whole routes: the page part
@@ -3473,6 +3683,8 @@ let ST = [],
   T0 = 0,
   go = false,
   lt = 0,
+  // the switches: null is what the rules say
+  SW = { dep: null, arr: null, via: false },
   vw = "auto",
   DR = null;
 const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
@@ -3481,7 +3693,7 @@ const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
     s.g
       ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
       : `${The(s.b)}, ${km(s.h)}`;
-const nm = (p) => "stop " + p.o.no,
+const nm = (p) => (p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b)),
   KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
@@ -3539,7 +3751,7 @@ const inPlace = (l) => {
     const c = l.c;
     return c.turn
       ? `${c.k1 ? The(c.k1) : cap(nm(l.X))} and ${c.k2 ? the(c.k2) : nm(l.Y)} are in the right position to each other`
-      : mo == "plan" && turns(l)
+      : mo == "plan" && (turns(l) || tilts(l))
         ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
         : `${the(c.k1 || c.k2)} is back at its recorded place`;
   },
@@ -3551,7 +3763,8 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
-  if (p.k == "circ" && r.at) return `until ${the(l.c.k2)} is in the right position`;
+  if (p.k == "circ" && r.at)
+    return `until ${l.kind == "same" ? nm(Y) : l.c.k2 ? the(l.c.k2) : `the way to ${the(Y.b)} is right`}${l.kind == "same" || l.c.k2 ? " is in the right position" : ""}`;
   if (p.k == "circ")
     return l.w && mo == "old"
       ? oldTurned(R) ? "as recorded" : "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
@@ -3559,6 +3772,8 @@ function why2(p) {
   if (p.k == "circ2")
     return r.hold
       ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
+      : Y.g && locked(Y.b)
+        ? "once round before the landing"
       : Y.g
         ? "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
@@ -3574,8 +3789,10 @@ function why2(p) {
           : "";
   if (p.k == "trip") {
     const e = Math.max(r.x, 0);
-    if (mo == "plan" && tilt(l)) return `with a change of plane on the way, for ${nf(e, e < 10 ? 1 : 0)} m/s`;
-    return e >= 0.05 ? `${nf(e, e < 10 ? 1 : 0)} m/s extra fuel in all` : "";
+    if (mo == "plan" && tilt(l)) return `with a change of plane on the way, for ${nf(e, e < 10 ? 1 : 0)} m/s${r.aim ? ", aimed so that both ends are in place" : ""}`;
+    return [r.aim ? "on a path aimed so that both ends are in place" : "", e >= 0.05 ? `${nf(e, e < 10 ? 1 : 0)} m/s extra fuel in all` : ""]
+      .filter(Boolean)
+      .join(", ");
   }
   return "";
 }
@@ -3593,7 +3810,9 @@ function what(p) {
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
         : `Flies ${l.kind == "cross" ? `from ${the(X.b)} to ${the(Y.b)}` : `up or down to ${nm(Y)}`.replace("up or down", Y.o.r > X.o.r * 1.0001 ? "up" : Y.o.r < X.o.r * 0.9999 ? "down" : "across")}`,
-    circ2: r.hold
+    circ2: r.at2
+      ? `Circles ${the(Y.b)}`
+      : r.hold
       ? `Waits far out from ${the(Y.b)}`
       : `Circles ${the(Y.b)}, ${r.nb} lap${r.nb > 1 ? "s" : ""} of ${dur(r.Tb)}`,
     down: `Lands at ${nm(Y)}`,
@@ -3637,6 +3856,7 @@ function ship(p, u) {
   }
   if (p.k == "circ" && r.at) return pol(X.o.r, r.at(u));
   if (p.k == "circ") return rotv(pos(O[X.b].mu, X.o.r, otherEnd(p), u - p.a), R.ang(X.o, r.L) + X.sw);
+  if (p.k == "circ2" && r.at2) return pol(Y.o.r, r.at2(u));
   if (p.k == "circ2")
     return r.hold ? null : rotv(pos(O[Y.b].mu, Y.o.r, otherEnd(p), u - p.a), R.ang(Y.o, r.dock) - Y.sd);
   if (l.kind == "hop") {
@@ -3654,14 +3874,15 @@ function ship(p, u) {
       h = 1 + 4 * f * (1 - f) * Math.min(0.35, 0.08 + w * 0.12);
     return rotv([(m * a[0] + n * b[0]) * h * O[X.b].R, (m * a[1] + n * b[1]) * h * O[X.b].R], (TAU * u) / X.o.T);
   }
-  if (l.kind == "same") return rotv(pos(O[X.b].mu, X.o.r, Y.o.r, f * l.c.tau), R.ang(X.o, r.L) + X.sw);
+  if (l.kind == "same")
+    return rotv(pos(O[X.b].mu, X.o.r, Y.o.r, f * l.c.tau), r.at ? r.at(r.G) : R.ang(X.o, r.L) + X.sw);
   const c = l.c,
     off = mo == "old" && r.miss >= 1e9,
     Gt = off ? l.G0 : r.G,
     Et = off ? l.E0 : r.E,
     g1 = c.k1 ? bang(c.k1, Gt) : r.at ? r.at(Gt) : R.ang(X.o, off ? l.s0 : r.L) + X.sw,
     g2 = c.k2 ? bang(c.k2, Et) : R.ang(Y.o, off ? l.e0 : r.dock) - Y.sd,
-    sw = c.turn ? mod(g2 - g1, TAU) : Math.PI;
+    sw = c.turn || r.aim ? mod(g2 - g1, TAU) : Math.PI;
   const e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2),
     out = c.r1 < c.r2,
     Ek = kep(Math.PI * f + (out ? 0 : Math.PI), e),
@@ -3984,6 +4205,7 @@ function solve() {
   if (R) {
     T0 = 0;
     R.over = false;
+    setEnds(R, SW.dep, SW.arr, SW.via);
     const n = runsNew(R, 6),
       o = runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
@@ -4023,12 +4245,51 @@ function show() {
   E("rvw").innerHTML = [["auto", "Follow the ship"], ...bs.map((b) => [b, The(b)])]
     .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v == vw}">${l}</button>`)
     .join("");
+  orbits();
   lines();
   nums();
   one();
   how();
   tickR();
 }
+// ---- the switches for the orbits at the two ends of the route
+function orbits() {
+  const a = R.legs[0],
+    z = R.legs[R.legs.length - 1],
+    A = ends(a).dep,
+    Z = ends(z).arr,
+    old = mo == "old",
+    b = (k, t, v, free) =>
+      `<button type="button" data-k="${k}" aria-pressed="${v}" ${free && !old ? "" : "disabled"}>${t}: ${v ? "on" : "off"}</button>`,
+    need = new Set((RU.plan || []).flatMap((r) => r.o.map((q) => q.need).filter(Boolean)));
+  E("rsw").innerHTML =
+    b("dep", `Departure orbit round ${the(a.X.b)}`, on(a, "dep"), A[1]) +
+    b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
+    (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
+  const say = [];
+  if (old) say.push("The switches change the optimized flights only.");
+  else {
+    const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
+    if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);
+    if (need.size)
+      say.push(
+        "In some windows a straight way costs too much fuel, so the ship still circles" +
+          (need.has("both") || need.size > 1 ? "" : need.has("dep") ? " before it leaves" : " when it arrives") +
+          ".",
+      );
+  }
+  E("rswn").textContent = say.join(" ");
+}
+E("rsw").onclick = (e) => {
+  const b = e.target.closest("button"),
+    k = b && b.dataset.k;
+  if (!k) return;
+  const z = R.legs[R.legs.length - 1];
+  SW[k] = k == "via" ? !SW.via : !on(k == "dep" ? R.legs[0] : z, k);
+  ri = -1;
+  solve();
+  E("rsw").querySelector(`[data-k="${k}"]`).focus();
+};
 function tickR() {
   const Q = K();
   if (!R) return;
@@ -4305,6 +4566,8 @@ function load(i) {
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
+  SW.dep = SW.arr = null;
+  SW.via = false;
   solve();
   edit();
   E("rex")

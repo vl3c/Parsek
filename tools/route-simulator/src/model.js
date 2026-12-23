@@ -373,9 +373,10 @@ function lamb(mu, r1, r2, th, dt) {
     [(gd * r2 * c - r1) / g, (gd * r2 * s) / g],
   ];
 }
-function trip(c, G, E) {
-  const th = c.a2 + c.w2 * E - c.a1 - c.w1 * G,
-    m = lamb(c.mu, c.r1, c.r2, th, E - G),
+const trip = (c, G, E) => costOf(c, c.a2 + c.w2 * E - c.a1 - c.w1 * G, E - G);
+// what a path costs more than the recorded one, when it goes `th` round the middle body in dt seconds
+function costOf(c, th, dt) {
+  const m = lamb(c.mu, c.r1, c.r2, th, dt),
     C = Math.cos(th),
     S = Math.sin(th),
     v1 = Math.sqrt(c.mu / c.r1),

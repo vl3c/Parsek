@@ -570,6 +570,7 @@ th.l {
   gap: 4px;
 }
 #rst button,
+#rsw button,
 #rvw button,
 #rex button {
   font:
@@ -583,10 +584,20 @@ th.l {
   padding: 6px 10px;
   cursor: pointer;
 }
+#rsw button[aria-pressed="true"],
 #rvw button[aria-pressed="true"],
 #rex button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
+}
+#rsw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#rsw button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 #rst #radd {
   background: var(--ink);
