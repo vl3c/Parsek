@@ -1,0 +1,43 @@
+schema = 1
+id = "LOCAL-RIVAL-ISOLATION-CAREER"
+tier = "operator"
+description = "Draft, not flown in this shape yet: the rival cells of the category below, once."
+instanceProfile = "stock-minimal"
+tags = ["race", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow-career"
+injectedRecordings = "all-synthetic"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "RaceRivalIsolation" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 400 }
+
+[expectations.logContracts]
+required = ["BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceRivalIsolation scene=FLIGHT"]
+forbidden = []
+
+[runtime]
+budgetSeconds = 1080
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
