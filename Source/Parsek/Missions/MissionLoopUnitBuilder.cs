@@ -1565,6 +1565,7 @@ namespace Parsek
                     bool returnStrict = StationLadder.TryAppendReturnConstraint(ref ladderExtraction, returnLock);
                     bool fliesOn = AppendNextStation(mission, tree, memberWindowByIndex, committed, bodyInfo,
                         ref ladderExtraction, out StationLockResult nextLock);
+                    bool waitsAfterDock = mission.RouteGoesBack || fliesOn;
                     // The coast rung 2 changes the laps of: the ship's last whole-lap coast before
                     // the destination dock. Read on the docking ship's own line (the unit's owner can
                     // be the start station's piece the undock left behind) and with the
@@ -1593,9 +1594,9 @@ namespace Parsek
                         StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins));
                     // A run back to the start station, or on to one more, also waits after its first
                     // dock: docked, and on the leg that follows.
-                    StationLadderStay stay = LadderStayOf(mission, spanStartUT, spanEndUT);
+                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT);
                     string noCoastBack = "not asked";
-                    StationLadderCoast coastBack = FliesOn(mission) && stationLock.HaveMeeting
+                    StationLadderCoast coastBack = waitsAfterDock && stationLock.HaveMeeting
                         ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
                             spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
                         : null;
@@ -1632,7 +1633,7 @@ namespace Parsek
                                 $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
                                 $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}" +
                                 (fliesOn ? $" next={nextLock.State} ({nextLock.Reason})" : "") +
-                                (FliesOn(mission)
+                                (waitsAfterDock
                                     ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
                                       $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]"
                                     : ""),

@@ -12,9 +12,9 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>The docked wait a mission hands its station ladder, unset when it hands none.</summary>
-        private static StationLadderStay LadderStayOf(Mission mission, double spanStartUT, double spanEndUT)
+        private static StationLadderStay LadderStayOf(Mission mission, bool waitsAfterDock, double spanStartUT, double spanEndUT)
         {
-            StationLadderStay stay = FliesOn(mission) ? mission.RouteLadderStay : default;
+            StationLadderStay stay = waitsAfterDock ? mission.RouteLadderStay : default;
             stay.SpanSeconds = spanEndUT - spanStartUT;
             return stay;
         }
@@ -108,11 +108,11 @@ namespace Parsek
             return inverseAxis > 0.0 ? ReaimLoiterCompressor.OrbitalPeriod(1.0 / inverseAxis, mu) : double.NaN;
         }
 
-        /// <summary>The run flies on from its destination and waits for the station it flies to.</summary>
-        private static bool FliesOn(Mission mission) => mission.RouteGoesBack || StationNextLock.HasNextStation(mission);
-
         // The next station of a route that names one, read once per build and put into the ladder
-        // set (StationLadder.AppendNextConstraint). False with `reading` unset for every other route.
+        // set (StationLadder.AppendNextConstraint). False with `reading` unset for every other route,
+        // and for one whose dock there cannot be told from the recording: no later reading can change
+        // that, so a ladder that waited for it would never launch again and give no reason. That route
+        // flies on as recorded.
         private static bool AppendNextStation(
             Mission mission, RecordingTree tree, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, ref ConstraintExtraction ladderExtraction,
@@ -126,6 +126,17 @@ namespace Parsek
                 committed, bodyInfo as IStationGeometrySource);
             StationLockMemo.Remember(StationNextLock.MemoKey(mission.Id), reading);
             StationLoopCancel.ObserveRouteBackingNext(mission, reading, committed);
+            if (reading.State == StationLockState.NoStation || reading.State == StationLockState.NoMeetingPoint)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.InfoRateLimited("Mission", "station-next-untold|" + mission.Id,
+                        $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} next station " +
+                        $"pid={mission.RouteNextStation.StationPid.ToString(CultureInfo.InvariantCulture)} not told from the " +
+                        $"recording: {reading.State} ({reading.Reason}); the ship flies on as recorded",
+                        60.0);
+                reading = default;
+                return false;
+            }
             StationLadder.AppendNextConstraint(ref ladderExtraction, reading, mission.RouteNextStation);
             return true;
         }

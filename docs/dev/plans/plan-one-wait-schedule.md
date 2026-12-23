@@ -236,13 +236,16 @@ only: no lane has flown it.
   each time the clock gets there. A run under way and an announced launch that still fits keep their waits (section 6).
 - A recording with nowhere to wait before C (no stretch on rails at B and no coast) flies to C as recorded, as today,
   with `nowhere-to-wait` on the schedule line.
+- A dock at C the recording cannot name (`NoStation`, `NoMeetingPoint`) flies on as recorded too, with one line: no later
+  reading could change it, so the route would stay parked for ever without a reason.
 - Saved and announced as in 4.2 (`LADDER_WAIT`). The signature names C, its dock, the stay and C's live class and bias
   (`NS:`).
 
 **The rule for a C that is gone or moved, in player words:** a route flies only while every station it visits is on the
 orbit it was recorded on. When C is destroyed or moved, no new run leaves, the cargo for B included, and the route
-pauses with the same message and status line as for A and B, naming C. The hold is theirs too: the ship is not drawn
-while it lasts, and a dock that falls due then delivers nothing. When C is back on its orbit, the route goes on by itself. While C is there, cargo for B never waits for C's sake.
+pauses with the same message and status line as for A and B, naming C. The ship is not drawn while it lasts. A run that
+has already delivered at B finishes (section 6): its cargo for C has left A, so a C that only moved still gets it, as on every
+route with two drops; a C that is gone gets nothing. When C is back on its orbit, the route goes on by itself. While C is there, cargo for B never waits for C's sake.
 
 **The second approach.** A unit closes its ghost on every live station its ship is timed to: the destination, then the
 next station C, or the start station on a way back (4.3).

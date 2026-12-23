@@ -335,17 +335,18 @@ namespace Parsek.Tests
             Assert.NotEqual(sig, Signature(f, m));
         }
 
+        // catches: a route parked for ever, with no message, by a dock the recording cannot name.
         [Fact]
-        public void TheUnit_WithCUnread_ParksInsteadOfFlyingToAnEmptyDock()
+        public void TheUnit_WhoseDockAtCCannotBeTold_FliesOnAsRecorded()
         {
             F.Loaded f = F.Load();
             Mission m = Backing(f, 900.0, 2710519999u);
             GhostPlaybackLogic.LoopUnit unit = Unit(f, m);
             Assert.True(unit.RelaunchSchedule.IsStationLadder);
-            Assert.True(unit.RelaunchSchedule.IsPendingNoLaunch);
-            Assert.Equal(unit.RelaunchSchedule.NoLaunchScannedUntilUT, unit.PhaseAnchorUT);
-            Assert.True(double.IsNaN(unit.RelaunchSchedule.NextLaunchAfter(5000.0)));
-            Assert.Contains(logLines, x => x.Contains("station ladder: base=") && x.Contains(" next=NoStation "));
+            Assert.False(unit.RelaunchSchedule.IsPendingNoLaunch);
+            Assert.True(Get(unit.RelaunchSchedule, 0).Later == null);
+            Assert.Contains(logLines, x => x.Contains(" next station pid=2710519999 not told from the recording: NoStation "));
+            Assert.DoesNotContain(logLines, x => x.Contains("station ladder: base=") && x.Contains(" next="));
         }
 
         // catches: a moved or gone C that does not hold the route the way A and B do, or a release
