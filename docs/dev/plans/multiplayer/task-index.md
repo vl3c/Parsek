@@ -413,7 +413,7 @@ went.
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | merged #3525 |
 | T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
-| T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 |
+| T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 (in review, branch `mp/t-21-race-structure`) |
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
 | T-23 | Isolation byte-identity test (6.4) | - | dropped: work moved to R3W-29 | - | - | - | - | - | - |
 | T-24 | Lane RACE-2-import-generator-folder | S | T-17, T-19, T-20, T-21 | - | R3W-20 (adds the Tracking Station step) | - | flight | - | 8 |
@@ -430,7 +430,7 @@ went.
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | 3 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | 3 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 11 |
-| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669 |
+| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669; shared-folder half built, branch `mp/t-38-race-parse` |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 11 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | S | R1-20, R1-22, R1-11, T-03, T-04 | - | - | - | flight | - | 4 |
@@ -1052,7 +1052,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | T-05 | Pure race evaluator, part 1: leak scan and... | merged #2645 |
 | T-06 | Harness-side folder step | merged #2663 |
 | T-07 | Seam read kind `ListHandles kind=sites` | merged #2679 |
-| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669 |
+| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669; shared-folder half built, branch `mp/t-38-race-parse` |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | merged #2643 |
 | T-49 | Campaign chain runner | merged #2650 |
 | S1b | Finer terrain scan of the three spots | tool merged #3510, places merged #3530 |
@@ -1181,7 +1181,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | R3W-03 | Header loader from the tree file | merged #3503 |
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 |
-| T-21 | Race evaluator, part 2: structure facets an... | 4 |
+| T-21 | Race evaluator, part 2: structure facets an... | 4 (in review, branch `mp/t-21-race-structure`) |
 | R3E-17 | Sync ticks, and what holds an import or a withdrawal back | merged #3525 |
 | R3W-05 | `RivalStore` | merged #3533 |
 | T-17 | Committed shared-folder fixtures | merged #3552 |

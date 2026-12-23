@@ -269,9 +269,14 @@ craft = []
 # snapshots".
 # A spec with [fixture.race] also gets the raceParse row (multiplayer T-38): the
 # leak scan of every save it produced for the ids of every other player of the
-# shared folder. Optional [expectations.race] gating = true arms it (pinned by
-# RACEPARSE_ARMED_SPECS in lib/test_hlib.py): a leak reds PARSEK-FAIL(race-isolation),
-# a scan that proves nothing is INVALID(race-parse). Contract: harness/README.md
+# shared folder, and of that folder for anything private. Optional
+# [expectations.race] gating = true arms it (pinned by RACEPARSE_ARMED_SPECS in
+# lib/test_hlib.py): a rival id in a save reds PARSEK-FAIL(race-isolation), private
+# data in the folder PARSEK-FAIL(race-folder-leak),
+# a scan that proves nothing is INVALID(race-parse). [expectations.race.structure]
+# (multiplayer T-21) holds windows over what the players shared, with a gating key of
+# its own (RACE_STRUCTURE_ARMED_SPECS): one that does not hold reds
+# PARSEK-FAIL(race-structure). Contract: harness/README.md
 # "The raceParse row (the gated leak scan)".
 
 [driver]
@@ -2589,7 +2594,7 @@ retry_policy)` maps to the taxonomy:
   timeout, analyzer-error, spec invalid, fixture STALE / fixture-authoring
   (BASELINE-FORBIDDEN-only), the part ghost parity instrument gates
   (parity-host-damaged / parity-controls / parity-state-press / parity-instrument /
-  parity-incomplete, terminal), or an armed raceParse leak scan that proved nothing
+  parity-incomplete, terminal), or an armed half of raceParse that proved nothing
   (race-parse, multiplayer T-38: terminal, and checked after every red, so it only
   ever replaces a PASS). Retryable-once for driver / tooling
   stages (`retry.policy = once`): a first INVALID triggers one retry; a second
@@ -2610,7 +2615,10 @@ retry_policy)` maps to the taxonomy:
   without leaving it), OR an armed raceParse leak scan found a rival id in a save
   the race lane produced (race-isolation, multiplayer T-38, design 6.4; checked
   first among the verifier reds, ahead of the analyzer, because a leaked rival file
-  is the cause the later rows would each red on as a symptom). NOT retried (a defect is a
+  is the cause the later rows would each red on as a symptom), or something private in
+  the shared race folder (race-folder-leak, same row, design 4.3, checked second), or an
+  armed window over what the players shared does not hold (race-structure, same row,
+  multiplayer T-21, design 6.3, checked after save-structure). NOT retried (a defect is a
   defect). Wording note on `mission-outcome`: it is the one subkind that is not
   strictly "a Parsek defect" - a kerbal killed by stock physics is a FLIGHT failure -
   but it is classified here rather than as a driver-INVALID because a driver-stage

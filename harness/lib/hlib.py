@@ -12117,6 +12117,11 @@ RACE_SNAPSHOT_DIR_SUFFIX = "_race"
 # tell, a save with no rival id to look for) is the terminal
 # INVALID(RACE_PARSE_INVALID_SUBKIND), never PASS and never a Parsek failure.
 RACE_ISOLATION_SUBKIND = "race-isolation"
+# The other direction: something private in the shared folder (racefolder.scan_folder).
+RACE_FOLDER_LEAK_SUBKIND = "race-folder-leak"
+# What was shared does not hold together (racestructure), against the windows of
+# [expectations.race.structure]; that table has its own `gating` key.
+RACE_STRUCTURE_SUBKIND = "race-structure"
 RACE_PARSE_INVALID_SUBKIND = "race-parse"
 RACE_LISTING_SUFFIX = "_race.listing.txt"
 RACE_LISTING_HEADER = "# parsek race shared-folder listing v1"
@@ -12290,7 +12295,7 @@ RACE_FOLDER_OP_EDIT = "edit"
 RACE_FOLDER_OP_DELETE = "delete"
 RACE_FOLDER_OPS: Tuple[str, ...] = (RACE_FOLDER_OP_REPLACE, RACE_FOLDER_OP_EDIT,
                                     RACE_FOLDER_OP_DELETE)
-RACE_FOLDER_EDIT_BYTES = b"\n// parsek harness raceFolder edit\n"
+RACE_FOLDER_EDIT_BYTES = b"\n// parsek harness raceFolder edit\n"     # racefolder.HARNESS_EDIT_BYTES
 RACE_FOLDER_PATH_MAX_CHARS = 200
 RACE_FOLDER_PATH_MAX_SEGMENTS = 16
 # One path segment: starts with a letter, digit or underscore (so never `.`, `..`
@@ -16236,6 +16241,12 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # spec with [expectations.race] gating = true can raise it (RACEPARSE_ARMED_SPECS
     # in test_hlib.py pins that set).
     RACE_ISOLATION_SUBKIND,
+    # The same armed scan found something private in the shared race folder (design 4.3).
+    RACE_FOLDER_LEAK_SUBKIND,
+    # Multiplayer T-21: an ARMED structure window over the shared race folder does not hold.
+    # Only [expectations.race.structure] gating = true can raise it (RACE_STRUCTURE_ARMED_SPECS
+    # in test_hlib.py pins that set, empty today).
+    RACE_STRUCTURE_SUBKIND,
 )
 
 # Subkinds a bugId-ONLY expectedFail key may NOT demote to EXPECTED-FAIL. An
@@ -16245,8 +16256,8 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
 # silently absorb an unrelated subject death too. A quarantine must never be able to
 # turn "the flight killed the kerbal it existed to save" green; demoting that requires
 # spelling the subkind out. The gated verifier subkinds (save-structure,
-# render-composition, ghost-lifecycle, race-isolation) are deliberately NOT members:
-# each names a Parsek defect its armed verifier found, the same kind of red a filed
+# render-composition, ghost-lifecycle, race-isolation, race-folder-leak, race-structure)
+# are NOT members: each names a Parsek defect its armed verifier found, the same kind of red a filed
 # bugId quarantines, while mission-outcome is a lost flight subject no single defect
 # id can claim.
 NEVER_BUGID_ONLY_SUBKINDS: Tuple[str, ...] = ("mission-outcome",)
@@ -17710,12 +17721,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
       part-parity instrument (host-damaged > controls > state-press > recompute >
           completeness, the row names one) -> INVALID (no retry)
       log-contract / results / anomaly / unity-exception / expectation /
-          save-structure / render-composition / ghost-lifecycle / part-parity /
+          save-structure / race-structure / render-composition / ghost-lifecycle / part-parity /
           career-compare / ledger -> PARSEK-FAIL
       unmet step, then a missing snapshotSaves save -> PARSEK-FAIL
-      an armed raceParse scan that proved nothing -> INVALID(race-parse) (terminal)
+      an armed half of raceParse that proved nothing -> INVALID(race-parse) (terminal)
       else -> PASS
-    An armed raceParse leak (PARSEK-FAIL(race-isolation)) is checked first among
+    An armed raceParse leak (PARSEK-FAIL(race-isolation), then
+    PARSEK-FAIL(race-folder-leak)) is checked first among
     the verifier reds, ahead of the analyzer: a rival file in the save is the
     cause the analyzer, the expectations and the ledger would each see a symptom of.
     ``retryable`` is a recommendation; ``should_retry`` is the authority
@@ -17783,6 +17795,11 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
         # a symptom, and the subkind that names the cause is the one a reader needs.
         base = V(VERDICT_PARSEK_FAIL, RACE_ISOLATION_SUBKIND,
                  "the armed raceParse leak scan found a rival id in a produced save")
+    elif verifiers.get("race_folder_leak", False):
+        # The same scan over the shared folder: what every rival's game can already read is
+        # worse than anything a later row could say about the lane.
+        base = V(VERDICT_PARSEK_FAIL, RACE_FOLDER_LEAK_SUBKIND,
+                 "the armed raceParse leak scan found something private in the race folder")
     else:
         analyzer = verifiers.get("analyzer")
         if analyzer is not None:
@@ -17841,6 +17858,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # so this branch is inert for every committed spec today.
                 base = V(VERDICT_PARSEK_FAIL, "save-structure",
                          "gating save-structure expectations mismatch")
+            elif verifiers.get("race_structure_mismatch", False):
+                # Multiplayer T-21. After the row's two leak reds and the analyzer: a rival
+                # file in a save or a damaged recording is the cause of a folder that does
+                # not add up, not the other way round.
+                base = V(VERDICT_PARSEK_FAIL, RACE_STRUCTURE_SUBKIND,
+                         "a gating [expectations.race.structure] window over the shared race "
+                         "folder does not hold")
             elif verifiers.get("render_composition_mismatch", False):
                 # Only reachable for a scenario that DECLARED
                 # [expectations.renderComposition] with gating = true; the M-A7
@@ -17907,14 +17931,16 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 base = V(VERDICT_PARSEK_FAIL, SNAPSHOT_SAVE_MISSING_SUBKIND,
                          "a declared snapshotSaves save is absent after the run")
             elif verifiers.get("race_parse_unevaluable", False):
-                # Multiplayer T-38: an ARMED leak scan that proved nothing. Last, so it
+                # Multiplayer T-38: an ARMED leak scan that proved nothing, or armed
+                # structure windows whose folder or save could not be read. Last, so it
                 # only ever turns a would-be PASS: every red above is evidence about
                 # Parsek whether or not this row could run, and a missing named save
                 # (the line above) already names why its scan could not. Terminal: an
                 # unreadable snapshot or an unknown own player does not change on a
                 # second flight.
                 base = V(VERDICT_INVALID, RACE_PARSE_INVALID_SUBKIND,
-                         "the armed raceParse leak scan could not prove the saves clean")
+                         "the armed raceParse row could not read, or prove anything about, "
+                         "the saves and the race folder")
             else:
                 base = V(VERDICT_PASS, "", "driver valid, every verifier PASS/SKIPPED")
 
