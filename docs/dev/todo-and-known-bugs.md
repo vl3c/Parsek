@@ -2760,7 +2760,8 @@ Decided in it:
   in `ModPartModuleTable` for those modules. Every module stays with its name: the n-th of a name in the
   snapshot is the n-th of the prefab. A new snapshot reader in `Ghost/` must add its key;
   `PublicGhostProjectionTests` reds when the fixtures hold the key.
-  The test sees a module's own keys only, not those of a node inside it.
+  The test sees a module's own keys only, not those of a node inside it, and no part pack's: no fixture
+  has their modules, so the keys of main's #3493 were added by hand (`ThePartPacksChoices_ReadTheSame`).
 - **A kerbal's inventory is kept as part names, a craft's is not** (2026-12-23, with main's backpacks on
   replayed kerbals): the packs he wears follow from what he carries. Kept too since then: the joint and
   size fields of Infernal Robotics parts (`InfernalRoboticsServo`).

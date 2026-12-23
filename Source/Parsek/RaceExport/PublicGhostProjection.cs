@@ -87,6 +87,11 @@ namespace Parsek
                 InfernalRoboticsServo.SwapKey, InfernalRoboticsServo.CommandedPositionKey,
                 InfernalRoboticsServo.Correction0Key, InfernalRoboticsServo.Correction1Key,
                 InfernalRoboticsServo.SizeFactorKey,
+                // The part packs: which mesh and paint is shown (GhostMeshSwitches), a fairing's walls
+                // (GhostAdjustableFairing), a propeller's blades and engine (PropellerTweakPlan), the side
+                // a gear is mounted on.
+                "selectedObject", "selectedTexture", "isSideA", "selectedIndex", "toggleSoot", "numSegments",
+                "bladeNumber", "bladeLengthSlider", "engineLengthSlider", "invertMotion",
                 // Asteroids and comets.
                 "seed", "currentState", "prefabBaseURL")
             .With("XSECTION", new PublicKeys("h", "r"))
@@ -115,6 +120,8 @@ namespace Parsek
             internal PublicKeys Keys;
             /// <summary>More that this one module keeps.</summary>
             internal HashSet<string> Also;
+            /// <summary>It is the module whose decals its part's config names (<see cref="IsDecal"/>).</summary>
+            internal bool HasDecals;
         }
 
         private readonly byte[] text;
@@ -252,12 +259,14 @@ namespace Parsek
             Trim(ref start, ref keyEnd);
             Trim(ref valueStart, ref end);
             string key = Text(start, keyEnd);
-            if (!frame.Keys.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key)))
+            if (!frame.Keys.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key))
+                && !(frame.HasDecals && IsDecal(key)))
                 return;
             string value = Text(valueStart, end);
             if (frame.Keys == Module && key == "name")
             {
                 frame.Also = FieldsOf(value);
+                frame.HasDecals = value == GhostMeshSwitches.TundraSoot;
                 open[open.Count - 1] = frame;
             }
             // Stock's reader ends a value at either.
@@ -282,6 +291,13 @@ namespace Parsek
             Write(open.Count, start, keyEnd - start, valueStart, end - valueStart);
         }
 
+        /// <summary>The two values <c>GhostMeshSwitches</c> reads per decal: whether it is on, and its picture.</summary>
+        private static bool IsDecal(string key)
+        {
+            return key.StartsWith("Flag", StringComparison.Ordinal)
+                && (key.EndsWith("Active", StringComparison.Ordinal) || key.EndsWith("TexturePath", StringComparison.Ordinal));
+        }
+
         private static HashSet<string> FieldsOf(string moduleName)
         {
             if (!ModPartModuleTable.Covers(moduleName))
@@ -290,7 +306,8 @@ namespace Parsek
             foreach (ModPartModuleRow row in ModPartModuleTable.RowsOf(moduleName))
             {
                 foreach (string field in new[] { row.stateField, row.presentField, row.brokenField,
-                    row.savedSpinField ?? row.spinField })
+                    row.savedSpinField ?? row.spinField, row.vetoField,
+                    row.transformField != null ? ModPartModuleRow.PanelKeptKey : null })
                 {
                     if (field != null)
                         fields.Add(field);

@@ -275,6 +275,35 @@ namespace Parsek.Tests
             Assert.Equal(1.5f, GhostPartScale.Resolve(part).Factor);
         }
 
+        /// <summary>The choices the part packs save stand for a rival as at home: a look's choice left out
+        /// would show the config's own.</summary>
+        [Fact]
+        public void ThePartPacksChoices_ReadTheSame()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = pack\n"
+                + "MODULE\n{\nname = FSmeshSwitch\nselectedObject = 2\nother = secret\n}\n"
+                + "MODULE\n{\nname = InterstellarTextureSwitch2\nselectedTexture = 1\n}\n"
+                + "MODULE\n{\nname = ModuleBdbSymmetricalPart\nisSideA = False\n}\n"
+                + "MODULE\n{\nname = ModuleTundraSoot\nselectedIndex = 3\ntoggleSoot = True\nFlag1Active = True\n"
+                + "Flag1TexturePath = Tundra/logo\nFlagNote = secret\n}\n"
+                + "MODULE\n{\nname = ModuleSimpleAdjustableFairing\ndeployed = True\nnumSegments = 4\n}\n"
+                + "MODULE\n{\nname = FSpropellerTweak\nbladeNumber = 5\nbladeLengthSlider = 1.5\nengineLengthSlider = 0.5\n}\n"
+                + "MODULE\n{\nname = FSanimateManually\ninvertMotion = True\n}\n"
+                + "MODULE\n{\nname = FSengine\nEngineIgnited = True\nflameout = True\n}\n"
+                + "MODULE\n{\nname = ModuleBdbJettison\nisJettisoned = True\nparsekPanelKept = True\n}\n}\n"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            foreach (string kept in new[]
+            {
+                "selectedObject = 2", "selectedTexture = 1", "isSideA = False", "selectedIndex = 3", "toggleSoot = True",
+                "Flag1Active = True", "Flag1TexturePath = Tundra/logo", "deployed = True", "numSegments = 4",
+                "bladeNumber = 5", "bladeLengthSlider = 1.5", "engineLengthSlider = 0.5", "invertMotion = True",
+                "EngineIgnited = True", "flameout = True", "isJettisoned = True", "parsekPanelKept = True",
+            })
+                Assert.Contains("\t" + kept + "\n", shared);
+        }
+
         /// <summary>
         /// What the list lets through of the modules in the committed saves. A line that changes is a
         /// decision: the value is needed for the look and tells a rival nothing the player keeps.

@@ -570,7 +570,7 @@ namespace Parsek.Tests
         public void CreateThatWaits_AsksEveryFrame_ButLogsOnce()
         {
             CelestialBody kerbin = Kerbin();
-            GhostMapPresence.FindBodyByNameForTesting = name => kerbin;
+            GhostMapVessels.FindBodyByNameForTesting = name => kerbin;
             Recording anchorless = StateVectorOrbitUpdateCharacterizationTests.Rec("w0",
                 StateVectorOrbitUpdateCharacterizationTests.Section(ReferenceFrame.Relative, 100, 900, "missing-anchor"));
             Recording still = StateVectorOrbitUpdateCharacterizationTests.Rec("w1",
