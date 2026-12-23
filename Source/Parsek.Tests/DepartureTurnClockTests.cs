@@ -728,6 +728,9 @@ namespace Parsek.Tests
                 CheckCommittedUnits(solved ? null : Turns[turns]);
         }
 
+        private static readonly string[] MoonFixtures =
+            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded" };
+
         // turns null: the windows are the resolver's own, solved.
         private static void CheckCommittedUnits(Func<long, double> turns)
         {
@@ -749,7 +752,7 @@ namespace Parsek.Tests
                     if (u.ReaimPlan.Value.MoonTurnEligible)
                     {
                         // Its launch time is its turn (ReaimMoonTurnTests).
-                        Assert.Contains("mun-duna-recorded", on[i].Name);
+                        Assert.Contains(MoonFixtures, m => on[i].Name.StartsWith(m + " ", StringComparison.Ordinal));
                         Assert.False(u.ReaimPlan.Value.DepartureTurnEligible);
                         moonTurned++;
                         continue;
@@ -803,7 +806,7 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(20, rows.Count);
-            Assert.Equal(turns == null ? 1 : 0, moonTurned); // it needs the stock moons to turn
+            Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
                 Assert.Equal(20 * ((int)Windows + 1), asked);
