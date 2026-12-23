@@ -105,7 +105,7 @@ D19 = ["campaign"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 7, max = 7 }
+count = { min = 6, max = 8 }
 
 [expectations.race]
 gating = true
@@ -145,7 +145,7 @@ required = [
   "listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=2 held=2\\s[\\s\\S]*?MISSIONMARK label=rcb1-synced ut=",
   "listhandles board row index=\\d+ id=ReachedSpace holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rcb1-synced ut=",
   "listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rcb1-synced ut=",
-  "MISSIONMARK label=rcb1-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\2\\s[\\s\\S]*?MISSIONMARK label=rcb1-shared ut=",
+  "MISSIONMARK label=rcb1-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?MISSIONMARK label=rcb1-shared ut=",
   "MISSIONMARK label=rcb1-synced ut=[\\s\\S]*?listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=2 held=2\\s[\\s\\S]*?MISSIONMARK label=rcb1-shared ut=",
   "MISSIONMARK label=rcb1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb1-shared ut=",
   "MISSIONMARK label=rcb1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_22222222222222222222222222222222 names='Bob' [\\s\\S]*?MISSIONMARK label=rcb1-shared ut=",

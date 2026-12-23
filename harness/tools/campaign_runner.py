@@ -259,6 +259,14 @@ def prepare_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign
     return ["--stage-from", in_dir] + race, prev_id
 
 
+def _io_path(path: str) -> str:
+    """``path`` for a file-system call: on Windows the extended-length form, since a race
+    folder under a run directory goes past MAX_PATH (as in run.py)."""
+    if os.name == "nt":
+        return provlib.to_extended_length_path(os.path.abspath(path))
+    return path
+
+
 def prepare_race_folder(run_dir: str, loaded: Loaded, stage: campaign.Stage,
                         records: Dict[str, campaign.StageRecord], token: str,
                         log: pr.RunnerLog) -> List[str]:
@@ -273,7 +281,7 @@ def prepare_race_folder(run_dir: str, loaded: Loaded, stage: campaign.Stage,
         raise HandoverError("%s left no harvested race folder" % stage.race_from)
     sdir = stage_dir(run_dir, stage)
     target = os.path.join(sdir, campaign.RACE_IN_DIRNAME)
-    shutil.copytree(src, target)
+    shutil.copytree(_io_path(src), _io_path(target))
     pr.write_json_atomic(os.path.join(sdir, campaign.RACE_HANDOVER_FILE),
                          campaign.handover_marker(loaded.plan.get("name"), stage,
                                                   stage.race_from, rec.run_ids, token))

@@ -35,7 +35,8 @@ TOOL = "tools/build_race_campaign.py"
 SCHEDULE_KEYS = ("schema", "name", "description", "startFolder", "overlay", "harvest", "player",
                  "lane")
 PLAYER_KEYS = ("name", "id", "slot")
-LANE_KEYS = ("id", "player", "from", "day", "second", "folder", "takes", "gate", "status", "look")
+LANE_KEYS = ("id", "player", "from", "day", "second", "folder", "takes", "gate", "status", "look",
+             "countSlack")
 LOOK_KEYS = ("lane", "after")
 
 FOLDER_START = "start"
@@ -87,6 +88,7 @@ class Lane:
     status: str
     look_lane: str = ""
     look_after: int = 0
+    count_slack: int = 0
 
     @property
     def short(self) -> str:
@@ -213,7 +215,11 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
             look = {}
         lane = Lane(lid, player or Player("?", "p_" + "0" * 32, 0), tuple(map(str, sources)), day,
                     second, str(folder), tuple(takes), str(row.get("gate")),
-                    str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0))
+                    str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0),
+                    row.get("countSlack", 0))
+        if not _is_int(lane.count_slack, 0) or (lane.count_slack and not lane.unflown):
+            problems.append("%s: countSlack is a number of recordings, and goes with the first "
+                            "flight" % where)
         if not lane.status:
             problems.append("%s: status is required" % where)
         for other in lanes:
@@ -427,8 +433,12 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
             at_load.append("racecommand sync: lastSync=\\S+ [^\\n]*=%s,[1-9]\\d*,[1-9]\\d*,"
                            "([1-9]\\d*)/\\1\\s" % rival.player_id + _ANY + synced)
     at_load += board(view.synced, "", synced) + changed(view.synced_changes, "", synced)
+    # `of` counts every file the standing names, `files` those copied now, so only a player's first
+    # share has them equal. That none stays behind is the state the folder is in at the mark.
     after = [synced + _ANY + "\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*"
-             + _ANY + "copied out seq=\\1 files=([1-9]\\d*) of=\\2\\s" + _ANY + shared]
+             + _ANY + "copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s" + _ANY
+             + "shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?"
+             + shared]
     after += board(view.shared, synced + _ANY, shared)
     after += changed(view.shared_changes, synced + _ANY, shared)
     if lane.look_lane:
@@ -454,6 +464,15 @@ def structure_block(schedule: Schedule, lane: Lane) -> Dict:
                        if k != "mirrorDiffs" or p == lane.player)
             players.append(row)
     return {"gating": False, "players": len(schedule.players), "player": players}
+
+
+def recordings_block(flight: Dict, lane: Lane) -> Dict:
+    """The CS flight's own count; a window around it for a lane whose site may change it."""
+    out = dict(flight["expectations"]["recordings"])
+    if lane.count_slack:
+        out["count"] = {"min": out["count"]["min"] - lane.count_slack,
+                        "max": out["count"]["max"] + lane.count_slack}
+    return out
 
 
 def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
@@ -507,7 +526,7 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
                               "D19": ["campaign"]},
         "expectations": {
             "allowedAnomalies": flight["expectations"]["allowedAnomalies"],
-            "recordings": flight["expectations"]["recordings"],
+            "recordings": recordings_block(flight, lane),
             "race": {"gating": True, "structure": structure_block(schedule, lane)},
             "logContracts": {"required": required, "forbidden": forbidden},
         },

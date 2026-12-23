@@ -93,9 +93,9 @@ class FromTheCsSpecsTests(unittest.TestCase):
         specs[CS4]["expectations"]["recordings"]["count"] = {"min": 9, "max": 9}
         specs[CS5]["driver"]["missionParams"]["ascentTimeoutSeconds"] = 1
         after = _build(specs=specs)[2]
-        for lane_id in (FIRST, EARLIER):
+        for lane_id, count in ((FIRST, {"min": 9, "max": 9}), (EARLIER, {"min": 8, "max": 10})):
             self.assertIn(_patterns(specs[CS4])[0], _patterns(after[lane_id]))
-            self.assertEqual({"min": 9, "max": 9},
+            self.assertEqual(count,
                              after[lane_id]["expectations"]["recordings"]["count"])
             self.assertNotEqual(before[lane_id], after[lane_id])
         self.assertEqual(1, after[FLYBY]["driver"]["missionParams"]["ascentTimeoutSeconds"])
@@ -200,7 +200,10 @@ class PatternTests(unittest.TestCase):
         lines += ["[Parsek][INFO][RaceBoard] Holder changed: milestone=%s from=%s to=%s ut=22100.5 "
                   % (r, self.ANA, self.BOB) for r in both("") for _ in range(told)]
         lines += ["[Parsek][INFO][RaceSync] exported seq=1 flights=1 x",
-                  "[Parsek][INFO][RaceSync] copied out seq=1 files=4 of=4 "]
+                  "[Parsek][INFO][RaceSync] shared folder: state=Sending left=1",
+                  # A share after the first copies the new files alone (RaceSyncCopyOutTests).
+                  "[Parsek][INFO][RaceSync] copied out seq=1 files=3 of=9",
+                  "[Parsek][INFO][RaceSync] shared folder: state=UpToDate left=0"]
         lines += self._board(both(after)) + ["MISSIONMARK label=rcb1-shared ut=24000"]
         lines += ["listhandles kind=rivals count=1 lane=on ghosts=1 ",
                   "listhandles rivalGhost index=0 rec=r1 player=p_111111 body=Kerbin alt=80112 "
@@ -219,6 +222,16 @@ class PatternTests(unittest.TestCase):
     def test_a_good_log_meets_every_pattern_and_no_forbidden_one(self):
         self.assertEqual([], [p for p in self._race("required") if not re.search(p, self._log())])
         self.assertEqual([], [p for p in self._race("forbidden") if re.search(p, self._log())])
+
+    def test_a_share_that_leaves_something_behind_is_missed(self):
+        for good, bad in (("state=UpToDate left=0", "state=Sending left=1"),
+                          ("state=UpToDate left=0",
+                           "state=UpToDate left=0\nshared folder: state=Held reason=own-files left=0"),
+                          ("files=3 of=9", "files=0 of=9")):
+            log = self._log()
+            self.assertEqual(1, log.count(good))
+            log = log.replace(good, bad)
+            self.assertEqual(1, sum(1 for p in self._race("required") if not re.search(p, log)), bad)
 
     def test_a_board_that_did_not_change_hands_is_missed(self):
         missed = [p for p in self._race("required") if not re.search(p, self._log(after="Ana"))]
@@ -268,6 +281,8 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("has ReachedSpace already", lane(2, takes=["ReachedSpace"])),
                 ("launches before " + FIRST, lane(2, day=1)),
                 ("less than a day from " + FIRST, lane(1, second=361)),
+                ("countSlack is a number", lane(1, countSlack=-1)),
+                ("goes with the first flight", lane(1, status="LIVE-PROVEN 2026-12-24")),
                 ("look names an earlier lane", lane(1, look={"lane": FLYBY, "after": 1})),
                 ("look needs a rival's launch after its own",
                  lane(1, look={"lane": FIRST, "after": 400}, day=5))):

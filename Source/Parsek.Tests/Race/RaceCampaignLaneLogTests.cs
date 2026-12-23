@@ -22,6 +22,7 @@ namespace Parsek.Tests.Race
         private const string SitesLine = "Sites applied: table={0} home={1} lat=";
         private const string ExportLine = "exported seq={0} flights={1} trees=";
         private const string CopyLine = "copied out seq={0} files={1} of={2}";
+        private const string StateLine = "shared folder: state=";
         private const string MirrorLine = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
 
         private readonly List<string> log = new List<string>();
@@ -78,7 +79,10 @@ namespace Parsek.Tests.Race
             if (exports)
             {
                 Say("RaceSync", string.Format(ExportLine, 2, 2) + "2 bytes=1");
-                Say("RaceSync", string.Format(CopyLine, 2, 6, 6));
+                Say("RaceSync", StateLine + "Sending left=1");
+                // Three files are new, six went out with an earlier share (RaceSyncCopyOutTests).
+                Say("RaceSync", string.Format(CopyLine, 2, 3, 9));
+                Say("RaceSync", StateLine + "UpToDate left=0");
             }
             RaceNews news = RaceMessages.Since(told, board, me, GameCalendar.StockKerbin, false);
             foreach (string change in news.Changes)
@@ -148,7 +152,8 @@ namespace Parsek.Tests.Race
         [InlineData(EarlierOrbit, "Bob is not told", ".*Holder changed: milestone=Kerbin/Orbit.*\n", "")]
         [InlineData(EarlierOrbit, "Bob is told twice", "(.*Holder changed: milestone=Kerbin/Orbit.*\n)", "$1$1")]
         [InlineData(EarlierOrbit, "he does not get the row", "(Kerbin/Orbit holders=)" + Bob + " names='Bob'", "$1" + Ana + " names='Ana'")]
-        [InlineData(EarlierOrbit, "a file of his stays behind", "files=6 of=6", "files=5 of=6")]
+        [InlineData(EarlierOrbit, "a file of his stays behind", "state=UpToDate left=0", "state=Held reason=own-files left=0")]
+        [InlineData(EarlierOrbit, "no file of his is copied", "files=3 of=9", "files=0 of=9")]
         [InlineData(EarlierOrbit, "no ghost over the pad", "lane=on ghosts=1", "lane=on ghosts=0")]
         [InlineData(EarlierOrbit, "the ghost stands on the ground", "alt=8123[45]", "alt=75")]
         [InlineData(EarlierOrbit, "the ghost can be hit", "colliders=0", "colliders=2")]
@@ -172,6 +177,7 @@ namespace Parsek.Tests.Race
         [InlineData("RaceSync.Export.cs", ExportLine)]
         [InlineData("RaceSync.CopyOut.cs", CopyLine)]
         [InlineData("RaceSyncDriver.cs", MirrorLine)]
+        [InlineData("RaceSyncDriver.cs", StateLine)]
         [InlineData("RaceSync.cs", "RaceBoard\", \"")]
         [InlineData("ParsekTestCommandAddon.ListHandles.cs", "listhandles kind={0} count={1} truncated={2}{3}")]
         public void TheTypedLines_AreInTheSource(string file, string line)

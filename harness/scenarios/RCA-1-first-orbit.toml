@@ -127,7 +127,7 @@ required = [
   "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_11111111111111111111111111111111 slot=0 ",
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 ",
   "listhandles kind=board count=0 truncated=false ladder=standard-1 testGame=true players=2 held=0\\s[\\s\\S]*?MISSIONMARK label=rca1-synced ut=",
-  "MISSIONMARK label=rca1-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\2\\s[\\s\\S]*?MISSIONMARK label=rca1-shared ut=",
+  "MISSIONMARK label=rca1-synced ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*[\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?MISSIONMARK label=rca1-shared ut=",
   "MISSIONMARK label=rca1-synced ut=[\\s\\S]*?listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=2 held=2\\s[\\s\\S]*?MISSIONMARK label=rca1-shared ut=",
   "MISSIONMARK label=rca1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=ReachedSpace holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rca1-shared ut=",
   "MISSIONMARK label=rca1-synced ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=p_11111111111111111111111111111111 names='Ana' [\\s\\S]*?MISSIONMARK label=rca1-shared ut=",

@@ -20,6 +20,8 @@
 #             after loading) or "shared" (their own flight on the board as well)
 #   look      optional: seconds after the launch of a rival's lane to warp to on the pad,
 #             after the ground truth, and look for that rival's ghost in the air
+#   countSlack  optional, until the lane has flown: how far its recording count may be from the
+#             CS flight's, either way, because the site can change how the flight ends
 
 schema = 1
 name = "race-mun"
@@ -66,6 +68,8 @@ gate = "shared"
 status = "AUTHORED 2026-12-23, NEVER FLOWN"
 # CS-4 is in orbit from 180 s to 580 s after its launch.
 look = { lane = "RCA-1-first-orbit", after = 400 }
+# From site 2 the capsule may come down on land, where CS-4 splashes down.
+countSlack = 1
 
 [[lane]]
 id = "RCA-2-mun-flyby"
