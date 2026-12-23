@@ -16,7 +16,7 @@ namespace Parsek.InGameTests
         private const double FlagPlaceToleranceMeters = 0.1;
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "The flags of a rival's shared file: written as a standing and read back, one that stands, one that was taken away and one on the launch pad give the store two flags with their dates, their cleaned text and who planted them, and none on the pad")]
+            Description = "The flags of a rival's shared file: written as a standing and read back, one that stands, one that was taken away and one on the launch pad give the store two flags with their dates, their cleaned text, who planted them, for which player and when, and none on the pad")]
         public void RivalFlagRecordsFromStanding()
         {
             string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-flags-" + Guid.NewGuid().ToString("N"));
@@ -41,14 +41,14 @@ namespace Parsek.InGameTests
                 shared.Flags.Clear();
                 shared.Flags.AddRange(back.Flags);
 
-                IReadOnlyList<RivalFlag> flags = RivalStore.Build(verdicts, folder, CoastBridgePlayback.LiveBodies).Flags;
+                IReadOnlyList<RivalFlag> flags = RivalStore.Build(verdicts, folder, CoastBridgePlayback.LiveBodies, GameCalendar.StockKerbin).Flags;
 
                 InGameAssert.AreEqual(2, flags.Count, "The one on the pad is dropped");
                 InGameAssert.IsTrue(!flags[0].StandsAt(99.0) && flags[0].StandsAt(100.0) && flags[0].StandsAt(1e9), "One that stands");
                 InGameAssert.IsTrue(flags[1].StandsAt(299.0) && !flags[1].StandsAt(300.0), "One that was taken away");
                 InGameAssert.AreEqual(playerId, flags[0].PlayerId, "Whose it is");
                 InGameAssert.AreEqual("Rival Site", flags[0].SiteName, "Its name");
-                InGameAssert.AreEqual("bFirst line/b\nSecond line\n\nPlanted by Jebediah Kerman (Rival)", flags[0].PlaqueText, "Its plaque");
+                InGameAssert.AreEqual("bFirst line/b\nSecond line\n\nPlanted by Jebediah Kerman\nPlayer: Rival\nDay 1, 0:01:40", flags[0].PlaqueText, "Its plaque");
                 ParsekLog.Info(LandedTag, "RaceRivalLane flag records OK: flags=" + flags.Count);
             }
             finally
@@ -151,7 +151,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "A rival's flag before the camera is found under the pointer and not beside it; its plaque opens in stock's own dialog with the rival's name for the place, the text and who planted it; the dialog's button closes it and gives the controls back, and one still open closes with the lane")]
+            Description = "A rival's flag before the camera is found under the pointer and not beside it; its plaque opens in stock's own dialog with the rival's name for the place, the text, who planted it, for which player and when; the dialog's button closes it and gives the controls back, and one still open closes with the lane")]
         public IEnumerator RivalPlaqueOpensStockDialog()
         {
             Vessel active = FlightGlobals.ActiveVessel;
@@ -235,7 +235,8 @@ namespace Parsek.InGameTests
             Quaternion turn = Quaternion.Inverse(body.bodyTransform.rotation) * Quaternion.FromToRotation(Vector3.up, up);
             return new RivalFlag
             {
-                PlayerId = "rival-flag-test", RecordingId = "flag", SiteName = "Rival Site", PlaqueText = "First line\n\nPlanted by Jebediah Kerman (Rival)",
+                PlayerId = "rival-flag-test", RecordingId = "flag", SiteName = "Rival Site",
+                PlaqueText = RivalFlag.PlaqueOf("First line", "Jebediah Kerman", "Rival", RaceDate.Of(now - 10.0, GameCalendar.StockKerbin)),
                 FlagUrl = "Squad/Flags/orbs", BodyName = body.bodyName, Latitude = body.GetLatitude(place), Longitude = body.GetLongitude(place),
                 Altitude = body.GetAltitude(place), Rotation = new double[] { turn.x, turn.y, turn.z, turn.w }, FromUT = now - 10.0, UntilUT = now + 1000.0,
             };

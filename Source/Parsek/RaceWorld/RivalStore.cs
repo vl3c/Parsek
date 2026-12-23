@@ -87,14 +87,15 @@ namespace Parsek
         /// <param name="verdicts">One per rival (<see cref="RivalCache.ReadVerdicts"/>).</param>
         /// <param name="folder">The save's race directory, which the verdicts were read from.</param>
         /// <param name="bodies">The install's bodies (<see cref="CoastBridgePlayback.LiveBodies"/>).</param>
+        /// <param name="calendar">The race's, for the dates on the plaques.</param>
         internal static RivalStore Build(IReadOnlyList<RivalStandingVerdict> verdicts, IRaceFolder folder,
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, GameCalendar calendar)
         {
             Stopwatch clock = Stopwatch.StartNew();
             var store = new RivalStore();
             foreach (RivalStandingVerdict verdict in verdicts)
                 if (verdict.Shared != null)
-                    store.Add(verdict, folder, bodies);
+                    store.Add(verdict, folder, bodies, calendar);
             store.flights.Sort(Order);
 
             int unplayable = 0, leftovers = 0;
@@ -117,11 +118,12 @@ namespace Parsek
             return store;
         }
 
-        private void Add(RivalStandingVerdict verdict, IRaceFolder folder, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        private void Add(RivalStandingVerdict verdict, IRaceFolder folder, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies,
+            GameCalendar calendar)
         {
             Standing standing = verdict.Shared;
             looks[verdict.PlayerId] = standing.Look;
-            flags.AddRange(RivalFlag.Read(verdict.PlayerId, standing.Look.DisplayName, standing.Flags, bodies,
+            flags.AddRange(RivalFlag.Read(verdict.PlayerId, standing.Look.DisplayName, standing.Flags, bodies, calendar,
                 reason => Count(notPlanted, reason, 1)));
             RivalPayloadFiles here = RivalPayloadFiles.List(folder, verdict.CacheDir);
             var waiting = new Dictionary<string, Dictionary<string, StandingRecording>>(StringComparer.Ordinal);

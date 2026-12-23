@@ -988,7 +988,8 @@ Dropped: replaced by R3W-29 (OV-20).
   The first reading (2026-12-23) had 91 differences and none was a rival's. Both sessions start from the main menu since,
   because Parsek keeps its ledger over a load inside the running game. The mask names the launched ship's ids and
   settling, stock's random draws and time stamps, each with its reason. The second reading had 9 more of the same kind,
-  and the comparison is armed since: a difference that the mask does not name turns the lane red.
+  and the comparison is armed since: a difference that the mask does not name turns the lane red. LIVE-PROVEN that way
+  the same day (`2026-12-23_1846`).
 
 ### T-28 Lane RACE-6-two-saves-in-turn
 

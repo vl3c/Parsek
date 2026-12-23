@@ -26,7 +26,7 @@ namespace Parsek.Tests
                             p => BaseParts.Contains(p) || installed.Split(' ').Any(e => e != "" && p.Contains(e)));
 
                         Assert.Equal(own ? RaceLookTable.EvaPartFor(look, female) : BaseParts[female ? 1 : 0], part);
-                        Assert.Equal(own ? null : RaceLookTable.ReplacementSuitFor(look, female),
+                        Assert.Equal(!own ? RaceLookTable.ReplacementSuitFor(look, female) : look < 2 ? null : RaceLookTable.StockSuitFor(look, female),
                             RaceLookDresser.SuitToPutOn(part, look));
                     }
         }

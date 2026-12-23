@@ -7,9 +7,10 @@ namespace Parsek
 {
     /// <summary>
     /// Dresses the kerbals of a rival's ghost in the rival's look (design 7.4), whatever suit the
-    /// recording names: every race kerbal wears its player's look. Where the look's expansion is
+    /// recording names: every race kerbal wears its player's look. The vintage and the future part come
+    /// in another color of their suit than the look's. Where the look's expansion is
     /// missing here, the kerbal is stock's base one in another of stock's own colors
-    /// (<see cref="RaceLookTable.ReplacementSuitFor"/>), put on the way stock puts it on a kerbal
+    /// (<see cref="RaceLookTable.ReplacementSuitFor"/>). A suit is put on the way stock puts it on a kerbal
     /// going outside (<c>KerbalEVA.SetDefaultTextures</c>, decompiled, KSP 1.12.5: main texture and
     /// bump map of helmet, body and neck ring), and dyed where the look asks for it. One dresser serves every ghost of its look.
     /// </summary>
@@ -57,7 +58,9 @@ namespace Parsek
             if (!RaceLookTable.IsKerbalEvaPartName(part))
                 return null;
             bool female = RaceLookTable.IsFemaleEvaPartName(part);
-            return part == RaceLookTable.EvaPartFor(look, female) ? null : RaceLookTable.ReplacementSuitFor(look, female);
+            if (part != RaceLookTable.EvaPartFor(look, female))
+                return RaceLookTable.ReplacementSuitFor(look, female);
+            return RaceLookTable.PartWearsSuit(look) ? null : RaceLookTable.StockSuitFor(look, female);
         }
 
         public Material[] DressMaterials(string partName, Part prefab, Renderer source, Material[] materials,
@@ -79,16 +82,22 @@ namespace Parsek
             if (stock == null || stock.defaultSuitTexture == null)
             {
                 ParsekLog.WarnRateLimited(Tag, "suit-missing-" + suit,
-                    "Stock suit missing: " + suit + ", the kerbal keeps the base suit");
+                    "Stock suit missing: " + suit + ", the kerbal keeps the suit of its part");
                 return null;
             }
             // Stock dresses Renderer.material, the first one.
             Material dressed = owner.Copy(materials[0]);
-            dressed.mainTexture = stock.defaultSuitTexture;
-            dressed.SetTexture(BumpMap, stock.defaultNormalTexture);
-            RaceSuitDye.Dye(dressed, suit, look);
+            PutOn(dressed, stock, look);
             materials[0] = dressed;
             return materials;
+        }
+
+        /// <summary>Makes a kerbal's cloth that of a stock suit, as a player of this look wears it.</summary>
+        internal static void PutOn(Material cloth, SuitCombo suit, int look)
+        {
+            cloth.mainTexture = suit.defaultSuitTexture;
+            cloth.SetTexture(BumpMap, suit.defaultNormalTexture);
+            RaceSuitDye.Dye(cloth, suit.name, look);
         }
 
         /// <summary>One of the suits the game itself brings, by name; null when it has none of that name.</summary>

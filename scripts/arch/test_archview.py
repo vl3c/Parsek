@@ -4357,7 +4357,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The rivals in the Tracking Station (R3W-20): a lane of that scene, beside the flight lane: 528.
         # The rivals' suits (R5-09): the style source names the dresser, which asks the ghost builder what is
         # installed, so both join: 530.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [530, 9, 4, 3, 2])
+        # The setup dialog's suit pictures, which name the dresser: 531.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [531, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4667,11 +4668,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Tracking Station's lane (R3W-20) does not hang on ParsekFlight, so it and the map presence it
         # shares with the flight lane stay on the uncut side, and so do the style source and the dresser
         # (R5-09): 530 -> 489, 489 -> 460, 460 -> 438, 438 -> 417.
+        # The suit pictures: 531 -> 490, 490 -> 461, 461 -> 439, 439 -> 418.
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 530)
-        self.assertEqual(first["sizeAfter"], 489)
+        self.assertEqual(first["sizeBefore"], 531)
+        self.assertEqual(first["sizeAfter"], 490)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4679,8 +4681,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 489)
-        self.assertEqual(second["sizeAfter"], 460)
+        self.assertEqual(second["sizeBefore"], 490)
+        self.assertEqual(second["sizeAfter"], 461)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4710,14 +4712,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 460)
-        self.assertEqual(third["sizeAfter"], 438)
+        self.assertEqual(third["sizeBefore"], 461)
+        self.assertEqual(third["sizeAfter"], 439)
         self.assertEqual(
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 438)
-        self.assertEqual(fourth["sizeAfter"], 417)
+        self.assertEqual(fourth["sizeBefore"], 439)
+        self.assertEqual(fourth["sizeAfter"], 418)
         self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
 
     def test_cut_sequence_halves_the_largest_knot(self):

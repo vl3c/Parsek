@@ -394,7 +394,7 @@ namespace Parsek.InGameTests
                 bool picture = parts.OfType<DialogGUIImage>().First().image != Texture2D.whiteTexture;
                 ParsekLog.Info(Tag, "suit " + i + " picture=" + picture + " text="
                     + string.Join(" / ", parts.OfType<DialogGUILabel>().Select(l => l.OptionText).ToArray()));
-                InGameAssert.IsTrue(picture || i > 1, "the base game has the picture of suit " + i);
+                InGameAssert.IsTrue(picture, "there is a photograph of suit " + i);
             }
         }
 

@@ -27,6 +27,8 @@ tier = "operator"
 # folder, and `sync` ran out before the next one. It stands before the main menu now.
 # SECOND READING `2026-12-23_1839`: PASS, 242 s, 9 differences, none a rival's: the capture number that runs on in one
 # game, a row's fresh id, and a parked ship put down 14 cm lower. All nine are in the mask, and the comparison is armed.
+# LIVE-PROVEN `2026-12-23_1846`: PASS with the comparison armed, 222 s, no difference left. The first reading's two
+# saves still fail the same check with seven.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race4LaneLogTests (xUnit) plays both sessions on a copy of
 # the folder through the game's own join, exchange and import; each kind of defect turns the lane red.
@@ -41,11 +43,11 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-3 plays the same folder, but only with rivals;
 # (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each warp; (6) retry none; (7) recordings
-# {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
 # =====================================================================================
 description = "One session played twice from one save, without rivals and with them (multiplayer T-27): the Tracking Station, a ship on the runway and warps across every event of a rival's three flights leave the same save both times."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-4", "career", "new-game", "tracking-station", "editor", "rivals", "isolation", "pending-flight"]
+tags = ["race", "RACE-4", "career", "new-game", "tracking-station", "editor", "rivals", "isolation"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"

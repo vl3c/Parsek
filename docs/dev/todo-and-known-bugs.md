@@ -1714,15 +1714,17 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
 - **Colors (S3a).** Light purple (0xE0B0FF) for the white base suit (owner, 2026-12-23; white before), green (0x4FA83A) for the slim suit, whose cloth is a dark
-  olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
-  picker, kept apart in hue. Light purple is close to the blue for a red-blind player, so a rival's
+  olive gray, orange for the vintage one, blue for the future one (owner, 2026-12-23; swapped that evening). Kept apart
+  in hue. Light purple is close to the blue for a red-blind player, so a rival's
   name stands beside the color.
-- **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
-  one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
+- **The suits match since the same evening:** stock's kerbal parts come in a light blue vintage and an orange
+  future suit; the race puts on stock's orange vintage (`vintage_<gender>_0`) and blue future one
+  (`future_<gender>_1`), on ghosts and on the player's own kerbals.
+- **Without an expansion** the vintage look is stock's orange base suit and the future look stock's blue
+  one (`default_<gender>_0`, `_3`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
   lists both and the base game holds their textures. No art is made, nothing ships.
 - **The blue one is dyed** in the player's blue since 2026-12-23 (branch `mp/r5-12-blue-suit`): stock's own is
-  mostly white from the front. The vintage suit itself, where Making History is installed, stays as stock
-  made it. The owner can still choose the undyed one (card of 2026-12-23): `ReplacementIsDyed` in
+  mostly white from the front. The future suit itself, where Breaking Ground is installed, is not dyed. The owner can still choose the undyed one (card of 2026-12-23): `ReplacementIsDyed` in
   `RaceLookTable` turns it off.
 - **The dresser** builds any recorded kerbal as the look's own part where it is installed, else as the
   base part with that suit's main texture and bump map on a copy that goes with the ghost.
@@ -2105,7 +2107,8 @@ Known limits, each minor:
 
 What: a flag of a rival's shared file is drawn within 2.5 km of the active vessel, from the date it was planted until the
 date it was taken away. It is a copy of the stock flag's model with no vessel, no collider and nothing in the save. A left
-or right click within 50 m opens stock's own plaque dialog. `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
+or right click within 50 m opens stock's own plaque dialog, which ends with who planted it, for which player and on what
+day and time (owner 2026-12-23). `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
 holds it, `RivalFlags` draws it and reads the pointer.
 
 Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
@@ -2457,9 +2460,9 @@ folder and the seat, or start over in a player's seat. The checks, the create an
 
 Decided in it:
 
-- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22), the ones
-  stock's crew list has. The vintage and the future one are in their expansion's bundle: without it
-  the player color fills the tile, and the suit can still be picked.
+- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22): photographs
+  of a kerbal in the race's suits, taken in the main menu as stock's suit window takes its own (owner,
+  2026-12-23, over the crew list's icons). Without an expansion the picture shows the suit worn instead.
 - **Next on the first page runs every check of the create,** so the second page has nothing that can
   be wrong but a folder that changed meanwhile.
 - **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it

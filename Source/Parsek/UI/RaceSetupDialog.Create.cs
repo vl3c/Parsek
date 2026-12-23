@@ -238,11 +238,11 @@ namespace Parsek
                 string owner = whoHas(look);
                 RaceLook row = RaceLookTable.LookAt(look);
                 var color = new Color32((byte)(row.UiRgb >> 16), (byte)(row.UiRgb >> 8), (byte)row.UiRgb, 255);
-                var size = new Vector2(64f, 64f);
+                var size = new Vector2(RaceSuitPictures.ShownWidth, RaceSuitPictures.ShownHeight);
                 DialogGUIImage picture = art.Suits[look] != null
                     ? new DialogGUIImage(size, Vector2.zero, Color.white, art.Suits[look])
                     : new DialogGUIImage(size, Vector2.zero, color, Texture2D.whiteTexture);
-                var bar = new DialogGUIImage(new Vector2(88f, 10f), Vector2.zero, color, Texture2D.whiteTexture);
+                var bar = new DialogGUIImage(new Vector2(RaceSuitPictures.ShownWidth, 10f), Vector2.zero, color, Texture2D.whiteTexture);
                 playerColors.Add(bar);
                 if (art.Suits[look] == null)
                     playerColors.Add(picture);
@@ -250,7 +250,7 @@ namespace Parsek
                 {
                     if (on && owner == null)
                         pick(look);
-                }, 104f, 126f)
+                }, 104f, 178f)
                 {
                     guiStyle = art.Skin.customStyles[RowButton],
                     OptionInteractableCondition = () => owner == null,

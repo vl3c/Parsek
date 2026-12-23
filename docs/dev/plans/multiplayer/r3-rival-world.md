@@ -1351,8 +1351,9 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **As built** (branch `mp/r3w-23-rival-flags`, one pull request with R3W-11, R3W-12, R3W-24 and R3W-25):
   `RaceWorld/RivalFlag.cs`, read in `RivalStore.Add` into `RivalStore.Flags`. Also dropped: a body this install lacks and an
   impossible latitude, each counted in the `built` line. 300 a rival. The texts are cleaned by `RaceText.Clean` at stock's own
-  lengths (name 64, plaque 1000), and the plaque ends with `Planted by <kerbal> (<player>)`: stock's dialog has no
-  place for the planter. The picture is looked up when the flag is drawn, not here.
+  lengths (name 64, plaque 1000), and the plaque ends with `Planted by <kerbal>`, `Player: <player>` and the date in the
+  race's calendar (owner, 2026-12-23): stock's dialog has no place for them. The export takes the date off that Parsek
+  writes behind the text in the planter's own game (`FlagEvent.TypedPlaque`), so it is not there twice. The picture is looked up when the flag is drawn, not here.
 
 ### R3W-24 Plaque replicas in flight
 

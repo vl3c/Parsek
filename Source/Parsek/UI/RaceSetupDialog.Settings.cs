@@ -81,7 +81,7 @@ namespace Parsek
         private List<DialogGUIBase> ChangePlayerPage()
         {
             if (art.Suits == null)
-                art.Suits = RaceSuitPictures.Read();
+                art.Suits = RaceSuitPictures.OfThisScene();
             var parts = new List<DialogGUIBase>
             {
                 FieldRow("Your name:", newName, null, RaceText.MaxNameLength, text => newName = text),

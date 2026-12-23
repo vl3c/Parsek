@@ -499,6 +499,25 @@ namespace Parsek.Tests
             ParsekFlight.AppendFlagEventToTreeRecording(null, new FlagEvent { ut = 1 });
         }
 
+        [Theory]
+        [InlineData("First landing!")]
+        [InlineData("a - b")]
+        [InlineData("")]
+        public void TypedPlaque_TakesTheDateOffAgain(string typed)
+        {
+            const string date = "Year 1, Day 12, 3:45:30";
+            Assert.Equal(typed, FlagEvent.TypedPlaque(ParsekFlight.FormatPlaqueWithDate(typed, date), date));
+        }
+
+        [Theory]
+        [InlineData("Hello", "Year 1, Day 12, 3:45:30")]
+        [InlineData("We came on Day 12", "Day 12")]
+        [InlineData("Hello - Day 12", null)]
+        public void TypedPlaque_LeavesAnotherTextAsItIs(string plaque, string date)
+        {
+            Assert.Equal(plaque, FlagEvent.TypedPlaque(plaque, date));
+        }
+
         [Fact]
         public void FormatPlaqueWithDate_AppendsDateToText()
         {

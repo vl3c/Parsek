@@ -28,8 +28,8 @@ Not released yet.
   winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
-- **Your rivals' flags stand where they were planted, and a click opens the plaque.**
-  (MP-RIVAL-FLAGS)
+- **Your rivals' flags stand where they were planted, and a click opens the plaque,** which also
+  says who planted the flag, for which player and exactly when. (MP-RIVAL-FLAGS)
 
 ## 1.0.6
 

@@ -625,11 +625,12 @@ Lands only with R3W-26 (watching a live rival ghost).
 
 - **Settled (2026-12-23):** no sets are made. The base game has the base suit in blue
   (`default_<gender>_3`) and orange (`default_<gender>_0`), on an install without the expansions
-  too, and those are the vintage and the future look there. `RaceLookTable.ReplacementSuitFor`
+  too, and the orange one is the vintage look there and the blue one the future look (owner, 2026-12-23;
+  the other way round before). `RaceLookTable.ReplacementSuitFor`
   names them; R5-08 puts them on ghosts and R5-11 on the player's own kerbals, by `ComboId`. No file
   ships, no texture is made, nothing is added to the stock picker. Landed in R5-08's pull request.
 - **The blue one is dyed** (2026-12-23). Undyed it is clearly blue from behind and mostly white from the
-  front. `RaceLookTable.DyeOf(suit, look)` gives the player's color for the stand-in of the vintage suit
+  front. `RaceLookTable.DyeOf(suit, look)` gives the player's color for the stand-in of the future suit
   and nothing for every other suit; `RaceSuitDye.Dye` sets it as the color of the suit's material, on
   a rival's ghost right after the textures, and on own kerbals outside through
   `Patches/RaceSuitDyePatch.cs`, after stock's `KerbalEVA.SetDefaultTextures` (only while a race's

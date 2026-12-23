@@ -27,7 +27,7 @@ namespace Parsek
         internal string PlayerId;
         internal string RecordingId;
         internal string SiteName;
-        /// <summary>The whole text of the plaque: what the rival wrote, then who planted it.</summary>
+        /// <summary>The whole text of the plaque: what the rival wrote, then who planted it, for which player, and when.</summary>
         internal string PlaqueText;
         /// <summary>The picture's path in the rival's install; it may name nothing here.</summary>
         internal string FlagUrl;
@@ -45,9 +45,10 @@ namespace Parsek
 
         /// <summary>The flags of one rival that this install can show, in the standing's order.</summary>
         /// <param name="playerName">The rival's own name.</param>
+        /// <param name="calendar">The race's (<see cref="RaceCalendar"/>): the plaque has the date as the board writes it.</param>
         /// <param name="dropped">Called with the reason for each of the others.</param>
         internal static List<RivalFlag> Read(string playerId, string playerName, IReadOnlyList<StandingFlag> rows,
-            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, Action<string> dropped)
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies, GameCalendar calendar, Action<string> dropped)
         {
             var flags = new List<RivalFlag>();
             foreach (StandingFlag row in rows)
@@ -73,7 +74,7 @@ namespace Parsek
                     RecordingId = row.RecordingId,
                     SiteName = Cleaned(row.SiteName, MaxSiteLength, 1) ?? UnnamedSite,
                     PlaqueText = PlaqueOf(Cleaned(row.Plaque, MaxPlaqueLength, MaxPlaqueLines), Cleaned(row.PlacedBy, MaxSiteLength, 1),
-                        RaceText.CleanName(playerName)),
+                        RaceText.CleanName(playerName), RaceDate.Of(row.UT, calendar)),
                     FlagUrl = row.FlagUrl,
                     BodyName = row.BodyName,
                     Latitude = row.Latitude,
@@ -87,9 +88,12 @@ namespace Parsek
             return flags;
         }
 
-        private static string PlaqueOf(string text, string placedBy, string playerName)
+        /// <summary>Stock's dialog has no place of its own for the last three lines. Clean texts only; null for none.</summary>
+        internal static string PlaqueOf(string text, string placedBy, string playerName, RaceDate when)
         {
-            string planted = "Planted by " + (placedBy != null ? placedBy + " (" + playerName + ")" : playerName);
+            string planted = "Planted by " + (placedBy != null ? placedBy + "\nPlayer: " + playerName : playerName);
+            if (when.IsKnown)
+                planted += "\nDay" + RaceText.DayAndTime(when).Substring("day".Length);
             return text != null ? text + "\n\n" + planted : planted;
         }
 

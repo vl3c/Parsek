@@ -32,6 +32,9 @@ namespace Parsek
         internal readonly string MaleEvaPart;
         internal readonly string FemaleEvaPart;
 
+        /// <summary>Which of stock's color variants of <see cref="Suit"/> is worn.</summary>
+        internal readonly string SuitVariant;
+
         /// <summary>Which of stock's color variants of the base suit is worn where
         /// <see cref="Needs"/> is not installed; null for a look every install has.</summary>
         internal readonly string ReplacementVariant;
@@ -43,13 +46,14 @@ namespace Parsek
         internal readonly int UiRgb;
 
         internal RaceLook(int index, RaceSuitStyle suit, RaceSuitExpansion needs,
-            string maleEvaPart, string femaleEvaPart, string replacementVariant, bool replacementIsDyed, int uiRgb)
+            string maleEvaPart, string femaleEvaPart, string suitVariant, string replacementVariant, bool replacementIsDyed, int uiRgb)
         {
             Index = index;
             Suit = suit;
             Needs = needs;
             MaleEvaPart = maleEvaPart;
             FemaleEvaPart = femaleEvaPart;
+            SuitVariant = suitVariant;
             ReplacementVariant = replacementVariant;
             ReplacementIsDyed = replacementIsDyed;
             UiRgb = uiRgb;
@@ -66,9 +70,9 @@ namespace Parsek
         private const string Tag = "RaceLooks";
         private const string EvaPartPrefix = "kerbalEVA";
 
-        // The colors of the suits as stock's suit picker shows them (spike S3a), lifted where a line
-        // on the dark map needs it: the slim suit is a dark olive gray, its color a green of that
-        // family. The white suit's is light purple, because white icons look like the player's own grey
+        // The colors of the suits, lifted where a line on the dark map needs it: the slim suit is a dark
+        // olive gray, its color a green of that family; the vintage one is orange and the future one
+        // blue (owner ruling 2026-12-23). The white suit's is light purple, because white icons look like the player's own grey
         // ones (owner ruling 2026-12-23). For a red-blind player that one is near the blue; the name
         // on every label tells them apart.
         private const int LightPurpleRgb = 0xE0B0FF;
@@ -76,22 +80,25 @@ namespace Parsek
         private const int BlueRgb = 0x3FA9F5;
         private const int OrangeRgb = 0xFC9704;
 
-        // Stock names its suits <suit>_<gender>_<variant>. The base game holds the base suit in four
-        // colors: _2 the white one stock's part wears, _0 orange, _3 blue.
-        private const string OwnVariant = "2";
-        private const string OrangeVariant = "0";
-        private const string BlueVariant = "3";
+        // Stock names its suits <suit>_<gender>_<variant>. Every kerbal part comes in its suit's _2: the
+        // base one white, the vintage one light blue, the future one orange. So the vintage look wears
+        // the orange vintage suit and the future look the blue future one, each in its player's color.
+        private const string PartVariant = "2";
+        private const string OrangeVintage = "0";
+        private const string BlueFuture = "1";
+        private const string OrangeBase = "0";
+        private const string BlueBase = "3";
 
         private static readonly RaceLook[] Looks =
         {
             new RaceLook(0, RaceSuitStyle.Base, RaceSuitExpansion.None,
-                "kerbalEVA", "kerbalEVAfemale", null, false, LightPurpleRgb),
+                "kerbalEVA", "kerbalEVAfemale", PartVariant, null, false, LightPurpleRgb),
             new RaceLook(1, RaceSuitStyle.Slim, RaceSuitExpansion.None,
-                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", null, false, GreenRgb),
+                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", PartVariant, null, false, GreenRgb),
             new RaceLook(2, RaceSuitStyle.Vintage, RaceSuitExpansion.MakingHistory,
-                "kerbalEVAVintage", "kerbalEVAfemaleVintage", BlueVariant, true, BlueRgb),
+                "kerbalEVAVintage", "kerbalEVAfemaleVintage", OrangeVintage, OrangeBase, false, OrangeRgb),
             new RaceLook(3, RaceSuitStyle.Future, RaceSuitExpansion.BreakingGround,
-                "kerbalEVAFuture", "kerbalEVAfemaleFuture", OrangeVariant, false, OrangeRgb),
+                "kerbalEVAFuture", "kerbalEVAfemaleFuture", BlueFuture, BlueBase, true, BlueRgb),
         };
 
         internal const int LookCount = 4;
@@ -127,10 +134,16 @@ namespace Parsek
         }
 
         /// <summary>The name stock has for the look's own suit (<c>SuitCombo.name</c>,
-        /// <c>ProtoCrewMember.ComboId</c>): the variant the look's kerbal part wears as it is.</summary>
+        /// <c>ProtoCrewMember.ComboId</c>).</summary>
         internal static string StockSuitFor(int look, bool female)
         {
-            return SuitName(LookAt(look).Suit, female, OwnVariant);
+            return SuitName(LookAt(look).Suit, female, LookAt(look).SuitVariant);
+        }
+
+        /// <summary>Whether <see cref="EvaPartFor"/>'s part comes in the look's own suit as it is.</summary>
+        internal static bool PartWearsSuit(int look)
+        {
+            return LookAt(look).SuitVariant == PartVariant;
         }
 
         /// <summary>The stock suit worn in the look's place where its expansion is missing, on

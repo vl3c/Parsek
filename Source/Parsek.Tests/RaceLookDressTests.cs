@@ -10,10 +10,10 @@ namespace Parsek.Tests
         [InlineData(0, true, true, "Base", "default_female_2")]
         [InlineData(1, false, true, "Slim", "slim_male_2")]
         [InlineData(1, true, true, "Slim", "slim_female_2")]
-        [InlineData(2, false, true, "Vintage", "vintage_male_2")]
-        [InlineData(2, true, true, "Vintage", "vintage_female_2")]
-        [InlineData(3, false, true, "Future", "future_male_2")]
-        [InlineData(3, true, true, "Future", "future_female_2")]
+        [InlineData(2, false, true, "Vintage", "vintage_male_0")]
+        [InlineData(2, true, true, "Vintage", "vintage_female_0")]
+        [InlineData(3, false, true, "Future", "future_male_1")]
+        [InlineData(3, true, true, "Future", "future_female_1")]
         public void AnInstalledLookIsItsOwnSuit(int look, bool female, bool installed, string suit, string stockSuit)
         {
             RaceDress dress = RaceLookDress.DressFor(look, female, installed);

@@ -3956,13 +3956,13 @@
     "ERROR": 2,
     "INFO": 4,
     "VERBOSE": 1,
-    "WARN": 3
+    "WARN": 4
    },
    "modules": {
     "Controllers": 2,
-    "UI": 8
+    "UI": 9
    },
-   "sites": 10
+   "sites": 11
   },
   "StationApproach": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13305,
+  "sites": 13306,
   "tags": 389
  }
 }

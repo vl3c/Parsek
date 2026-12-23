@@ -83,7 +83,9 @@ namespace Parsek
         {
             List<RivalStandingVerdict> rivals = RivalCache.ReadVerdicts(folder);
             int hidden = rivals.RemoveAll(r => !IsRivalShown(r.PlayerId));
-            Rivals = RivalStore.Build(rivals, folder, bodies);
+            GameCalendar calendar;
+            RaceCalendar.TryRead(Session.Link.Calendar, out calendar);
+            Rivals = RivalStore.Build(rivals, folder, bodies, calendar);
             ParsekLog.Info(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
                 "scene ready scene={0} flights={1} hiddenRivals={2}", scene, Rivals.Flights.Count, hidden));
         }
