@@ -28,7 +28,8 @@ namespace Parsek
             => ModPartModuleTable.Covers(name)
                 || ModPartModuleTable.TryGetEngineClipRow(name, out _)
                 || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)
-                || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal);
+                || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal)
+                || string.Equals(name, GhostAttachedMeshes.ModuleName, StringComparison.Ordinal);
 
         /// <summary>The owning row of a family on the prefab, with its module.</summary>
         private static bool TryFindModPartModule(
@@ -73,11 +74,16 @@ namespace Parsek
                 SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
+            // An own clip may be all colour (a base module's light), which BuildModPartClips adds.
+            if (info == null && row.ownClip)
+                info = new DeployableGhostInfo
+                {
+                    partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
+                    clipLengthSeconds = ResolveDeployableClipSeconds(
+                        ClipLengthKey(prefab.partInfo?.name ?? prefab.name, clip)),
+                };
             if (info != null && row.startMarked)
-            {
-                info.clipLengthSeconds = ResolveModPartClipSeconds(info.clipLengthSeconds, row.speedField, 1f, module);
-                info.startSeedSnaps = true;
-            }
+                StampStartMarkedDeploy(info, row, module);
             else if (info != null)
                 StampEndMarkedDeployMotion(info, partName, persistentId, row.moduleName, 1f, 1f, 1f);
             else

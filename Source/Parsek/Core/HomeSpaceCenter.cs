@@ -1,5 +1,3 @@
-using System;
-
 namespace Parsek
 {
     /// <summary>
@@ -7,10 +5,11 @@ namespace Parsek
     /// (degrees), the centres of the KSC end-of-flight exclusion circles
     /// (<c>SpawnCollisionDetector.ClassifyKscExclusionZone</c>).
     ///
-    /// Immutable. In play <see cref="Current"/> is always <see cref="Stock"/>, the stock Kerbin KSC;
-    /// <see cref="Version"/> is 0 for it. A reader that caches anything derived from the
-    /// position keys the cache on <see cref="Version"/>, so a later non-stock home center can
-    /// invalidate it.
+    /// Immutable. The one in effect (<c>LiveHomeSpaceCenter.Current</c>) is <see cref="Stock"/>
+    /// while the game's own pad and runway stand where stock puts them, and a new instance at
+    /// their real position when a mod (KSC Switcher, a planet pack) moved the space center.
+    /// <see cref="Version"/> is 0 for stock and differs for every other position. A reader that
+    /// caches anything derived from the position keys the cache on <see cref="Version"/>.
     ///
     /// The position values and <see cref="Version"/> are readonly fields rather than
     /// properties, and <see cref="Stock"/> is built by the type initializer, so the type adds
@@ -35,19 +34,6 @@ namespace Parsek
             StockPadLatitude, StockPadLongitude,
             StockRunwayThresholdLatitude, StockRunwayThresholdLongitude,
             0);
-
-        /// <summary>Test seam: replaces <see cref="Current"/>.</summary>
-        internal static Func<HomeSpaceCenter> CurrentOverrideForTesting;
-
-        /// <summary>The home space center in effect: <see cref="Stock"/>.</summary>
-        internal static HomeSpaceCenter Current
-        {
-            get
-            {
-                var provider = CurrentOverrideForTesting;
-                return provider != null ? provider() : Stock;
-            }
-        }
 
         /// <summary>Launch pad latitude in degrees.</summary>
         internal readonly double PadLatitude;

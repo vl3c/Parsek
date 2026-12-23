@@ -598,7 +598,7 @@ namespace Parsek
             if (info.clips != null)
             {
                 // Several deploy modules on the part: the event moves its own module's clip only.
-                info = SelectDeployableClip(info, evt.moduleIndex);
+                info = SelectDeployableClip(info, DeployClipIndexOf(evt));
                 if (info == null) return GhostPartEventOutcome.NoInfoForPart;
                 precondition = ClassifyDeployableApply(info);
                 if (precondition != GhostPartEventOutcome.Applied) return precondition;

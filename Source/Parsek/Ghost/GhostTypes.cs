@@ -512,6 +512,8 @@ namespace Parsek
         public List<DeploySharedTransform> sharedPoses;
         /// <summary>The module in part.Modules whose events move this clip; read only with <see cref="clips"/>.</summary>
         public int moduleIndex = -1;
+        /// <summary>The clip a cargo bay names: the bay's own events move it, whatever index they carry.</summary>
+        public bool cargoBay;
         /// <summary>Stock's animation layer of the clip (<c>ModuleAnimateGeneric.layer</c>).</summary>
         public int clipLayer;
         /// <summary>
@@ -781,6 +783,8 @@ namespace Parsek
         public List<ModSpinGhostInfo> modSpins;
         /// <summary>The mod modules' clips beside their deploy clip.</summary>
         public List<ModClipGhostInfo> modClips;
+        /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
+        public List<AttachedMeshGhostInfo> attachedMeshes;
 
         internal bool IsEmpty =>
             (gimbals == null || gimbals.Count == 0)
@@ -788,7 +792,8 @@ namespace Parsek
             && (sunTrackers == null || sunTrackers.Count == 0)
             && (converterLoops == null || converterLoops.Count == 0)
             && (modSpins == null || modSpins.Count == 0)
-            && (modClips == null || modClips.Count == 0);
+            && (modClips == null || modClips.Count == 0)
+            && (attachedMeshes == null || attachedMeshes.Count == 0);
     }
 
     /// <summary>One transform's pose at one sampled phase of a looping animation clip.</summary>
