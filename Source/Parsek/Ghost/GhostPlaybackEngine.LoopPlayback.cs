@@ -340,7 +340,7 @@ namespace Parsek
                         {
                             LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
                             if (state != null)
-                                state.launchCut = launchCutUnit.Value.LaunchCut;
+                                state.launchCut = launchCutUnit.Value.LaunchCutForCycle(parentCycle);
                         }
                         try
                         {

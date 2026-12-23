@@ -19,13 +19,14 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
-        /// The body-fixed shift (seconds, at most 0) of recorded time <paramref name="loopUT"/> on the
-        /// launch side of <paramref name="unit"/>: minus the loiter time cut before it, 0 before the
-        /// first cut, past <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one. Pure.
+        /// The body-fixed shift (seconds) of recorded time <paramref name="loopUT"/> on the launch side of
+        /// cycle <paramref name="cycle"/> of <paramref name="unit"/>: minus the loiter time cut before it,
+        /// plus that cycle's wait in the parking orbit of a launch moon; 0 before either, past
+        /// <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one. Pure.
         /// </summary>
-        internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT)
+        internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT, long cycle)
         {
-            LaunchCutClock cut = unit.LaunchCut;
+            LaunchCutClock cut = unit.LaunchCutForCycle(cycle);
             return cut != null ? cut.ShiftAt(loopUT) : 0.0;
         }
 
@@ -46,28 +47,77 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The shift clocks of a launch from the ground of a turning moon (<c>MoonLaunchTiming.Pad</c>,
+        /// todo REAIM-MOON-LAUNCH): the burn out of the parking orbit is flown later after the launch than
+        /// recorded by that window's wait, the moon has turned that much more under it, and the recorded
+        /// ground-fixed samples are derotated by the wait, a cut of negative length. One clock a number
+        /// of revolutions, built when first asked for.
+        /// </summary>
+        internal sealed class MoonWaitClocks
+        {
+            private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly IReadOnlyList<LoopCut> cuts;
+            private readonly double shiftEndUT;
+            private readonly Dictionary<long, LaunchCutClock> byRevolutions = new Dictionary<long, LaunchCutClock>();
+
+            internal MoonWaitClocks(
+                Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT)
+            {
+                this.timing = timing;
+                bool hasCut = !double.IsNaN(launchCutShiftEndUT);
+                this.cuts = hasCut ? cuts : null;
+                shiftEndUT = hasCut ? launchCutShiftEndUT : timing.Pad.MoonExitUT;
+            }
+
+            internal LaunchCutClock ForCycle(long cycle)
+            {
+                Parsek.Reaim.MoonWindow window = timing.WindowAt(cycle);
+                if (byRevolutions.TryGetValue(window.WaitRevolutions, out LaunchCutClock clock))
+                    return clock;
+                int count = cuts != null ? cuts.Count : 0;
+                var ends = new double[count + 1];
+                var lengths = new double[count + 1];
+                for (int i = 0; i < count; i++)
+                {
+                    ends[i] = cuts[i].EndUT;
+                    lengths[i] = cuts[i].LengthSeconds;
+                }
+                ends[count] = timing.Pad.ParkEndUT;
+                lengths[count] = -window.WaitSeconds;
+                clock = new LaunchCutClock(ends, lengths, shiftEndUT);
+                byRevolutions[window.WaitRevolutions] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
         /// The launch cut committed index <paramref name="index"/> is drawn with when it has no ghost
         /// state to ask: its own loop unit's, or its parent's for a loop-synced dropped stage
         /// (<paramref name="loopSyncParentIdx"/>), as the engine stamps them. Null when it is drawn by
-        /// no loop unit that carries one. Pure.
+        /// no loop unit that carries one. <paramref name="liveUT"/> picks the launch on a unit whose wait
+        /// at its launch moon differs from launch to launch, and is asked only there; null reads the cuts
+        /// alone. Pure.
         /// </summary>
-        internal static LaunchCutClock ResolveLaunchCutOf(int index, int loopSyncParentIdx, LoopUnitSet units)
+        internal static LaunchCutClock ResolveLaunchCutOf(
+            int index, int loopSyncParentIdx, LoopUnitSet units, Func<double> liveUT)
         {
             if (units == null)
                 return null;
             if (units.TryGetUnitForMember(index, out LoopUnit unit)
                 || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
-                return unit.LaunchCut;
+                return liveUT != null && unit.LaunchCutVariesByCycle
+                    ? unit.LaunchCutAt(liveUT()) : unit.LaunchCut;
             return null;
         }
 
         /// <summary>
         /// The launch cut's shift (seconds) of the map marker of one launch of loop member
         /// <paramref name="index"/> at its own head <paramref name="headUT"/>: the early second ghost
-        /// of a re-aimed loop, which the engine draws with the same shift. 0 for every other copy. Pure.
+        /// of a re-aimed loop, which the engine draws with the same shift. 0 for every other copy. A moon launch never has a
+        /// second copy, so its wait is not asked for. Pure.
         /// </summary>
         internal static double ResolveCopyMarkerShiftSeconds(int index, double headUT, LoopUnitSet units)
-            => ResolveLaunchCutOf(index, -1, units)?.ShiftAt(headUT) ?? 0.0;
+            => ResolveLaunchCutOf(index, -1, units, null)?.ShiftAt(headUT) ?? 0.0;
 
         /// <summary>
         /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time

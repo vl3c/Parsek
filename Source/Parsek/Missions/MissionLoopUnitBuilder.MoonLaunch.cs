@@ -82,22 +82,26 @@ namespace Parsek
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             ReaimMissionPlan moonPlan = plan.Supported ? plan : shape.Plan;
             double moonPeriod = bodyInfo.OrbitPeriod(shape.LaunchMoon);
-            bool groundLaunch = false;
+            bool groundLaunch = false, needsPadDay = false;
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
                     StationLoopCancel.IsRouteBackingMissionId(mission.Id), spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
                     moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
-                    extraction.Constraints, out groundLaunch);
+                    extraction.Constraints, out groundLaunch, out needsPadDay);
             if (decline == null
                 && HasAirOrGroundPartAfter(committed, memberIndices, shape.MoonExitUT))
                 decline = MoonLaunchPlanner.DeclineAirOrGround;
+            MoonPadWait pad = null;
+            if (decline == null && needsPadDay)
+                decline = ResolveMoonPadWait(
+                    committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
             if (decline == null)
             {
                 cuts = ReaimLoiterCompressor.ComputeCuts(segments, bodyInfo.GravParameter);
                 double moonExitUT = shape.MoonExitUT;
-                // A ground launch and the moon exit both need their whole moon orbits, so the parking
-                // between them is not cut.
+                // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
+                // and the wait), so the parking between them is not cut.
                 if (groundLaunch)
                     cuts.RemoveAll(c => c.StartUT < moonExitUT);
                 if (GhostPlaybackLogic.TotalCutLength(cuts) >= spanEndUT - spanStartUT)
@@ -111,7 +115,7 @@ namespace Parsek
                     bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
-                    spanStartUT, spanEndUT, referenceUT);
+                    spanStartUT, spanEndUT, referenceUT, pad);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }
@@ -133,6 +137,53 @@ namespace Parsek
                 transferMemberIndex = memberIndex;
             }
             return sched;
+        }
+
+        /// <summary>
+        /// What a launch from the ground of a turning moon waits in: the last whole recorded revolution
+        /// round that moon before the exit, with nothing on the ground from there on (the shift that keeps
+        /// the burn on its orbit, <c>LoopUnit.LaunchCutForCycle</c>, would move it off its spot). Returns
+        /// why there is none, or null. Pure.
+        /// </summary>
+        private static string ResolveMoonPadWait(
+            IReadOnlyList<Recording> committed, List<int> memberIndices, int memberIndex,
+            in MoonLaunchShape shape, IBodyInfo bodyInfo, out MoonPadWait pad)
+        {
+            pad = null;
+            List<OrbitSegment> line = LineSegmentsUpTo(committed, memberIndices, memberIndex, out _);
+            line.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            if (!MoonLaunchPlanner.FindParkingRevolution(
+                    line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter,
+                    out double period, out double parkEndUT))
+                return MoonLaunchPlanner.DeclineNoParkingOrbit;
+            if (HasGroundPartIn(committed, memberIndices, parkEndUT - period, shape.MoonExitUT))
+                return MoonLaunchPlanner.DeclineGroundAfterParking;
+            pad = new MoonPadWait(
+                Math.Abs(bodyInfo.RotationPeriod(shape.LaunchMoon)), period,
+                Math.Min(parkEndUT, shape.MoonExitUT), shape.MoonExitUT);
+            return null;
+        }
+
+        /// <summary>True when any member stood or drove on ground, or flew in air, between the two
+        /// recorded instants. A low pass (Approach) is not asked: a burn out of a low orbit is one. Pure.</summary>
+        internal static bool HasGroundPartIn(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, double fromUT, double toUT)
+        {
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                List<TrackSection> sections = idx >= 0 && idx < committed.Count
+                    ? committed[idx]?.TrackSections : null;
+                for (int t = 0; sections != null && t < sections.Count; t++)
+                {
+                    SegmentEnvironment env = sections[t].environment;
+                    if (sections[t].endUT > fromUT && sections[t].startUT < toUT
+                        && (env == SegmentEnvironment.Atmospheric || env == SegmentEnvironment.SurfaceMobile
+                            || env == SegmentEnvironment.SurfaceStationary))
+                        return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>

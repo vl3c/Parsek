@@ -110,16 +110,16 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, double loopUT, long cycle,
             bool secondGhost = false)
         {
-            double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT);
+            double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle);
             launchCutScopeShiftSeconds = shift;
-            launchCutScope = unit.LaunchCut;
+            launchCutScope = unit.LaunchCutForCycle(cycle);
             if (shift != 0.0 && ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseOnChange(
                     "Engine",
                     (secondGhost ? "launch-cut-shift-second-" : "launch-cut-shift-")
                         + i.ToString(CultureInfo.InvariantCulture),
                     cycle.ToString(CultureInfo.InvariantCulture) + "|" + shift.ToString("R", CultureInfo.InvariantCulture),
-                    "launch side after a cut parking orbit: #" + i.ToString(CultureInfo.InvariantCulture)
+                    (shift < 0.0 ? "launch side after a cut parking orbit: #" : "launch side after a wait at the moon: #") + i.ToString(CultureInfo.InvariantCulture)
                         + " rec=" + (traj?.RecordingId ?? "?")
                         + " cycle=" + cycle.ToString(CultureInfo.InvariantCulture)
                         + " bodyFixedShift=" + shift.ToString("F1", CultureInfo.InvariantCulture)

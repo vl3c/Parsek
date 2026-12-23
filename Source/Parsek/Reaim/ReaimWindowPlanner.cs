@@ -76,7 +76,7 @@ namespace Parsek.Reaim
             {
                 return MoonLaunch == null
                     ? FirstDepartureUT + k * CadenceSeconds
-                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.LaunchOffsetSeconds(k);
+                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
             }
 
             /// <summary>The absolute UT at which the loop ENGINE actually relaunches the ghost for window
@@ -94,7 +94,7 @@ namespace Parsek.Reaim
             {
                 return MoonLaunch == null
                     ? FirstDepartureUT + k * CadenceSeconds
-                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.LaunchOffsetSeconds(k);
+                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
             }
         }
 

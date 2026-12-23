@@ -25,8 +25,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The body-fixed shift (seconds, at most 0) of recorded time <paramref name="recordedUT"/>:
-        /// minus the loiter time cut before it, 0 before the first cut and from <see cref="EndUT"/> on.
+        /// The body-fixed shift (seconds) of recorded time <paramref name="recordedUT"/>: minus the loiter
+        /// time cut before it (a wait added at a launch moon is a cut of negative length), 0 before the first cut and from <see cref="EndUT"/> on.
         /// Pure.
         /// </summary>
         internal double ShiftAt(double recordedUT)
