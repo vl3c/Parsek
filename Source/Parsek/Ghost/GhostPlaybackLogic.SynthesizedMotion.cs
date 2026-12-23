@@ -1042,8 +1042,44 @@ namespace Parsek
             return lastAimed.x != current.x || lastAimed.y != current.y;
         }
 
+        /// <summary>Passes a pair of arms that aim at each other gets; the slowest known (AirplanePlus kruegerflap) settles in about 10.</summary>
+        internal const int LookAtSettlePasses = 16;
+        /// <summary>|dot| of a mover's rotation before and after a pass above which it stands still (about 0.1 degrees).</summary>
+        private const float LookAtSettledDot = 0.9999995f;
+
         /// <summary>
-        /// Applies a part's transform constraints in list (config) order. Stock
+        /// Calls <paramref name="flag"/> for every constraint whose target hangs under a mover of a
+        /// LATER constraint (<paramref name="targetUnderMover"/>: target's index, mover's index).
+        /// </summary>
+        internal static void FlagAimsAtLaterMovers(int count, System.Func<int, int, bool> targetUnderMover,
+            System.Action<int> flag)
+        {
+            for (int i = 0; i < count; i++)
+                for (int later = i + 1; later < count; later++)
+                    if (targetUnderMover(i, later))
+                    {
+                        flag(i);
+                        break;
+                    }
+        }
+
+        /// <summary>
+        /// Applies a part's transform constraints. The live part runs its list every LateUpdate, so
+        /// two arms that aim at each other's tips settle over a few frames; the ghost applies the
+        /// list once per pose write, so such a list is repeated until nothing turns any more.
+        /// </summary>
+        internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
+        {
+            if (constraints == null) return;
+            bool settles = false;
+            for (int i = 0; i < constraints.Count && !settles; i++)
+                settles = constraints[i] != null && constraints[i].aimsAtLaterMover;
+            for (int pass = 0; pass < (settles ? LookAtSettlePasses : 1); pass++)
+                if (!ApplyLookAtConstraintsOnce(constraints)) return;
+        }
+
+        /// <summary>
+        /// One pass in list (config) order; true when a look-at still turned its mover. Stock
         /// <c>FXModuleLookAtConstraint.Track</c> (KSP 1.12.5, decompiled): every mover
         /// <c>LookAt(target, part.transform.up)</c>. ReStock (Restock.dll, decompiled):
         /// <c>LookAtConstraint.Update</c> sets <c>rotation = LookRotation(target.position -
@@ -1052,9 +1088,10 @@ namespace Parsek
         /// <c>ModuleAdvancedLookAtConstraint</c> (DeployableEngines.dll, decompiled) is ReStock's
         /// look-at with the target's own up.
         /// </summary>
-        internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ApplyLookAtConstraintsOnce(List<LookAtConstraintGhostInfo> constraints)
         {
-            if (constraints == null) return;
+            bool turned = false;
             for (int i = 0; i < constraints.Count; i++)
             {
                 LookAtConstraintGhostInfo c = constraints[i];
@@ -1067,8 +1104,11 @@ namespace Parsek
                         Vector3 up = c.upReference.up;
                         for (int m = 0; m < c.movers.Count; m++)
                         {
-                            if (c.movers[m] != null)
-                                c.movers[m].LookAt(c.target, up);
+                            Transform mover = c.movers[m];
+                            if (mover == null) continue;
+                            Quaternion before = mover.rotation;
+                            mover.LookAt(c.target, up);
+                            turned |= Mathf.Abs(Quaternion.Dot(before, mover.rotation)) < LookAtSettledDot;
                         }
                         break;
                     }
@@ -1080,8 +1120,10 @@ namespace Parsek
                             if (mover == null) continue;
                             Vector3 forward = c.target.position - mover.position;
                             if (!IsUsableLookDirection(forward)) continue;
+                            Quaternion before = mover.rotation;
                             mover.rotation = Quaternion.LookRotation(forward,
                                 c.kind == GhostTransformConstraintKind.LookAtTargetUp ? c.target.up : mover.up);
+                            turned |= Mathf.Abs(Quaternion.Dot(before, mover.rotation)) < LookAtSettledDot;
                         }
                         break;
                     case GhostTransformConstraintKind.CopyRotation:
@@ -1104,6 +1146,7 @@ namespace Parsek
                         break;
                 }
             }
+            return turned;
         }
 
         /// <summary>

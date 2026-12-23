@@ -174,6 +174,9 @@ namespace Parsek
                 result.Add(info);
             }
 
+            GhostPlaybackLogic.FlagAimsAtLaterMovers(result.Count,
+                (target, mover) => HangsUnderAMover(result[target].target, result[mover].movers),
+                index => result[index].aimsAtLaterMover = true);
             if (result.Count > 0)
             {
                 GhostPlaybackLogic.ApplyLookAtConstraints(result);
@@ -209,6 +212,13 @@ namespace Parsek
                 $"gimbal={(synthesizedMotionInfos?.gimbals != null && synthesizedMotionInfos.gimbals.Count > 0)} " +
                 $"deployable={deployableInfo != null} robotic={(roboticInfos != null && roboticInfos.Count > 0)}", 60.0);
             return result.Count > 0 ? result : null;
+        }
+
+        private static bool HangsUnderAMover(Transform target, List<Transform> movers)
+        {
+            for (int m = 0; m < movers.Count; m++)
+                if (target != movers[m] && target.IsChildOf(movers[m])) return true;
+            return false;
         }
 
         private static Transform MapToGhost(Transform prefabTransform, Transform modelRoot,

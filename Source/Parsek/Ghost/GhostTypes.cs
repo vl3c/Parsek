@@ -643,6 +643,8 @@ namespace Parsek
         public Transform target;
         /// <summary>LookAtPartUp only: the transform whose up is the aim's up hint.</summary>
         public Transform upReference;
+        /// <summary>The target hangs under a mover that a later constraint of the list turns, so one pass aims at a stale point.</summary>
+        public bool aimsAtLaterMover;
     }
 
     /// <summary>
