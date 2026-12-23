@@ -2363,6 +2363,21 @@ and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 
+## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and
+the counted ones with other values; `RaceWorld/UncountedPartsWarning.cs` posts one screen message with
+up to three part titles as the player's vessel leaves the launch site and when a dock or an engineer
+brings another such part. Stowed parts are read as well, launch clamps never.
+
+Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTENT-CHECK), so its flights
+do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
+rule, which goes by the ghost snapshot.
+
+Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), once a table is committed.
+
+Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
+
 ## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree and parts are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
 
 What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science

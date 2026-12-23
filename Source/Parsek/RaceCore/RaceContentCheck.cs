@@ -157,8 +157,7 @@ namespace Parsek
             foreach (RaceSeenPart part in seen.Parts)
             {
                 RaceContentPart known;
-                if (table.Parts.TryGetValue(part.Name, out known)
-                    && (known.Set == RaceContentTable.BaseSet || partSets.Contains(known.Set)))
+                if (table.Parts.TryGetValue(part.Name, out known) && known.IsCounted(partSets))
                     ComparePart(part, known.Match(part.Values, tree ? part.Node : null, entryCosts ? part.EntryCost : (int?)null, changedResources),
                         known, seen, diff, parts, used);
             }

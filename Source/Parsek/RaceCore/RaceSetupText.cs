@@ -156,6 +156,12 @@ namespace Parsek
                     : "You can play, but a flight with one of these parts does not score.");
         }
 
+        /// <summary>The message as a flight takes on parts that keep it from scoring (design 7.12).</summary>
+        internal static string UnscoredFlight(IEnumerable<string> partTitles)
+        {
+            return "This flight will not score: " + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanName));
+        }
+
         internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
         internal static string PartSet(string set)

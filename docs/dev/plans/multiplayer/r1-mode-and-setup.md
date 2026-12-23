@@ -1797,6 +1797,19 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 
 ### R1-22 The launch warning
 
+**As built, 2026-12-23** (branch `mp/r1-20-content-check`). Where it differs from the plan below:
+
+- **The race session owns the handlers,** as it owns `RaceLooks`' (R5-11), and not `ParsekRaceBoot`: they are
+  heard only between `Attach` and `Detach`, which an active race alone gets.
+- **A launch is the active vessel leaving `PRELAUNCH`** (`onVesselSituationChange`), not `onLaunch`, which
+  stock fires on a staging before lift-off only (decompiled `StageManager.ActivateNextStage`): a rover
+  that drives off has none.
+- **What was aboard when a flight goes on** (F9, the Tracking Station's Fly) is not named again: it is read
+  at `onFlightReady`, before which no vessel event is looked at.
+- **The text** says `and 2 more`, as the join page does, and has the parts' titles; the log has their
+  names, the changed ones apart: `[Race] Unscored flight warned: vessel=.. parts=.. changed=..`.
+- `Classify` takes a variant as well, because `RaceSession.ContentDiff` names a changed variant by it.
+
 - **Change:** `RaceCore/UncountedParts.cs` (pure): `Classify(parts, table, partSets, changedNames)
   -> (uncounted, changed)`, over `(name, isClamp)` pairs: names compared in dot form with the
   numeric suffix removed (the rule of `Ghost/GhostVisualBuilder.Parsing.cs:63-72`, copied, since

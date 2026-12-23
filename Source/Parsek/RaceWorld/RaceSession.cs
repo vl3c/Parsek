@@ -69,6 +69,8 @@ namespace Parsek
         /// <summary>Set once, by <see cref="Open"/>.</summary>
         internal RaceLooks Looks { get; private set; }
 
+        private readonly UncountedPartsWarning partsWarning;
+
         /// <summary>
         /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
         /// </summary>
@@ -90,6 +92,7 @@ namespace Parsek
             Link = link;
             Runtime = new RaceRuntime(this);
             Sync = new RaceSyncDriver(folder);
+            partsWarning = new UncountedPartsWarning(link, () => ContentDiff);
 
             RaceLocal local = null;
             RaceManifest manifest = null;
@@ -178,14 +181,17 @@ namespace Parsek
         internal void Attach()
         {
             Current?.Looks.Stop();
+            Current?.partsWarning.Stop();
             Current = this;
             Looks.Start();
+            partsWarning.Start();
         }
 
         /// <summary>Drops this session if it is still the attached one; a later one stays.</summary>
         internal void Detach()
         {
             Looks.Stop();
+            partsWarning.Stop();
             if (Current == this)
                 Current = null;
         }

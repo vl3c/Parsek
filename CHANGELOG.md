@@ -14,6 +14,8 @@ Not released yet.
   your color and your suit. (MP-SETTINGS-SECTION)
 - **A multiplayer game says when your mods keep you from scoring,** and names what differs from
   stock KSP, before you create, join or load it. (MP-RACE-CONTENT-CHECK)
+- **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
+  that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
 
 ## 1.0.6
 

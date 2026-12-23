@@ -2097,9 +2097,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (112 producers)
+### 3.14 Screen messages (114 producers)
 
-The whole non-window notification budget, grouped by trigger class: 112 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 114 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2171,7 +2171,11 @@ game.`, `Its space centers could not be set up.`, `Its race data cannot be read.
 differences>` and, for a load from inside another game, `Your KSP is not like the stock one, so your
 flights would not score. Open it from the main menu to choose.` One has joined (112,
 2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
-(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only.
+(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. Two have joined (114,
+2026-12-23): multiplayer R1-22's `This flight will not score: <up to three part titles> and <n> more`
+(`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site
+or takes the part on, in a running race with a parts table only; and R1-20's own warning as a message
+(`ParsekRaceContentGate.Show`), only when its dialog cannot be built.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2190,8 +2194,9 @@ flights would not score. Open it from the main menu to choose.` One has joined (
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
-| Refused race load | 1 (`ParsekRaceBoot.AllowsStart`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu |
+| Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
+| Flight that will not score | 1 (`RaceWorld/UncountedPartsWarning.cs`) | multiplayer design 7.12: parts outside the game's counted sets, or with other values, on the vessel the player flies; what was aboard when a flight goes on from a save is not named |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |

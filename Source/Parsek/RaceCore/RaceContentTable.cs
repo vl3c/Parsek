@@ -37,6 +37,9 @@ namespace Parsek
         internal string Set;
         internal readonly List<RacePartVersion> Versions = new List<RacePartVersion>();
 
+        /// <summary>The base game's always count.</summary>
+        internal bool IsCounted(ICollection<string> partSets) => Set == RaceContentTable.BaseSet || partSets.Contains(Set);
+
         /// <summary>
         /// The version this install's part is. Every version counts, whatever sets the race counts and
         /// whatever else is installed (owner, 2026-12-22), and a version is taken whole: values of one
