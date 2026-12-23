@@ -26,24 +26,6 @@ namespace Parsek
             => LoopTurnBack.IsUsableOffset(offsetSeconds);
 
         /// <summary>
-        /// The longitude shift for an Absolute body-fixed point on <paramref name="bodyName"/>
-        /// drawn by a loop: the whole replay offset <paramref name="loopReplayOffsetSeconds"/>
-        /// (live UT minus the drawn UT) when the body is orbit-only for the replay set, otherwise
-        /// the phasing knob's <paramref name="knobShiftSeconds"/> (today's rule, 0 without the
-        /// knob). The two never add: the knob shift is the part of the replay offset the knob
-        /// moved past the schedule's rotation-aligned time
-        /// (<c>knob = (live - launch) - (loopUT - spanStart)</c>, so
-        /// <c>offset = live - loopUT = knob + (launch - spanStart)</c>), and the turn-back undoes
-        /// the body's whole turn since the recorded instant, the knob's part included. Identity
-        /// (the knob shift) for a null set, an offset under <see cref="LoopTurnBackMinSeconds"/>
-        /// (every non-loop placement passes 0) or a body that is not orbit-only. Pure.
-        /// </summary>
-        internal static double ResolveLoopBodyFixedShiftSeconds(
-            string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds,
-            LoopTurnBackBodies bodies)
-            => LoopTurnBack.ResolveShiftSeconds(bodyName, knobShiftSeconds, loopReplayOffsetSeconds, bodies);
-
-        /// <summary>
         /// The state's turn-back for an Absolute point on <paramref name="bodyName"/>
         /// (<see cref="LoopTurnBack.BodyFixedShiftFor"/> over the fields the engine stamps).
         /// The knob shift for a null state's 0. Pure.

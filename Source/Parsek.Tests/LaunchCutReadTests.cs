@@ -205,6 +205,33 @@ namespace Parsek.Tests
             Assert.InRange((world - Place(kerbin, Samples()[1], 5000.0)).magnitude, 0.0, 0.01);
         }
 
+        // A launch turned to its window's Sun leg (todo REAIM-MOON-LAUNCH): the zone distance and the far
+        // watch read the ship where it is drawn, not a quarter turn behind it.
+        [Theory]
+        [InlineData("absolute")]
+        [InlineData("checkpoint-frames")]
+        [InlineData("flat")]
+        [InlineData("parent-anchored")]
+        [InlineData("beside-an-anchor")]
+        public void EveryBodyFixedRead_TakesTheWindowsLaunchTurn(string kind)
+        {
+            CelestialBody kerbin = InstallKerbin();
+            var state = new GhostPlaybackState
+            {
+                launchCut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0)
+                {
+                    Turn = new LaunchSideTurn(90.0, 390.0, "Kerbin", ReaimLaunchPieceTests.Day, "Mun", 138984.0),
+                },
+                loopTurnBackBodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "piece", "ship" }, null),
+                loopTurnBackLiveUT = 5340.0,
+            };
+            double drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0).BodyFixedShiftFor("Kerbin");
+            Assert.Equal(5000.0 - ReaimLaunchPieceTests.Day / 4.0, drawn, 6);
+            Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+                0, Drawn(kind), state, 340.0, out Vector3d world));
+            Assert.InRange((world - Place(kerbin, Samples()[1], drawn)).magnitude, 0.0, 0.01);
+        }
+
         // A pose built from recorded samples moves with the ship placed beside it, once, whichever
         // recording it came from; the read works the cut out for its own time, with a ghost or without.
         [Fact]

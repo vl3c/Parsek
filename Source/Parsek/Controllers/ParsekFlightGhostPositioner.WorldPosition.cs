@@ -308,15 +308,14 @@ namespace Parsek
         /// <summary>
         /// The world position of a body-fixed sample turned about the body's spin axis by the shift
         /// the positioner draws it with (ResolveBodyFixedShiftSeconds, the same rule over the same
-        /// stamps): the loop's whole replay offset on an orbit-only body, else
-        /// <paramref name="knobShiftSeconds"/> (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>).
+        /// stamps): the loop's whole replay offset on an orbit-only body and the launch turn of its
+        /// window, else <paramref name="knobShiftSeconds"/>
+        /// (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>).
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
             string bodyName, Vector3d worldPos, double knobShiftSeconds)
         {
-            double offset = state != null ? state.loopTurnBackLiveUT - playbackUT : 0.0;
-            double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
-                bodyName, knobShiftSeconds, offset, state?.loopTurnBackBodies);
+            double shift = WorldPositionLoopTurnBack(state, playbackUT).ShiftFor(bodyName, knobShiftSeconds);
             return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
         }
 

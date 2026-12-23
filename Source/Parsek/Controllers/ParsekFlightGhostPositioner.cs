@@ -271,7 +271,7 @@ namespace Parsek
         /// <summary>
         /// The longitude shift (seconds) an Absolute body-fixed point on <paramref name="body"/>
         /// resolves with in the call on the stack: the knob shift, or the loop's replay offset for
-        /// an orbit-only body (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds). Logs the
+        /// an orbit-only body (LoopTurnBack.ResolveShiftSeconds). Logs the
         /// turn-back (rate-limited) when it applies.
         /// </summary>
         private double ResolveBodyFixedShiftSeconds(CelestialBody body)
