@@ -32,7 +32,9 @@ for the how:
   (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) first, then the design docs, then the
   game. A PR that changes route or loop timing updates the simulator with it.
 - 2026-12-23 17:36Z: "loops and route should always use the same rules by default, because routes
-  are built on loops". A route rule is a loop rule too; loops pay no fuel.
+  are built on loops". Replaced the same evening (19:09Z to 19:16Z): one launch planner, but loops
+  keep the shape that was flown and routes may get a cleaner path within 2%. The rules per
+  situation are in `docs/dev/route-and-loop-rules.md`.
 
 ## 2. Questions answered on 2026-12-20
 
@@ -80,6 +82,7 @@ a refinery's input charged (#3331); the forward jump no longer turns orbits (#33
 | R8 | T5.0b, T2.6 | lock step 6: A to B to C, waiting docked at B (Q1). BUILT 2026-12-23 and on (`plan-one-wait-schedule.md` 4.4): the timing, and a second live approach at C or back at A; the lane T2.6 (LSD-18) flown green 2026-12-23; T5.0b recorded 2026-12-23 by STY-1, `station-trio-recorded` | R4, R7 |
 | R9 | T2.7 | lock step 7, rung 3: a solver near-copy of the transfer within +10% delta-v, extra fuel charged to the source; rung 3b (catch-up hop) first, then rung 3a (a new transfer round one planet, F3 ruled yes). OWNER RULING 2026-12-23 11:31Z (card "Yes, extra fuel up to 2%"): instead of 3b and 3a every such route circles whole laps between two part burns until its destination is in place, `plan-route-catch-up-hop.md`. Steps G1 to G4 (the pick, the drawing, the fuel charge) and the circling of the way back BUILT 2026-12-23, and switched on (G5); lanes G6 | R4 |
 | R9b | T2.8 | the same rule for routes between planets and moons, OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): `plan-route-catch-up-hop.md` section 8, steps H1 to H5 | R9, track S for H4 |
+| R9c | T2.9 | a route from the ground to a station round the same body leaves whenever the station passes, the whole flight turned with the planet, OWNER RULING 2026-12-23 17:31Z (card "Yes, launch when it passes"): `plan-route-catch-up-hop.md` section 9, design doc 8.5. BUILT 2026-12-23 for routes; for loops see `docs/dev/route-and-loop-rules.md` | R9 |
 | R10 | ~~T4.1d~~ (built 2026-12-21), ~~T4.2~~ (built 2026-12-22, lane RVR-26 owed a flight) | trim: a loop unit that cannot be built is refused in the preview; flights that qualify only once trimmed are offered | nothing |
 | R11 | ~~`ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST`~~ (fixed 2026-12-21), ~~T6.1~~ (same fix, pinned 2026-12-22; recorded 2026-12-22 by RDK-3; route lane RDK-5 green 2026-12-23), ~~T6.2~~ (same fix), ~~T6.4~~, ~~T6.5~~ (both fixed 2026-12-22), ~~T6.6~~ (built 2026-12-22; recorded 2026-12-22 by RDK-4; route lane RDK-6 green 2026-12-23), ~~T6.7~~ (closed 2026-12-22, step L4) | route bugs; T6.6 a re-dock flown from the station is that station's stop (ruled 2026-12-20) | nothing |
 | R12 | T5.0a, T5.0e, T2.0c, T5.3, T5.4, T5.5, T5.7a to T5.7d, T5.8 to T5.15 | the proving lanes for every route feature; each lane right after the step it proves where it has one | the step it proves |

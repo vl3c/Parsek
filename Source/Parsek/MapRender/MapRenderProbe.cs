@@ -2728,7 +2728,8 @@ namespace Parsek
         /// <paramref name="successor"/> when it is around another body and starts within
         /// <see cref="Parsek.MapRender.SeamCrossingTracker.MaxReadPastLegSeconds"/> of the end of this
         /// recording's last orbit; else the skip reason. A next recording still around the same body
-        /// is asked about its own changes when its own ghost replays it.
+        /// is asked about its own changes when its own ghost replays it; one with no orbit (a docked
+        /// stack, a stay on the ground) is around the body of its first point.
         /// </summary>
         internal static string ResolveNextRecordingSeam(
             Recording rec, string fromBody, Recording successor, out OrbitSegment next)
@@ -2737,7 +2738,10 @@ namespace Parsek
             if (successor == null)
                 return "no-cross-body-successor";
             if (successor.OrbitSegments == null || successor.OrbitSegments.Count == 0)
-                return "next-recording-no-orbit";
+                return successor.Points != null && successor.Points.Count > 0 && !string.IsNullOrEmpty(fromBody)
+                    && string.Equals(successor.Points[0].bodyName, fromBody, System.StringComparison.Ordinal)
+                    ? "next-recording-same-body"
+                    : "next-recording-no-orbit";
             next = successor.OrbitSegments[0];
             if (string.IsNullOrEmpty(next.bodyName)
                 || string.Equals(next.bodyName, fromBody, System.StringComparison.Ordinal))

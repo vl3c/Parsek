@@ -151,7 +151,7 @@ Fix: a switch to another ship eases nothing, in the near and the far watch: a ru
 - What happens: the launch is timed to the pad, the dock to the station with laps added or left out of the parking orbit (`PhasingKnobInput`). Everything recorded against the ground after those laps is turned with them (`ComputeScheduledBodyFixedShiftSeconds`), a landing included, and `MissionPeriodicity.ExtractConstraints` makes one Rotation constraint per body, from its earliest ground part, so nothing asks for the landing place.
 - Size: the added time over the planet's day. On lane LSD-13's run (5,582 s, two laps) 93 degrees of Kerbin; that recording does not land.
 - Owner ruling 2026-12-23 17:10Z: the start and the end of a flight on the ground stay exact in every replay.
-- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule, for loops too since 2026-12-23): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
+- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule; for loops open, `docs/dev/route-and-loop-rules.md`): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
 - Wanted: a recorded flight of the shape (launch, dock, undock, land at home) and its loop.
 
 ---
@@ -796,6 +796,15 @@ What: a looped run that docks at a station, undocks, docks there again and flies
 ## ROUTE-TRIM-REDOCK-STATION-LINE-CUT: a trimmed route that docks twice at a station on the way does not draw its ship in the second docked stretch, when the station is the dominant vessel [FILED 2026-12-22 from the review above (measured on a synthetic tree, not seen in a game); OPEN; logistics, visual, low]
 
 What: `RouteBackingMission.CollectSpanOffshoots` (Stop and mining starts, and a Default start whose transport left the origin undock as the peeled child) collects the station's line keys from each undock on with no upper bound, the same shape ROUTE-VISIT-EARLY-DOCK-RENDER had. On the tree of `RouteIntermediateStopRenderTests.BuildTwoDocksAtBThenCTree` with the loop start before the first dock at B, the members left are launch, stack1, tug, tug2 and stackC: nothing covers the second docked stretch (500 to 600). With the transport dominant at the second dock the members end at 500, before the dock at C; the route is refused there (the trim preview, or `origin-span-mismatch` at the build). Fix: the same rule (`RemoveLinesCarryingTransport`) there, with the saved-route comparison of `ComputeAutoExcludedNewIntervalKeys` in mind (stored exclusions of an existing route keep the old keys).
+
+---
+
+## ~~ROUTE-GROUND-LAUNCH-WAITS-DAYS~~: a supply route from the ground to a station launched only every few days [FILED and FIXED 2026-12-23 (owner card 17:31Z "Yes, launch when it passes"); logistics, medium]
+
+- What: such a route waited for a turn of the planet at which the station was also back at its recorded place in space. On `depot-route-recorded` that is every few days for a trip of 4.5 hours, and the ship still ended up to about 42 km from the live station.
+- Fix: the ship leaves whenever the station stands over the launch site as recorded (every 2743.65 s there), and the whole flight is turned with the planet, so every ground point stays exact. Player's rule: design doc 8.5; sums, conditions and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
+- Tests: `StationOverheadTests`, `DepotRouteStationTimedArrivalTests`; lanes V18T (re-aimed) and LSD-19 (new), both green 2026-12-23.
+- Left: looped missions do not follow the rule (open: `docs/dev/route-and-loop-rules.md`, `ground-to-station`). The time left over at the dock (up to 5.7 s on that route) could be made zero, since every launch instant is valid. Such a route still keeps its windows with a second station, with a ground stop on the way, or when it leaves the planet.
 
 ---
 

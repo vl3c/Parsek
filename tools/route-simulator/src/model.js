@@ -56,14 +56,14 @@ const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
-// half way round. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
-function same(body, A, Bo, tilt = 0, turn = 0) {
+// half way round. leave: the height (km) of D, when the ship left a stretched A elsewhere. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
+function same(body, A, Bo, tilt = 0, turn = 0, leave = A[0]) {
   const { mu, R, atm } = O[body],
     aA = R + (A[0] + A[1]) * 500,
     aB = R + (Bo[0] + Bo[1]) * 500,
     eB = ((Bo[1] - Bo[0]) * 500) / aB,
     nM = Math.PI - (turn * TAU) / 360,
-    D = A[0],
+    D = leave,
     rD = R + D * 1e3,
     rM = (aB * (1 - eB * eB)) / (1 + eB * Math.cos(nM)),
     M = Math.round((rM - R) / 1e3),
@@ -104,52 +104,89 @@ function same(body, A, Bo, tilt = 0, turn = 0) {
     nM,
   };
   c.max = LIM * c.vo;
-  c.lim = lims(c, c.max);
+  c.pl = places(c);
+  c.lim = lims(c);
   return c;
 }
-function lims(c, x) {
-  const f = (v) => per(c.mu, 1 / (2 / c.rD - (v * v) / c.mu));
-  let lo = Math.min(c.vA, c.vt) - x / 2,
-    hi = Math.max(c.vA, c.vt) + x / 2;
-  const rp = c.R + c.atm + 1e3,
-    vm = Math.sqrt(c.mu * (2 / c.rD - 2 / (c.rD + rp)));
-  lo = Math.max(lo, Math.min(vm, c.vA, c.vt));
-  return [f(lo), f(hi)];
+// Where the ship can circle: at D, on any orbit between A's and the trip's, or on the trip just before it meets B. The game
+// takes any moment of the recorded trip that is on record, but none beside B (nearer than 2.5 km). A coast in time warp is
+// on record only where it starts and ends, so the page takes the ship out of warp a minute before the meeting: a fast one
+// has its place there, and in a slow one, between two orbits of almost one height, the ship is beside B by then.
+// lo, hi: the speeds of the recorded flight at the place.
+const OUT = 60,
+  BESIDE = 2500;
+function places(c) {
+  const h = Math.sqrt(c.mu * c.aB * (1 - c.eB * c.eB)),
+    vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at)),
+    // B at M: along its way, up or down, and out of the ship's plane
+    along = h / c.rM,
+    up = (c.mu / h) * c.eB * Math.sin(c.nM),
+    pass = Math.hypot(along * Math.cos(c.tilt) - vM, along * Math.sin(c.tilt), up),
+    o = [{ r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) }];
+  if (pass * OUT > BESIDE) {
+    const r = c.rM + 0.5 * (vM * vM - c.mu / c.rM) * (OUT * OUT) / c.rM,
+      v = Math.sqrt(c.mu * (2 / r - 1 / c.at));
+    o.push({ r, lo: v, hi: v });
+  }
+  return o.map((p) => reach(c, p));
+}
+// la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
+// the game, a body without air has no lower limit but its ground.
+const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
+function reach(c, p) {
+  const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
+  p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
+  return p;
+}
+// how far B may be from its place for a flight as recorded: 3 degrees, less on a very short trip
+const slack = (c) => Math.max(1, Math.min(c.TB * TOL, (0.05 * c.tau) / 1.55));
+function lims(c) {
+  return [Math.min(...c.pl.map((p) => p.la[0])), Math.max(...c.pl.map((p) => p.la[1]))];
 }
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
+// the extra fuel of an orbit with a lap of Tp, and the place it is flown at; null when no place allows it
 function cost(c, Tp) {
-  const v = Math.sqrt(c.mu * (2 / c.rD - 1 / smaOf(c, Tp)));
-  return Math.max(0, 2 * (Math.min(c.vA, c.vt) - v), 2 * (v - Math.max(c.vA, c.vt)));
+  let b = null;
+  c.pl.forEach((p, i) => {
+    if (Tp < p.la[0] - 1e-6 || Tp > p.la[1] + 1e-6) return;
+    const v = Math.sqrt(c.mu * (2 / p.r - 1 / smaOf(c, Tp))),
+      x = Math.round(200 * Math.max(0, p.lo - v, v - p.hi)) / 100;
+    if (!b || x < b[0]) b = [x, i];
+  });
+  return b;
 }
 function sameGen(c, due, ph) {
   const lim = c.lim,
+    e0 = slack(c),
     k0 = Math.ceil(due / c.TA - 1e-9);
-  let m = Math.ceil((k0 * c.TA + c.tau - ph - 0.5) / c.TB);
-  for (let z = 0; z < 800; z++, m++) {
+  let m = Math.ceil((k0 * c.TA + c.tau - ph - e0) / c.TB);
+  for (let z = 0; z < 2000; z++, m++) {
     const dock = ph + m * c.TB;
     let b = null;
-    for (let k = k0; k * c.TA + c.tau <= dock + 0.5; k++) {
+    for (let k = Math.floor((dock - c.tau + e0) / c.TA); k >= k0; k--) {
       const E = dock - c.tau - k * c.TA;
-      let q = null;
-      if (Math.abs(E) <= 0.5) q = [0, 0, -k, 0];
-      else
-        for (
-          let n = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
-          n <= Math.min(400, Math.floor(E / lim[0] + 1e-12));
-          n++
-        ) {
-          const x = Math.round(cost(c, E / n) * 100) / 100;
-          if (!q || x < q[0]) q = [x, n, -k, E / n];
-          if (!x) break;
-        }
-      if (q && (!b || q[0] < b[0] || (q[0] == b[0] && (q[1] < b[1] || (q[1] == b[1] && q[2] < b[2]))))) b = q;
+      if (Math.abs(E) <= e0) {
+        b = { x: 0, n: 0, k, Tp: 0, at: 0 };
+        break;
+      }
+      const n0 = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
+      if (n0 > 400 || (b && !b.x && n0 >= b.n)) break;
+      for (let n = n0; n <= Math.min(400, Math.floor(E / lim[0] + 1e-12)); n++) {
+        const x = cost(c, E / n);
+        // the least fuel, then the fewest laps, then the latest launch
+        if (x && (!b || x[0] < b.x || (x[0] == b.x && n < b.n))) b = { x: x[0], n, k, Tp: E / n, at: x[1] };
+        if (x && !x[0]) break;
+      }
     }
-    if (b) {
-      const L = -b[2] * c.TA;
-      return { L, G: dock - c.tau, E: dock, dock, n: b[1], x: b[0], Tp: b[3], nb: 0, ok: true };
-    }
+    if (!b) continue;
+    const L = b.k * c.TA,
+      r = { L, dock, x: b.x, ok: true };
+    if (!b.n) return { ...r, G: L, E: dock, n: 0, Tp: 0, nb: 0 };
+    if (b.at) return { ...r, G: L, E: L + c.tau, n: 0, Tp: 0, nb: b.n, Tb: b.Tp };
+    return { ...r, G: dock - c.tau, E: dock, n: b.n, Tp: b.Tp, nb: 0 };
   }
   return null;
 }

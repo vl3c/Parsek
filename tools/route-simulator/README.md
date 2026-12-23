@@ -7,11 +7,11 @@ system, flies it again and again, and shows every flight phase, every wait and t
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
 
 It is a planning tool: all numbers are calculated, none are flown. Timing rules of routes and loops are decided here
-first, then written in the design docs, then built. A PR that changes them in the game updates this page.
+first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page.
 
 | Choice in the page | What it is |
 |---|---|
-| Planned rules | The rules of `docs/dev/plans/plan-route-catch-up-hop.md`, built or not |
+| Optimized | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
 ## Changing it
@@ -23,7 +23,8 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 |---|---|
 | `src/model.js` | The bodies, the trips and the 2% circling rule for one pair of places |
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
-| `src/route.js` | Whole routes: the recorded flight, the planned rules, today's rules |
+| `src/route.js` | Whole routes: the recorded flight, the optimized rules, today's rules |
+| `src/methods.js` | How each trip is timed, today and optimized, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/routes-view.js` | The "Whole routes" view |
 | `src/stations-view.js` | The "Two stations in detail" view |
 | `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |

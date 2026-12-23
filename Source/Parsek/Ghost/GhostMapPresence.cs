@@ -1285,19 +1285,24 @@ namespace Parsek
         /// The turn-back inputs of one map conic of committed recording <paramref name="index"/>
         /// drawn <paramref name="loopEpochShiftSeconds"/> behind the live clock: the phasing knob's
         /// shift alone, because a conic turns only on the body it ends on the ground of, which is
-        /// never orbit-only for its replay set. Default for a recorded segment (never turned) and
-        /// outside a loop. The turn it gives a conic (the knob less the epoch shift) is one value
+        /// never orbit-only for its replay set, or on every orbit of a loop that turns whole
+        /// (<see cref="GhostPlaybackLogic.UnitTurnsWithGround"/>). Default for a recorded segment
+        /// of any other loop (never turned) and outside a loop. The turn it gives a conic (the knob less the epoch shift) is one value
         /// for a whole launch, so a drive between two reseeds reads the same one.
         /// </summary>
         internal static LoopTurnBack ResolveMapConicTurnBack(
             int index, OrbitSegment segment, double loopEpochShiftSeconds)
         {
-            if (!segment.isPredicted || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds)
-                || mapLoopUnits == null || !mapLoopUnits.IsMember(index))
+            if (mapLoopUnits == null || !LoopTurnBack.IsUsableOffset(loopEpochShiftSeconds))
+                return default(LoopTurnBack);
+            bool turnsWithGround = GhostPlaybackLogic.UnitTurnsWithGround(
+                index, RecordingStore.CommittedRecordings, mapLoopUnits);
+            if (!turnsWithGround && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
                 return default(LoopTurnBack);
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
+                TurnsWithGround = turnsWithGround,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
             };

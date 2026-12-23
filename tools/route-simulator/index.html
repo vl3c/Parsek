@@ -656,7 +656,20 @@ select:focus-visible {
   height: 22px;
   accent-color: var(--ship);
 }
-#rex,
+#rex {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 20px;
+  margin-top: 6px;
+}
+.exg {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.exg button {
+  text-align: left;
+}
 #rvw {
   display: flex;
   flex-wrap: wrap;
@@ -729,6 +742,13 @@ select:focus-visible {
   max-width: 70ch;
   margin-bottom: 8px;
 }
+.how th,
+.how td {
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  min-width: 150px;
+}
 
     </style>
   </head>
@@ -792,30 +812,39 @@ select:focus-visible {
         </div>
         <svg id="rtl" role="img" aria-label="Timeline of the launches under both ways of timing"></svg>
         <p class="note" style="margin-top: 8px">Click a timeline to jump to that moment.</p>
+        <h2 style="margin-top: 44px">How each trip is timed</h2>
+        <div class="scroll"><table id="rhow" class="how"></table></div>
       </section>
       <section class="band sea">
         <h2>The two ways to time a route</h2>
         <div class="two">
           <p>
             <span
-              ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
-              circles until the next stop is in place, and may use up to 2% extra fuel for it. A planet and its own
+              ><b>Optimized.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
+              circles until the next stop is in place. It may use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
               turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
               Laythe, Vall and Tylo. Moons with a tilted or stretched orbit, such as Minmus, have to come back to their
-              recorded place first.</span
+              recorded place first. From the ground to a station, launch and climb are flown as recorded. Then the ship
+              goes straight up to the station, also when the recorded flight waited in a low orbit before. That new path is
+              planned, not built.</span
             >
           </p>
           <p>
             <span
               ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
-              the ship circles as in the planned rules, and again on the way to a third station. On every other route
+              the ship circles as in the optimized view, and again on the way to a third station. From the ground to a
+              station round the same body the whole path is turned with the ground, as in the optimized view, unless the
+              route has a second station, a stop on the ground on the way, or leaves that body. On every other route
               the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
-              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
-              times agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here.
-              Not compared: a landing on Minmus, and a start from a station to another body. The laps between two stations
-              can differ from the game by a few, because real station orbits are never quite round.</span
+              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
+              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In five
+              more, between two stations, the launches the game planned and the number of laps
+              are the same when the check uses the real orbits of the stations.
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
+              every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle and are not turned with the ground: between two stations they wait until
+              Station B is back at its recorded place, and the ship can leave where Station A is not. They keep the path as it was flown; only supply routes get the optimized one.</span
             >
           </p>
           <p>
@@ -926,8 +955,7 @@ select:focus-visible {
         <div class="two">
           <p>
             <span
-              ><b>Around one body.</b> Only the two stations matter. The ship circles between the two orbits until B is
-              in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+              ><b>Around one body.</b> Only the two stations matter. The ship circles until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
             >
           </p>
           <p>
@@ -938,8 +966,8 @@ select:focus-visible {
           </p>
           <p>
             <span
-              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies, as the game
-              does for planets today. There is one departure each time the two bodies are in the right position to each
+              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies. The game
+              does this for planets today. Between two moons it still waits until both are back at their recorded places. There is one departure each time the two bodies are in the right position to each
               other.</span
             >
           </p>
@@ -964,18 +992,19 @@ select:focus-visible {
         <ul class="steps">
           <li>
             <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. "Whole routes" shows them with the planned rules.
+            moon is back in its place. "Whole routes" shows them under "Optimized".
           </li>
           <li>
-            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used"
-            is what it does today, for one body.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
+            what supply routes do today, for one body. Looped missions do not circle.
           </li>
           <li>
-            <b>From the ground:</b> "Exact window" is what the game does today, "Turned path" is planned and not in the
-            game yet. The whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay
-            exactly where they were. A stretched or tilted orbit never passes at quite the same place, so the ship is
-            moved over a little on the last quarter lap, like a small course correction. Where that would need more
-            than 2% of the station's speed, the ship waits for a later pass. The launch site lies on the equator here.
+            <b>From the ground:</b> "Turned path" is what the game does today, "Exact window" is what it did before. The
+            whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay exactly where they
+            were. A stretched or tilted orbit never passes at quite the same place, so the ship is moved over a little
+            on the last quarter lap, like a small course correction. Where that would need more than 2% of the station's
+            speed, the ship waits for a later pass. The game takes as long for it as the recorded approach took. The
+            launch site lies on the equator here.
           </li>
           <li>
             <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and
@@ -1057,14 +1086,14 @@ const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
-// half way round. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
-function same(body, A, Bo, tilt = 0, turn = 0) {
+// half way round. leave: the height (km) of D, when the ship left a stretched A elsewhere. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
+function same(body, A, Bo, tilt = 0, turn = 0, leave = A[0]) {
   const { mu, R, atm } = O[body],
     aA = R + (A[0] + A[1]) * 500,
     aB = R + (Bo[0] + Bo[1]) * 500,
     eB = ((Bo[1] - Bo[0]) * 500) / aB,
     nM = Math.PI - (turn * TAU) / 360,
-    D = A[0],
+    D = leave,
     rD = R + D * 1e3,
     rM = (aB * (1 - eB * eB)) / (1 + eB * Math.cos(nM)),
     M = Math.round((rM - R) / 1e3),
@@ -1105,52 +1134,89 @@ function same(body, A, Bo, tilt = 0, turn = 0) {
     nM,
   };
   c.max = LIM * c.vo;
-  c.lim = lims(c, c.max);
+  c.pl = places(c);
+  c.lim = lims(c);
   return c;
 }
-function lims(c, x) {
-  const f = (v) => per(c.mu, 1 / (2 / c.rD - (v * v) / c.mu));
-  let lo = Math.min(c.vA, c.vt) - x / 2,
-    hi = Math.max(c.vA, c.vt) + x / 2;
-  const rp = c.R + c.atm + 1e3,
-    vm = Math.sqrt(c.mu * (2 / c.rD - 2 / (c.rD + rp)));
-  lo = Math.max(lo, Math.min(vm, c.vA, c.vt));
-  return [f(lo), f(hi)];
+// Where the ship can circle: at D, on any orbit between A's and the trip's, or on the trip just before it meets B. The game
+// takes any moment of the recorded trip that is on record, but none beside B (nearer than 2.5 km). A coast in time warp is
+// on record only where it starts and ends, so the page takes the ship out of warp a minute before the meeting: a fast one
+// has its place there, and in a slow one, between two orbits of almost one height, the ship is beside B by then.
+// lo, hi: the speeds of the recorded flight at the place.
+const OUT = 60,
+  BESIDE = 2500;
+function places(c) {
+  const h = Math.sqrt(c.mu * c.aB * (1 - c.eB * c.eB)),
+    vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at)),
+    // B at M: along its way, up or down, and out of the ship's plane
+    along = h / c.rM,
+    up = (c.mu / h) * c.eB * Math.sin(c.nM),
+    pass = Math.hypot(along * Math.cos(c.tilt) - vM, along * Math.sin(c.tilt), up),
+    o = [{ r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) }];
+  if (pass * OUT > BESIDE) {
+    const r = c.rM + 0.5 * (vM * vM - c.mu / c.rM) * (OUT * OUT) / c.rM,
+      v = Math.sqrt(c.mu * (2 / r - 1 / c.at));
+    o.push({ r, lo: v, hi: v });
+  }
+  return o.map((p) => reach(c, p));
+}
+// la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
+// the game, a body without air has no lower limit but its ground.
+const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
+function reach(c, p) {
+  const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
+  p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
+  return p;
+}
+// how far B may be from its place for a flight as recorded: 3 degrees, less on a very short trip
+const slack = (c) => Math.max(1, Math.min(c.TB * TOL, (0.05 * c.tau) / 1.55));
+function lims(c) {
+  return [Math.min(...c.pl.map((p) => p.la[0])), Math.max(...c.pl.map((p) => p.la[1]))];
 }
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
+// the extra fuel of an orbit with a lap of Tp, and the place it is flown at; null when no place allows it
 function cost(c, Tp) {
-  const v = Math.sqrt(c.mu * (2 / c.rD - 1 / smaOf(c, Tp)));
-  return Math.max(0, 2 * (Math.min(c.vA, c.vt) - v), 2 * (v - Math.max(c.vA, c.vt)));
+  let b = null;
+  c.pl.forEach((p, i) => {
+    if (Tp < p.la[0] - 1e-6 || Tp > p.la[1] + 1e-6) return;
+    const v = Math.sqrt(c.mu * (2 / p.r - 1 / smaOf(c, Tp))),
+      x = Math.round(200 * Math.max(0, p.lo - v, v - p.hi)) / 100;
+    if (!b || x < b[0]) b = [x, i];
+  });
+  return b;
 }
 function sameGen(c, due, ph) {
   const lim = c.lim,
+    e0 = slack(c),
     k0 = Math.ceil(due / c.TA - 1e-9);
-  let m = Math.ceil((k0 * c.TA + c.tau - ph - 0.5) / c.TB);
-  for (let z = 0; z < 800; z++, m++) {
+  let m = Math.ceil((k0 * c.TA + c.tau - ph - e0) / c.TB);
+  for (let z = 0; z < 2000; z++, m++) {
     const dock = ph + m * c.TB;
     let b = null;
-    for (let k = k0; k * c.TA + c.tau <= dock + 0.5; k++) {
+    for (let k = Math.floor((dock - c.tau + e0) / c.TA); k >= k0; k--) {
       const E = dock - c.tau - k * c.TA;
-      let q = null;
-      if (Math.abs(E) <= 0.5) q = [0, 0, -k, 0];
-      else
-        for (
-          let n = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
-          n <= Math.min(400, Math.floor(E / lim[0] + 1e-12));
-          n++
-        ) {
-          const x = Math.round(cost(c, E / n) * 100) / 100;
-          if (!q || x < q[0]) q = [x, n, -k, E / n];
-          if (!x) break;
-        }
-      if (q && (!b || q[0] < b[0] || (q[0] == b[0] && (q[1] < b[1] || (q[1] == b[1] && q[2] < b[2]))))) b = q;
+      if (Math.abs(E) <= e0) {
+        b = { x: 0, n: 0, k, Tp: 0, at: 0 };
+        break;
+      }
+      const n0 = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
+      if (n0 > 400 || (b && !b.x && n0 >= b.n)) break;
+      for (let n = n0; n <= Math.min(400, Math.floor(E / lim[0] + 1e-12)); n++) {
+        const x = cost(c, E / n);
+        // the least fuel, then the fewest laps, then the latest launch
+        if (x && (!b || x[0] < b.x || (x[0] == b.x && n < b.n))) b = { x: x[0], n, k, Tp: E / n, at: x[1] };
+        if (x && !x[0]) break;
+      }
     }
-    if (b) {
-      const L = -b[2] * c.TA;
-      return { L, G: dock - c.tau, E: dock, dock, n: b[1], x: b[0], Tp: b[3], nb: 0, ok: true };
-    }
+    if (!b) continue;
+    const L = b.k * c.TA,
+      r = { L, dock, x: b.x, ok: true };
+    if (!b.n) return { ...r, G: L, E: dock, n: 0, Tp: 0, nb: 0 };
+    if (b.at) return { ...r, G: L, E: L + c.tau, n: 0, Tp: 0, nb: b.n, Tb: b.Tp };
+    return { ...r, G: dock - c.tau, E: dock, n: b.n, Tp: b.Tp, nb: 0 };
   }
   return null;
 }
@@ -1931,7 +1997,7 @@ function why() {
   let s;
   if (c.kind == "pad") s = whyPad(c);
   else if (c.kind == "same")
-    s = `The ship circles between the two orbits until B is in place. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
+    s = `The ship circles until B is in place: after leaving A or, where it meets B fast, near the height of B. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
     const w = c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
@@ -2005,8 +2071,15 @@ function frSame(c, { i, r, s }) {
     S = pos(c.mu, c.rD, r2, t - r.L);
     cir = path(c.rD, r2, 0, TAU, (q) => V.pr(q));
     say = `Ship ${i + 1} circles, lap ${k} of ${r.n}, ${dur(r.Tp)} each, while B moves into place.`;
+  } else if (s[0] == "b") {
+    const r2 = 2 * smaOf(c, r.Tb) - c.rM,
+      k = Math.min(r.nb, Math.floor((t - r.E) / r.Tb) + 1),
+      half = (q) => [-q[0], -q[1]];
+    S = half(pos(c.mu, c.rM, r2, t - r.E));
+    cir = path(c.rM, r2, 0, TAU, (q) => V.pr(half(q)));
+    say = `Ship ${i + 1} circles close to the height of B, lap ${k} of ${r.nb}, ${dur(r.Tb)} each, while B moves into place.`;
   } else {
-    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.dock - c.tau)));
+    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.nb ? r.L : r.dock - c.tau)));
     say = r.ok
       ? `Ship ${i + 1} flies to B and docks at M.`
       : `Ship ${i + 1} flies to B, but it started at D while A was somewhere else.`;
@@ -2291,7 +2364,7 @@ function runs() {
     R.slice(0, 5)
       .map(
         (r, i) =>
-          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : r.n + (x ? "" : r.n == 1 ? " lap" : " laps")}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
+          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : x ? r.n : `${r.n + r.nb} lap${r.n + r.nb == 1 ? "" : "s"}${r.nb ? " near B" : ""}`}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
       )
       .join("") +
     "</tbody>";
@@ -2614,8 +2687,11 @@ frame();
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
 const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
+// wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
-function build(stops, back) {
+const waits = (S) => (S[0].g && S[1] && !S[1].g && S[1].b == S[0].b ? S[0].wl || 0 : 0);
+// at: the places of the stations at time 0, when another recording has set them already
+function build(stops, back, wl = waits(stops), at = null) {
   const S = back ? [...stops, { ...stops[0] }] : stops,
     ob = {},
     P = S.map((s, i) => {
@@ -2648,6 +2724,7 @@ function build(stops, back) {
     });
   const ang = (o, t) => (o.th == null ? (o.th = ((o.no * 137.5) % 360) * RAD) : o.th) + (TAU * t) / o.T,
     legs = [];
+  if (at) for (const k in ob) ob[k].th = at[k];
   let t = 0;
   for (let i = 0; i < P.length - 1; i++) {
     const X = P[i],
@@ -2672,17 +2749,18 @@ function build(stops, back) {
         l.kind = "same";
         l.c = c;
         l.off = X.up + c.tau + Y.dn;
+        l.w = i ? 0 : wl * X.o.quarter * 4;
         const C = X.sw + Math.PI + Y.sd,
           wx = TAU / X.o.T,
           wy = TAU / Y.o.T;
         l.s0 = t;
-        if (Y.o.th == null) Y.o.th = ang(X.o, t) + C - wy * (t + l.off);
+        if (Y.o.th == null) Y.o.th = ang(X.o, t) + C - wy * (t + l.off + l.w);
         else if (Math.abs(wx - wy) > 1e-9) {
           const f = ang(X.o, t) + C - ang(Y.o, t + l.off),
             d = wx - wy;
           l.s0 = t + mod(d > 0 ? -f : f, TAU) / Math.abs(d);
         }
-        l.e0 = l.s0 + l.off;
+        l.e0 = l.s0 + l.off + l.w;
         l.x = { ...c, TA: X.o.T, TB: Y.o.T, tau: l.off };
       }
     } else {
@@ -2733,7 +2811,10 @@ function build(stops, back) {
   }
   for (const k in ob) ang(ob[k], 0);
   const cr = legs.findIndex((l) => l.kind == "cross");
-  return { P, legs, ob: Object.values(ob), ang, cr, end0: legs[legs.length - 1].e0 };
+  const R = { P, legs, ob: Object.values(ob), ang, cr, end0: legs[legs.length - 1].e0 };
+  // the same stations, met by a flight that goes up at once
+  if (wl) R.best = build(stops, back, 0, Object.fromEntries(R.ob.map((o) => [o.key, o.th])));
+  return R;
 }
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
 // ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
@@ -2769,10 +2850,9 @@ function fly(l, due) {
       ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
       : sameGen(l.x, due - l.s0, l.e0 - l.s0);
     if (!r) return null;
-    r = { ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
+    r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
-    r.E = r.dock - l.Y.dn;
-    r.nb = 0;
+    r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };
@@ -2833,9 +2913,10 @@ function phases(R, o) {
   });
   return p;
 }
-function runsNew(R, N = 12) {
-  const o = [];
-  let d = R.end0,
+function runsNew(R0, N = 12) {
+  const o = [],
+    R = R0.best || R0;
+  let d = R0.end0,
     g = -1;
   for (let i = 0; i < N; i++) {
     const r = runNew(R, d, g);
@@ -2846,7 +2927,7 @@ function runsNew(R, N = 12) {
     if (R.cr >= 0 && r.end - r.L > R.legs[R.cr].c.P) {
       d = r.L + 1;
       g = r.o[R.cr].G + 1;
-      R.over = true;
+      R0.over = true;
     }
   }
   return o;
@@ -2855,7 +2936,7 @@ function runsNew(R, N = 12) {
 function lost(l, F, sh) {
   const c = l.c;
   if (l.kind != "cross") return false;
-  if (c.m1 || c.m2) return true;
+  if (l !== F && (c.m1 || c.m2)) return true;
   if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
   const m = c.k1 || c.k2;
   return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
@@ -2934,7 +3015,7 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
-// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// Between two stations round one body today's game circles as the optimized view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
 function oldCircling(R, d) {
   const o = [];
@@ -2962,6 +3043,22 @@ function oldCircling(R, d) {
   });
   return o;
 }
+// From the ground to the one station of a route that never leaves its planet: the whole recorded flight is turned with the
+// planet and leaves whenever the station passes. A stop on the ground on the way is cut short, and such a route keeps its windows.
+function oldTurned(R) {
+  const P = R.P,
+    A = P[0].o,
+    st = P.filter((p) => !p.g).map((p) => p.o);
+  if (
+    !P[0].g ||
+    !st.length ||
+    P.some((p, i) => p.b != P[0].b || (i && i < P.length - 1 && p.g)) ||
+    new Set(st).size > 1
+  )
+    return 0;
+  const q = Math.abs(1 / A.T - 1 / st[0].T);
+  return q * A.T < 1e-7 ? 0 : 1 / q;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -2975,7 +3072,29 @@ function runsOld(R, N = 12) {
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
   const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
+  const pass = oldTurned(R);
   for (let i = 0; i < N; i++) {
+    if (pass) {
+      const sh = Math.ceil((d - l0.s0) / pass - 1e-9) * pass,
+        r = pack(
+          R,
+          R.legs.map((l) => ({
+            l,
+            L: l.s0 + sh,
+            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up),
+            dock: l.e0 + sh,
+            n: 0,
+            nb: 0,
+            x: 0,
+            miss: 0,
+            E: l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn),
+          })),
+        );
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     if (circles) {
       const r = pack(R, oldCircling(R, d));
       r.old = true;
@@ -2997,13 +3116,15 @@ function runsOld(R, N = 12) {
       const c = F.c,
         Y = F.Y;
       at = parked;
-      if (c.turn) {
+      if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
-        hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
+        // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
+        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
-        const m = c.k2 || c.k1,
-          tm = O[m].T,
-          fits = [{ T: tm, tol: O[m].soi / ((TAU * O[m].a) / tm), still: 1 }];
+        // the moon back at its recorded place; between two moons both of them
+        const ms = [c.k1, c.k2].filter(Boolean),
+          fits = ms.map((m) => ({ T: O[m].T, tol: (O[m].soi * O[m].T) / (TAU * O[m].a), still: 1 })),
+          tm = fits[0].T;
         R.P.forEach((p, z) => {
           if (z && p.g && !(X.g && p.b == X.b) && !fits.some((f) => f.g == p.b))
             fits.push({ T: p.o.T, tol: p.o.T / 72, g: p.b });
@@ -3022,15 +3143,38 @@ function runsOld(R, N = 12) {
           const t0 = fits[0].tol,
             w = fits.length > 1 ? t0 : 0,
             sp = Math.max(10, Math.min(...fits.map((f) => f.tol)) / 2);
-          for (let k = Math.ceil(due / tm - 1e-9), z = 0; z < 800 && L == null; z++, k++)
+          let miss = Infinity,
+            by = null;
+          for (let k = Math.ceil(due / tm - 1e-9), z = 0; z < 4096 && L == null; z++, k++)
             for (let u = -w; u <= w; u += sp) {
               const s = k * tm + u;
-              if (s >= due - 1 && fits.every((f) => Math.abs(near(s, f.T)) <= f.tol)) {
+              if (s < due - 1) continue;
+              // nothing in 4,096 fits: the one with the smallest worst miss, as oldGround does
+              let e = 0,
+                ok = true,
+                st = true;
+              for (const f of fits) {
+                const g = Math.abs(near(s, f.T));
+                if (g > e) e = g;
+                if (g > f.tol) {
+                  ok = false;
+                  if (f.st) st = false;
+                }
+              }
+              if (ok) {
                 L = s;
                 break;
               }
+              if (st && e < miss) {
+                miss = e;
+                by = s;
+              }
             }
-          if (L == null) break;
+          if (L == null) {
+            if (by == null) break;
+            L = by;
+            nf = true;
+          }
         }
       }
     } else if (tl) {
@@ -3038,7 +3182,7 @@ function runsOld(R, N = 12) {
         tol = T / 120;
       at = tl;
       if (X.g) {
-        const r = oldGround({ day: X.o.T, due, fits: [{ T, tol, st: 1 }], lap, hi: 10 });
+        const r = oldGround({ day: X.o.T, due, fits: [{ T, tol, st: 1 }], lap, lo: Math.min(0, 1 - tl.w / lap), hi: 10 });
         if (!r) break;
         L = r.L;
         nf = r.near;
@@ -3062,6 +3206,12 @@ function runsOld(R, N = 12) {
           L = Tm;
         }
       }
+    } else if (!X.g && R.legs.some((l) => l.Y.g)) {
+      // from a station to the ground below it: the station back at its recorded place, and the ground within 5 degrees
+      const T = rot(X.b),
+        r = oldGround({ day: X.o.T, due, fits: [{ T, tol: T / 72 }] });
+      L = r.L;
+      nf = r.near;
     } else L = X.g && !anyOrbit ? due : Math.ceil(due / X.o.T - 1e-9) * X.o.T;
     let sh = L;
     const lab = (r, x, Tp) => {
@@ -3076,7 +3226,12 @@ function runsOld(R, N = 12) {
       const r = { l, x: 0, n: 0, nb: 0, due: 0 };
       r.L = l.s0 + sh;
       r.G = r.L + (l.kind == "hop" ? 0 : l.X.up);
-      if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
+      if (l.w) {
+        r.G += l.w + ex;
+        r.n = Math.round((l.w + ex) / lap);
+        r.Tp = lap;
+        sh += ex;
+      } else if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
       if (l === cl) lab(r, co, l.c.Tt);
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
       if (l === F && hold > 1) {
@@ -3089,7 +3244,7 @@ function runsOld(R, N = 12) {
       const T = l.Y.o.T,
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
-      const aim = l === F && hold > 1;
+      const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
         : l.kind == "hop" || aim
@@ -3105,6 +3260,12 @@ function runsOld(R, N = 12) {
             ? ((Math.abs(u) * TAU) / X.o.T) * (X.g ? O[X.b].R : X.o.r)
             : 0;
       }
+      // a trip from a moon to another planet leaves where the moon was
+      if (l === F && l.c.anc == "Sun" && l.c.m1) {
+        const m = O[l.c.m1],
+          u = (Math.abs(near(r.L - l.s0, m.T)) * TAU * m.a) / m.T;
+        if (u > m.soi) r.miss0 = u;
+      }
       return r;
     });
     const r = pack(R, q);
@@ -3116,10 +3277,117 @@ function runsOld(R, N = 12) {
   return o;
 }
 
+// ---- how each trip of a route is timed: the situation it is, today's rule and the optimized one, in the words and under the
+// names of docs/dev/route-and-loop-rules.md. Change both together.
+const HOW = {
+  "ground-to-station": {
+    old: "Waits for a day when the station is back at its recorded place. May add up to 10 laps in a low orbit.",
+    plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
+    st: "Being built. The straight way up is not built.",
+  },
+  "station-to-station": {
+    old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    plan: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    st: "Built for the first two trips of a route round one body.",
+  },
+  "next-station": {
+    old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    plan: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    st: "Built for the first two trips of a route round one body.",
+  },
+  "orbit-to-landing": {
+    old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
+    plan: "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
+    st: "Not built.",
+  },
+  "planet-to-own-moon": {
+    old: "Waits until the moon is back at its recorded place.",
+    plan: "Turns the whole path to where the moon is now.",
+    st: "Not built.",
+  },
+  "planet-to-tilted-moon": {
+    old: "Waits until the moon is back at its recorded place.",
+    plan: "Waits for the moon too, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided: this moon's orbit is tilted or stretched.",
+  },
+  "moon-to-moon": {
+    old: "Waits until both moons are back at their recorded places.",
+    plan: "Turns the whole path when both moons stand to each other as in the flight. Circles until the stations are in place.",
+    st: "Not decided.",
+  },
+  "planet-to-planet": {
+    old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
+    plan: "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
+    st: "Not built.",
+  },
+  "station-to-planet": {
+    old: "A new path for every launch window. Waits far out from the target until the place there fits.",
+    plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
+    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel.",
+  },
+  "moon-to-planet": {
+    old: "A new path for every launch window. The place of the moon it leaves is not timed.",
+    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided.",
+  },
+  "planet-to-far-moon": {
+    old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
+    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided.",
+  },
+  "ground-to-ground": {
+    old: "Leaves at once, as recorded.",
+    plan: "Leaves at once, as recorded.",
+    st: "Built.",
+  },
+};
+function situation(l, i) {
+  const { X, Y, c } = l;
+  if (l.kind == "hop") return "ground-to-ground";
+  if (l.kind == "same")
+    return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
+  if (c.anc == "Sun")
+    return c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
+  if (c.turn) return "moon-to-moon";
+  return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
+}
+// Today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
+// between stations. The rest is flown as recorded. This says for one trip what runsOld does.
+function today(R, l, i, text) {
+  const l0 = R.legs[0],
+    X = l0.X,
+    F = R.legs[R.cr],
+    both = (l) => l.kind == "same" && !l.X.g && !l.Y.g,
+    none = "As recorded, not timed.",
+    // on a trip to a moon the launch waits for the first station and for every ground elsewhere too (fits in runsOld)
+    st1 = R.P.find((s, j) => j && !s.g && s.o != X.o),
+    fits = (p) => F.c.anc != "Sun" && (p.g ? !(X.g && p.b == X.b) : p === st1 && !(p.b == X.b && !X.g));
+  if (l.kind == "hop")
+    return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
+  if (F) {
+    if (l === F)
+      return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
+    return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
+  }
+  if (both(l0)) return i < 2 && both(l) ? text : none;
+  const ti = R.P.findIndex((s, j) => j && !s.g && s.o != X.o && s.b == X.b);
+  if (ti < 0) return !X.g && l.Y.g ? (i ? "The launch also waits for this ground." : text) : none;
+  if (i < ti - 1) return `As recorded. The launch waits until ${ti < 9 ? "stop " + R.P[ti].o.no : "a later stop"} is in place.`;
+  if (i == ti - 1)
+    return X.g ? text : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
+  return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
+}
+function methods(R) {
+  return R.legs.map((l, i) => {
+    const id = situation(l, i);
+    return { l, id, ...HOW[id], old: today(R, l, i, HOW[id].old) };
+  });
+}
+
 // ---- whole routes: the page part
 const E = (i) => document.getElementById(i),
   MO = [
-    ["plan", "Planned rules"],
+    ["plan", "Optimized"],
     ["old", "Today's game"],
   ];
 let ST = [],
@@ -3145,16 +3413,53 @@ const nm = (p) => "stop " + p.o.no,
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
+  KS = (h = 150) => OR("Kerbin", h),
+  MS = () => OR("Mun", 20),
+  MB = () => GD("Mun", 10, 20),
+  NS = () => OR("Minmus", 20),
+  NB = () => GD("Minmus", 0, 10),
+  DS = () => OR("Duna", 60),
+  DB = () => GD("Duna", 10, 40),
+  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
   EXR = [
-    ["Space Center to station", () => [[ksc(), OR("Kerbin", 150)], false]],
-    ["Three stations in a row", () => [[OR("Kerbin", 100), OR("Kerbin", 250), OR("Kerbin", 500)], false]],
-    ["Station, Mun station, Mun base", () => [[OR("Kerbin", 100), OR("Mun", 20), GD("Mun", 10, 20)], false]],
-    ["Mun base to Mun station", () => [[GD("Mun", 5, 30), OR("Mun", 20)], false]],
-    ["Space Center, station, Minmus base", () => [[ksc(), OR("Kerbin", 100), GD("Minmus", 0, 10)], false]],
-    ["Space Center to Duna base", () => [[ksc(), GD("Duna", 10, 40)], false]],
-    ["Duna and Ike tour", () => [[ksc(), OR("Kerbin", 100), OR("Duna", 60), GD("Ike", 0, 0)], false]],
-    ["Laythe base to Vall station", () => [[GD("Laythe", 5, 60), OR("Laythe", 70), OR("Vall", 20)], false]],
-    ["Kerbin hop", () => [[ksc(), GD("Kerbin", 20, 10)], false]],
+    ["From the Space Center (KSC)"],
+    ["KSC to Kerbin station", () => [ksc(), KS()]],
+    ["KSC to Kerbin base", () => [ksc(), GD("Kerbin", 20, 10)]],
+    ["KSC to Mun station", () => [ksc(), MS()]],
+    ["KSC to Mun base", () => [ksc(), MB()]],
+    ["KSC to Minmus station", () => [ksc(), NS()]],
+    ["KSC to Minmus base", () => [ksc(), NB()]],
+    ["KSC to Duna station", () => [ksc(), DS()]],
+    ["KSC to Duna base", () => [ksc(), DB()]],
+    ["KSC to Ike station", () => [ksc(), OR("Ike", 20)]],
+    ["From a Kerbin station at 150 km"],
+    ["Kerbin station to a higher station", () => [KS(), KS(500)]],
+    ["Kerbin station to a lower station", () => [KS(), KS(100)]],
+    ["Kerbin station to KSC", () => [KS(), ksc()]],
+    ["Kerbin station to Mun station", () => [KS(), MS()]],
+    ["Kerbin station to Mun base", () => [KS(), MB()]],
+    ["Kerbin station to Minmus station", () => [KS(), NS()]],
+    ["Kerbin station to Minmus base", () => [KS(), NB()]],
+    ["Kerbin station to Duna station", () => [KS(), DS()]],
+    ["Kerbin station to Duna base", () => [KS(), DB()]],
+    ["From other places"],
+    ["Mun base to Mun station", () => [MB(), MS()]],
+    ["Mun station to Mun base", () => [MS(), MB()]],
+    ["Mun station to Kerbin station", () => [MS(), KS()]],
+    ["Mun station to Minmus station", () => [MS(), NS()]],
+    ["Minmus base to Kerbin station", () => [NB(), KS()]],
+    ["Minmus station to Duna station", () => [NS(), DS()]],
+    ["Laythe base to Vall station", () => [GD("Laythe", 5, 60), OR("Vall", 20)]],
+    ["With stops on the way"],
+    ["KSC, Kerbin station, higher station", () => [ksc(), KS(), KS(500)]],
+    ["Three Kerbin stations", () => [KS(), KS(250), KS(500)]],
+    ["KSC, Kerbin station, Mun station", () => [ksc(), KS(), MS()]],
+    ["KSC, Mun station, Mun base", () => [ksc(), MS(), MB()]],
+    ["KSC, Minmus station, Minmus base", () => [ksc(), NS(), NB()]],
+    ["KSC, Kerbin station, Mun station, Mun base", () => [ksc(), KS(), MS(), MB()]],
+    ["KSC, Duna station, Duna base", () => [ksc(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Duna base", () => [ksc(), KS(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Ike base", () => [ksc(), KS(), DS(), GD("Ike", 0, 0)]],
   ];
 // ---- why a wait happens
 const inPlace = (l) => {
@@ -3174,10 +3479,12 @@ function why2(p) {
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
   if (p.k == "circ")
-    return l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
+    return l.w && mo == "old"
+      ? "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
+      : l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
   if (p.k == "circ2")
     return r.hold
-      ? "today the ship is held far out until the landing site is under it"
+      ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
       : Y.g
         ? "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
@@ -3525,11 +3832,22 @@ function one() {
           ms =
             mo == "old" && k && z.miss
               ? `<br><b>${z.miss >= 1e9 ? `${The(z.l.c.k2 || z.l.c.k1 || z.l.Y.b)} is somewhere else` : `${cap(nm(z.l.Y))} is ${km(Math.round(z.miss / 1e3))} away`}</b>`
-              : mo == "old" && !j && z.miss0
+              : mo == "old" && z.miss0 && (!j || r.ph[j - 1].r !== z)
                 ? `<br><b>${cap(nm(z.l.X))} is ${km(Math.round(z.miss0 / 1e3))} away</b>`
                 : "";
         return `<tr data-j="${j}"><td class="l"><button type="button" class="ln">${what(p)}</button>${w ? `<br><small>${w}</small>` : ""}${ms}</td><td>${ck(p.a - T0)}</td><td>${dur(p.b - p.a)}</td></tr>`;
       })
+      .join("") +
+    "</tbody>";
+}
+function how() {
+  E("rhow").innerHTML =
+    "<thead><tr><th>Trip</th><th>Today's game</th><th>Optimized</th><th>State</th></tr></thead><tbody>" +
+    methods(R)
+      .map(
+        (m) =>
+          `<tr><td><b>${cap(nm(m.l.X))} to ${nm(m.l.Y)}</b><br><small>${m.id}</small></td><td>${m.old}</td><td>${m.plan}</td><td>${m.st}</td></tr>`,
+      )
       .join("") +
     "</tbody>";
 }
@@ -3624,7 +3942,7 @@ function solve() {
 function show() {
   if (!R) {
     E("rorb").innerHTML = '<text x="280" y="250" text-anchor="middle">No flight found between these places</text>';
-    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = "";
+    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = E("rhow").innerHTML = "";
     E("rsay").textContent = "";
     E("rbad").textContent = "";
     return;
@@ -3637,6 +3955,7 @@ function show() {
   lines();
   nums();
   one();
+  how();
   tickR();
 }
 function tickR() {
@@ -3757,9 +4076,11 @@ function edit() {
         d = (n) => `data-i="${i}" data-p="${n}"`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
 <div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}</select></label><label>Place<select ${d("g")}><option value="0">Orbit</option>${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>Ground</option>` : ""}</select></label></div>
-${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
+${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
 }
+const rising = () => ST[0].g && ST[1] && !ST[1].g && ST[1].b == ST[0].b,
+  laps = (n) => (n ? `${n} lap${n > 1 ? "s" : ""}` : "not at all");
 const lat = (v) => (Math.abs(v) < 0.5 ? "equator" : `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "south" : "north"}`),
   lon = (v) => `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "west" : "east"}`;
 const fixS = () => {
@@ -3813,6 +4134,9 @@ E("rst").oninput = (e) => {
     const z = ST.find((z) => z != s && !z.g && z.b == s.b && Math.abs(z.h - s.h) < 0.03 * (z.h + s.h));
     if (z) s.h = z.h;
     E("rh" + i).textContent = km(s.h);
+  } else if (p == "wl") {
+    s.wl = +q.value;
+    E("rwl0").textContent = laps(s.wl);
   } else {
     s[p] = +q.value;
     if (s.b == "Kerbin" && Math.abs(s.lat - KSC.lat) < 0.6 && Math.abs(s.lon - KSC.lon) < 0.6) {
@@ -3841,15 +4165,24 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-E("rex").innerHTML = EXR.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join("");
+{
+  let n = 0;
+  E("rex").innerHTML =
+    EXR.map(([t, f], i) =>
+      f
+        ? `<button type="button" data-i="${i}">${++n}. ${t}</button>`
+        : `${i ? "</div></div>" : ""}<div><p class="l">${t}</p><div class="exg">`,
+    ).join("") + "</div></div>";
+}
 function load(i) {
-  [ST, BK] = EXR[i][1]();
+  ST = EXR[i][1]();
+  BK = false;
   vw = "auto";
   solve();
   edit();
   E("rex")
     .querySelectorAll("button")
-    .forEach((b, j) => b.setAttribute("aria-pressed", i == j));
+    .forEach((b) => b.setAttribute("aria-pressed", i == b.dataset.i));
 }
 E("rex").onclick = (e) => {
   const b = e.target.closest("button");
@@ -3883,7 +4216,7 @@ seg(
   "r",
   view,
 );
-load(2);
+load(1);
 {
   const p = K()[1].ph.find((z) => z.k == "trip");
   T = p.a + 0.45 * (p.b - p.a);
