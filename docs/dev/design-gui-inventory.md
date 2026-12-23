@@ -8,6 +8,10 @@ Tracking Station ghost popup's `Warp to Spawn` is greyed on a looped mission's, 
 looped recording's replay, and its line reads `Recording: looped replay`; Real Spawn Control does not
 list one. No window, dialog, overlay, message or control joins.
 
+SURFACE CHANGE 2026-12-23, level rows on the multiplayer setup pages (owner, todo MP-CREATE-JOIN-PAGES): the
+label of a row is as tall as its control, with its text level with the box or the first choice, on Start New,
+Create, Join and the two pages Settings opens. No text, window or control joins.
+
 SURFACE CHANGE 2026-12-23, notes on the Continue page (multiplayer R1-26, todo MP-START-NEW-WINDOW): no
 producer, window, dialog or control joins, and nothing changes in single player. A row says
 `Shared folder not found. Sharing pauses until it is back.` or `Same game and player as <save>. Play only

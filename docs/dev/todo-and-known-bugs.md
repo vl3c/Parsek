@@ -1955,6 +1955,11 @@ Decided in it:
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
+- **A label stands level with its input box or its first choice, and the text in a box or beside a choice
+  is in the middle of it** (owner, 2026-12-23: "make sure input boxes and text align properly"). Stock puts a
+  label at the top of its row and the text of a box one unit above the middle. `RaceSetupMenuTests.CheckRows`
+  measures every such row of every page at UI scale 1, 1.5 and 2 (RACE-21, and RACE-9 for the two pages in
+  the game); at most 1 unit, 0.00 as flown.
 
 - **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
   what the creator picked. So far it is only written down: the check it governs is R1-20's.

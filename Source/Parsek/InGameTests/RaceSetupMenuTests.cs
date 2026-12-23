@@ -312,7 +312,7 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
         }
 
-        private static string Suffix(float scale)
+        internal static string Suffix(float scale)
         {
             return scale > 1.6f ? "-scale-2" : "-scale-1-5";
         }
@@ -583,6 +583,49 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(hidden < 0.02f, "the page opens at its top, hidden=" + hidden + ": " + measured);
             }
             CheckButtons();
+            CheckRows(window);
+        }
+
+        /// <summary>
+        /// Every label beside an input box, a toggle or a button is level with it, and so is the text in
+        /// it. Measured in the window's own units, which are pixels at UI scale 1.
+        /// </summary>
+        internal static void CheckRows(PopupDialog window)
+        {
+            const float most = 1f;
+            Transform frame = window.popupWindow.transform;
+            int rows = 0;
+            float worst = 0f;
+            foreach (DialogGUIHorizontalLayout row in Parts(window).OfType<DialogGUIHorizontalLayout>())
+            {
+                var parts = new List<DialogGUIBase>();
+                Walk(row, parts);
+                DialogGUIBase control = parts.FirstOrDefault(p => p is DialogGUITextInput
+                    || (p is DialogGUIToggle && !(p is DialogGUIToggleButton)) || p is DialogGUIButton);
+                if (control == null)
+                    continue;
+                float middle = frame.InverseTransformPoint((Corner(control.uiItem, 0) + Corner(control.uiItem, 1)) / 2f).y;
+                List<TMP_Text> texts = control.uiItem.GetComponentsInChildren<TMP_Text>().ToList();
+                DialogGUILabel label = row.children.OfType<DialogGUILabel>().FirstOrDefault();
+                if (label != null)
+                    texts.Add(label.text);
+                foreach (TMP_Text text in texts.Where(t => t.enabled && !string.IsNullOrWhiteSpace(t.text)))
+                {
+                    text.ForceMeshUpdate();
+                    if (text.textInfo.lineCount == 0)
+                        continue;
+                    TMP_LineInfo first = text.textInfo.lineInfo[0], last = text.textInfo.lineInfo[text.textInfo.lineCount - 1];
+                    float center = frame.InverseTransformPoint(text.transform.TransformPoint(
+                        new Vector3(0f, (first.ascender + last.descender) / 2f, 0f))).y;
+                    float off = center - middle;
+                    worst = Mathf.Max(worst, Mathf.Abs(off));
+                    ParsekLog.Verbose(Tag, "row text '" + text.text + "' is " + off.ToString("F2", CultureInfo.InvariantCulture)
+                        + " above the middle of its control, alignment=" + text.alignment);
+                    InGameAssert.IsTrue(Mathf.Abs(off) <= most, "the text '" + text.text + "' is " + off + " above the middle of its control");
+                }
+                rows++;
+            }
+            ParsekLog.Info(Tag, "rows level=" + rows + " worst=" + worst.ToString("F2", CultureInfo.InvariantCulture));
         }
 
         /// <summary>Every button of the window keeps stock's margin beside its text, in any language and at any scale.</summary>

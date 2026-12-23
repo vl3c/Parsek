@@ -102,6 +102,7 @@ namespace Parsek
         private readonly List<DialogGUILabel> typedText = new List<DialogGUILabel>();
         private readonly List<DialogGUIButton> nameButtons = new List<DialogGUIButton>();
         private readonly List<DialogGUIImage> playerColors = new List<DialogGUIImage>();
+        private readonly List<DialogGUILabel> rowLabels = new List<DialogGUILabel>();
         private RaceSetupArt art;
         private MenuNavigation keys;
         private DialogGUIButton firstKey;
@@ -228,6 +229,7 @@ namespace Parsek
             typedText.Clear();
             nameButtons.Clear();
             playerColors.Clear();
+            rowLabels.Clear();
             fields.Clear();
             InputLockManager.SetControlLock(session == null ? ControlTypes.MAIN_MENU : ControlTypes.All, LockId);
             art = session == null ? host.ReadArt() : readArtInGame();
@@ -414,6 +416,15 @@ namespace Parsek
             // A dark edge, so that each color, white or green, stands out from a light tile as from a dark one.
             foreach (DialogGUIImage color in playerColors)
                 color.uiItem.AddComponent<Outline>().effectColor = Color.black;
+            foreach (DialogGUILabel label in rowLabels)
+                label.text.alignment = TextAlignmentOptions.Left;
+            // Stock centers a choice's text by its letters, so one with a g or p in it stands higher.
+            foreach (Toggle choice in window.GetComponentsInChildren<Toggle>(true))
+            {
+                TMP_Text text = choice.transform.Find("Label")?.GetComponent<TMP_Text>();
+                if (text != null && text.alignment == TextAlignmentOptions.MidlineLeft)
+                    text.alignment = TextAlignmentOptions.Left;
+            }
             FitButtons(window);
             PrepareFields();
             // Unity's ToggleGroup.Start turns its first toggle on when none is, greyed or not.
@@ -490,7 +501,7 @@ namespace Parsek
         {
             return new List<DialogGUIBase>
             {
-                new DialogGUIHorizontalLayout(new DialogGUILabel("Players:", true), new DialogGUIFlexibleSpace(),
+                new DialogGUIHorizontalLayout(RowLabel("Players:"), new DialogGUIFlexibleSpace(),
                     new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
                         new DialogGUIToggleGroup(
                             new DialogGUIToggle(!multiplayerPicked, "Singleplayer", on => { if (on) multiplayerPicked = false; }, ControlWidth, ControlHeight),

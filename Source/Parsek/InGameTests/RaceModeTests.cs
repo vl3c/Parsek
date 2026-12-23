@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using KSP.UI;
 
 namespace Parsek.InGameTests
 {
@@ -270,25 +271,34 @@ namespace Parsek.InGameTests
                 dialog.ChangeFolder();
                 yield return RaceSetupMenuTests.Frames(5);
                 CheckPage(dialog, RaceSetupPage.ChangeFolder);
+                RaceSetupMenuTests.CheckRows(dialog.Popup);
                 yield return RaceSetupMenuTests.Shot("r118-shared-folder");
                 dialog.Press(RaceSetupAct.Cancel);
                 yield return RaceSetupMenuTests.Frames(3);
                 CheckClosed(dialog);
 
-                dialog.ChangePlayer();
-                yield return RaceSetupMenuTests.Frames(5);
-                if (session.FolderSeen == RaceStatus.FolderOk)
+                foreach (float scale in new[] { 0f, 1.5f, 2f })
                 {
-                    CheckPage(dialog, RaceSetupPage.ChangePlayer);
-                    yield return RaceSetupMenuTests.Shot("r118-name-and-suit");
-                    dialog.Press(RaceSetupAct.Cancel);
-                    yield return RaceSetupMenuTests.Frames(3);
+                    if (scale > 0f)
+                        UIMasterController.Instance.SetScale(scale);
+                    yield return RaceSetupMenuTests.Frames(5);
+                    dialog.ChangePlayer();
+                    yield return RaceSetupMenuTests.Frames(5);
+                    if (session.FolderSeen == RaceStatus.FolderOk)
+                    {
+                        CheckPage(dialog, RaceSetupPage.ChangePlayer);
+                        RaceSetupMenuTests.CheckRows(dialog.Popup);
+                        yield return RaceSetupMenuTests.Shot("r118-name-and-suit" + (scale > 0f ? RaceSetupMenuTests.Suffix(scale) : ""));
+                        dialog.Press(RaceSetupAct.Cancel);
+                        yield return RaceSetupMenuTests.Frames(3);
+                    }
+                    CheckClosed(dialog);
                 }
-                CheckClosed(dialog);
             }
             finally
             {
                 dialog.Close();
+                UIMasterController.Instance.SetScale(GameSettings.UI_SCALE);
             }
             InGameAssert.IsTrue(name == session.DisplayName && look == session.Look
                 && folder == (session.Local != null ? session.Local.SharedFolderPath : null), "Cancel changes nothing");
