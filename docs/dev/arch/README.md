@@ -866,7 +866,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
 | Missions * | 1,385 | 10% | 4% | 6% | 125,019 | 20% | 4% | 174 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,587 | 25% | 0% | 5 |
-| GameActions | 2,748 | 19% | 9% | 10% | 195,919 | 30% | 16% |  |
+| GameActions | 2,756 | 19% | 9% | 10% | 196,329 | 30% | 16% |  |
 | Logistics | 1,538 | 17% | 6% | 11% | 139,901 | 31% | 10% |  |
 | Recording | 4,586 | 21% | 14% | 7% | 360,698 | 31% | 19% |  |
 | RaceWorld | 328 | 24% | 16% | 8% | 16,904 | 31% | 19% |  |
@@ -879,9 +879,9 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 380 | 23% | 19% | 5% | 33,678 | 48% | 42% |  |
 | UI | 2,446 | 35% | 23% | 13% | 136,821 | 56% | 41% |  |
 | Ghost | 4,373 | 33% | 24% | 9% | 336,507 | 56% | 46% |  |
-| Controllers | 5,290 | 42% | 28% | 13% | 389,746 | 63% | 47% |  |
-| Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
-| Patches | 1,263 | 66% | 49% | 17% | 56,743 | 80% | 65% |  |
+| Controllers | 5,292 | 42% | 28% | 13% | 390,410 | 63% | 47% |  |
+| Config | 134 | 34% | 15% | 19% | 4,187 | 63% | 12% |  |
+| Patches | 1,266 | 66% | 49% | 17% | 56,816 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 45 seam calls.
 The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 

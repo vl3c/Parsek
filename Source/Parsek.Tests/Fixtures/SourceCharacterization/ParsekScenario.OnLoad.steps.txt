@@ -409,6 +409,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
+call ParsekScenario.ReconcileVesselEndsAtLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
@@ -586,6 +587,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
+call ParsekScenario.ReconcileVesselEndsAtLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
@@ -767,6 +769,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
+call ParsekScenario.ReconcileVesselEndsAtLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
@@ -961,6 +964,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
+call ParsekScenario.ReconcileVesselEndsAtLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
@@ -1139,6 +1143,7 @@ call CaptureSequence.CurrentHighWater
 call StockShadowTakeBack.NoteLoad
 call ParsekScenario.ResolveRowsHeldByLoadedState
 call LiveOnlyIncome.DropAfterTimeTravelLoad
+call ParsekScenario.ReconcileVesselEndsAtLoad
 call ParsekScenario.ReconcileRemovedReplayFlagsAtLoad
 call ParsekScenario.ReconcileUnrecordedDeparturesAtLoad
 call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel

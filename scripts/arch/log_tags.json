@@ -1200,14 +1200,17 @@
   },
   "FactCapture": {
    "levels": {
-    "INFO": 3,
-    "WARN": 2
+    "INFO": 6,
+    "VERBOSE": 2,
+    "WARN": 3
    },
    "modules": {
     "Config": 2,
+    "Controllers": 5,
+    "Patches": 1,
     "Recording": 3
    },
-   "sites": 5
+   "sites": 11
   },
   "FairingGhostVisual": {
    "helperSites": 5,
@@ -4057,16 +4060,16 @@
    "helperSites": 5,
    "levels": {
     "ERROR": 11,
-    "INFO": 490,
+    "INFO": 491,
     "VERBOSE": 237,
     "WARN": 195,
     "mixed": 3
    },
    "modules": {
-    "InGameTests": 935,
+    "InGameTests": 936,
     "TestCommands": 1
    },
-   "sites": 936
+   "sites": 937
   },
   "TestSub": {
    "levels": {
@@ -4372,7 +4375,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12916,
+  "sites": 12904,
   "tags": 372
  }
 }

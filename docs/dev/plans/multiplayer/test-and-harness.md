@@ -1302,8 +1302,9 @@ so it is flown last, and only in such a window (2026-12-22).
   `harness/lib/runindex.py`). RACE-20 is written on `b1-pad-craft` (stock-minimal, operator, tag
   `race`) and has never flown. It was written with no `RunTests` step, because none of its three
   categories existed. R3E-08 added `RaceFacts` (pinned `total=2`, the split loose until the first
-  flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R5-14 and R3E-13 add the
-  others with the category's first test.
+  flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R3E-13 added two
+  cells to it (`total=4`) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
+  the opt-out and requires both batch lines in one pattern; R5-14 adds the last.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
 
