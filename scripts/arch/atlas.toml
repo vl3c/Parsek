@@ -102,6 +102,9 @@ summary = "The recording itself: <span class=\"id\">Recording</span>, its tree, 
 [modules.RaceCore]
 summary = "The race's vocabulary and rules, headless: the race mark and its codec, the codecs of the race files, the seat rules, the checks and the plan of a new race, the race format constants and classifier, the child hooks of the race scenario node. It names nothing above the floor."
 
+[modules.RaceExport]
+summary = "What a player shares in a race, read from their own flights and missions and cut to one list of public keys. It never writes the model it reads, and it cannot name playback, map drawing or the live half of the race."
+
 [modules.RaceWorld]
 summary = "The live half of a race: rivals' flights as the ghost engine reads them, never as recordings of the player's own, and the race session with its two folders. It cannot name the ledger, the roster, rewind, missions or routes."
 

@@ -110,7 +110,7 @@ namespace Parsek
             }
             catch (Exception ex)
             {
-                reason = RaceCfgText.ParsePrefix + ex.GetType().Name;
+                reason = ex.GetType().Name;
             }
             if (link == null)
             {

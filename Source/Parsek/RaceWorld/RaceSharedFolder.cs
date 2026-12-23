@@ -29,31 +29,7 @@ namespace Parsek
 
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
         {
-            names = null;
-            string path;
-            if (!RaceFolder.TryResolve(root, relativeDirectory, out path, out reason))
-                return false;
-            try
-            {
-                var found = new List<string>();
-                foreach (string entry in Directory.EnumerateFileSystemEntries(path))
-                {
-                    if (found.Count == maxEntries)
-                    {
-                        reason = RaceReadReasons.TooManyEntries;
-                        return false;
-                    }
-                    found.Add(Path.GetFileName(entry));
-                }
-                found.Sort(StringComparer.Ordinal);
-                names = found.ToArray();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                reason = RaceFolder.ReasonOf(ex);
-                return false;
-            }
+            return RaceFolder.TryListNames(root, relativeDirectory, maxEntries, out names, out reason);
         }
 
         public bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason)

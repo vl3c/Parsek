@@ -745,7 +745,7 @@ lower layers.
 | --- | --- | --- |
 | floor | LogIO, Config, Core, Trajectory | the vocabulary every module leans on: logging and file I/O, settings, the Core kernel files, the trajectory math and data |
 | model | Recording, GameActions, Crew, RaceCore | the persistent model: recordings and their store, the ledger, the kerbal state the ledger books (`KerbalsModule`), the race mark and its formats (`RaceLink`) |
-| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceWorld | what the mod does with the model |
+| features | Ghost, Rewind, Missions, Logistics, MapRender, SwitchIntent, Reaim, Rendering, Display, RaceExport, RaceWorld | what the mod does with the model |
 | presentation | UI, Timeline | the windows and the timeline rows they show |
 | entry | Controllers, Patches | what KSP calls: the scene controllers (the composition roots that build the windows) and the Harmony patches |
 
@@ -859,26 +859,27 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 180 | 0% | 0% | 0% | 8,254 | 0% | 0% | 0 |
+| RaceCore * | 227 | 0% | 0% | 0% | 10,084 | 0% | 0% | 0 |
+| RaceExport | 21 | 10% | 5% | 5% | 1,701 | 2% | 1% |  |
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
-| RaceWorld | 181 | 7% | 4% | 2% | 8,913 | 6% | 5% |  |
+| RaceWorld | 187 | 6% | 4% | 2% | 9,097 | 6% | 4% |  |
 | LogIO | 300 | 9% | 6% | 3% | 11,050 | 14% | 9% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
 | Missions * | 1,385 | 10% | 4% | 6% | 125,019 | 20% | 4% | 174 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,587 | 25% | 0% | 5 |
 | GameActions | 2,748 | 19% | 9% | 10% | 195,919 | 30% | 16% |  |
 | Logistics | 1,538 | 17% | 6% | 11% | 139,901 | 31% | 10% |  |
-| Recording | 4,579 | 21% | 14% | 7% | 360,654 | 31% | 19% |  |
+| Recording | 4,581 | 21% | 14% | 7% | 360,667 | 31% | 19% |  |
 | Reaim * | 400 | 9% | 4% | 6% | 27,560 | 32% | 15% | 42 |
 | SwitchIntent | 94 | 26% | 5% | 20% | 9,073 | 32% | 1% |  |
 | MapRender | 840 | 15% | 7% | 8% | 34,977 | 34% | 20% |  |
-| Rewind | 1,385 | 20% | 8% | 12% | 121,380 | 34% | 12% |  |
+| Rewind | 1,386 | 20% | 8% | 12% | 121,395 | 34% | 12% |  |
 | Crew | 372 | 23% | 17% | 6% | 30,168 | 37% | 21% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 380 | 23% | 19% | 5% | 33,678 | 48% | 42% |  |
+| UI | 2,446 | 35% | 23% | 13% | 136,821 | 56% | 41% |  |
 | Ghost | 4,371 | 33% | 24% | 9% | 336,480 | 56% | 46% |  |
-| UI | 2,486 | 36% | 24% | 13% | 138,503 | 57% | 42% |  |
-| Controllers | 5,285 | 42% | 28% | 13% | 389,195 | 63% | 47% |  |
+| Controllers | 5,270 | 42% | 28% | 13% | 388,863 | 63% | 47% |  |
 | Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
 | Patches | 1,258 | 66% | 49% | 17% | 56,595 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 39 seam calls.
@@ -913,8 +914,9 @@ rules is headless however long its leak list.
   leaks.
 - **RaceCore**: the race-mode rules (multiplayer): the race mark's value,
   the codecs of the mark and of the race files over ConfigNode, the race
-  format constants, the seat rules, the folder ports, the checks and the plan
-  of a new race, the child handler contract, the race gate's decision, the
+  format constants, the seat rules, the folder ports, the exchange's file
+  names, hashes, standings and public state, the scan of the player's own standings, the
+  checks and the plan of a new race, the child handler contract, the race gate's decision, the
   race freeze and the look table. It names no game type and has no leaks. Only
   the floor, the UI and the entry layer may name it, and it names nothing above the
   floor (the `[forbidden]` edges in `modules.toml`, design 15.4).

@@ -1,0 +1,56 @@
+namespace Parsek
+{
+    /// <summary>
+    /// Where the exchange's files are (design 4.1), relative to the save's race directory, and the
+    /// longest path any of them can have.
+    /// </summary>
+    internal static class RacePaths
+    {
+        internal const string OwnStandings = "own/standings";
+
+        /// <summary>What <c>RaceFolder</c>'s safe write adds to a name while it writes: a dot, eight digits and <c>.tmp</c>.</summary>
+        internal const int TemporarySuffixLength = 13;
+
+        internal static string OwnStanding(int seq)
+        {
+            return OwnStandings + "/" + RaceFileNames.Standing(seq);
+        }
+
+        /// <summary>
+        /// The most characters a path has below the shared folder's own, the first separator
+        /// included: a ghost snapshot in <c>players/&lt;id&gt;/payload/</c>. The names in
+        /// <c>payload/trees/</c> are shorter.
+        /// </summary>
+        internal static int LongestSharedPath
+        {
+            get
+            {
+                return ("/" + RacePlayerFolders.DirectoryName + "/").Length + RaceIds.PlayerIdLength
+                    + "/payload/".Length + LongestFile;
+            }
+        }
+
+        /// <summary>
+        /// The same below a save's folder: a rival's ghost snapshot on its way in, in
+        /// <c>Parsek/Race/rivals/&lt;short id&gt;/incoming/</c>. The short id is counted with one
+        /// lengthening; only a made-up player id can need a second.
+        /// </summary>
+        internal static int LongestLocalPath
+        {
+            get
+            {
+                return "/Parsek/Race/rivals/".Length + RaceIds.ShortLength + RaceIds.ShortStep
+                    + "/incoming/".Length + LongestFile;
+            }
+        }
+
+        private static int LongestFile
+        {
+            get
+            {
+                return RaceFileNames.Payload(new string('x', RaceFileNames.MaxIdLength),
+                    new string('0', RaceHash.NameLength), RaceFileNames.GhostSuffix).Length + TemporarySuffixLength;
+            }
+        }
+    }
+}
