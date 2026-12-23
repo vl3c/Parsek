@@ -8347,23 +8347,41 @@ namespace Parsek.Tests
         internal const string SpawnControlLoopRecordingId = "rsc-loop-0001";
         internal const double SpawnControlLoopDurationSeconds = 60.0;
         internal const double SpawnControlLoopPeriodSeconds = 20.0;
+        internal const double SpawnControlLoopTrimSeconds = 15.0;
+        internal const string SpawnControlOverlapVesselName = "Spawn Control Overlap";
+        internal const string SpawnControlOverlapRecordingId = "rsc-loop-0002";
+        internal const double SpawnControlOverlapLat = -0.0871;
 
         /// <summary>
-        /// The same probe with the Recordings-tab Loop on: a <see cref="SpawnControlLoopDurationSeconds"/>
-        /// flight relaunched every <see cref="SpawnControlLoopPeriodSeconds"/>, so its second copy
-        /// launches while the recording's own end is still ahead. Real Spawn Control lists it for
-        /// its first run only. Consumer: <c>RSC-4-loop-replay-not-listed</c> (the
-        /// <c>spawn-control-loop</c> preset). The surface phase is what
-        /// <c>Recording.IsLoopableRecording</c> admits.
+        /// The same probe with the Recordings-tab Loop on and trimmed: a
+        /// <see cref="SpawnControlLoopDurationSeconds"/> flight whose first
+        /// <see cref="SpawnControlLoopTrimSeconds"/> repeat every
+        /// <see cref="SpawnControlLoopPeriodSeconds"/>. Its second copy flies while the recording's
+        /// own end is still ahead and no first run is out, so Real Spawn Control must not list it.
+        /// Consumer: <c>RSC-4-loop-replay-not-listed</c> (the <c>spawn-control-loop</c> preset). The
+        /// surface phase is what <c>Recording.IsLoopableRecording</c> admits.
         /// </summary>
         internal static RecordingBuilder SpawnControlLoopRecording(double baseUT)
             => LandedSpawnControlProbe(baseUT, SpawnControlLoopRecordingId,
                     SpawnControlLoopVesselName, SpawnControlLoopDurationSeconds)
                 .WithSegmentPhase("surface")
+                .WithLoopPlayback(true, SpawnControlLoopPeriodSeconds)
+                .WithLoopEndUT(baseUT + SpawnControlTargetStartOffsetSeconds + SpawnControlLoopTrimSeconds);
+
+        /// <summary>
+        /// Its untrimmed neighbour, ~30 m north: the whole flight relaunched every
+        /// <see cref="SpawnControlLoopPeriodSeconds"/>, so the first run is still out when the
+        /// second and third copies launch, and Real Spawn Control must keep its row.
+        /// </summary>
+        internal static RecordingBuilder SpawnControlOverlapRecording(double baseUT)
+            => LandedSpawnControlProbe(baseUT, SpawnControlOverlapRecordingId,
+                    SpawnControlOverlapVesselName, SpawnControlLoopDurationSeconds, SpawnControlOverlapLat)
+                .WithSegmentPhase("surface")
                 .WithLoopPlayback(true, SpawnControlLoopPeriodSeconds);
 
         private static RecordingBuilder LandedSpawnControlProbe(
-            double baseUT, string id, string vesselName, double durationSeconds)
+            double baseUT, string id, string vesselName, double durationSeconds,
+            double lat = SpawnControlTargetLat)
         {
             double t0 = baseUT + SpawnControlTargetStartOffsetSeconds;
             double tEnd = t0 + durationSeconds;
@@ -8376,7 +8394,7 @@ namespace Parsek.Tests
             for (int i = 0; i <= pointCount; i++)
             {
                 double ut = t0 + i * (durationSeconds / pointCount);
-                b.AddPoint(ut, SpawnControlTargetLat, SpawnControlTargetLon, SpawnControlTargetAlt);
+                b.AddPoint(ut, lat, SpawnControlTargetLon, SpawnControlTargetAlt);
             }
             b.AddTrackSection(
                 SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
@@ -8390,12 +8408,12 @@ namespace Parsek.Tests
                 VesselSnapshotBuilder.ProbeShip(vesselName,
                         pid: ScenarioWriter.DeriveVesselPersistentId(id))
                     .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
-                    .AsLanded(SpawnControlTargetLat, SpawnControlTargetLon, SpawnControlTargetAlt));
+                    .AsLanded(lat, SpawnControlTargetLon, SpawnControlTargetAlt));
             b.WithVesselSnapshot(
                 VesselSnapshotBuilder.ProbeShip(vesselName,
                         pid: ScenarioWriter.DeriveVesselPersistentId(id))
                     .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
-                    .AsLanded(SpawnControlTargetLat, SpawnControlTargetLon, SpawnControlTargetAlt));
+                    .AsLanded(lat, SpawnControlTargetLon, SpawnControlTargetAlt));
             return b;
         }
 
@@ -8501,32 +8519,38 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SpawnControlLoop_ItsSecondCopyLaunchesBeforeTheRecordingEnds()
+        public void SpawnControlLoop_OnlyTheTrimmedLoopIsWithoutAFirstRunAtItsSecondCopy()
         {
             const double saveUT = 21.16;
-            Recording rec = MaterializeSpawnSafetyRecording(
-                SpawnControlLoopRecording(saveUT), SpawnControlLoopRecordingId);
-            rec.LoopPlayback = true;
-            rec.LoopIntervalSeconds = SpawnControlLoopPeriodSeconds;
-            rec.SegmentPhase = "surface";
-            Assert.True(Recording.IsLoopableRecording(rec));
-            Assert.True(GhostPlaybackEngine.ShouldLoopPlayback(rec));
-            var committed = new List<Recording> { rec };
-            double t0 = saveUT + SpawnControlTargetStartOffsetSeconds;
-            Assert.False(GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0, t0 + 5.0, 0));
-            Assert.True(GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0,
-                t0 + SpawnControlLoopPeriodSeconds + 5.0, 1));
-            Assert.True(rec.EndUT > t0 + SpawnControlLoopPeriodSeconds + 5.0);
+            double secondCopyUT = saveUT + SpawnControlTargetStartOffsetSeconds
+                + SpawnControlLoopPeriodSeconds + 5.0;
+            foreach (bool trimmed in new[] { true, false })
+            {
+                Recording rec = trimmed
+                    ? MaterializeSpawnSafetyRecording(
+                        SpawnControlLoopRecording(saveUT), SpawnControlLoopRecordingId)
+                    : MaterializeSpawnSafetyRecording(
+                        SpawnControlOverlapRecording(saveUT), SpawnControlOverlapRecordingId);
+                Assert.True(Recording.IsLoopableRecording(rec));
+                Assert.Equal(rec.LoopEndUT, RoundTripTreeRecord(rec).LoopEndUT);
+                Assert.True(GhostPlaybackEngine.ShouldLoopPlayback(rec));
+                Assert.Equal(trimmed ? SpawnControlLoopTrimSeconds : SpawnControlLoopDurationSeconds,
+                    GhostPlaybackEngine.EffectiveLoopDuration(rec), 3);
+                Assert.True(rec.EndUT > secondCopyUT + SpawnControlLoopPeriodSeconds);
 
-            ConfigNode node = SpawnControlLoopRecording(saveUT).Build();
-            Assert.Equal("True", node.GetValue("loopPlayback"));
-            Assert.NotNull(node.GetNode("VESSEL_SNAPSHOT"));
+                var committed = new List<Recording> { rec };
+                Assert.False(GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0, saveUT + 6.0, 0));
+                Assert.True(GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0, secondCopyUT, 1));
+                Assert.Equal(trimmed,
+                    GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0, secondCopyUT, 0));
+            }
         }
 
         /// <summary>
-        /// Injects ONLY <see cref="SpawnControlLoopRecording"/> (the <c>spawn-control-loop</c>
-        /// preset behind <c>RSC-4-loop-replay-not-listed</c>): one committed single-recording
-        /// tree, no RewindPoint sidecar, timed off the target save's clock like
+        /// Injects <see cref="SpawnControlLoopRecording"/> and
+        /// <see cref="SpawnControlOverlapRecording"/> (the <c>spawn-control-loop</c> preset behind
+        /// <c>RSC-4-loop-replay-not-listed</c>): two committed single-recording trees, no
+        /// RewindPoint sidecar, timed off the target save's clock like
         /// <see cref="InjectSpawnControlTarget"/>.
         /// </summary>
         [Trait("Category", "Manual")]
@@ -8534,12 +8558,16 @@ namespace Parsek.Tests
         public void InjectSpawnControlLoop()
         {
             InjectSingleSubjectPreset("spawn-control-loop-fixture",
-                (writer, baseUT) => writer.AddRecordingAsTree(SpawnControlLoopRecording(baseUT)),
+                (writer, baseUT) => writer
+                    .AddRecordingAsTree(SpawnControlLoopRecording(baseUT))
+                    .AddRecordingAsTree(SpawnControlOverlapRecording(baseUT)),
                 content =>
                 {
                     Assert.Contains("vesselName = " + SpawnControlLoopVesselName, content);
                     Assert.Contains(SpawnControlLoopRecordingId, content);
+                    Assert.Contains(SpawnControlOverlapRecordingId, content);
                     Assert.Contains("loopPlayback = True", content);
+                    Assert.Contains("loopEndUT = ", content);
                 });
         }
 

@@ -148,5 +148,25 @@ namespace Parsek
                 return true;
             return currentUT - scheduleStartUT > duration + LoopTiming.BoundaryEpsilon;
         }
+
+        /// <summary>
+        /// The ghost of a recording that can still be its own flight: while copies overlap the
+        /// engine keeps the newest one as <paramref name="primary"/> and the older ones, the first
+        /// run included, in <paramref name="overlapCopies"/>. Returns the cycle-0 copy when it is
+        /// there, else <paramref name="primary"/>. Real Spawn Control measures and lists this one,
+        /// so the first run keeps its row after the next copy launches. Pure.
+        /// </summary>
+        internal static GhostPlaybackState ResolveFirstRunGhost(
+            GhostPlaybackState primary, IReadOnlyList<GhostPlaybackState> overlapCopies)
+        {
+            if (overlapCopies == null || primary == null || primary.loopCycleIndex <= 0)
+                return primary;
+            for (int c = 0; c < overlapCopies.Count; c++)
+            {
+                if (overlapCopies[c] != null && overlapCopies[c].loopCycleIndex == 0)
+                    return overlapCopies[c];
+            }
+            return primary;
+        }
     }
 }

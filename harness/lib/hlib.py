@@ -262,10 +262,12 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # RSC-1-real-spawn-control-warp.
                                         "spawn-control-target",
-                                        # spawn-control-loop: the same probe,
-                                        # 60 s long and LOOPED every 20 s (the
-                                        # Recordings tab's Loop), so its second
-                                        # copy launches before the recording ends.
+                                        # spawn-control-loop: the same probe
+                                        # twice, 60 s long and LOOPED every 20 s
+                                        # (the Recordings tab's Loop): one
+                                        # trimmed to 15 s, one whole, so only the
+                                        # second has its first run still out when
+                                        # the second copies launch.
                                         # `--filter InjectSpawnControlLoop`. No RP.
                                         # Consumer: RSC-4-loop-replay-not-listed.
                                         "spawn-control-loop",

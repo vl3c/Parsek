@@ -1409,7 +1409,8 @@ namespace Parsek
             string markerKey,
             Vector3d drawnPos,
             bool onLiveClock,
-            MapMarkerRenderer.MarkerClickContext context)
+            MapMarkerRenderer.MarkerClickContext context,
+            long loopCopyCycle = -1)
         {
             if (recording == null)
                 return false;
@@ -1417,7 +1418,8 @@ namespace Parsek
             GhostTrackingStationSelection.SelectRecordingMarker(
                 recordingIndex,
                 recording,
-                "atmospheric marker");
+                "atmospheric marker",
+                loopCopyCycle);
             LockStockActionsForAtmosphericGhostSelection("atmospheric marker");
             if (GhostTrackingStationSelection.HasSelectedGhost)
                 FocusSelectedGhost(
@@ -1525,7 +1527,7 @@ namespace Parsek
                 vtype,
                 context => OnAtmosphericMarkerClicked(
                     recordingIndexForClick, markerRecording, markerKey,
-                    markerPos, false, context));
+                    markerPos, false, context, cycle));
             FollowDrawnMarker(markerKey, markerPos);
 
             // GAP-1: per-INSTANCE marker-decision line, keyed by the SAME per-instance markerKey
@@ -1713,7 +1715,7 @@ namespace Parsek
                 return false;
             long copyCycle = GhostMapPresence.TryGetOverlapCycleForPid(selection.GhostPid, out _, out long cycle)
                 ? cycle
-                : -1;
+                : selection.LoopCopyCycle;
             return GhostPlaybackLogic.IsLoopReplay(
                 index,
                 RecordingStore.CommittedRecordings,
@@ -1723,7 +1725,7 @@ namespace Parsek
                 copyCycle);
         }
 
-        private static string BuildGhostPopupKey(
+        internal static string BuildGhostPopupKey(
             TrackingStationGhostSelectionInfo selection,
             double currentUT,
             bool loopReplay)
@@ -1737,7 +1739,12 @@ namespace Parsek
                     + phase;
             }
 
-            return "recording:" + (selection.RecordingId ?? "(none)") + ":" + phase;
+            // Copies of one recording share its id, and only the first may offer Warp to Spawn.
+            return "recording:" + (selection.RecordingId ?? "(none)")
+                + (selection.LoopCopyCycle >= 0
+                    ? "#" + selection.LoopCopyCycle.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty)
+                + ":" + phase;
         }
 
         internal static string BuildGhostPopupStatusPhase(

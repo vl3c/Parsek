@@ -163,7 +163,8 @@ namespace Parsek.Patches
             bool vesselSpawned,
             uint spawnedVesselPersistentId,
             bool hasRecording,
-            bool showPopup = true)
+            bool showPopup = true,
+            long loopCopyCycle = -1)
         {
             GhostPid = ghostPid;
             VesselName = vesselName ?? "Ghost";
@@ -176,6 +177,7 @@ namespace Parsek.Patches
             SpawnedVesselPersistentId = spawnedVesselPersistentId;
             HasRecording = hasRecording;
             ShowPopup = showPopup;
+            LoopCopyCycle = loopCopyCycle;
         }
 
         internal uint GhostPid { get; }
@@ -189,6 +191,12 @@ namespace Parsek.Patches
         internal uint SpawnedVesselPersistentId { get; }
         internal bool HasRecording { get; }
         internal bool ShowPopup { get; }
+
+        /// <summary>
+        /// The loop cycle of the clicked copy when several copies of one recording are out at once
+        /// (0 = the recording's own flight), negative when the ghost is the recording's only one.
+        /// </summary>
+        internal long LoopCopyCycle { get; }
     }
 
     /// <summary>
@@ -1190,7 +1198,10 @@ namespace Parsek.Patches
                 rec != null && rec.VesselSpawned,
                 rec != null ? rec.SpawnedVesselPersistentId : 0u,
                 rec != null,
-                showPopup);
+                showPopup,
+                GhostMapPresence.TryGetOverlapCycleForPid(vessel.persistentId, out _, out long copyCycle)
+                    ? copyCycle
+                    : -1);
             hasSelectedGhost = true;
 
             ParsekLog.Info("GhostMap",
@@ -1207,7 +1218,8 @@ namespace Parsek.Patches
         internal static void SelectRecordingMarker(
             int recordingIndex,
             Recording rec,
-            string source)
+            string source,
+            long loopCopyCycle = -1)
         {
             if (rec == null)
                 return;
@@ -1223,17 +1235,19 @@ namespace Parsek.Patches
                 rec.VesselSpawned,
                 rec.SpawnedVesselPersistentId,
                 hasRecording: true,
-                showPopup: true);
+                showPopup: true,
+                loopCopyCycle: loopCopyCycle);
             hasSelectedGhost = true;
 
             ParsekLog.Info("GhostMap",
                 string.Format(ic,
-                    "Selected Tracking Station ghost marker '{0}' recIndex={1} recId={2} source={3} showPopup={4}",
+                    "Selected Tracking Station ghost marker '{0}' recIndex={1} recId={2} source={3} showPopup={4} copyCycle={5}",
                     selectedGhost.VesselName,
                     selectedGhost.RecordingIndex,
                     selectedGhost.RecordingId ?? "(none)",
                     source ?? "(unknown)",
-                    selectedGhost.ShowPopup));
+                    selectedGhost.ShowPopup,
+                    selectedGhost.LoopCopyCycle));
         }
 
         internal static void ClearSelectedGhost(string reason)

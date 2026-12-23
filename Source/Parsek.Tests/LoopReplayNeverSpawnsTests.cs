@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using Parsek.Patches;
 using Xunit;
 
 namespace Parsek.Tests
@@ -80,6 +81,49 @@ namespace Parsek.Tests
             Assert.False(Replay(rec, 1300.0));
             Assert.False(Replay(rec, 1300.0, cycle: 0));
             Assert.True(Replay(rec, 1300.0, cycle: 1));
+        }
+
+        [Fact]
+        public void RealSpawnControl_ReadsTheFirstRunWhileItIsStillOut()
+        {
+            var first = new GhostPlaybackState { loopCycleIndex = 0 };
+            var second = new GhostPlaybackState { loopCycleIndex = 1 };
+            var newest = new GhostPlaybackState { loopCycleIndex = 2 };
+            Assert.Same(first, GhostPlaybackLogic.ResolveFirstRunGhost(first, null));
+            Assert.Same(first, GhostPlaybackLogic.ResolveFirstRunGhost(
+                newest, new List<GhostPlaybackState> { null, first, second }));
+            Assert.Same(newest, GhostPlaybackLogic.ResolveFirstRunGhost(
+                newest, new List<GhostPlaybackState> { second }));
+            Assert.Null(GhostPlaybackLogic.ResolveFirstRunGhost(null, new List<GhostPlaybackState> { first }));
+        }
+
+        [Fact]
+        public void TrackingStationPopup_ReopensWhenAnotherCopyOfTheRecordingIsClicked()
+        {
+            string Key(long cycle)
+            {
+                GhostTrackingStationSelection.SelectRecordingMarker(
+                    0, new Recording { RecordingId = "a", VesselName = "a" }, "test", cycle);
+                var selection = GhostTrackingStationSelection.SelectedGhost;
+                Assert.Equal(cycle, selection.LoopCopyCycle);
+                GhostTrackingStationSelection.ClearSelectedGhost("test");
+                return ParsekTrackingStation.BuildGhostPopupKey(selection, 1300.0, loopReplay: cycle > 0);
+            }
+            Assert.NotEqual(Key(0), Key(1));
+            Assert.NotEqual(Key(1), Key(2));
+            Assert.DoesNotContain("#", Key(-1));
+        }
+
+        [Fact]
+        public void TrackingStationMarkerClick_PassesItsCopysCycle()
+        {
+            string station = SourceTextCache.ReadAllText(Path.Combine(
+                ProjectRoot(), "Source", "Parsek", "Controllers", "ParsekTrackingStation.cs"));
+            int copy = station.IndexOf("private bool DrawOneTsOverlapInstanceMarker(", System.StringComparison.Ordinal);
+            int click = station.IndexOf("OnAtmosphericMarkerClicked(", copy, System.StringComparison.Ordinal);
+            Assert.True(copy >= 0 && click > copy);
+            Assert.Contains(", context, cycle)", station.Substring(click, 200));
+            Assert.Contains(": selection.LoopCopyCycle;", station);
         }
 
         [Fact]

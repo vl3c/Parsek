@@ -1611,7 +1611,7 @@ namespace Parsek
             foreach (var kvp in host.ghostStates)
             {
                 int i = kvp.Key;
-                GhostPlaybackState state = kvp.Value;
+                GhostPlaybackState state = ResolveSpawnGhost(i, kvp.Value);
                 if (state == null || state.ghost == null || !state.ghost.activeSelf)
                     continue;
                 if (i < 0 || i >= committed.Count)
@@ -1622,8 +1622,8 @@ namespace Parsek
                         rec, currentUT, host.activeGhostChains))
                     continue;
                 // A looped mission's, supply route's or looped recording's replay never becomes
-                // real, also while the recording's own end is still ahead (a trimmed loop, or one
-                // that restarts before its flight is over): a Warp to it would find nothing there.
+                // real, also while the recording's own end is still ahead (a loop trimmed shorter
+                // than its flight).
                 if (GhostPlaybackLogic.IsLoopReplay(
                         i, committed, host.cachedLoopUnits, loopIntervalSeconds, currentUT,
                         state.loopCycleIndex))
@@ -2168,6 +2168,17 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The ghost Real Spawn Control reads for a recording: its first run while that is out
+        /// (<see cref="GhostPlaybackLogic.ResolveFirstRunGhost"/>), else the drawn one.
+        /// </summary>
+        private GhostPlaybackState ResolveSpawnGhost(int index, GhostPlaybackState primary)
+        {
+            List<GhostPlaybackState> copies = null;
+            host.engine?.overlapGhosts.TryGetValue(index, out copies);
+            return GhostPlaybackLogic.ResolveFirstRunGhost(primary, copies);
+        }
+
+        /// <summary>
         /// World position of the drawn ghost of <paramref name="recordingId"/> this frame
         /// (its transform), or null when no active ghost draws it. The same read the
         /// proximity scan measures distance with.
@@ -2180,7 +2191,7 @@ namespace Parsek
             foreach (var kvp in host.ghostStates)
             {
                 int i = kvp.Key;
-                GhostPlaybackState state = kvp.Value;
+                GhostPlaybackState state = ResolveSpawnGhost(i, kvp.Value);
                 if (state == null || state.ghost == null || !state.ghost.activeSelf)
                     continue;
                 if (i < 0 || i >= committed.Count || committed[i] == null)
