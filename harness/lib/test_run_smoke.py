@@ -9018,13 +9018,18 @@ class RaceSharedFolderStagingSmokeTests(unittest.TestCase):
                          self._tree(os.path.join(self.instance, "rs")))
         self.assertFalse([n for n in os.listdir(run.RESULTS_DIR) if "_race" in n])
 
-    def test_every_committed_spec_is_inert(self):
+    def test_every_committed_spec_without_a_race_folder_is_inert(self):
         sentinel = self._plant("rs/0/keep.cfg", "keep\n")
         before = self._tree(self.instance)
         specs = run.load_all_specs()
         self.assertGreater(len(specs), 500)
         for spec in specs:
             with self.subTest(spec=spec.get("id")):
+                if hlib.spec_pair(spec) is None and hlib.spec_race_fixture(spec) is not None:
+                    # A race lane (test_hlib.RaceSharedFolderSpecTests.RACE_FOLDER_SPECS
+                    # names them): the cells below stage its folder.
+                    self.assertIn("race", spec["tags"])
+                    continue
                 if hlib.spec_pair(spec) is not None:
                     # A paired lane (multiplayer T-54) on the pair folder: outside the
                     # parallel runner it has no folder, so staging refuses and touches
