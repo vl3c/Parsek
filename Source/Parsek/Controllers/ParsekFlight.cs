@@ -2753,6 +2753,9 @@ namespace Parsek
             else if (CrewReservationManager.CrewReplacements.Count > 0)
                 Log($"Crew swap on flight ready: 0 swapped ({CrewReservationManager.CrewReplacements.Count} reservations exist but no matches on active vessel)");
 
+            // After every step that can restore, start or change something on the active vessel.
+            PostSwitchAutoRecorder.ArmPostSwitchAutoRecordAtFlightReady();
+
             var committed = RecordingStore.CommittedRecordings;
             Log($"Timeline has {committed.Count} committed recording(s)");
             for (int i = 0; i < committed.Count; i++)
