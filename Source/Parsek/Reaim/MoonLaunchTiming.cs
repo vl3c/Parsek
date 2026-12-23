@@ -285,17 +285,6 @@ namespace Parsek.Reaim
 
     internal static class MoonLaunchPlanner
     {
-        /// <summary>Off until a recorded flight from Minmus's ground has flown its loop lane (plan
-        /// section 11): such a mission keeps today's look, <see cref="DeclineGroundUnproven"/>. On, it is
-        /// timed with a wait round the moon. A launch from orbit or from the Mun's ground does not ask.</summary>
-        internal const bool GroundWaitSwitch = false;
-
-        /// <summary>Test-only: turns the wait after a launch from the ground on.</summary>
-        internal static bool GroundWaitOnForTesting;
-
-        internal static bool IsGroundWaitOn => GroundWaitSwitch || GroundWaitOnForTesting;
-
-        internal const string DeclineGroundUnproven = "launch-from-the-ground-of-a-turning-moon-not-switched-on";
         internal const string DeclineRoute = "supply-route";
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
         internal const string DeclineStation = "meets-a-station";

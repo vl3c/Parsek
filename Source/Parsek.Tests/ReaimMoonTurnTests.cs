@@ -326,25 +326,20 @@ namespace Parsek.Tests
             Assert.Equal("touches-ground-a-tilted-turn-would-move Kerbin", Asked("Kerbin", "Duna"));
         }
 
-        // The launch from Minmus's ground (its own switch, off) waits round Minmus and is counted in whole
-        // orbits of it: with the switch on too, nothing turns.
+        // The launch from Minmus's ground waits round Minmus and is counted in whole orbits of it: nothing
+        // turns.
         [Fact]
         public void FromTheGroundOfMinmus_NothingTurns()
         {
             using (new StockReaimBodies())
             {
-                MoonLaunchPlanner.GroundWaitOnForTesting = true;
-                try
-                {
-                    MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(new MoonLaunchFixture.Options { Moon = "Minmus", StartFrom = MoonLaunchFixture.Start.Surface });
-                    Listen();
-                    Assert.True(BuildCommitted(c, "minmusground", out GhostPlaybackLogic.LoopUnit unit));
-                    Assert.NotNull(unit.MoonLaunch.Pad);
-                    Assert.Null(unit.MoonLaunch.Turns);
-                    Assert.False(unit.ReaimPlan.Value.MoonTurnEligible);
-                    Assert.Contains(lines, l => l.Contains("moon turn not eligible reason=waits-at-the-moon"));
-                }
-                finally { MoonLaunchPlanner.GroundWaitOnForTesting = false; }
+                MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(new MoonLaunchFixture.Options { Moon = "Minmus", StartFrom = MoonLaunchFixture.Start.Surface });
+                Listen();
+                Assert.True(BuildCommitted(c, "minmusground", out GhostPlaybackLogic.LoopUnit unit));
+                Assert.NotNull(unit.MoonLaunch.Pad);
+                Assert.Null(unit.MoonLaunch.Turns);
+                Assert.False(unit.ReaimPlan.Value.MoonTurnEligible);
+                Assert.Contains(lines, l => l.Contains("moon turn not eligible reason=waits-at-the-moon"));
             }
         }
 

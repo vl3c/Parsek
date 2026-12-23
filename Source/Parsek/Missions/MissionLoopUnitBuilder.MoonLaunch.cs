@@ -94,9 +94,7 @@ namespace Parsek
                 decline = MoonLaunchPlanner.DeclineAirOrGround;
             MoonPadWait pad = null;
             if (decline == null && needsPadDay)
-                decline = MoonLaunchPlanner.IsGroundWaitOn
-                    ? ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad)
-                    : MoonLaunchPlanner.DeclineGroundUnproven;
+                decline = ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad);
             if (decline == null)
             {
                 cuts = ReaimLoiterCompressor.ComputeCuts(segments, bodyInfo.GravParameter);
