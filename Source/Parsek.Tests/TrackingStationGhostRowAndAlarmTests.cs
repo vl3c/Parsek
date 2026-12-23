@@ -188,9 +188,9 @@ namespace Parsek.Tests
         [Fact]
         public void ARivalsRow_HasStocksIconImage_AndTheOwnerItsStyle()
         {
-            Assert.Equal(typeof(UnityEngine.UI.Image), GhostTrackingRowColorPatch.IconImage?.FieldType);
+            Assert.Equal("UnityEngine.UI.Image", GhostTrackingRowColorPatch.IconImage?.FieldType.FullName);
             Assert.NotNull(AccessTools.Method(typeof(TrackingStationWidget), nameof(TrackingStationWidget.SetVessel)));
-            var style = new PlaybackTrajectoryStyle(new UnityEngine.Color(1f, 0.5f, 0f), "Ana - ");
+            var style = new PlaybackTrajectoryStyle(new UnityEngine.Color(1f, 0.5f, 0f), "Ana: ");
             GhostMapVessels.Register(9091u, new GhostMapVesselOwner("ana", "rec", style));
             GhostMapVessels.Register(9092u, GhostMapVesselOwner.OwnTimeline);
             Assert.True(GhostMapVessels.TryGetForeignOwner(9091u, out GhostMapVesselOwner owner));

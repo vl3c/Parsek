@@ -1646,16 +1646,16 @@
    "levels": {
     "ERROR": 11,
     "INFO": 89,
-    "VERBOSE": 184,
-    "WARN": 50
+    "VERBOSE": 185,
+    "WARN": 51
    },
    "modules": {
     "Controllers": 18,
     "Display": 54,
     "Ghost": 202,
-    "Patches": 60
+    "Patches": 62
    },
-   "sites": 334
+   "sites": 336
   },
   "GhostMapSituation": {
    "levels": {
@@ -4555,7 +4555,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13230,
+  "sites": 13232,
   "tags": 389
  }
 }

@@ -25,7 +25,7 @@ namespace Parsek.InGameTests
                 yield break;
             }
             CelestialBody body = active.mainBody;
-            var style = new PlaybackTrajectoryStyle(new Color(0.1f, 0.6f, 0.9f, 1f), "Ana - ");
+            var style = new PlaybackTrajectoryStyle(new Color(0.1f, 0.6f, 0.9f, 1f), "Ana: ");
             string suffix = Guid.NewGuid().ToString("N").Substring(0, 8);
             var ghosts = new Vessel[2];
             var pids = new uint[2];
@@ -49,7 +49,7 @@ namespace Parsek.InGameTests
                     ghosts[i] = load.Vessel;
                     pids[i] = load.Vessel.persistentId;
                 }
-                InGameAssert.AreEqual("Ghost: Ana - Styled " + suffix, ghosts[0].vesselName, "The rival's name comes after the ghost prefix");
+                InGameAssert.AreEqual("Ana: Styled " + suffix, ghosts[0].vesselName, "The rival's name is in the ghost prefix's place");
 
                 foreach (string where in new[] { "flight", "map", "flight again" })
                 {

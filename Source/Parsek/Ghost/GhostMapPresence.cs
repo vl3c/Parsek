@@ -819,16 +819,13 @@ namespace Parsek
         internal const string GhostVesselNamePrefix = "Ghost: ";
 
         /// <summary>
-        /// The map / Tracking Station name of a ghost: <see cref="GhostVesselNamePrefix"/>, then
-        /// the style's label prefix, then the flight's display name. Null style (every own ghost)
-        /// adds nothing. The ghost prefix stays first with a style too: the readers that tell a
-        /// ghost by its name (<c>UnrecordedWorldVessels</c>, the chain head repair, the harness
-        /// save check) look for it at the start.
+        /// The map / Tracking Station name of a ghost: <see cref="GhostVesselNamePrefix"/> and the flight's
+        /// display name, or with a style its label prefix in the ghost prefix's place ("Ana: Kerbal X", owner
+        /// ruling 2026-12-23). The readers that tell a ghost by its name (<c>UnrecordedWorldVessels</c>, the
+        /// chain head repair) read saved vessels, where no ghost is; live ones are told by persistentId.
         /// </summary>
         internal static string ComposeGhostVesselName(string name, PlaybackTrajectoryStyle style)
-            => style == null
-                ? GhostVesselNamePrefix + (name ?? "Unknown")
-                : GhostVesselNamePrefix + style.LabelPrefix + (name ?? "Unknown");
+            => (string.IsNullOrEmpty(style?.LabelPrefix) ? GhostVesselNamePrefix : style.LabelPrefix) + (name ?? "Unknown");
 
         /// <summary>
         /// The new name for a ghost proto currently named <paramref name="currentName"/>

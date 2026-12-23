@@ -90,7 +90,7 @@ namespace Parsek.InGameTests
                 for (int i = 0; i < 3; i++) yield return null;
                 int left = copies.Count(m => m != null);
                 int changed = prefabTextures.Count(p => p.Key == null || p.Key.mainTexture != p.Value);
-                string summary = $"RaceLookDresser: ownSuit={ownSuit} replaced={replaced} dyed={dyed} copiesLeft={left} prefabsChanged={changed}";
+                string summary = $"RaceLookDresser: ownSuit={ownSuit} replaced={replaced} copiesLeft={left} prefabsChanged={changed} dyed={dyed}";
                 ParsekLog.Info("InGameTest", summary);
                 InGameAssert.IsTrue(replaced >= 2 * recorded.Length, "too few replaced suits: " + summary);
                 InGameAssert.IsTrue(left == 0 && changed == 0, summary);

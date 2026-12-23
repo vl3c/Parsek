@@ -57,7 +57,7 @@ namespace Parsek.InGameTests
                 uint pid = lane.Map.PidOf(flight);
                 InGameAssert.IsTrue(pid != 0u, "The flight has a map vessel, " + flight.UnplayableReason);
                 InGameAssert.IsTrue(FlightGlobals.FindVessel(pid, out Vessel ghost), "It is in stock's live list");
-                InGameAssert.AreEqual("Ghost: Rival - " + flight.VesselName, ghost.vesselName, "Its name");
+                InGameAssert.AreEqual("Rival: " + flight.VesselName, ghost.vesselName, "Its name");
 
                 SpaceTracking station = UnityEngine.Object.FindObjectOfType<SpaceTracking>();
                 Traverse stock = Traverse.Create(station);

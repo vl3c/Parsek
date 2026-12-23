@@ -49,8 +49,8 @@ namespace Parsek.Tests
             PlaybackTrajectoryStyle[] all = store.Flights.Select((f, i) => styles.StyleFor(i, f)).ToArray();
             Assert.Same(all[0], all[1]);
             Assert.NotSame(all[0], all[2]);
-            Assert.Equal(new[] { "Ana - ", "Ana - ", "Bo - " }, all.Select(s => s.LabelPrefix));
-            Assert.Equal(new[] { "Ana - Kerbal X", "Ana - Hauler", "Bo - Hopper" }, store.Flights.Select(styles.LabelOf));
+            Assert.Equal(new[] { "Ana: ", "Ana: ", "Bo: " }, all.Select(s => s.LabelPrefix));
+            Assert.Equal(new[] { "Ana: Kerbal X", "Ana: Hauler", "Bo: Hopper" }, store.Flights.Select(styles.LabelOf));
         }
 
         [Fact]

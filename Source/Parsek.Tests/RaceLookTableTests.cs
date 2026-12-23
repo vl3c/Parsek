@@ -100,7 +100,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>Each color is read on the black of the map (contrast 4.5 or more), and no two are of
-        /// one hue; white has none.</summary>
+        /// one hue.</summary>
         [Fact]
         public void Colors_ReadOnTheMap_AndAreFarApart()
         {
@@ -112,12 +112,10 @@ namespace Parsek.Tests
                 double[] l = c.Select(v => v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4)).ToArray();
                 Assert.True((0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2] + 0.05) / 0.05 >= 4.5, "look " + i);
                 double max = c.Max(), span = max - c.Min();
-                if (span < 0.1)
-                    continue;
+                Assert.True(span >= 0.1, "look " + i + " is a grey, as the player's own icons are");
                 double hue = max == c[0] ? (c[1] - c[2]) / span : max == c[1] ? 2 + (c[2] - c[0]) / span : 4 + (c[0] - c[1]) / span;
                 hues.Add((hue * 60 + 360) % 360);
             }
-            Assert.Equal(3, hues.Count);
             for (int i = 0; i < hues.Count; i++)
                 for (int j = i + 1; j < hues.Count; j++)
                 {

@@ -68,8 +68,10 @@ namespace Parsek
 
         // The colors of the suits as stock's suit picker shows them (spike S3a), lifted where a line
         // on the dark map needs it: the slim suit is a dark olive gray, its color a green of that
-        // family. The four also stay apart for the three kinds of color blindness.
-        private const int WhiteRgb = 0xEAF6F6;
+        // family. The white suit's is light purple, because white icons look like the player's own grey
+        // ones (owner ruling 2026-12-23). For a red-blind player that one is near the blue; the name
+        // on every label tells them apart.
+        private const int LightPurpleRgb = 0xE0B0FF;
         private const int GreenRgb = 0x4FA83A;
         private const int BlueRgb = 0x3FA9F5;
         private const int OrangeRgb = 0xFC9704;
@@ -83,7 +85,7 @@ namespace Parsek
         private static readonly RaceLook[] Looks =
         {
             new RaceLook(0, RaceSuitStyle.Base, RaceSuitExpansion.None,
-                "kerbalEVA", "kerbalEVAfemale", null, false, WhiteRgb),
+                "kerbalEVA", "kerbalEVAfemale", null, false, LightPurpleRgb),
             new RaceLook(1, RaceSuitStyle.Slim, RaceSuitExpansion.None,
                 "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", null, false, GreenRgb),
             new RaceLook(2, RaceSuitStyle.Vintage, RaceSuitExpansion.MakingHistory,

@@ -164,8 +164,8 @@ These are binding. Quotes are the owner's words.
   message when a late file changes the final board (Q-16; 7.8, 7.10).
 - If the stock plaque window cannot show a rival flag's text (spike S7), one small Parsek popup
   may show it: a fourth new-window exception, below (Q-21; 7.7).
-- A rival's ghost is labeled with its owner's name and color, such as "Ghost: Ana - Kerbal X",
-  in the ghost label and in the map and Tracking Station lists (Q-22; 7.4).
+- A rival's ghost is labeled with its owner's name and color, in the ghost label and in the map and
+  Tracking Station lists (Q-22; 7.4). The wording is of 2026-12-23, below: "Ana: Kerbal X".
 - What the creator chooses, once, for everyone: the game mode; the difficulty, with the full
   stock difficulty panel (the four stock presets if the panel cannot be opened there); an
   optional end date (a real-world date and time; without one the race never ends); "no
@@ -292,6 +292,18 @@ These are binding. Quotes are the owner's words.
 - Two friends who join at the same moment and get the same space center: the later one moves to the
   next free one, before their first launch (decision card "The later one moves before first
   launch", 2026-12-22; 7.3).
+
+**2026-12-23**
+
+- Every icon of a rival in map view and in the Tracking Station has a tinge of that player's color,
+  the small icons in the Tracking Station's list too; the player's own icons stay grey as in
+  singleplayer (7.4).
+- The player with the white suit has light purple as their color, because white icons are too close
+  to the grey ones. The suit itself stays white (7.4).
+- An own ghost's icon reads "Ghost: Kerbal X"; a rival's has the player's name in place of the word
+  Ghost: "Ana: Kerbal X" (7.4). This replaces "Ghost: Ana - Kerbal X" of 2026-11-15.
+- A player's name has at most 8 characters, so that these labels stay short (7.2). The game's own
+  name keeps its 64.
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
@@ -726,7 +738,8 @@ PlayerManifest (players/<id>/player.cfg, single writer = that player)
   raceFormat: int           - the exchange format of the file (6.3), read first
   playerId: string          - "p_" + Guid("N"), generated when the player joins
   displayName: string       - as chosen at the join; unique within the race (7.2), at
-                              most 64 characters
+                              most 8 characters (owner, 2026-12-23); a longer one in
+                              a file is cut to 8 where it is shown
   kind: string              - HUMAN (default), RECORDED or AI (15.10); the first
                               build writes and accepts only HUMAN
   raceId: string            - the race this record belongs to; a record of another
@@ -1290,7 +1303,7 @@ must know stands on the page.
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
 - house rules: "no retakes" (7.11), off unless the creator turns it on;
-- their own display name, and their look: "your color and suit", a row of four pictures of the
+- their own display name, of at most 8 characters (owner, 2026-12-23), and their look: "your color and suit", a row of four pictures of the
   suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
   pictures are the ones stock's crew list shows. The vintage and the future suit's come with their
   expansion; without it the color fills the picture's place and the suit can be picked all the same;
@@ -1827,8 +1840,9 @@ checked by spike S3 on a copy of the game without the expansions. The race rules
 four suits with a list of their own, because the stock suit type cannot be named by the
 headless race core.
 
-Each look's UI color is fixed by the mod to match the suit's dominant color: white for the base
-suit, green for the slim suit (a dark olive gray, too dark for a line on the map), blue for the
+Each look's UI color is fixed by the mod to match the suit's dominant color, but for the white base
+suit, whose color is a light purple (owner, 2026-12-23: white icons are too close to the player's own grey
+ones); green for the slim suit (a dark olive gray, too dark for a line on the map), blue for the
 vintage suit, orange for the future suit (spike S3, 2026-12-23). The color is used for that player's ghost labels and map icons, the icon
 of their row in the Tracking Station's list (owner, 2026-12-23: every rival icon in map view and in the Tracking Station
 has a tinge of its player's color, and the player's own icons stay grey as in singleplayer), orbit
@@ -1894,9 +1908,9 @@ kerbals. A look is therefore always available and always distinct, with or witho
 - Rival vessels keep their own appearance. Their label, map icon and orbit line carry the
   color. A rival map vessel the player focuses shows the stock focus color instead, like any
   focused vessel. The label and the map name also carry the rival's display name, because
-  colors are hard to tell apart for some players:
-  `Ana - Kerbal X` beside a ghost in flight, `Ghost: Ana - Kerbal X` on the map and in the
-  Tracking Station (owner, 2026-11-15).
+  colors are hard to tell apart for some players (light purple and blue for a red-blind one):
+  `Ana: Kerbal X`, beside a ghost in flight as on the map and in the Tracking Station, where an own
+  ghost reads `Ghost: Kerbal X` (owner, 2026-12-23; before, `Ghost: Ana - Kerbal X`).
 
 Rosters are private. Each player has their own Jebediah; a rival's kerbals exist in the local
 game only as names on ghost labels, so equal names never collide.
@@ -3460,7 +3474,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Q-16 | Which messages appear after the end date? | DECIDED 2026-11-15: only final results: one "the race is over" message, and one when a late file changes the final board; later changes to the board of the present show in the window only (7.8, 7.10) |
 | Q-17 | What does the creator get if the stock difficulty panel cannot be opened from the setup dialog? | DECIDED 2026-11-15: the full stock difficulty panel, with the four stock presets as the fallback if spike S6 shows the panel cannot be opened there; the manifest stores the full settings either way. S6 (2026-12-22): the panel opens there and every change comes back, so the panel ships (7.2, 12) |
 | Q-21 | If the stock plaque window cannot show a rival flag's text, may Parsek show its own popup? | DECIDED 2026-11-15: yes, one small popup, the fourth new-window exception, only if spike S7 shows the stock window cannot (0, 7.7) |
-| Q-22 | How is a rival's ghost labeled? | DECIDED 2026-11-15: owner name and color, such as "Ghost: Ana - Kerbal X", in the ghost label and the map and Tracking Station lists (7.4) |
+| Q-22 | How is a rival's ghost labeled? | DECIDED 2026-11-15: owner name and color, in the ghost label and the map and Tracking Station lists; worded "Ana: Kerbal X" since 2026-12-23 (7.4) |
 | Setup | What does the creator choose? | DECIDED 2026-11-15: the mode, once, for everyone; the difficulty with the full stock panel (the four stock presets if the panel cannot be opened there); an optional end date; "no retakes", off by default; the shared launch sites, off by default; the game's name; always four seats, no setting. None of it changes after creation, and the creator is then a player like the others (7.2, 7.3, 7.10, 7.11) |
 | Difficulty | May a player change their own difficulty mid-game? | DECIDED 2026-11-15: yes, nothing is blocked (apart from the launch sites option, Q-11); a mark next to the player's name names the settings that changed (7.12). REPLACED for the nine progression settings by the row Progression settings below |
 | Tools | How far does a cheat or debug tool mark its flight? | DECIDED 2026-11-15: every milestone the flight reaches after the tool was first used, also after it is switched off (7.12) |

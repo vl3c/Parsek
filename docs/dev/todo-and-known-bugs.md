@@ -1713,7 +1713,7 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
-- **Colors (S3a).** White for the base suit, green (0x4FA83A) for the slim suit, whose cloth is a dark
+- **Colors (S3a).** Light purple (0xE0B0FF) for the white base suit (owner, 2026-12-23; white before), green (0x4FA83A) for the slim suit, whose cloth is a dark
   olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
   picker, kept apart in hue and for color-blind players.
 - **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
@@ -1770,7 +1770,8 @@ this branch's build.
 ## MP-A5-MAP-VESSEL-STYLE, R5-04 as built: a ghost map vessel's name takes a style [DONE 2026-12-22 for the name, branch `mp/r5-04-map-style`; no product change; the orbit color lands with R3W-18]
 
 `GhostMapPresence.ComposeGhostVesselName(name, style)` replaces `BuildGhostProtoVesselName(name)`:
-`Ghost: `, then the style's label prefix, then the name (`Ghost: Ana - Kerbal X`). Every own site
+the style's label prefix, then the name (`Ana: Kerbal X`; until 2026-12-23 `Ghost: Ana - Kerbal X`), and `Ghost: ` before the
+name without a style. Every own site
 passes null and gets the text it had: the ghost ProtoVessel build, the in-place refresh after a
 rename, and the Tracking Station's focus target, whose first name was a literal of its own. A rival's
 map vessel is in none of the collections the refresh walks, so a rename cannot strip its prefix.
@@ -2030,7 +2031,7 @@ race's `RivalStore`. A flight's files are opened before it starts (60 s of game 
 current warp), one flight at a time and one small step a frame (R3W-10, branch `mp/r3w-10-lazy-open`), so that
 a big craft makes no visible stall; a scene opens at most 300.
 The two engines share the frame and, in a race, the spawn budget.
-Over each ghost in view stands `Ana - Kerbal X` in the color of the rival's look, by stock's rules for a
+Over each ghost in view stands `Ana: Kerbal X` in the color of the rival's look, by stock's rules for a
 ship's own label (R3W-15 and R3W-16, branch `mp/r3w-15-rival-style`).
 A scene that already holds `RivalGhostRoom.MaxGhosts` ghosts, the player's own included, builds no further
 rival's ghost; the player's own are never refused (R3W-14, branch `mp/r3w-14-ghost-budget`).
@@ -2040,7 +2041,9 @@ focused and targeted; flying, deleting, recovering or renaming it is refused wit
 rival's (R3W-19, branch `mp/r3w-19-whose-ghost`).
 The Tracking Station shows the same icons and lists the rivals (R3W-20, `ParsekTrackingStationRivalLane`, same branch).
 A rival's row in that list has its icon in the player's color too (owner ruling 2026-12-23, `GhostTrackingRowColorPatch`);
-own icons keep stock's grey. Open: white, the color of the base suit, is close to that grey (picture owed to the owner).
+own icons keep stock's grey. The white suit's player color is light purple, since white icons were close to that grey, and a
+rival's name stands in place of the word Ghost (`Ana: Kerbal X`; both owner rulings of 2026-12-23, design 7.4). A player's name
+gets a limit of 8 characters (same ruling; design 7.2), built with the setup screens.
 
 Decided in it:
 
