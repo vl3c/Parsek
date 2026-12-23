@@ -519,7 +519,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | save | 442 | QL 29, RW 29, RVR 23, MRW 22, V 21, EVA 18, LAB 15, CS 13, MINE 13 +99 |
 | warp | 526 | FW 34, V 34, PP 33, RW 29, LAB 19, MRW 19, QL 19, EVA 18, LSD 17 +122 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
-| time-jump | 181 | V 49, RVR 19, FW 13, RF 9, TP 8, IR 7, QL 7, GUI 5, H 5, MINE 5 +32 |
+| time-jump | 180 | V 49, RVR 19, FW 13, RF 9, TP 8, IR 7, QL 7, GUI 5, H 5, MINE 5 +32 |
 | scene-change | 312 | V 32, RW 29, QL 16, MRW 15, CS 11, RF 11, LAB 9, RLH 9, ASR 8 +90 |
 | vessel-switch | 45 | FLY 7, S 5, CI 3, EVA 3, FW 3, RLH 3, ASR 2, MINE 2, RSQ 2, SWC 2 +12 |
 | new-game | 3 | CS 2, SWS 1 |
@@ -531,7 +531,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 678 | 146 | 61 | 21 | 209 | 346 | 434 | 23 | 84 | 258 | 39 | - |
+| Kerbin | 678 | 146 | 61 | 21 | 209 | 346 | 434 | 23 | 83 | 258 | 39 | - |
 | Mun | 105 | 42 | 12 | 7 | 26 | 65 | 78 | - | 23 | 62 | 2 | 1 |
 | Minmus | 22 | - | - | - | 2 | 4 | 11 | 1 | 13 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | 1 | - | 1 | - | - | - |
@@ -669,7 +669,7 @@ Lanes per family (rows) per timeline operation (columns).
 | RC | 3 | 1 | 1 | - | 2 | 2 | 2 | - | 1 | - | - | - |
 | RCN | 1 | 1 | - | - | 1 | 1 | 1 | - | 1 | - | - | - |
 | RCS | 1 | - | - | - | - | - | 1 | - | 1 | - | - | - |
-| RDK | 7 | - | - | - | - | 7 | 4 | - | 4 | - | - | - |
+| RDK | 7 | - | - | - | - | 7 | 4 | - | 3 | - | - | - |
 | REV | 1 | 1 | - | 1 | - | 1 | 1 | - | - | 1 | - | - |
 | RF | 32 | 2 | 25 | 1 | 16 | 13 | 8 | 2 | 9 | 11 | 1 | - |
 | RFF | 6 | - | - | - | 1 | 6 | 6 | - | - | 6 | - | - |
@@ -822,7 +822,7 @@ Lanes per family (rows) per timeline operation (columns).
 | CommitTree | 278 | RW 28, EVA 20, QL 14, MINE 10, L 9, LAB 9, SPW 9, VN 9, CS 8, B 7 +79 |
 | RunTests | 274 | H 71, RW 27, CS 10, V 10, PP 9, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4 +68 |
 | ListHandles | 266 | QL 23, RF 23, EVA 17, CI 13, MINE 13, LSD 11, SPW 11, VN 11, IR 10 +62 |
-| TimeJump | 181 | V 49, RVR 19, FW 13, RF 9, TP 8, IR 7, QL 7, GUI 5, H 5, MINE 5 +32 |
+| TimeJump | 180 | V 49, RVR 19, FW 13, RF 9, TP 8, IR 7, QL 7, GUI 5, H 5, MINE 5 +32 |
 | ExitToSpaceCenter | 164 | RW 19, MRW 15, QL 10, RLH 9, LAB 8, RF 8, IR 6, S 6, ASR 5, EVA 5 +45 |
 | InvokeRewindToLaunch | 164 | RW 28, EVA 16, MINE 10, SPW 9, RSQ 6, L 5, CT 4, IR 4, PADX 3 +54 |
 | MissionConfig | 140 | V 64, FW 28, TP 7, LSD 6, LF 5, GUI 3, LH 3, WL 3, LX 2, WRC 2 +17 |
@@ -2348,7 +2348,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | RDK-0-redock-transfer-record | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-18 |
 | RDK-1-redock-route-net-delivery | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-18 |
-| RDK-2-redock-bounce-route-offered | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-18 |
+| RDK-2-redock-bounce-route-offered | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-18 |
 | RDK-3-origin-redock-record | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-22 |
 | RDK-4-station-flown-redock-record | operator | station-pair-rcs-lko | station_pair_dock | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-22 |
 | RDK-5-origin-redock-route | operator | bdock-origin-redock-recorded | seam | Kerbin | save, time-jump | - | LIVE-PROVEN 2026-12-23 |

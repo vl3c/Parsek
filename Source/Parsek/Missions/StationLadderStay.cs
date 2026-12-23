@@ -145,7 +145,8 @@ namespace Parsek
         // and tells every strict station how many of them lie before it. Whether the leg's dock is
         // timed is a live reading, so it takes no place away: a run under way still flies the waits
         // it was launched with; new launches then fly every place as recorded.
-        private static void ApplyLaterPlaces(StationLadderInput input, in StationLadderStay stay, StationLadderCoast back)
+        private static void ApplyLaterPlaces(
+            StationLadderInput input, in StationLadderStay stay, StationLadderCoast back, CirclingDeparture circlingBack)
         {
             var places = new List<LadderPlace>();
             if (stay.IsSet)
@@ -168,10 +169,19 @@ namespace Parsek
                     RecordedLaps = back.RecordedLaps, MinSteps = back.MinExtraLaps, MaxSteps = back.MaxExtraLaps,
                     HoldUT = back.HoldUT,
                 });
+            // No laps to change docked or coasting, but the leg can circle: a place with no laps of
+            // its own says which docks that circling moves.
+            if (places.Count == 0 && circlingBack != null && circlingBack.StartUT > input.Strict[0].DockUT)
+                places.Add(new LadderPlace
+                {
+                    Kind = WaitKind.CoastLaps, StartUT = circlingBack.StartUT, EndUT = circlingBack.StartUT,
+                    LapSeconds = circlingBack.ShortestLapSeconds, HoldUT = double.NaN,
+                });
             input.Later = places.ToArray();
             if (places.Count == 0)
                 return;
-            input.SpanSeconds = stay.IsSet && stay.SpanSeconds > 0.0 ? stay.SpanSeconds : back.SpanSeconds;
+            input.SpanSeconds = stay.IsSet && stay.SpanSeconds > 0.0 ? stay.SpanSeconds
+                : back != null ? back.SpanSeconds : circlingBack.SpanSeconds;
             for (int j = 0; j < input.Strict.Length; j++)
                 for (int i = 0; i < places.Count; i++)
                     if (input.Strict[j].DockUT > places[i].StartUT + StayEdgeSeconds)

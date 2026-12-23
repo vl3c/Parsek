@@ -19,11 +19,16 @@ tier = "operator"
 # catch-up (ut 8000.02), 0.3 s BEFORE the `lsd6-held` mark, so its window now opens at
 # `lsd6-move`; (2) cycle 24 flew on rung 4 at 8300.26, not rung 1 at 8298.90: the flight read
 # Station A out of step with B (see THE NUMBERS), so the pin takes either rung in a 20 s band.
-# Re-pinned on the same branch, RE-FLIGHT OWED. The ladder patterns are dry-checked against
+# Re-pinned on the same branch, The ladder patterns are dry-checked against
 # the flight's own lines and the headless cells
 # `RouteStationLadderFixtureTests.Lsd6Restore_StampedCursorRunInFlight_RealBaseAtTheOldClocksLaunch`
 # (rung 1, the save's reading) and `Lsd6Restore_StartStationOutOfStep_Cycle24FliesOnRung4AtOnce`
 # (rung 4, Station A 5 s ahead: the flight's lines to the hundredth).
+# RE-DRIVEN 2026-12-23 for the circling rule (rung 3 on, plan-route-catch-up-hop.md): the jumps
+# had left Station A 138 s out of step, which the older rungs hid by flying on B's grid. Now
+# that run would circle, so the first jump is a warp and the other two are whole Station A laps:
+# the stations stay in step and every run is as recorded. flown green 2026-12-23_1648 (headless cell
+# `RouteStationLadderFixtureTests.LaneLsd6_RestoredAfterTwoStartLaps_FliesAsRecorded`).
 #
 # THE TIMING HALF still owed here (lock plan rev 4 step 3: `station approach plan:
 # mode=TimingOnly station=2710513000` on the window); the ladder itself is pinned below. The
@@ -47,17 +52,17 @@ tier = "operator"
 # THE DRIVE:
 #   1. LoadGame focused on Station A (`focusPid`): the seam's SetVesselOrbit refuses the active
 #      vessel, and the fixture flies Station B.
-#   2. Seal the tree, `RouteCommand create` ("LSD6 Ore Run", Paused), TimeJump to UT 4200 (a
-#      Paused route runs nothing; the jump only fixes the clock for the waits below).
+#   2. Seal the tree, `RouteCommand create` ("LSD6 Ore Run", Paused), warp to UT 4200 (a
+#      Paused route runs nothing; the warp only fixes the clock for the waits below).
 #   3. `activate`, a 1x wait to UT 4210 (the route tick runs at 1 Hz game time, so the hold
 #      memory seeds UNHELD, a Verbose line), `SetVesselOrbit op=shift dSma=20000` on Station B,
 #      a 1x wait to UT 4225 (the next tick rebuilds, reads B Moved, posts the paused message),
-#      TimeJump to UT 8000 across the dock crossings: the first is BLOCKED (EndpointLost, the
+#      TimeJump of two Station A laps (to about 8139) across the dock crossings: the first is BLOCKED (EndpointLost, the
 #      stop detail `stop-0-endpoint-station-off-orbit:Moved`, one RouteHeld row), the jump snaps
 #      past the rest; A and B read back unchanged (150 / 45).
-#   4. `SetVesselOrbit op=restore` on Station B, a 1x wait to UT 8008: the destination reading
+#   4. `SetVesselOrbit op=restore` on Station B, a 1x wait to UT 8147: the destination reading
 #      reads Match again and the route posts its resumed message.
-#   5. TimeJump to UT 12000: three FIRED runs (ladder cycles 23, 24, 25), 135 Ore out of A into
+#   5. TimeJump of two Station A laps (to about 12061): three FIRED runs (ladder cycles 23, 24, 25), 135 Ore out of A into
 #      B: A 15, B 180, A + B = 195.
 #
 # THE NUMBERS, derived (none measured):
@@ -73,9 +78,9 @@ tier = "operator"
 #        higher orbit of the same shape is Moved by distance (the patterns still allow `:speed`).
 #   The clock: activation re-anchors the loop at its UT; the first dock crossing falls one span
 #        (A undock 471.57 -> B dock 633.95, 162 s) later, about UT 4362, past the move (4210) and
-#        the 1x wait (4225). The 4225 -> 8000 jump and the 8008 -> 12000 jump each cover at least
+#        the 1x wait (4225). The 4225 -> 8139 jump and the 8147 -> 12061 jump each cover at least
 #        one crossing (the route's interval is at most the 3775 s between them; RDK-1's
-#        3900 -> 7000 send covered one). The setup before the 4200 jump takes about 60 game s
+#        3900 -> 7000 send covered one). The setup before the 4200 warp takes about 60 game s
 #        (RDK-1's whole flight was 65 s wall), so 4200 is past it.
 #   The route's clock changes with B. Locked, the route is a station ladder (A's period
 #        1956.82 s, B's 1957.13 s, B's tolerance 5.24 s, the leg's launch-to-dock time 162.38 s,
@@ -91,24 +96,21 @@ tier = "operator"
 #        launches, so the move at 4210 leaves no base to clear. While B
 #        is moved the lock drops, the unit is no ladder and the loop runs its plain clock
 #        (cadence 165, anchor 4201.57; the cursors are stamped with it), on which the held
-#        crossing at 8000 snaps the cursor to 22 (dock 22 = 7993.95; skipped 23, cycles 0..22).
-#   The restore (UT 8000 to 8008): the stamped cursor 22 meets the old clock's launch of cycle
+#        crossing at 8139 snaps the cursor to 22 (dock 22 = 7993.95; skipped 23, cycles 0..22).
+#   The restore (UT 8139 to 8147): the stamped cursor 22 meets the old clock's launch of cycle
 #        23 (4201.57 + 23 x 165 = 7996.57), already past, so the route derives a REAL base there
 #        (`Route ladder base: ... derived source=StampedRunInFlight base=[cycle=23 rung=1 laps=0
 #        ut=7996.57`, the run in flight is owed once). The derivation is the backing mission's,
-#        not the ladder's: flown, it printed in the 8000 jump's catch-up (ut 8000.02, B still
+#        not the ladder's: flown, it printed in that jump's catch-up (B still
 #        moved, after the 23 EndpointLost windows), before the `lsd6-held` mark, hence its window
 #        from `lsd6-move`. The unit is a ladder again from the restore, and the tick records base
-#        and next launch (`base cycle=23 ... (was none) next cycle=24 rung=R laps=0 ut=U
+#        and next launch (`base cycle=23 ... (was none) next cycle=24 rung=1 laps=0 ut=U
 #        consumed=22`), dropping the stamp and leaving the cursors at 22 (no `cursors moved from
 #        the stamped clock`). Cycle 24 comes due at 8158.95 (7996.57 + 162.38), also cycle 23's
-#        dock. On the save's reading it is rung 1 at 8298.90 (B's error -1.36 s; dock 8461.28;
-#        25 at 10255.72, dock 10418.10; 26 at 12212.55, dock 12374.93). FLOWN: rung 4 at 8300.26
-#        (B's lap after the due, `from=commitment` on the rebuild; dock 8462.64, FIRED runUT
-#        8462.64; 25 at 10257.38, dock 10419.76, FIRED 10419.77; 26 at 12214.51, dock 12376.89).
-#        The pin takes rung 1 or 4 with the launch in 8290 to 8309.99 (rung 1 lies in 8295.0 to
-#        8305.5 for any A phase that keeps B inside its tolerance, rung 4 at 8300.26). Either
-#        way the 8008 -> 12000 jump fires 23, 24, 25 and not 26.
+#        dock. It is rung 1 at 8298.90 (B's error -1.36 s; dock 8461.28;
+#        25 at 10255.72, dock 10418.10; 26 at 12212.55, dock 12374.93), so the 8147 -> 12061
+#        jump fires 23, 24, 25 and not 26. Before 2026-12-23 the jumps were not whole laps:
+#        Station A read 138 s out of step and cycle 24 flew on rung 4 at 8300.26.
 #        The cycle ids on the FIRED lines count completed + skipped, which here equal the ladder
 #        cycles (skipped 23 before the restore): cycle-23, cycle-24, cycle-25; no cycle-26.
 #   Ore: A 150, B 45 through the hold (a hold that failed would fire and read A 105, B 90); after
@@ -127,7 +129,7 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: RDK-0's recorded flight is the host (RDK-1's route); no flight here.
-#   2 explicit-UT waits only (TimeJump 4200 / 8000 / 12000, WarpToUT 4210 / 4225 / 8008).
+#   2 explicit-UT waits only (two TimeJumps of 3913.64, WarpToUT 4200 / 4210 / 4225 / 8147).
 #   3 minimal dwells: 10 s, 15 s and 8 s at 1x around the move and the restore (the route tick
 #     runs at 1 Hz game time).
 #   4 the long waits are instant TimeJumps; the move is instant (no reload, no burn).
@@ -138,7 +140,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 2 to 3 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan steps 1a and 2b), re-pinned for the station ladder, re-flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes on the station ladder (a real base at the old clock's cycle-23 launch, the resumed message, three FIRED runs, A 15, B 180)."
+description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan steps 1a and 2b), re-driven for the circling rule and flown green 2026-12-23_1648: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes on the station ladder (a real base at the old clock's cycle-23 launch, the resumed message, three FIRED runs, A 15, B 180)."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-hold", "destination-station", "dock", "LSD-6",
         "pending-flight"]
@@ -163,7 +165,7 @@ steps = [
   { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd6-create" },                        expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD6 Ore Run" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump",            args = { ut = "4200" },                                  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "4200", maxRate = "50" },                  expect = "OK", budget = 300 },
   # 3: activate, let the hold memory seed unheld, move Station B 20 km up on rails.
   { cmd = "RouteCommand",        args = { action = "activate", route = "LSD6 Ore Run" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd6-active" },                        expect = "OK" },
@@ -171,7 +173,10 @@ steps = [
   { cmd = "MissionMark",         args = { label = "lsd6-move" },                          expect = "OK" },
   { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "shift", dSma = "20000" }, label = "mv", expect = "OK" },
   { cmd = "WarpToUT",            args = { ut = "4225", maxRate = "1" },                   expect = "OK", budget = 120 },
-  { cmd = "TimeJump",            args = { ut = "8000" },                                  expect = "OK", budget = 300 },
+  # Whole Station A laps each time: a jump leaves the focused Station A where it is, so any
+  # other length puts it out of step with Station B.
+  { cmd = "MissionMark",         args = { label = "lsd6-paused" }, label = "ja",          expect = "OK" },
+  { cmd = "TimeJump",            args = { ut = "${ja.ut+3913.64}" },                      expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "lsd6-held" },                          expect = "OK" },
   # Held: neither station's Ore moved.
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rha", expect = "OK" },
@@ -179,10 +184,10 @@ steps = [
   # 4: Station B put back: the reading matches again and the route resumes.
   { cmd = "MissionMark",         args = { label = "lsd6-restore" },                       expect = "OK" },
   { cmd = "SetVesselOrbit",      args = { pid = "2710513000", op = "restore" }, label = "back", expect = "OK" },
-  { cmd = "WarpToUT",            args = { ut = "8008", maxRate = "1" },                   expect = "OK", budget = 120 },
-  { cmd = "MissionMark",         args = { label = "lsd6-resumed" },                       expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "8147", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd6-resumed" }, label = "jb",         expect = "OK" },
   # 5: the route runs again on the ladder: three runs, Ore conserved between the two stations.
-  { cmd = "TimeJump",            args = { ut = "12000" },                                 expect = "OK", budget = 300 },
+  { cmd = "TimeJump",            args = { ut = "${jb.ut+3913.64}" },                      expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "lsd6-ran" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:195", tolerance = "0.01" }, label = "rr", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "rra", expect = "OK" },
@@ -240,17 +245,16 @@ required = [
   "(?s)MISSIONMARK label=lsd6-held (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=1(?:49|50)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 actual=4[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
   # 4. THE RESUME: Station B back on its remembered orbit, the reading matches again, the
   # resumed message names it.
-  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=80[0-9]{2}\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?setvesselorbit applied: op=restore pid=2710513000 vessel='Station B' body=Kerbin ut=81[34][0-9]\\.[0-9] [^\\r\\n]*smaAfter=6997[0-9]{2}\\.[0-9] [^\\r\\n]*memory=restored",
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route reading changed: mission='[^'\\r\\n]*' station=2710513000 name='Station B' notMatched=false [^\\r\\n]* lock=Locked -> the route runs",
   # The restore puts the route back on the station ladder: the route derives a real base at
   # the stamped clock's cycle-23 launch (the run in flight; flown, the derivation first printed
-  # in the 8000 jump's catch-up, before the `lsd6-held` mark, hence the window from the move),
+  # in the first jump's catch-up, before the `lsd6-held` mark, hence the window from the move),
   # the unit is a ladder from it, and the tick records base and next with the cursors left at
-  # 22. The next launch is cycle 24 on rung 1 or rung 4 (THE NUMBERS: the rung follows the live
-  # start-station reading; flown, rung 4 at 8300.26), one A or B lap after the 6342 grid point.
-  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Route ladder base: route [^ \\r\\n]+ derived source=StampedRunInFlight base=\\[cycle=23 rung=1 laps=0 ut=799[0-9]\\.[0-9]+\\] consumed=22 stamped=yes at ut=80[0-9]{2}",
+  # 22. The next launch is cycle 24 as recorded, one Station A lap after the 6342 grid point.
+  "(?s)MISSIONMARK label=lsd6-move (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Route ladder base: route [^ \\r\\n]+ derived source=StampedRunInFlight base=\\[cycle=23 rung=1 laps=0 ut=799[0-9]\\.[0-9]+\\] consumed=22 stamped=yes at ut=81[34][0-9]",
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=[0-9a-f]{32} station ladder: base=\\[cycle=23 rung=1 laps=0 ut=799[0-9]\\.[0-9]+\\] pins=(?:session|none|route) firstCycle=23 firstLaunch=799[0-9]\\.[0-9]{2} ",
-  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=23 rung=1 laps=0 ut=799[0-9]\\.[0-9]+ \\(was none\\) next cycle=24 rung=[14] laps=0 ut=8(?:29|30)[0-9]\\.[0-9]+ consumed=22 at ut=80[0-9]{2}",
+  "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=23 rung=1 laps=0 ut=799[0-9]\\.[0-9]+ \\(was none\\) next cycle=24 rung=1 laps=0 ut=(?:829[5-9]|830[0-2])\\.[0-9]+ consumed=22 at ut=81[34][0-9]",
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-resumed ).)*?Station route hold screen message: route='LSD6 Ore Run' id=[^ \\r\\n]+ released text='Supply route LSD6 Ore Run resumed: Station B is back on its recorded orbit\\.'",
   # 5. THE RUN: the ladder cycles 23 (the run in flight), 24 and 25 fire after the restore,
   # 45 Ore each out of A into B, conserved.
@@ -271,7 +275,7 @@ forbidden = [
   "BLOCKED kind=DestinationFull",
   # The ladder restore records a base; it never converts the cursors through a clock.
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-ran ).)*?cursors moved from the stamped clock",
-  # Cycle 26 docks at 12374.93 (rung 1) or 12376.89 (rung 4, flown), after the last jump.
+  # Cycle 26 docks at 12374.93 , after the last jump (it lands at about 12061).
   "(?s)MISSIONMARK label=lsd6-restore (?:(?!MISSIONMARK label=lsd6-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-26 FIRED",
   # The start station never holds this route (it never moves here).
   "origin-endpoint-station-off-orbit",
@@ -286,7 +290,7 @@ forbidden = [
 ]
 
 [runtime]
-# One LoadGame (300 s), a seal, a route create, three TimeJumps, about 33 s at 1x, five reads,
+# One LoadGame (300 s), a seal, a route create, two TimeJumps, about 33 s at 1x, five reads,
 # two seam moves and a save.
 budgetSeconds = 1200
 

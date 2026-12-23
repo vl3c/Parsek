@@ -343,6 +343,34 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
+// Between two stations round one body today's game circles as the planned rules do, and circles again on the leg to a
+// third station. Every place after those two is flown as recorded.
+function oldCircling(R, d) {
+  const o = [];
+  let on = true;
+  R.legs.forEach((l, i) => {
+    on = on && i < 2 && l.kind == "same" && !l.X.g && !l.Y.g;
+    const pd = i ? o[i - 1].dock : d,
+      sh = i ? pd - R.legs[i - 1].e0 : 0;
+    let r = on ? fly(l, i ? pd + (l.X.stay || 0) : pd) : null;
+    if (!r) {
+      const up = l.kind == "hop" ? 0 : l.X.up,
+        dn = l.kind == "hop" ? 0 : l.Y.dn;
+      r = { l, due: 0, x: 0, n: 0, nb: 0, L: l.s0 + sh, G: l.s0 + sh + up, dock: l.e0 + sh };
+      r.E = l.kind == "cross" ? l.E0 + sh : r.dock - dn;
+    }
+    const T = l.Y.o.T,
+      e = near(r.dock - l.e0, T);
+    r.off = (Math.abs(e) / T) * 360;
+    r.miss = lost(l, null, sh)
+      ? 1e9
+      : l.kind != "hop" && r.off > (l.Y.g ? 5.01 : 3.01)
+        ? ((Math.abs(e) * TAU) / T) * (l.Y.g ? O[l.Y.b].R * Math.cos(l.Y.lat * RAD) : l.Y.o.r)
+        : 0;
+    o.push(r);
+  });
+  return o;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -355,7 +383,15 @@ function runsOld(R, N = 12) {
   const lap = per(O[X.b].mu, O[X.b].R + O[X.b].lo * 1e3),
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
+  const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
   for (let i = 0; i < N; i++) {
+    if (circles) {
+      const r = pack(R, oldCircling(R, d));
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     let nf = false,
       L = null,
       ex = 0,
