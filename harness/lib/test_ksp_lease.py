@@ -271,6 +271,148 @@ class RunningKspTests(_Box):
         self.assertNotIn("WARN", ctx.out.getvalue())
 
 
+class WaitingListTests(_Box):
+    """First come first served among the claims a full PC refused."""
+
+    def setUp(self):
+        super().setUp()
+        for name in ("d", "e"):
+            wt = os.path.join(self.um, "Parsek-%s" % name)
+            os.makedirs(os.path.join(wt, "harness"))
+            self.worktrees[name] = wt
+        for slot in ("stock-minimal", "stock-minimal-2", "stock-minimal-3", "modded-parts"):
+            _provision_copy(self.um, slot)
+
+    def claim(self, wt, *extra):
+        return self.run_cli(wt, "claim", "--owner", "o-%s" % wt, *extra)
+
+    def waiting(self):
+        return [e["owner"] for e in leases.live_waiting(leaseio.read_waiting(self.um), self.clock.t)]
+
+    def fill(self):
+        for wt in ("a", "b"):
+            self.assertEqual(0, self.claim(wt)[0])
+
+    def test_a_freed_copy_goes_to_the_one_that_waited_longest(self):
+        self.fill()
+        code, out = self.claim("c", "--profile", "modded-parts")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code)
+        self.assertIn("waiting: place 1 of 1", out)
+        self.clock.t += 60
+        self.assertIn("waiting: place 2 of 2", self.claim("d")[1])
+        self.run_cli("a", "release")
+        code, out = self.claim("d")
+        self.assertEqual(ksp_lease.EXIT_REFUSED, code, out)
+        self.assertIn("waiting-turn", out)
+        self.assertIn("owner=o-c wants=modded-parts", out)
+        # The one that just gave its copy back queues behind both.
+        self.assertIn("place 3 of 3", self.claim("a")[1])
+        self.assertEqual(["o-c", "o-d", "o-a"], self.waiting())
+        self.assertIn("waiting 1: owner=o-c", self.run_cli("e", "status")[1])
+        code, out = self.claim("c", "--profile", "modded-parts")
+        self.assertEqual(0, code, out)
+        self.assertEqual(["o-d", "o-a"], self.waiting())
+        # The leases of the others were never touched.
+        self.assertEqual("o-b", leaseio.read_lease(self.um, "stock-minimal-2")["owner"])
+
+    def test_one_that_stops_asking_drops_out(self):
+        self.fill()
+        self.claim("c")
+        self.clock.t += leases.WAIT_TTL_SECONDS - 1
+        self.claim("d")
+        self.run_cli("a", "release")
+        self.assertIn("waiting-turn", self.claim("d")[1])
+        self.clock.t += 2
+        self.assertEqual(0, self.claim("d")[0])
+        self.assertEqual([], self.waiting())
+
+    def test_two_free_places_serve_two(self):
+        self.fill()
+        self.claim("c")
+        self.clock.t += 1
+        self.claim("d")
+        self.run_cli("a", "release")
+        self.run_cli("b", "release")
+        self.assertEqual(0, self.claim("d")[0])
+        self.assertEqual("stock-minimal-2", self.ref("d")["slot"])
+        self.assertEqual(0, self.claim("c")[0])
+        self.assertEqual("stock-minimal", self.ref("c")["slot"])
+
+    def test_one_that_could_not_take_a_copy_holds_nobody_up(self):
+        self.fill()
+        self.claim("c", "--cap", "2")                     # its cap leaves it no place
+        self.clock.t += 1
+        self.assertIn("slot-leased", self.claim("d", "--copy", "1", "--cap", "3")[1])
+        self.assertEqual(0, self.claim("e", "--cap", "3")[0])
+
+    def test_renewing_a_held_copy_never_waits(self):
+        self.fill()
+        self.claim("c", "--cap", "3", "--copy", "1")
+        self.assertEqual(0, self.claim("a")[0])
+
+    def test_a_waiting_worktree_that_got_a_copy_from_an_older_checkout_holds_nobody_up(self):
+        self.fill()
+        self.claim("c")
+        lease = leases.build_lease("stock-minimal-3", "t", "o-c", self.worktrees["c"],
+                                   self.clock.t, "iso")
+        leaseio.write_lease(self.um, lease)               # an old claim leaves the list alone
+        self.run_cli("a", "release")
+        self.run_cli("b", "release")
+        self.assertEqual(0, self.claim("d")[0])
+
+    def test_a_profile_only_a_newer_checkout_knows_keeps_its_turn(self):
+        leaseio.write_waiting(self.um, [
+            {"worktree": self.worktrees["c"], "owner": "new", "profile": "future-pack",
+             "copy": None, "cap": 1, "firstAskedAt": self.clock.t, "lastAskedAt": self.clock.t}])
+        self.clock.t += 1
+        self.assertIn("waiting-turn", self.claim("a", "--cap", "1")[1])
+        self.assertEqual(0, self.claim("b", "--cap", "2")[0])
+
+    def test_a_broken_list_is_an_empty_one(self):
+        path = leases.waiting_path(self.um)
+        self.assertIsNone(leases.slot_from_lease_name(os.path.basename(path)))
+        good = {"worktree": "w", "owner": "o", "profile": "stock-minimal", "copy": None,
+                "cap": 2, "firstAskedAt": self.clock.t, "lastAskedAt": self.clock.t}
+        for body in ("{torn", "[]", '{"waiting": 5}',
+                     json.dumps({"waiting": [None, {}, dict(good, cap="2"), dict(good, copy="1"),
+                                             dict(good, worktree=7), dict(good, lastAskedAt=None),
+                                             dict(good, lastAskedAt=float("nan")),
+                                             dict(good, firstAskedAt=float("-inf"))]})):
+            with self.subTest(body=body):
+                with open(path, "w") as fh:
+                    fh.write(body)
+                self.assertEqual([], self.waiting())
+                self.assertEqual(0, self.claim("a")[0])
+                self.assertEqual(0, self.run_cli("a", "release")[0])
+
+    def test_wait_asks_until_a_copy_is_free(self):
+        self.fill()
+        start = self.clock.t
+        ctx = self.ctx("c")
+
+        def sleep(seconds):
+            self.clock.t += seconds
+            if self.clock.t >= start + 600 and self.ref("a"):
+                self.run_cli("a", "release")
+        ctx.sleep_fn = sleep
+        code = ksp_lease.main(["claim", "--owner", "o-c", "--wait", "30"], ctx=ctx)
+        self.assertEqual(0, code)
+        out = ctx.out.getvalue()
+        self.assertEqual((1, 1), (out.count("REFUSED"), out.count("lease claimed")))
+        self.assertEqual(start + 600, self.clock.t)
+
+    def test_wait_ends_with_its_time_or_a_refusal_for_good(self):
+        self.fill()
+        start = self.clock.t
+        code, out = self.claim("c", "--wait", "2")
+        self.assertEqual((ksp_lease.EXIT_REFUSED, start + 120), (code, self.clock.t))
+        code, out = self.claim("a", "--copy", "3", "--wait", "2")
+        self.assertIn("holds-another-slot", out)
+        self.assertEqual(start + 120, self.clock.t)
+        self.assertNotIn("o-a", self.waiting())
+        self.assertIn("bad-argument", self.claim("c", "--wait", "-1")[1])
+
+
 class AcquireMachineTests(_Box):
 
     def acquire(self):
