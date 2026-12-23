@@ -27,7 +27,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What: `PolylineHeadPublish_MatchesTheDrawnHead` (`InGameTests/PolylineHeadPublishInGameTest.cs`, category MapRender, lane `S1.7-maprender-parity`) fails with "published and drew on too few frames".
 - Cause: since PR 3390 (MAP-FORWARD-LINE-OF-LIVE-VESSEL) the map draws no line for a ghost the player cannot see. The test commits two synthetic recordings that nothing replays, so the walk skips both. Read in the code, not in a log: the reason should be `HistoricalNotReplayed`; the `Polyline ghost line hidden: ... reason=` line of a flight says it.
 - Fix: the test uses recordings whose ghosts are visible (in the replay scope for its duration, put back after), not a way around the visibility check. Look at the other MapRender cells that commit synthetic recordings the same way.
-- Main at a7be1c905 (and at 4f3faca0b) does not have the fix.
+- Main at 5b73dc048 (and at 4f3faca0b) does not have the fix.
 
 ---
 
@@ -35,7 +35,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - What: the lane requires `Chain-loop unit owner=0 (...) at loopUT=434\.5` for probe A; the game logs `loopUT=434.61`. The jump goes to UT 21984, loop clock 434.575, and the first evaluation lands a few physics frames after it, so the decimals depend on the frame.
 - Fix: widen the pattern a little, to `434\.[5-9]`. The member it names stays pinned, and its window (212.20 to 853.72) is far wider. The seed line beside it already accepts `434\.[0-9]`.
-- Main at a7be1c905 (and at 4f3faca0b) does not have the fix.
+- Main at 5b73dc048 (and at 4f3faca0b) does not have the fix.
 
 ---
 
