@@ -143,6 +143,23 @@ namespace Parsek.Tests.MapRender
             Assert.Equal(new[] { "u0", "u0", "u1", "u1" }, found.Select(c => c.Cycle));
         }
 
+        // catches: a restart joined to the flight before it, whose changes would then not be counted at all. The
+        // loop's name follows the live clock each frame, the shift only each half second; a loop switched off and
+        // on starts again under the same name.
+        [Theory]
+        [InlineData("u1", 5)]
+        [InlineData("u0", 0)]
+        public void ARestart_IsCountedAgain_WhenTheNameComesEarlyOrStaysTheSame(string next, int framesOnTheOldShift)
+        {
+            List<OrbitSegment> legs = FlyBy();
+            Fly(legs, Steps(150, 550, 7), Displaced, "u0", 1000);
+            Fly(legs, Steps(551, 550 + framesOnTheOldShift, 1), Displaced, next, 1000);
+            Fly(legs, Steps(150, 550, 7), Displaced, next, 1500);
+
+            Assert.Equal(4, tracker.Jumps);
+            Assert.Equal(4, tracker.Crossings);
+        }
+
         [Fact]
         public void CopiesAreCountedOneByOne()
         {
@@ -163,6 +180,44 @@ namespace Parsek.Tests.MapRender
 
             Assert.Single(found);
             Assert.Equal((200.0 + 1049, 200.0 + 1050), Assert.Single(geometry.ReadAt));
+        }
+
+        // A wait next to a change: the inner body is taken at the live instant of the frame on the outer orbit,
+        // the only side with a place of its own in space.
+        [Fact]
+        public void AWaitOnThePlanetAfterTheEntry_ReadsThePlanetAtTheEntry()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(At(449, legs[1], legs, shift: 1000));
+            See(At(450, legs[2], legs, shift: 1400)); // 400 s into the wait on the first frame of it
+
+            Crossing c = Assert.Single(found);
+            Assert.Equal(1450.0, geometry.BodiesAt);
+            Assert.Equal((450.0 + 1000, 450.0 + 1400), Assert.Single(geometry.ReadAt));
+            Assert.Contains(" recordedUT=450.0 liveUT=1450.0 ", SeamCrossingTracker.FormatCrossing(c));
+        }
+
+        [Fact]
+        public void AWaitOnTheSunSideOfTheEntry_ReadsThePlanetAtTheEndOfTheWait()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            foreach (double shift in new[] { 1000.0, 1200, 1399 })
+                See(At(449.9, legs[1], legs, shift: shift));
+            See(At(451, legs[2], legs, shift: 1400));
+
+            Assert.Single(found);
+            Assert.Equal(450.0 + 1399, geometry.BodiesAt);
+        }
+
+        [Fact]
+        public void AWaitBeforeTheExit_ReadsThePlanetWhereTheShipLeavesIt()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(At(199, legs[0], legs, shift: 1000));
+            See(At(201, legs[1], legs, shift: 1400));
+
+            Assert.Single(found);
+            Assert.Equal(200.0 + 1400, geometry.BodiesAt);
         }
 
         [Fact]

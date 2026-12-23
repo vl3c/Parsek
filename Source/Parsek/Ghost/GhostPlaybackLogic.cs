@@ -730,6 +730,8 @@ namespace Parsek
                 // Keep every 4th renderer for a coarse silhouette
                 if (i % 4 == 0) continue;
                 if (!renderers[i].enabled) continue;
+                // A Waterfall effect switches its own renderers every frame.
+                if (GhostVisualBuilder.IsUnderWaterfallFx(renderers[i].transform, state.ghost.transform)) continue;
                 renderers[i].enabled = false;
                 state.fidelityDisabledRenderers.Add(renderers[i]);
             }

@@ -85,6 +85,12 @@ namespace Parsek
         // the loop turn-back stamp every entry; carried into the placement's LoopTurnBack. Never
         // persisted.
         internal double coastLeadSeconds;
+        // The launch cut bodyFixedShiftSeconds was worked out from, null when it is not a launch cut's
+        // (GhostPlaybackEngine stamps the two together). A position read asks it for the shift of the
+        // recorded time it reads (GhostPlaybackLogic.ResolveReadKnobShiftSeconds): on the tick that
+        // crosses the cut the stamped number is still the last frame's, hundreds of km off.
+        // Never persisted.
+        internal LaunchCutClock launchCut;
         // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH). The engine stamps the loop's
         // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
         // ghost in; each positioner entry writes the replay offset of the placement it draws
@@ -229,6 +235,8 @@ namespace Parsek
         // Lamps whose Waterfall light effects read the air (GhostPlaybackLogic.UpdateWaterfallLightFxAir's
         // work list); 0 on every ghost without one, so the per-frame drive returns at once.
         internal int waterfallAirLightFxCount;
+        // The Waterfall engine and thruster plumes; null on a ghost with none (every stock install).
+        internal GhostWaterfallPlumes waterfallPlumes;
         public Dictionary<uint, List<ColorChangerGhostInfo>> colorChangerInfos;
         public Dictionary<uint, FairingGhostInfo> fairingInfos;
         // M1 build-time module baselines read from the ghost snapshot, keyed by
@@ -433,6 +441,7 @@ namespace Parsek
             lightInfos = null;
             lightPlaybackStates = null;
             waterfallAirLightFxCount = 0;
+            waterfallPlumes = null;
             colorChangerInfos = null;
             fairingInfos = null;
             snapshotBaselines = null;

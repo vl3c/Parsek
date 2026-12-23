@@ -96,6 +96,7 @@ namespace Parsek
             state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
             state.coastLeadSeconds = 0.0;
+            state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
         }

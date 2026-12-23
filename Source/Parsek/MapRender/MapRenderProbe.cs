@@ -2895,10 +2895,14 @@ namespace Parsek
                 seedUnit = freshUnit;
 
             string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);
-            SeamEndpointSample sample = ComputeSeamEndpointGeometry(
-                renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit,
-                seedMayBeReaimed: seedUnit.HasValue && seedUnit.Value.IsReaim,
-                nextRecording: NextRecordingOf(recId));
+            bool reaimed = seedUnit.HasValue && seedUnit.Value.IsReaim;
+            SeamEndpointSample sample = reaimed && renderedOrbit != null
+                && WaitsForSeedOrbit(pid, renderedOrbit.epoch, intendedSeed, loopShift)
+                ? SeamEndpointSample.Skip("orbit-behind-seed")
+                : ComputeSeamEndpointGeometry(
+                    renderedOrbit, renderedBody, loopShift, currentUT, recId, intendedSeed, seedUnit,
+                    seedMayBeReaimed: reaimed,
+                    nextRecording: NextRecordingOf(recId));
 
             // M-A7 render-composition SEAM-ENDPOINT capture: recorded BEFORE the skip / no-measurement
             // returns below, so the manifest carries the SKIPS too (a skip is the defined-unevaluable

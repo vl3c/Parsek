@@ -509,7 +509,7 @@ namespace Parsek
             // non-launch-hold member / single-recording launch whose primary IS in-window) leaves the (3)
             // block byte-identical.
             var boundarySecondaryDecision = DecideUnitMemberBoundarySecondary(
-                unit, ctx, memberStartUT, memberEndUT, descentMember,
+                unit, ctx.currentUT, memberStartUT, memberEndUT, descentMember,
                 out double boundarySecondaryLoopUT, out long boundarySecondaryCycle);
             bool boundarySecondaryLive =
                 boundarySecondaryDecision == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render;
@@ -619,6 +619,11 @@ namespace Parsek
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
+            // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
+            // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
+            else if (!descentMember && unit.RelaunchSchedule == null)
+                bodyFixedShift = LaunchCutShift(i, traj, unit, spanLoopUT, unitCycle);
+            LaunchCutClock launchCut = launchCutScope;
             // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
             // shift becomes the knob's less the skew, so its body-fixed samples land at their
             // recorded inertial positions of that UT. Inactive frames leave the shift untouched.
@@ -627,9 +632,13 @@ namespace Parsek
             {
                 approachFrame.KnobShiftSeconds = bodyFixedShift;
                 bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
+                launchCut = null;
             }
             if (state != null)
+            {
                 state.bodyFixedShiftSeconds = bodyFixedShift;
+                state.launchCut = launchCut;
+            }
             // (5e) A route's docking ship drawn in-tree relative to its start station: the
             // station is read where the recording had it at the drawn UT (StartStationPhase), so
             // the ship docks at the live destination on every rung. Unset for every other member
@@ -678,6 +687,7 @@ namespace Parsek
                     // A ghost spawned THIS frame got positioned before the stash above could reach
                     // its fresh state object; stamp it now so the next frame derotates.
                     state.bodyFixedShiftSeconds = bodyFixedShift;
+                    state.launchCut = launchCut;
                     state.startStationPhase = startStation;
                 }
             }
@@ -693,7 +703,7 @@ namespace Parsek
             {
                 UpdateBoundaryOverlapSecondary(
                     i, traj, f, syncCtx, suppressGhosts, suppressVisualFx,
-                    boundarySecondaryLoopUT, boundarySecondaryCycle);
+                    boundarySecondaryLoopUT, boundarySecondaryCycle, unit);
             }
             else if (!keepFallCopies && overlapGhosts.ContainsKey(i))
             {
@@ -1018,7 +1028,7 @@ namespace Parsek
         /// this is not a descent-set member. Pure.
         /// </summary>
         internal static GhostPlaybackLogic.BoundaryOverlapSecondaryDecision DecideUnitMemberBoundarySecondary(
-            in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx, double memberStartUT, double memberEndUT,
+            in GhostPlaybackLogic.LoopUnit unit, double currentUT, double memberStartUT, double memberEndUT,
             bool descentMember, out double boundarySecondaryLoopUT, out long boundarySecondaryCycle)
         {
             var boundarySecondaryDecision = GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary;
@@ -1031,7 +1041,7 @@ namespace Parsek
             if (unit.LaunchHoldEngaged && !descentMember)
             {
                 boundarySecondaryDecision = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    ctx.currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
+                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                     memberStartUT, memberEndUT, out boundarySecondaryLoopUT, out boundarySecondaryCycle,
                     unit.RelaunchSchedule, unit.LoiterCuts,
                     unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
@@ -1116,7 +1126,7 @@ namespace Parsek
                 }
                 UpdateBoundaryOverlapSecondary(
                     i, traj, f, ctx, suppressGhosts, suppressVisualFx,
-                    boundarySecondaryLoopUT, boundarySecondaryCycle);
+                    boundarySecondaryLoopUT, boundarySecondaryCycle, unit);
                 CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                 return;
             }
@@ -1345,10 +1355,13 @@ namespace Parsek
         private void UpdateBoundaryOverlapSecondary(
             int index, IPlaybackTrajectory traj, TrajectoryPlaybackFlags flags, FrameContext ctx,
             bool suppressGhosts, bool suppressVisualFx,
-            double secondaryLoopUT, long secondaryCycle)
+            double secondaryLoopUT, long secondaryCycle, in GhostPlaybackLogic.LoopUnit unit)
         {
             // The slot's trajectory is the continuing instance N's window; this ghost flies N+1's.
             traj = CopyTrajectory(index, traj, secondaryCycle);
+            // Its own place on the launch side, which can already be past the cut parking orbit.
+            double launchCutShift = unit.RelaunchSchedule == null
+                ? LaunchCutShift(index, traj, unit, secondaryLoopUT, secondaryCycle, secondGhost: true) : 0.0;
 
             // Warp suppression: the secondary is the in-SOI launching ghost (moving), so hide its MESH at high warp
             // (mirrors the moving overlap-mesh gate). Destroy it so it re-spawns cleanly when warp drops.
@@ -1388,6 +1401,8 @@ namespace Parsek
                 overlaps.Add(sec);
             }
 
+            sec.bodyFixedShiftSeconds = launchCutShift;
+            sec.launchCut = unit.LaunchCut;
             PositionBoundaryOverlapSecondaryAt(index, traj, ctx, sec, secondaryLoopUT, suppressVisualFx);
         }
 

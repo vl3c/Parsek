@@ -1,0 +1,85 @@
+schema = 1
+id = "SCN-2-mod-added-after-launch-rewind"
+tier = "operator"
+# REWIND TO LAUNCH WAKES A MOD INSTALLED AFTER THE LAUNCH (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND).
+#
+# The player's case: a mission was launched, SCANsat was installed later, and the player rewinds to
+# that launch. The rewind save holds no SCANsat data, so before the fix SCANsat stayed off until the
+# save was loaded from the main menu.
+#
+# HOW THE SAVE COMES WITHOUT THE MOD. The fixture was made without SCANsat, and the one load here
+# goes straight into flight, which adds no scenario module of a newly installed mod (the main
+# menu's load and stock's F9 do; decompiled GamePersistence.UpdateScenarioModules callers).
+# The pad recording's rewind save therefore has none, and the rewind has to add it.
+#
+# THE CHECK. The rewind names SCANcontroller among the modules it added, and then ScanSatMaps, which
+# fails when SCANsat is loaded without its scenario, scans a strip at the Space Center and gets its
+# row. RED BEFORE THE FIX: no such line, and the cell fails.
+#
+# FAST-LANE CHECKLIST (harness/README.md): SCN-1 cannot carry this check, its save has the scenario
+# from its first load on purpose. Explicit-UT waits, no burns, no coasts, one pad recording.
+#
+# LIVE-PROVEN 2026-12-23 (run 2026-12-23_0213, PASS attempt 1, 169 s).
+description = "LIVE-PROVEN 2026-12-23 (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND): a pad flight launched before SCANsat had a scenario in the save, then a Rewind-to-Launch: the rewind adds SCANsat's scenario module, and SCANsat maps at the Space Center."
+instanceProfile = "modded-parts"
+tags = ["SCN-2", "scansat", "mod-progress", "rewind", "rewind-to-launch", "ingame-batch", "modded-parts", "timeline-ops", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  # Parsek may resume the committed pad capsule before the exit; no seam verb answers the question.
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "1000", maxRate = "50" },                        expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1050", maxRate = "50" },                        expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "scn2-before" },                              expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "scn2-rewound" },                             expect = "OK" },
+  { cmd = "RunTests",       args = { category = "ScanSatMaps" },                           expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "MISSIONMARK label=scn2-before ut=[\\s\\S]*?\\[Rewind\\] [^\\r\\n]*scenario modules the save lacked: added=[1-9][0-9]* \\[[^\\]\\r\\n]*SCANcontroller[\\s\\S]*?MISSIONMARK label=scn2-rewound ut=",
+  "Rewind-to-Launch initiated to UT",
+  "MISSIONMARK label=scn2-rewound ut=[\\s\\S]*?\\[TestRunner\\] ScanSatMaps stage=made ut=[0-9.]+ scannedUT=[0-9.]+ cells=3600 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "adding the scenario modules the save lacks failed",
+  "\\[ModProgress\\].*(members not found|threw|not kept)",
+  "invokerewindtolaunch refused",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

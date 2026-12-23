@@ -65,10 +65,6 @@ namespace Parsek.TestCommands
         /// (<see cref="PartParityFxRules.GlowReadsMainThrottle"/>).</summary>
         internal bool MainThrottleGlow;
 
-        /// <summary><see cref="PartParityFxRules.ReferenceWaterfall"/> for a case judged
-        /// reference-only (E.6), else null.</summary>
-        internal string Reference;
-
         // ----- P9 burst and dust cases (design Appendix G); unset on every P8 case -----
 
         /// <summary>A burst case's <c>explosionPotential</c> (an explode, decouple or
@@ -368,7 +364,9 @@ namespace Parsek.TestCommands
         /// <summary>The propellant that makes an engine air-breathing.</summary>
         internal const string AirPropellant = "IntakeAir";
 
-        /// <summary>A case's <c>fx.reference</c> on a part with a <c>ModuleWaterfallFX</c> (E.6).</summary>
+        /// <summary>The <c>fx.reference</c> of a plume or rcs case of a part with a
+        /// <c>ModuleWaterfallFX</c>, in sweeps from before ghosts drew the Waterfall plume (E.6).
+        /// The sweep writes none any more; the analyzer still reads it.</summary>
         internal const string ReferenceWaterfall = "waterfall";
 
         // ----- exclusions (E.1) -----
@@ -646,11 +644,10 @@ namespace Parsek.TestCommands
             var r = new PartParityFxEnumeration();
             if (part == null || part.Modules == null) return r;
             string name = part.Name ?? baseKey?.Part;
-            bool waterfall = false, multiMode = false;
+            bool multiMode = false;
             foreach (PartParityStateModule m in part.Modules)
             {
                 if (m == null) continue;
-                if (m.Named(ModuleWaterfallFx)) waterfall = true;
                 if (m.Named(ModuleMultiModeEngine)) multiMode = true;
             }
             var cases = new List<PartParityFxOption>();
@@ -658,10 +655,10 @@ namespace Parsek.TestCommands
             foreach (PartParityStateModule m in part.Modules)
             {
                 if (m == null) continue;
-                if (m.Implements(TypeEngines)) AddPlume(part, name, m, engineKey++, multiMode, waterfall, cases, r);
+                if (m.Implements(TypeEngines)) AddPlume(part, name, m, engineKey++, multiMode, cases, r);
                 if (m.Implements(TypeRcs))
                 {
-                    PartParityFxOption rcs = Option(FamilyRcs, m, StateRcsFire, PartParityStateRules.ContextAlone, waterfall);
+                    PartParityFxOption rcs = Option(FamilyRcs, m, StateRcsFire, PartParityStateRules.ContextAlone);
                     rcs.RecorderKeyIndex = rcsKey++;
                     cases.Add(rcs);
                 }
@@ -683,7 +680,7 @@ namespace Parsek.TestCommands
                         Part = name, Family = FamilyLight, Module = m.Name, ModuleIndex = m.Index,
                         Reason = ExcludeNoLight, Context = ContextPlate,
                     });
-                else cases.Add(Option(FamilyLight, m, StateLit, ContextPlate, false));
+                else cases.Add(Option(FamilyLight, m, StateLit, ContextPlate));
                 break;
             }
             BuildKeys(cases, baseKey, name, r);
@@ -691,12 +688,12 @@ namespace Parsek.TestCommands
         }
 
         private static void AddPlume(PartParityStatePart statePart, string part, PartParityStateModule m, int keyIndex,
-            bool multiMode, bool waterfall, List<PartParityFxOption> cases, PartParityFxEnumeration r)
+            bool multiMode, List<PartParityFxOption> cases, PartParityFxEnumeration r)
         {
             bool air = HasPropellant(m, AirPropellant);
             bool locked = PartParityStateRules.ParseBool(m.Value(KeyThrottleLocked), false);
             string context = air ? PartParityStateRules.ContextAir : PartParityStateRules.ContextAlone;
-            PartParityFxOption full = PlumeOption(m, StateBurnFull, BurnFullThrottle, context, air, locked, multiMode, waterfall);
+            PartParityFxOption full = PlumeOption(m, StateBurnFull, BurnFullThrottle, context, air, locked, multiMode);
             full.RecorderKeyIndex = keyIndex;
             cases.Add(full);
             if (locked)
@@ -707,14 +704,14 @@ namespace Parsek.TestCommands
                 });
             else
             {
-                PartParityFxOption low = PlumeOption(m, StateBurnLow, BurnLowThrottle, context, air, locked, multiMode, waterfall);
+                PartParityFxOption low = PlumeOption(m, StateBurnLow, BurnLowThrottle, context, air, locked, multiMode);
                 low.RecorderKeyIndex = keyIndex;
                 cases.Add(low);
                 bool glow = GlowReadsMainThrottle(statePart, keyIndex);
                 foreach (PartParityFxOption main in new[]
                 {
-                    PlumeOption(m, StateMainFull, BurnFullThrottle, context, air, locked, multiMode, waterfall),
-                    PlumeOption(m, StateMainLow, BurnLowThrottle, context, air, locked, multiMode, waterfall),
+                    PlumeOption(m, StateMainFull, BurnFullThrottle, context, air, locked, multiMode),
+                    PlumeOption(m, StateMainLow, BurnLowThrottle, context, air, locked, multiMode),
                 })
                 {
                     main.RecorderKeyIndex = keyIndex;
@@ -732,9 +729,9 @@ namespace Parsek.TestCommands
         }
 
         private static PartParityFxOption PlumeOption(PartParityStateModule m, string state, double throttle,
-            string context, bool air, bool locked, bool multiMode, bool waterfall)
+            string context, bool air, bool locked, bool multiMode)
         {
-            PartParityFxOption o = Option(FamilyPlume, m, state, context, waterfall);
+            PartParityFxOption o = Option(FamilyPlume, m, state, context);
             o.Throttle = throttle;
             o.AirBreathing = air;
             o.ThrottleLocked = locked;
@@ -748,18 +745,17 @@ namespace Parsek.TestCommands
 
         private static PartParityFxOption HeatOption(PartParityStateModule m, string state, double scalar)
         {
-            PartParityFxOption o = Option(FamilyHeat, m, state, PartParityStateRules.ContextAlone, false);
+            PartParityFxOption o = Option(FamilyHeat, m, state, PartParityStateRules.ContextAlone);
             o.HeatScalar = scalar;
             return o;
         }
 
         private static PartParityFxOption Option(string family, PartParityStateModule m, string state,
-            string context, bool waterfall)
+            string context)
             => new PartParityFxOption
             {
                 Family = family, Module = m.Name, ModuleIndex = m.Index, RecorderKeyIndex = m.Index,
                 State = state, Context = context,
-                Reference = waterfall && (family == FamilyPlume || family == FamilyRcs) ? ReferenceWaterfall : null,
             };
 
         /// <summary>

@@ -103,6 +103,8 @@ namespace Parsek
                 state.fairingInfos = BuildDictByPid(result.fairingInfos, f => f.partPersistentId);
 
             PopulateRcsInfos(state, result);
+            state.waterfallPlumes = result.waterfallPlumes;
+            BindWaterfallPlumes(state);
             PopulateRoboticInfos(state, result);
 
             // S3: no dictionary — every family is walked whole each frame and the lists are short

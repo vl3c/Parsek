@@ -192,7 +192,8 @@ namespace Parsek
                 ArrivalTurnSource arrivalTurnSource = null,
                 DescentCaptureShiftSource descentCaptureShiftSource = null,
                 string laterPieceTransferRecordingId = null,
-                IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null)
+                IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null,
+                double launchCutShiftEndUT = double.NaN)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -238,7 +239,22 @@ namespace Parsek
                 UnreservedPhaseAnchorUT = unreservedPhaseAnchorUT;
                 ArrivalTurnSource = arrivalTurnSource;
                 DescentCaptureShiftSource = descentCaptureShiftSource;
+                LaunchCutShiftEndUT = launchCutShiftEndUT;
+                LaunchCut = BuildLaunchCutClock(loiterCuts, launchCutShiftEndUT);
             }
+
+            /// <summary>
+            /// Where the launch-side loiter cut's body-fixed shift ends
+            /// (<see cref="ResolveLaunchCutShiftSeconds"/>, decided by
+            /// <see cref="DecideLaunchCutShiftEndUT"/>): the recorded sphere-of-influence exit of a
+            /// re-aimed loop that cuts its parking orbit at the launch planet, NaN (no shift) on every
+            /// other unit. Runtime-only, never persisted.
+            /// </summary>
+            internal double LaunchCutShiftEndUT { get; }
+
+            /// <summary>The same decision with its cuts, as the shift of any recorded time; null
+            /// where <see cref="LaunchCutShiftEndUT"/> is NaN. Runtime-only, never persisted.</summary>
+            internal LaunchCutClock LaunchCut { get; }
 
             /// <summary>
             /// The per-window capture shift source (W1 landings PR A3,
@@ -1289,13 +1305,10 @@ namespace Parsek
                 return 0.0;
             if (double.IsNaN(phaseAnchorUT) || double.IsNaN(spanStartUT))
                 return 0.0;
-            double raw = 0.0;
-            if (arrivalTurnSource == null || !arrivalTurnSource.UnturnedLaunchIsAligned)
-            {
-                double offN = (phaseAnchorUT - spanStartUT) + cycleIndex * cadence;
-                double d = offN % tSid;
-                raw = (d + tSid) % tSid;
-            }
+            double raw = arrivalTurnSource != null && arrivalTurnSource.UnturnedLaunchIsAligned
+                ? 0.0
+                : Parsek.Reaim.OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
+                    phaseAnchorUT, spanStartUT, cycleIndex, cadence, launchBodyRotationPeriod);
             return arrivalTurnSource == null
                 ? raw
                 : Parsek.Reaim.OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(
@@ -1458,6 +1471,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Where on the compressed-span phase axis window <paramref name="window"/> repays its early
+        /// launch: the recorded sphere exit, or, when that window's launch is turned, the unit's wait
+        /// before it (<see cref="ArrivalTurnSource.TurnedLaunchHoldUT"/>), a point on the launch planet's
+        /// own leg after which nothing the planet carries is drawn. The repay's length is the same, so
+        /// the exit and everything after it play at the same live time either way. NaN when the exit is
+        /// unknown. A window with no turn is unchanged. Every clock reads the wait here, for the
+        /// window whose copy it places. Pure apart from the source's answer.
+        /// </summary>
+        internal static double LaunchHoldPhasePos(
+            double soiExitAtUT, IReadOnlyList<LoopCut> loiterCuts, double spanStartUT,
+            ArrivalTurnSource source, long window)
+        {
+            if (double.IsNaN(soiExitAtUT))
+                return double.NaN;
+            double exitPhase = CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT;
+            if (source == null || !(source.TurnedLaunchHoldUT > spanStartUT) || source.LaunchTurnDegrees(window) == 0.0)
+                return exitPhase;
+            return Math.Min(exitPhase, CompressSpanUT(source.TurnedLaunchHoldUT, loiterCuts) - spanStartUT);
+        }
+
+        /// <summary>
         /// Effective-span phase -&gt; compressed-span phase under an arrival HOLD of
         /// <paramref name="holdSeconds"/> inserted at compressed-span phase position
         /// <paramref name="holdPhasePos"/> (the heliocentric-&gt;capture boundary, in compressed-span phase
@@ -1492,6 +1526,25 @@ namespace Parsek
             return holdSeconds > 0.0 && effectivePhase > holdPhasePos
                 && effectivePhase <= holdPhasePos + holdSeconds
                 ? effectivePhase - holdPhasePos : 0.0;
+        }
+
+        /// <summary>
+        /// The recorded UT of a phase the arrival hold has been applied to: the ship waits ON
+        /// <paramref name="arrivalHoldAtUT"/>, the first instant of the target planet's leg, and never
+        /// before it. Legs are half-open, so a clock standing one rounding step short reads as the Sun leg
+        /// for the whole wait: the ship stands still in space, the planet moves on by its own speed times
+        /// the wait, and the ship jumps onto it at the end. Taking a loiter cut and the span start off and
+        /// putting them back does round that way, for a few in a hundred missions with a cut. Bit for
+        /// bit the plain mapping everywhere else. Both copies of the loop clock read their time here. Pure.
+        /// </summary>
+        internal static double RecordedUTPastArrivalHold(
+            double cutPhase, double holdPhasePos, double holdSeconds, double arrivalHoldAtUT,
+            double spanStartUT, IReadOnlyList<LoopCut> loiterCuts)
+        {
+            double recordedUT = DecompressSpanUT(spanStartUT + cutPhase, loiterCuts);
+            return holdSeconds > 0.0 && cutPhase >= holdPhasePos && recordedUT < arrivalHoldAtUT
+                ? arrivalHoldAtUT
+                : recordedUT;
         }
 
         /// <summary>
@@ -1546,7 +1599,8 @@ namespace Parsek
         /// Resolves the body-fixed time shift for committed member <paramref name="committedIndex"/>
         /// at the current frame: 0 unless the member belongs to a loop unit whose schedule carries
         /// the M4b phasing knob (or the member is a station approach's carrier sampled on its skewed
-        /// clock) and a launch is active at <paramref name="currentUT"/>.
+        /// clock) and a launch is active at <paramref name="currentUT"/>, or to a re-aimed loop past
+        /// a cut parking orbit (<see cref="ResolveLaunchCutShiftSeconds"/>).
         /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at.
         /// The surface seam for map markers / tracking-station sampling (the flight engine computes
         /// the same value inline from the unit it already holds). Pure.
@@ -1558,7 +1612,7 @@ namespace Parsek
                 return 0.0;
             MissionRelaunchSchedule sched = unit.RelaunchSchedule;
             if (sched == null)
-                return 0.0;
+                return ResolveLaunchCutShiftSeconds(unit, loopUT);
             if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle))
                 return 0.0;
             bool retimed = sched.LaunchRetimesCoast(launchCycle);
@@ -1793,8 +1847,8 @@ namespace Parsek
             // hold derives holdPhasePos from arrivalHoldAtUT. Falls back to NaN (no SOI hold) when the launch
             // alignment is not engaged or the boundary is degenerate. The PRIMARY uses this (region-A semantics
             // for the whole cycle); the SECONDARY computes its own below.
-            double soiExitPhasePos = (launchAdvance > 0.0 && !double.IsNaN(soiExitAtUT))
-                ? CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT
+            double soiExitPhasePos = launchAdvance > 0.0
+                ? LaunchHoldPhasePos(soiExitAtUT, loiterCuts, spanStartUT, arrivalTurnSource, cycleIndex)
                 : double.NaN;
             // The NEXT instance's boundary-overlap advance (instance N+1, launching early at
             // phaseInCycle = cadence - advNext of THIS cycle, borrowing advNext from this cycle's idle tail). On a
@@ -1857,9 +1911,8 @@ namespace Parsek
                     cycleIndex += 1;
                     phaseFromLaunch = phaseInCycle - (cycleDuration - advNext);
                     effectiveLaunchAdvance = advNext;
-                    soiExitPhasePos = !double.IsNaN(soiExitAtUT)
-                        ? CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT
-                        : double.NaN;
+                    soiExitPhasePos = LaunchHoldPhasePos(
+                        soiExitAtUT, loiterCuts, spanStartUT, arrivalTurnSource, cycleIndex);
                     earlyNextFlip = true;
                 }
                 else
@@ -1873,8 +1926,10 @@ namespace Parsek
                     if (inBorrowWindow && boundaryOverlapEngagedNext)
                     {
                         secondaryLoopUT = ComputeBoundaryOverlapSecondaryLoopUT(
-                            phaseInCycle, cycleDuration, advNext, soiExitAtUT, loiterCuts,
-                            spanStartUT, compressedSpan, hold, arrivalHoldAtUT);
+                            phaseInCycle, cycleDuration, advNext,
+                            LaunchHoldPhasePos(
+                                soiExitAtUT, loiterCuts, spanStartUT, arrivalTurnSource, cycleIndex + 1),
+                            loiterCuts, spanStartUT, compressedSpan, hold, arrivalHoldAtUT);
                         secondaryCycleIndex = cycleIndex + 1;
                         hasSecondary = true;
                     }
@@ -1927,7 +1982,7 @@ namespace Parsek
             double clampedPhase = phaseFromLaunch >= effectiveSpan ? effectiveSpan : phaseFromLaunch;
             double afterSoi = ApplyArrivalHoldToPhase(clampedPhase, soiExitPhasePos, effectiveLaunchAdvance);
             double cutPhase = ApplyArrivalHoldToPhase(afterSoi, holdPhasePos, hold);
-            loopUT = DecompressSpanUT(spanStartUT + cutPhase, loiterCuts);
+            loopUT = RecordedUTPastArrivalHold(cutPhase, holdPhasePos, hold, arrivalHoldAtUT, spanStartUT, loiterCuts);
             isInInterCycleTail = (phaseFromLaunch >= effectiveSpan);
             return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, hasSecondary, secondaryLoopUT, secondaryCycleIndex);
         }
@@ -2535,7 +2590,7 @@ namespace Parsek
             double phaseInCycle,
             double cycleDuration,
             double advNext,
-            double soiExitAtUT,
+            double secSoiExitPhasePos,
             IReadOnlyList<LoopCut> loiterCuts,
             double spanStartUT,
             double compressedSpan,
@@ -2543,15 +2598,13 @@ namespace Parsek
             double arrivalHoldAtUT)
         {
             double secPhaseFromLaunch = phaseInCycle - (cycleDuration - advNext);
-            double secSoiExitPhasePos = !double.IsNaN(soiExitAtUT)
-                ? CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT
-                : double.NaN;
             double secEffectiveSpan = compressedSpan + advNext + hold;
             double secClampedPhase = secPhaseFromLaunch >= secEffectiveSpan ? secEffectiveSpan : secPhaseFromLaunch;
             double secAfterSoi = ApplyArrivalHoldToPhase(secClampedPhase, secSoiExitPhasePos, advNext);
             double secHoldPhasePos = hold > 0.0 ? CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT : double.NaN;
             double secCutPhase = ApplyArrivalHoldToPhase(secAfterSoi, secHoldPhasePos, hold);
-            return DecompressSpanUT(spanStartUT + secCutPhase, loiterCuts);
+            return RecordedUTPastArrivalHold(
+                secCutPhase, secHoldPhasePos, hold, arrivalHoldAtUT, spanStartUT, loiterCuts);
         }
 
         /// <summary>
