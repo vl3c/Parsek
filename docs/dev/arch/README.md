@@ -848,10 +848,10 @@ for instructions, and the leaks of the headless ones (`*`):
 | Core * | 314 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,685 | 12% | 7% |  |
 | Trajectory * | 389 | 16% | 13% | 3% | 27,661 | 19% | 8% | 80 |
-| Missions * | 1,446 | 10% | 4% | 6% | 132,011 | 21% | 4% | 180 |
+| Missions * | 1,450 | 11% | 4% | 6% | 132,575 | 22% | 4% | 180 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,583 | 25% | 0% | 5 |
 | GameActions | 2,921 | 20% | 9% | 10% | 205,565 | 31% | 16% |  |
-| Reaim * | 497 | 10% | 5% | 5% | 35,578 | 31% | 16% | 63 |
+| Reaim * | 519 | 11% | 6% | 5% | 37,140 | 31% | 17% | 70 |
 | SwitchIntent | 95 | 25% | 5% | 20% | 9,174 | 32% | 1% |  |
 | Logistics | 1,611 | 18% | 6% | 12% | 145,745 | 32% | 10% |  |
 | Recording | 4,599 | 22% | 14% | 8% | 361,092 | 32% | 19% |  |
@@ -860,13 +860,13 @@ for instructions, and the leaks of the headless ones (`*`):
 | Crew | 391 | 24% | 17% | 7% | 31,527 | 38% | 22% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
 | Display | 384 | 23% | 18% | 5% | 34,037 | 47% | 42% |  |
-| Ghost | 4,540 | 34% | 24% | 9% | 353,410 | 56% | 45% |  |
+| Ghost | 4,540 | 34% | 24% | 9% | 353,452 | 56% | 45% |  |
 | UI | 2,444 | 36% | 23% | 13% | 137,095 | 57% | 41% |  |
 | Controllers | 5,296 | 42% | 28% | 13% | 393,766 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,288 | 66% | 49% | 17% | 58,056 | 79% | 65% |  |
-At the pin: 342 leaks in 156 methods, 48 seam calls.
-The live things leaked to most: `CelestialBody` 62, `UnityEngine.Object` 54, `Orbit` 53, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+At the pin: 349 leaks in 161 methods, 49 seam calls.
+The live things leaked to most: `CelestialBody` 66, `Orbit` 55, `UnityEngine.Object` 55, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live
