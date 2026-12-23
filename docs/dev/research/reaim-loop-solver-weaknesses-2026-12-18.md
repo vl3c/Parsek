@@ -44,6 +44,8 @@ Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order 
   `docs/dev/plans/plan-reaim-moon-launch.md`, todo REAIM-MOON-LAUNCH), not built. W3g is read and
   tested (2026-12-22): aerocapture and direct entry ARE aimed, only the turns at the target's edge
   pass an aerocapture by. The fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
+  W3b, W3c and W3d are designed and measured (2026-12-23, `docs/dev/plans/plan-reaim-two-arc-trips.md`),
+  not built.
 - W4: open, one design pass with the supply route waits (S6, routes R7).
 - W5: done, #3308 (20 of 20 Moho and Eeloo windows on the planet).
 - W6: CLOSED 2026-12-22 by measurement (S8): the solver loses no window. On all 42 stock planet pairs at

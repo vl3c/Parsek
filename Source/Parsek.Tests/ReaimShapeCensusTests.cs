@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using Parsek.Reaim;
@@ -9,11 +8,15 @@ using Xunit.Abstractions;
 
 namespace Parsek.Tests
 {
+    /// <summary>
+    /// Every committed fixture recording with a Sun leg through ReaimClassifier, and the flights it refuses.
+    /// The two moon launches are aimed by MissionLoopUnitBuilder's moon path; the other three are the shape of
+    /// docs/dev/plans/plan-reaim-two-arc-trips.md.
+    /// </summary>
     [Collection("Sequential")]
     public class ReaimShapeCensusTests : IDisposable
     {
         private readonly ITestOutputHelper output;
-        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         public ReaimShapeCensusTests(ITestOutputHelper output)
         {
@@ -33,9 +36,21 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        [Fact]
-        public void Dump()
+        // The planned step that aims a shape removes its row here.
+        private static readonly string[] Declined =
         {
+            "duna3-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
+            "kerbin-return-recorded: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
+            "minmus-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
+            "moho2-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
+            "mun-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
+        };
+
+        [Fact]
+        public void OnlyTheListedFixtureFlights_AreRefused()
+        {
+            var declined = new SortedSet<string>(StringComparer.Ordinal);
+            int seen = 0;
             var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
@@ -46,23 +61,13 @@ namespace Parsek.Tests
                     if (rec.OrbitSegments == null || !rec.OrbitSegments.Any(s => s.bodyName == "Sun" && !s.isPredicted))
                         continue;
                     ReaimMissionPlan p = ReaimClassifier.Classify(rec.OrbitSegments, bodies);
-                    output.WriteLine($"{fx}|{rec.TreeId?.Substring(0, 8)}|{rec.VesselName}|debris={rec.IsDebris}|chain={rec.ChainIndex}|" +
-                        (p.Supported ? $"OK {p.LaunchBody}->{p.TargetBody} park={p.DepartedFromHeliocentricPark}" : "NO " + p.Reason));
-                    string prev = null;
-                    foreach (OrbitSegment s in rec.OrbitSegments.Where(x => !x.isPredicted).OrderBy(x => x.startUT))
-                    {
-                        if (s.bodyName != "Sun")
-                        {
-                            if (prev != s.bodyName) output.WriteLine($"      {s.bodyName} from {s.startUT.ToString("F0", IC)}");
-                            prev = s.bodyName;
-                            continue;
-                        }
-                        prev = "Sun";
-                        double T = ReaimLoiterCompressor.OrbitalPeriod(s.semiMajorAxis, bodies.GravParameter("Sun"));
-                        output.WriteLine($"      Sun {s.startUT.ToString("F0", IC)}..{s.endUT.ToString("F0", IC)} revs={((s.endUT - s.startUT) / T).ToString("F3", IC)} a={(s.semiMajorAxis / 1e9).ToString("F4", IC)}e9 e={s.eccentricity.ToString("F4", IC)} i={s.inclination.ToString("F3", IC)} lan={s.longitudeOfAscendingNode.ToString("F1", IC)} w={s.argumentOfPeriapsis.ToString("F1", IC)}");
-                    }
+                    seen++;
+                    if (!p.Supported) declined.Add(fx + ": " + p.Reason);
+                    output.WriteLine($"{fx}|{rec.VesselName}|" + (p.Supported ? $"{p.LaunchBody}->{p.TargetBody} park={p.DepartedFromHeliocentricPark}" : p.Reason));
                 }
             }
+            Assert.True(seen >= 20, "only " + seen + " flights with a Sun leg");
+            Assert.Equal(Declined, declined);
         }
     }
 }
