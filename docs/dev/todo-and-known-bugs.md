@@ -2048,7 +2048,11 @@ gets a limit of 8 characters (same ruling; design 7.2), built with the setup scr
 
 Decided in it:
 
-- **A fault in a rival's files stops the rivals for the scene**, never the player's own flight.
+- **A fault in one rival's flight costs that flight only** (2026-12-23, branch `mp/t-26-rival-lanes`, the rivals' half of
+  GPE2-5): on the map it is off for 10 s and then tried again, its files are not opened, its flag is left out for the scene;
+  the engine pauses it as it does an own recording. Only a fault outside the flights stops the rivals for the scene, and
+  never the player's own flight. Log: `map tick threw player=P rec=R, off the map for 10 s: ...`, `flag threw player=P rec=R`,
+  `distance threw player=P rec=R` (warnings).
 - **Two engines, two log memories**: `ParsekLog.EnterLane`. Every line of the rival engine ends in
   ` | lane=rival`.
 - **Nothing of a rival is watched, spawned or counted** in the player's diagnostics.

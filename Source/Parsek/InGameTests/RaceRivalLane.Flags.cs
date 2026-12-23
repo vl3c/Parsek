@@ -71,7 +71,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
-            Description = "A rival's flag 10 m from the active vessel stands upright at its place with the picture its owner chose, and is no vessel: nothing of it runs or collides, the game's vessels and its save hold no more than before, no real flag is planted; it is gone at the date it was taken away, and with the lane")]
+            Description = "A rival's flag 10 m from the active vessel, after a broken one that is left out, stands upright at its place with the picture its owner chose, and is no vessel: nothing of it runs or collides, the game's vessels and its save hold no more than before, no real flag is planted; it is gone at the date it was taken away, and with the lane")]
         public IEnumerator RivalFlagIsNotAVessel()
         {
             Vessel active = FlightGlobals.ActiveVessel;
@@ -99,12 +99,15 @@ namespace Parsek.InGameTests
             try
             {
                 RaceRuntime race = FlagRace(scratch);
-                lane = ParsekFlightRivalLane.ForTesting(ParsekFlight.Instance, race, FlagStore(flag));
+                RivalFlag broken = PlantedFlag(body, body.GetWorldSurfacePosition(lat, active.longitude, alt), now);
+                broken.Rotation = null;
+                lane = ParsekFlightRivalLane.ForTesting(ParsekFlight.Instance, race, FlagStore(broken, flag));
                 IEnumerator up = DriveFlag(lane, race, now, () => lane.Plaques.ObjectOf(flag) != null);
                 while (up.MoveNext())
                     yield return up.Current;
                 GameObject shown = lane.Plaques.ObjectOf(flag);
                 InGameAssert.IsTrue(shown != null && shown.activeInHierarchy, "It is drawn");
+                InGameAssert.AreEqual(1, lane.Plaques.Count, "A broken one before it is left out");
 
                 Vector3d place = body.GetWorldSurfacePosition(flag.Latitude, flag.Longitude, flag.Altitude);
                 double off = ((Vector3d)shown.transform.position - place).magnitude;
@@ -244,9 +247,9 @@ namespace Parsek.InGameTests
             return RaceSession.Open(link, new RaceFolder(scratch)).Runtime;
         }
 
-        private static RivalStore FlagStore(RivalFlag flag)
+        private static RivalStore FlagStore(params RivalFlag[] flags)
         {
-            return RivalStore.ForTesting(flag.PlayerId, new StandingLook { DisplayName = "Rival", Look = 1 }, new RivalFlight[0], new[] { flag });
+            return RivalStore.ForTesting(flags[0].PlayerId, new StandingLook { DisplayName = "Rival", Look = 1 }, new RivalFlight[0], flags);
         }
 
         private static IEnumerator DriveFlag(ParsekFlightRivalLane lane, RaceRuntime race, double ut, Func<bool> until)
