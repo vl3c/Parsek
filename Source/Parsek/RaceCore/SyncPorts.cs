@@ -74,10 +74,13 @@ namespace Parsek
         /// </summary>
         internal ulong? LoadedContent;
         /// <summary>
-        /// The save was loaded with a mission that is flown or waits for its merge. Once it is discarded the
-        /// content is the same again, and yet the player has done something.
+        /// The save was loaded with a mission that is flown or waits for its merge, and it has not ended yet. When
+        /// the player discards it the content is the same again, and yet he has done something.
         /// </summary>
         internal bool LoadedPending;
+        /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
+        internal int LoadedDiscards;
+        internal readonly RivalImport Rivals = new RivalImport();
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -109,6 +112,10 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
         internal RaceTold Told;
+        /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
+        internal bool? FirstImportDone;
+        /// <summary>Null: the race has no end date.</summary>
+        internal DateTime? EndRealTime;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>
         internal OwnMirrorState Mirror;
         internal SyncMemory Memory;
@@ -161,8 +168,16 @@ namespace Parsek
         /// rival's result could be seen must be out before it is (design 7.5).
         /// </summary>
         internal string ImportHold;
-        /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
+        /// <summary>
+        /// One per rival with a seat, as this PC has them now, also while the shared folder is away. Their
+        /// names are as the files have them: whoever shows one cleans it (<see cref="RaceText"/>).
+        /// </summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
+        /// <summary>Of the rivals' files: how many are here, and how many there are with those still to come ("receiving n of m").</summary>
+        internal int FilesDone;
+        internal int FilesTotal;
+        /// <summary>The look this player gets from the next load on, because an earlier joiner has the chosen one; -1 when it stays.</summary>
+        internal int NewLook = -1;
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
         internal RaceBoard Board;
         /// <summary>The board at the race's end; null while the race goes on.</summary>

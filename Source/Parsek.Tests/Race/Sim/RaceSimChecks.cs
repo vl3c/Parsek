@@ -17,7 +17,7 @@ namespace Parsek.Tests.Race.Sim
         private const int LinesPerScene = 12;
         /// <summary>For each thing the player does in it.</summary>
         private const int LinesPerDoing = 4;
-        /// <summary>For each standing that is written or goes out.</summary>
+        /// <summary>For each standing that is written, goes out or comes in of a rival.</summary>
         private const int LinesPerStanding = 3;
 
         /// <summary>What one PC did so far.</summary>
@@ -314,11 +314,11 @@ namespace Parsek.Tests.Race.Sim
                     + r.HighestThere.ToString(CultureInfo.InvariantCulture));
             if (s.ExportedRealTime > m.Clock.UtcNow)
                 throw new SimFailure("stamp", name + " is dated ahead of its own clock");
-            Standing said = r.GoesOnFromAnotherPc ? null : r.Own.Values.LastOrDefault().Value;
+            Standing said = r.GoesOnFromAnotherPc ? null : r.Own.Values.LastOrDefault().Value, sent = r.GoesOnFromAnotherPc ? null : NewestSent(r);
             r.GoesOnFromAnotherPc = false;
-            if (said != null)
+            if (sent != null)
             {
-                foreach (StandingRecording was in said.Recordings)
+                foreach (StandingRecording was in sent.Recordings)
                 {
                     if (!s.Recordings.Exists(x => x.Id == was.Id) && !m.TakenBack.Contains(was.Id))
                         throw new SimFailure("vanished", was.Id + " is not in " + name + ", and its player never took it back");
@@ -338,6 +338,16 @@ namespace Parsek.Tests.Race.Sim
             r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
             r.MayWrite += LinesPerStanding;
             written.Add(KeyOf(s));
+        }
+
+        /// <summary>
+        /// The newest of its own standings that a PC of its player put into the shared folder; null with none. A
+        /// damaged own one that never got there showed no rival its flights, and the game cannot know them either.
+        /// </summary>
+        private Standing NewestSent(Record r)
+        {
+            string shared = RacePaths.SharedStandings(r.Machine.PlayerId) + "/";
+            return r.Own.LastOrDefault(own => records.Exists(o => o.Sent.Contains(shared + RaceFileNames.Standing(own.Key)))).Value.Value;
         }
 
         private static string FlightsOf(Standing s)
@@ -397,7 +407,7 @@ namespace Parsek.Tests.Race.Sim
                     r.NotShared = line.Substring(reason + NotSharedLine.Length);
                 else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
                     r.NotShared = null;
-                if (line.Contains("copied out seq=") || line.Contains("standing passed over"))
+                if (line.Contains("copied out seq=") || line.Contains("standing passed over") || line.Contains("rival's standing applied: "))
                     r.MayWrite += LinesPerStanding;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);

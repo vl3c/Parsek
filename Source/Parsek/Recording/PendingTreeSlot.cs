@@ -45,6 +45,23 @@ namespace Parsek
         // stash/commit/pop/unstash lifecycle methods intentionally leave it alone.
         private static RecordingTree savedPendingTreeDuringActiveRestore;
         private static bool savedPendingTreeDuringActiveRestoreSerializedForSave;
+        private static int discardsByPlayer;
+
+        /// <summary>
+        /// How often the player threw a mission away that was flown or waited for its merge: a Discard
+        /// button, a revert, the end of a Re-Fly attempt. Parsek also drops some by itself, an unchanged visit
+        /// to a vessel or a craft idle on the pad, and those are not counted. Only compared, so no load
+        /// resets it.
+        /// </summary>
+        internal static int DiscardsByPlayer => discardsByPlayer;
+
+        /// <summary>
+        /// To be called where the player's choice runs, never in a teardown that an automatic discard shares.
+        /// </summary>
+        internal static void NoteDiscardByPlayer()
+        {
+            discardsByPlayer++;
+        }
 
         public static bool HasPendingTree => pendingTree != null;
         public static RecordingTree PendingTree => pendingTree;
@@ -371,6 +388,8 @@ namespace Parsek
         /// </summary>
         public static void UnstashPendingTreeOnRevert()
         {
+            // Also without a tree: the scene exit drops an unchanged one before the revert gets here.
+            NoteDiscardByPlayer();
             if (pendingTree == null)
             {
                 ParsekLog.Verbose("RecordingStore", "UnstashPendingTreeOnRevert called with no pending tree");

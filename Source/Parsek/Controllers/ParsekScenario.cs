@@ -1889,6 +1889,9 @@ namespace Parsek
             // backwards load undoes only the cheats made after that state was saved.
             LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT,
                 ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
+            // And the vessels a race save noted as destroyed outside a recording since that state.
+            ReconcileVesselEndsAtLoad(refinedLoadKind, loadedWorldUT,
+                () => ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
             // A stock revert forgets the unrecorded departures of the reverted flight.

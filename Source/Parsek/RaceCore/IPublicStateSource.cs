@@ -38,6 +38,12 @@ namespace Parsek
         bool HasPendingFlight();
 
         /// <summary>
+        /// Another number when the player threw such a mission away. The same when the game dropped one that had
+        /// changed nothing.
+        /// </summary>
+        int DiscardsByPlayer();
+
+        /// <summary>
         /// The work of deriving every file <paramref name="state"/> has no name for, one small step a
         /// call; false when nothing is left. <paramref name="keep"/> gets each file once and is the only
         /// one who does. It returns null when it has the file, else why not, and that flight's mission is

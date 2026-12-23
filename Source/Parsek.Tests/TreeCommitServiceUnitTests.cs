@@ -419,6 +419,7 @@ namespace Parsek.Tests
             yield return new object[] { "FlagEvents", (Action<Recording>)(r => r.FlagEvents.Add(new FlagEvent())) };
             yield return new object[] { "SegmentEvents", (Action<Recording>)(r => r.SegmentEvents.Add(new SegmentEvent())) };
             yield return new object[] { "TrackSections", (Action<Recording>)(r => r.TrackSections.Add(new TrackSection())) };
+            yield return new object[] { "ToolUses", (Action<Recording>)(r => r.ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.CheatTeleport, FirstUT = 1.0 } }) };
             yield return new object[] { "StartUT", (Action<Recording>)(r => r.ExplicitStartUT = 12.0) };
             yield return new object[] { "EndUT", (Action<Recording>)(r => r.ExplicitEndUT = 34.0) };
             yield return new object[] { "VesselPersistentId", (Action<Recording>)(r => r.VesselPersistentId = 7u) };

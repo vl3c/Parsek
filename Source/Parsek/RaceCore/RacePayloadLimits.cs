@@ -11,6 +11,10 @@ namespace Parsek
     {
         /// <summary>Why a file past one of these is not shared.</summary>
         internal const string ReasonTooLarge = "too-large";
+        /// <summary>The largest trajectory file taken from a rival, the most that its reader unpacks.</summary>
+        internal const int MaxTrajectoryFileBytes = 32 * 1024 * 1024;
+        /// <summary>The same for a ghost snapshot.</summary>
+        internal const int MaxGhostFileBytes = 16 * 1024 * 1024;
         /// <summary>
         /// Largest value a file may hold. Vectors are floats once they are placed, so a finite number
         /// whose square is not a finite float becomes an infinite length there.

@@ -20,7 +20,7 @@ namespace Parsek
         internal const string Tag = "Race";
 
         /// <summary>This player's own copy of the join record.</summary>
-        internal const string OwnPlayerPath = "own/" + RaceManifestCodec.PlayerFileName;
+        internal const string OwnPlayerPath = RacePaths.OwnPlayer;
 
         internal const string ReasonOtherRace = "other-race";
         internal const string ReasonOtherPlayer = "other-player";
@@ -106,6 +106,8 @@ namespace Parsek
                 Game = game,
                 LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
+                FirstImportDone = Local?.FirstImportDone,
+                EndRealTime = Manifest?.EndRealTime,
                 Memory = memory,
             });
         }

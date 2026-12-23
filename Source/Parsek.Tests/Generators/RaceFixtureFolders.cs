@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek.Tests.Generators
+{
+    /// <summary>
+    /// The committed shared folders under <c>harness/fixtures/race/</c> (multiplayer T-17), each from one
+    /// call here. The players have the sites and looks a race gives them, the creator the stock space center
+    /// (0), and every flight takes off from its player's own pad. A lane's own player joins as the next one.
+    /// </summary>
+    internal static class RaceFixtureFolders
+    {
+        /// <summary>By folder name.</summary>
+        internal static readonly SortedDictionary<string, Func<RaceFolderBuilder>> All =
+            new SortedDictionary<string, Func<RaceFolderBuilder>>(StringComparer.Ordinal)
+        {
+            { "enddate-between", EndDateBetween },
+            { "holder-gen1", () => Holder(false) },
+            { "holder-gen2", () => Holder(true) },
+            { "rival-station", RivalStation },
+            { "three-rivals", ThreeRivals },
+            { "three-rivals-faults", ThreeRivalsWithFaults },
+        };
+
+        private static RaceFolderBuilder Race()
+        {
+            return new RaceFolderBuilder().TestGame();
+        }
+
+        // ------------------------------------------------------------------ the flights
+
+        private static SiteRow Site(int slot)
+        {
+            return SiteTable.Get(RaceFormat.SiteTableKerbinEquator1)[slot];
+        }
+
+        /// <summary>A climb over 70 km and down again beside the pad, 400 s.</summary>
+        private static RecordingBuilder Hop(int site, string id, double startUT, string vessel)
+        {
+            SiteRow from = Site(site);
+            var flight = new RecordingBuilder(vessel).WithRecordingId(id).WithGhostVisualSnapshot(VesselSnapshotBuilder.ProbeShip(vessel, 7));
+            for (int i = 0; i <= 20; i++)
+                flight.AddPoint(startUT + i * 20, from.PadLatitude, from.PadLongitude + i * 0.0625, from.GroundHeightMeters + 10 + 800.0 * i * (20 - i));
+            return flight;
+        }
+
+        /// <summary>Where the climb to an orbit ends: 5 degrees east of the space center, over the equator.</summary>
+        private static double AscentEnd(int site)
+        {
+            return Math.Round(Site(site).CentreLongitude + 5, 2);
+        }
+
+        /// <summary>200 s from the pad to <see cref="AscentEnd"/> at that height.</summary>
+        private static RecordingBuilder Ascent(int site, string id, double startUT, double top, string vessel, VesselSnapshotBuilder ship)
+        {
+            SiteRow from = Site(site);
+            double ground = from.GroundHeightMeters + 10;
+            var flight = new RecordingBuilder(vessel).WithRecordingId(id).WithGhostVisualSnapshot(ship);
+            for (int i = 0; i <= 10; i++)
+                flight.AddPoint(startUT + i * 20, from.PadLatitude * (10 - i) / 10, from.PadLongitude + (AscentEnd(site) - from.PadLongitude) * i / 10,
+                    ground + (top - ground) * i / 10);
+            return flight;
+        }
+
+        /// <summary>
+        /// The argument of a periapsis at that longitude and date over the equator: the longitude plus the
+        /// planet's turn, 90 degrees at the start of the game.
+        /// </summary>
+        private static double PeriapsisOver(double longitude, double ut)
+        {
+            return Math.Round((longitude + 90 + 360 * ut / 21549.425183089825) % 360, 4);
+        }
+
+        /// <summary>To an orbit of 99.3 by 100.7 km, where it still is at the end.</summary>
+        private static RecordingBuilder ToOrbit(int site, string id, double startUT, double endUT, string vessel, VesselSnapshotBuilder ship = null)
+        {
+            double inOrbit = startUT + 200, periapsis = PeriapsisOver(AscentEnd(site), inOrbit);
+            return Ascent(site, id, startUT, 99300, vessel, ship ?? VesselSnapshotBuilder.ProbeShip(vessel, 7))
+                .AddOrbitSegment(inOrbit, endUT, ecc: 0.001, sma: 700000, argPe: periapsis, epoch: inOrbit)
+                .WithTerminalState((int)TerminalState.Orbiting)
+                .WithTerminalOrbit("Kerbin", 700000, 0.001, 0, 0, periapsis, 0, inOrbit);
+        }
+
+        private const double MunFlightStartUT = 22000, MunArrivalUT = 38513;
+
+        /// <summary>
+        /// From the stock pad to the Mun, in its sphere of influence from <see cref="MunArrivalUT"/>, 870 km over the ground at
+        /// the least and on its way out at the end. The two pieces fit: the second was computed from the
+        /// first and the Mun's own orbit.
+        /// </summary>
+        private static RecordingBuilder PastTheMun(string id, string vessel)
+        {
+            const double sma = -1074179.681, ecc = 1.998380765, periapsis = 66.132407, periapsisUT = 45079.814;
+            return Ascent(0, id, MunFlightStartUT, 100000, vessel, VesselSnapshotBuilder.FlatProbeLander(vessel, 7))
+                .AddOrbitSegment(MunFlightStartUT + 200, MunArrivalUT, ecc: 0.875, sma: 5600000,
+                    argPe: PeriapsisOver(AscentEnd(0), MunFlightStartUT + 200), epoch: MunFlightStartUT + 200)
+                .AddOrbitSegment(MunArrivalUT, 50000, ecc: ecc, sma: sma, argPe: periapsis, epoch: periapsisUT, body: "Mun")
+                .WithTerminalState((int)TerminalState.Orbiting)
+                .WithTerminalOrbit("Mun", sma, ecc, 0, 0, periapsis, 0, periapsisUT);
+        }
+
+        /// <summary>
+        /// Down to the Mun, where the lander stays and its pilot plants a flag 7 m away. The spot is the one
+        /// the flight of <c>mun-landing-recorded</c> stands on, so the height of the ground is the real one.
+        /// </summary>
+        private static RecordingBuilder OntoTheMun(string id, double startUT, string vessel, string pilot)
+        {
+            const double lat = 0.7746, lon = -124.6879, ground = 3850.03, alt = ground + 0.6;
+            var flight = new RecordingBuilder(vessel).WithRecordingId(id)
+                .WithGhostVisualSnapshot(VesselSnapshotBuilder.CrewedShip(vessel, pilot, 7))
+                .WithVesselSnapshot(VesselSnapshotBuilder.CrewedShip(vessel, pilot, 7).AsLanded(lat, lon, alt));
+            for (int i = 0; i <= 10; i++)
+                flight.AddPoint(startUT + i * 20, lat, lon - (10 - i) * 0.05, alt + 100.0 * (10 - i) * (10 - i), "Mun");
+            return flight.AddPoint(startUT + 400, lat, lon, alt, "Mun")
+                .AddFlagEvent(startUT + 300, "First Steps", pilot, "We came by the long way round.", "Squad/Flags/orbs", lat, lon + 0.002, ground,
+                    body: "Mun")
+                .WithTerminalState((int)TerminalState.Landed).WithTerminalPosition("Mun", lat, lon, alt).WithTerrainHeightAtEnd(ground);
+        }
+
+        // ------------------------------------------------------------------ the folders
+
+        /// <summary>Three rivals with eight flights; Bela and Cora reach space in the same second.</summary>
+        private static RaceFolderBuilder ThreeRivals()
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ada")
+                .Fly(ToOrbit(0, "ada-orbit", 1000, 5000, "Ada One")).Reaches("ReachedSpace", 1160, "ada-orbit")
+                .Reaches("Kerbin/Orbit", 1200, "ada-orbit").Share("2026-12-22T18:40:00Z")
+                .Fly(PastTheMun("ada-mun", "Ada Two")).Reaches("Mun/Flyby", MunArrivalUT, "ada-mun").Share("2026-12-22T19:20:00Z");
+            race.Player("Bela")
+                .Fly(Hop(1, "bela-hop", 60, "Bela Hopper")).Reaches("ReachedSpace", 220, "bela-hop").Share("2026-12-22T18:30:00Z")
+                .Fly(ToOrbit(1, "bela-orbit", 3000, 9000, "Bela Orbiter")).Reaches("Kerbin/Orbit", 3200, "bela-orbit").Share("2026-12-22T19:00:00Z");
+            race.Player("Cora")
+                .Fly(Hop(2, "cora-hop", 60, "Cora Hopper")).Reaches("ReachedSpace", 220, "cora-hop").Share("2026-12-22T18:45:00Z")
+                .Fly(Hop(2, "cora-second", 700, "Cora Hopper II"), Hop(2, "cora-stage", 740, "Cora Booster")).Share("2026-12-22T18:55:00Z")
+                .Fly(ToOrbit(2, "cora-orbit", 20000, 26000, "Cora Orbiter")).Reaches("Kerbin/Orbit", 20200, "cora-orbit").Share("2026-12-22T19:30:00Z");
+            return race;
+        }
+
+        /// <summary>
+        /// The same race: Ada's sync program made conflict copies, Bela's newest standing is half there, and
+        /// Cora changed an older standing by hand and then went on with a newer Parsek.
+        /// </summary>
+        private static RaceFolderBuilder ThreeRivalsWithFaults()
+        {
+            RaceFolderBuilder race = ThreeRivals();
+            race.Players[0].With(RaceFault.ConflictCopies);
+            race.Players[1].With(RaceFault.HalfSynced);
+            race.Players[2].With(RaceFault.EditedOlder).With(RaceFault.NewerRaceFormat);
+            return race;
+        }
+
+        /// <summary>One race at two moments: Ada holds the first orbit, then Bela shares an earlier one.</summary>
+        private static RaceFolderBuilder Holder(bool later)
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ada").Fly(ToOrbit(0, "ada-orbit", 3000, 9000, "Ada Orbiter")).Reaches("Kerbin/Orbit", 3200, "ada-orbit")
+                .Share("2026-12-22T18:30:00Z");
+            RacePlayerBuilder bela = race.Player("Bela").Fly(Hop(1, "bela-hop", 60, "Bela Hopper")).Reaches("ReachedSpace", 220, "bela-hop")
+                .Share("2026-12-22T18:40:00Z");
+            if (later)
+                bela.Fly(ToOrbit(1, "bela-orbit", 1000, 5000, "Bela One")).Reaches("Kerbin/Orbit", 1200, "bela-orbit").Share("2026-12-22T19:10:00Z");
+            return race;
+        }
+
+        /// <summary>The race ended between Bela's two standings, so only the first counts.</summary>
+        private static RaceFolderBuilder EndDateBetween()
+        {
+            RaceFolderBuilder race = Holder(true);
+            return race.EndsAt("2026-12-22T19:00:00Z");
+        }
+
+        /// <summary>A station in orbit of Kerbin, a flight into the Mun's sphere of influence, and a lander with a flag beside it.</summary>
+        private static RaceFolderBuilder RivalStation()
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ada")
+                .Fly(ToOrbit(0, "ada-station", 1000, 9000, "Ada Station", VesselSnapshotBuilder.RelaySatellite("Ada Station", 7)))
+                .Reaches("Kerbin/Orbit", 1200, "ada-station").Share("2026-12-22T18:30:00Z")
+                .Fly(PastTheMun("ada-mun", "Ada Scout")).Reaches("Mun/Flyby", MunArrivalUT, "ada-mun").Share("2026-12-22T19:00:00Z")
+                .Fly(OntoTheMun("ada-lander", 70000, "Ada Lander", "Ada Kerman")).Reaches("Mun/Landing", 70200, "ada-lander")
+                .Reaches("Mun/FlagPlant", 70300, "ada-lander").Share("2026-12-22T19:30:00Z");
+            return race;
+        }
+    }
+}

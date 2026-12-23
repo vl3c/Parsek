@@ -52,6 +52,8 @@ namespace Parsek
             internal bool HasPart;
             /// <summary>The name is taken, so nothing is written: the two files are compared.</summary>
             internal bool Compares;
+            /// <summary>What is open is the local file that is there already: it stays if it has the right bytes.</summary>
+            internal bool ChecksLocal;
             /// <summary>Of the local file, once it was read for the comparison.</summary>
             internal string LocalProof;
 
@@ -128,9 +130,24 @@ namespace Parsek
                 jobs.Add(job);
         }
 
+        public void Forget(string sharedPath)
+        {
+            foreach (Job job in jobs.FindAll(j => j.Path == sharedPath && !IsToShared(j)))
+            {
+                Close(job);
+                jobs.Remove(job);
+                open.Remove(KeyOf(job));
+            }
+        }
+
+        private static bool IsToShared(Job job)
+        {
+            return !job.IsListing && job.Copy.Direction == RaceCopyDirection.ToShared;
+        }
+
         private static string KeyOf(Job job)
         {
-            return (job.IsListing ? "list " : job.IsDeletion ? "delete " : job.Copy.Direction == RaceCopyDirection.ToShared ? "out " : "in ") + job.Path;
+            return (job.IsListing ? "list " : job.IsDeletion ? "delete " : IsToShared(job) ? "out " : "in ") + job.Path;
         }
 
         public List<RaceArrival> Drain()
@@ -250,6 +267,12 @@ namespace Parsek
         private void OpenFiles(Job job)
         {
             bool toShared = job.Copy.Direction == RaceCopyDirection.ToShared;
+            job.ChecksLocal = !toShared && job.Copy.Proof != null && File.Exists(job.LocalFile);
+            if (job.ChecksLocal)
+            {
+                BeginRead(job, job.LocalFile);
+                return;
+            }
             int attributes;
             bool isThere = files.TryGetAttributes(job.SharedFile, out attributes);
             if (isThere && !MayOpen(job, (attributes & RaceFileCalls.OnlineOnly) != 0))
@@ -308,8 +331,25 @@ namespace Parsek
             job.Read = 0;
             if (job.Input.Length <= job.Copy.MaxBytes)
                 return true;
-            Finish(job, RaceReadReasons.TooLarge);
+            RefuseLength(job);
             return false;
+        }
+
+        private void RefuseLength(Job job)
+        {
+            if (job.ChecksLocal)
+                RemoveLocal(job);
+            else
+                Finish(job, RaceReadReasons.TooLarge);
+        }
+
+        /// <summary>The local file does not have the bytes it got its name for. The job goes on with the shared one.</summary>
+        private static void RemoveLocal(Job job)
+        {
+            CloseStreams(job);
+            if (!RaceWriteTrail.TryDeleteFile(job.LocalFile))
+                throw new IOException();
+            ParsekLog.Warn(Tag, "kept file is damaged, it is copied again: file=" + job.Copy.LocalPath);
         }
 
         private void CopyPart(Job job)
@@ -319,7 +359,7 @@ namespace Parsek
             {
                 if (got > job.Copy.MaxBytes - job.Read)
                 {
-                    Finish(job, RaceReadReasons.TooLarge);
+                    RefuseLength(job);
                     return;
                 }
                 job.Read += got;
@@ -334,14 +374,18 @@ namespace Parsek
             }
 
             string proof = RaceHash.EndProof(job.Sha);
-            if (job.LocalProof != null)
+            if (job.ChecksLocal && proof != job.Copy.Proof)
+                RemoveLocal(job);
+            else if (job.ChecksLocal)
+                Finish(job, null, null, proof);
+            else if (job.LocalProof != null)
             {
                 bool same = proof == job.LocalProof;
                 Finish(job, same ? null : RaceReadReasons.AlreadyExists, null, same ? proof : null);
             }
             else if (job.Copy.Proof != null && proof != job.Copy.Proof
                 || job.NameSha != null && RaceHash.EndName(job.NameSha) != job.Copy.Name64)
-                Finish(job, RaceReadReasons.OtherBytes);
+                Finish(job, RaceReadReasons.OtherBytes, null, proof);
             else if (job.Compares)
             {
                 job.LocalProof = proof;
@@ -358,9 +402,8 @@ namespace Parsek
         private void GiveName(Job job, string proof)
         {
             bool toShared = job.Copy.Direction == RaceCopyDirection.ToShared;
-            // A drive pulled out after the rename must not leave the name with nothing behind it. A local
-            // copy can be made again.
-            ((FileStream)job.Output).Flush(toShared);
+            // A power cut or a drive pulled out after the rename must not leave the name with nothing behind it.
+            files.FlushToDisk((FileStream)job.Output);
             CloseStreams(job);
             if (!toShared && !RaceWriteTrail.TryDeleteFile(job.LocalFile))
                 throw new IOException();

@@ -222,9 +222,12 @@ namespace Parsek
             SharedOwnFiles shared = inputs.Memory.Shared;
             foreach (RaceArrival arrival in ports.Transport.Drain())
             {
-                // An answer to a tick before this one says nothing now.
                 if (!shared.Open.Remove(arrival.SharedPath))
+                {
+                    // One of the import's, or an answer to a tick before this one, which says nothing now.
+                    inputs.Memory.Rivals.Take(arrival);
                     continue;
+                }
                 if (arrival.Reason == RaceReadReasons.Offline)
                     shared.Stop = arrival.Reason;
                 else if (arrival.IsDeletion)
@@ -240,6 +243,7 @@ namespace Parsek
             }
             if (shared.Answered || shared.Open.Count > 0)
                 return;
+            shared.IsThisRace |= shared.NoRaceFile && shared.HasPlayerFolder;
             if (shared.Stop == null && shared.NoRaceFile && !shared.HasPlayerFolder)
                 shared.Stop = ReasonNoRace;
             shared.Answered = !IsBringingHistory(ports, inputs);
@@ -260,6 +264,7 @@ namespace Parsek
             shared.Names.UnionWith(arrival.Names);
             if (arrival.SharedPath != RacePaths.SharedStandings(inputs.PlayerId))
                 return;
+            shared.StandingsListed = true;
             List<int> seqs = OwnMirror.GivenOut(arrival.Names, new List<string>());
             shared.Seqs = seqs;
             if (seqs.Count > 0)
@@ -282,8 +287,12 @@ namespace Parsek
                 shared.Stop = shared.Stop ?? SharedRacePrefix + reason;
             else if (race.RaceId != inputs.RaceId)
                 shared.Stop = ReasonOtherRace;
-            else if (inputs.RaceFormat == 0)
-                PutRaceFileBack(ports, inputs, race, bytes);
+            else
+            {
+                shared.IsThisRace = true;
+                if (inputs.RaceFormat == 0)
+                    PutRaceFileBack(ports, inputs, race, bytes);
+            }
         }
 
         private static void TakeCopy(SyncPorts ports, SyncInputs inputs, RaceArrival arrival)

@@ -233,7 +233,8 @@ namespace Parsek
         /// <summary>
         /// Called by the recorder's funds / science / reputation changed doors for a change
         /// under <c>Cheating</c> (after their replay stand-down): files its live-only row, if
-        /// any. Returns true when a row was filed.
+        /// any. In a race save the flight being recorded is marked too; the save's mark is read
+        /// from the row. Returns true when a row was filed.
         /// </summary>
         internal static bool CaptureCheatChange(StockPool pool, double delta, double ut)
         {
@@ -245,7 +246,18 @@ namespace Parsek
                 return false;
             }
             LedgerOrchestrator.OnLiveOnlyIncome(ut, new List<GameAction> { row }, CheatReason);
+            FlightRecorder.NoteToolUseOnActiveRecording(ToolKind.CheatCurrency, ToolDetail(pool), ut);
             return true;
+        }
+
+        private static string ToolDetail(StockPool pool)
+        {
+            switch (pool)
+            {
+                case StockPool.Funds: return ToolUseDecision.FundsDetail;
+                case StockPool.Science: return ToolUseDecision.ScienceDetail;
+                default: return ToolUseDecision.ReputationDetail;
+            }
         }
 
         /// <summary>

@@ -128,6 +128,11 @@ namespace Parsek.Tests.Race.Sim
             return own.HasPendingFlight();
         }
 
+        public int DiscardsByPlayer()
+        {
+            return own.DiscardsByPlayer();
+        }
+
         public bool Prepare()
         {
             return own.Prepare();
@@ -196,6 +201,8 @@ namespace Parsek.Tests.Race.Sim
         /// one exception (design 7.5).
         /// </summary>
         internal bool LookIsNews;
+        /// <summary>How many missions the player threw away.</summary>
+        internal int Discards;
         /// <summary>What the player did beside flying.</summary>
         internal int Booked;
 
@@ -300,6 +307,7 @@ namespace Parsek.Tests.Race.Sim
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
             own.Pending = Flies;
+            own.Discards = Discards;
             // Planted: a scene change counts as something the player did.
             own.Booked = Booked + (Plant == SimPlant.LookTakenForPlayingOn && IsLoaded ? 1 : 0);
         }
@@ -365,6 +373,11 @@ namespace Parsek.Tests.Race.Sim
             public void RequestDeletion(string sharedPath)
             {
                 real.RequestDeletion(sharedPath);
+            }
+
+            public void Forget(string sharedPath)
+            {
+                real.Forget(sharedPath);
             }
 
             public List<RaceArrival> Drain()

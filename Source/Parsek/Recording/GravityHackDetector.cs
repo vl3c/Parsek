@@ -265,10 +265,12 @@ namespace Parsek
         /// Compares every body's surface gravity with the planetary system prefab and the
         /// global constant with stock's, and warns (rate-limited per distinct change) when
         /// they differ. Logs only: the change may be a mod's own, so nothing is put back.
-        /// Called at every recording start. Returns the number of changes found.
+        /// Called at every recording start. Returns the number of changes found, and what a
+        /// race flight's tool mark says of them (<see cref="ToolUseDecision.GravityDetail"/>).
         /// </summary>
-        internal static int CheckBodyGravity(string site)
+        internal static int CheckBodyGravity(string site, out string toolDetail)
         {
+            toolDetail = null;
             GravityReading reading;
             try
             {
@@ -297,6 +299,7 @@ namespace Parsek
             }
             ParsekLog.WarnRateLimited(Tag, "gravity-changed|" + string.Join(",", changes),
                 FormatGravityChangedLine(site, changes), GravityChangedWarnIntervalSeconds);
+            toolDetail = ToolUseDecision.GravityDetail(changes);
             return changes.Count;
         }
 

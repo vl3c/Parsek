@@ -931,10 +931,14 @@ from its creation (principle 9), so a single-player save stays byte-identical:
   (7.7; addition A2). Today nothing records that end. It is kept in the ledger as a new
   action type, `VesselEnded` (the recording, the vessel name, deleted or destroyed), so it
   follows the effective ledger, tombstones and deduplication like a recovery row and moves
-  no pool. After a rewind to before it, it behaves as single player's recovery row does
-  there (to verify in the code). A destroy event also fires when a scene unloads and when
-  the game quits, so the destroyed end is taken from stock `Vessel.Die` (to verify by
-  decompile), and a vessel a recorder is recording is left to the recorder.
+  no pool. After a rewind to before it, it stays, as single player's recovery row does
+  there; a revert, a quickload and every other load of a state from before it take it back.
+  A destroy event also fires when a scene unloads and when the game quits, so the destroyed
+  end is taken from stock `Vessel.Die`, which runs for neither, and a vessel a recorder is
+  recording is left to the recorder. A loss that Parsek itself makes good (after a rewind it
+  spawns a lost vessel again, a few times) is not an end, and neither is one a committed
+  later flight of the vessel makes void. A deleted vessel needs no new row: single player
+  already keeps one (`VesselTerminated`).
 
 The race mark is NOT a child of the PARSEK node. It is the node of a second, tiny scenario
 module (`ParsekRaceScenario`), for two reasons the reviews found:
@@ -1949,8 +1953,9 @@ flight that was merged and is not superseded, retired or discarded. So:
   and are not those of the newest standing: one is missing or ends sooner, or one is back that the player
   took back since. So whoever plays on from an older save, and then looks into the one he left, brings
   nothing back with that. A mission that is in the air in the loaded save is
-  nothing new until it is merged or discarded; discarding it counts, although it leaves the save as it was
-  loaded. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
+  nothing new until the player merges or discards it; discarding it counts, although it leaves the save as it was
+  loaded, and so does a revert. When Parsek drops it without asking, because nothing had changed (a visit to a vessel, a craft left on
+  the pad), that is still only a look. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
   Station and back is nothing new, although the game loads its data again each time. Looking into an
   old save and going back to the newest one leaves the race untouched. A save with a flight that was never
   shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that
@@ -2029,7 +2034,8 @@ the standing alone, so points are right within seconds of a sync, and the ghosts
 copied a little in every frame, not one per poll, so it takes minutes of a running game and not
 hours, and the status text counts them ("receiving 340 of 2100"). Only files a sync program keeps
 online are held to the slower pace of 15.9. A newcomer's own first share waits until each rival's
-newest complete standing is in effect, never for one that is still half sent.
+newest complete standing is in effect, never for one that is still half sent. One that a sync program
+keeps online is waited for until it is here; a folder that cannot be read is given three polls.
 
 One older standing is fetched too: when the race has an end date and a rival's newest standing
 is stamped after it, the copy step also brings the highest-numbered one stamped before it, if
@@ -2568,6 +2574,11 @@ when they differ from the race's:
   from day 10 the money is back, and so is the mark. A save loaded from before the cheat has
   neither. So for funds, science and reputation the mark is read from the ledger row the cheat
   itself left, never from a list beside it.
+
+  Two rules of the capture. A tool first used in a stretch that is cut off a recording (a quickload
+  to before it, the uneventful end Parsek trims from a landed or orbiting flight) goes with that
+  stretch; money cheated in is still marked by its ledger row. A teleport marks a flight only when it
+  moved the vessel being recorded.
 
   Little of this is stored today. Single player keeps a cheat currency change as a ledger row and
   detects a changed gravity and a cheat teleport with log lines only (a currency change made

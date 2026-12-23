@@ -45,6 +45,9 @@ namespace Parsek
             return trees;
         }
 
+        /// <summary>How often the player threw away a mission of <see cref="TreesAwaitingMerge"/>; what Parsek dropped by itself is not in it.</summary>
+        internal static int DiscardsByPlayer => PendingTreeSlot.DiscardsByPlayer;
+
         /// <summary>
         /// Whether the copy of a mission that waits for its merge holds a flight that the committed one lost.
         /// A save can hold a mission twice, and a load that cannot read a flight's file drops the flight from

@@ -48,18 +48,24 @@ namespace Parsek
         {
             memory.LoadedContent = own.ChangeToken();
             memory.LoadedPending = own.HasPendingFlight();
+            memory.LoadedDiscards = own.DiscardsByPlayer();
         }
 
         /// <summary>
         /// Forgets the loaded content when the player has done something in it. While a mission is flown on or
-        /// waits for its merge its flights can be out of the committed ones, which is no doing yet; the end of
-        /// one that the save was loaded with is one, a discard included.
+        /// waits for its merge its flights can be out of the committed ones, which is no doing yet. That the player
+        /// discarded the one that the save was loaded with is a doing; that the game dropped it, because nothing had
+        /// changed in it, is none.
         /// </summary>
         private static void ForgetLoadedContent(SyncPorts ports, SyncMemory memory)
         {
-            if (memory.LoadedContent.HasValue && !ports.Own.HasPendingFlight()
-                && (memory.LoadedPending || memory.LoadedContent != ports.Own.ChangeToken()))
+            if (!memory.LoadedContent.HasValue || ports.Own.HasPendingFlight())
+                return;
+            if (memory.LoadedContent != ports.Own.ChangeToken()
+                || memory.LoadedPending && memory.LoadedDiscards != ports.Own.DiscardsByPlayer())
                 memory.LoadedContent = null;
+            // It is over, so a discard from here on is of a mission that was begun after the load.
+            memory.LoadedPending = false;
         }
 
         private static Dictionary<string, double> EndsOf(Standing standing)
@@ -88,6 +94,11 @@ namespace Parsek
         /// </summary>
         private static string HoldNewStanding(SyncPorts ports, SyncInputs inputs, PublicState state, Standing next)
         {
+            if (inputs.FirstImportDone == false)
+                return ReasonFirstImport;
+            string seat = inputs.Memory.Rivals.HoldOwn(ports.Local);
+            if (seat != null)
+                return seat;
             SharedOwnFiles shared = inputs.Memory.Shared;
             OwnMirrorState mirror = inputs.Mirror;
             if (inputs.Memory.FilesReason != null)
@@ -190,6 +201,10 @@ namespace Parsek
                 return HoldNotMerged;
             if (result.Outcome == SyncOutcome.Deriving)
                 return HoldDeriving;
+            // These two wait for the import themselves: a newcomer for what the others shared before him, the
+            // fifth player for a seat.
+            if (result.Reason == ReasonFirstImport || result.Reason == RivalImport.ReasonNoSeat)
+                return null;
             Dictionary<string, double> newest = EndsOf(inputs.Mirror.Latest);
             foreach (PublicRecording rec in result.PublicState.Recordings)
             {

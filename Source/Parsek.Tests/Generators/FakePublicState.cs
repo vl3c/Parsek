@@ -66,6 +66,8 @@ namespace Parsek.Tests.Generators
         internal int Booked;
         /// <summary>A mission is flown, or waits for its merge.</summary>
         internal bool Pending;
+        /// <summary>How many of them the player threw away.</summary>
+        internal int Discards;
         /// <summary>How many calls of <see cref="Prepare"/> a snapshot needs before it, and how many it had.</summary>
         internal int PrepareSteps, Prepared;
         internal int PrepareMs;
@@ -87,6 +89,11 @@ namespace Parsek.Tests.Generators
         public bool HasPendingFlight()
         {
             return Pending;
+        }
+
+        public int DiscardsByPlayer()
+        {
+            return Discards;
         }
 
         public bool Prepare()
@@ -126,18 +133,41 @@ namespace Parsek.Tests.Generators
                     });
                     continue;
                 }
-                var text = new StringBuilder(mission.Key);
-                foreach (Flight f in mission)
-                {
-                    string prec, ghost;
-                    NameOf(f, "Prec", out prec);
-                    NameOf(f, "Ghost", out ghost);
-                    text.Append(' ').Append(prec).Append(' ').Append(ghost);
-                }
-                trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, Encoding.ASCII.GetBytes(text.ToString())));
+                trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, TreeFile(mission)));
                 recs.AddRange(rows);
             }
             return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList()) };
+        }
+
+        /// <summary>The mission and, once all its flights' files are there, their proofs.</summary>
+        private byte[] TreeFile(IGrouping<string, Flight> mission)
+        {
+            var file = new ConfigNode();
+            file.AddNode(RaceTreeFile.NodeTree).AddValue("id", mission.Key);
+            var proofs = new ConfigNode(RaceTreeFile.NodeProofs);
+            foreach (Flight f in mission)
+            {
+                string prec, ghost;
+                NameOf(f, "Prec", out prec);
+                NameOf(f, "Ghost", out ghost);
+                if (prec == null || ghost == null)
+                    return Bytes(file);
+                ConfigNode row = proofs.AddNode(RaceTreeFile.NodeProof);
+                row.AddValue(StandingCodec.KeyId, f.Id);
+                row.AddValue(StandingCodec.KeyPrec, prec);
+                row.AddValue(StandingCodec.KeyGhost, ghost);
+            }
+            file.AddNode(proofs);
+            return Bytes(file);
+        }
+
+        private static byte[] Bytes(ConfigNode file)
+        {
+            byte[] bytes;
+            string reason;
+            if (!RaceCfgText.TryFormat(file, out bytes, out reason))
+                throw new InvalidOperationException(reason);
+            return bytes;
         }
 
         private string NameOf(Flight f, string kind, out string proof)

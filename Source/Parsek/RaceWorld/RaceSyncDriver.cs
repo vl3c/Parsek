@@ -102,7 +102,11 @@ namespace Parsek
 
         private bool IsAsking => last != null && last.Outcome == SyncOutcome.Asking;
 
-        private bool HasWork => preparing || derive != null || last != null && !inputs.InFlight && ports.Transport != null && ports.Transport.HasWork;
+        /// <summary>The shared folder is at work for this player, or for what is taken in of the rivals. Never in a flight.</summary>
+        private bool HasFolderWork => last != null && !inputs.InFlight && ports.Transport != null
+            && (ports.Transport.HasWork || RaceSync.HasImportWork(ports, inputs, last));
+
+        private bool HasWork => preparing || derive != null || HasFolderWork;
 
         /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
@@ -133,7 +137,7 @@ namespace Parsek
                     PrepareSome();
                 else if (derive != null)
                     DeriveSome();
-                if (!inputs.InFlight && last != null && ports.Transport != null && ports.Transport.HasWork)
+                if (HasFolderWork)
                     CopySome();
                 if (noteSync && !HasWork)
                     NoteSync();
@@ -160,7 +164,7 @@ namespace Parsek
             // These two end in a run, which reads the newest state.
             if (preparing || derive != null || IsAsking)
                 return;
-            // A discarded mission can leave the content as it was.
+            // The end of a mission can leave the content as it was, and it frees what waited for it.
             if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight())
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
@@ -228,9 +232,38 @@ namespace Parsek
                 RaceSync.CopyOut(ports, inputs, last);
                 Prune();
             }
+            ImportSome();
             LogShare();
             if (inputs.Memory.UnsavedFiles >= FilesPerSave || !ports.Transport.HasWork)
                 SaveFiles();
+        }
+
+        private void ImportSome()
+        {
+            bool isDone = RaceSync.ImportSome(ports, inputs, last);
+            if (isDone)
+            {
+                inputs.Memory.Board = last.Board;
+                inputs.Memory.Final = last.Final;
+                LogBoard(last.Final);
+            }
+            bool wasFirst = isDone && inputs.FirstImportDone == false;
+            if (wasFirst)
+            {
+                inputs.FirstImportDone = true;
+                NoteLocal(RaceManifestCodec.KeyFirstImportDone, "True");
+            }
+            int look = last.NewLook;
+            last.NewLook = -1;
+            if (look >= 0)
+            {
+                inputs.Look.Look = look;
+                NoteLocal(RaceManifestCodec.KeyLook, look.ToString(CultureInfo.InvariantCulture));
+            }
+            Post(last);
+            // What a newcomer flew waited for this, and a new look is in the next standing.
+            if (wasFirst || look >= 0)
+                Run();
         }
 
         /// <summary>
@@ -280,6 +313,8 @@ namespace Parsek
             derivedToken = null;
             derive = null;
             last = null;
+            // Before the transport: its import would wait for answers that nobody gives.
+            inputs.Memory.Rivals.Pause();
             ports.Transport?.Stop();
         }
 
@@ -374,6 +409,7 @@ namespace Parsek
                 ParsekLog.ScreenMessage(message, MessageSeconds);
                 ParsekLog.Info(Tag, "Message posted: " + message);
             }
+            result.Messages.Clear();
             if (result.Told == null)
                 return;
             bool isNew = result.Told != (inputs.Memory.Told ?? inputs.Told);

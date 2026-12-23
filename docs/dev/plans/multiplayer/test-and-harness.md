@@ -705,13 +705,13 @@ Dropped: replaced by R1-06 (OV-11).
   - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
     Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
     yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
-    `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
-    read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's
-    header check.
+    `EditedNewest`, `TwoMachines`, `DeletedLatest` and `FutureStamp` read as sound today and wait for
+    R3E-19.
   - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
     separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
   - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
-    `OwnMirror`; R3E-18 adds its type to `ReasonTables` and its verdict takes the place of the test's own.
+    `OwnMirror`, and since R3E-18 those of `RaceCfgText`, `RaceLinkCodec`, `RivalStandingCheck` and
+    `RivalFlightLoader`. What the import makes of every fault is the table `RaceSyncImportTests.Expected`.
 
 ### T-17 Committed shared-folder fixtures
 
@@ -735,6 +735,24 @@ Dropped: replaced by R1-06 (OV-11).
   nor the E4 glob (`OptimizerTransferCohesionTests.cs:521-530`) reads them.
 - **Size:** S. **Depends on:** T-16. **PC:** no.
 - **Risk:** low.
+- **As built** (branch `mp/t-17-race-folders`):
+  - **Files:** `Generators/RaceFixtureFolders.cs` (one builder call per folder) and
+    `RaceFolderBuilderTests.Committed.cs`, a part of T-16's test class, because the folders are read with
+    that class's readers. `PARSEK_WRITE_RACE_FIXTURES=1` on its currency cell writes them. The trajectory
+    files are also rows of `TrajectoryCodecFixtureIdentityTests`' manifest, written anew in the same commit.
+  - **Dates** come through the ledger and the real export (R3E-11): `RacePlayerBuilder.Reaches(...)`.
+  - **Sites and looks** are the ones a race gives: the first rival is the creator on the stock space center,
+    and a lane's own player joins on the next site, because no joiner ever gets the creator's. The cell joins
+    each folder through `RaceJoinPlan`. A lane that needs its player at the stock space center (T-48's slot 0)
+    stages an overlay whose race that player created, so these folders are not for it.
+  - **Every folder is a test game,** and its content digests are the test library's, not an install's, so a
+    lane that compares installs (R1-23's rows) sees a difference.
+  - **The flights fit the planets:** each takes off from its player's own pad, the ascent ends where its orbit begins, the way past the Mun is one
+    computed path in two pieces, and the lander stands where `mun-landing-recorded`'s does.
+  - **Waits:** `noretakes-seen-first` needs the receipts a standing cannot hold yet (R3E-19), and brings its
+    folder with it. The lander's leftover and the flag come into `rival-station`'s standing with R3E-14; the
+    flag is in the flight already. Any change of what the export writes reds the currency cell until the
+    folders are written again.
 
 ### T-18 Two-machine simulator bound to the ports
 
@@ -787,11 +805,13 @@ Dropped: replaced by R1-06 (OV-11).
     with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
     same way. Four shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
     (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
-    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once, the last time with R3E-17.
+    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
+    of `Meddled` and 1 to 1000 of the others when `vanished` was put right.
   - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
     (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
     (none that the folder in reach already has), `whole`, `own-files`, `stamp`,
-    `vanished` (a flight leaves only when its player took it back; compared with the last standing said, also when its file is lost), `look`
+    `vanished` (a flight leaves only when its player took it back; compared with the last own standing that went out, also when its file is
+    lost: one that never did showed no rival its flights, seed 5423 of `Meddled`), `look`
     (a look at an older save changes no flight), `invented`, `incomplete` and `back` (what
     is taken of a rival), `log` (at most 12 lines a scene, 4 a doing in it and 3 a standing, a warning once a game), `error`,
     `ends`; and at rest `agree` (each PC goes by the newest standing of each rival, which says what his save says,
@@ -1343,8 +1363,11 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Risk:** low.
 - **As built** (`b14627503`, #3448): the rule is `run_index.py race-leaks` (pure half
   `harness/lib/runindex.py`). RACE-20 is written on `b1-pad-craft` (stock-minimal, operator, tag
-  `race`) and has never flown; it has NO `RunTests` step yet, because none of its three categories
-  exists. R5-14, R3E-08 and R3E-13 each add theirs with the category's first test.
+  `race`) and has never flown. It was written with no `RunTests` step, because none of its three
+  categories existed. R3E-08 added `RaceFacts` (pinned `total=2`, the split loose until the first
+  flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R3E-13 added two
+  cells to it (`total=4`) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
+  the opt-out and requires both batch lines in one pattern; R5-14 adds the last.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
 

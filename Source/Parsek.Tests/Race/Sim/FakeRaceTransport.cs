@@ -20,6 +20,9 @@ namespace Parsek.Tests.Race.Sim
         private readonly Dictionary<string, int> asleepSince = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>The open requests for a placeholder that a step looked at in this poll.</summary>
         private readonly HashSet<string> looked = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>The proof of the file that is on this machine already, of every open request for one that is.</summary>
+        private readonly Dictionary<string, string> kept = new Dictionary<string, string>(StringComparer.Ordinal);
+        private readonly Dictionary<string, RaceCopyRequest> unlooked = new Dictionary<string, RaceCopyRequest>(StringComparer.Ordinal);
         private List<RaceArrival> arrivals = new List<RaceArrival>();
         private int poll;
 
@@ -39,6 +42,10 @@ namespace Parsek.Tests.Race.Sim
         internal readonly List<string> Deleted = new List<string>();
         /// <summary>Every file compared with the one that is there.</summary>
         internal readonly List<string> Compared = new List<string>();
+        /// <summary>Every shared file that was asked for, in order.</summary>
+        internal readonly List<string> AskedFor = new List<string>();
+        /// <summary>The most of those that were open at a time.</summary>
+        internal int MostOpen;
 
         internal FakeRaceTransport(FakeSyncedStore store, string machine, IRaceFolder local)
         {
@@ -68,7 +75,23 @@ namespace Parsek.Tests.Race.Sim
 
         public void RequestCopy(RaceCopyRequest request)
         {
-            Add(request.Direction == RaceCopyDirection.ToShared ? "out " : "in ", request.SharedPath, () => Copy(request));
+            string kind = request.Direction == RaceCopyDirection.ToShared ? "out " : "in ";
+            if (request.Direction == RaceCopyDirection.ToLocal)
+            {
+                AskedFor.Add(request.SharedPath);
+                kept.Remove(request.SharedPath);
+                if (request.Proof != null)
+                    unlooked[kind + request.SharedPath] = request;
+            }
+            Add(kind, request.SharedPath, () => Copy(request));
+            MostOpen = Math.Max(MostOpen, open.Count(o => o.Key.StartsWith("in ")));
+        }
+
+        public void Forget(string sharedPath)
+        {
+            open.RemoveAll(o => o.Key == "in " + sharedPath || o.Key == "list " + sharedPath);
+            unlooked.Remove("in " + sharedPath);
+            kept.Remove(sharedPath);
         }
 
         public void RequestDeletion(string path)
@@ -89,6 +112,13 @@ namespace Parsek.Tests.Race.Sim
 
         private void Copy(RaceCopyRequest request)
         {
+            string proof;
+            if (request.Direction == RaceCopyDirection.ToLocal && kept.TryGetValue(request.SharedPath, out proof))
+            {
+                kept.Remove(request.SharedPath);
+                Answer(new RaceArrival { SharedPath = request.SharedPath, Proof = proof });
+                return;
+            }
             bool isThere = store.Exists(machine, request.SharedPath);
             byte[] bytes = null, there = null;
             string reason = null;
@@ -119,7 +149,7 @@ namespace Parsek.Tests.Race.Sim
                     Sent.Add(request.SharedPath);
                 }
             }
-            Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = reason, Proof = reason == null ? RaceHash.Proof256(bytes) : null });
+            Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = reason, Proof = reason == null || reason == RaceReadReasons.OtherBytes ? RaceHash.Proof256(bytes) : null });
         }
 
         private static string Check(RaceCopyRequest request, byte[] bytes)
@@ -149,11 +179,29 @@ namespace Parsek.Tests.Race.Sim
         private void Look(string key)
         {
             string path = PathOf(key);
+            if (!Missing)
+                LookHere(key);
             if (!IsPlaceholder(key))
                 return;
             looked.Add(key);
             if (!asleepSince.ContainsKey(path))
                 asleepSince.Add(path, poll);
+        }
+
+        /// <summary>What is here with the right bytes stays, and what is damaged goes, before the shared file is looked at.</summary>
+        private void LookHere(string key)
+        {
+            RaceCopyRequest request;
+            byte[] bytes;
+            if (!unlooked.TryGetValue(key, out request))
+                return;
+            unlooked.Remove(key);
+            if (!local.Exists(request.LocalPath) || !local.TryRead(request.LocalPath, int.MaxValue, out bytes, out _))
+                return;
+            if (RaceHash.Proof256(bytes) == request.Proof)
+                kept[request.SharedPath] = request.Proof;
+            else
+                local.Delete(request.LocalPath, out _);
         }
 
         private bool IsAsleep(string key)
@@ -164,7 +212,8 @@ namespace Parsek.Tests.Race.Sim
 
         private bool IsPlaceholder(string key)
         {
-            return !Missing && !key.StartsWith("list ") && !key.StartsWith("delete ") && store.IsPlaceholder(machine, PathOf(key));
+            return !Missing && !key.StartsWith("list ") && !key.StartsWith("delete ") && !(key.StartsWith("in ") && kept.ContainsKey(PathOf(key)))
+                && store.IsPlaceholder(machine, PathOf(key));
         }
 
         private static string PathOf(string key)
@@ -187,6 +236,8 @@ namespace Parsek.Tests.Race.Sim
         public void Stop()
         {
             open.Clear();
+            unlooked.Clear();
+            kept.Clear();
             looked.Clear();
             arrivals.Clear();
         }

@@ -8,9 +8,9 @@ namespace Parsek
     /// One run of the exchange (design 7.5, 7.6), on the caller's thread and in one piece. It holds no
     /// state: what it must remember is in <see cref="SyncInputs"/>. The copy to the shared folder follows
     /// the export and takes more than a call: the caller lets the transport work and goes on with
-    /// <see cref="CopyOut"/>. The import comes here too, in a file of its own, and only while
-    /// <see cref="SyncResult.ImportHold"/> is null. The board comes last, over all that is
-    /// known by then: a run that shares nothing has one too.
+    /// <see cref="CopyOut"/>, and with the import (<see cref="ImportSome"/>) while <see cref="SyncResult.ImportHold"/>
+    /// is null. The board comes last, over all that is known by then: a run that shares nothing has
+    /// one too.
     /// </summary>
     internal static partial class RaceSync
     {
@@ -28,25 +28,33 @@ namespace Parsek
             result.Reason = Export(ports, inputs, result);
             CopyOut(ports, inputs, result);
             result.ImportHold = HoldImport(ports, inputs, result);
-            if (inputs.Race != null)
-            {
-                OwnMirrorState mirror = inputs.Mirror;
-                List<RacePlayerRecord> players = RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, mirror.Latest,
-                    KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq));
-                result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
-                result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
-                if (result.Final != null)
-                    RaceFinal.NoteAfterTheEnd(result.Board);
-                if (result.Board != null && result.ImportHold == null)
-                    Tell(inputs, result);
-            }
+            if (result.ImportHold != null)
+                inputs.Memory.Rivals.Pause();
+            inputs.Memory.Rivals.Report(ports, PlayerOf(inputs), result);
+            FillBoard(ports, inputs, result);
             return result;
         }
 
         /// <summary>
-        /// Only after a run that could take the rivals' results in: without them they would seem to have lost
-        /// their firsts.
+        /// The board over the verdicts of <paramref name="result"/>, and what is news in it: only once the
+        /// rivals' results were taken in after the last look at the shared folder, or there is no folder.
+        /// Before that a rival's newer result would make old news.
         /// </summary>
+        private static void FillBoard(SyncPorts ports, SyncInputs inputs, SyncResult result)
+        {
+            if (inputs.Race == null)
+                return;
+            List<RacePlayerRecord> players = RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest,
+                KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq));
+            result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
+            result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
+            if (result.Final != null)
+                RaceFinal.NoteAfterTheEnd(result.Board);
+            if (result.Board != null && result.ImportHold == null
+                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared)))
+                Tell(inputs, result);
+        }
+
         private static void Tell(SyncInputs inputs, SyncResult result)
         {
             GameCalendar calendar;

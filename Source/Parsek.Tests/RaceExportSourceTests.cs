@@ -615,7 +615,8 @@ namespace Parsek.Tests
                 Assert.Equal(1, NewestOwn(race).Seq);
                 ulong loaded = Source().ChangeToken();
 
-                TreeDiscardService.DiscardPendingTree();
+                MergeDialog.MergeDiscard(PendingTreeSlot.PendingTree);
+                Assert.False(PendingTreeSlot.HasPendingTree);
                 EffectiveState.ResetCachesForTesting();
                 Assert.Equal(loaded, Source().ChangeToken());
                 Scene(boot, race);
@@ -631,6 +632,187 @@ namespace Parsek.Tests
                 RecordingPaths.SaveRootOverrideForTesting = null;
                 Directory.Delete(save, true);
             }
+        }
+
+        /// <summary>
+        /// Flight b was shared after the quicksave of another mission. The player loads that to look, and the mission
+        /// ends in the way that is named, by the code that ends it in the game: b leaves the race only when he
+        /// chose that end, and stays when Parsek dropped the mission because nothing had changed in it.
+        /// </summary>
+        [Theory]
+        [InlineData("merge dialog", true)]
+        [InlineData("merge dialog, after a switch", true)]
+        [InlineData("merge dialog, in a Re-Fly", true)]
+        [InlineData("end of a Re-Fly", true)]
+        [InlineData("revert", true)]
+        [InlineData("revert, idle on the pad", true)]
+        [InlineData("leaves an unchanged vessel", false)]
+        [InlineData("leaves an unchanged vessel of a mission", false)]
+        [InlineData("leaves an unchanged mission", false)]
+        [InlineData("leaves the pad", false)]
+        [InlineData("leaves the pad, found at the load", false)]
+        [InlineData("a new craft is rolled out", false)]
+        public void OnlyAnEndThatThePlayerChose_IsPlayingOn(string end, bool chosen)
+        {
+            string save = Path.Combine(Path.GetTempPath(), "parsek-end-" + Guid.NewGuid().ToString("N"));
+            string folder = Path.Combine(save, "Parsek", "Recordings");
+            Directory.CreateDirectory(folder);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            PropertyInfo flight = typeof(ParsekFlight).GetProperty("Instance", BindingFlags.Static | BindingFlags.NonPublic);
+            GameScenes scene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            try
+            {
+                RecordingTree ta = AddTree("t-a", SavedFlight(folder, "a")), tb = AddTree("t-b", SavedFlight(folder, "b"));
+                RaceFolder race = RaceFolder.ForSave(save);
+                string reason;
+                Assert.True(race.SafeWriteNew("race.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(
+                    InMemoryRaceFolder.RaceCfg(RaceSessionTests.Link().RaceId))), out reason), reason);
+                Assert.True(race.SafeWriteNew("local.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.LocalCfg())), out reason), reason);
+                Assert.Equal(2, StartAndShare(Saved(ta, tb), race).Recordings.Count);
+
+                Start(Saved(ta));
+                RecordingTree committed = Assert.Single(RecordingStore.CommittedTrees);
+                ParsekScenario scenario = Scenario(null);
+                bool isCopy = end.EndsWith("mission") || end.StartsWith("a new craft"), isSwitch = end.Contains("vessel") || end.Contains("switch");
+                RecordingTree flown = isCopy ? RecordingTree.DeepClone(committed) : new RecordingTree { Id = "t-v", TreeName = "Visit", RootRecordingId = "v" };
+                if (!isCopy || isSwitch)
+                {
+                    Recording visit = Rec("v", 30, 31);
+                    visit.TreeId = flown.Id;
+                    visit.LaunchSiteName = "LaunchPad";
+                    visit.MaxDistanceFromLaunch = 1;
+                    foreach (double ut in new[] { 30.0, 31.0 })
+                        visit.Points.Add(new TrajectoryPoint { ut = ut, altitude = 5, bodyName = "Kerbin" });
+                    flown.AddOrReplaceRecording(visit);
+                    flown.ActiveRecordingId = "v";
+                }
+                else
+                    flown.ActiveRecordingId = "a";
+                if (isCopy)
+                    CommittedTreeRestoreAttempt.ArmCommittedTreeRestoreAttempt(committed, "test");
+                if (isSwitch)
+                    scenario.ArmSwitchSegmentSession(new SwitchSegmentSession
+                    {
+                        SessionId = Guid.NewGuid(), IntentId = Guid.NewGuid(), EntryReason = SwitchSegmentEntryReason.TrackingStationFly, TreeId = flown.Id,
+                        ActiveSegmentRecordingId = "v", SwitchUT = 30, PreSessionBranchPointIds = new List<string>(),
+                    });
+                var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+                // The scene exit asks Unity whether it is there.
+                typeof(UnityEngine.Object).GetField("m_CachedPtr", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(host, new IntPtr(1));
+                host.dockingInProgress = new HashSet<uint>();
+                host.lastBranchVesselPids = new HashSet<uint>();
+                host.activeTree = flown;
+                host.liveResumeSessionStartUT = 30;
+                flight.SetValue(null, host);
+
+                EffectiveState.ResetCachesForTesting();
+                var boot = new ParsekRaceBoot();
+                Scene(boot, race, inFlight: true, loadedSave: true);
+                Assert.True(Source().HasPendingFlight());
+                Assert.Equal(1, NewestOwn(race).Seq);
+                ulong loaded = Source().ChangeToken();
+
+                if (!end.StartsWith("leaves") && !end.Contains("idle") || end.Contains("found"))
+                {
+                    host.activeTree = null;
+                    PendingTreeSlot.StashPendingTree(flown);
+                }
+                End(end, scenario, host);
+                flight.SetValue(null, null);
+                Assert.False(Source().HasPendingFlight());
+                EffectiveState.ResetCachesForTesting();
+                Assert.Equal(loaded, Source().ChangeToken());
+                Scene(boot, race);
+                Scene(boot, race);
+                Assert.Equal(chosen ? "a" : "a b", string.Join(" ", NewestOwn(race).Recordings.Select(r => r.Id)));
+            }
+            finally
+            {
+                flight.SetValue(null, null);
+                HighLogic.LoadedScene = scene;
+                SidecarVersionResolution.ResetForTesting();
+                RaceGate.Clear(out _);
+                RaceFreeze.ResetForTesting();
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                Directory.Delete(save, true);
+            }
+        }
+
+        private static void End(string how, ParsekScenario scenario, ParsekFlight host)
+        {
+            const GameScenes To = GameScenes.SPACECENTER;
+            switch (how)
+            {
+                case "merge dialog":
+                case "merge dialog, after a switch":
+                    MergeDialog.MergeDiscard(PendingTreeSlot.PendingTree);
+                    Assert.Null(scenario.ActiveSwitchSegmentSession);
+                    // Of a mission begun with the switch an empty rest stays, which the next load commits.
+                    if (PendingTreeSlot.HasPendingTree)
+                        Assert.True(TreeCommitService.CommitPendingTree());
+                    break;
+                case "merge dialog, in a Re-Fly":
+                    scenario.ActiveReFlySessionMarker = new ReFlySessionMarker { SessionId = "s", TreeId = "t-v", ActiveReFlyRecordingId = "v" };
+                    MergeDialog.MergeDiscard(PendingTreeSlot.PendingTree);
+                    Assert.Null(scenario.ActiveReFlySessionMarker);
+                    break;
+                case "end of a Re-Fly":
+                    scenario.ActiveReFlySessionMarker = new ReFlySessionMarker { SessionId = "s", TreeId = "t-v", ActiveReFlyRecordingId = "v" };
+                    TreeDiscardService.DiscardPendingTree();
+                    MergeDialog.EndDiscardedReFlySession(scenario, "s", "test");
+                    break;
+                case "revert":
+                    PendingTreeSlot.UnstashPendingTreeOnRevert();
+                    break;
+                case "revert, idle on the pad":
+                    Assert.True(SceneExitInterceptor.TryAutoDiscardIdleActiveTree(To, host));
+                    PendingTreeSlot.UnstashPendingTreeOnRevert();
+                    break;
+                case "leaves an unchanged vessel":
+                case "leaves an unchanged vessel of a mission":
+                    Assert.True(SceneExitInterceptor.TryAutoDiscardNoOpSwitchSegment(To, host));
+                    break;
+                case "leaves an unchanged mission":
+                    Assert.True(SceneExitInterceptor.TryAutoDiscardNoOpNoSessionCommittedResume(To, host));
+                    break;
+                case "leaves the pad":
+                    Assert.True(SceneExitInterceptor.TryAutoDiscardIdleActiveTree(To, host));
+                    break;
+                case "leaves the pad, found at the load":
+                    ParsekScenario.DiscardPendingTreeAndRecalculate("scene-exit idle-on-pad auto-discard");
+                    break;
+                case "a new craft is rolled out":
+                    Assert.Equal(ParsekFlight.FreshRolloutRefusedTreeDisposition.DiscardResumedCommittedCopy,
+                        ParsekFlight.DisposeFreshRolloutRefusedPendingTree("test", PendingTreeSlot.PendingTree, 7));
+                    break;
+                default:
+                    throw new ArgumentException(how);
+            }
+        }
+
+        /// <summary>
+        /// Where the player's choice is counted, and in which method. One more place, above all one that an
+        /// automatic discard comes through as well, has to say here why the player chose it.
+        /// </summary>
+        [Fact]
+        public void ThePlayersDiscards_AreCountedWhereHeChooses_AndNowhereElse()
+        {
+            const string Call = "NoteDiscardByPlayer(";
+            string root = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek");
+            var found = new List<string>();
+            foreach (string file in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                int count = SourceTextCache.ReadAllText(file).Split(new[] { Call }, StringSplitOptions.None).Length - 1;
+                if (count > 0)
+                    found.Add(Path.GetFileName(file) + " " + count);
+            }
+            // The slot's own two are the method itself and the revert.
+            Assert.Equal(new[] { "MergeDialog.ReFlyDiscard.cs 3", "MergeDialog.cs 1", "PendingTreeSlot.cs 2" }, found.OrderBy(f => f, StringComparer.Ordinal));
+            // The Discard button beside a switch, whose action the switch runs by itself too.
+            Assert.Matches(@"NoteDiscardByPlayer\(\);\s*try\s*\{\s*discardAction\.Invoke\(\);", SourceTextCache.ReadAllText(Path.Combine(root, "Rewind", "MergeDialog.cs")));
         }
 
         /// <summary>Wherever the copy that is flown on is held, and only while the committed one lacks a flight it keeps.</summary>

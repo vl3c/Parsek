@@ -2871,8 +2871,7 @@ Decided in it:
 - **Install differences are told by name** and refuse nothing, except Making History when the race
   uses the other launch sites.
 
-Owed: R1-27 moves a seated player's own mark to `moveToSlot`; R3E-18 narrows "shared" to a standing
-that lists a flight; once standings carry a look block, starting over must take the name, look and
+Owed: R1-27 moves a seated player's own mark to `moveToSlot`; once standings carry a look block, starting over must take the name, look and
 site from the newest standing, not from `player.cfg`; the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
@@ -2890,7 +2889,7 @@ later (`testGame`, R1-23) is additive and needs no new folder.
 
 Gates: `FormatGoldenRaceTests`, `SaveFormatGoldenGateTests`, `RaceFormatPinTests`, `SaveFormatTests`.
 
-## MP-FACT-CAPTURE: the switch for the facts only a race reads, `FactCapture` [BUILT 2026-12-22, branch `mp/r3e-06-fact-capture`; multiplayer R3E-06, design 7.12, 15.4; no player-visible change, nothing reads it until R3E-08]
+## MP-FACT-CAPTURE: the switch for the facts only a race reads, `FactCapture` [BUILT 2026-12-22, branch `mp/r3e-06-fact-capture`; multiplayer R3E-06, design 7.12, 15.4; no player-visible change; its first readers are MP-TOOL-CAPTURE's]
 
 What: `Config/FactCapture.cs`, one bool. The coming capture sites (which tools a flight used, what
 happened to a vessel outside its recording) are ordinary Parsek code and ask `Armed`, so a
@@ -2912,11 +2911,81 @@ Decided in it:
   quickload in a race changes nothing and logs nothing. During a Mission Rewatch it stays armed;
   the return is a Cold load of the save made before the visit.
 
-Owed: R3E-08 (the command seam, armed before any save is loaded) and R3E-15 (facts restored before the
-Cold reset), both under R3E-06 "As built" in `docs/dev/plans/multiplayer/r3-export-and-exchange.md`.
+Owed: R3E-15 (facts restored before the Cold reset), under R3E-06 "As built" in
+`docs/dev/plans/multiplayer/r3-export-and-exchange.md`. The command seam, armed before any save is
+loaded, is settled by MP-TOOL-CAPTURE.
 
 Gates: `FactCaptureTests` (with the order in the source), `SaveScopedSessionResetTests`,
 `GrepAuditTests.RaceNoWriter_EverySaveLifetimeTypeIsDenied`.
+
+## MP-TOOL-CAPTURE: a race flight keeps which cheat, debug and test tools it used [BUILT 2026-12-23, branch `mp/r3e-08-tool-capture`; multiplayer R3E-08, design 7.12, addition A3; no player-visible change, nothing shows it until the board does]
+
+What: in a race save the recording being flown gets one `ToolUse` per tool and detail at its first
+date: changed gravity (read at the recording's start), a teleport of the recorded vessel by another
+mod's direct call, a currency change under the debug menu's reason, and Parsek's own test tools (the
+command seam, the in-game test runner, the autorun hook). `[FactCapture] Tool used in this flight` is
+logged once per entry. In a single-player save every site returns at `FactCapture.Armed`: `ToolUses`
+stays null and the saved node is byte-identical.
+
+Decided in it:
+
+- **A test tool marks the save for good and a flight only while it is live.** What is live (the armed
+  seam, the running batch) is process state in `FactCapture`; the save's mark `TestToolingUsed` is set
+  from it when a race save arms the switch, so a tool armed before the save loads is not missed,
+  whichever scenario module stock loads first.
+- **The stock teleport buttons mark nothing** (teleport test mode, owner 2026-12-08), nor does a Real
+  Spawn Control time jump.
+- **A cut takes its tools with it.** The quickload trim and the tail trim drop the uses first made
+  after the new end. The optimizer's trim member was re-pinned in `SplitRulePins` without a new rule
+  version: no recording had a `ToolUses` list before this change, so no committed row is cut otherwise.
+- **A mark is compared at a recommit and kept by a sidecar repair**; both dropped it before.
+
+Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
+RACE-10 for the race half, not yet written); R3E-09 (the stock cheat switches, the debug actions and
+the save marks); R3E-15 (keeping `TestToolingUsed` in the save).
+
+Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
+`TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.
+
+## MP-VESSEL-END: a race save keeps when a leftover was destroyed outside a recording [BUILT 2026-12-23, branch `mp/r3e-13-unrecorded-end`; multiplayer R3E-13, design 6.2, 7.7, addition A2; no player-visible change, its reader is R3E-14]
+
+What: in a race save a vessel a committed flight left behind, destroyed by stock while no recording
+covers it, gets one `VesselEnded` ledger row (cause `Destroyed`) naming that flight.
+`Patches/VesselEndCapturePatch.cs` sits on stock's `Vessel.Die`, `VesselEndCaptureDecision` holds the
+rules, `LedgerOrchestrator.AddVesselEndedRow` writes, `ParsekScenario.ReconcileVesselEndsAtLoad`
+takes back. In a single-player save the patch returns at `FactCapture.Armed`: no row, no line, no
+changed byte. The Tracking Station's delete keeps main's `VesselTerminated` row; `VesselEndCause.Deleted` stays unwritten.
+
+Decided in it:
+
+- **Main's own row comes first.** `VesselDestroyed` (#3513) already files most such losses in every
+  save, so a loss main has filed, or the running flight holds as an event, gets no second row, and a
+  ship a piece of which stands is only damaged. `VesselEnded` keeps the rest: a ship lost right after
+  Parsek put it back and not put back again.
+- **In doubt there is no row.** A false row ends the leftover in every rival's world while it still
+  stands in the owner's; a missing one leaves a ghost standing too long. Refused: ghosts and the
+  camera drone, a rewind, a vessel Parsek removes itself, a Re-Fly that loads or runs, a vessel being
+  recorded, kerbals, flags, deployed parts, asteroids, debris, a vessel with a recovery, delete or
+  end row already, one a committed later flight covers, one Parsek spawns again after the loss.
+- **A revert takes the row back** by a pass of its own, since the revert prune reaches only rows with
+  no recording. Parsek's own time travel keeps it, as it keeps a recovery row.
+
+Known limits, none of them a false row:
+
+- Stock removes a vessel with a broken orbit (`OrbitDriver.updateFromParameters`) without `Die` and
+  with no event that a scene unload does not fire too, so its leftover stands on.
+- A vessel lost during a Re-Fly gets no row, also when the Re-Fly is merged (a recovery made there is
+  written at the merge, `RecordMergedSessionRecovery`).
+- A ship docked outside any recording to a vessel that is then lost, or grabbed by a claw, has no end
+  of its own.
+- After a rewind to before the row the vessel stands on in the owner's own world, while the row still
+  ends its leftover for the rivals. R3E-14 reads the row and has to say whether that is right.
+
+Owed: the first flights of the two new `RaceFacts` cells and of `RaceFactsTrackingStation` (lane
+RACE-20 for the single-player halves; RACE-10 and RACE-11, not yet written, for the race halves).
+
+Gates: `VesselEndCaptureTests`, `VesselEndedRowTests`, `LoadReconcilePolicyTests`,
+`LedgerRowWriterClassificationTests`.
 
 ## IR-6B-QUIT-EXCEPTION-PATTERN: lane IR-6b goes red on stock exceptions thrown while the game quits [FILED 2026-12-22 from the PC proof of the merge of main into `multiplayer` (1982e0536, PARSEK-FAIL(expectation)). OPEN; harness spec only, not a Parsek defect and not from the merge; low; the fix belongs on main]
 
@@ -3058,8 +3127,10 @@ Decided in it:
   made of the content of the loaded save (`IPublicStateSource.ChangeToken`: the flights that count with their
   ends, and the ledger rows). While that is the same, a standing with other flights than the last one, all of
   them shared before, is held (`[RaceSync] not shared: reason=withdrawal`): a look takes nothing back and puts nothing back. Only
-  loading a save sets the number anew, never a scene change. The end of a mission that the save was loaded with is
-  a doing also when it is discarded, which leaves the number as it was.
+  loading a save sets the number anew, never a scene change. A mission that the save was loaded with
+  is a doing also when the player discards it, which leaves the number as it was (`PendingTreeSlot.DiscardsByPlayer` counts
+  his discards and reverts). When Parsek drops it by itself, an unchanged visit or a craft idle on the pad, it is still a look;
+  before, a look at a quicksave made beside a station took every later flight out of the race.
   A flight taken back in the newest save is shared at once; before, it waited for the next new flight.
 - **While the file of the newest own standing does not read and rivals can have it, nothing is shared that could
   take a flight from them** (`own-newest:<file>`): not in a save that is as it was loaded, nor while a mission cannot be
@@ -3081,13 +3152,58 @@ end with the number of the newest standing kept in the save. An own standing tha
 sharing for as long as a mission is unreadable for good too (R3E-20). The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
 recordings, on the build machine).
 
-Owed: R3E-18 (the import, behind `ImportHold`, with the source gate that no step of it runs in flight); R3E-20 (puts a damaged own standing right from the shared folder); R3E-21 (it
+Owed: R3E-20 (puts a damaged own standing right from the shared folder); R3E-21 (it
 keeps the ids and ends of the flights in the standings it prunes: a flight that no own standing lists counts as new); R4-09 (Sync now, the
 status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
 Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight, a
-flight discarded in its quicksave), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
+flight discarded in its quicksave, twelve ends of a loaded mission by the player and by Parsek, and where his discards are
+counted), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
+
+## MP-IMPORT: the rivals' standings come into the save's race folder, and the race's messages are posted [BUILT 2026-12-23, branch `mp/r3e-18-import`; multiplayer R3E-18 and R3E-22, design 6.3, 7.3, 7.5, 7.6, 7.15; no player-visible change outside a race save]
+
+What: after its own share the exchange goes through the other players' folders. For each it takes the
+highest standing that is complete, copies it into `Parsek/Race/rivals/` and then the files it names, the
+tree files first and then the newest flights (`[RaceSync] rival's standing applied: ...`, `rivals' files:
+receiving done=... of=...`, `rival: player=... outcome=...`). `RaceSyncDriver.Post` is the race's one
+place that puts a message on the screen (`[RaceSync] Message posted: ...`).
+
+Decided in it:
+
+- **A bad file costs its owner alone.** It is refused by its own reason, never gets a name in the cache, and
+  the last good standing stays in effect. All 59 faults of `RaceFolderBuilder` have their row in
+  `RaceSyncImportTests.Expected`.
+- **A file has its name in the cache only with the SHA-256 its owner wrote down**, once it is on the disk.
+  Each is proven again once in a game, after everything new and in the transport's 8 ms a frame, and a damaged
+  one is copied again (`[RaceSync] kept file is damaged, it is copied again: file=...`).
+- **A folder that goes away in the middle of a poll changes nothing:** each poll reads the cache first, so
+  the index and the verdicts keep every rival, and `KeptPrevious` waits for a poll that got its answer.
+- **A wrong file withdraws its standing after the same wrong bytes in three polls**; one that still
+  changes is still arriving.
+- **A game that just joined shares nothing before it has every rival's newest complete standing**
+  (`first-import`). A half-sent one does not hold it, one kept online does until it is here, and a
+  folder that cannot be read does for three polls.
+- **The fifth player shares nothing** (`no-seat`) and is told once.
+- **A look that an earlier joiner has is changed**, in `local.cfg` and in the next standing. A shared space
+  center is only told, once nobody will move.
+- **"N shared flights left the race" counts missions**, so a Re-Fly is none, also while its new files are not
+  ready.
+
+- **Nothing is taken in while `ImportHold` says no** (MP-SYNC-TICKS). An answer that comes then is dropped and
+  asked for again; what was copied stays. A newcomer (`first-import`) and a fifth player (`no-seat`) wait for the
+  import themselves, so their own flights do not hold it.
+- **The board and the race's news come after the import**, once per look at the folder (`RaceSync.ImportSome`): a
+  board from before it could call a first new that a rival had taken by then. In between it stands on the cache.
+
+Owed: R3E-19 (`witness.cfg` and the marks; a withdrawal outlives the visit of
+the save; a standing that is changed or gone after it was seen, which nothing notices today, a newer-format one
+included); R3E-21 (nothing is pruned from `rivals/`, `incoming/` and part files included); R1-27 (the later joiner's
+move and its message); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
+milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
+takes `RivalCache.ReadVerdicts`.
+
+Gates: `RaceSyncImportTests`, `RivalFileTests`, `RaceFolderBuilderTests`, `RaceMainThreadTransportTests`.
 
 ## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
 
@@ -3114,8 +3230,7 @@ Decided in it:
 - **No file of the shared folder is open during a flight:** every scene request stops the exchange.
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
-Owed: R3E-18 (the first import before the first standing of a
-player with none in the folder; lengths and write times in a listing); ~~R3E-29 (the end of `shared-newer:`
+Owed: ~~R3E-29 (the end of `shared-newer:`
 for a save that lost its history)~~ (MP-OWN-HISTORY); R3E-20 (`conflict:`, a second
 computer, a file that was changed there while its name stayed, which nothing notices today); R3E-21 (left
 `.parsek-part` files, marks of pruned files); R4-09 (the status text); S8a (whether KSP's mono passes the
@@ -3186,9 +3301,7 @@ Decided in it:
 - **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
   could not be written is tried again at the next poll. Each is a WARN once.
 
-Owed: R3E-18 (a game that just joined must not write before its first
-import; today it does when the folder has no standing of its player);
-R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
+Owed: R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
 about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
 from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).
 
