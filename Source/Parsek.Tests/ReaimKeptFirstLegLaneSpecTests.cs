@@ -346,6 +346,8 @@ namespace Parsek.Tests
                 {
                     GhostMapPresence.ResetForTesting();
                     ShadowRenderDriver.Reset();
+                    MapRenderTrace.FrameCounterOverrideForTesting = null;
+                    MapRenderTrace.ForceEnabledForTesting = false;
                 }
             }
         }
