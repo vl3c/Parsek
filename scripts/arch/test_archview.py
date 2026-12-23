@@ -4645,12 +4645,12 @@ class RealTreeSmokeTests(unittest.TestCase):
         # 438 -> 416, 416 -> 395).
         # The rival lane and what it brings (see above): the lane, its policy, the store, the loader and the
         # load in steps leave with the first cut. The empty catalog, and since the setup screens the session
-        # with their types, stay on the uncut side of all four (521 -> 479, 479 -> 450, 450 -> 428, 428 -> 407).
+        # with their types, stay on the uncut side of all four (521 -> 480, 480 -> 451, 451 -> 429, 429 -> 408).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
         self.assertEqual(first["sizeBefore"], 521)
-        self.assertEqual(first["sizeAfter"], 479)
+        self.assertEqual(first["sizeAfter"], 480)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
