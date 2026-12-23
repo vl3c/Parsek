@@ -1514,7 +1514,8 @@ Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook`, passed o
 **Open: the inside view.** Stock shows the white suit in the cockpit and on the crew portrait for every
 base suit, so without the expansion those views do not match the kerbal outside. A postfix on
 `Kerbal.SetupKerbalModel` could paint the material, if the model inside is laid out like the one
-outside; that has to be looked at in the game first.
+outside; that has to be looked at in the game first. Stock's own expansion suits do not match inside
+either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this is stock's habit.
 
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 

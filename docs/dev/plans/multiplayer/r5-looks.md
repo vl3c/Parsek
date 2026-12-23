@@ -595,7 +595,8 @@ Lands only with R3W-26 (watching a live rival ghost).
   and on the crew portrait for every base suit (3.2), so on a machine without the expansion those two
   views do not match the kerbal outside. A postfix on `Kerbal.SetupKerbalModel` could paint the
   `textureTargets` materials if the model inside is laid out like the one outside, which nobody has
-  looked at yet. Kept as todo MP-OWN-CREW-SUITS; an installed suit is right in every view.
+  looked at yet. Kept as todo MP-OWN-CREW-SUITS. The expansions' own suits do not match
+  there either: stock shows the vintage kerbal in orange sleeves and the future one in white-gray (S3).
 - **Proof:** xUnit through R5-10. In-game `RaceLooks` (SPACECENTER) `OwnCrewWearsTheLook`: for each
   look a dresser of the cell's own dresses the loaded roster, a second pass changes nobody, a kerbal
   added or hired is dressed as he joins, applicants and tourists are not, another suit or texture is
@@ -617,8 +618,9 @@ Lands only with R3W-26 (watching a live rival ghost).
   too, and those are the vintage and the future look there. `RaceLookTable.ReplacementSuitFor`
   names them; R5-08 puts them on ghosts and R5-11 on the player's own kerbals, by `ComboId`. No file
   ships, no texture is made, nothing is added to the stock picker. Landed in R5-08's pull request.
-- **Owed:** the owner looks at the two suits beside the real ones (S3's pictures). If they are not
-  close enough, a recolor in memory can take their place behind the same two names.
+- **Owed:** the owner's look at the pictures (S3). The orange one is a close match. The blue one is
+  clearly blue from behind and mostly white from the front; if that is not enough, a recolor in memory
+  takes its place behind the same name.
 
 ### R5-13 A harness lane pins the `RaceLooks` category
 

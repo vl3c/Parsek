@@ -1792,7 +1792,9 @@ kerbals. A look is therefore always available and always distinct, with or witho
   `KerbalEVA.SetDefaultTextures`).
 - Inside the cockpit and on the crew portraits stock shows no such color:
   `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
-  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS).
+  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS). Stock's own
+  expansion suits differ there too: seen on 2026-12-23, the vintage kerbal has orange sleeves inside and
+  the future one a white-gray suit.
 
 **Applying the look.**
 
