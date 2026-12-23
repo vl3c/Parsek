@@ -1563,6 +1563,18 @@ namespace Parsek
         private static readonly NumberStyles NS = NumberStyles.Float;
 
         /// <summary>
+        /// A copy of this row under another kerbal's name, same <see cref="ActionId"/>: how a crew
+        /// row filed under the owner of a seat is read (<c>KerbalsModule.RowsByWhoFlew</c>). Never
+        /// filed.
+        /// </summary>
+        internal GameAction CopyForKerbal(string kerbalName)
+        {
+            var copy = (GameAction)MemberwiseClone();
+            copy.KerbalName = kerbalName;
+            return copy;
+        }
+
+        /// <summary>
         /// Serializes this action into a GAME_ACTION ConfigNode under the given parent.
         /// Only writes fields relevant to the action type — does not write nulls or defaults.
         /// </summary>

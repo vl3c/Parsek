@@ -104,6 +104,43 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>
+        /// The live crew under the names the crew rows of the recovered mission carry: a kerbal
+        /// they name is himself, a stand-in who flew under his own name too. Any other stand-in is
+        /// his seat's owner: a flight an older build recorded does not say who sat there, and the
+        /// ship of a flight the owner flew himself can carry the stand-in who took his seat after
+        /// a rewind.
+        /// </summary>
+        internal static List<string> NamesInCrewRows(IReadOnlyList<Recording> owners,
+            IList<string> liveCrewNames, IReadOnlyList<GameAction> crewRows,
+            IReadOnlyList<Recording> effectiveRecordings)
+        {
+            var missionRecordings = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; effectiveRecordings != null && i < effectiveRecordings.Count; i++)
+            {
+                Recording rec = effectiveRecordings[i];
+                for (int o = 0; rec != null && o < owners.Count; o++)
+                    if (!string.IsNullOrEmpty(rec.RecordingId) && (rec.RecordingId == owners[o].RecordingId
+                            || (!string.IsNullOrEmpty(rec.TreeId) && rec.TreeId == owners[o].TreeId)))
+                        missionRecordings.Add(rec.RecordingId);
+            }
+            var named = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; crewRows != null && i < crewRows.Count; i++)
+                if (crewRows[i] != null && crewRows[i].Type == GameActionType.KerbalAssignment
+                    && !string.IsNullOrEmpty(crewRows[i].KerbalName)
+                    && crewRows[i].RecordingId != null && missionRecordings.Contains(crewRows[i].RecordingId))
+                    named.Add(crewRows[i].KerbalName);
+
+            var names = new List<string>();
+            var others = new List<string>();
+            for (int i = 0; i < liveCrewNames.Count; i++)
+                if (!string.IsNullOrEmpty(liveCrewNames[i]))
+                    (named.Contains(liveCrewNames[i]) ? names : others).Add(liveCrewNames[i]);
+            KerbalsModule.ReverseMapCrewNames(others, CrewReservationManager.CrewReplacements, null);
+            names.AddRange(others);
+            return names;
+        }
+
         /// <summary>One row to write, and how many open-ended holds it closes.</summary>
         internal struct ClosureRow
         {
@@ -121,9 +158,8 @@ namespace Parsek
         /// <see cref="KerbalsModule.RecoveryClosesHold"/> puts in the owner's scope. A kerbal with nothing open-ended in scope (a
         /// Recovered flight, a death, a hold from another mission) gets no row.
         ///
-        /// <para><paramref name="recoveredOwnerNames"/> are the recovered crew ALREADY
-        /// reverse-mapped to reservation owners (a seated stand-in reads as the kerbal he
-        /// stands in for, the name the assignment rows carry).</para>
+        /// <para><paramref name="recoveredOwnerNames"/> are the recovered crew under the names
+        /// the assignment rows carry (<see cref="NamesInCrewRows"/>).</para>
         /// </summary>
         internal static List<ClosureRow> BuildClosureRows(
             IReadOnlyList<Recording> owners,

@@ -65,6 +65,9 @@ namespace Parsek
             // so we can filter out crew reassignment noise at EVA branch times.
             var evaBranchKeys = BuildEvaBranchKeys(committedRecordings);
             var crewStayKeyById = BuildCrewStayKeys(committedRecordings);
+            // A crew row names the kerbal who flew, also one an older build filed under the
+            // owner of the seat.
+            ledgerActions = KerbalsModule.RowsByWhoFlew(ledgerActions, committedRecordings);
             var legacyDuplicateKeys = BuildLegacyDuplicateKeys(ledgerActions);
             int retiredTwinKeys = AddRetiredLegacyDuplicateKeys(retiredLedgerActions, legacyDuplicateKeys);
             if (retiredTwinKeys > 0)

@@ -379,6 +379,7 @@ namespace Parsek.Tests
         {
             HanleyFlewB();
             Flight("C", 490, 520, Jeb, flownBy: Hanley);
+            Flight("D", 490, 530, Jeb);
             GameAction fired = Row(GameActionType.KerbalDismissal, 500, Hanley);
 
             Walk(510, Kirrim, fired);
@@ -395,8 +396,10 @@ namespace Parsek.Tests
         [Fact]
         public void LeftAboardAShipThatNeverComesBack_HisDismissalStillTakesHim()
         {
-            // His hold has no end, so the exit is decided without it. The owner stays held.
+            // His hold has no end, so the exit is decided without it. The owner is held by a
+            // flight of his own, so his seat needs a stand-in.
             HanleyFlewB(KerbalEndState.Aboard);
+            Flight("D", 490, 600, Jeb);
             GameAction fired = Row(GameActionType.KerbalDismissal, 500, Hanley);
 
             Walk(499, Kirrim, fired);
