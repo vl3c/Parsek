@@ -286,7 +286,7 @@ Totals, re-derived from the table on 2026-12-23 (main at c863b1cf5 merged into t
 **188 categories / 887 declarations**. Buckets **A 140 categories (520 declarations)**,
 **B 41 categories (347 declarations)**, **C 7 categories (20 declarations)**. The branch adds
 39 declarations to main's 178 / 848: `GhostMap` +3 (P3-01, R3W-33) and the categories `RaceRivalLane` 6,
-`RaceMode` 5 (R1-03, R1-04, R1-25), `RaceExchange` 2 (R3E-01, R3E-02), `RaceLooks` 1 (R5-11), `RaceLaunch` 3 (R2-08), `RaceSites` 3, `RaceSitesFlight` 5, `RaceSitesStock` 4 and `RaceSitesTrackingStation` 1 (R2-02 to R2-11) in **B**, and `GhostVisuals` +4 (R5-01, R5-02, R5-07, R5-08) in **A**. Main's own totals:
+`RaceMode` 5 (R1-03, R1-04, R1-25), `RaceExchange` 2 (R3E-01, R3E-02), `RaceLooks` 1 (R5-11), `RaceLaunch` 3 (R2-08), `RaceSites` 3, `RaceSitesFlight` 5, `RaceSitesStock` 4 and `RaceSitesTrackingStation` 1 (R2-02 to R2-11) in **B**, and `GhostVisuals` +4 (R5-01, R5-02, R5-07, R5-08) and the category `RaceFacts` 2 (R3E-08) in **A**. Main's own totals:
 
 Totals, re-derived from the table on 2026-12-22: **178 categories / 848 declarations**.
 Buckets **A 139 categories (514 declarations)**, **B 32 categories (314 declarations)**,
