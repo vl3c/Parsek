@@ -141,22 +141,32 @@ namespace Parsek
 
         /// <summary>
         /// What a launch from the ground of a turning moon waits in: the last whole recorded revolution
-        /// round that moon before the exit, with nothing on the ground from there on (the shift that keeps
-        /// the burn on its orbit, <c>LoopUnit.LaunchCutForCycle</c>, would move it off its spot). Returns
-        /// why there is none, or null. Pure.
+        /// round that moon before the exit that was flown on rails all the way, with nothing on the ground
+        /// from there on (the shift that keeps the burn on its orbit, <c>LoopUnit.LaunchCutForCycle</c>,
+        /// would move it off its spot). That shift goes by the recorded instant, so it cannot tell one lap
+        /// from the next: samples recorded inside the revolution, the ship's or a dropped stage's, would be
+        /// drawn over the ground of the recorded lap on every one. Returns why there is none, or null. Pure.
         /// </summary>
         private static string ResolveMoonPadWait(
             IReadOnlyList<Recording> committed, List<int> memberIndices, int memberIndex,
             in MoonLaunchShape shape, IBodyInfo bodyInfo, out MoonPadWait pad)
         {
             pad = null;
+            List<int> drawn = MembersAndDroppedStages(committed, memberIndices);
+            bool sampled = false;
+            bool OnRails(double fromUT, double toUT)
+            {
+                bool clear = !HasSampledPartIn(committed, drawn, fromUT, toUT);
+                sampled |= !clear;
+                return clear;
+            }
             List<OrbitSegment> line = LineSegmentsUpTo(committed, memberIndices, memberIndex, out _);
             line.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             if (!FindParkingRevolution(
-                    line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter,
+                    line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter, OnRails,
                     out double period, out double parkEndUT))
-                return MoonLaunchPlanner.DeclineNoParkingOrbit;
-            if (HasGroundPartIn(committed, memberIndices, parkEndUT - period, shape.MoonExitUT))
+                return sampled ? MoonLaunchPlanner.DeclineSampledParking : MoonLaunchPlanner.DeclineNoParkingOrbit;
+            if (HasGroundPartIn(committed, drawn, parkEndUT - period, shape.MoonExitUT))
                 return MoonLaunchPlanner.DeclineGroundAfterParking;
             pad = new MoonPadWait(
                 Math.Abs(bodyInfo.RotationPeriod(shape.LaunchMoon)), period,
@@ -168,12 +178,14 @@ namespace Parsek
         /// The recorded revolution a pad wait repeats: the last whole one the ship flew on rails round
         /// the launch moon before <paramref name="moonExitUT"/>. One recorded orbit piece that holds a
         /// whole revolution is taken first (it closes on itself exactly); else pieces of the same orbit
-        /// (0.1%) that hold one together, which the recorder leaves at time-warp changes. False when the
-        /// ship never went round. <paramref name="lineSegments"/> are the ship's own, sorted. Pure.
+        /// (0.1%) that hold one together, which the recorder leaves at time-warp changes. A revolution
+        /// <paramref name="onRails"/> refuses is passed over. False when the ship never went round.
+        /// <paramref name="lineSegments"/> are the ship's own, sorted. Pure.
         /// </summary>
         internal static bool FindParkingRevolution(
             IReadOnlyList<OrbitSegment> lineSegments, string launchMoon, double moonExitUT,
-            Func<string, double> gravParameter, out double periodSeconds, out double parkEndUT)
+            Func<string, double> gravParameter, Func<double, double, bool> onRails,
+            out double periodSeconds, out double parkEndUT)
         {
             periodSeconds = double.NaN;
             parkEndUT = double.NaN;
@@ -186,7 +198,8 @@ namespace Parsek
             {
                 double period = ReaimLoiterCompressor.OrbitalPeriod(
                     atMoon[i].semiMajorAxis, gravParameter(launchMoon));
-                if (!(period <= atMoon[i].endUT - atMoon[i].startUT))
+                if (!(period <= atMoon[i].endUT - atMoon[i].startUT)
+                    || (onRails != null && !onRails(atMoon[i].endUT - period, atMoon[i].endUT)))
                     continue;
                 periodSeconds = period;
                 parkEndUT = atMoon[i].endUT;
@@ -194,11 +207,50 @@ namespace Parsek
             }
             List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(
                 atMoon, gravParameter, ReaimLoiterCompressor.DefaultSameOrbitRelThreshold);
-            if (runs.Count == 0)
-                return false;
-            periodSeconds = runs[runs.Count - 1].PeriodSeconds;
-            parkEndUT = runs[runs.Count - 1].EndUT;
-            return true;
+            for (int i = runs.Count - 1; i >= 0; i--)
+            {
+                if (onRails != null && !onRails(runs[i].EndUT - runs[i].PeriodSeconds, runs[i].EndUT))
+                    continue;
+                periodSeconds = runs[i].PeriodSeconds;
+                parkEndUT = runs[i].EndUT;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>The members, and the dropped stages drawn on their clock with their shift. Pure.</summary>
+        private static List<int> MembersAndDroppedStages(IReadOnlyList<Recording> committed, List<int> memberIndices)
+        {
+            var drawn = new List<int>(memberIndices);
+            var members = new HashSet<string>(StringComparer.Ordinal);
+            foreach (int m in memberIndices)
+                if (m >= 0 && m < committed.Count && committed[m]?.RecordingId != null)
+                    members.Add(committed[m].RecordingId);
+            for (int i = 0; i < committed.Count; i++)
+                if (committed[i] != null && !memberIndices.Contains(i)
+                    && (memberIndices.Contains(committed[i].LoopSyncParentIdx)
+                        || (committed[i].IsDebris && committed[i].ParentAnchorRecordingId != null
+                            && members.Contains(committed[i].ParentAnchorRecordingId))))
+                    drawn.Add(i);
+            return drawn;
+        }
+
+        /// <summary>True when any of the recordings was sampled frame by frame, not on rails, for some time
+        /// between the two recorded instants. Pure.</summary>
+        internal static bool HasSampledPartIn(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> indices, double fromUT, double toUT)
+        {
+            const double Touching = 0.01; // sections share their end instants with the orbit pieces
+            for (int m = 0; m < indices.Count; m++)
+            {
+                List<TrackSection> sections = indices[m] >= 0 && indices[m] < committed.Count
+                    ? committed[indices[m]]?.TrackSections : null;
+                for (int t = 0; sections != null && t < sections.Count; t++)
+                    if (sections[t].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                        && Math.Min(sections[t].endUT, toUT) - Math.Max(sections[t].startUT, fromUT) > Touching)
+                        return true;
+            }
+            return false;
         }
 
         /// <summary>True when any member stood or drove on ground, or flew in air, between the two

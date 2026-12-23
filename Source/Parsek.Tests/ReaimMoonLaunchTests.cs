@@ -413,6 +413,53 @@ namespace Parsek.Tests
             Assert.Null(u.LaunchCut);
         }
 
+        // catches: samples taken inside the revolution the ghost repeats (a drop out of warp). They lie over the
+        // ground of the recorded lap, so every extra lap would show the ship up to half an orbit off for them.
+        [Theory]
+        [InlineData(1.4, 0.9, false)] // the only whole revolution holds the two minutes
+        [InlineData(3.4, 0.9, true)]  // 2.4 whole ones after them
+        [InlineData(3.4, 2.9, true)]  // 2.9 before them
+        public void ADropOutOfWarpWhileCircling_IsNeverInTheRepeatedRevolution(double revs, double dropAt, bool timed)
+        {
+            MoonLaunchFixture.Options opt = Opt("Minmus", MoonLaunchFixture.Start.Surface);
+            opt.MoonParkRevs = revs;
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(opt);
+            OrbitSegment before = c.Segments[0], after = before;
+            before.endUT = before.startUT + dropAt * c.MoonParkPeriod;
+            after.startUT = before.endUT + 120.0;
+            c.Segments[0] = before;
+            c.Segments.Insert(1, after);
+            Built b = CommitAndBuild(c);
+            Assert.True(MissionLoopUnitBuilder.HasSampledPartIn(
+                b.Rows, Enumerable.Range(0, b.Rows.Count).ToList(), before.endUT + 1.0, after.startUT - 1.0));
+            if (!timed)
+            {
+                Assert.Null(b.Unit.MoonLaunch);
+                Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineSampledParking));
+                return;
+            }
+            MoonPadWait pad = b.Unit.MoonLaunch?.Pad;
+            Assert.NotNull(pad);
+            Assert.True(pad.ParkEndUT <= before.endUT + 1e-3 || pad.RevolutionStartUT >= after.startUT - 1e-3,
+                "revolution " + pad.RevolutionStartUT + ".." + pad.ParkEndUT + " holds " + before.endUT + ".." + after.startUT);
+        }
+
+        // A dropped stage rides the ship's clock and shift, so its samples count too, and a stage left on the
+        // ground counts as something on the ground.
+        [Fact]
+        public void HasSampledPartIn_AsksEveryRecordingAndNotTheOrbitPieces()
+        {
+            var ship = new Recording();
+            ship.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = 0.0, endUT = 1000.0 });
+            var stage = new Recording();
+            stage.TrackSections.Add(new TrackSection { referenceFrame = ReferenceFrame.Absolute, startUT = 100.0, endUT = 200.0 });
+            var list = new List<Recording> { ship, null, stage };
+            Assert.False(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 1, 7 }, 0.0, 1000.0));
+            Assert.True(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 2 }, 150.0, 1000.0));
+            Assert.False(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 2 }, 200.0, 1000.0));
+            Assert.False(MissionLoopUnitBuilder.HasSampledPartIn(list, new[] { 0, 2 }, 0.0, 100.0));
+        }
+
         // Something left standing on Minmus while the ship circles would be moved off its spot by the same
         // turn, so the flight keeps the old look.
         [Fact]

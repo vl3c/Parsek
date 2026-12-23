@@ -241,6 +241,7 @@ namespace Parsek.Reaim
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
         internal const string DeclineStation = "meets-a-station";
         internal const string DeclineNoParkingOrbit = "launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit";
+        internal const string DeclineSampledParking = "no-parking-revolution-at-the-moon-flown-on-rails-all-the-way";
         internal const string DeclineGroundAfterParking = "ground-part-after-the-parking-orbit-at-the-moon";
         internal const string DeclineSurface = "surface-part-at-";
         internal const string DeclineAirOrGround = "air-or-ground-part-after-the-moon";

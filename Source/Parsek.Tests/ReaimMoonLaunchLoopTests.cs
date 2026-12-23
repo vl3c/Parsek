@@ -302,7 +302,7 @@ namespace Parsek.Tests
             OrbitSegment P(double from, double to, double sma = a, string body = "Minmus")
                 => new OrbitSegment { bodyName = body, startUT = from * t, endUT = to * t, semiMajorAxis = sma, eccentricity = 0.001 };
             bool Find(out double end, out double period, params OrbitSegment[] segs)
-                => MissionLoopUnitBuilder.FindParkingRevolution(segs, "Minmus", 10.0 * t, bodies.GravParameter, out period, out end);
+                => MissionLoopUnitBuilder.FindParkingRevolution(segs, "Minmus", 10.0 * t, bodies.GravParameter, null, out period, out end);
             Assert.True(Find(out double e, out double p, P(0, 3.2), P(3.2, 4.4), P(4.4, 10, -a), P(10, 20, 1e7, "Kerbin")));
             Assert.Equal(4.4 * t, e, 6);
             Assert.Equal(t, p, 6);

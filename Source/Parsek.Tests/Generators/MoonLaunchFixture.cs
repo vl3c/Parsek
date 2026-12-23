@@ -443,7 +443,9 @@ namespace Parsek.Tests.Generators
             for (int i = 0; i < c.Segments.Count; i++)
             {
                 OrbitSegment s = c.Segments[i];
-                if (i > 0 && s.startUT - c.Segments[i - 1].endUT > 1.0)
+                if (i > 0 && s.bodyName == moon && s.startUT - c.Segments[i - 1].endUT > 1.0)
+                    Fixed(b, SegmentEnvironment.ExoBallistic, moon, c.Segments[i - 1].endUT, s.startUT, 100000.0);
+                else if (i > 0 && s.startUT - c.Segments[i - 1].endUT > 1.0)
                     Fixed(b, SegmentEnvironment.Atmospheric, target, c.Segments[i - 1].endUT, s.startUT, 20000.0);
                 // Two conics at one body meet at a burn: a short flown stretch between the coasts.
                 if (BurnBetween(c, i - 1))
