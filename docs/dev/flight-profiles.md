@@ -25,8 +25,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 186 |
 | seam-only lanes | 730 |
-| LIVE-PROVEN date in status row | 798 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 799 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -180,7 +180,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | SEAT | 4 | - | 3 | 1 | - | - | 4 |
 | SGH | 2 | - | - | 2 | - | - | 2 |
 | SH | 1 | - | - | 1 | - | - | 1 |
-| SLE | 1 | - | 1 | - | - | - | - |
+| SLE | 1 | - | 1 | - | - | - | 1 |
 | SLM | 3 | - | - | 3 | - | - | 3 |
 | SN | 1 | - | 1 | - | - | - | 1 |
 | SOI | 5 | - | - | 5 | - | 2 | 5 |
@@ -457,7 +457,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 622 | 152 | 551 | FW 29, RF 29, B 28, RW 28, PP 27, QL 26, V 25, EVA 23 +134 |
+| Kerbin | 622 | 152 | 552 | FW 29, RF 29, B 28, RW 28, PP 27, QL 26, V 25, EVA 23 +134 |
 | Mun | 103 | 16 | 93 | RW 24, FW 8, V 8, B 6, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +26 |
 | Minmus | 18 | 7 | 14 | B 7, V 6, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1047,7 +1047,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lan
 | ledger | 26 |
 | analyzer | 20 |
 | ghostLifecycle | 12 |
-| flightCensus | 8 |
+| flightCensus | 6 |
 | soak | 1 |
 | world | 1 |
 
@@ -2553,7 +2553,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SLE-1-standalone-loop-shows-every-pass | nightly | pad-runway-pair +inj standalone... | seam | Kerbin | warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| SLE-1-standalone-loop-shows-every-pass | nightly | pad-runway-pair +inj standalone... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-23 |
 
 ### SLM (3)
 
