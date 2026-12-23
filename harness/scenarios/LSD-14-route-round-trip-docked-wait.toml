@@ -8,6 +8,9 @@ tier = "operator"
 # stations, keeps the pick over a player's load while docked, and its ship is drawn again after
 # it leaves B.
 #
+# RE-PINNED 2026-12-23 to the owner ruling "S pays at each stop": Station A pays 15 at B's dock and
+# 5 at the return dock, which gets them back, where it paid all 20 at B's dock. RE-FLIGHT OWED.
+#
 # AUTHORED 2026-12-23, green on its first flight 2026-12-23_1004 (292 s). Every number below comes from the headless cell
 # `RouteRoundTripStayLaneTests.LaneLsd14_RoundTrip_LeavesTheDockedLapsOut_AndKeepsItsWaitOverALoad`
 # on the fixture.
@@ -32,15 +35,15 @@ tier = "operator"
 #      degrees ahead, SaveGame `lsd14-moved`, a player's load of it focused on Station B. Seal the
 #      tree, create "LSD14 Ore Run" Paused, activate (about UT 20760).
 #   2. Rails warp at 50x to UT 22163, 1x to 22171: the first run, launched at 21992.70, docks
-#      at B at 22168.20 and gives it 15 Ore. Ore: A 40, B 30.
+#      at B at 22168.20 and gives it 15 Ore, which A pays then. Ore: A 45, B 30.
 #   3. While docked (1969.1 s, to 24137.33: one lap and the ends of the stay): SaveGame
 #      `lsd14-docked`, a player's load of it. The run keeps its launch and its wait.
 #   4. Rails warp through the lap that stays docked, 1x to UT 24167: the ship has left B and is
 #      drawn.
 #   5. Rails warp to 26325, 1x to 26334: back at A at 26330.01 with 5 Ore, 4337.31 s
-#      after the launch instead of the recorded 12166.70. Ore: A 45, B 30.
+#      after the launch instead of the recorded 12166.70. A pays 5 and gets 5. Ore: A 45, B 30.
 #   6. The second run launches at 27861.27 with its own wait; rails warp to 28032, 1x to
-#      28041: docked at B again at 28036.77. Ore: A 25, B 45.
+#      28041: docked at B again at 28036.77. Ore: A 30, B 45.
 #
 # THE SHIP IS DRAWN is read from the flight ghost census (`[GhostCensus] ... rows=`, needs
 # ghostRenderTracing): the row of the recording that leaves B reads `drawn` after the undock. A
@@ -104,7 +107,7 @@ steps = [
   { cmd = "WarpToUT",            args = { ut = "22163", maxRate = "50" },                 expect = "OK", budget = 240 },
   { cmd = "WarpToUT",            args = { ut = "22171", maxRate = "1" },                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd14-docked" },                       expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:40", tolerance = "0.01" }, label = "rda", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "rda", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:30", tolerance = "0.01" }, label = "rdb", expect = "OK" },
   # 3: a save and a player's load while the ship is docked.
   { cmd = "MissionMark",         args = { label = "lsd14-save" },                         expect = "OK" },
@@ -128,7 +131,7 @@ steps = [
   { cmd = "WarpToUT",            args = { ut = "28032", maxRate = "50" },                 expect = "OK", budget = 240 },
   { cmd = "WarpToUT",            args = { ut = "28041", maxRate = "1" },                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd14-ran" },                          expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:25", tolerance = "0.01" }, label = "rra", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:30", tolerance = "0.01" }, label = "rra", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "rrb", expect = "OK" },
   { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
@@ -180,10 +183,10 @@ required = [
   # The first run launched with its wait, and docks at B next to the player.
   "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=1 laps=0 ut=(?:21990|21991|21992|21993|21994)(?:\\.[0-9]+)? \\(was [^)\\r\\n]*\\) next cycle=1 rung=[14] laps=0 ut=(?:27858|27859|27860|27861|27862|27863|27864)(?:\\.[0-9]+)? waits base=\\[DockedLaps@653\\.8[0-9] \\-4x1957\\.3[0-9]s\\] ",
   "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=647\\.03 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:20|19\\.9[0-9]*|20\\.0[0-9]*) debited=(?:20|19\\.9[0-9]*|20\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) debited=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) written=(?:15|14\\.9[0-9]*|15\\.0[0-9]*) [^\\r\\n]* path=loaded ",
   "(?s)MISSIONMARK label=lsd14-active (?:(?!MISSIONMARK label=lsd14-docked ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 partial [^\\r\\n]*window stop=0 emitted=1 [^\\r\\n]*completedCycles=0 runUT=(?:22166|22167|22168|22169|22170)(?:\\.[0-9]+)?",
-  "(?s)MISSIONMARK label=lsd14-docked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=40\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=lsd14-docked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true",
   # THE LOAD WHILE DOCKED keeps the run, its launch and its wait.
   "loadgame focus pid=2710513000 idx=[0-9]+ name='Station B' ",
   "(?s)loadgame player-load: firing onGameStatePostLoad save=[^ \\r\\n]* name=lsd14-docked (?:(?!MISSIONMARK label=lsd14-left ).)*?station ladder schedule: [^\\r\\n]* stay=\\[653\\.8[0-9]\\.\\.10438\\.5[0-9] lap=1957\\.3[0-9]s recorded=4 used\\] [^\\r\\n]*base=\\[cycle=0 rung=1 laps=0 ut=(?:21990|21991|21992|21993|21994)(?:\\.[0-9]+)?\\] firstCycle=0 firstLaunch=(?:21990|21991|21992|21993|21994)(?:\\.[0-9]+)? firstRung=1 firstLaps=0 firstWaits=\\[DockedLaps@653\\.8[0-9] \\-4x1957\\.3[0-9]s\\] ",
@@ -191,13 +194,14 @@ required = [
   "(?s)MISSIONMARK label=lsd14-loaded (?:(?!MISSIONMARK label=lsd14-left ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:c13c233b:drawn:[1-9][0-9]*/[0-9]+/[0-9]+",
   # THE RETURN on time, one run counted.
   "(?s)MISSIONMARK label=lsd14-left (?:(?!MISSIONMARK label=lsd14-back ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"LSD5 Tug\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=12638\\.23 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*station=2710512000",
+  "(?s)MISSIONMARK label=lsd14-left (?:(?!MISSIONMARK label=lsd14-back ).)*?Origin debit: route=[^ \\r\\n]+ origin=Station A pid=2710512000 resource=Ore requested=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) debited=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd14-left (?:(?!MISSIONMARK label=lsd14-back ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station A pid=2710512000 resource=Ore requested=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) written=(?:5|4\\.9[0-9]*|5\\.0[0-9]*) ",
   "(?s)MISSIONMARK label=lsd14-left (?:(?!MISSIONMARK label=lsd14-back ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-0 cMin=0 last dock reached [^\\r\\n]*window stop=1 emitted=1 snapped lastObserved=0 completedCycles=1 skippedCycles=0 lostUndelivered=0 armedPause=none runUT=(?:26328|26329|26330|26331|26332)(?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=lsd14-back (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true",
   # THE SECOND RUN, launched after the first is back, with a wait of its own.
   "(?s)MISSIONMARK label=lsd14-back (?:(?!MISSIONMARK label=lsd14-ran ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=[14] laps=0 ut=(?:27858|27859|27860|27861|27862|27863|27864)(?:\\.[0-9]+)? [^\\r\\n]*waits base=\\[DockedLaps@653\\.8[0-9] \\-4x1957\\.3[0-9]s\\] ",
   "(?s)MISSIONMARK label=lsd14-back (?:(?!MISSIONMARK label=lsd14-ran ).)*?LoopRoute\\(multi\\): route [^ \\r\\n]+ cycle=cycle-1 cMin=1 partial [^\\r\\n]*window stop=0 emitted=1 [^\\r\\n]*completedCycles=1 runUT=(?:28033|28034|28035|28036|28037|28038|28039)(?:\\.[0-9]+)?",
-  "(?s)MISSIONMARK label=lsd14-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=25\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=lsd14-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=30\\.0000 [^\\r\\n]*match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=45\\.0000 [^\\r\\n]*match=true",
   "(?s)MISSIONMARK label=lsd14-ran (?:(?!MISSIONMARK label=).)*?listhandles route index=0 id=\\S+ name='LSD14 Ore Run' status=Active completed=1 skipped=0 ",
 ]
 forbidden = [
