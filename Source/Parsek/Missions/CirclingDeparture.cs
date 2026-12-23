@@ -171,7 +171,7 @@ namespace Parsek
             table.ReadPoints(q);
             table.ReadCoasts(q);
             table.instants.Sort((a, b) => a.UT.CompareTo(b.UT));
-            table.LeaveOutTheArrival(q.Destination);
+            table.LeaveOutTheArrival(q.Destination, 0.5 * (q.UndockUT + q.ApproachStartUT));
             return table.Finish(q.Limits.Value, q.OriginPeriodSeconds, q.SpanSeconds, out refusal) ? table : null;
         }
 
@@ -352,8 +352,9 @@ namespace Parsek
             }
         }
 
-        // Drops the instants after the last one that is not beside the destination.
-        private void LeaveOutTheArrival(StationMeetingPoint? destination)
+        // Drops the instants after the last one that is not beside the destination. Never one of the
+        // first half of the leg: a short hop between two near stations is beside it all the way.
+        private void LeaveOutTheArrival(StationMeetingPoint? destination, double halfWayUT)
         {
             if (!(destination is StationMeetingPoint at) || at.BodyName != body.BodyName)
                 return;
@@ -367,7 +368,7 @@ namespace Parsek
                     }, body.BodyName, Mu, 0.0, out OrbitSegment segment, out _)
                 && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, Mu, out station);
             int keep = instants.Count;
-            while (keep > 0 && IsBeside(instants[keep - 1]))
+            while (keep > 0 && instants[keep - 1].UT > halfWayUT && IsBeside(instants[keep - 1]))
                 keep--;
             instants.RemoveRange(keep, instants.Count - keep);
 

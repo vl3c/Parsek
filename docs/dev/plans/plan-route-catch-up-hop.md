@@ -41,7 +41,8 @@ Calculated averages, one ship at a time (page and script: project files `routes-
 
 P, the instant the recorded clock waits at, lies between the undock and the arrival: never within 2,500 m of where the
 recording has B (a ship that has arrived would leave a station that is not there yet), nor in the last 120 s before the
-dock where the recording does not say how fast B went. At every
+dock where the recording does not say how fast B went. The first half of the leg always counts: a short hop between two
+near stations is beside B all the way. At every
 recorded instant the ship was on some orbit; through the departure burn the lap of that orbit runs from A's to the
 transfer's. **For a wanted T_p, P is the recorded instant whose own orbit has that lap**: position and speed are then
 the recorded ones and the wait costs nothing. Where no instant has it, P is the instant with the smallest speed step:

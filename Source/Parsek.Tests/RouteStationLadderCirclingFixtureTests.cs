@@ -120,7 +120,7 @@ namespace Parsek.Tests
         [InlineData("station-phasing-recorded", 180, 14695.34, 3027.63, 5, 2007.97, 36.59)]
         [InlineData("bdock-redock-transfer-recorded", 0, 4385.25, 0, 0, 0, 0)]
         [InlineData("bdock-redock-transfer-recorded", 10, 4385.25, 484.47, 2, 1930.32, 17.78)]
-        [InlineData("bdock-redock-transfer-recorded", 50, 4385.25, 484.25, 6, 1911.95, 32.47)]
+        [InlineData("bdock-redock-transfer-recorded", 50, 4385.25, 484.47, 6, 1911.95, 32.47)]
         [InlineData("bdock-redock-transfer-recorded", 180, 4385.25, 471.83, 17, 2014.73, 43.56)]
         public void TheFirstRun_CirclesFromItsRecordedPlace(
             string fixture, double degrees, double launchUT, double at, long laps, double lap, double fuel)
