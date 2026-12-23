@@ -124,14 +124,7 @@ namespace Parsek
             {
                 ConfigNode milestones = node.AddNode(NodeMilestones);
                 foreach (StandingMilestone milestone in s.Milestones)
-                {
-                    ConfigNode row = milestones.AddNode(NodeMilestone);
-                    row.AddValue(KeyId, milestone.MilestoneId);
-                    row.AddValue(KeyUT, Number(milestone.UT));
-                    AddIfSet(row, KeyRecordingId, string.IsNullOrEmpty(milestone.RecordingId) ? null : milestone.RecordingId);
-                    if (withSince)
-                        row.AddValue(KeySince, Number(milestone.Since));
-                }
+                    WriteMilestone(milestones.AddNode(NodeMilestone), milestone, withSince);
             }
             AddStands(node, s);
             ConfigNode names = node.AddNode(NodeNames);
@@ -143,6 +136,15 @@ namespace Parsek
             AddMarks(disclosure, NodeSaveMark, KeyKind, KeyDetail, s.SaveMarks);
             if (disclosure.nodes.Count > 0)
                 node.AddNode(disclosure);
+        }
+
+        internal static void WriteMilestone(ConfigNode row, StandingMilestone milestone, bool withSince = true)
+        {
+            row.AddValue(KeyId, milestone.MilestoneId);
+            row.AddValue(KeyUT, Number(milestone.UT));
+            AddIfSet(row, KeyRecordingId, string.IsNullOrEmpty(milestone.RecordingId) ? null : milestone.RecordingId);
+            if (withSince)
+                row.AddValue(KeySince, Number(milestone.Since));
         }
 
         private static void AddSeen(ConfigNode node, Standing s)

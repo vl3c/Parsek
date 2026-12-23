@@ -699,7 +699,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   with a one-character mark (`?` unverified, `!` tool, `s` seen first, `~` not checked here) and
   `+N` for more dates, every meaning in the hover; the points column; the header with the race
   name (followed by "Test game" in a test game, "<name> - Test game", R4-09) and the player
-  blocks (the site line reads "site 2, 520 m"; the time left or "final" and the disclosure marks
+  blocks (the site line reads "space center 3, 520 m"; the time left or "final" and the disclosure marks
   join the header in R6-07); a two-button view switch `By milestone` / `By date`. Colors come from
   R5-07's `RaceLookTable` (look index to UI color, OV-41).
   The line with the view switch ends "41 firsts open": the ladder rows nobody holds, so a player who
@@ -903,6 +903,20 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   **Risk:** medium; it decides points from receipts, so its truth table is the review
   focus.
 
+- **As built** (2026-12-23, branch `mp/r6-02-no-retakes`, with R6-03; todo id `MP-NO-RETAKES`):
+  - `NoRetakes.Apply(players, rows)` runs inside `RaceBoard.Compute`, between the marks of the single
+    dates and the award. `HistoryIncomplete` is set only where a rival has a scoring date for the milestone:
+    without one there is nothing to check.
+  - The proof on a blocked entry is `SeenFirst` (the rival's entry, whose own `since` is the rival's number)
+    and `SeenFirstOf` (the rival's place). The player's number is the entry's own `since`.
+  - `RacePlayerRecord.StandingOf(seq)` looks in the newest standing, in the one before the end and then asks
+    `Kept`. The own ones are read from `own/standings`, each once in a visit of the save.
+  - `Standing.Seen` (player id to highest number) comes from R3E-19's receipts. T-31's made-up races carry
+    them, so the rule is proven through the driver and the import on every PC.
+  - Row T12 waits for the recorded opponents.
+  - The counts are part of the line `Board computed: ... seenFirst=N historyIncomplete=M`, in a race
+    with the rule. Marks in the window: `s` seen first, `#` cannot be checked, `>` after the end.
+
 ### R6-03 The end date and the final board
 
 Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
@@ -929,6 +943,18 @@ Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
 - **Size:** M. **Depends on:** R6-02, R3E-21 (the kept pre-end standing, 6.3).
   **PC:** no. **Risk:** medium; correctness rests on the importers keeping the pre-end
   standing, which R3E-21's keep rule tests.
+
+- **As built** (2026-12-23, branch `mp/r6-02-no-retakes`):
+  - `RaceFinal.Compute` is called by `RaceSync.Run` beside the present board, not by `RaceBoard.Compute`: it
+    is the same `RaceBoard.Compute` over the players with a standing from before the end, each with that
+    standing as the newest one. `SyncResult.Final` is null while the race goes on; `NoteAfterTheEnd` marks
+    the present board.
+  - `KeepRule.IsAfterEnd` says for both, and for the files that are kept, that the end itself is after the end.
+  - The rivals' `BeforeEnd` and `Kept` come from the rival cache (`RivalImport.VerdictOf`). R6-04 is not in it: it needs
+    R3E-19's first-seen times.
+  - Log: `[RaceBoard] Final board: winners=p_a cutoffs=p_a:7,p_b:9 held Mun/Orbit=p_a@..`, when it changes.
+  - The own standing counts only once it is in the shared folder (`RaceSync.LastCounted`), as the rivals see it; until
+    then the one before it does.
 
 ### R6-04 Arrived late
 
@@ -1016,6 +1042,13 @@ Carries R6-08 (2026-12-22).
 - **Size:** M. **Depends on:** R6-03, R6-05, R6-06. **PC:** through T-40; the look is on the
   owner list. **Risk:** low.
 
+- **As built** (2026-12-23, branch `mp/r6-07-final-board`, with R6-08; todo id `MP-RACE-END`):
+  - The view carries `End`, `Winners` (blocks of the final board; null while there is none) and `IsFinal`. The window
+    opens on the final board; `Now` is not kept over scenes.
+  - The time stands at the right of the game's name; the hover is the Join page's `Ends ..., your time.` It reads
+    `Ended` from the end date until a run of the exchange has worked out the final board: a flight has none.
+  - Open: R6-06's notes and the folder note of 7.15.
+
 ### R6-08 End-of-race messages
 
 Lands in R6-07's pull request.
@@ -1035,6 +1068,12 @@ Lands in R6-07's pull request.
 - **Registers:** appended to `SyncResult.Messages` like R4-07's; the driver's (R3E-22)
   one producer site posts them (no new site, OV-38).
 - **Size:** S. **Depends on:** R6-03, R4-07. **PC:** no. **Risk:** low.
+
+- **As built** (2026-12-23): `RaceMessages.Since` takes the final board. What was told is the child `END { winners
+  players held }` of `TOLD`, not a key of its own; the end date is not in it, for it never changes. `held` is
+  the hash of who holds what: a late standing that changes nothing there is not told. A player who was on
+  the final board and is missing from it now is no news. The words say "a late share", for a player does not know what
+  a standing is.
 
 ### R6-09 The no-retakes preview for the Join dialog
 

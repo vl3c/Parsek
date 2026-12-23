@@ -53,6 +53,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -508,6 +509,22 @@ namespace Parsek.Tests
             Assert.Single(Local().GetNodes("TOLD"));
             Assert.Empty(Local().GetNode("TOLD").GetNodes("ROW"));
             Assert.Equal(2, screen.Count);
+        }
+
+        [Fact]
+        public void AMessage_ThatStockDrops_WaitsForTheNextScene_ButNotForTheMainMenu()
+        {
+            // Without a sink the screen takes nothing, as while a scene loads.
+            RaceSyncDriver driver = Begin();
+            Finish(driver);
+            var result = new SyncResult();
+            result.Messages.Add("One thing");
+            driver.Post(result);
+            SettledSceneNotice waits = Assert.Single(SettledSceneNotices.TakePending());
+            Assert.Equal("One thing", waits.Text);
+            Assert.True(waits.StillWanted(GameScenes.SPACECENTER));
+            Assert.True(waits.StillWanted(GameScenes.FLIGHT));
+            Assert.False(waits.StillWanted(GameScenes.MAINMENU));
         }
 
         // ------------------------------------------------------------------ a look at an older save
