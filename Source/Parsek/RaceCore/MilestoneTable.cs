@@ -12,8 +12,9 @@ namespace Parsek
         internal double UT;
         /// <summary>The flight the ledger books it to; empty when none was flown.</summary>
         internal string RecordingId;
-        /// <summary>Booked for what was done while Parsek was not installed: no flight shows it.</summary>
-        internal bool WithoutParsek;
+        /// <summary>No flight shows it, whatever covers its date: Parsek was not installed, or the flight that
+        /// earned it was discarded.</summary>
+        internal bool NeverShown;
     }
 
     /// <summary>
@@ -25,14 +26,14 @@ namespace Parsek
     /// </summary>
     internal sealed class MilestoneTable
     {
-        private readonly struct Flight
+        private readonly struct FlownSpan
         {
             internal readonly string Id;
             internal readonly double StartUT;
             internal readonly double EndUT;
             internal readonly bool Shared;
 
-            internal Flight(PublicRecording rec, bool shared)
+            internal FlownSpan(PublicRecording rec, bool shared)
             {
                 Id = rec.Id;
                 StartUT = rec.StartUT;
@@ -64,16 +65,16 @@ namespace Parsek
         internal static MilestoneTable Build(PublicState state, IReadOnlyDictionary<string, int> firstShared, int nextSeq)
         {
             var table = new MilestoneTable();
-            var flights = new List<Flight>();
+            var flights = new List<FlownSpan>();
             foreach (PublicRecording rec in state.Recordings)
-                flights.Add(new Flight(rec, true));
+                flights.Add(new FlownSpan(rec, true));
             foreach (PublicTreeNotReady held in state.NotReadyTrees)
             {
                 foreach (PublicRecording rec in held.Recordings ?? new PublicRecording[0])
-                    flights.Add(new Flight(rec, false));
+                    flights.Add(new FlownSpan(rec, false));
             }
             var shared = new HashSet<string>(StringComparer.Ordinal);
-            foreach (Flight flight in flights)
+            foreach (FlownSpan flight in flights)
             {
                 if (flight.Shared)
                     shared.Add(flight.Id);
@@ -82,7 +83,7 @@ namespace Parsek
             var byDate = new Dictionary<string, StandingMilestone>(StringComparer.Ordinal);
             foreach (PublicMilestone row in state.Milestones)
             {
-                string flight = row.WithoutParsek ? ""
+                string flight = row.NeverShown ? ""
                     : !string.IsNullOrEmpty(row.RecordingId) ? row.RecordingId
                     : FlightAt(row, flights, firstShared);
                 if ((flight.Length > 0 && !shared.Contains(flight)) || !CanBeShared(row))
@@ -91,19 +92,15 @@ namespace Parsek
                     continue;
                 }
                 var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight };
+                found.Since = firstShared.TryGetValue(KeyOf(found), out int since) ? since : nextSeq;
                 string date = DateOf(found);
                 StandingMilestone there;
-                // The answer may not depend on the order the ledger has its rows in.
-                if (!byDate.TryGetValue(date, out there) || (flight.Length > 0
-                    && (there.RecordingId.Length == 0 || string.CompareOrdinal(flight, there.RecordingId) < 0)))
+                if (!byDate.TryGetValue(date, out there) || GoesBefore(found, there))
                     byDate[date] = found;
             }
 
-            foreach (StandingMilestone date in byDate.Values)
+            foreach (StandingMilestone row in byDate.Values)
             {
-                StandingMilestone row = date;
-                int since;
-                row.Since = firstShared.TryGetValue(KeyOf(row), out since) ? since : nextSeq;
                 if (row.RecordingId.Length == 0)
                     table.WithoutFlight++;
                 table.Rows.Add(row);
@@ -114,6 +111,15 @@ namespace Parsek
                 return order != 0 ? order : a.UT.CompareTo(b.UT);
             });
             return table;
+        }
+
+        /// <summary>Of two rows of one date the one with a flight, then the one shared first, then the lower id:
+        /// the order the ledger has them in does not show.</summary>
+        private static bool GoesBefore(StandingMilestone a, StandingMilestone b)
+        {
+            if (a.RecordingId.Length == 0 || b.RecordingId.Length == 0)
+                return b.RecordingId.Length == 0 && a.RecordingId.Length > 0;
+            return a.Since != b.Since ? a.Since < b.Since : string.CompareOrdinal(a.RecordingId, b.RecordingId) < 0;
         }
 
         /// <summary>One date and the flight that shows it, as text. Of the text of the number, because that is
@@ -142,11 +148,11 @@ namespace Parsek
         /// would look like a new date. A recording begins and ends at a sample, so one that ends just
         /// before the date does when none covers it.</para>
         /// </summary>
-        private static string FlightAt(PublicMilestone row, List<Flight> flights, IReadOnlyDictionary<string, int> firstShared)
+        private static string FlightAt(PublicMilestone row, List<FlownSpan> flights, IReadOnlyDictionary<string, int> firstShared)
         {
-            var best = new Flight();
+            var best = new FlownSpan();
             int bestSince = int.MaxValue;
-            foreach (Flight flight in flights)
+            foreach (FlownSpan flight in flights)
             {
                 if (!(flight.StartUT - FlightCover.SlackSeconds <= row.UT && row.UT <= flight.EndUT + FlightCover.SlackSeconds))
                     continue;
@@ -156,6 +162,8 @@ namespace Parsek
                 int order = best.Id == null ? -1 : since.CompareTo(bestSince);
                 if (order == 0)
                     order = best.Covers(row.UT).CompareTo(flight.Covers(row.UT));
+                if (order == 0)
+                    order = best.Shared.CompareTo(flight.Shared);
                 if (order == 0)
                     order = flight.StartUT.CompareTo(best.StartUT);
                 if (order < 0 || (order == 0 && string.CompareOrdinal(flight.Id, best.Id) < 0))

@@ -32,7 +32,7 @@ namespace Parsek.Tests.SaveRoundTrip
         private static readonly string[] Header =
         {
             "ActionId", "UT", "Type", "RecordingId", "Sequence", "CaptureSequence", "CapturedUT",
-            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId",
+            "ConversionCause", "IncomeReason", "InsideReputationSeed", "ParsekAuthored", "TakeoverId", "FlightGone",
         };
 
         /// <summary>Recalculation-walk outputs and in-memory dedup flags; never written by design.</summary>

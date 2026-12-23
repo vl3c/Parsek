@@ -2672,7 +2672,9 @@ The player's rules it builds:
 - After a rewind and an earlier flight that got there again both dates are shared; the board takes the
   earlier one that counts.
 - A date the ledger books to no flight takes the flight that was being recorded then. One reached while
-  Parsek was not installed never does, and scores nothing.
+  Parsek was not installed never does, and scores nothing. Nor does one of a flight that was discarded:
+  a race save marks such a ledger row (`flightGone`), else a landing the player threw away would score as
+  the landing of an earlier flight that was still under way.
 - A date goes with its flight: while a mission waits for its files, or after it was taken back, its dates
   are not shared either.
 - **Since when a date is shared stays.** Looking into yesterday's save takes the later dates out of the
@@ -2683,7 +2685,7 @@ Owed: a mission shared as it was last shared (R3E-27) has to bring its dates alo
 the career fixtures through this table (T-52).
 
 Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `StandingCodecTests`,
-`StandingCodecRoundTripTests`, `StandingDigestTests`.
+`GameActionSaveRoundTripTests`, `StandingCodecRoundTripTests`, `StandingDigestTests`.
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 

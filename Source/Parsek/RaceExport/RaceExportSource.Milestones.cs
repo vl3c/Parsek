@@ -17,7 +17,7 @@ namespace Parsek
                     MilestoneId = row.MilestoneId,
                     UT = row.UT,
                     RecordingId = row.RecordingId ?? "",
-                    WithoutParsek = row.IsGapTakeoverRow,
+                    NeverShown = row.IsGapTakeoverRow || row.FlightGone,
                 });
         }
     }

@@ -643,9 +643,31 @@ namespace Parsek.Tests
             Assert.Equal(At(19, 58), SessionAt(At(20, 3)).ExportedRealTime);
             Assert.Equal("Mun/Landing@50:b/2", Dates());
 
-            // And one of a flight that was there has the time it was seen.
-            Reach("Mun/Orbit", 40, "b");
-            Assert.Equal(At(20, 30), SessionAt(At(20, 30)).ExportedRealTime);
+        }
+
+        /// <summary>A share is never dated before something it holds.</summary>
+        [Fact]
+        public void ADateOfAFlightThatWasThere_HasTheTimeItWasSeen()
+        {
+            SessionAt(At(18, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            Reach("Mun/Orbit", 40, "a");
+            Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
+        }
+
+        [Fact]
+        public void DatesThatWereAwayWithTheirMission_DateNothing()
+        {
+            Reach("Mun/Orbit", 40, "a");
+            SessionAt(At(18, 0));
+            source.Held["t1"] = "files-dirty";
+            SessionAt(At(19, 0));
+            source.Held.Clear();
+            Reach("Mun/Landing", 50, "a");
+            Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
         }
 
         [Fact]

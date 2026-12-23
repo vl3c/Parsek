@@ -2193,7 +2193,8 @@ is shown as "unverified" and scores nothing. Notes from the review:
   flown later, so that it never reads as a new date under "no retakes" (7.11).
 - A milestone reached while the save was played without Parsek is taken over into the ledger
   when Parsek is back, but nobody recorded the flight. It stays unverified, 0 points, also when
-  some other flight happens to cover the date (edge case 12).
+  some other flight happens to cover the date (edge case 12). So does one reached in a flight that
+  was then discarded: KSP paid it and the ledger keeps it, but the flight that could show it is gone.
 - A Re-Fly never replaces the flight whose date the ledger credits (7.5). One that replaces
   a flight holding only a later repeat removes that repeat, and the earlier date stays: a
   Re-Fly tombstones only eligible rows of the superseded subtree, and never a row that

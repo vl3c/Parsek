@@ -257,7 +257,8 @@ namespace Parsek
 
         /// <summary>
         /// Whether the dates are the ones of the newest standing. One that comes or goes with its flight is no
-        /// change of its own: it is as old as the flight, whose files may have taken a minute.
+        /// change of its own: it is as old as the flight, whose files may have taken a minute. Nor is one that
+        /// is away while its mission waits.
         /// </summary>
         private static bool SameMilestones(PublicState state, MilestoneTable milestones, Standing latest, HashSet<string> changedTrees)
         {
@@ -265,6 +266,9 @@ namespace Parsek
             latest.Recordings.ForEach(r => treeOf[r.Id] = r.TreeId);
             foreach (PublicRecording rec in state.Recordings)
                 treeOf[rec.Id] = rec.TreeId;
+            var apart = new HashSet<string>(changedTrees, StringComparer.Ordinal);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+                apart.Add(held.TreeId);
             var differ = new HashSet<string>(StringComparer.Ordinal);
             foreach (List<StandingMilestone> rows in new[] { milestones.Rows, latest.Milestones })
             {
@@ -272,7 +276,7 @@ namespace Parsek
                 foreach (StandingMilestone row in rows)
                 {
                     string tree;
-                    if (!treeOf.TryGetValue(row.RecordingId, out tree) || !changedTrees.Contains(tree))
+                    if (!treeOf.TryGetValue(row.RecordingId, out tree) || !apart.Contains(tree))
                         some.Add(MilestoneTable.KeyOf(row));
                 }
                 differ.SymmetricExceptWith(some);

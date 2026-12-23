@@ -940,24 +940,28 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **No collector of its own.** `CommittedMilestoneReach.CollectRowsAtOrBefore` with no clock bound and
     `IsOnceEverMilestoneRow` gives the rows already, so there is no `CollectReachRows` and no
     `MilestoneReachRow`. The source hands every row to `PublicState.Milestones` as `PublicMilestone { id,
-    ut, recordingId, withoutParsek }`; no tree id, the state's own recordings say it.
+    ut, recordingId, neverShown }`; no tree id, the state's own recordings say it.
   - **`MilestoneTable.Build(state, firstShared, nextSeq)` does all the dropping**, because "not among the
     shared flights" is one rule for a superseded flight and for one whose mission waits. An untagged row
     is looked up over the waiting flights too, and then waits with them instead of turning up unverified.
+  - **A discarded flight's milestone names no flight either** (the review's find): the discard clears the
+    row's recording id and keeps the row, because KSP paid it. `GameAction.FlightGone` (key `flightGone`)
+    marks such a row, also of a retired Re-Fly attempt, while `FactCapture` is armed; the table treats it
+    like a takeover row.
   - **Which flight an untagged date takes:** the one it was first shared with, then one that covers it
-    before one that ends within a second of it, then the earliest start, then the id. The first rule is
+    before one that ends within a second of it, then a shared one before one that waits, then the
+    earliest start, then the id. The first rule is
     new: without it a flight flown later that also covers the date would make the date a new one.
   - **`since` is not in the digest.** It follows from the standings before, not from the state, so a
     player whose own mirror was lost does not share an unchanged state again because of it.
     `OwnMirrorState.FirstShared` holds the lowest number of every date over all kept own standings;
     `OwnMirrorState.Add` is the one place that takes a standing in.
-  - **The stamp:** a date of a flight that is new, other or gone is no change of its own, so files that
-    took a minute do not make it late; any other date that differs is.
+  - **The stamp:** a date of a flight that is new, other or gone, or whose mission waits, is no change of
+    its own, so files that took a minute do not make it late; any other date that differs is.
   - An id that no race file can hold (a planet pack's own) is left out, or it would keep the whole
     standing from being shared. The reader refuses a `since` above the standing's own number and a date
     that is there twice.
-  - Edge case found: one date in two flights keeps the lowest recording id also when the other was
-    shared first; two flights that hold one exact date have not been seen in a ledger.
+  - One date in two flights keeps the one shared first, then the lowest recording id.
 
 ### R3E-12 The vessel-ended ledger row type (A2 data)
 

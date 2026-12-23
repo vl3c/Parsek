@@ -48,6 +48,8 @@ namespace Parsek.Tests
             GroupHierarchyStore.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             EffectiveState.ResetCachesForTesting();
+            GameStateStore.ResetForTesting();
+            FactCapture.ArmForLoadedSave(false, "test");
         }
 
         // ------------------------------------------------------------------ a small model
@@ -176,7 +178,38 @@ namespace Parsek.Tests
             scenario.LedgerTombstones.Add(new LedgerTombstone { TombstoneId = "x", ActionId = gone.ActionId });
             scenario.BumpTombstoneStateVersion();
             Assert.Equal(new[] { "Mun/Flyby 15  True", "Mun/Landing 300 b False", "Mun/Landing 900 a False" },
-                Snapshot().Milestones.Select(m => m.MilestoneId + " " + m.UT + " " + m.RecordingId + " " + m.WithoutParsek).OrderBy(x => x, StringComparer.Ordinal));
+                Snapshot().Milestones.Select(m => m.MilestoneId + " " + m.UT + " " + m.RecordingId + " " + m.NeverShown).OrderBy(x => x, StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// A discarded flight's milestone stays in the ledger, because KSP paid it, and names no flight. The
+        /// flight that was under way at that date did not reach it, so it may not prove it.
+        /// </summary>
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public void AMilestoneOfADiscardedFlight_IsNotTheOneOfAFlightThatCoversIt(bool race, bool retired)
+        {
+            FactCapture.ArmForLoadedSave(race, "test");
+            AddTree("t1", Rec("x", 10, 800));
+            if (retired)
+            {
+                Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, MilestoneId = "Mun/Landing", UT = 300, RecordingId = "y" });
+                Ledger.ClearRecordingTagForRecording("y");
+            }
+            else
+            {
+                var landing = new GameStateEvent { ut = 300, eventType = GameStateEventType.MilestoneAchieved, key = "Mun/Landing",
+                    detail = GameStateRecorder.BuildMilestoneDetail(1, 1, 1), recordingId = "y" };
+                GameStateStore.AddEvent(ref landing);
+                LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard(new HashSet<string> { "y" }, "test");
+            }
+            var saved = new ConfigNode();
+            Ledger.Actions.Single().SerializeInto(saved);
+            Assert.Equal(race ? "True" : null, saved.GetNode("GAME_ACTION").GetValue("flightGone"));
+            StandingMilestone date = Assert.Single(MilestoneTable.Build(Snapshot(), new Dictionary<string, int>(), 1).Rows);
+            Assert.Equal(race ? "" : "x", date.RecordingId);
         }
 
         [Fact]

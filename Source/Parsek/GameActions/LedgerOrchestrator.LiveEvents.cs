@@ -1175,7 +1175,10 @@ namespace Parsek
             int beforeDedup = rehomed.Count;
             List<GameAction> kept = DeduplicateAgainstLedger(rehomed);
             for (int i = 0; i < kept.Count; i++)
+            {
                 kept[i].Sequence = AllocateKscSequence();
+                kept[i].NoteFlightGone();
+            }
             Ledger.AddActions(kept, LedgerRowWriter.StockApplied);
 
             if (hasScience)

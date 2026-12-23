@@ -77,6 +77,25 @@ namespace Parsek.Tests
             Assert.Equal("Mun/Landing@50:a/1", Text(Build(State(rows.Reverse().ToArray(), flights), 1)));
         }
 
+        [Fact]
+        public void OneDateInTwoFlights_StaysWithTheOneSharedFirst()
+        {
+            PublicRecording a = Flight("a", 0, 60), b = Flight("b", 0, 60);
+            Assert.Equal("Mun/Landing@50:b/1", Share(1, new[] { Row("Mun/Landing", 50, "b") }, b));
+            Assert.Equal("Mun/Landing@50:b/1", Share(2, new[] { Row("Mun/Landing", 50, "a"), Row("Mun/Landing", 50, "b") }, a, b));
+        }
+
+        /// <summary>A mission may wait for good, so a date does not wait with it when a shared flight covers it too.</summary>
+        [Theory]
+        [InlineData(50, "a")]
+        [InlineData(60.5, "")]
+        public void ADateBookedToNoFlight_TakesASharedOneBeforeOneThatWaits(double ut, string flight)
+        {
+            MilestoneTable table = Build(State(new[] { Row("Mun/Flyby", ut) }, new[] { Flight("a", 40, 60) },
+                new PublicTreeNotReady { TreeId = "t2", Recordings = new[] { Flight("waits", 30, 70, "t2") } }), 1);
+            Assert.Equal(flight, table.Rows.Count == 0 ? "" : table.Rows[0].RecordingId);
+        }
+
         /// <summary>A ship can coast past the Mun while the player is in the Tracking Station.</summary>
         [Theory]
         // The earliest start of those that cover it, then the id.
@@ -103,10 +122,10 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WhatWasDoneWithoutParsek_NeverHasAFlight()
+        public void ARowThatNoFlightShows_NeverGetsOne()
         {
             var row = Row("Mun/Landing", 50);
-            row.WithoutParsek = true;
+            row.NeverShown = true;
             Assert.Equal("Mun/Landing@50:/1", Share(1, new[] { row }, Flight("a", 0, 60)));
             Assert.Equal("Mun/Landing@50:a/2", Share(2, new[] { row, Row("Mun/Landing", 50, "a") }, Flight("a", 0, 60)));
         }
