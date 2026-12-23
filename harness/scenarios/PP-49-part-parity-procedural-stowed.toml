@@ -23,10 +23,10 @@ tier = "operator"
 # the files a reading run keeps. (7) Recording count pinned at 0. (8) Tier: operator. (9)
 # flight_efficiency.py check owed.
 #
-# NOT YET GREEN: never flown.
-description = "NOT YET GREEN (todo PROCEDURAL-PART-SUPPORT): part ghost parity of Procedural Parts, Procedural Fairings and B9 Procedural Wings on modded-procedural, as placed and in the shapes a player gives them, beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-23: `2026-12-23_1128` PASS attempt 1, 149 s (docs/dev/autotest-status.md).
+description = "LIVE-PROVEN 2026-12-23 (todo PROCEDURAL-PART-SUPPORT): part ghost parity of Procedural Parts, Procedural Fairings and B9 Procedural Wings on modded-procedural, as placed and in the shapes a player gives them, beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-procedural"
-tags = ["part-parity", "ghost-visual", "modded-procedural", "PP-49"]
+tags = ["part-parity", "ghost-visual", "modded-procedural", "PP-49", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
