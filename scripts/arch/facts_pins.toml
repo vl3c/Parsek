@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 394
+bound = 393
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -177,7 +177,6 @@ keys = [
     "Parsek.KerbalsModule::InvalidateCrewEndStatesForTerminalStamp(Parsek.Recording,System.Nullable`1<Parsek.TerminalState>,System.Nullable`1<Parsek.TerminalState>,string)",
     "Parsek.KerbalsModule::PopulateCrewEndStates(System.Collections.Generic.List`1<Parsek.Recording>)",
     "Parsek.KerbalsModule::ResolveSplitHandoffUT(System.Collections.Generic.IReadOnlyDictionary`2<string,Parsek.KerbalsModule/SplitHandoff>,string,string,float64,string,string&)",
-    "Parsek.KerbalsModule::get_RetiredKerbals()",
     "Parsek.KspStatePatcher/DeferredContractPatch::Defer(Parsek.ContractsModule,float64)",
     "Parsek.KspStatePatcher/DeferredContractPatch::TryRun(System.Func`2<float64,float64>,System.Action`2<Parsek.ContractsModule,float64>)",
     "Parsek.KspStatePatcher::ApplyDrawdownGuard(float64,float64,float64,float64,bool,string,bool&)",
@@ -231,7 +230,6 @@ keys = [
     "Parsek.Logistics.RouteLoopClock::TryGetOwedDockCrossing(Parsek.GhostPlaybackLogic/LoopUnit,float64,int64,float64,int64,Parsek.Logistics.RouteLoopClock/OwedDockCrossing&)",
     "Parsek.Logistics.RouteOrchestrator::TryComputeSecondsToNextDispatchWindow(Parsek.Logistics.Route,float64,float64&,Parsek.Logistics.RouteWindowBasis&,string&)",
     "Parsek.Logistics.RoutePickupSourceGate::TryBuildReservations(Parsek.Logistics.Route,System.Func`2<Parsek.RouteEndpoint,Parsek.Logistics.RoutePickupSourceGate/PickupSourceResolution>,System.Collections.Generic.List`1<Parsek.Logistics.RoutePickupSourceGate/PickupSourceReservation>&,string&)",
-    "Parsek.Logistics.RouteStore::IsCandidatePrompted(string)",
     "Parsek.LogisticsCountdownPresentation::ResolveDetailCountdown(Parsek.Logistics.RouteStatus,System.Nullable`1<float64>,bool,float64,bool,float64,float64)",
     "Parsek.LogisticsCountdownPresentation::ResolveDetailCountdown(Parsek.Logistics.RouteStatus,System.Nullable`1<float64>,bool,float64,float64)",
     "Parsek.LogisticsRejectPresentation::DescribeNearMiss(Parsek.Logistics.RouteAnalysisStatus,bool,int32)",
@@ -410,6 +408,7 @@ keys = [
     "Parsek.SplitRuleV4/LambertCopy::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryPeriodBounds(float64,float64,float64&,float64&)",
     "Parsek.SplitRuleV4/MeasuredCopy::TryRelativeChangeBounds(float64,bool,float64,bool,float64&,float64&)",
+    "Parsek.StartupNotices::TakePending()",
     "Parsek.StationApproachPlanBuilder::FindApproachSection(Parsek.Recording,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow,uint32,string,float64)",
     "Parsek.StationMeetingPointMath::TryFromDockBranchPoint(Parsek.Recording,float64,System.Func`2<string,System.Nullable`1<Parsek.TrajectoryMath/BoundaryFrame/BodyRotation>>,Parsek.StationMeetingPoint&)",
     "Parsek.StockShadowStart::get_AppliedCount()",
@@ -522,6 +521,7 @@ keys = [
     "Parsek.ParsekKSC::SpawnAtKscEnd",
     "Parsek.ParsekPlaybackPolicy::FlushDeferredSpawns",
     "Parsek.ParsekPlaybackPolicy::HandlePlaybackCompleted",
+    "Parsek.ParsekPlaybackPolicy::RunSpawnDeathChecks",
     "Parsek.ParsekScenario::EnsureRecordingFilesCurrentForSaveCore",
     "Parsek.ParsekScenario::OnLoadFlowInSession",
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
