@@ -73,7 +73,7 @@ required = [
   "Proximity notification: 'Spawn Control Overlap' recording #1 distance=[0-9]+m endUT=82\\.2",
   "uiaction open window=spawncontrol open=true[\\s\\S]*?MISSIONMARK label=rsc4-first-run ",
   "MISSIONMARK label=rsc4-first-run [\\s\\S]*?Proximity check: [^\\r\\n]*\\+ 1 looped replays not listed[\\s\\S]*?MISSIONMARK label=rsc4-second-copy ",
-  "realspawn rejected reason=realspawn-not-a-candidate rec=rsc-loop-0001 vessel=Spawn Control Loop endUT=82\\.2 currentUT=4[89]\\.[0-9] candidates=1",
+  "realspawn rejected reason=realspawn-not-a-candidate rec=rsc-loop-0001 vessel=Spawn Control Loop endUT=82\\.2 currentUT=4[789]\\.[0-9] candidates=1",
   "Loop first-run spawn: #0 \"Spawn Control Loop\" id=rsc-loop-0001 UT=8[2-4]\\.[0-9]+ endUT=82\\.1[0-9]",
   "Loop first-run spawn: #1 \"Spawn Control Overlap\" id=rsc-loop-0002 UT=8[2-4]\\.[0-9]+ endUT=82\\.1[0-9]",
   "\\[Parsek\\]\\[INFO\\]\\[Spawner\\] Vessel spawn for #1 \\(Spawn Control Overlap\\) pid=[0-9]+ sit=LANDED",

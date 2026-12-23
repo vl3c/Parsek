@@ -5241,11 +5241,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
     # H23-tracking-station RE-ENTERED on 2026-12-23 (todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN: the
     # TrackingStation category's fourteenth cell, TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed,
-    # `total=14` literal with the split regexed, expected passed=13 skipped=1). It leaves on its
-    # first green flight.
+    # `total=14` literal with the split regexed). LEFT the same day (`_1431`), pinned whole 13 / 1.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
-        "H23-tracking-station",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
