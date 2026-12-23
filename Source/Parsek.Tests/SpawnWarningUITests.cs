@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -96,6 +97,23 @@ namespace Parsek.Tests
         {
             string status = SpawnWarningUI.FormatChainStatus(null, "Station Alpha");
             Assert.Null(status);
+        }
+
+        [Theory]
+        [InlineData(0f, 0f, 1f, true)]
+        [InlineData(800f, 600f, 1f, true)]
+        [InlineData(400f, 300f, 0f, true)]
+        [InlineData(400f, 300f, -1f, false)]
+        [InlineData(-1f, 300f, 1f, false)]
+        [InlineData(801f, 300f, 1f, false)]
+        [InlineData(400f, -1f, 1f, false)]
+        [InlineData(400f, 601f, 1f, false)]
+        public void TryPlaceGhostLabel_InViewOnly(float x, float y, float z, bool placed)
+        {
+            Assert.Equal(placed, SpawnWarningUI.TryPlaceGhostLabel(new Vector3(x, y, z), 800f, 600f, out Rect rect));
+            // Centered over the ghost, its lower edge on it, in GUI units that count from the top.
+            Assert.Equal(x, rect.center.x);
+            Assert.Equal(600f - y, rect.yMax);
         }
 
         [Fact]
