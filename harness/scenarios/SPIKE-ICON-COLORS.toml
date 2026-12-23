@@ -1,0 +1,43 @@
+schema = 1
+id = "SPIKE-ICON-COLORS"
+tier = "operator"
+description = "Branch mp/spike-icon-colors only: a picture of the four player colors in the Tracking Station"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-ICON-COLORS", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "SpikeIconColors" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 5 }
+
+[expectations.logContracts]
+required = ["BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeIconColors scene=TRACKSTATION"]
+forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+
+[runtime]
+budgetSeconds = 720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
