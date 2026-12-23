@@ -2081,7 +2081,7 @@ shown: the pads and runways of the four space centers and stock's other four lau
 Log: `[RivalStore] built ... leftovers=N notLeft[reason]=N`; lane verdict `far`. Gates: `RivalLeftoverTests`, `RivalStoreBuildTests`, `RivalFlightLoaderPayloadTests`.
 In-game cells `RaceRivalLane.LeftoverStaysInOrbit` and `LeftoverStandsOnSurface`: red on their first flight
 (2026-12-23), both on what the cells expected (a mesh at 80 km, a new ghost visible in its first frame); corrected,
-re-flight owed.
+both passed the same day, the ghost and the icon within 0.1 m of their place.
 
 Known limits, each minor:
 
@@ -2104,8 +2104,8 @@ holds it, `RivalFlags` draws it and reads the pointer.
 
 Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
 `plaque opened`. Gates: `RivalFlagRecordTests`, `RivalStoreBuildTests`. In-game cells `RaceRivalLane.RivalFlagRecordsFromStanding`,
-`RivalPlaqueOpensStockDialog` (both green on 2026-12-23) and `RivalFlagIsNotAVessel` (red on its first flight: it wanted
-a flag taller than stock's 1.4 m; corrected, re-flight owed).
+`RivalPlaqueOpensStockDialog` and `RivalFlagIsNotAVessel` (red on its first flight: it wanted a flag taller than stock's
+1.4 m; corrected), all three passed on 2026-12-23.
 
 Known limits, each minor:
 
