@@ -1168,6 +1168,22 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   **PC:** yes.
 - **Risk:** medium; stock walks over the vessel list are guarded only through the set,
   which R3W-29 and R3W-30 prove.
+- **As built** (branch `mp/r3w-18-rival-map`), where the text above is wrong or silent:
+  - Before R3W-11, so without leftovers: a flight past its end is `None`. R3W-11 brings the leftover arms and
+    the header's `vtype`.
+  - `Decide` returns a place (`Orbit`, `Slide` for the last stretch from the orbit to the last sample, `Sample`),
+    not a world position: those axes turn, so the pose is worked out when it is asked for.
+  - Stock sits behind `IRivalMapVessels`, so the ticks are tested without a game. Two creates per tick; one
+    that fails is not tried again in the scene.
+  - An ended or hidden flight answers `BeforeStart` until the next tick removes its vessel: `PastEnd` would show
+    the icon on its last orbit for a quarter second.
+  - `Tail` only once the vessel is on that very segment; until the tick has moved it the icon is placed.
+  - Stock focuses a far vessel by its index in the saved list, which has no ghosts, so the rivals' map vessels
+    leave with the own ones when the player switches to an unloaded vessel (`ClearMapForFarSwitch`); the scene
+    reloads. The Tracking Station's Fly has the same rule: R3W-20 clears them there.
+  - Removal is `GhostMapPresence.RemoveForeignGhostVessel`: the map camera leaves the ghost first, and the
+    own collections are not touched.
+  - Color: stock's `OrbitRenderer.Start` colors the vessel a frame after its build, so every tick asks.
 
 ### R3W-19 "Whose ghost" answers for rivals
 

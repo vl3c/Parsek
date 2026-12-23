@@ -24,6 +24,7 @@ namespace Parsek
         private readonly ParsekFlightGhostPositioner positioner;
         private readonly GhostPlaybackEngine engine;
         private readonly RivalPlaybackPolicy policy;
+        private readonly RivalMapPresence map;
 
         // One entry per flight, reused from frame to frame.
         private readonly TrajectoryPlaybackFlags[] flags;
@@ -100,6 +101,7 @@ namespace Parsek
                 engine.MayBuildGhost = slot => room.Take(
                     engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state));
                 policy = new RivalPlaybackPolicy(engine);
+                map = new RivalMapPresence(store.Flights, styles, isShown);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
                     + " sharedSpawnBudget=" + (spawnBudget != null));
@@ -123,6 +125,18 @@ namespace Parsek
 
         /// <summary>Null when the lane could not be built.</summary>
         internal GhostPlaybackEngine Engine => engine;
+
+        /// <summary>Null when the lane could not be built.</summary>
+        internal RivalMapPresence Map => map;
+
+        /// <summary>
+        /// Before stock focuses another vessel by its place in the live list and reloads: the save it
+        /// reloads from holds no ghost, so none may stand in the list (the own ones go beside it).
+        /// </summary>
+        internal void ClearMapForFarSwitch()
+        {
+            map?.RemoveAll("far-switch");
+        }
 
         internal bool IsStopped => stopped;
 
@@ -160,6 +174,7 @@ namespace Parsek
                     autoLoopIntervalSeconds = LoopTiming.DefaultLoopIntervalSeconds,
                     activeReFlyMarker = null,
                 });
+                map.Tick(ut, Time.realtimeSinceStartup);
                 if (room.Refused > 0)
                     ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
                         "no room for more ghosts: refused={0} own={1} rivals={2} max={3}", room.Refused, own, rivals,
@@ -313,7 +328,8 @@ namespace Parsek
         {
             try
             {
-                // Each is null when the lane could not be built.
+                // Each is null when the lane could not be built. The map vessels first: they are stock's.
+                map?.Dispose();
                 policy?.Dispose();
                 engine?.Dispose();
                 positioner?.ClearOrbitPlaybackCaches();

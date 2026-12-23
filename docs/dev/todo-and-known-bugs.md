@@ -2082,7 +2082,7 @@ Decided in it:
 - **Relative sections** are refused at attach.
 
 The payload loader (MP-RIVAL-PAYLOAD-LOADER) flattens relative stretches before it attaches. Owed:
-R3W-18 must read `IsNotDrawnAt` too for the map.
+The map reads `IsNotDrawnAt` too (R3W-18).
 
 Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every production cast back to a
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
@@ -2102,6 +2102,8 @@ Over each ghost in view stands `Ana - Kerbal X` in the color of the rival's look
 ship's own label (R3W-15 and R3W-16, branch `mp/r3w-15-rival-style`).
 A scene that already holds `RivalGhostRoom.MaxGhosts` ghosts, the player's own included, builds no further
 rival's ghost; the player's own are never refused (R3W-14, branch `mp/r3w-14-ghost-budget`).
+On the map a rival's ship has one icon from its pad to its landing, in the rival's name and color, with its
+orbit line while it is on an orbit (R3W-18, `RivalMapPresence`, branch `mp/r3w-18-rival-map`).
 
 Decided in it:
 
@@ -2112,10 +2114,12 @@ Decided in it:
 
 Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
 `stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
-`no more flights are opened in this scene` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
-`RivalLaneWiringGateTests` (what the lane's files must never name, R3W-28), `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
+`no more flights are opened in this scene` (warning), `map vessel built / removed player=P rec=R pid=N`,
+`map vessel not built` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
+`RivalLaneWiringGateTests` (what the lane's files must never name, R3W-28), `RivalMapPresenceDecideTests`, `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
 `RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
-its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) not flown. Owed: a
+its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) passed too; `RivalMapVesselIsGuarded` (R3W-18) and
+`GhostMap.StyledGhostMapVesselKeepsColor` not flown. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
 

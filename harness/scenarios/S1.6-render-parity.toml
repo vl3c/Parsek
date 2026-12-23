@@ -74,9 +74,12 @@ tier = "daily"
 #
 # THE PINNED TALLY (measured, then re-flown UNDER the pin)
 # --------------------------------------------------------
-#   BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 category=GhostMap scene=FLIGHT
+#   BATCH_COMPLETE v1 total=30 passed=18 failed=0 skipped=12 category=GhostMap scene=FLIGHT
 #
-# DERIVED on 2026-12-22 (the merge of main into `multiplayer`, then multiplayer R3W-33), and
+# RE-PINNED 2026-12-23 from 29 / 17 / 12 (multiplayer R3W-18): StyledGhostMapVesselKeepsColor is one
+# more FLIGHT pass. DERIVED, not yet flown.
+#
+# The 29 / 17 / 12 pin before it was DERIVED on 2026-12-22 (the merge of main into `multiplayer`, then multiplayer R3W-33), and
 # read by run `2026-12-22_0445_S1.6-render-parity` (PASS attempt 1). Three
 # separate additions over the 25 / 14 / 11 pin whose provenance is below:
 #  - 2026-12-22, R3W-33: ForeignPoseIsDrawnInGameTest, one synchronous FLIGHT pass.
@@ -337,7 +340,7 @@ count = { min = 274, max = 274 }
 #    depend on the save's verboseLogging.
 required = [
   "BATCH_COMPLETE v1 .* failed=0\\b",
-  "BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 category=GhostMap scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=30 passed=18 failed=0 skipped=12 category=GhostMap scene=FLIGHT",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] ParitySampler_CapturesHandComputedOrbitGeometry: pid=\\d+ .* refDelta=[0-9.]+m",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] SynthesizedParity_LoopShiftedGhost_PhaseMatched_ZeroDrift: pid=\\d+ loopShift=[0-9.]+ matchedDev=[0-9]+m mismatchedDev=[0-9]+m",
   "\\[Parsek\\]\\[INFO\\]\\[TestRunner\\] ProbeLens_SamplesLiveFaithfulGhostAcrossFrames: pid=\\d+ frames=\\d+ ghosts=1 summaries=\\d+ sampled=[1-9][0-9]* overTolerance=0\\b",
