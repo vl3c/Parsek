@@ -76,9 +76,15 @@ namespace Parsek
                 return;
             PQSCity moved = city;
             city = null;
-            PlaceCity(moved, stockRadial, stockRadiusOffset, stockFinalAngle, -standingAt.LongitudeShift,
-                -standingAt.HeightAboveStockMeters);
-            StopTintingHome(moved.gameObject);
+            try
+            {
+                PlaceCity(moved, stockRadial, stockRadiusOffset, stockFinalAngle, -standingAt.LongitudeShift,
+                    -standingAt.HeightAboveStockMeters);
+            }
+            finally
+            {
+                StopTintingHome(moved.gameObject);
+            }
         }
 
         private void PlaceCity(PQSCity city, Vector3 radial, double radiusOffset, float finalAngle,
