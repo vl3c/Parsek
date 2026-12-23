@@ -344,23 +344,60 @@ nothing pending. Expected rows: 1 for B49 and B50 (no cut), 2 for B49K; the spec
 the first flight, then the number is pinned. The lane forbids a pass through Ike; the escape speeds
 above are chosen clear of it, and a flight that still meets it needs another speed, not a retry.
 
-**Owed: a flight from Minmus's ground** (step 5). No recording starts on it, and no committed save has a
-ship standing there with fuel for Duna, so this is a new mission, not an option of B49. It is B49 with
-a landing before the recording and an ascent at its start:
+**A flight from Minmus's ground** (step 5). No recording starts on it, and no committed save has a ship
+standing there with fuel for Duna. Its recording lane is AUTHORED 2026-12-23 and not flown:
+`B49G-minmus-ground-duna-transfer`, mission `b49g_moon_ground_planet` over `mkg_decide` (mlib). A spec
+holds one mission step, so the landing, the jump, the start of the recording, the climb and B49 are one
+script; the two seam verbs are sent from inside it. Each part is the machine that flew before, run
+unchanged:
 
-1. Host `minmus-park-kerbalx`. Land on Minmus with nothing recorded (auto-record off), with the landing
-   legs B14 flies with (its DESCENT tail, the settled-touchdown gate). Landing and ascent cost about
-   210 m/s each on paper, 250 to 300 flown, on top of B49's 847: about 1,450 of the 2,421 m/s aboard.
-2. On the ground, `TimeJump` to about 5,270,000: the burn for Kerbin stays at B49's 5,281,193, and the
-   ascent (about 400 s) and 1.5 revolutions of the 38 km orbit (4,590 s each) must fit before it.
-3. `StartRecording` standing, then ascend with MechJeb (the MUN-ASCENT block of `mlr_decide`, target
-   Minmus) into the 38 km orbit.
-4. **Coast there on rails for at least one whole revolution**, 1.3 to be safe, with nothing else in it:
-   no node burn, no quickload, no part left on the ground. This is what the loop repeats. Under one
-   revolution the loop keeps the old look, `reason=launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit`.
-5. The rest is B49 unchanged: moon return, burn at the Kerbin periapsis, corrections, Duna orbit.
+| Step | What | UT, computed |
+|---|---|---|
+| 1 | Host `minmus-park-kerbalx`. B14's landing (the save is the ship and the orbit B14 lands from), nothing recorded, both auto-record settings off | 277,220 to 278,620 |
+| 2 | On the ground, upright within 30 degrees: `TimeJump` | to 5,280,000 |
+| 3 | Settled again: `StartRecording`, 15 s standing | about 5,280,030 |
+| 4 | MechJeb climb (CS-7's block) into a 38 km orbit | to about 5,280,560 |
+| 5 | One warp on rails, 1.88 revolutions of 4,620 s | to 5,289,250 |
+| 6 | B49 unchanged: the moon return planned at 1x, burn 158 m/s | about 5,291,567 |
+| | Minmus exit; Kerbin periapsis burn 152 m/s; Kerbin exit | 5,301,281; 5,485,561; 5,566,886 |
+| | first correction 38 m/s; Duna entry; capture 553 m/s | 7,608,000; 11,690,500; 11,737,375 |
 
-The recording lane must show what B49 shows. Its loop lane is V49M with two more stops, in the middle of
+About 1,430 of the 2,421 m/s aboard, landing and climb included. What the numbers changed:
+
+- **The jump is to 5,280,000, not 5,270,000.** This text first kept B49's burn date. But Minmus turns in
+  40,400 s and the ship climbs due east from about 5.7 N, so the date of the climb sets the tilt of its
+  orbit. From 5,270,000 the fall to Kerbin is inclined 57 degrees and the first correction costs 67
+  m/s; from 5,280,000 to 5,285,000 the plane is close to B49's. The climb and the coast then put the
+  burn 10,400 s after B49's.
+- **The coast is one warp that ends before the departure is planned.** The loop repeats the last whole
+  revolution recorded on rails all the way, and MechJeb's planning, its turn and the burn run at 1x. So
+  the revolution must lie before them. The mission measures the unbroken stretch on rails: 1.05
+  revolutions or more at the end, or the attempt stops (`park-coast-under-one-revolution-on-rails`); a
+  drop out of warp with less than 1.3 revolutions ahead stops it at once
+  (`park-coast-dropped-out-of-warp`).
+- The burn may fall between 5,289,900 and 5,293,200: over that span the arrival stays clear of Ike (2.7
+  to 3.7 of its SOI radii in every variation of landing site, climb time, altitude and escape speed
+  tried). Outside it the node gate stops the flight.
+
+Not checked before the flight: a `TimeJump` with the ship landed on Minmus (the code leaves ships on the
+ground where they are, and it is flown on Kerbin's pad), MechJeb's climb there, and how many rows the
+commit makes (a start on open ground is cut where it leaves the ground).
+
+**Left after its first green flight:**
+
+1. Read the harvest before keeping it, headless, with the switch turned on for the test
+   (`MoonLaunchPlanner.GroundWaitOnForTesting`): the build must say `TIMED to the moon`. A
+   `no-parking-revolution-at-the-moon-flown-on-rails-all-the-way` means the coast was not on rails all the
+   way, and the flight is of no use for this. With the switch off the build answers
+   `...-not-switched-on` without looking at the coast, so that line proves nothing.
+2. Harvest it as `minmus-ground-duna-recorded` (command in the spec's header), register it in
+   `test_saveparse.RECORDED_FIXTURES` and the C# fixture sweeps, pin the row count in B49G.
+3. Write the loop lane V49G (below) with its row in `MoonLaunchLaneSpecTests`. Its stops come from the
+   unit the builder makes of the harvest with the switch on (the wait's length per launch is in it), so
+   they cannot be written before.
+4. Turn `MoonLaunchPlanner.GroundWaitSwitch` on in the commit V49G flies on.
+
+The recording lane must show what B49 shows. The loop lane V49G is V49M with two more stops, in the middle of
 the wait and 30 s after it, on launches 0 and 1, and must prove:
 
 - `moon launch Minmus->Kerbin->Duna TIMED to the moon` with ` padDay=40400.0s parkOrbit=` and

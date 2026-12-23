@@ -39433,6 +39433,537 @@ def evaluate_mkp_assertions(frames, params: MkpParams,
 
 
 # ---------------------------------------------------------------------------
+# MOON-GROUND-KERBIN-PLANET composed machine (mission b49g_moon_ground_planet; lane
+# B49G; plan docs/dev/plans/plan-reaim-moon-launch.md section 11, "a flight from
+# Minmus's ground"). Pure.
+#
+# THE FLIGHT. The host save is parked at the moon. It lands with nothing recorded, the
+# clock is jumped on the ground, the recording starts while it stands there, it climbs to
+# a low orbit, coasts on rails for more than one revolution, and then flies the
+# MOON-KERBIN-PLANET machine above. hlib allows a spec one mission step, so the two seam
+# verbs that fall between the landing and the climb (TimeJump, StartRecording) are sent
+# from here:
+#
+#   DOOR    mkp's own moon-park gate, on a throwaway copy of its state [LANDING-GATE].
+#   LAND    B5's landing tail through b5_decide VERBATIM, from its DESCENT entry to the
+#           settled dwell. The commit it then asks for is dropped (mlr does the same).
+#   GROUND  the seam TimeJump [GROUND-JUMP], a settled and upright ship [GROUND-STAND],
+#           the seam StartRecording and a short standing dwell [GROUND-RECORD].
+#   ASCENT  mlr's ascent functions VERBATIM (phase literals MUN-ASCENT / MUN-CIRCULARIZE,
+#           whatever the moon). mlr hands over to its departure in the same frame; that
+#           hand-over is taken here, as _mkp_depart takes mor's.
+#   PARK    the same gate again on the new orbit [PARK-GATE], then ONE native warp to a
+#           fixed UT [PARK-COAST].
+#   FLIGHT  mkp_decide VERBATIM, from its own gate.
+#
+# WHY THE COAST IS GATED. A loop of this flight repeats the last whole revolution at the
+# moon that was recorded on rails all the way (MissionLoopUnitBuilder.FindParkingRevolution);
+# a drop to 1x inside it records samples there and the loop then keeps today's look
+# (no-parking-revolution-at-the-moon-flown-on-rails-all-the-way). MechJeb's planning, its
+# aligning and the burn all run at 1x, so the whole revolution has to lie BEFORE the
+# departure is planned, in one warp. A drop out of warp while enough of the coast is left
+# starts the count again; one that leaves too little ends the attempt by name.
+# ---------------------------------------------------------------------------
+
+MKG_DOOR = "LANDING-GATE"
+MKG_LAND = "LAND"
+MKG_JUMP = "GROUND-JUMP"
+MKG_STAND = "GROUND-STAND"
+MKG_RECORD = "GROUND-RECORD"
+MKG_ASCENT = MLR_ASCENT
+MKG_PARK = "PARK-GATE"
+MKG_COAST = "PARK-COAST"
+MKG_FLIGHT = "FLIGHT"
+MKG_BLOCKS: Tuple[str, ...] = (MKG_DOOR, MKG_LAND, MKG_JUMP, MKG_STAND, MKG_RECORD,
+                               MKG_ASCENT, MKG_PARK, MKG_COAST, MKG_FLIGHT)
+MKG_TAG_JUMP = "b49gjump"
+MKG_TAG_RECORD = "b49grecord"
+# Frames a seam answer, or the clock after the jump's OK, may stay unread. The runner
+# blocks on the verb, so the answer is normally on the next frame.
+MKG_SEAM_FRAMES = 40
+# A warp steps down to 1x just before its target; 1x frames this close to it are its end.
+MKG_COAST_TAIL_SECONDS = 60.0
+MKG_JUMP_NOT_FORWARD_GIVEUP = "ground-jump-not-forward"
+MKG_JUMP_GIVEUP = "ground-jump-refused"
+MKG_JUMP_SHORT_GIVEUP = "ground-jump-did-not-arrive"
+MKG_LEFT_GROUND_GIVEUP = "left-the-ground-before-the-ascent"
+MKG_UNSETTLED_GIVEUP = "ground-never-settled"
+MKG_RECORD_GIVEUP = "ground-recording-refused"
+MKG_COAST_STALLED_GIVEUP = "park-coast-warp-stalled"
+MKG_COAST_BROKEN_GIVEUP = "park-coast-dropped-out-of-warp"
+MKG_COAST_SHORT_GIVEUP = "park-coast-under-one-revolution-on-rails"
+
+
+@dataclass(frozen=True)
+class MkgParams:
+    """b49g_moon_ground_planet tuning. ``orbit`` (B5's landing table), the ``ascent_*``
+    fields and ``autostage_limit`` carry mlr's names, so mlr's ascent functions read them
+    unchanged."""
+    orbit: B5Params
+    flight: MkpParams
+    jump_ut: float
+    max_tilt_deg: float
+    settle_frames: int
+    ground_timeout: float
+    record_dwell: float
+    ascent_altitude: float
+    ascent_min_periapsis: float
+    ascent_engage_frames: int
+    ascent_liftoff_window: float
+    ascent_timeout: float
+    ascent_circularize_timeout: float
+    autostage_limit: Optional[int]
+    coast_end_ut: float
+    coast_revolutions: float
+    coast_min_revolutions: float
+
+    @property
+    def depart_periapsis(self) -> float:
+        """Read by mlr's hand-over when it builds the plan this machine drops."""
+        return self.flight.depart_periapsis
+
+
+def mkg_params_from_dict(params: Dict) -> MkgParams:
+    """Build ``MkgParams`` from a spec ``missionParams`` dict: B49's own keys (departure
+    and ``legs``) with B5's landing keys and this flight's ground, ascent and coast keys
+    beside them. RAISES ``ValueError`` naming the first inconsistency."""
+    params = params or {}
+    flight = mkp_params_from_dict(params)
+    if flight.parent_park is not None:
+        raise ValueError("a flight from the ground takes one leg, straight to the planet")
+    landing = {k: v for k, v in params.items() if k != "legs"}
+    landing.update(homeBodyName=flight.orbit.home_body, targetBodyName=flight.orbit.target_body,
+                   captureEnabled=True, landingEnabled=True)
+    p = MkgParams(
+        orbit=b5_params_from_dict(landing), flight=flight,
+        jump_ut=float(params.get("groundJumpUt", 0.0)),
+        max_tilt_deg=float(params.get("groundMaxTiltDeg", 30)),
+        settle_frames=int(params.get("groundSettleFrames", 5)),
+        ground_timeout=float(params.get("groundTimeoutSeconds", 300)),
+        record_dwell=float(params.get("groundRecordDwellSeconds", 15)),
+        ascent_altitude=float(params.get("ascentAltitudeMeters", 38000)),
+        ascent_min_periapsis=float(params.get("ascentMinPeriapsisMeters", 20000)),
+        ascent_engage_frames=int(params.get("ascentEngageConfirmFrames", 20)),
+        ascent_liftoff_window=float(params.get("ascentLiftoffWindowSeconds", 60)),
+        ascent_timeout=float(params.get("moonAscentTimeoutSeconds", 2400)),
+        ascent_circularize_timeout=float(params.get("moonCircularizeTimeoutSeconds", 2400)),
+        autostage_limit=(None if params.get("autostageLimit") is None
+                         else int(params["autostageLimit"])),
+        coast_end_ut=float(params.get("parkCoastEndUt", 0.0)),
+        coast_revolutions=float(params.get("parkCoastRevolutions", 1.3)),
+        coast_min_revolutions=float(params.get("parkCoastMinRevolutions", 1.05)))
+    if not 0.0 < p.jump_ut < p.coast_end_ut < flight.depart_node_ut_max:
+        raise ValueError("0 < groundJumpUt < parkCoastEndUt < departNodeUtMax is required "
+                         "(got %.0f, %.0f, %.0f)" % (p.jump_ut, p.coast_end_ut,
+                                                     flight.depart_node_ut_max))
+    if not 1.0 <= p.coast_min_revolutions < p.coast_revolutions:
+        raise ValueError("1 <= parkCoastMinRevolutions < parkCoastRevolutions is required "
+                         "(got %.2f, %.2f): a loop repeats one whole revolution"
+                         % (p.coast_min_revolutions, p.coast_revolutions))
+    gate = flight.gate
+    if not (gate.start_in_orbit_min_periapsis <= p.ascent_min_periapsis < p.ascent_altitude
+            < gate.start_in_orbit_max_apoapsis):
+        raise ValueError("departParkMinPeriapsisMeters <= ascentMinPeriapsisMeters < "
+                         "ascentAltitudeMeters < departParkMaxApoapsisMeters is required "
+                         "(got %.0f, %.0f, %.0f, %.0f): the climb must end inside the gate "
+                         "the departure starts from"
+                         % (gate.start_in_orbit_min_periapsis, p.ascent_min_periapsis,
+                            p.ascent_altitude, gate.start_in_orbit_max_apoapsis))
+    if not 0.0 < p.max_tilt_deg <= 90.0:
+        raise ValueError("groundMaxTiltDeg must be in (0, 90], got %r" % (p.max_tilt_deg,))
+    if p.ascent_engage_frames <= 0 or p.settle_frames <= 0:
+        raise ValueError("ascentEngageConfirmFrames and groundSettleFrames must be positive")
+    return p
+
+
+@dataclass(frozen=True)
+class MkgState:
+    """b49g_moon_ground_planet machine state. The ``ascent_*`` and shared phase / verdict
+    fields carry mlr's names (its ascent runs on this state), as do ``park_exit_ut`` and
+    the two ``depart_*`` fields its hand-over writes; nothing here reads those three."""
+    params: MkgParams
+    landing: B5State
+    door: MkpState
+    trip: MkpState
+    block: str = MKG_DOOR
+    phase: str = MKG_DOOR
+    phase_entry_ut: float = 0.0
+    phase_frames: int = 0
+    phases_reached: Tuple[str, ...] = (MKG_DOOR,)
+    jump_from_ut: Optional[float] = None
+    jump_arrived_ut: Optional[float] = None
+    settle_streak: int = 0
+    stood_tilt: float = float("nan")
+    record_started_ut: Optional[float] = None
+    ascent_engaged: bool = False
+    ascent_engaged_ut: Optional[float] = None
+    ascent_engage_wait: int = 0
+    ascent_reissues: int = 0
+    ascent_lifted: bool = False
+    ascent_liftoff_ut: Optional[float] = None
+    ascent_release_frames: int = 0
+    ascent_circularize_issued: bool = False
+    ascent_orbit_ut: Optional[float] = None
+    ascent_periapsis: float = float("nan")
+    ascent_apoapsis: float = float("nan")
+    park_exit_ut: Optional[float] = None
+    depart_plan_attempts: int = 0
+    depart_last_plan_ut: Optional[float] = None
+    coast_period: float = float("nan")
+    coast_target_ut: Optional[float] = None
+    coast_issues: int = 0
+    coast_stall_frames: int = 0
+    coast_breaks: int = 0
+    # First and last frame of the stretch on rails that is still unbroken.
+    rails_since_ut: Optional[float] = None
+    rails_last_ut: Optional[float] = None
+    coast_done_ut: Optional[float] = None
+    warp_to_cmd: Optional[float] = None
+    verdict: Optional[str] = None
+    flake_phase: Optional[str] = None
+    flake_reason: Optional[str] = None
+    loss_reason: Optional[str] = None
+    done: bool = False
+
+    @property
+    def flight(self) -> B5State:
+        """The B5 machine at work, where ``frozen_detector_holder`` looks."""
+        return self.trip.flight if self.block == MKG_FLIGHT else self.landing
+
+    @property
+    def landing_engaged(self) -> bool:
+        """Read by the runner's descent telemetry line."""
+        return self.landing.landing_engaged
+
+
+def mkg_initial_state(params: MkgParams) -> MkgState:
+    """Fresh machine at the moon-park gate the landing starts from."""
+    return MkgState(params=params, landing=b5_initial_state(params.orbit),
+                    door=mkp_initial_state(params.flight),
+                    trip=mkp_initial_state(params.flight))
+
+
+def mkg_rails_revolutions(state: Optional[MkgState]) -> float:
+    """Revolutions of the moon park in the unbroken stretch on rails; NaN before one
+    starts. Pure."""
+    since = getattr(state, "rails_since_ut", None)
+    last = getattr(state, "rails_last_ut", None)
+    period = getattr(state, "coast_period", float("nan"))
+    if since is None or last is None or not (_is_finite(period) and period > 0.0):
+        return float("nan")
+    return (last - since) / period
+
+
+def _mkg_lost(state: MkgState) -> MkgState:
+    return _mfr_fail(replace(state, warp_to_cmd=None),
+                     "vessel-lost (unreadable after repeated telemetry failures) in phase %s"
+                     % state.phase)
+
+
+def _mkg_gate(state: MkgState, snapshot: TelemetrySnapshot) -> Tuple[MkgState, bool]:
+    """One frame of mkp's own moon-park gate: (state, passed)."""
+    door, _ = _mkp_gate(state.door, snapshot)
+    st = replace(state, door=door, phase_frames=state.phase_frames + 1)
+    if door.done:
+        return replace(st, done=True, verdict=door.verdict, loss_reason=door.loss_reason,
+                       flake_reason=door.flake_reason,
+                       flake_phase=state.phase if door.flake_reason else None), False
+    return st, door.block == MKP_DEPART
+
+
+def _mkg_on_ground(state: MkgState, snapshot: TelemetrySnapshot) -> bool:
+    o = state.params.orbit
+    return (snapshot.body == o.target_body
+            and (snapshot.situation or "").upper() in o.landed_situations)
+
+
+def _mkg_tilted(state: MkgState, snapshot: TelemetrySnapshot) -> bool:
+    return mlr_lander_tilt_deg(snapshot) > state.params.max_tilt_deg
+
+
+def _mkg_tilt_flake(state: MkgState, snapshot: TelemetrySnapshot) -> MkgState:
+    return _mfr_flake(state, "%s: the ship stands %.1f deg off the vertical, over %.0f"
+                             % (MLR_LANDER_TIPPED, mlr_lander_tilt_deg(snapshot),
+                                state.params.max_tilt_deg))
+
+
+def _mkg_land(state: MkgState, snapshot: TelemetrySnapshot
+              ) -> Tuple[MkgState, List[Action]]:
+    landing, actions = b5_decide(state.landing, snapshot)
+    st = replace(state, landing=landing, warp_to_cmd=landing.warp_to_cmd)
+    if landing.phase == B5_SURFACE_COMMIT and not landing.done:
+        # The settled dwell held. Nothing is recorded yet, so its commit is dropped.
+        actions = [a for a in actions if a.kind != ACTION_PARSEK_COMMIT_TREE]
+        if _mkg_tilted(st, snapshot):
+            return _mkg_tilt_flake(st, snapshot), actions
+        if _is_finite(snapshot.ut) and snapshot.ut >= st.params.jump_ut:
+            return (_mfr_flake(st, "%s: it is already UT %.1f, the jump is to %.1f"
+                                   % (MKG_JUMP_NOT_FORWARD_GIVEUP, snapshot.ut,
+                                      st.params.jump_ut)), actions)
+        return (_mfr_enter(st, MKG_JUMP, MKG_JUMP, snapshot.ut, warp_to_cmd=None,
+                           jump_from_ut=snapshot.ut),
+                actions + [Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="TimeJump",
+                                  seam_args=(("ut", "%.3f" % st.params.jump_ut),),
+                                  seam_tag=MKG_TAG_JUMP)])
+    st = _mfr_report(st, landing.phase, landing.phase_entry_ut)
+    if not landing.done:
+        return st, actions
+    if landing.loss_reason:
+        return _mfr_fail(st, "landing: %s" % landing.loss_reason), actions
+    return (_mfr_flake(st, "landing: %s"
+                           % (landing.flake_reason
+                              or "phase %s ended without its settled dwell" % landing.phase)),
+            actions)
+
+
+def _mkg_seam_text(snapshot: TelemetrySnapshot, tag: str, result: str) -> str:
+    reason = decode_seam_value(_seam_payload(snapshot, tag, "msg"))
+    return "seam result %s%s" % (result, (", %s" % reason) if reason else "")
+
+
+def _mkg_jump(state: MkgState, snapshot: TelemetrySnapshot
+              ) -> Tuple[MkgState, List[Action]]:
+    st = replace(state, phase_frames=state.phase_frames + 1)
+    target = st.params.jump_ut
+    result = _seam_result(snapshot, MKG_TAG_JUMP)
+    if result and result != "OK":
+        return _mfr_flake(st, "%s: %s" % (MKG_JUMP_GIVEUP, _mkg_seam_text(
+            snapshot, MKG_TAG_JUMP, result))), []
+    if result == "OK" and _is_finite(snapshot.ut) and snapshot.ut >= target - 1.0:
+        return _mfr_enter(replace(st, jump_arrived_ut=float(snapshot.ut)),
+                          MKG_STAND, MKG_STAND, snapshot.ut), []
+    if st.phase_frames >= MKG_SEAM_FRAMES:
+        return _mfr_flake(st, "%s: seam result %s and UT %s after %d frames, the jump is to "
+                              "%.1f" % (MKG_JUMP_SHORT_GIVEUP, result or "none",
+                                        _obs_fmt(snapshot.ut), st.phase_frames, target)), []
+    return st, []
+
+
+def _mkg_ground_lost(state: MkgState, snapshot: TelemetrySnapshot) -> Optional[MkgState]:
+    """The named end when a READ body or situation says the ship is not standing."""
+    if not snapshot.body or not snapshot.situation or _mkg_on_ground(state, snapshot):
+        return None
+    return _mfr_flake(state, "%s: body=%s situation=%s in phase %s"
+                             % (MKG_LEFT_GROUND_GIVEUP, snapshot.body, snapshot.situation,
+                                state.phase))
+
+
+def _mkg_stand(state: MkgState, snapshot: TelemetrySnapshot
+               ) -> Tuple[MkgState, List[Action]]:
+    p = state.params
+    st = replace(state, phase_frames=state.phase_frames + 1)
+    # The jump puts the ship back on the ground, so a bounce is given its time.
+    settled = (landed_stable(p.orbit, snapshot) and mlr_lander_at_rest(snapshot, p)
+               and _is_finite(snapshot.surface_pitch))
+    st = replace(st, settle_streak=st.settle_streak + 1 if settled else 0)
+    if st.settle_streak >= p.settle_frames:
+        if _mkg_tilted(st, snapshot):
+            return _mkg_tilt_flake(st, snapshot), []
+        return (_mfr_enter(replace(st, stood_tilt=mlr_lander_tilt_deg(snapshot)),
+                           MKG_RECORD, MKG_RECORD, snapshot.ut),
+                [Action(ACTION_PARSEK_SEAM_COMMAND, seam_verb="StartRecording",
+                        seam_args=(), seam_tag=MKG_TAG_RECORD)])
+    if _is_finite(snapshot.ut) and snapshot.ut - st.phase_entry_ut > p.ground_timeout:
+        return _mfr_flake(st, "%s: %.0f game s after the jump the ship reads situation=%s "
+                              "vspd=%s hspd=%s angvel=%s pitch=%s"
+                              % (MKG_UNSETTLED_GIVEUP, p.ground_timeout,
+                                 snapshot.situation or "?",
+                                 _obs_fmt(snapshot.vertical_speed),
+                                 _obs_fmt(snapshot.horizontal_speed),
+                                 _obs_fmt(snapshot.angular_velocity),
+                                 _obs_fmt(snapshot.surface_pitch))), []
+    return st, []
+
+
+def _mkg_record(state: MkgState, snapshot: TelemetrySnapshot
+                ) -> Tuple[MkgState, List[Action]]:
+    p = state.params
+    st = replace(state, phase_frames=state.phase_frames + 1)
+    off = _mkg_ground_lost(st, snapshot)
+    if off is not None:
+        return off, []
+    if st.record_started_ut is None:
+        result = _seam_result(snapshot, MKG_TAG_RECORD)
+        if result == "OK":
+            return replace(st, record_started_ut=float(snapshot.ut)), []
+        if result or st.phase_frames >= MKG_SEAM_FRAMES:
+            return _mfr_flake(st, "%s: %s" % (MKG_RECORD_GIVEUP, _mkg_seam_text(
+                snapshot, MKG_TAG_RECORD, result or "none"))), []
+        return st, []
+    if not (_is_finite(snapshot.ut)
+            and snapshot.ut - st.record_started_ut >= p.record_dwell):
+        return st, []
+    return (_mfr_enter(st, MKG_ASCENT, MLR_ASCENT, snapshot.ut), mlr_ascent_actions(p))
+
+
+def _mkg_ascent(state: MkgState, snapshot: TelemetrySnapshot
+                ) -> Tuple[MkgState, List[Action]]:
+    st, actions = _mlr_ascent(state, snapshot)
+    if st.done or st.block != MOR_DEPART:
+        return st, actions
+    # mlr's hand-over: in orbit, nodes cleared, the return planned. The return waits for
+    # the coast, so its plan is dropped.
+    entered = _mfr_enter(replace(st, phases_reached=state.phases_reached, phase=state.phase,
+                                 door=mkp_initial_state(state.params.flight)),
+                         MKG_PARK, MKG_PARK, snapshot.ut)
+    return entered, ([a for a in actions if a.kind != ACTION_MJ_PLAN_MOON_RETURN]
+                     + [Action(ACTION_CUT_THROTTLE, 0.0)])
+
+
+def _mkg_park(state: MkgState, snapshot: TelemetrySnapshot
+              ) -> Tuple[MkgState, List[Action]]:
+    st, passed = _mkg_gate(state, snapshot)
+    if not passed:
+        return st, []
+    p = st.params
+    mu, radius, _soi = _body_gravity(p.orbit.target_body)
+    sma = radius + (snapshot.apoapsis + snapshot.periapsis) / 2.0
+    period = 2.0 * math.pi * math.sqrt(sma ** 3 / mu)
+    target = max(p.coast_end_ut, float(snapshot.ut) + p.coast_revolutions * period)
+    return (_mfr_enter(replace(st, coast_period=period, coast_target_ut=target,
+                               coast_issues=1, warp_to_cmd=target),
+                       MKG_COAST, MKG_COAST, snapshot.ut),
+            [Action(ACTION_WARP_TO_UT, target)])
+
+
+def _mkg_coast(state: MkgState, snapshot: TelemetrySnapshot
+               ) -> Tuple[MkgState, List[Action]]:
+    p = state.params
+    target = state.coast_target_ut
+    cancel = [Action(ACTION_CANCEL_WARP)]
+    st = replace(state, phase_frames=state.phase_frames + 1)
+    if snapshot.body not in ("", p.orbit.target_body):
+        return _mfr_fail(replace(st, warp_to_cmd=None),
+                         "left the %s SOI during the parking coast: body=%r"
+                         % (p.orbit.target_body, snapshot.body)), cancel
+    if not _is_finite(snapshot.ut):
+        return st, []
+    left = target - snapshot.ut
+    if left <= MOR_COAST_ARRIVAL_SLACK_SECONDS:
+        st = replace(st, warp_to_cmd=None, coast_done_ut=float(snapshot.ut))
+        revs = mkg_rails_revolutions(st)
+        if not (_is_finite(revs) and revs >= p.coast_min_revolutions):
+            return (_mfr_flake(st, "%s: %s of the %.2f wanted (%d drops out of warp)"
+                                   % (MKG_COAST_SHORT_GIVEUP, _obs_fmt(revs),
+                                      p.coast_min_revolutions, st.coast_breaks)), cancel)
+        return _mfr_enter(st, MKG_FLIGHT, st.trip.phase, snapshot.ut), cancel
+    if snapshot.warp_mode == WARP_RAILS:
+        return replace(st, coast_stall_frames=0, rails_last_ut=float(snapshot.ut),
+                       rails_since_ut=(float(snapshot.ut) if st.rails_since_ut is None
+                                       else st.rails_since_ut)), []
+    if left <= MKG_COAST_TAIL_SECONDS:
+        return st, []
+    if st.rails_since_ut is not None:
+        st = replace(st, coast_breaks=st.coast_breaks + 1)
+        if left < p.coast_revolutions * st.coast_period:
+            return (_mfr_flake(replace(st, warp_to_cmd=None),
+                               "%s: 1x at UT %.1f, %.0f s before the end, which is under "
+                               "%.2f revolutions of %.0f s; the loop needs one whole "
+                               "revolution on rails before the burn"
+                               % (MKG_COAST_BROKEN_GIVEUP, snapshot.ut, left,
+                                  p.coast_revolutions, st.coast_period)), cancel)
+        st = replace(st, rails_since_ut=None, rails_last_ut=None)
+    if _is_finite(snapshot.warping_to):
+        return replace(st, coast_stall_frames=0), []
+    stalls = st.coast_stall_frames + 1
+    if stalls < MOR_COAST_STALL_FRAMES:
+        return replace(st, coast_stall_frames=stalls), []
+    if st.coast_issues >= MOR_COAST_REISSUE_LIMIT:
+        return (_mfr_flake(replace(st, warp_to_cmd=None),
+                           "%s: no native warp active and ut=%s short of the target %.1f "
+                           "after %d issues" % (MKG_COAST_STALLED_GIVEUP,
+                                                _obs_fmt(snapshot.ut), target,
+                                                st.coast_issues)), cancel)
+    return (replace(st, coast_issues=st.coast_issues + 1, coast_stall_frames=0),
+            [Action(ACTION_WARP_TO_UT, target)])
+
+
+def _mkg_flight(state: MkgState, snapshot: TelemetrySnapshot
+                ) -> Tuple[MkgState, List[Action]]:
+    trip, actions = mkp_decide(state.trip, snapshot)
+    st = _mfr_report(replace(state, trip=trip, warp_to_cmd=trip.warp_to_cmd),
+                     trip.phase, trip.phase_entry_ut)
+    if not trip.done:
+        return st, actions
+    return (replace(st, done=True, verdict=trip.verdict, flake_phase=trip.flake_phase,
+                    flake_reason=trip.flake_reason, loss_reason=trip.loss_reason), actions)
+
+
+def mkg_decide(state: MkgState,
+               snapshot: TelemetrySnapshot) -> Tuple[MkgState, List[Action]]:
+    """Advance the b49g_moon_ground_planet machine one frame; return (new_state,
+    actions). See the block note above MKG_DOOR. Once ``done`` it is idempotent."""
+    if state.done:
+        return state, []
+    if snapshot.vessel_lost and state.block not in (MKG_LAND, MKG_ASCENT, MKG_FLIGHT):
+        # The three delegated machines word their own.
+        return _mkg_lost(state), []
+    if state.block == MKG_DOOR:
+        st, passed = _mkg_gate(state, snapshot)
+        if not passed:
+            return st, []
+        landing, actions = _b5_enter_descent(st.landing, snapshot, None)
+        return (_mfr_enter(replace(st, landing=landing), MKG_LAND, landing.phase,
+                           snapshot.ut), actions)
+    if state.block == MKG_LAND:
+        return _mkg_land(state, snapshot)
+    if state.block == MKG_JUMP:
+        return _mkg_jump(state, snapshot)
+    if state.block == MKG_STAND:
+        return _mkg_stand(state, snapshot)
+    if state.block == MKG_RECORD:
+        return _mkg_record(state, snapshot)
+    if state.block == MKG_ASCENT:
+        return _mkg_ascent(state, snapshot)
+    if state.block == MKG_PARK:
+        return _mkg_park(state, snapshot)
+    if state.block == MKG_COAST:
+        return _mkg_coast(state, snapshot)
+    if state.block == MKG_FLIGHT:
+        return _mkg_flight(state, snapshot)
+    return _mfr_flake(state, "unknown block %r" % (state.block,)), []
+
+
+def evaluate_mkg_assertions(frames, params: MkgParams,
+                            state: Optional[MkgState] = None) -> List[AssertionOutcome]:
+    """B5's two landing rows, ``jumpedOnTheGround``, ``recordingStartedStanding``,
+    ``climbedToOrbit``, ``parkRevolutionsOnRails``, then mkp's own rows."""
+    landing = getattr(state, "landing", None)
+    rows = [r for r in evaluate_b5_assertions(
+                frames, params.orbit,
+                phases_reached=tuple(getattr(landing, "phases_reached", ()) or ()),
+                state=landing)
+            if r.name in ("landedOnTargetBody", "landedStable")]
+    jumped = getattr(state, "jump_arrived_ut", None)
+    recorded = getattr(state, "record_started_ut", None)
+    orbit_ut = getattr(state, "ascent_orbit_ut", None)
+    lifted = getattr(state, "ascent_liftoff_ut", None)
+    revs = mkg_rails_revolutions(state)
+    rows += [
+        AssertionOutcome("jumpedOnTheGround", jumped is not None, jumped,
+                         {"targetUt": params.jump_ut,
+                          "fromUt": getattr(state, "jump_from_ut", None)}),
+        AssertionOutcome("recordingStartedStanding",
+                         bool(recorded is not None and lifted is not None
+                              and lifted - recorded >= params.record_dwell), recorded,
+                         {"liftoffUt": lifted, "minDwellSeconds": params.record_dwell,
+                          "tiltDeg": getattr(state, "stood_tilt", float("nan"))}),
+        AssertionOutcome("climbedToOrbit", orbit_ut is not None, orbit_ut,
+                         {"periapsis": getattr(state, "ascent_periapsis", float("nan")),
+                          "apoapsis": getattr(state, "ascent_apoapsis", float("nan"))}),
+        AssertionOutcome("parkRevolutionsOnRails",
+                         bool(getattr(state, "coast_done_ut", None) is not None
+                              and _is_finite(revs)
+                              and revs >= params.coast_min_revolutions), revs,
+                         {"min": params.coast_min_revolutions,
+                          "periodSeconds": getattr(state, "coast_period", float("nan")),
+                          "endUt": getattr(state, "coast_done_ut", None),
+                          "dropsOutOfWarp": getattr(state, "coast_breaks", 0)})]
+    return rows + evaluate_mkp_assertions(frames, params.flight,
+                                          state=getattr(state, "trip", None))
+
+
+# ---------------------------------------------------------------------------
 # AIR-1 aircraft circuit (mission air1_runway_circuit). Pure.
 # ---------------------------------------------------------------------------
 #
