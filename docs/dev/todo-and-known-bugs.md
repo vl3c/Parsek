@@ -2212,6 +2212,41 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
+## MP-SYNC-TICKS: a flight goes out as soon as it is committed, and a look at an old save changes nothing [BUILT 2026-12-23, branch `mp/r3e-17-sync-ticks`; multiplayer R3E-17, design 7.5; no player-visible change: race saves only, and no rival is shown yet]
+
+What: `RaceSyncDriver` works for as long as a scene of a race save lasts. It shares at the scene's start,
+within a second after a commit, once a minute (not in flight), and for up to 2 s when the player leaves a flight for the main
+menu. Before, it ran once per scene and never in a flight.
+
+Decided in it:
+
+- **A look at an older save changes nothing for the others; playing on in it does.** The game keeps a number
+  made of the content of the loaded save (`IPublicStateSource.ChangeToken`: the flights that count with their
+  ends, and the ledger rows). While that is the same, a standing that says less than the last one
+  is held (`[RaceSync] not shared: reason=withdrawal`). Only loading a save sets the number anew, never a scene change.
+  A flight taken back in the newest save is shared at once; before, it waited for the next new flight.
+- **A flight writes the own mirror only**, in parts of 2 ms a frame, and touches nothing of the shared folder.
+  In the first scene after the main menu even that waits (`not-asked`): the folder may hold a newer number.
+- **What a rival sent may not be taken in before the own flight is out** (`SyncResult.ImportHold`,
+  `[RaceSync] import held: reason=...`): a mission is flown or not merged, a Re-Fly is open, files are not written yet. A
+  file that is damaged or missing does not hold it, or the rivals would stay away for good.
+- **The last run before the main menu hangs on the race scenario's own handler** of the scene request. Stock
+  destroys the scenario modules in a handler of the same event, and the race host's is older than that.
+- **A kept flight stays shared after a save in flight** and after a reload, both of which take its mark off
+  (`EffectiveState.HasFlightKeptForMerge` also counts what the newest standing lists).
+- A state is logged once per scene and then when it changes, or a poll a minute would fill the log.
+
+Known limits: when the game ends within a second after a discard, the next start holds that withdrawal until
+the player does something new. The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
+recordings, on the build machine).
+
+Owed: R3E-18 (the import, behind `ImportHold`, with the source gate that no step of it runs in flight); R3E-21 (it
+keeps the ids of the standings it prunes: a flight that no own standing lists counts as new); R4-09 (Sync now, the
+status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
+first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
+
+Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight).
+
 ## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
 
 What: `IRaceTransport` is the way between the shared folder and the save's race directory while a game is
@@ -2227,19 +2262,17 @@ Decided in it:
 - **What is out is read from the folder at every tick**, with a mark in the own index to spare the comparing. So a
   copy that is cut off anywhere goes on from what is there.
 - **A new standing is held** while the folder has a higher number of this player than the own mirror
-  (`shared-newer:`), and while it would only take flights back (`withdrawal`): some of the last standing's
-  are gone and each it has was in some own standing before. The own mirror does not get it either. Only one
-  written while the folder was away can have a number that is taken.
+  (`shared-newer:`), and while an older save is only looked at (`withdrawal`, MP-SYNC-TICKS). The own mirror
+  does not get it either. Only one written while the folder was away can have a number that is taken.
 - **Another race's folder, and one that says nothing of the race or of this player, gets nothing.** An unplugged
   drive is `offline`, one WARN, and is never made anew as an empty folder, also when it goes away in the
   middle of a copy.
-- **A file kept online is opened in the fourth poll that finds it so**, counted over scenes: a scene that
-  ends drops the requests and not the count.
+- **A file kept online is opened in the fourth poll that finds it so** (one a minute, and one at each scene
+  start), counted over scenes: a scene that ends drops the requests and not the count.
 - **No file of the shared folder is open during a flight:** every scene request stops the exchange.
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
-Owed: R3E-17 (the withdrawal decided by what changed, the 60 s poll, the copy on the way to the main menu:
-today a flight goes out at the next scene that is not one); R3E-18 (the first import before the first standing of a
+Owed: R3E-18 (the first import before the first standing of a
 player with none in the folder; lengths and write times in a listing); R3E-29 (the end of `shared-newer:`
 for a save that lost its history; until then such a seat shares nothing); R3E-20 (`conflict:`, a second
 computer, a file that was changed there while its name stayed, which nothing notices today); R3E-21 (left
@@ -2265,15 +2298,14 @@ Decided in it:
 - **What was shared last is read from the newest own standing**, not from `local.cfg`.
 - **A mission that was shared and is not ready is never left out**, or rivals would read it as
   withdrawn: MP-SHARED-STAYS.
-- **Nothing is exported in flight.** A mission flown on, and a quickload into one, take its committed
-  flights out of the effective ones until the merge. A mission that waits for its merge is `not-merged`.
+- **A mission that waits for its merge is `not-merged`.** Flown on, or quickloaded into, it takes its committed
+  flights out of the effective ones until the merge. What is exported in flight: MP-SYNC-TICKS.
 - **The stamp is when the newest change was first seen**, never before the standing it repeats, unless that one is
   ahead of the clock. More than 5 minutes ahead of it, a standing with the note `clock-set-right` follows.
 - **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
-  could not be written is tried again at the next scene. Each is a WARN once.
+  could not be written is tried again at the next poll. Each is a WARN once.
 
-Owed: R3E-17 (ticks after a commit and in flight, and the standing of an older save, which MP-COPY-OUT
-holds by a rule that is too broad in one way and too narrow in another); R3E-18 (a game that just joined must not write before its first
+Owed: R3E-18 (a game that just joined must not write before its first
 import; today it does when the folder has no standing of its player);
 R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
 about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
@@ -2308,7 +2340,7 @@ flight).
 A save made while a mission is flown on holds that mission twice, and a load that cannot read an older file drops
 the flight from the committed copy alone (`ParsekScenario.ResolveUnreadableSidecarSetAside`). While the other
 copy keeps it for the merge, which reads the file again, the mission is `not-merged` and carried whole
-(`EffectiveState.HasFlightKeptForMerge`). Before, one standing withdrew the flight and a later one added it
+(`EffectiveState.HasFlightKeptForMerge`), also after a save in flight (MP-SYNC-TICKS). Before, one standing withdrew the flight and a later one added it
 back with a new date.
 
 Known limit: a flight that both copies drop leaves the race although nobody discarded it. That is one whose file is

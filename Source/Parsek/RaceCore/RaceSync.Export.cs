@@ -40,6 +40,7 @@ namespace Parsek
             string reason;
             if (!RaceFreeze.WritesAllowed(out reason))
                 return RaceReadReasons.FrozenPrefix + reason;
+            NoteLoadedContent(ports, inputs.Memory);
             if (inputs.RaceFormat == 0)
                 return ReasonNoRaceFile;
             HashSet<string> payload, treeFiles;
@@ -52,7 +53,7 @@ namespace Parsek
             // that is not.
             inputs.Memory.Files.KeepOnly(payload);
 
-            PublicStateResult snapshot = ports.Own.Snapshot();
+            PublicStateResult snapshot = ports.Own.Snapshot(inputs.Mirror.Latest?.Recordings.ConvertAll(r => r.Id));
             PublicState state = result.PublicState = snapshot.Shared;
             if (state == null)
                 return snapshot.NotReadyReason;
@@ -93,7 +94,7 @@ namespace Parsek
                 if (missing != null)
                     return missing;
             }
-            LogCarried(carried);
+            result.Carried = Describe(carried);
 
             foreach (PublicTree tree in state.Trees)
             {
@@ -115,7 +116,7 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
-            string hold = HoldNewStanding(inputs, latest, next);
+            string hold = HoldNewStanding(ports, inputs, latest, next);
             if (hold != null)
                 return hold;
             // Never over a file that is there: a number is given out once.

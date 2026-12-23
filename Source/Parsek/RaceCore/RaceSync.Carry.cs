@@ -72,12 +72,10 @@ namespace Parsek
             next.Trees.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
         }
 
-        private static void LogCarried(CarriedRows carried)
+        private static string Describe(CarriedRows carried)
         {
-            if (carried.Trees.Count == 0)
-                return;
-            ParsekLog.Info("RaceSync", "carried trees=" + carried.Trees.Count.ToString(CultureInfo.InvariantCulture)
-                + " reasons=" + string.Join(",", new SortedSet<string>(carried.Reasons, StringComparer.Ordinal)));
+            return carried.Trees.Count == 0 ? null : "carried trees=" + carried.Trees.Count.ToString(CultureInfo.InvariantCulture)
+                + " reasons=" + string.Join(",", new SortedSet<string>(carried.Reasons, StringComparer.Ordinal));
         }
 
         private static void CopyName(Dictionary<string, string> from, Dictionary<string, string> to, string id)

@@ -232,6 +232,9 @@ namespace Parsek
         /// </summary>
         public static ParsekScenario Instance => s_instance;
 
+        /// <summary>What kind of load this instance came from; null before its OnLoad knows.</summary>
+        internal LoadKind? LoadedAs { get; private set; }
+
         /// <summary>Clears the <see cref="Instance"/> back-reference. Unit tests only.</summary>
         internal static void ResetInstanceForTesting()
         {
@@ -1478,7 +1481,10 @@ namespace Parsek
             // return each reach the session here (design-mission-rewatch.md 5.3, 6.3).
             RewatchSession.OnScenarioLoad(HighLogic.LoadedScene, coldReason);
             if (earlyLoadKind != EarlyLoadKind.InSession)
-                LogLoadClassification(earlyLoadKind, LoadReconcilePolicy.ToLoadKind(earlyLoadKind), classification);
+            {
+                LoadedAs = LoadReconcilePolicy.ToLoadKind(earlyLoadKind);
+                LogLoadClassification(earlyLoadKind, LoadedAs.Value, classification);
+            }
 
             // A save-file load replaces everything from the save (design 4.1): the cold
             // branch below runs, and the handoff the torn-down scenario captured is not
@@ -1851,7 +1857,10 @@ namespace Parsek
                 earlyLoadKind, isRevert, isFlightToFlight, utWentBackwards);
             ctx.RefinedLoadKind = refinedLoadKind;
             if (earlyLoadKind == EarlyLoadKind.InSession)
+            {
+                LoadedAs = refinedLoadKind;
                 LogLoadClassification(earlyLoadKind, refinedLoadKind, classification);
+            }
 
             // The saveStamp canary (design 4.1): an in-session read of a save this
             // process did not write last is a load no stock path announced. One Warn;

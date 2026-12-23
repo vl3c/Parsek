@@ -1884,7 +1884,9 @@ flight that was merged and is not superseded, retired or discarded. So:
 - A load that drops flights (a quickload, a loaded older save) drops them from the next standing
   (principle 7; the co-op rule "shared stays shared" is gone because nothing depends on a shared
   flight). That standing is written once the player does something new in the older save, a flight
-  or anything else that changes its history. Walking from building to building, into the Tracking
+  or anything else that changes its history. An older save is one that lacks a flight of the newest
+  standing or has an earlier version of it that ends sooner. A mission still in the air there is
+  nothing new until it is merged or discarded. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
   Station and back is nothing new, although the game loads its data again each time. Looking into an
   old save and going back to the newest one leaves the race untouched. A date that comes back that
   way keeps the standing it first appeared in (`since`, 7.11). The player is told once, after the

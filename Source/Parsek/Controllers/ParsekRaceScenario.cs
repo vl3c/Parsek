@@ -79,9 +79,31 @@ namespace Parsek
                 keptNode.nodes.Count, handled));
         }
 
+        /// <summary>
+        /// Unity's message. A handler of its own and not the race host's: decompiled KSP 1.12.5,
+        /// <c>EventData.Fire</c> calls the newest handler first, and <c>ScenarioRunner</c>'s own
+        /// <c>OnGameSceneLoadRequested</c> destroys every scenario module. This one is newer than that, so the
+        /// save's flights can still be asked for, and the merge of a flight that is left for the main menu
+        /// is done (<c>SceneExitInterceptor</c>, before stock fires the event).
+        /// </summary>
+        public void Start()
+        {
+            GameEvents.onGameSceneLoadRequested.Add(EndSync);
+        }
+
+        private void EndSync(GameScenes scene)
+        {
+            RaceSyncDriver sync = RaceSession.Current?.Sync;
+            if (scene == GameScenes.MAINMENU)
+                sync?.Leave();
+            else
+                sync?.Stop();
+        }
+
         /// <summary>Unity's message as the scene ends: the race session goes with its scene.</summary>
         public void OnDestroy()
         {
+            GameEvents.onGameSceneLoadRequested.Remove(EndSync);
             session?.Detach();
         }
 

@@ -30,7 +30,6 @@ namespace Parsek.Tests
         private FakeRaceTransport transport;
         private FakePublicState source;
         private SyncMemory memory;
-        private bool holdWithdrawal;
 
         public RaceSyncCopyOutTests()
         {
@@ -64,7 +63,7 @@ namespace Parsek.Tests
             transport = new FakeRaceTransport(store, Pc, folder) { Missing = transport != null && transport.Missing };
         }
 
-        private RaceSyncDriver Begin()
+        private RaceSyncDriver Begin(bool loadedSave = false)
         {
             logLines.Clear();
             transport.Sent.Clear();
@@ -76,16 +75,16 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
-                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, HoldWithdrawal = holdWithdrawal,
+                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, LoadedSave = loadedSave,
                 Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
             });
             return driver;
         }
 
         /// <summary>One scene, stayed in until everything is done.</summary>
-        private void Session()
+        private void Session(bool loadedSave = false)
         {
-            RaceSyncDriver driver = Begin();
+            RaceSyncDriver driver = Begin(loadedSave);
             for (int frame = 0; driver.Step(); frame++)
                 Assert.True(frame < 1000, "it does not end");
             driver.Stop();
@@ -403,9 +402,8 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AStandingThatOnlyTakesFlightsBack_Waits_ForOneMoreFlight()
+        public void AStandingThatTakesFlightsBack_Waits_WhileAnOlderSaveIsOnlyLookedAt()
         {
-            holdWithdrawal = true;
             source.Flights.Add(b);
             transport.Missing = true;
             Session();
@@ -416,7 +414,7 @@ namespace Parsek.Tests
             StartGame();
             source.Flights.Remove(b);
             a.Version = 7;
-            Session();
+            Session(true);
             Assert.Contains(logLines, l => l.Contains("not shared: reason=withdrawal"));
             AssertState("Held reason=withdrawal left=0");
             Assert.Equal(new[] { "000001.pstd" }, SharedStandings());
@@ -425,7 +423,7 @@ namespace Parsek.Tests
             // And today's save again.
             source.Flights.Add(b);
             a.Version = 1;
-            Session();
+            Session(true);
             Assert.Contains(logLines, l => l.Contains("nothing new: digest="));
             AssertState("UpToDate left=0");
 
@@ -442,7 +440,6 @@ namespace Parsek.Tests
         [InlineData(true)]
         public void AFlightThatWasReplacedSince_IsNoNewOne(bool inANewGame)
         {
-            holdWithdrawal = true;
             source.Flights.Add(b);
             Session();
             source.Flights.Remove(b);
@@ -456,7 +453,7 @@ namespace Parsek.Tests
             source.Flights.Add(b);
             for (int scene = 0; scene < 2; scene++)
             {
-                Session();
+                Session(scene == 0);
                 Assert.Contains(logLines, l => l.Contains("not shared: reason=withdrawal"));
                 Assert.Empty(transport.Sent);
                 Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);

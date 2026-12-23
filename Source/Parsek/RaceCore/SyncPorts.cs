@@ -34,7 +34,7 @@ namespace Parsek
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
-        /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick does once.</summary>
+        /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
         /// <summary>What was warned of in this visit of the save, each once.</summary>
         internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
@@ -42,6 +42,14 @@ namespace Parsek
         internal string LoggedShare;
         /// <summary>The files of missions that cannot be read whose bytes were found to be right.</summary>
         internal readonly HashSet<string> Verified = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>A save was loaded, and <see cref="LoadedContent"/> is not taken yet.</summary>
+        internal bool JustLoaded;
+        /// <summary>
+        /// The <see cref="IPublicStateSource.ChangeToken"/> of the save as it was loaded, until the player does
+        /// something in it. While it stands, a state that says less than the newest standing is a look at
+        /// an older save (design 7.5). A scene change must not move it.
+        /// </summary>
+        internal ulong? LoadedContent;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -49,11 +57,15 @@ namespace Parsek
     {
         internal string PlayerId;
         internal string RaceId;
+        /// <summary>This scene came from loading a save, not from another scene of the game.</summary>
+        internal bool LoadedSave;
         /// <summary>
-        /// A standing that only takes flights back is not written: an older save was loaded, and a look at
-        /// it costs nothing (design 7.5). R3E-17 replaces this with what tells the look from playing on.
+        /// A mission is being flown: the shared folder is left alone, because an open file of it can hold the
+        /// game up, and nothing of a rival is taken in.
         /// </summary>
-        internal bool HoldWithdrawal;
+        internal bool InFlight;
+        /// <summary>The player goes to the main menu: this is the last run, and nothing of a rival is taken in.</summary>
+        internal bool Leaving;
         /// <summary>The race's own format (its <c>race.cfg</c>), which it keeps for life; 0 when that file did not read.</summary>
         internal int RaceFormat;
         internal StandingLook Look;
@@ -107,6 +119,13 @@ namespace Parsek
         internal ShareState Share;
         internal string ShareReason;
         internal int ShareLeft;
+        /// <summary>Which missions went in as they were last shared, and why; null with none.</summary>
+        internal string Carried;
+        /// <summary>
+        /// Why nothing of a rival may be taken in now; null when it may. A flight this player flew before the
+        /// rival's result could be seen must be out before it is (design 7.5).
+        /// </summary>
+        internal string ImportHold;
         /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
         /// <summary>The race's screen messages, for one poster to say.</summary>

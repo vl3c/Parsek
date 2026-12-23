@@ -277,9 +277,10 @@ namespace Parsek.Tests
             rewatching = true;
             Assert.False(driver.Step());
             AssertNothingWritten("stopped, reason=frozen:rewatch");
+            // And what waited comes in the first frame after it.
             rewatching = false;
-            Assert.False(driver.Step());
-            Session();
+            Assert.True(driver.Step());
+            while (driver.Step()) { }
             Assert.Equal(1, Newest().Seq);
         }
 

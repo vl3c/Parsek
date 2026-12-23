@@ -666,7 +666,7 @@ Lands in R3E-01's pull request.
     its committed flights are out of ERS until the merge.
   - **No export in the FLIGHT scene.** A quickload or a mission flown on takes that mission's committed
     flights out of ERS while it is flown. R3E-17's flight ticks need an answer to that first. Since R3E-27
-    the source also asks the mission that is being flown and names it `not-merged`; no tick has tried it. The other scenes export once, when their load is over.
+    the source also asks the mission that is being flown and names it `not-merged`, and since R3E-17 the driver works in every scene.
   - **`own/index.cfg`** holds `indexVersion` and per file its name, proof and the save's bytes it comes from
     (`Prec:<hash>`, `Ghost:<hash>`, `Vessel:<hash>`). It is written at the end of a derive round and every
     64 files; losing it costs deriving again. `copiedOut` and `unkeptSince` come with their tasks. A
@@ -1204,13 +1204,12 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     - `withdrawal`: every flight in the new standing was in the last one and at least one is gone, by id.
       A flight is new when NO own standing lists its id (`OwnMirrorState.Flights`), not when the last one
       does not: an older save holds flights that a merged Re-Fly has replaced since.
-      `SyncInputs.HoldWithdrawal` turns it on, and `RaceSession.StartSync` does. It is not R3E-17's rule,
-      and misses it on both sides. It holds more: a merged Re-Fly or an optimizer merge that only takes ids
+      **Replaced by R3E-17**, which has no `HoldWithdrawal`; what follows says why. This rule missed the
+      wanted one on both sides. It holds more: a merged Re-Fly or an optimizer merge that only takes ids
       away waits for the next new flight too, and a change that is no flight (a milestone, a name) does not
       release it. It holds less: a look at an older save is taken for playing on when that save has a
       flight no own standing lists, because the flight was never shared or because R3E-21 pruned every
-      standing that listed it. **R3E-17** replaces it with its change token, and drops the input; if
-      R3E-21 lands first, its prune has to keep the ids.
+      standing that listed it. R3E-21's prune has to keep the ids.
   - **Whose folder it is** is asked at every tick: another race's `race.cfg` (`other-race`), one that
     does not read (`shared-race:<reason>`), or neither that file nor the own `players/<id>/`
     (`no-race`: a wrong folder, or an empty mount point) gets nothing.
@@ -1308,6 +1307,68 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   The 60 s poll runs through R3E-16's transport, so its online-only files are held to the poll
   budget and the rest to the frame budget (R3E-16); every tick that imports (load, scene
   entry, the poll, Sync now) runs outside flight, so the stall of an open never hits a flight.
+- **As built** (branch `mp/r3e-17-sync-ticks`; todo id `MP-SYNC-TICKS`; `RaceSyncDriver`, `RaceSync.Holds.cs`),
+  where the text above is wrong or the next tasks need to know more:
+  - **No `TickKind` and no scene hooks.** `ParsekRaceBoot.DecideWhenLoaded` starts the driver in every scene of
+    a race save, FLIGHT and the editors included, and calls `Step()` in every frame until the scene ends. Once
+    a second `Step` looks whether there is a reason to work: `ChangeToken()` differs from the last run's (a commit: one
+    run, the folder is not asked again), or 60 s have gone by since the last poll and nothing is at work. The
+    start of a scene and the first frame after a freeze are polls too. In FLIGHT there is no poll. A clock that is
+    set back counts as time gone by. `ParsekKSC` and `ParsekTrackingStation` are not touched. R4-09 adds
+    `RequestSyncNow()` as one more caller of `RaceSyncDriver.Poll`, R6-10 replaces `PollEvery`.
+  - **The seams of the import (R3E-18).** "A poll begins" is `RaceSync.Ask`, reached when
+    `SyncMemory.Shared` is null; the driver nulls it in `Poll` and nowhere else. The import itself goes into
+    `RaceSync.Run`, after `HoldImport`, and only while `SyncResult.ImportHold` is null. Work over many frames
+    goes beside `RaceSync.CopyOut` in `RaceSyncDriver.CopySome`, which is never called in flight. The planned
+    source gate (no import step is called from a FLIGHT path) comes with the first import step: today
+    `RaceSyncTickTests` proves that a flight never touches the transport and that `ImportHold` is `in-flight`
+    there.
+  - **`ImportHold`**: `asking`, `in-flight`, `leaving`, `deriving`, `not-merged` (`HasPendingFlight()`: a mission that is
+    flown, pending or parked), the reason of a run that read no state (`re-fly`, `no-race-file`, `own-mirror:...`,
+    `frozen:...`), or `own-flight:<reason>` for a flight of the state, or of a held mission whose reason can
+    pass, that no own standing lists or that the newest lists with an earlier end. Can pass:
+    `files-dirty`, `not-merged`, `file-unread`, `write:...` (`PublicTreeNotReady.CanPass`). **Not** a malformed hash
+    (`no-trajectory`), against the text above, nor `file-missing`: neither is known to end, and the rivals would
+    be kept away for good. A change of it is one log line, `import held: reason=...` / `import free`.
+  - **The look at an older save.** `ChangeToken()` is a `ulong`: a sum of hashes over the effective recordings (id and
+    end) and ledger rows (id), so it does not depend on the order. The end is in it because a flight that is flown on in place keeps
+    its id. The rows a load books by itself are left out (the three `...Initial`, `StockPoolAdjustment`, `KerbalAssignment`,
+    `KerbalStandIn`): a cold load gives them new ids. The base is `SyncMemory.LoadedContent`, taken at the first
+    run after a load of kind `Cold` or `QuickloadFlight` (`ParsekScenario.LoadedAs`) and dropped when the token
+    differs and no mission is flown or waits for its merge: those take their flights out of ERS, which is no doing yet.
+    While it stands, a standing is held (`withdrawal`) when it says LESS than the newest one: a flight of that
+    one is gone, or ends earlier, as in a save from before it was flown on. A new name or a clock
+    correction waits with it, but in a save that lacks nothing they go out. So a merged Re-Fly, an optimizer
+    merge or a discard in today's save is no longer held.
+  - **One exception:** a state with a flight that no own standing ever listed is never held. The player played on in that save
+    before, and the game ended before it could be shared; without this the next start would hold it until
+    something new is done. **R3E-21** must therefore keep the ids of what it prunes, or a look at an older save
+    can pass for playing on.
+  - **What stays open there:** when the game ends between a doing without a new flight (a discard) and its export,
+    which is about a second, the next start takes the save for a look and waits for the next doing.
+  - **A kept flight and the save in flight.** `Recording.SidecarUnreadableKept` goes with a save in flight and
+    with every load, while the committed copy still lacks the flight. `Snapshot(sharedFlights)` therefore gets the
+    ids of the newest standing: a waiting copy that holds one of them which the committed copy lacks keeps
+    the mission `not-merged` without the mark, unless a Re-Fly replaced it or a rewind retired it.
+  - **In flight** the run is cut up: `IPublicStateSource.Prepare()` makes the tree file of one mission a call, 2 ms a frame,
+    and the next `Snapshot` takes them (measured on 110 recordings in 18 missions: 11 ms in one piece, 2.5 ms
+    prepared, the longest single mission 7 ms). What cannot be cut: one mission, one step of deriving (reading one
+    sidecar file), and the write of the standing. The transport gets no call at all. `Share` says
+    `Held reason=in-flight` while a standing waits.
+  - **`not-asked`:** a game that begins in a flight has not asked the folder which numbers it holds. The new
+    standing waits until the next scene; the flight files are made meanwhile, and it is dated by when it was first
+    seen.
+  - **Leaving for the main menu:** `RaceSyncDriver.Leave()`, up to 2 s for the export and the copy together.
+    Called by `ParsekRaceScenario`'s own handler of `onGameSceneLoadRequested`, not by the race host: decompiled
+    KSP 1.12.5, `EventData.Fire` runs the newest handler first, and `ScenarioRunner.OnGameSceneLoadRequested`
+    destroys every scenario module. The host's handler is the oldest, so by then the session was detached: its
+    `Sync.Stop()` could miss, and the supersedes and tombstones were gone. The new handler is always newer than
+    `ScenarioRunner`'s. It is the one exception to OV-51 and decides nothing about the game being entered. The merge is done by then (`SceneExitInterceptor`, before stock fires the event). A flight that was
+    left without a decision or without saving is still pending, so nothing of it goes out.
+  - **`lastSyncRealTime`** is written at the end of a poll that found this race's folder, so not for `offline`,
+    `no-race` or `other-race`, and not after a commit tick. `RaceSession.Local` keeps the value of the scene's start.
+  - **The log** says each state once and then only when it changes, or a poll a minute would fill it. "public
+    state" and "carried trees" came in every run before.
 
 ### R3E-18 Import: copy-in, completeness and the verdict
 

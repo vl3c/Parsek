@@ -210,7 +210,7 @@ namespace Parsek.Tests
                 folder.Files["own/standings/x" + i] = new byte[0];
             var driver = new RaceSyncDriver(folder);
             string[] lines = Said(driver);
-            Assert.Equal(3, lines.Length);
+            Assert.Equal(4, lines.Length);
             Assert.Contains("own mirror: standings=2 latest=3 chain=ok gaps=1 ignored=6 refused=0", lines[0]);
             Assert.Contains("own mirror ignored: x0:unknown, x1:unknown, x2:unknown, x3:unknown, x4:unknown, ...", lines[1]);
             Assert.Empty(Said(driver));

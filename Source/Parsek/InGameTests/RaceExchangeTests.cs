@@ -72,7 +72,7 @@ namespace Parsek.InGameTests
             var index = new OwnMirrorIndex();
             var source = new RaceExportSource(index, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
             var first = new Dictionary<string, string>();
-            PublicState state = source.Snapshot().Shared;
+            PublicState state = source.Snapshot(null).Shared;
             if (state == null || state.Recordings.Count == 0)
             {
                 InGameAssert.Skip("requires a committed flight and no open Re-Fly");
@@ -94,7 +94,7 @@ namespace Parsek.InGameTests
                 yield return null;
                 clock.Restart();
             }
-            state = source.Snapshot().Shared;
+            state = source.Snapshot(null).Shared;
             foreach (PublicRecording rec in state.Recordings)
                 InGameAssert.IsTrue(rec.PrecName != null && rec.GhostName != null, "a flight without its files' names: " + rec.Id);
             foreach (PublicTreeNotReady held in state.NotReadyTrees)
@@ -104,7 +104,7 @@ namespace Parsek.InGameTests
             // Another source knows no name yet, so it derives every file again.
             int same = 0;
             var other = new RaceExportSource(new OwnMirrorIndex(), ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
-            Func<bool> again = other.Derive(other.Snapshot().Shared, file =>
+            Func<bool> again = other.Derive(other.Snapshot(null).Shared, file =>
             {
                 InGameAssert.AreEqual(first[file.Id + file.Suffix], file.Hash, "the name the second time: " + file.Id);
                 same++;

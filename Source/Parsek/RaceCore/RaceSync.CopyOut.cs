@@ -16,8 +16,6 @@ namespace Parsek
         /// everything in that one is gone.
         /// </summary>
         internal const string SharedNewerPrefix = "shared-newer:";
-        /// <summary>The new standing would only take flights back, and nothing says yet that this is meant.</summary>
-        internal const string ReasonWithdrawal = "withdrawal";
         /// <summary>Followed by the name of a file that is in the shared folder with other bytes.</summary>
         internal const string ConflictPrefix = "conflict:";
         /// <summary>The folder's <c>race.cfg</c> is another race's.</summary>
@@ -44,7 +42,7 @@ namespace Parsek
         /// </summary>
         private static bool IsAsking(SyncPorts ports, SyncInputs inputs)
         {
-            if (ports.Transport == null || !RaceFreeze.WritesAllowed(out _))
+            if (ports.Transport == null || inputs.InFlight || !RaceFreeze.WritesAllowed(out _))
                 return false;
             if (inputs.Memory.Shared == null)
                 Ask(ports.Transport, inputs);
@@ -98,6 +96,14 @@ namespace Parsek
                 return;
             }
             SharedOwnFiles shared = inputs.Memory.Shared;
+            if (inputs.InFlight)
+            {
+                foreach (int seq in inputs.Mirror.Standings.Keys)
+                    result.ShareLeft += inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(seq)) ? 0 : 1;
+                result.ShareReason = result.ShareLeft > 0 ? HoldInFlight : null;
+                result.Share = result.ShareLeft > 0 ? ShareState.Held : ShareState.UpToDate;
+                return;
+            }
             if (shared == null)
             {
                 result.Share = ShareState.Held;
@@ -122,26 +128,6 @@ namespace Parsek
             result.Share = shared.Stop == RaceReadReasons.Offline ? ShareState.Offline
                 : result.ShareReason != null ? ShareState.Held
                 : result.ShareLeft > 0 || result.Outcome == SyncOutcome.Deriving ? ShareState.Sending : ShareState.UpToDate;
-        }
-
-        /// <summary>
-        /// Why the new standing is not written; null when it may be. Its flights' files are, so nothing is
-        /// made twice when the hold is over.
-        /// </summary>
-        private static string HoldNewStanding(SyncInputs inputs, Standing latest, Standing next)
-        {
-            SharedOwnFiles shared = inputs.Memory.Shared;
-            if (shared != null && shared.HighestSeq > inputs.Mirror.HighestSeq)
-                return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
-            if (!inputs.HoldWithdrawal || latest == null)
-                return null;
-            // Judged by the ids: an older save also holds older versions of the flights it still has, and
-            // flights that were replaced since. Those were listed once, so they are no new ones.
-            if (!next.Recordings.TrueForAll(r => inputs.Mirror.Flights.Contains(r.Id)))
-                return null;
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            next.Recordings.ForEach(r => ids.Add(r.Id));
-            return latest.Recordings.TrueForAll(r => ids.Contains(r.Id)) ? null : ReasonWithdrawal;
         }
 
         /// <summary>Takes the oldest standing that is not out yet. False when there is none.</summary>

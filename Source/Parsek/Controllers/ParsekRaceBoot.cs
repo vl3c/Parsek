@@ -8,9 +8,8 @@ using UnityEngine;
 namespace Parsek
 {
     /// <summary>
-    /// The race gate's host (multiplayer plan R1-04): the one process-lifetime race addon and the
-    /// one race handler of <c>onGameSceneLoadRequested</c>. It decides <see cref="RaceGate"/> twice
-    /// per scene.
+    /// The race gate's host (multiplayer plan R1-04): the one process-lifetime race addon. It
+    /// decides <see cref="RaceGate"/> twice per scene.
     ///
     /// <para>At the request, before anything of the new scene exists, from the game being ENTERED:
     /// the flight cache for a resumed flight (<see cref="EntersFlightCache"/>), the game stock has
@@ -32,8 +31,8 @@ namespace Parsek
     /// plan R2-08).</para>
     ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
-    /// (<see cref="RaceSyncDriver"/>), and keeps what the exchange remembers of the save across its
-    /// scenes.</para>
+    /// (<see cref="RaceSyncDriver"/>; <see cref="ParsekRaceScenario"/> ends it with the scene),
+    /// and keeps what the exchange remembers of the save across its scenes.</para>
     ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
@@ -127,7 +126,6 @@ namespace Parsek
         private void OnSceneRequest(GameScenes scene)
         {
             requestSerial++;
-            RaceSession.Current?.Sync.Stop();
             if (scene == GameScenes.MAINMENU)
                 syncKey = transportKey = null;
             DecideAtRequest(scene, scene == GameScenes.MAINMENU
@@ -218,27 +216,27 @@ namespace Parsek
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
-            if (session == null || !SharesIn(scene))
+            if (session == null)
                 yield break;
-            StartSync(session, game.SaveFolder);
-            while (session.Sync.Step())
+            StartSync(session, game.SaveFolder, scene == GameScenes.FLIGHT, CameFromSave(ParsekScenario.Instance?.LoadedAs));
+            // For as long as the scene lasts: there is a poll every minute, and more to share after each commit.
+            while (serial == requestSerial && RaceSession.Current == session)
             {
+                session.Sync.Step();
                 yield return null;
-                if (serial != requestSerial || RaceSession.Current != session)
-                    yield break;
             }
         }
 
         /// <summary>
-        /// Not in flight: a quickload or a mission flown on takes that mission's flights out of the
-        /// committed ones until the merge, and rivals would be told that they are gone.
+        /// Whether a load of this kind can have brought an older timeline in. A scene change cannot, nor a
+        /// revert or a rewind: they keep what was committed.
         /// </summary>
-        internal static bool SharesIn(GameScenes scene)
+        internal static bool CameFromSave(LoadKind? loadedAs)
         {
-            return scene != GameScenes.FLIGHT;
+            return loadedAs == LoadKind.Cold || loadedAs == LoadKind.QuickloadFlight;
         }
 
-        internal void StartSync(RaceSession session, string saveFolder)
+        internal void StartSync(RaceSession session, string saveFolder, bool inFlight, bool loadedSave)
         {
             string key = saveFolder + "|" + session.Link.RaceId + "|" + session.Link.PlayerId;
             if (key != syncKey)
@@ -254,7 +252,7 @@ namespace Parsek
                 transport = session.OpenTransport();
                 transportKey = key;
             }
-            session.StartSync(exportSource, transport, syncMemory);
+            session.StartSync(exportSource, transport, syncMemory, inFlight, loadedSave);
         }
 
         /// <summary>The mission that is being flown, or null.</summary>

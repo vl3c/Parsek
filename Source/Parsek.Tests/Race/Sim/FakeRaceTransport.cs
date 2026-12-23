@@ -25,6 +25,10 @@ namespace Parsek.Tests.Race.Sim
 
         /// <summary>The folder is not there: a drive that is not plugged in.</summary>
         internal bool Missing;
+        /// <summary>How often the folder was asked anew.</summary>
+        internal int Polls => poll;
+        /// <summary>What a step waits for the disk, in milliseconds.</summary>
+        internal int StepMs;
         /// <summary>How many requests a step answers.</summary>
         internal int PerStep = int.MaxValue;
         /// <summary>Why a request for a path fails.</summary>
@@ -117,6 +121,7 @@ namespace Parsek.Tests.Race.Sim
 
         public void Step()
         {
+            System.Threading.Thread.Sleep(StepMs);
             foreach (KeyValuePair<string, Action> request in open)
                 Look(request.Key);
             foreach (KeyValuePair<string, Action> request in open.Where(o => !IsAsleep(o.Key)).Take(PerStep).ToArray())

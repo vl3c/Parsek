@@ -72,6 +72,11 @@ namespace Parsek
     {
         internal string TreeId;
         internal string Reason;
+        /// <summary>
+        /// The reason passes without a new load of the save, so its flights will be shared. A rival's result
+        /// waits until then; it would wait for good for a file that is damaged.
+        /// </summary>
+        internal bool CanPass;
         /// <summary>Its flights that count now, not fit to share; null when the mission could not be read.</summary>
         internal IReadOnlyList<PublicRecording> Recordings;
         /// <summary>

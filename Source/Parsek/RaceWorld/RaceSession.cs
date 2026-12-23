@@ -61,13 +61,16 @@ namespace Parsek
         /// </summary>
         /// <param name="transport">Null: nothing leaves this PC.</param>
         /// <param name="memory">Of this save and player.</param>
-        internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory)
+        /// <param name="inFlight">The scene is a flight.</param>
+        /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
+        internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, bool inFlight, bool loadedSave)
         {
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,
                 RaceId = Link.RaceId,
-                HoldWithdrawal = true,
+                InFlight = inFlight,
+                LoadedSave = loadedSave,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 LastStandingDigest = Local?.LastStandingDigest,
