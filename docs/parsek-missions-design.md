@@ -502,8 +502,9 @@ is `docs/dev/design-ui-basic-advanced.md` section 4.5. In short:
   relaunch after a confirm dialog; drawn in every Advanced state and greyed with its reason
   until the mission loops, has a built unit and a relaunch ahead, in a warp-capable scene.
 - The countdown on the summary targets the engine's ACTUAL next relaunch (off the real
-  `LoopUnitSet`, not the next faithful P-window); a warned countdown ends in `(!)` with the
-  warning in the summary's hover.
+  `LoopUnitSet`, not the next faithful P-window), also for a free loop and one that cannot line
+  up (`BuildSummaryNextLaunchText`); a warned countdown and an unaligned one end in `(!)` with
+  the reason in the summary's hover. No countdown while a station loop waits for its line-up.
 
 - `Profile` (both modes, at the right end of the title line, `Log` under it): opens the
   mission's Mission Profile window, a read-only tree of the flight's phases, burns and events
