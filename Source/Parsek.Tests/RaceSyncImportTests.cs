@@ -1777,6 +1777,58 @@ namespace Parsek.Tests
             Assert.Equal("1 shared flight left the game", messages[1]);
         }
 
+        /// <summary>In a flight the shared folder still has them. One that comes back before its end never left.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WhatLeftDuringAFlight_IsSaidAfterIt(bool oneComesBack)
+        {
+            Joined(true);
+            foreach (int i in new[] { 1, 2, 3 })
+                source.Flights.Add(new FakePublicState.Flight { Id = "v" + i, Tree = "t" + i });
+            WriteShared();
+            Poll();
+            FakePublicState.Flight back = source.Flights[1];
+            source.Flights.RemoveRange(1, 2);
+            RaceSyncDriver driver = Begin(inFlight: true);
+            source.Flights.Add(new FakePublicState.Flight { Id = "v4", Tree = "t4" });
+            int before = Exported();
+            Seconds(driver, 3);
+            Assert.Equal(before + 1, Exported());
+            Assert.Empty(messages);
+            if (oneComesBack)
+                source.Flights.Add(back);
+            Seconds(driver, 3);
+            driver.Stop();
+            Assert.Empty(messages);
+            Poll();
+            Assert.Equal(new[] { oneComesBack ? "1 shared flight left the game" : "2 shared flights left the game" }, messages);
+            Poll();
+            Assert.Single(messages);
+        }
+
+        /// <summary>A flight has no polls, and a save changes nothing that the player has.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AFlightWhoseFilesAreSavedLater_IsSharedASecondAfterTheSave(bool inFlight)
+        {
+            Joined(true);
+            WriteShared();
+            Poll();
+            RaceSyncDriver driver = Begin(inFlight);
+            source.Held["t1"] = "files-dirty";
+            source.Flights.Add(new FakePublicState.Flight { Id = "v1", Tree = "t1" });
+            Seconds(driver, 5);
+            int before = Exported(), snapshots = source.Snapshots;
+            Seconds(driver, 5);
+            Assert.Equal(snapshots, source.Snapshots);
+            source.Held.Clear();
+            Seconds(driver, 2);
+            Assert.Equal(before + 1, Exported());
+            driver.Stop();
+        }
+
         [Fact]
         public void AReFly_AndAMissionThatCannotBeRead_AreNoneThatLeft()
         {

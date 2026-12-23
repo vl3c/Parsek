@@ -76,6 +76,8 @@ namespace Parsek
             { RaceSync.ReasonOtherRace, "Nothing is shared: this folder holds another multiplayer game." },
             { RaceSync.ReasonNoRace, "Nothing is shared: this game is not in the folder." },
             { RaceSync.ReasonNoRaceFile, "Nothing is shared: this save's copy of the game's rules cannot be read." },
+            { RaceSync.SaveCopyPrefix, "Nothing is shared: this save is a copy. To share from this one, press Sync now." },
+            { RaceSync.ReasonTwoComputers, "Stopped: two computers write your files. Close the game on the other one, then press Sync now." },
             { RivalImport.ReasonNoSeat, "Nothing of yours is shared: this game already has four players." },
             { RaceSync.ReasonFirstImport, "Getting what the others shared. Your flights go out after that." },
             { RaceSync.ReasonOwnHistory, "Waiting for your own earlier shares to arrive in the folder." },

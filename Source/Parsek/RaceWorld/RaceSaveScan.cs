@@ -114,7 +114,8 @@ namespace Parsek
             ParsekLog.Info(Tag, "Continue: save=" + row.Save + " loads=" + row.Loads + " note=[" + row.Problem + "]");
         }
 
-        private static RaceSaveRow Read(string directory)
+        /// <summary>Null when the folder holds no multiplayer save. Throws what the file system throws.</summary>
+        internal static RaceSaveRow Read(string directory)
         {
             string path = Path.Combine(directory, SaveFile);
             if (!File.Exists(path) || PreParsekBackup.HasBackupSentinel(directory))

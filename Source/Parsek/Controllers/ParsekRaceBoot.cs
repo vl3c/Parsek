@@ -258,7 +258,7 @@ namespace Parsek
                 transport = session.OpenTransport();
                 transportKey = key;
             }
-            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(), inFlight, loadedSave);
+            session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(), inFlight, loadedSave, saveFolder);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>

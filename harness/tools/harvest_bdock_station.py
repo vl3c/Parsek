@@ -294,10 +294,15 @@ def scrub_env_launch_args(text: str):
 # same treatment as the envInfo launch arguments above. The game reads a folder it
 # cannot use as "ask for the folder again" (design 15.7), and a staging overlay can
 # substitute the token with the staged folder.
+# `saveFolder` names the save the file was last played in (R3E-20). A staged copy that
+# keeps it would read as the copy of a save that is still there and share nothing, so
+# the harvest drops the line; the game writes its own name when it is absent.
 RACE_LOCAL_PARTS = ("Parsek", "Race", "local.cfg")
 RACE_FOLDER_PATH_KEY = "sharedFolderPath"
+RACE_SAVE_FOLDER_KEY = "saveFolder"
 RACE_FOLDER_PATH_PLACEHOLDER = hlib.RACE_SHARED_TOKEN
 _RACE_FOLDER_PATH_RE = re.compile(r"^(\s*%s\s*=\s*)(.*?)\s*$" % RACE_FOLDER_PATH_KEY)
+_RACE_SAVE_FOLDER_RE = re.compile(r"^\s*%s\s*=" % RACE_SAVE_FOLDER_KEY)
 _ABSOLUTE_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|[\\/]|~)")
 _CFG_VALUE_RE = re.compile(r"^\s*([^=]+?)\s*=\s*(.*?)\s*$")
 
@@ -309,12 +314,15 @@ def looks_like_absolute_path(value: str) -> bool:
 
 
 def blank_race_folder_path(text: str):
-    """Reset every `sharedFolderPath = <value>` line to the placeholder; returns
-    (text, blanked). Only that key's value changes: every other byte, the line
-    endings included, stays."""
+    """Reset every `sharedFolderPath = <value>` line to the placeholder and drop
+    every `saveFolder` line; returns (text, changed lines). Every other byte, the
+    line endings included, stays."""
     out, blanked = [], 0
     for line in text.split("\n"):
         body, cr = (line[:-1], "\r") if line.endswith("\r") else (line, "")
+        if _RACE_SAVE_FOLDER_RE.match(body):
+            blanked += 1
+            continue
         m = _RACE_FOLDER_PATH_RE.match(body)
         if m and m.group(2) != RACE_FOLDER_PATH_PLACEHOLDER:
             out.append(m.group(1) + RACE_FOLDER_PATH_PLACEHOLDER + cr)
@@ -781,16 +789,17 @@ def harvest(save_dir: str, target_name: str, title: str, force: bool,
         _restore_named_versions(save_dir, target, normalized)
 
     # 3c) --keep-parsek, race saves only: the shared-folder path in local.cfg is
-    # the flying machine's path; reset it (see RACE_FOLDER_PATH_KEY).
+    # the flying machine's path; reset it, and drop the save's own folder name
+    # (see RACE_LOCAL_PARTS).
     local_cfg = os.path.join(target, *RACE_LOCAL_PARTS)
     if keep_parsek and os.path.isfile(local_cfg):
         new_text, blanked = blank_race_folder_path(_read_latin1(local_cfg))
         if blanked:
             with open(local_cfg, "wb") as fh:
                 fh.write(new_text.encode("latin-1"))
-            log("reset %s in %s to %s (%d line(s); the flying machine's folder path)"
+            log("reset %s in %s to %s and dropped %s (%d line(s); the flying machine's names)"
                 % (RACE_FOLDER_PATH_KEY, "/".join(RACE_LOCAL_PARTS),
-                   RACE_FOLDER_PATH_PLACEHOLDER, blanked))
+                   RACE_FOLDER_PATH_PLACEHOLDER, RACE_SAVE_FOLDER_KEY, blanked))
 
     # 4) belt-and-braces prune of any Parsek/backup dir that slipped in (e.g. at
     # the save root, not under a kept dir). In --keep-parsek mode only the

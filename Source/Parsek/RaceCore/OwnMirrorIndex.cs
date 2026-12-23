@@ -27,6 +27,7 @@ namespace Parsek
         private const string KeyCopiedOut = "copiedOut";
         private const string KeyUnkept = "unkeptSince";
         private const string KeyAwaited = "historyAwaitedSince";
+        private const string KeyRight = "rightAt";
         internal const string ReasonOtherVersion = "other-version";
 
         private sealed class Entry
@@ -52,6 +53,12 @@ namespace Parsek
         /// </summary>
         private Dictionary<string, DateTime> unkeptSince = new Dictionary<string, DateTime>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The size and write time (<see cref="RaceArrival.Stamps"/>) at which a file in the shared folder was last found
+        /// to be right. While it keeps them it is not opened again.
+        /// </summary>
+        private readonly Dictionary<string, string> rightAt = new Dictionary<string, string>(StringComparer.Ordinal);
+
         /// <summary>Since when the shared folder answers without own standings that were in it; null when none is missing.</summary>
         private DateTime? awaitedSince;
 
@@ -71,12 +78,32 @@ namespace Parsek
             return RaceFileNames.TryParse(name, out _, out _) && copiedOut.Add(name);
         }
 
+        internal bool IsRightAt(string name, string stamp)
+        {
+            string right;
+            return !string.IsNullOrEmpty(stamp) && rightAt.TryGetValue(name, out right) && right == stamp;
+        }
+
+        /// <summary>For one of the exchange's files, and for the join record.</summary>
+        internal void NoteRightAt(string name, string stamp)
+        {
+            if (!string.IsNullOrEmpty(stamp) && (name == RaceManifestCodec.PlayerFileName || RaceFileNames.TryParse(name, out _, out _)))
+                rightAt[name] = stamp;
+        }
+
         /// <summary>The file is deleted, here and there.</summary>
         internal void Forget(string name)
         {
             Remove(name);
             copiedOut.Remove(name);
             unkeptSince.Remove(name);
+            rightAt.Remove(name);
+        }
+
+        /// <summary>Whether the file waits to be deleted.</summary>
+        internal bool IsUnkept(string name)
+        {
+            return unkeptSince.ContainsKey(name);
         }
 
         /// <summary>
@@ -209,6 +236,12 @@ namespace Parsek
                 Add(row.GetValue(StandingCodec.KeyName) ?? "", row.GetValue(StandingCodec.KeyProof), row.GetValue(KeyFrom));
             foreach (string name in node.GetValues(KeyCopiedOut))
                 NoteCopiedOut(name);
+            foreach (string line in node.GetValues(KeyRight))
+            {
+                string[] words = line.Split(' ');
+                if (words.Length == 2)
+                    NoteRightAt(words[1], words[0]);
+            }
             foreach (string line in node.GetValues(KeyUnkept))
             {
                 string[] words = line.Split(' ');
@@ -227,6 +260,10 @@ namespace Parsek
             names.Sort(StringComparer.Ordinal);
             foreach (string name in names)
                 node.AddValue(KeyCopiedOut, name);
+            names = new List<string>(rightAt.Keys);
+            names.Sort(StringComparer.Ordinal);
+            foreach (string name in names)
+                node.AddValue(KeyRight, rightAt[name] + " " + name);
             names = new List<string>(unkeptSince.Keys);
             names.Sort(StringComparer.Ordinal);
             foreach (string name in names)

@@ -804,10 +804,11 @@ Dropped: replaced by R1-06 (OV-11).
   - **A run is `RaceSim.Run(shape, seed)`**: 90 drawn steps, then everything comes to rest. A failure starts
     with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
     same way. The shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
-    (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
+    (a person edits, renames and deletes, own files are damaged, and in the end the games put it all right),
     `TwoPcsOneSeat` and `LostDirectory`; with R3E-21 a fifth, `LongRace`, in which weeks pass and files get old
-    (rule `clutter`). Forty runs of each are committed; 1 to 500 of each were looked at with R3E-21; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
-    of `Meddled` and 1 to 1000 of the others when `vanished` was put right.
+    (rule `clutter`). Forty runs of each are committed (thirty of `TwoPcsOneSeat`); 1 to 500 of each were looked at with R3E-21; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
+    of `Meddled` and 1 to 1000 of the others when `vanished` was put right. With R3E-20: 1500 of `Race` and `TwoPcsOneSeat`,
+    2400 of `Meddled`, 4000 of `LostDirectory`, 1200 of `LongRace`; three of these fail, before R3E-20 too (todo MP-SELF-HEAL).
   - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
     (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
     (none that the folder in reach already has), `whole`, `own-files`, `stamp`,
@@ -823,11 +824,15 @@ Dropped: replaced by R1-06 (OV-11).
     this tests the import. `PlainRivalReader` reads the shared folder itself and is left to the planted defects. A file of
     a rival that stays cut off for three looks passes for a changed one, and its standing is withdrawn; `back` and `accused`
     let that pass, `agree` wants it back at the end.
-  - **What R3E-20 has to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
-    one seat, which may stay held as `shared-newer:` or `conflict:`. The other rules hold there today; what one of the two
-    says after it took the other's standings in is what its own save holds. A PC without its race directory has to
-    agree like any other since R3E-29. R1-27 added its five told cases, and the players of `SimShape.Race` join on one
-    site in one look: at rest no look is worn twice, and of two on one site the later has flown.
+  - **Two PCs on one seat end like any other race since R3E-20.** While both play, `agree` has an end state of
+    its own: each of the two either shares to the end or has stopped (`two-computers`) or is held (`shared-newer:`), and
+    nothing goes back and forth any more. Then only one goes on, as the message says (`RaceSim.FlyOnAfterTheFight`): it flies twice, and
+    every rival has to go by its newest standing. When both had stopped, its save is loaded again first. A PC without
+    its race directory has to agree like any other since R3E-29. R1-27 added its five told cases, and the players of
+    `SimShape.Race` join on one site in one look: at rest no look is worn twice, and of two on one site the later has flown.
+  - **What a person changed in the own subfolder is no longer put back by hand** before the end is judged, but
+    for what no game can heal: a `race.cfg` that was changed and not deleted, and the files of a player who also lost his
+    own copy of one (`RaceSimChecks.PutBack`).
   - **A rule of R3E-19, `accused`:** an honest race marks nobody, and at rest, with everything put back, no PC has a
     mark. `log` gives the line of an applied standing its place once per player and number in a game.
   - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
@@ -1860,8 +1865,8 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
   `sharedFolderPath` (design 6.1) to `${raceShared}` (supervisor ruling 2026-11-16: no
   committed fixture carries a path from the PC that flew the lane) and refuses a local.cfg
   whose other values still look like an absolute path; T-48's overlay can substitute the
-  token with the staged folder. It also has to drop `saveFolder` from that file once R3E-20 writes
-  it, or a staged copy would read as the copy of a save that is still there and pause.
+  token with the staged folder. It also drops `saveFolder` from that file (R3E-20), or a staged copy
+  would read as the copy of a save that is still there and pause.
 - **Proof:** cells of the flag (copy, prune, refuse a folder outside `results/`).
 - **Registers:** `harness/README.md` fixtures section.
 - **Size:** S. **Depends on:** T-03, T-05; soft: T-21 (chain facets). **PC:** no.
