@@ -1198,6 +1198,15 @@
    },
    "sites": 7
   },
+  "FactCapture": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Config": 1
+   },
+   "sites": 1
+  },
   "FairingGhostVisual": {
    "helperSites": 5,
    "levels": {
@@ -1695,15 +1704,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 241,
+    "VERBOSE": 243,
     "WARN": 23
    },
    "modules": {
-    "Ghost": 269,
+    "Ghost": 271,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 271
+   "sites": 273
   },
   "GhostWarpFx": {
    "levels": {
@@ -1845,6 +1854,15 @@
     "InGameTests": 4
    },
    "sites": 4
+  },
+  "HomeSpaceCenter": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
   },
   "HomeWorld": {
    "levels": {
@@ -2051,6 +2069,15 @@
     "Controllers": 5
    },
    "sites": 5
+  },
+  "LaunchSites": {
+   "levels": {
+    "VERBOSE": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
   },
   "LeafPlacement": {
    "levels": {
@@ -2783,20 +2810,18 @@
    "sites": 7
   },
   "Race": {
-   "helperSites": 1,
    "levels": {
     "ERROR": 6,
-    "INFO": 22,
+    "INFO": 16,
     "VERBOSE": 3,
-    "WARN": 5,
-    "mixed": 1
+    "WARN": 5
    },
    "modules": {
     "Controllers": 19,
     "RaceCore": 2,
-    "RaceWorld": 16
+    "RaceWorld": 9
    },
-   "sites": 37
+   "sites": 30
   },
   "RaceLooks": {
    "levels": {
@@ -2809,12 +2834,12 @@
   },
   "RaceModeInGame": {
    "levels": {
-    "INFO": 8
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 8
+    "InGameTests": 7
    },
-   "sites": 8
+   "sites": 7
   },
   "RaceSetupMenuInGame": {
    "levels": {
@@ -3025,7 +3050,7 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 4,
-    "INFO": 74,
+    "INFO": 75,
     "VERBOSE": 161,
     "WARN": 32,
     "mixed": 9
@@ -3034,9 +3059,9 @@
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 256
+    "Recording": 257
    },
-   "sites": 280
+   "sites": 281
   },
   "Recording": {
    "levels": {
@@ -3694,8 +3719,8 @@
     "WARN": 2
    },
    "modules": {
-    "Controllers": 2,
-    "UI": 7
+    "Controllers": 4,
+    "UI": 5
    },
    "sites": 9
   },
@@ -3956,14 +3981,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 474,
+    "INFO": 473,
     "VERBOSE": 52,
-    "WARN": 440
+    "WARN": 439
    },
    "modules": {
-    "TestCommands": 1146
+    "TestCommands": 1144
    },
-   "sites": 1146
+   "sites": 1144
   },
   "TestHelper": {
    "helperSites": 1,
@@ -3979,19 +4004,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 4,
+   "helperSites": 5,
    "levels": {
     "ERROR": 11,
-    "INFO": 481,
+    "INFO": 487,
     "VERBOSE": 237,
     "WARN": 195,
-    "mixed": 2
+    "mixed": 3
    },
    "modules": {
-    "InGameTests": 925,
+    "InGameTests": 932,
     "TestCommands": 1
    },
-   "sites": 926
+   "sites": 933
   },
   "TestSub": {
    "levels": {
@@ -4297,7 +4322,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12852,
-  "tags": 365
+  "sites": 12855,
+  "tags": 368
  }
 }

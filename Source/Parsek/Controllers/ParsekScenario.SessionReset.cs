@@ -125,6 +125,10 @@ namespace Parsek
             Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForColdLoad(reason);
             storesReset++;
 
+            // Armed again by the race host, after the load, when this save is a running race.
+            FactCapture.ArmForLoadedSave(false, "save-scoped-reset:" + (reason ?? "unspecified"));
+            storesReset++;
+
             coldLoadsThisProcess++;
             ParsekLog.Info("Scenario",
                 "Save-scoped session state reset: reason=" + (reason ?? "unspecified")

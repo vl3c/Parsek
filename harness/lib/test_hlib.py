@@ -5219,12 +5219,20 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # new OuterPlanetsReplay category, `total=2` literal with the split regexed, batched in
     # FLIGHT and again in TRACKSTATION; 2 / 0 predicted in both on modded-planets, every cell
     # skips without Outer Planets Mod). Not an H-series id. LEFT on 2026-12-22 (`_0139`), pinned whole.
+    # KKS-1-kerbal-konstructs-pads and KSW-1-ksc-switcher-moved-pad ENTERED on 2026-12-22 (todo
+    # LAUNCH-SITE-MOD-SUPPORT-PRIORITY: the new ModdedLaunchSites category, `total=3` literal
+    # with the split regexed; 3 / 0 predicted on KKS-1, 2 / 1 on KSW-1, whose flight is not from
+    # the Mun). Not H-series ids. They leave on their first green flights. Both LEFT the same day
+    # (KKS-1 `_2205`, 3 / 0; KSW-1 `_2303`, 2 / 1), pinned whole.
     # PP-23-part-parity-sspx-states ENTERED on 2026-12-22 (todo MOD-PART-MODULE-REPLAY: the
     # ModPartModules category, `total=8` literal with the split regexed; every cell skips
     # without its mod). Not an H-series id. LEFT on 2026-12-22 (`_0426`), pinned whole.
     # PP-27-part-parity-dmagic-states ENTERED on 2026-12-22 (todo DMAGIC-SCIENCE-REPLAY: the
     # DMagicPartModules category, `total=5` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT on 2026-12-22 (`_0423`), pinned whole.
+    # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
+    # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
+    # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
@@ -11404,9 +11412,13 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-23-part-parity-sspx-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Station Parts Expansion Redux in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0426)",
         "PP-24-part-parity-nf-structure-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Construction, Launch Vehicles and Spacecraft in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0352)",
         "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
+        "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. LIVE-PROVEN 2026-12-22",
+        "KSW-1-ksc-switcher-moved-pad.toml": "tier=operator by PURPOSE, NOT debt: a ship left on the launch pad of a space center KSC Switcher moved (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites. LIVE-PROVEN 2026-12-22",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
+        "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
+        "PP-29-part-parity-kpbs-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the PlanetaryBaseParts in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2150)",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -11702,6 +11714,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "B45-tylo-bop-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; moon flight-test program Group B (2026-11-14, todo NEXT-TESTS-TO-BUILD-2026-11-11 item 2): B26's parent relay from the stripped `tylo-park-nerv` to Bop with B34's capture values, a fresh Tylo-rooted tree, to harvest `tylo-bop-recorded` for V45M; LIVE-PROVEN 2026-11-16 (run 2026-11-16_1638, PASS attempt 1, 687 s) and harvested; owed: the ordinary promotion call",
         "V45M-tylo-bop-player-loop.toml": "tier=operator by the calibration discipline (its count window re-pinned off the harvested fixture, first run is a calibration reading), NOT debt; moon flight-test program Group B (2026-11-14): loops B45's harvested `tylo-bop-recorded` (a fresh Tylo-rooted tree, one recording ending at Bop) and reads whether the moon-rooted solver decides (rule 4a, applied or skipped); LIVE-PROVEN 2026-11-16 (`2026-11-16_1727`, first flight, 48 s); owed: the ordinary promotion call",
         "B46-minmus-mun-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; moon flight-test program Group B (2026-11-14, todo NEXT-TESTS-TO-BUILD-2026-11-11 item 2): B30 reversed from the stripped `minmus-park-kerbalx`, a fresh Minmus-rooted tree, to harvest `minmus-mun-recorded` for V46M; LIVE-PROVEN 2026-11-16 (run 2026-11-16_0001, PASS attempt 1, 1,569 s) and harvested; owed: the ordinary promotion call",
+        "B49-minmus-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): the new moon-Kerbin-planet machine from `minmus-park-kerbalx`, Minmus -> low Kerbin periapsis burn -> Duna orbit in one recording, to harvest `minmus-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1806`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
+        "B49K-minmus-kerbin-park-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): B49 with a kept 150 x 8,000 km Kerbin parking orbit of three revolutions before the escape burn, to harvest `minmus-kpark-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1828`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
+        "B50-mun-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): B49 from `mun-park-kerbalx`, Mun -> low Kerbin periapsis burn -> Duna orbit, to harvest `mun-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1904`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
         "V46M-minmus-mun-player-loop.toml": "tier=operator by the calibration discipline (its count window re-pinned off the harvested fixture, first run is a calibration reading), NOT debt; moon flight-test program Group B (2026-11-14): loops B46's harvested `minmus-mun-recorded` (a fresh Minmus-rooted tree, one recording ending at the Mun) and reads the moon-rooted phase lock (rule 4a); LIVE-PROVEN 2026-11-16 (`2026-11-16_1657`, first flight); owed: the ordinary promotion call",
         "V31T-duna-ike-continuation-ts-arrival.toml": "tier=operator by the calibration discipline (its one jump derived off V31M's reading and the harvested fixture bytes, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the Tracking Station half on `duna-ike-recorded`, the ghost icon on Ike after a jump past the replayed Ike SOI entry; what is open is the flight, not a human review call",
         "V32T-eve-gilly-continuation-ts-arrival.toml": "tier=operator by the calibration discipline (its one jump derived off V32M's reading and the harvested fixture bytes, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the Tracking Station half on `eve-gilly-recorded`, the ghost icon on Gilly after a jump past the replayed Gilly SOI entry; what is open is the flight, not a human review call",
@@ -18366,6 +18381,19 @@ class EditorRouteSourceSyncTests(unittest.TestCase):
                 errs = hlib.validate_go_to_editor_step(0, {"facility": bad})
                 self.assertTrue(any("goeditor-facility-arg-invalid" in e for e in errs), errs)
 
+    def test_launch_from_editor_reads_its_own_site(self):
+        # SimulateStockSwitchClick owns the `site` row (map / ts / ksc); here it is the open
+        # name of a launch site, a mod's included.
+        spec = load_spec("KSW-1-ksc-switcher-moved-pad.toml")
+        reg = load_registry()
+        steps = spec["driver"]["steps"]
+        launch = next(s for s in steps if s["cmd"] == "LaunchFromEditor")
+        for site, ok in (("Some Mod Pad", True), ("LaunchPad", True), (" ", False), (3, False)):
+            with self.subTest(site=site):
+                launch["args"] = {"site": site}
+                errors = [e for e in hlib.validate_spec(spec, reg, []).errors if ".args.site" in e]
+                self.assertEqual(ok, not errors, errors)
+
 
 class StockScreenSourceSyncTests(unittest.TestCase):
     """The StockScreen seam verb (the GUI census of Parsek's annotations on STOCK KSP
@@ -22405,7 +22433,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY): four groups of the pinned part mods on
+    """PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY): five groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22415,9 +22443,11 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "nf-power": "NearFutureSolar,NearFutureElectrical,NearFuturePropulsion,"
                     "NearFutureAeronautics,NearFutureExploration,SystemHeat",
         "dmagic": "DMagicOrbitalScience",
+        "kpbs": "PlanetaryBaseInc",
     }
     # Group -> (stowed lane number, states lane number).
-    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27)}
+    NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
+               "kpbs": (28, 29)}
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
@@ -22461,7 +22491,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
-                    "WildBlueIndustries"}
+                    "WildBlueIndustries", "CommunityCategoryKit"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 

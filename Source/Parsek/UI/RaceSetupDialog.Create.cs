@@ -167,6 +167,7 @@ namespace Parsek
         /// </summary>
         private void OpenDifficulty()
         {
+            ReadFields();
             difficulty.Difficulty.AllowOtherLaunchSites = create.AlternateSites;
             PopupDialog page = Popup;
             Popup = null;
@@ -229,6 +230,10 @@ namespace Parsek
                 DialogGUIImage picture = art.Suits[look] != null
                     ? new DialogGUIImage(size, Vector2.zero, Color.white, art.Suits[look])
                     : new DialogGUIImage(size, Vector2.zero, color, Texture2D.whiteTexture);
+                var bar = new DialogGUIImage(new Vector2(88f, 10f), Vector2.zero, color, Texture2D.whiteTexture);
+                playerColors.Add(bar);
+                if (art.Suits[look] == null)
+                    playerColors.Add(picture);
                 suits[i] = new DialogGUIToggleButton(owner == null && look == picked, string.Empty, on =>
                 {
                     if (on && owner == null)
@@ -239,8 +244,7 @@ namespace Parsek
                     OptionInteractableCondition = () => owner == null,
                 };
                 suits[i].AddChild(new DialogGUIVerticalLayout(false, false, 2f, new RectOffset(6, 6, 8, 6), TextAnchor.UpperCenter,
-                    picture,
-                    new DialogGUIImage(new Vector2(88f, 10f), Vector2.zero, color, Texture2D.whiteTexture),
+                    picture, bar,
                     SuitLine(SuitName(row.Suit), RowTitle), SuitLine(owner == null ? "" : owner + " has it", RowDetail)));
             }
             return new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.UpperLeft, new DialogGUIToggleGroup(suits));
@@ -289,9 +293,13 @@ namespace Parsek
             return new DialogGUIHorizontalLayout(new DialogGUILabel(label, true), new DialogGUIFlexibleSpace(), control);
         }
 
+        /// <summary>
+        /// Without a hint stock shows the text the field opened with as its hint (decompiled KSP 1.12.5,
+        /// <c>DialogGUITextInput.Create</c>), so a cleared field would still look filled in.
+        /// </summary>
         private DialogGUIBase FieldRow(string label, string text, string hint, int most, Action<string> store)
         {
-            var field = new DialogGUITextInput(text, hint, false, most, typed =>
+            var field = new DialogGUITextInput(text, hint ?? " ", false, most, typed =>
             {
                 store(typed);
                 return typed;

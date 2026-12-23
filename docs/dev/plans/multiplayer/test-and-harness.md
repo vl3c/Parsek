@@ -1312,6 +1312,11 @@ so it is flown last, and only in such a window (2026-12-22).
   **PC:** no (rides T-53).
 - **Risk:** medium; it is a new patch class beside `savepatch`'s FLIGHTSTATE-only one, so
   its boundary (only the race node and `Parsek/Race/`) is argued and pinned by a cell.
+- **As built, first half (2026-12-23):** the block, its validator and the staging step
+  (`harness/lib/raceoverlay.py`, `run.stage_race_overlay`; `harness/README.md` "The race
+  overlay"). One folder per race, one `slot<N>/` per seat, each with `race-scenario.cfg` and
+  `Race/`. The writer, its currency test and the first committed overlay are the second half
+  and wait for R1-12 and R1-23 (todo RACE-OVERLAY-WRITER).
 
 ### T-49 Campaign chain runner
 

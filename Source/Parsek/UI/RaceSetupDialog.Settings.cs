@@ -146,10 +146,10 @@ namespace Parsek
                 false, null);
             PopupDialog page = Popup;
             Popup = question;
+            Dismiss(page);
             question.OnDismiss = () => ShowOrStock(null);
             question.onDestroy.AddListener(() => OnWindowGone(question));
             MenuNavigation.SpawnMenuNavigation(question.gameObject, UnityEngine.UI.Navigation.Mode.Vertical, true);
-            Dismiss(page);
         }
     }
 }

@@ -1358,6 +1358,7 @@ def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
 PINNED_MOD_KIND = "gamedata-mod"
 
 OPTIONAL_MOD_SOURCE_PINNED = "pinned"
+OPTIONAL_MOD_SOURCE_REPO = "repo-folder"
 OPTIONAL_MOD_SOURCE_DEV_COPY = "dev-copy"
 OPTIONAL_MOD_SOURCE_ABSENT = "absent-source"
 OPTIONAL_MOD_SOURCE_ABORT = "abort-required-absent"
@@ -1366,10 +1367,13 @@ OPTIONAL_MOD_SOURCE_ABORT = "abort-required-absent"
 def decide_optional_mod_source(opt: Dict, dev_present: bool) -> str:
     """How CLONE / INSTALL source one ``[[optionalMods]]`` entry. A ``pin`` key wins
     (the dev GameData is never consulted, so a stale dev copy cannot shadow the pinned
-    bytes); otherwise a present dev folder is copied, an absent required one aborts
+    bytes), then a ``repoFolder`` key (test configs committed under harness/provision);
+    otherwise a present dev folder is copied, an absent required one aborts
     (EC-12) and an absent optional one is recorded ``absent-source``."""
     if (opt or {}).get("pin"):
         return OPTIONAL_MOD_SOURCE_PINNED
+    if (opt or {}).get("repoFolder"):
+        return OPTIONAL_MOD_SOURCE_REPO
     if dev_present:
         return OPTIONAL_MOD_SOURCE_DEV_COPY
     if bool((opt or {}).get("required", False)):
@@ -1386,6 +1390,25 @@ def profile_pinned_mods(profile: Dict) -> List[Tuple[str, str]]:
         if key:
             out.append((opt.get("name", ""), str(key)))
     return out
+
+
+def profile_repo_mods(profile: Dict) -> List[Tuple[str, str]]:
+    """``(GameData folder name, path under harness/provision)`` for every optional mod whose
+    files are committed in this repository, in profile order."""
+    return [(opt.get("name", ""), str(opt["repoFolder"]))
+            for opt in (profile or {}).get("optionalMods", []) or []
+            if (opt or {}).get("repoFolder") and not opt.get("pin")]
+
+
+def validate_repo_mod(name: str, rel: str) -> Optional[str]:
+    """None when a ``repoFolder`` entry names a plain GameData folder and a relative path
+    under ``gamedata/``, else the reason."""
+    parts = rel.replace("\\", "/").split("/")
+    if not name or "/" in name or "\\" in name or name in (".", ".."):
+        return "name %r must be a plain folder name" % name
+    if parts[0] != "gamedata" or len(parts) < 2 or any(p in ("", ".", "..") for p in parts):
+        return "repoFolder %r must be a path under gamedata/" % rel
+    return None
 
 
 def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:

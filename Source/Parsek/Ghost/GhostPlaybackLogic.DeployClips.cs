@@ -40,9 +40,18 @@ namespace Parsek
             if (primary?.clips == null) return primary;
             List<DeployableGhostInfo> clips = primary.clips;
             for (int i = 0; i < clips.Count; i++)
-                if (clips[i].moduleIndex == moduleIndex) return clips[i];
+                if (moduleIndex == CargoBayClip ? clips[i].cargoBay : clips[i].moduleIndex == moduleIndex) return clips[i];
             return null;
         }
+
+        /// <summary>Stands for a cargo bay's clip where a module index is asked for: a bay's events
+        /// carry no module. The last index an event key holds, which no part's module reaches.</summary>
+        internal const int CargoBayClip = 255;
+
+        /// <summary>Pure: the clip index an event names on a part with several clips.</summary>
+        internal static int DeployClipIndexOf(PartEvent evt)
+            => evt.eventType == PartEventType.CargoBayOpened || evt.eventType == PartEventType.CargoBayClosed
+                ? CargoBayClip : evt.moduleIndex;
 
         internal static bool HasSeveralDeployClips(GhostPlaybackState state, uint pid)
             => state?.deployableInfos != null && state.deployableInfos.TryGetValue(pid, out DeployableGhostInfo info)

@@ -166,6 +166,9 @@ namespace Parsek.InGameTests
                 yield return Frames(5);
                 InGameAssert.IsTrue(dialog.Page == RaceSetupPage.CreateGame && dialog.Popup != null, "the page comes back");
                 InGameAssert.AreEqual(empty, Field(3).text, "what was typed is kept over the panel");
+                foreach (int filled in new[] { 0, 1, 3 })
+                    InGameAssert.IsTrue(string.IsNullOrWhiteSpace(Field(filled).gameObject.GetChild("Placeholder").GetComponent<TMP_Text>().text),
+                        "field " + filled + " would look empty once it is cleared");
 
                 yield return Click("Check");
                 InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "an empty folder is ready");

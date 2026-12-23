@@ -8,8 +8,9 @@ namespace Parsek
     /// <summary>The Join pages (multiplayer plan R1-17).</summary>
     internal partial class RaceSetupDialog
     {
-        private readonly RaceJoinForm join = new RaceJoinForm();
         private const string StartOverName = "ParsekRaceSetupStartOver";
+
+        private readonly RaceJoinForm join = new RaceJoinForm();
         private string joinAnswer = " ";
 
         private List<DialogGUIBase> JoinFolderPage()
@@ -55,7 +56,7 @@ namespace Parsek
                     join.Players.ConvertAll(player => (DialogGUIBase)new DialogGUIButton(RaceText.Clean(player.DisplayName, 14, 1), () =>
                     {
                         ReadFields();
-                        AskStartOver(player);
+                        AskStartOver(player.PlayerId);
                     }, 104f, -1f, false)).ToArray()));
             }
             parts.Add(WhiteLabel(() => joinAnswer));
@@ -99,9 +100,29 @@ namespace Parsek
                 ReadRaceAgain(reason);
         }
 
-        /// <summary>Stock's confirmation dialog in the page's place; anything but yes comes back to the page.</summary>
-        private void AskStartOver(PlayerManifest player)
+        /// <summary>
+        /// The player as the folder has him now: flights he shared since the page was read are lost too.
+        /// Null, with the page's line saying why, when the folder does not give him.
+        /// </summary>
+        internal PlayerManifest ReadPlayerAgain(string playerId)
         {
+            if (!ReadRace())
+                return null;
+            PlayerManifest player = join.Players.Find(p => p.PlayerId == playerId);
+            if (player == null)
+                joinAnswer = Problem(RaceSetupText.ForReason(RaceSetupReasons.PlayerUnknown));
+            return player;
+        }
+
+        /// <summary>Stock's confirmation dialog in the page's place; anything but yes comes back to the page.</summary>
+        internal void AskStartOver(string playerId)
+        {
+            PlayerManifest player = ReadPlayerAgain(playerId);
+            if (player == null)
+            {
+                ShowOrStock(Popup);
+                return;
+            }
             PopupDialog question = null;
             var centre = new Vector2(0.5f, 0.5f);
             question = PopupDialog.SpawnPopupDialog(centre, centre,
@@ -112,10 +133,10 @@ namespace Parsek
                 false, null);
             PopupDialog page = Popup;
             Popup = question;
+            Dismiss(page);
             question.OnDismiss = () => ShowOrStock(null);
             question.onDestroy.AddListener(() => OnWindowGone(question));
             MenuNavigation.SpawnMenuNavigation(question.gameObject, Navigation.Mode.Vertical, true);
-            Dismiss(page);
         }
     }
 }

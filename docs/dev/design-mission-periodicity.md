@@ -868,6 +868,9 @@ heliocentric coast, `ReaimClassifier.cs:106-120`), so an aerocapture / direct pl
 records no stable target-body OrbitSegment classifies Unsupported and never reaches re-aim
 at all; it also lacks the destination loiter the re-timer needs. Admitting it is a
 separate, larger classifier change deferred past this phase.
+CORRECTED 2026-12-22 (`ReaimMoonLaunchTests`): an approach hyperbola flown on rails IS a target-body
+OrbitSegment, so an aerocapture or a direct entry classifies Supported and takes the rotation hold.
+Only a ship that was never on rails inside the target's SOI is Unsupported.
 
 **Decision: validate orbit-only / orbital-arrival FIRST** (risk reducer). Prove the
 arrival-UT control on ORBIT-ONLY cross-parent arrival (where the SOI seam is far from

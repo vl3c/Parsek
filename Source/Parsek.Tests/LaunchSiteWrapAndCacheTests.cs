@@ -31,7 +31,7 @@ namespace Parsek.Tests
             RecordingStore.ResetForTesting();
             LaunchSiteExclusionZones.ResetForTesting();
             LaunchSiteExclusionZones.MakingHistoryInstalledOverrideForTesting = () => true;
-            HomeSpaceCenter.CurrentOverrideForTesting = null;
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = null;
 
             var kerbin = TestBodyRegistry.CreateBody("Kerbin", KerbinRadius, 3.5316e12);
             FieldInfo field = typeof(CelestialBody).GetField("isHomeWorld");
@@ -49,7 +49,7 @@ namespace Parsek.Tests
             LiveVesselSnapshot.BodyResolverForTesting = null;
             VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
             LaunchSiteExclusionZones.ResetForTesting();
-            HomeSpaceCenter.CurrentOverrideForTesting = null;
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = null;
             RecordingStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -77,7 +77,7 @@ namespace Parsek.Tests
         public void Classify_WoundAltSiteLongitude_HitsThatSite()
         {
             var desert = LaunchSiteExclusionZones.FallbackAltSiteCircles[0];
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody("Kerbin", true, 
                 desert.Latitude, desert.Longitude - 360.0, KerbinRadius,
                 SpawnCollisionDetector.DefaultKscExclusionRadiusMeters,
                 LaunchSiteExclusionZones.FallbackAltSiteCircles);
@@ -92,7 +92,7 @@ namespace Parsek.Tests
         public void Classify_AcrossDateLine_HitsWoomerang()
         {
             var woomerang = LaunchSiteExclusionZones.FallbackAltSiteCircles[2];
-            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.Classify(
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody("Kerbin", true, 
                 woomerang.Latitude, woomerang.Longitude - 360.0, KerbinRadius,
                 SpawnCollisionDetector.DefaultKscExclusionRadiusMeters,
                 LaunchSiteExclusionZones.FallbackAltSiteCircles);
@@ -231,7 +231,7 @@ namespace Parsek.Tests
             Assert.Empty(CacheDropLines());
 
             HomeSpaceCenter moved = StockPositionsAtVersion(7);
-            HomeSpaceCenter.CurrentOverrideForTesting = () => moved;
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = () => moved;
             IList<LaunchSiteCircle> second = LaunchSiteExclusionZones.GetAltSiteCircles();
             Assert.NotSame(stock, second);
             Assert.Same(second, LaunchSiteExclusionZones.GetAltSiteCircles());
@@ -241,7 +241,7 @@ namespace Parsek.Tests
             Assert.Contains("launch-site circle cache dropped reason=home-version old=0 new=7", line);
 
             // The mirror: back to the stock center, the moved center's circles go too.
-            HomeSpaceCenter.CurrentOverrideForTesting = null;
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = null;
             LaunchSiteExclusionZones.GetAltSiteCircles();
             LaunchSiteExclusionZones.GetAltSiteCircles();
             Assert.Equal(3, reads);

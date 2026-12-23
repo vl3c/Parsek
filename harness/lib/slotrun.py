@@ -295,6 +295,25 @@ def is_harness_ksp_exe(exe_path: Optional[str], umbrella_root: str) -> bool:
         current = parent
 
 
+def automation_slots_flying(procs: Iterable[Tuple[int, Optional[str]]], umbrella_root: str
+                            ) -> List[str]:
+    """The install copies under ``<umbrella>/automation/`` a KSP is running from:
+    the directory names, sorted, whether or not this checkout knows their profile.
+    A KSP elsewhere (the owner's Steam game, the dev install) is left out, and so
+    is one whose path cannot be read: it cannot be told from the owner's game."""
+    if not umbrella_root:
+        return []
+    automation = _path_key(os.path.join(umbrella_root, slots.AUTOMATION_DIR))
+    out = set()
+    for _pid, exe in procs:
+        if not exe or not is_ksp_image(exe):
+            continue
+        install = os.path.dirname(_path_key(exe))
+        if os.path.dirname(install) == automation:
+            out.add(os.path.basename(install))
+    return sorted(out)
+
+
 def should_return_foreground(mode: str, foreground_exe: Optional[str],
                              umbrella_root: str) -> bool:
     """Hand the foreground back after launch only when the child is not meant to
