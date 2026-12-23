@@ -89,16 +89,16 @@ namespace Parsek
     internal static class SiteTable
     {
         /// <summary>
-        /// Rows by slot. Sites 1 to 3 are PROVISIONAL: the terrain survey's three spots, where
-        /// spikes S4b and S5 flew the moved space center. Spike S1b's fine scan picks the final
-        /// ones.
+        /// Rows by slot, sites 1 to 3 at their natural ground height. Picked by spike S1b's fine scan
+        /// (docs/dev/plans/multiplayer/r0-spikes.md): the footprint is dry and the step at the edge of
+        /// the levelled ground is small, at site 2 as small as that plateau allows.
         /// </summary>
         private static readonly SiteRow[] KerbinEquator1 =
         {
             new SiteRow(0, SiteRow.StockCentreLongitude, SiteRow.StockGroundHeightMeters),
             new SiteRow(1, 106.7, 135.0),
             new SiteRow(2, 18.8, 520.0),
-            new SiteRow(3, -162.3, 676.0),
+            new SiteRow(3, -166.56, 716.0),
         };
 
         /// <summary>The rows of a table, indexed by slot; null for an id this build does not know.</summary>

@@ -164,10 +164,10 @@ required = [
   "listhandles sites terrain index=1 name=runwayWest lat=-0\\.0502000 lon=-74\\.7300000 height=64\\.(7[3-9]|8[0-2])[0-9]",
   "listhandles sites terrain index=2 name=runwayEast lat=-0\\.0502000 lon=-74\\.5000000 height=60\\.(3[1-9]|40)[0-9]",
   # The race sites' pads (R2-12): natural ground in single player, as R2's third flight
-  # measured it on 2026-12-23 (99.86, 540.07, 689.81 m).
+  # measured it on 2026-12-23 (99.86, 540.07 m). Site 3 moved after it: its height is open.
   "listhandles sites terrain index=3 name=siteOnePad lat=-0\\.0972000 lon=106\\.7825000 height=99\\.(8[1-9]|90)[0-9]",
   "listhandles sites terrain index=4 name=siteTwoPad lat=-0\\.0972000 lon=18\\.8825000 height=540\\.(0[2-9]|1[0-1])[0-9]",
-  "listhandles sites terrain index=5 name=siteThreePad lat=-0\\.0972000 lon=-162\\.2175000 height=689\\.(7[6-9]|8[0-5])[0-9]",
+  "listhandles sites terrain index=5 name=siteThreePad lat=-0\\.0972000 lon=-166\\.4775000 height=[0-9]+\\.[0-9]{3}",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
