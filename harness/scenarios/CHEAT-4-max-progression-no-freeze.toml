@@ -2,7 +2,7 @@ schema = 1
 id = "CHEAT-4-max-progression-no-freeze"
 # =====================================================================================
 # CHEAT-4: THE CHEAT MENU'S MAX PROGRESSION DOES NOT FREEZE THE GAME (todo
-# MAX-PROGRESSION-RECALC-STORM). AUTHORED 2026-12-23.
+# MAX-PROGRESSION-RECALC-STORM). LIVE-PROVEN 2026-12-23 (`_1553`, 62 s wall).
 #
 # THE DEFECT. One left click completes about 390 progress nodes in one stock call; each files
 # up to three ledger rows and each row queued its own recalculation for the next frame. The
@@ -29,7 +29,7 @@ id = "CHEAT-4-max-progression-no-freeze"
 tier = "nightly"
 description = "The Alt+F12 cheat menu's Max Progression on a fresh career at the Space Center: about 390 progress nodes complete in one stock call, the recalculations their ledger rows queue for the next frame share one walk, that walk's post-walk reconciliation stays under a second, and the game keeps running (todo MAX-PROGRESSION-RECALC-STORM)."
 instanceProfile = "stock-minimal"
-tags = ["CHEAT-4", "cheats", "career", "ledger", "milestones", "ksc-scene", "performance", "pending-flight"]
+tags = ["CHEAT-4", "cheats", "career", "ledger", "milestones", "ksc-scene", "performance", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/fresh-career"
