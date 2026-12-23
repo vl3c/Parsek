@@ -68,17 +68,99 @@ namespace Parsek
 
         public bool SafeWriteOver(string relativePath, byte[] bytes, out string reason)
         {
-            string path, frozen;
-            if (!TryResolve(root, relativePath, out path, out reason))
+            string path;
+            if (!TryResolve(root, relativePath, out path, out reason) || !MayWrite(out reason))
                 return false;
-            if (!RaceFreeze.WritesAllowed(out frozen))
-            {
-                reason = RaceReadReasons.FrozenPrefix + frozen;
-                return false;
-            }
             try
             {
                 FileIOUtils.SafeWriteBytes(bytes, path, "Race");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = ReasonOf(ex);
+                return false;
+            }
+        }
+
+        public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
+        {
+            return TryListNames(root, relativeDirectory, maxEntries, out names, out reason);
+        }
+
+        public bool Exists(string relativePath)
+        {
+            string path;
+            return TryResolve(root, relativePath, out path, out _) && File.Exists(path);
+        }
+
+        public bool Move(string fromPath, string toPath, out string reason)
+        {
+            string from, to;
+            if (!TryResolve(root, fromPath, out from, out reason) || !TryResolve(root, toPath, out to, out reason)
+                || !MayWrite(out reason))
+                return false;
+            try
+            {
+                if (File.Exists(to) || Directory.Exists(to))
+                {
+                    reason = RaceReadReasons.AlreadyExists;
+                    return false;
+                }
+                if (!File.Exists(from))
+                {
+                    reason = RaceReadReasons.NotFound;
+                    return false;
+                }
+                MakeDirectories(Path.GetDirectoryName(to), null);
+                File.Move(from, to);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                reason = ReasonOf(ex);
+                return false;
+            }
+        }
+
+        public bool Delete(string relativePath, out string reason)
+        {
+            string path;
+            if (!TryResolve(root, relativePath, out path, out reason) || !MayWrite(out reason))
+                return false;
+            if (!RaceWriteTrail.TryDeleteFile(path))
+                reason = RaceReadReasons.CannotDelete;
+            return reason == null;
+        }
+
+        private static bool MayWrite(out string reason)
+        {
+            string frozen;
+            reason = RaceFreeze.WritesAllowed(out frozen) ? null : RaceReadReasons.FrozenPrefix + frozen;
+            return reason == null;
+        }
+
+        /// <summary>The names in one folder under <paramref name="root"/>, for both race folders.</summary>
+        internal static bool TryListNames(string root, string relativeDirectory, int maxEntries, out string[] names, out string reason)
+        {
+            names = null;
+            string path;
+            if (!TryResolve(root, relativeDirectory, out path, out reason))
+                return false;
+            try
+            {
+                var found = new List<string>();
+                foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+                {
+                    if (found.Count == maxEntries)
+                    {
+                        reason = RaceReadReasons.TooManyEntries;
+                        return false;
+                    }
+                    found.Add(Path.GetFileName(entry));
+                }
+                found.Sort(StringComparer.Ordinal);
+                names = found.ToArray();
                 return true;
             }
             catch (Exception ex)
@@ -96,12 +178,9 @@ namespace Parsek
         /// </summary>
         internal static bool TryWriteNewFile(string path, byte[] bytes, RaceWriteTrail trail, out string reason)
         {
-            string frozen;
-            if (!RaceFreeze.WritesAllowed(out frozen))
-            {
-                reason = RaceReadReasons.FrozenPrefix + frozen;
+            if (!MayWrite(out reason))
                 return false;
-            }
+            // RacePaths.TemporarySuffixLength counts what is added here.
             string temporary = path + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + FileIOUtils.SafeWriteTempSuffix;
             try
             {

@@ -888,6 +888,13 @@ namespace Parsek
 
         internal static void SaveBranchPointInto(ConfigNode bpNode, BranchPoint bp)
         {
+            WriteBranchPoint(bpNode, bp);
+            LogBranchPointSaved(bp);
+        }
+
+        /// <summary>The node alone, with no log line: the race export writes every branch point again and again.</summary>
+        internal static void WriteBranchPoint(ConfigNode bpNode, BranchPoint bp)
+        {
             var ic = CultureInfo.InvariantCulture;
 
             bpNode.AddValue("id", bp.Id ?? "");
@@ -933,7 +940,11 @@ namespace Parsek
             // Rewind-to-Staging (design section 5.4)
             if (!string.IsNullOrEmpty(bp.RewindPointId))
                 bpNode.AddValue("rewindPointId", bp.RewindPointId);
+        }
 
+        private static void LogBranchPointSaved(BranchPoint bp)
+        {
+            var ic = CultureInfo.InvariantCulture;
             ParsekLog.Verbose("RecordingTree",
                 $"SaveBranchPoint: id={bp.Id} type={bp.Type} ut={bp.UT.ToString("F1", ic)}" +
                 (bp.SplitCause != null ? $" splitCause={bp.SplitCause}" : "") +
