@@ -52,6 +52,14 @@ id = "MRW-14-rewatch-camera-mun-return"
 #      ship (added 2026-12-15, flown green `2026-12-15_2253`; before it the line had no `firstUT=`).
 #   7. No stock map node is left on screen when a placed science part turns real before its
 #      station (added 2026-12-22, todo REWATCH-MARKER-OVER-KERBAL; `2026-12-22_0235` shows two).
+#   8. A step between a landed ship and one in orbit is a cut (added 2026-12-23, owner ruling
+#      that day, todo REWATCH-SHIP-SWITCH-CAMERA-TURNS). From Jebediah on the ground ] ] [ [ go
+#      to the ship in Mun orbit, the lander on the ground, the ship again and back to him: four
+#      steps, each changing Horizon / Free at the new ghost's first reading. Every one must read
+#      `eased=False cut=True`, start no mode ease and no roll ease, and on the ground the first
+#      picture must be within 1 degree of the one after the drone's arrival (`viewStepDeg=`).
+#      `2026-12-23_1747_steam-duna-landing-rewatch` (his game) shows the defect: a 2 s ease and a
+#      129.5 degree roll at each step.
 #
 # RE-PINNED 2026-12-14 for the stock rule (owner ruling 21:24Z: the automatic switch follows
 # stock's FlightCamera.GetAutoModeForVessel and eases like stock's; the altitude-boundary
@@ -62,7 +70,7 @@ id = "MRW-14-rewatch-camera-mun-return"
 # Fast-lane checklist: one host, two jumps, retry none, tier operator (local fixture).
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch jump on the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): from Jebediah on the Mun a jump to the ship's parachutes rides him into the lander and the lander to its dock before it moves to the ship; after two V presses the lander's orbit clearing the Mun switches Horizon to Free and the return's periapsis in Kerbin's air switches back to Horizon (stock's camera rule, eased); no camera move with no set point; op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch jump on the owner's Mun 9 flight (operator-local fixture mun9-c1, c1-career): from Jebediah on the Mun a jump to the ship's parachutes rides him into the lander and the lander to its dock before it moves to the ship; four [ ] steps between him, the lander and the ship in Mun orbit each cut to the new ship's own camera mode and view with no ease and no roll; after two V presses the lander's orbit clearing the Mun switches Horizon to Free and the return's periapsis in Kerbin's air switches back to Horizon (stock's camera rule, eased); no camera move with no set point; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-14", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
         "warp-rails", "operator-local-fixture", "mission-profile", "watch-camera", "flown"]
@@ -75,8 +83,8 @@ craft              = []
 [driver]
 kind = "seam"
 
-# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + two jumps 300 each + Rewatch stop
-# 420 + SaveGame 120 = about 2000; runtime 2700.
+# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + two jumps 300 each + the four steps'
+# 1x waits (about 20 s) + Rewatch stop 420 + SaveGame 120 = about 2000; runtime 2700.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
@@ -84,6 +92,15 @@ steps = [
   { cmd = "SaveGame",   args = { name = "mrw14-ref" },                                           expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
   { cmd = "Rewatch",    args = { op = "jump", row = "event:c3e5cd8b4fbf487bb6276da03140f7c8:PartPlaced:3400072.82" },        label = "j1", expect = "OK", budget = 300 },
+  # Item 8: ] ] [ [ from Jebediah, the ship in orbit and the lander on the ground in turn.
+  { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" },                   label = "s1",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+5}", maxRate = "1" },                                 expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" },                   label = "s2",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+10}", maxRate = "1" },                                expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "prevkey" },                   label = "s3",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+15}", maxRate = "1" },                                expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "prevkey" },                   label = "s4",  expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+20}", maxRate = "1" },                                expect = "OK", budget = 60 },
   # V twice on the Mun's surface: Free, then Horizon again, now the player's choice.
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" },                      label = "v1",  expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" },                      label = "v2",  expect = "OK", budget = 60 },
@@ -140,6 +157,11 @@ required = [
   # (todo REWATCH-MARKER-OVER-KERBAL). The probe has to run after that for the forbidden line to count.
   "\\[MapNodes\\] Map nodes made in the flight view hidden: [^\\n]* type=DeployedScienceController hidden=[1-9]",
   "(?s)\\[MapNodes\\] Map nodes made in the flight view hidden: .*?\\[CameraFollow\\] Screen marker probe: watched=#[0-9]+ [^\\n]*near=0 ",
+  # 8. The four steps, each a cut read before the next Rewatch command: orbit, ground, orbit, ground.
+  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\] (?:(?!cmd=Rewatch).)*?Watch camera switched by orbit: from=HorizonLocked to=Free class=Unknown>Orbital [^\\n]*body=Mun farWatch=True(?:(?!cmd=Rewatch).)*?far watch camera mode toggle: from=HorizonLocked to=Free [^\\n]*eased=False cut=True",
+  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\] (?:(?!cmd=Rewatch).)*?Watch camera switched by orbit: from=Free to=HorizonLocked class=Unknown>Surface [^\\n]*body=Mun farWatch=True(?:(?!cmd=Rewatch).)*?far watch camera mode toggle: from=Free to=HorizonLocked [^\\n]*eased=False cut=True(?:(?!cmd=Rewatch).)*?far watch camera drone at the new ghost: rec=#[0-9]+ turnedFrames=[1-9][0-9]* turnDeg=[0-9]+\\.[0-9] viewStepDeg=0\\.[0-9]",
+  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\[ (?:(?!cmd=Rewatch).)*?Watch camera switched by orbit: from=HorizonLocked to=Free class=Unknown>Orbital [^\\n]*body=Mun farWatch=True(?:(?!cmd=Rewatch).)*?far watch camera mode toggle: from=HorizonLocked to=Free [^\\n]*eased=False cut=True",
+  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=\\[ (?:(?!cmd=Rewatch).)*?Watch camera switched by orbit: from=Free to=HorizonLocked class=Unknown>Surface [^\\n]*body=Mun farWatch=True(?:(?!cmd=Rewatch).)*?far watch camera mode toggle: from=Free to=HorizonLocked [^\\n]*eased=False cut=True(?:(?!cmd=Rewatch).)*?far watch camera drone at the new ghost: rec=#[0-9]+ turnedFrames=[1-9][0-9]* turnDeg=[0-9]+\\.[0-9] viewStepDeg=0\\.[0-9]",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
@@ -163,7 +185,11 @@ forbidden = [
   # 5b. No switch turns the picture in one frame.
   "Watch camera roll ease started: [^\\n]*upStepDeg=(?:[3-9]|[1-9][0-9]+)\\.",
   "Watch camera roll ease ended: reason=new-view [^\\n]*context=orbit",
-  # A watch switch mid-ease carries the roll on (the 2026-12-16_1708 flight dropped it 0.76 s in).
+  # 8. A step to another ship eases nothing: no ease or roll starts between the step and the next
+  # Rewatch command, 5 s on.
+  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=(?:(?!cmd=Rewatch).)*?Watch camera (?:mode|roll) ease started: ",
+  "far watch camera drone at the new ghost: [^\\n]*viewStepDeg=(?:[1-9]|[0-9]{2,})",
+  # A segment hand-over mid-ease carries the roll on (the 2026-12-16_1708 flight dropped it 0.76 s in).
   "Watch camera roll ease ended: reason=(?:watch-reset|watch-start|switch-view-lost) [^\\n]*context=orbit",
   # 1. Never the ship's pre-dock piece (the switch the owner saw, before the dock).
   "\\[Rewatch\\] Jump follow switch to=7675375cb66d4f3b822e10f936393575 ",

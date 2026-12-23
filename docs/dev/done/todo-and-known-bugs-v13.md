@@ -2242,6 +2242,7 @@ With the map open the camera state was the last one read in the flight view, sta
 ## ~~WATCH-STEP-SETS-MODE-AT-CUT~~: a [ / ] step or a jump set the new ghost's camera mode at the cut, with no ease and not at that mode's saved view [FILED and FIXED 2026-12-15 from the watch code review (finding C2c), branch `watch-review-camera-angles` (1.0.5); design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraHandoverAngleTests`; flown without harm in MRW-5 `2026-12-15_2326` and MRW-14 `2026-12-15_2346`, neither of which steps to a ghost that wants the other mode at the cut; watch camera, rewatch, low]
 
 - Closed 2026-12-22 (todo close-out): MRW-5 and MRW-14 are green over the new switch path, and WATCH-AUTO-MODE-SWITCH-TURNS-VIEW now keeps the view at automatic switches.
+- 2026-12-23: the ease on a switch to another ship is gone (owner; REWATCH-SHIP-SWITCH-CAMERA-TURNS); the mode's saved view stays.
 
 The switch took `EntryMode` of the new ghost's class with the old mode's angles. Fix: a switch keeps the mode (`preserveMode: true`) and the new ghost's first reading changes it through `ChangeWatchCameraMode`, with the mode's saved view and the ease. Two guards so that first reading eases from the view on screen: the pivot's world rotation is put back after the re-target (stock re-parents the pivot and it turns with the new target until the next LateUpdate), and the near-ground answer is read for the new ghost at the change (near), or the frame carry its flip asks for is dropped (far), because that carry would stop the ease.
 

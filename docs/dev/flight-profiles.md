@@ -513,7 +513,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 28 | QL 5, IR 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +5 |
 | reload | 252 | QL 28, V 27, RF 16, EVA 12, LAB 10, RW 9, SPW 9, FW 8, LSD 8 +68 |
 | save | 441 | QL 29, RW 29, RVR 23, MRW 22, V 21, EVA 18, LAB 15, CS 13, MINE 13 +98 |
-| warp | 521 | FW 34, PP 33, V 30, RW 29, LAB 19, MRW 19, QL 19, EVA 18, LSD 17 +122 |
+| warp | 522 | FW 34, PP 33, V 30, RW 29, MRW 20, LAB 19, QL 19, EVA 18, LSD 17 +122 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 179 | V 47, RVR 19, FW 13, RF 9, TP 8, IR 7, QL 7, GUI 5, H 5, MINE 5 +32 |
 | scene-change | 309 | RW 29, V 29, QL 16, MRW 15, CS 11, RF 11, LAB 9, RLH 9, ASR 8 +90 |
@@ -528,7 +528,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Kerbin | 670 | 146 | 61 | 21 | 209 | 345 | 429 | 23 | 82 | 255 | 39 | - |
-| Mun | 105 | 42 | 12 | 7 | 26 | 65 | 78 | - | 23 | 62 | 2 | 1 |
+| Mun | 105 | 42 | 12 | 7 | 26 | 65 | 79 | - | 23 | 62 | 2 | 1 |
 | Minmus | 20 | - | - | - | 2 | 4 | 10 | 1 | 12 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | 1 | - | 1 | - | - | - |
 | Eve | 12 | - | - | - | 3 | 3 | 2 | - | 6 | 4 | 1 | - |
@@ -637,7 +637,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MFL | 1 | - | - | - | - | - | 1 | - | - | 1 | - | - |
 | MINE | 15 | 10 | - | - | 7 | 13 | 15 | - | 5 | 4 | 2 | - |
 | MMV | 1 | - | - | - | - | - | - | - | - | 1 | - | - |
-| MRW | 22 | - | - | - | 3 | 22 | 19 | 4 | - | 15 | 1 | - |
+| MRW | 22 | - | - | - | 3 | 22 | 20 | 4 | - | 15 | 1 | - |
 | MS | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | MV | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | OC | 2 | - | - | - | - | - | 2 | - | 1 | - | - | - |
@@ -808,7 +808,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 974 | H 75, V 68, B 45, PP 38, FW 34, RF 32, QL 31, RW 29, GUI 28 +169 |
 | SetSetting | 962 | H 75, V 68, B 45, PP 38, FW 34, QL 31, RF 31, RW 29, GUI 28 +168 |
 | StopRecording | 555 | V 64, FW 29, RVR 28, RW 28, RF 26, EVA 23, LAB 18, QL 18, B 17 +109 |
-| WarpToUT | 521 | FW 34, PP 33, V 30, RW 29, LAB 19, MRW 19, QL 19, EVA 18, LSD 17 +122 |
+| WarpToUT | 522 | FW 34, PP 33, V 30, RW 29, MRW 20, LAB 19, QL 19, EVA 18, LSD 17 +122 |
 | SaveGame | 441 | QL 29, RW 29, RVR 23, MRW 22, V 21, EVA 18, LAB 15, CS 13, MINE 13 +98 |
 | DiscardTree | 383 | V 64, FW 29, RVR 28, EVA 18, LAB 18, B 17, H 15, MINE 15, LSD 14 +73 |
 | MissionMark | 374 | RW 29, EVA 20, LAB 18, LSD 15, QL 14, MINE 13, SPW 11, CS 10 +105 |
@@ -2069,7 +2069,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MRW-11-rewatch-return-steam-mods | operator | gloops-airshow | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
 | MRW-12-rewatch-board-follows-at-once | operator | gloops-airshow | seam | Kerbin | save, warp, physics-warp, scene-change | - | LIVE-PROVEN 2026-12-13 |
 | MRW-13-rewatch-warp-cap | operator | minmus3-c1 | seam | Minmus | save, warp | - | LIVE-PROVEN 2026-12-13 |
-| MRW-14-rewatch-camera-mun-return | operator | mun9-c1 | seam | Mun | save | - | LIVE-PROVEN 2026-12-14 |
+| MRW-14-rewatch-camera-mun-return | operator | mun9-c1 | seam | Mun | save, warp | - | LIVE-PROVEN 2026-12-14 |
 | MRW-15-rewatch-coast-bridge-mun | operator | mun9-c1 | seam | Mun | save, warp | - | LIVE-PROVEN 2026-12-14 |
 | MRW-16-rewatch-skipped-piece-mun | operator | mun9-c1 | seam | Mun | save, warp | - | LIVE-PROVEN 2026-12-15 |
 | MRW-17-rewatch-undock-no-bob-mun | operator | mun9-c1 | seam | Mun | save, warp | - | LIVE-PROVEN 2026-12-16 |

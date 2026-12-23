@@ -22,6 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~REWATCH-SHIP-SWITCH-CAMERA-TURNS~~: switching from a landed ship to one in orbit turned the camera for 2 s [FILED and FIXED 2026-12-23 from the owner's Steam rewatch; MRW-14 flight owed; watch camera, low]
+
+The owner's log (PC `logs/2026-12-23_1747_steam-duna-landing-rewatch`): a step from the landed lander (#505) to the ship in orbit (#531) read the new ship's orbit in the same frame, then eased the angles and rolled the picture by 129.5 degrees over 2 s; the step back rolled 102.4 degrees. The ease on a switch was on purpose (WATCH-STEP-SETS-MODE-AT-CUT, 1.0.5); he now wants a cut.
+
+Fix: a switch to another ship eases nothing, in the near and the far watch: a running ease is finished, a running roll and an SOI turn end, and the first reading's mode change applies at once. Until the camera drone arrives, the picture is turned to the new ship's horizon, so the first picture is right too. A ship's own mode change, V and a segment hand-over ease as before. Design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraRollEaseTests`, `WatchCameraViewCarryTests`, `FarWatchCarryTests`, `FarWatchMunFixTests`; lane MRW-14 item 8 (four steps between a kerbal and a lander on the Mun and the ship in Mun orbit).
+
+---
+
 ## SPLIT-OFF-OPEN-FLAP-WRONG-SIDE: a flap already open on a ship that splits off and is flown at once may replay opened to the other side [taken over 2026-12-23 from PART-PACK-SUPPORT, "still open" there; code reading, not reproduced; ghosts, low]
 
 The start, rails-span and promotion events carry the signed deploy angle of an open flap or airbrake; the start of a split-off ship's own recording writes no such event, so its replay keeps the side the part's config names. Reproduce it first with a failing test. History: `done/todo-and-known-bugs-v13.md`, PART-PACK-SUPPORT.

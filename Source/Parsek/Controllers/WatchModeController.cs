@@ -151,6 +151,7 @@ namespace Parsek
         private bool watchEntryClassUnread;
         // The watch was moved to another ship ([ ], a jump, W) and that ghost's class is not read yet.
         private bool watchStepFirstReading;
+        private int watchStepFrame; // the frame of that switch
         private int watchEntryUnreadFrames; // watch frames the reading above has been missing
         private string watchOrbitClassBody;
         private bool hasRememberedFreeCameraState;
@@ -1925,6 +1926,8 @@ namespace Parsek
 
             // If already watching a different recording, exit first (switch case -- preserve camera state)
             bool switching = watchedRecordingIndex >= 0 && watchedRecordingIndex != index;
+            if (switching)
+                SettleModeEaseForGhostSwitch();
             WatchCameraTransitionState switchCameraState = default(WatchCameraTransitionState);
             bool hasSwitchCameraState = switching && TryCaptureActiveWatchCameraState(out switchCameraState);
             LostWatchView lostView = lostWatchView;
@@ -1983,12 +1986,10 @@ namespace Parsek
             float preservedCameraDistance = savedCameraDistance;
             float preservedCameraPitch = savedCameraPitch;
             float preservedCameraHeading = savedCameraHeading;
-            // The switch keeps the view on screen, so a roll running out goes on over the next
-            // ghost (7.7), as in a segment transfer: the exit below must not end it.
-            WatchCameraRollEaseState rollCarry = rollEase;
-            rollEase = default(WatchCameraRollEaseState);
             if (switching)
             {
+                // Another ship is a cut (7.7): no turn of the last picture runs on over it.
+                StopWatchCameraRoll("ghost-switch");
                 ParsekLog.Info("CameraFollow", $"Switching watch from #{watchedRecordingIndex} to #{index} \"{committed[index].VesselName}\"");
                 exitingForWatchSwitch = true;
                 try
@@ -2003,7 +2004,6 @@ namespace Parsek
 
             if (!TryStartWatchSession(index, rec, gs, out gs))
             {
-                ResumeWatchCameraRoll(rollCarry, viewKept: false);
                 // #895 regression guard. When switching, the block above already
                 // ran ExitWatchMode(skipCameraRestore: true), so FlightCamera is
                 // still pointed at the PREVIOUS ghost's transform. If that ghost
@@ -2078,8 +2078,8 @@ namespace Parsek
             // Disable KSP's internal pivot tracking -- we drive the camera manually
             FlightCamera.fetch.pivotTranslateSharpness = 0f;
 
-            // A switch keeps the mode: the new ghost's first orbit reading changes it through
-            // ChangeWatchCameraMode, so the new mode gets its own saved view and the ease.
+            // A switch keeps the mode: the new ghost's first orbit reading, later in this frame,
+            // changes it through ChangeWatchCameraMode, at the new mode's own saved view.
             Quaternion switchPivotRotation = Quaternion.identity;
             bool hasSwitchPivotRotation = switching && TryReadCameraPivotRotation(out switchPivotRotation);
             bool restoredSwitchCameraState = switching
@@ -2090,7 +2090,8 @@ namespace Parsek
                     logContext: "switch-apply");
             if (hasSwitchPivotRotation)
                 WriteCameraPivotRotation(switchPivotRotation);
-            ResumeWatchCameraRoll(rollCarry, restoredSwitchCameraState);
+            if (restoredSwitchCameraState)
+                PlaceViewForGhostSwitch();
             bool restoredFreshEntryCameraState = !switching
                 && (lostWatchFound
                     ? ApplyLostWatchView(gs, lostView)
@@ -2122,6 +2123,7 @@ namespace Parsek
             if (lostWatchFound)
                 watchEntryClassUnread = false;
             watchStepFirstReading = switching;
+            watchStepFrame = switching ? ReadRollFrameCore() : 0;
 
             var activeWatchTarget = GetWatchTarget(gs.cameraPivot) ?? gs.ghost?.transform;
             watchedOverlapCycleIndex = gs.loopCycleIndex; // track which cycle we're following
@@ -3200,9 +3202,12 @@ namespace Parsek
         /// owner report 2026-12-21) the view and zoom on screen stay, whatever the incoming mode
         /// had saved: stock's own automatic switch reads its angles back from where the camera
         /// stands (FlightCamera.LateUpdate, SetCamCoordsFromPosition) and eases only the up.
+        /// With <paramref name="cut"/> (the first reading right after a switch to another ship,
+        /// owner 2026-12-23) nothing eases: the camera is at the incoming mode's view, level with
+        /// its frame, on the first picture of the new ship.
         /// </summary>
         private void ChangeWatchCameraMode(GhostPlaybackState state, WatchCameraMode nextMode, bool byPlayer,
-            bool carryView = false)
+            bool carryView = false, bool cut = false)
         {
             WatchCameraMode previousMode = currentCameraMode;
             lastModeChangeByPlayer = byPlayer;
@@ -3222,7 +3227,10 @@ namespace Parsek
                 }
             }
             // The frame flips below with the line of sight kept; which way is up eases on its own (7.7).
-            ArmWatchCameraRoll(byPlayer ? "toggle" : "orbit");
+            if (cut)
+                StopWatchCameraRoll("ghost-switch");
+            else
+                ArmWatchCameraRoll(byPlayer ? "toggle" : "orbit");
             // The outgoing mode keeps the view an ease under way was going to (RememberCurrent...).
             RememberCurrentWatchCameraState();
             StopNearModeEase("mode-changed", log: true);
@@ -3255,11 +3263,11 @@ namespace Parsek
             }
             // A near watch holds the frame of the mode (7.7): the frame applies at once and the
             // view eases from the one on screen to the mode's.
-            PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? "toggle" : "orbit", carryView);
+            PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? "toggle" : "orbit", carryView, cut);
             // A far watch holds the drone's frame and flips it here (7.7); its view eases in the
             // new frame after the near watch's restore, which knows only the ghost's rotation.
             if (host != null)
-                host.ApplyFarWatchCameraModeToggle(previousMode, nextMode, carryView);
+                host.ApplyFarWatchCameraModeToggle(previousMode, nextMode, carryView, cut);
             // The new mode keeps the view its ease is going to, not the ease's first frame.
             RememberCurrentWatchCameraState();
         }
@@ -3414,7 +3422,7 @@ namespace Parsek
                 TickUnreadEntryFraming();
             bool entryFraming = watchEntryClassUnread;
             // A step or a jump to another ship is a cut: its first reading gives the new mode's
-            // saved view. Every other automatic switch keeps the view on screen.
+            // saved view with no ease. Every other automatic switch keeps the view on screen.
             bool steppedGhost = watchStepFirstReading;
             if (to != WatchOrbitClass.Unknown)
             {
@@ -3459,7 +3467,8 @@ namespace Parsek
             if (entryFraming)
                 PlaceEntryFramingInMode(state, to);
             else
-                ChangeWatchCameraMode(state, next, byPlayer: false, carryView: !steppedGhost);
+                ChangeWatchCameraMode(state, next, byPlayer: false, carryView: !steppedGhost,
+                    cut: WatchCameraOrbitSwitch.IsGhostSwitchCut(steppedGhost, ReadRollFrameCore() - watchStepFrame));
         }
 
         /// <summary>

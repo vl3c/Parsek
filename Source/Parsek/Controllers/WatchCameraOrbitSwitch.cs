@@ -298,6 +298,16 @@ namespace Parsek
             return framesUnread > EntryFramingFrames ? "late" : null;
         }
 
+        /// <summary>
+        /// A mode change at the first reading after the watch moved to another ship is a cut, with
+        /// nothing eased (owner 2026-12-23), while the picture is that fresh. A reading that comes
+        /// later changes a view the player already looks at, so it eases.
+        /// </summary>
+        internal static bool IsGhostSwitchCut(bool firstReadingAfterSwitch, int framesSinceSwitch)
+        {
+            return firstReadingAfterSwitch && framesSinceSwitch <= EntryFramingFrames;
+        }
+
         /// <summary>The mode a fresh watch starts in: HorizonLocked on a Surface path, else Free.</summary>
         internal static WatchCameraMode EntryMode(WatchOrbitClass cls)
         {
