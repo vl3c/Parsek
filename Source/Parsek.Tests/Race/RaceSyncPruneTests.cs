@@ -214,6 +214,63 @@ namespace Parsek.Tests.Race
             Assert.Equal(1, Newest().Milestones.Single().Since);
         }
 
+        /// <summary>The own notes are held by another program for a moment: they are the only ones that know the date's number.</summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void NotesThatDoNotOpen_AreNotWrittenAnew(int scenes)
+        {
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Kerbin/Orbit", UT = 50, RecordingId = "a" });
+            Share(2);
+            source.Milestones.Clear();
+            Share(25);
+            DaysLater(4);
+            Scene();
+            byte[] notes = folder.Files["own/index.cfg"];
+
+            StartGame();
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Kerbin/Orbit", UT = 50, RecordingId = "a" });
+            folder.FailReadOf = "own/index.cfg";
+            DaysLater(4);
+            Share(scenes);
+            Assert.Contains(logLines, l => l.Contains("not shared: reason=own-index:io:IOException"));
+            Assert.Same(notes, folder.Files["own/index.cfg"]);
+            Assert.Equal(27, Newest().Seq);
+            Assert.Empty(transport.Deleted);
+
+            folder.FailReadOf = null;
+            Share(1);
+            Assert.Equal(28, Newest().Seq);
+            Assert.Equal(1, Newest().Milestones.Single().Since);
+            Assert.Equal(28, StandingSeqThere());
+        }
+
+        private int StandingSeqThere()
+        {
+            return OwnMirror.GivenOut(There("standings"), new List<string>()).Last();
+        }
+
+        /// <summary>The rivals see no standing that is not in the folder, so it does not count at the end here either.</summary>
+        [Fact]
+        public void AStandingThatDidNotGoOut_DoesNotCountAtTheEnd()
+        {
+            Share(2);
+            race.EndRealTime = clock.UtcNow.AddHours(2);
+            transport.Missing = true;
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = 53, RecordingId = "a" });
+            Share(1);
+            DaysLater(1);
+            StartGame();
+            Scene();
+            Assert.Equal(3, Newest().Seq);
+            Assert.DoesNotContain("Mun/Landing", memory.Final.Board.HoldersText());
+            Assert.Equal(2, memory.Final.Board.Players.Single().BeforeEnd.Seq);
+            transport.Missing = false;
+            Scene();
+            Scene();
+            Assert.Contains("Mun/Landing", memory.Final.Board.HoldersText());
+        }
+
         /// <summary>Its flights were all shared once, so it is a look, though no standing is left that has them.</summary>
         [Fact]
         public void AnOlderSave_FromTheTimeOfADeletedStanding_StillTakesNothingBack()
@@ -408,10 +465,18 @@ namespace Parsek.Tests.Race
             s.Recordings[0] = new StandingRecording { Id = "a", EndUT = 9 };
             files.History.Add(s);
 
+            Assert.True(files.AwaitHistory(new Dictionary<string, double> { { "a", 0.1 + 0.2 } }, false, now));
+            Assert.False(files.HasAwaitedFor(TimeSpan.Zero, now.AddDays(9)));
+            Assert.True(files.AwaitHistory(new Dictionary<string, double> { { "z", 1 } }, true, now));
+            Assert.False(files.AwaitHistory(new Dictionary<string, double> { { "z", 1 } }, true, now.AddDays(1)));
+
             byte[] bytes;
             Assert.True(files.TryWrite(out bytes, out _));
             var read = new OwnMirrorIndex();
             Assert.True(read.TryRead(bytes, out _));
+            Assert.Equal(new Dictionary<string, double> { { "a", 0.1 + 0.2 } }, read.AwaitedFlights);
+            Assert.True(read.HasAwaitedFor(TimeSpan.FromDays(3), now.AddDays(3)));
+            Assert.False(read.HasAwaitedFor(TimeSpan.FromDays(3), now.AddDays(2.9)));
             Assert.Equal(new[] { 0.1 + 0.2, 9 }, read.History.Flights["a"].OrderBy(e => e));
             Assert.Equal(files.History.FirstShared.OrderBy(d => d.Key), read.History.FirstShared.OrderBy(d => d.Key));
             Assert.Equal(new[] { "000001.pstd", "000002.pstd.parsek-part" }, read.UnkeptFor(TimeSpan.FromDays(3), now.AddDays(3)));

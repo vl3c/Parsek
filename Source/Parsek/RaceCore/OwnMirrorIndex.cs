@@ -26,6 +26,9 @@ namespace Parsek
         private const string KeyFrom = "from";
         private const string KeyCopiedOut = "copiedOut";
         private const string KeyUnkept = "unkeptSince";
+        private const string KeyAwaited = "historyAwaitedSince";
+        private const string NodeAwaited = "AWAITED_FLIGHT";
+        private const string KeyEnd = "endUT";
         internal const string ReasonOtherVersion = "other-version";
 
         private sealed class Entry
@@ -50,6 +53,13 @@ namespace Parsek
         /// was first seen.
         /// </summary>
         private Dictionary<string, DateTime> unkeptSince = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The flights by id, with their ends, of own standings that are missing here and may still come; null when none is.
+        /// </summary>
+        internal Dictionary<string, double> AwaitedFlights { get; private set; }
+        /// <summary>Since when the shared folder answers without them; null before.</summary>
+        private DateTime? awaitedSince;
 
         /// <summary>Empty until a standing is deleted: before that the standings say it themselves.</summary>
         internal readonly OwnHistory History = new OwnHistory();
@@ -107,6 +117,34 @@ namespace Parsek
             }
             names.Sort(StringComparer.Ordinal);
             return names;
+        }
+
+        /// <summary>Notes that own standings are missing. True when that changed anything.</summary>
+        /// <param name="flights">What the save has of them.</param>
+        /// <param name="isAnswered">The shared folder says it does not have them.</param>
+        internal bool AwaitHistory(Dictionary<string, double> flights, bool isAnswered, DateTime now)
+        {
+            bool isNew = AwaitedFlights == null;
+            AwaitedFlights = AwaitedFlights ?? flights;
+            // Later than now: the clock was ahead then.
+            if (!isAnswered || awaitedSince.HasValue && awaitedSince.Value <= now)
+                return isNew;
+            awaitedSince = now;
+            return true;
+        }
+
+        internal bool HasAwaitedFor(TimeSpan time, DateTime now)
+        {
+            return awaitedSince.HasValue && now - awaitedSince.Value >= time;
+        }
+
+        /// <summary>True when it was waited for them.</summary>
+        internal bool EndAwaiting()
+        {
+            bool waited = AwaitedFlights != null;
+            AwaitedFlights = null;
+            awaitedSince = null;
+            return waited;
         }
 
         /// <summary>The proof of one of the flights' files; null when it is not known.</summary>
@@ -168,8 +206,20 @@ namespace Parsek
             if (!RaceCfgText.TryParse(bytes, StandingCodec.MaxLines, out node, out reason)
                 || !RaceLinkCodec.TryReadInt(node, KeyVersion, out version, out reason))
                 return false;
-            // It does not depend on how files are derived.
+            // These two do not depend on how files are derived.
             History.Read(node);
+            DateTime awaited;
+            if (RaceTimestamp.TryParse(node.GetValue(KeyAwaited) ?? "", out awaited))
+                awaitedSince = awaited;
+            foreach (ConfigNode row in node.GetNodes(NodeAwaited))
+            {
+                double end;
+                string id = row.GetValue(StandingCodec.KeyName);
+                if (string.IsNullOrEmpty(id) || !double.TryParse(row.GetValue(KeyEnd), NumberStyles.Float, CultureInfo.InvariantCulture, out end))
+                    continue;
+                AwaitedFlights = AwaitedFlights ?? new Dictionary<string, double>(StringComparer.Ordinal);
+                AwaitedFlights[id] = end;
+            }
             if (version != Version)
             {
                 reason = ReasonOtherVersion;
@@ -201,6 +251,19 @@ namespace Parsek
             names.Sort(StringComparer.Ordinal);
             foreach (string name in names)
                 node.AddValue(KeyUnkept, RaceTimestamp.Format(unkeptSince[name]) + " " + name);
+            if (awaitedSince.HasValue)
+                node.AddValue(KeyAwaited, RaceTimestamp.Format(awaitedSince.Value));
+            if (AwaitedFlights != null)
+            {
+                names = new List<string>(AwaitedFlights.Keys);
+                names.Sort(StringComparer.Ordinal);
+                foreach (string id in names)
+                {
+                    ConfigNode row = node.AddNode(NodeAwaited);
+                    row.AddValue(StandingCodec.KeyName, id);
+                    row.AddValue(KeyEnd, AwaitedFlights[id].ToString("R", CultureInfo.InvariantCulture));
+                }
+            }
             History.Write(node);
             names = new List<string>(byName.Keys);
             names.Sort(StringComparer.Ordinal);

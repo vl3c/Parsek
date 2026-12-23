@@ -30,6 +30,12 @@ namespace Parsek
         internal readonly OwnMirrorIndex Files = new OwnMirrorIndex();
         /// <summary><see cref="Files"/> holds what <c>own/index.cfg</c> says.</summary>
         internal bool FilesRead;
+        /// <summary>
+        /// Why <c>own/index.cfg</c> could not be opened; null once it was, or when there is none. It is asked again at
+        /// every run. Until then it is not written, or what the deleted standings said would be lost, and
+        /// nothing new is shared: a date they had would seem to be new.
+        /// </summary>
+        internal string FilesReason;
         /// <summary>Files that <c>own/index.cfg</c> does not name yet.</summary>
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
@@ -48,6 +54,8 @@ namespace Parsek
         /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
         /// </summary>
         internal bool HistoryIsHere;
+        /// <summary>No own standing is still on its way here, as far as can be told, or it was waited for long enough.</summary>
+        internal bool HistoryIsWhole;
         /// <summary>The older own standings that were asked for, by number. A standing never changes.</summary>
         internal readonly Dictionary<int, Standing> OwnStandings = new Dictionary<int, Standing>();
         /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>

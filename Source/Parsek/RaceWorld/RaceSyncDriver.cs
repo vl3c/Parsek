@@ -306,6 +306,11 @@ namespace Parsek
         {
             sharedToken = ports.Own.ChangeToken();
             sharedPending = ports.Own.HasPendingFlight();
+            if (inputs.Memory.FilesReason != null)
+            {
+                ReadFiles();
+                inputs.Mirror.History.Add(inputs.Memory.Files.History);
+            }
             SyncResult result = last = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Asking)
                 return;
@@ -430,11 +435,19 @@ namespace Parsek
             SyncMemory memory = inputs.Memory;
             if (memory.FilesRead)
                 return;
-            memory.FilesRead = true;
             byte[] bytes;
             string reason;
-            bool read = folder.TryRead(RacePaths.OwnIndex, StandingCodec.MaxBytes, out bytes, out reason)
-                && memory.Files.TryRead(bytes, out reason);
+            bool read = folder.TryRead(RacePaths.OwnIndex, StandingCodec.MaxBytes, out bytes, out reason);
+            // Another program holds it for a moment. What it says is not lost.
+            memory.FilesReason = !read && reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal) ? reason : null;
+            if (memory.FilesReason != null)
+            {
+                if (memory.Warned.Add("index " + reason))
+                    ParsekLog.Warn(Tag, "own index not opened, reason=" + reason);
+                return;
+            }
+            memory.FilesRead = true;
+            read = read && memory.Files.TryRead(bytes, out reason);
             if (!read && reason != RaceReadReasons.NotFound)
                 ParsekLog.Info(Tag, "own index not used, reason=" + reason);
         }
@@ -446,7 +459,7 @@ namespace Parsek
         private void SaveFiles()
         {
             SyncMemory memory = inputs.Memory;
-            if (memory.UnsavedFiles == 0 || indexFailed)
+            if (memory.UnsavedFiles == 0 || indexFailed || memory.FilesReason != null)
                 return;
             byte[] bytes;
             string reason;

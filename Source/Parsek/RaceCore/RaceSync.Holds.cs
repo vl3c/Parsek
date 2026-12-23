@@ -24,6 +24,12 @@ namespace Parsek
         /// while every mission can be read.
         /// </summary>
         internal const string OwnNewestPrefix = "own-newest:";
+        /// <summary>Followed by why <c>own/index.cfg</c> could not be opened (<see cref="SyncMemory.FilesReason"/>).</summary>
+        internal const string OwnIndexPrefix = "own-index:";
+        /// <summary>
+        /// A new PC's sync program can take that long to bring the player's own files. What is not there by then is lost.
+        /// </summary>
+        internal static readonly TimeSpan HistoryArrivesIn = TimeSpan.FromDays(3);
 
         internal const string HoldInFlight = "in-flight";
         internal const string HoldLeaving = "leaving";
@@ -84,10 +90,14 @@ namespace Parsek
         {
             SharedOwnFiles shared = inputs.Memory.Shared;
             OwnMirrorState mirror = inputs.Mirror;
+            if (inputs.Memory.FilesReason != null)
+                return OwnIndexPrefix + inputs.Memory.FilesReason;
             if (shared != null && shared.HighestSeq > mirror.HighestSeq)
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
             if (inputs.InFlight && ports.Transport != null && (shared == null || !shared.Answered))
                 return ReasonNotAsked;
+            if (IsHistoryAwaited(ports, inputs, next))
+                return ReasonOwnHistory;
             if (mirror.HighestSeq == 0 && inputs.LastStandingDigest != null && (shared == null || !shared.Answered || shared.Stop != null))
                 return ReasonOwnHistory;
             bool isAsLoaded = inputs.Memory.LoadedContent.HasValue;
@@ -102,6 +112,52 @@ namespace Parsek
             bool differs = next.Recordings.Count != newest.Count
                 || next.Recordings.Exists(r => !newest.TryGetValue(r.Id, out end) || end != r.EndUT);
             return differs && !next.Recordings.Exists(r => IsNotOut(r.Id, r.EndUT, newest, mirror)) ? ReasonWithdrawal : null;
+        }
+
+        /// <summary>
+        /// Whether standings of this player are missing here that the sync program may still bring: this player
+        /// shared before, none of the standings here is the last one, and the save has a flight that none of them
+        /// has. A number given out twice would hold this seat for good, and a date in a missing one would
+        /// be shared as new.
+        /// </summary>
+        private static bool IsHistoryAwaited(SyncPorts ports, SyncInputs inputs, Standing next)
+        {
+            SyncMemory memory = inputs.Memory;
+            // The number of a file that is here and does not read is not given out again.
+            if (memory.HistoryIsWhole || inputs.LastStandingDigest == null || inputs.Mirror.NewestIsUnread)
+                return false;
+            Dictionary<string, double> newest = EndsOf(inputs.Mirror.Latest);
+            // What the player flies while it is waited for is in none of them.
+            Dictionary<string, double> flights = memory.Files.AwaitedFlights ?? EndsOf(next);
+            var missing = flights.Where(f => IsNotOut(f.Key, f.Value, newest, inputs.Mirror)).ToDictionary(f => f.Key, f => f.Value, StringComparer.Ordinal);
+            if (missing.Count > 0 && !HasLastShared(ports, inputs))
+            {
+                SharedOwnFiles shared = memory.Shared;
+                memory.HistoryIsHere = false;
+                bool isAnswered = shared != null && shared.Answered && shared.Stop == null;
+                if (memory.Files.AwaitHistory(missing, isAnswered, ports.Clock.UtcNow))
+                    memory.UnsavedFiles++;
+                if (!memory.Files.HasAwaitedFor(HistoryArrivesIn, ports.Clock.UtcNow) || !isAnswered)
+                    return true;
+                ParsekLog.Warn("RaceSync", "own history does not come any more: goes on after=" + RaceFileNames.Standing(inputs.Mirror.HighestSeq));
+            }
+            memory.HistoryIsWhole = true;
+            memory.UnsavedFiles += memory.Files.EndAwaiting() ? 1 : 0;
+            return false;
+        }
+
+        /// <summary>Whether the last standing this PC wrote is here, by the note in <c>local.cfg</c>.</summary>
+        private static bool HasLastShared(SyncPorts ports, SyncInputs inputs)
+        {
+            if (inputs.LastStandingDigest == DigestNotKnown)
+                return false;
+            foreach (int seq in inputs.Mirror.Standings.Keys.Reverse())
+            {
+                Standing standing = KeptOwn(ports, inputs, seq);
+                if (standing != null && StandingCodec.Digest(standing) == inputs.LastStandingDigest)
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

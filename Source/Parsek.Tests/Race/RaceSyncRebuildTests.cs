@@ -195,18 +195,86 @@ namespace Parsek.Tests.Race
             Assert.Equal(1, OwnMirror.Scan(folder, Me).Latest.Milestones.Single().Since);
         }
 
-        /// <summary>The digest says that a standing was written; that one never reached the folder.</summary>
-        [Fact]
-        public void WhereTheFolderHasNothing_TheHistoryBeginsAnew()
+        /// <summary>
+        /// Shared once, and nothing of it is there: the sync program may still bring it, so it is waited for, over
+        /// games too, but not for ever.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void WhereTheFolderHasNothing_TheHistoryBeginsAnew_AfterThreeDays(bool butLocal)
         {
             transport.Missing = true;
             Share(2);
-            LoseDirectory();
+            LoseDirectory(butLocal);
+            clock.AdvanceReal(TimeSpan.FromDays(9));
+            Scene();
             transport.Missing = false;
             Scene();
+            AssertSaid("not shared: reason=own-history");
+            clock.AdvanceReal(TimeSpan.FromDays(2.9));
+            StartGame();
+            Scene();
+            Assert.Empty(There("standings"));
+            clock.AdvanceReal(TimeSpan.FromDays(0.2));
+            Scene();
+            AssertSaid("[WARN][RaceSync] own history does not come any more: goes on after=000000.pstd");
             Assert.Equal(new[] { "000001.pstd" }, There("standings"));
             AssertSameHistory();
-            Assert.DoesNotContain(logLines, l => l.Contains("rebuilt"));
+            Share(2);
+            Assert.Equal(3, There("standings").Length);
+            Assert.DoesNotContain("AWAITED", Encoding.UTF8.GetString(folder.Files["own/index.cfg"]));
+        }
+
+        /// <summary>A new PC: the sync program brings the player's folder while the game already runs.</summary>
+        [Theory]
+        [InlineData(0, true)]
+        [InlineData(3, true)]
+        [InlineData(4, true)]
+        [InlineData(0, false)]
+        [InlineData(3, false)]
+        [InlineData(4, false)]
+        public void AFolderThatIsStillArriving_IsWaitedFor(int arrived, bool butLocal)
+        {
+            Share(3);
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = 53, RecordingId = "a" });
+            Share(2);
+            var late = Enumerable.Range(arrived + 1, 5 - arrived).Select(RaceFileNames.Standing).ToDictionary(n => n, n => Shared("standings/" + n));
+            foreach (string name in late.Keys)
+                store.Delete(Pc, Mine + "standings/" + name);
+            LoseDirectory(butLocal);
+            Scene();
+            AssertSaid("not shared: reason=own-history");
+            Assert.Equal(arrived, Here("standings").Length);
+
+            // Played on in the meantime, and a new game.
+            Share(1);
+            StartGame();
+            Scene();
+            Assert.Equal(arrived, Here("standings").Length);
+            Assert.Empty(transport.Sent);
+
+            foreach (KeyValuePair<string, byte[]> file in late)
+                store.Write(Pc, Mine + "standings/" + file.Key, file.Value);
+            Scene();
+            AssertSaid("own mirror rebuilt: standings=" + (5 - arrived));
+            AssertSameHistory();
+            Standing newest = OwnMirror.Scan(folder, Me).Latest;
+            Assert.Equal(6, newest.Seq);
+            Assert.Equal(new[] { 1, 4 }, newest.Milestones.Select(m => m.Since).OrderBy(s => s));
+            Assert.Equal(0, OwnMirror.Scan(folder, Me).ChainBrokenAt);
+        }
+
+        /// <summary>With the own mirror whole, a <c>local.cfg</c> that Settings made anew holds nothing back.</summary>
+        [Fact]
+        public void ALostLocalFile_WithTheHistoryHere_HoldsNothing()
+        {
+            Share(3);
+            folder.Files.Remove("local.cfg");
+            StartGame();
+            Scene();
+            Share(1);
+            Assert.Equal(4, There("standings").Length);
         }
 
         [Fact]
@@ -326,6 +394,19 @@ namespace Parsek.Tests.Race
             Scene();
             AssertSaid("[WARN][RaceSync] own file not brought back: file=" + lost + " reason=io:IOException");
             AssertSameHistory();
+        }
+
+        /// <summary>They are not on this PC until they are opened, which is not done at once.</summary>
+        [Fact]
+        public void FlightsFilesThatAreKeptOnline_HoldNothingUp()
+        {
+            Share(2);
+            LoseDirectory();
+            foreach (string name in There("payload"))
+                store.MakePlaceholder(Pc, Mine + "payload/" + name);
+            Share(1);
+            Assert.Equal(3, There("standings").Length);
+            AssertSaid("shared folder: state=UpToDate");
         }
 
         /// <summary>What a second PC on the same save writes while this one plays is not this game's history.</summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -24,7 +25,8 @@ namespace Parsek
             var none = new List<string>();
             SharedOwnFiles shared = inputs.Memory.Shared;
             // Without the race's rules it is not known whether it has an end.
-            if (result.Share != ShareState.UpToDate || shared == null || shared.Pruned || inputs.InFlight || inputs.Leaving || inputs.Race == null)
+            if (result.Share != ShareState.UpToDate || shared == null || shared.Pruned || inputs.InFlight || inputs.Leaving || inputs.Race == null
+                || inputs.Memory.FilesReason != null)
                 return none;
             shared.Pruned = true;
             var there = new HashSet<string>(shared.Names, StringComparer.Ordinal);
@@ -66,7 +68,7 @@ namespace Parsek
         private static KeepRule WhatIsKept(SyncPorts ports, SyncInputs inputs, List<int> seqs)
         {
             OwnMirrorState mirror = inputs.Mirror;
-            int beforeEnd = KeepRule.LastBeforeEnd(mirror.Stamps, inputs.Race.EndRealTime);
+            int beforeEnd = LastCounted(inputs);
             // One that does not read may be the last before the end.
             if (inputs.Race.EndRealTime.HasValue && seqs.Exists(seq => seq > beforeEnd && !mirror.Stamps.ContainsKey(seq)))
                 return null;
@@ -77,6 +79,20 @@ namespace Parsek
                 memory.Kept = KeepRule.For(seqs, beforeEnd, seq => KeptOwn(ports, inputs, seq));
             memory.KeptOf = of;
             return memory.Kept;
+        }
+
+        /// <summary>
+        /// The own standing that counts at the race's end. Only one that is in the shared folder: the rivals
+        /// go by no other (design 7.10).
+        /// </summary>
+        private static int LastCounted(SyncInputs inputs)
+        {
+            SharedOwnFiles shared = inputs.Memory.Shared;
+            return KeepRule.LastBeforeEnd(inputs.Mirror.Stamps.Where(s =>
+            {
+                string name = RaceFileNames.Standing(s.Key);
+                return inputs.Memory.Files.IsCopiedOut(name) || shared != null && shared.Names.Contains(name);
+            }), inputs.Race.EndRealTime);
         }
 
         /// <summary>An own standing by its number; null when it is not here or does not read. Each is read once in a visit of the save.</summary>

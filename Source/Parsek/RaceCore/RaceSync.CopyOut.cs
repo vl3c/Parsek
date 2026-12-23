@@ -78,8 +78,13 @@ namespace Parsek
         {
             if (!IsAsking(ports, inputs))
                 return;
-            inputs.Memory.Shared.Answered = true;
-            inputs.Memory.Shared.Stop = inputs.Memory.Shared.Stop ?? ReasonNoAnswer;
+            SharedOwnFiles shared = inputs.Memory.Shared;
+            shared.Answered = true;
+            // Only the own flights' files are missing, which can be derived again.
+            if (shared.HistoryJudged)
+                shared.Open.Clear();
+            else
+                shared.Stop = shared.Stop ?? ReasonNoAnswer;
         }
 
         /// <summary>

@@ -32,7 +32,7 @@ namespace Parsek
             {
                 OwnMirrorState mirror = inputs.Mirror;
                 List<RacePlayerRecord> players = RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, mirror.Latest,
-                    KeptOwn(ports, inputs, KeepRule.LastBeforeEnd(mirror.Stamps, inputs.Race.EndRealTime)), seq => KeptOwn(ports, inputs, seq));
+                    KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq));
                 result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
                 result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
                 if (result.Final != null)

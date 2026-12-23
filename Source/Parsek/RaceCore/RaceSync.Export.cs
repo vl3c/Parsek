@@ -112,6 +112,7 @@ namespace Parsek
             result.Digest = digest;
             if (unchanged && !setsClockRight)
             {
+                inputs.Memory.HistoryIsWhole = true;
                 result.Outcome = SyncOutcome.Unchanged;
                 return null;
             }

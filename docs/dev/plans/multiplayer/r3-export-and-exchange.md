@@ -1978,8 +1978,16 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
     race's settings from the next scene on.
   - **The hold is `own-history`:** the mirror is empty, this player shared before, and the folder does not answer.
     "Shared before" is the digest in `local.cfg`; `not-known` stands there when `local.cfg` was lost, also after Settings made
-    it anew. An empty mirror no longer reads as "nothing new" by that digest: a folder that answers and
-    has nothing of the player gets everything.
+    it anew. An empty mirror no longer reads as "nothing new" by that digest.
+  - **It also holds while the folder may still be arriving** (added after the review): the player shared before, no
+    standing here is the last one by that digest, and the save has a flight that none of them has. A new PC's
+    sync program brings the files one by one, and a standing written in between would take a number that is given
+    out. Those flights are noted in `own/index.cfg` (`AWAITED_FLIGHT`), so what is flown meanwhile is not waited
+    for. Three days after the folder first answered without them (`RaceSync.HistoryArrivesIn`) it goes on with what
+    is there, with one WARN: nobody has the rest. Not noticed: a missing last standing whose flights are
+    all in an older one. Its number is then given out twice, which R3E-20 has to solve.
+  - **An `own/index.cfg` that another program holds open** is asked for again at every run and not written until
+    then (`own-index:`): it alone knows the dates of deleted standings.
 - **Registers:** log tags; `RaceSyncDriver.cs` order of steps.
 - **Size:** S. **Depends on:** R3E-11, R3E-16, R3E-18. **PC:** no.
 - **Risk:** medium; it writes what the player's history is, so it accepts only a whole chain.

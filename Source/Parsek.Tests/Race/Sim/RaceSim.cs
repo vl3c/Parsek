@@ -679,6 +679,9 @@ namespace Parsek.Tests.Race.Sim
                 open = checks.WhatIsOpen(shape);
                 if (open == null)
                     break;
+                // What a lost directory held and the folder never had does not come any more.
+                if (shape == SimShape.LostDirectory && round == 0)
+                    machines.ForEach(m => m.Clock.AdvanceReal(RaceSync.HistoryArrivesIn));
             }
             if (open != null)
                 throw new SimFailure("agree", open);
