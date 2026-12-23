@@ -83,6 +83,7 @@ namespace Parsek.Tests
             public string MaskedText;
             public string KeptText;
             public string[] Masked;
+            public int TypeReferences;
             public string[] Raw;   // the file's text, line for line with Masked (BOM stripped, CR normalized)
             // Line index -> directive word of each preprocessor line whose directive is not allowed.
             public Dictionary<int, string> RefusedDirectives = new Dictionary<int, string>();
@@ -137,17 +138,34 @@ namespace Parsek.Tests
                 string rel = entry.Key.Replace('\\', '/');
                 if (rel.StartsWith(rootNorm + "/", StringComparison.Ordinal))
                     rel = rel.Substring(rootNorm.Length + 1);
-                result.Files.Add(RaceLexFile(rel, entry.Value, RaceReadText(entry.Key)));
+                result.Files.Add(RaceLexOnce(rel, entry.Value, RaceReadText(entry.Key)));
             }
             result.Files.Sort((a, b) => string.CompareOrdinal(a.Rel, b.Rel));
             foreach (RaceFile f in result.Files)
             {
                 if (f.Module == "Controllers") result.ControllerFiles++;
                 else result.ModuleFiles++;
-                foreach (string line in f.Masked)
-                    result.TypeReferences += GuiMockTypeRef.Matches(line).Count;
+                result.TypeReferences += f.TypeReferences;
             }
             return result;
+        }
+
+        // The last lexed text of each file. The tests that plant a line scan a copy of the whole race
+        // tree for every line and gate, where all files but one are as they were.
+        private static readonly Dictionary<string, KeyValuePair<string, RaceFile>> raceLexed =
+            new Dictionary<string, KeyValuePair<string, RaceFile>>(StringComparer.Ordinal);
+
+        private static RaceFile RaceLexOnce(string rel, string module, string text)
+        {
+            lock (raceLexed)
+            {
+                KeyValuePair<string, RaceFile> last;
+                if (raceLexed.TryGetValue(rel, out last) && last.Key == text && last.Value.Module == module)
+                    return last.Value;
+                RaceFile file = RaceLexFile(rel, module, text);
+                raceLexed[rel] = new KeyValuePair<string, RaceFile>(text, file);
+                return file;
+            }
         }
 
         /// <summary>A race file's text: its bytes decoded as UTF-8 (an invalid sequence becomes
@@ -200,13 +218,15 @@ namespace Parsek.Tests
                 for (int j = 0; j < d.Key; j++) if (raw[j] == '\n') line++;
                 if (!refused.ContainsKey(line)) refused.Add(line, d.Value);
             }
+            string[] maskedLines = masked.Split('\n');
             return new RaceFile
             {
                 Rel = rel,
                 Module = module,
                 MaskedText = masked,
                 KeptText = kept,
-                Masked = masked.Split('\n'),
+                Masked = maskedLines,
+                TypeReferences = maskedLines.Sum(l => GuiMockTypeRef.Matches(l).Count),
                 Raw = raw.Split('\n'),
                 RefusedDirectives = refused,
             };
@@ -606,10 +626,12 @@ namespace Parsek.Tests
                 RegexOptions.CultureInvariant))).ToList();
             foreach (RaceFile f in scan.Files)
             {
+                // A name the file does not hold at all is on none of its lines.
+                var named = patterns.Where(p => f.MaskedText.IndexOf(p.Key.TrimStart('.'), StringComparison.Ordinal) >= 0).ToList();
                 for (int i = 0; i < f.Masked.Length; i++)
                 {
                     if (RaceStructuralViolation(f, i, violations)) continue;
-                    foreach (var p in patterns)
+                    foreach (var p in named)
                     {
                         int hits = p.Value.Matches(f.Masked[i]).Count;
                         if (hits == 0) continue;
