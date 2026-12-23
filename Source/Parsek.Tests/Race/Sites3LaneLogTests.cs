@@ -51,9 +51,9 @@ namespace Parsek.Tests.Race
             Enter(1);
             Assert.False(Patches.RaceLaunchGuardPatch.Allow(RaceLaunchRulesTests.Link(false), Desert, true));
             ParsekLog.Info("RaceLaunchInGame", "OtherSitesOptionHeld: switch grey, tooltip set, value held");
-            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(2, 2, 0, 0, "RaceLaunch", "SPACECENTER"));
+            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(3, 2, 0, 1, "RaceLaunch", "SPACECENTER"));
             ParsekLog.Info("RaceLaunchInGame", "EditorListsOwnSitesOnly: sites=LaunchPad,Runway");
-            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(1, 1, 0, 0, "RaceLaunch", "EDITOR"));
+            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(3, 1, 0, 2, "RaceLaunch", "EDITOR"));
             Write("launchfromeditor refused reason=" + TestCommandEditorRoute.GateReason(LaunchFromEditorGate.SiteInvalid)
                 + " gate=" + LaunchFromEditorGate.SiteInvalid + " scene=EDITOR parts=5 unlocked=true site=" + Desert + " obstructing=0");
             Write(TestCommandEditorRoute.FormatLaunchCompleteLine("Jumping Flea", 7, "LaunchPad", "PRELAUNCH", 8.0));
@@ -85,7 +85,7 @@ namespace Parsek.Tests.Race
 
         /// <summary>What each kind of defect would write instead; every one turns the lane red.</summary>
         [Theory]
-        [InlineData("a cell that skipped", "total=2 passed=2 failed=0 skipped=0", "total=2 passed=1 failed=0 skipped=1")]
+        [InlineData("a cell that skipped", "total=3 passed=2 failed=0 skipped=1", "total=3 passed=1 failed=0 skipped=2")]
         [InlineData("no editor batch", "category=RaceLaunch scene=EDITOR", "category=RaceLaunch scene=SPACECENTER")]
         [InlineData("another site in the editor's list", "sites=LaunchPad,Runway", "sites=LaunchPad,Runway,Island_Airfield")]
         [InlineData("the desert launch let through", "launchfromeditor refused reason=\\S+", "launchfromeditor start")]
