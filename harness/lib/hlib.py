@@ -10599,6 +10599,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `[fixture.race]` - the race shared folder run.py stages (multiplayer T-03).
     errors.extend(validate_race_fixture(fixture, race_fixtures))
     race_declared = spec_race_fixture(spec) is not None
+    # `[fixture.raceOverlay]` - the race run.py lays over the staged save (T-48).
+    errors.extend(raceoverlay.validate_race_overlay(fixture, race_declared))
     # `[pair]` - one half of a paired lane (multiplayer T-54).
     errors.extend(validate_pair_block(spec))
     pair_declared = spec_pair(spec) is not None
@@ -12592,6 +12594,7 @@ if _PROVISION_DIR not in _sys.path:
     _sys.path.insert(0, _PROVISION_DIR)
 import provlib  # noqa: E402  (the M-A6 pure sibling; admission reuse, design)
 import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surface validation lives there so validator + evaluator share one vocabulary)
+import raceoverlay  # noqa: E402  (the pure `[fixture.raceOverlay]` module; same rule)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
