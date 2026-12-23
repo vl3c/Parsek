@@ -1,8 +1,10 @@
 # Split rule version 4: causal maneuver cuts (design)
 
-Status (2026-12-06): built through step 5 of 7.3. `SplitRuleVersionCurrent` is 4, so every flight
-committed from this build on is cut by these rules; the live proof (three lanes flown, one fixture
-harvested, its rows pinned) is owed on the PC (7.3 step 5, "As built").
+Status (2026-12-07): BUILT and live-proven. `SplitRuleVersionCurrent` is 4, so every flight
+committed since 2026-12-06 is cut by these rules; the three proof lanes passed on 2026-12-07 and
+the fixture `mun-landing-recorded-v4` is harvested and pinned (7.3 step 5, "Flown").
+CS-7 and KSS-1 still owe their first version-4 flight, CS-5 a green one on its corrected count (todo
+PROFILE-SECTION-EDGE-UNKNOWN-ORBIT).
 Design status: Phase 0 measured 2026-12-04 (section 11: the judgment as pure code called only from
 measurement tests, nothing dispatched; gates: edge kinds PASS, re-aim PASS for variant A, R3 PASS,
 R4 on the real Re-Fly shape FAIL by the snapshot tier at a fork fence, two-session PASS).
@@ -695,8 +697,8 @@ explain an old coast. The design closes that case by rule, not by measurement:
      of the fork's start) and its `sit` is ORBITING, SUB_ORBITAL or ESCAPING (2.1). An undock that
      also releases a non-debris vessel is a split for this tier; a plain undock and a fork that
      starts at no separation carry no snapshot.
-  The measured tier of 4.8.1 joins this set only if it is merged before build step 4 (7.3);
-  otherwise it is version 5. When it joins, it is read after the terminal orbit and before the
+  The measured tier of 4.8.1 is in this set (built 2026-12-05, a frozen copy in
+  `Recording/SplitRuleV4.Measured.cs`). It is read after the terminal orbit and before the
   held altitude; it has no orientation, so it cannot run the encounter test, and its coasts reach a
   child only by an SOI change (reading adopted in revision 3). Recorded point velocities are never
   read.
@@ -1015,10 +1017,10 @@ hindsight reading and the row is what was known when the cut was made. Roles are
 pass and never re-read (1.6).
 
 The role set does not grow (`orbit`, `transfer`, `deorbit`, `descent`, `circularization`,
-`injection`, `aerobraking` and the version-2 pass roles), so no new role string reaches a save. New
-`SplitBoundaryReason` members (`ManeuverCut`, `ArrivalManeuverBurnEnd`, `SuppressedManeuverFence`,
-`SuppressedManeuverSibling`, `SuppressedManeuverShortRow`, `SuppressedManeuverCorrection`) are
-in-memory only.
+`injection`, `aerobraking` and the version-2 pass roles), so no new role string reaches a save. The
+one new `SplitBoundaryReason` member, `ManeuverCut`, is in-memory only. A candidate that is not cut
+carries its reason as text on the judgment (for example `correction`, `halves`,
+`short-row near <UT>`, `fence-place`).
 
 ### 3.9 The commit's pass for version-4 rows: judgment, scan, merge, cost
 
@@ -2787,7 +2789,7 @@ Mutations of the revision 8 code, one line each, `SplitRuleV4JudgmentTests` (85 
 ## 12. Carried into the build
 
 Everything the five review rounds (revisions 4 to 8) left for build steps 1 to 5 (7.3), in one
-list. Nothing below is wired; each item names where the design states it.
+list. All five steps are built (2026-12-06); each item names where the design states it.
 
 Step 1 (frozen proof):
 - DONE 2026-12-05 (7.3 step 1, `SplitRuleFrozenProofTests`): the source hash of the version-1 to 3

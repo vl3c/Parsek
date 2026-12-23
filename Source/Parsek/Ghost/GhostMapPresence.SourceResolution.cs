@@ -2602,15 +2602,15 @@ namespace Parsek
             // so the existing, more-specific skip reasons (already-spawned, no-orbit, before-activation)
             // are preserved; only an otherwise-renderable historical recording is overridden. The
             // pure-predicate "direct" wrapper passes batch == null and is left unchanged. Loop members
-            // (loopMemberInWindow) and the active re-fly session are exempt, and rec.LoopPlayback covers
-            // a per-recording loop (whose sample UT is its own loop clock's, not the live UT); for every
-            // other recording reaching here in a create path currentUT is the live UT (effUT ==
-            // currentUT), so the latch sees live time.
+            // (loopMemberInWindow) and the active re-fly session's own tree (IsInReFlySessionTree) are
+            // exempt, and rec.LoopPlayback covers a per-recording loop (whose sample UT is its own loop
+            // clock's, not the live UT); for every other recording reaching here in a create path
+            // currentUT is the live UT (effUT == currentUT), so the latch sees live time.
             if (source != TrackingStationGhostSource.None
                 && batch != null
                 && !loopMemberInWindow
                 && !rec.LoopPlayback
-                && SessionSuppressionState.ActiveMarker == null)
+                && !GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec))
             {
                 double historicalActivationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
                 PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, historicalActivationStartUT);
