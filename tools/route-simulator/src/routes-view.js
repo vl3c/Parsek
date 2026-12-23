@@ -96,7 +96,7 @@ function why2(p) {
   if (p.k == "circ" && r.edge) return `until ${low(inPlace(l))}. It left ${nm(X)} at its last pass before that`;
   if (p.k == "circ")
     return l.w && mo == "old"
-      ? "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
+      ? oldTurned(R) ? "as recorded" : "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
       : l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
   if (p.k == "circ2")
     return r.hold

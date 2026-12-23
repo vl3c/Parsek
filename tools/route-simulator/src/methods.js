@@ -2,9 +2,9 @@
 // names of docs/dev/route-and-loop-rules.md. Change both together.
 const HOW = {
   "ground-to-station": {
-    old: "Waits for a day when the station is back at its recorded place. May add up to 10 laps in a low orbit.",
+    old: "Launches when the station passes over the launch site. The whole flight is turned, with your recorded waiting laps.",
     plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
-    st: "Being built. The straight way up is not built.",
+    st: "Built. The straight way up is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
@@ -91,11 +91,16 @@ function today(R, l, i, text) {
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
   }
   if (both(l0)) return i < 2 && both(l) ? text : none;
+  if (i && oldTurned(R)) return "Turned with the launch, so it ends at its recorded place.";
   const ti = R.P.findIndex((s, j) => j && !s.g && s.o != X.o && s.b == X.b);
   if (ti < 0) return !X.g && l.Y.g ? (i ? "The launch also waits for this ground." : text) : none;
   if (i < ti - 1) return `As recorded. The launch waits until ${ti < 9 ? "stop " + R.P[ti].o.no : "a later stop"} is in place.`;
   if (i == ti - 1)
-    return X.g ? text : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
+    return X.g
+      ? oldTurned(R)
+        ? text
+        : "Waits for a day when the station is back at its recorded place. May add up to 10 laps in a low orbit."
+      : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
 function methods(R) {
