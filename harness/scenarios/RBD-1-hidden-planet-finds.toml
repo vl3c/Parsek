@@ -13,6 +13,8 @@ id = "RBD-1-hidden-planet-finds"
 #     adjustments, counted again after a rewind);
 #   * a planet put back to hidden, as a rewind's load does, shows at stock's discovery level again
 #     once Parsek raises it;
+#   * a planet found through the mod's telescope method gets one dated row, and after a rewind's
+#     load it stays hidden until the clock reaches that date (the shared keeper of SCN-1);
 #   * the Observatory, upgraded by the step before the batch, is on the ledger at its own level 2
 #     and a recalculation does not upgrade it again (stock's three-level reading made it 3).
 #
@@ -22,7 +24,7 @@ id = "RBD-1-hidden-planet-finds"
 # FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, one short rails warp off UT 0.
 # =====================================================================================
 tier = "operator"
-description = "ResearchBodies (owner go 2026-12-22) at the Space Center: a replayed flight never finds a hidden planet, what the mod pays and charges for a planet is on the ledger once under the planet's name, a found planet Parsek brings back shows at stock's discovery level, and the two-level Observatory is upgraded once. Flies on modded-discovery only."
+description = "ResearchBodies (owner go 2026-12-22) at the Space Center: a replayed flight never finds a hidden planet, what the mod pays and charges for a planet is on the ledger once under the planet's name, a found planet comes back at its own date and shows at stock's discovery level, and the two-level Observatory is upgraded once. Flies on modded-discovery only."
 instanceProfile = "modded-discovery"
 tags = ["RBD-1", "research-bodies", "modded-discovery", "ingame-batch", "ledger", "career"]
 
@@ -55,7 +57,7 @@ count = { min = 0, max = 0 }
 
 [expectations.logContracts]
 required = [
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ResearchBodies scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ResearchBodies scene=SPACECENTER",
   "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Replay discovery fence resolved",
   "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Money scope resolved on 4 of 4 method\\(s\\)",
   "\\[Parsek\\]\\[INFO\\]\\[ResearchBodies\\] Money scope resolved on 1 of 1 method\\(s\\)",
@@ -63,6 +65,7 @@ required = [
   "\\[ResearchBodiesTest\\] arrival live check passed: replayFound=0 realFound=1 percent=[1-9][0-9]* rows=[1-9][0-9]* science=",
   "\\[ResearchBodiesTest\\] research plan live check passed: bills=2 charged=[1-9][0-9]* refunded=[1-9][0-9]* adjustments=0",
   "\\[ResearchBodiesTest\\] planet shown live check passed: hidden=Presence found=Appearance researched=Owned",
+  "\\[ResearchBodiesTest\\] planet comes back live check passed: rows=1 earlyBy=0 lateBySeconds=[0-9.]+",
   "\\[ResearchBodiesTest\\] observatory live check passed: rows=1 toLevel=2 upgradesOnRecalculation=0",
 ]
 forbidden = [

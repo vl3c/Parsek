@@ -869,9 +869,11 @@ What breaks without support, from the mod's source (version 1.13.0): a replayed 
 
 Built: the discovery fence and the money scope (`Patches/ResearchBodiesPatches.cs`, `GameActions/ModMoneyScope.cs`, `LiveOnlyIncome.DecideAbsorb` for costs and refunds) and the facility level count (`StockFacilityLevels.LevelCountOf`). Rule and details: `docs/dev/mod-compatibility-notes.md` "ResearchBodies", ledger design 3.15 item 9. xUnit `ModMoneyTests`, `ResearchBodiesPatchTests`, `ModFacilityLevelTests`.
 
-Left: found planets and research coming back at their own date after a rewind (the shared mod progress row of the SCANsat work), the test install and its lane.
+Found planets and research come back at their own date after a rewind: `ResearchBodiesProgressAdapter` on the shared mod progress rows (`ModProgressKeeper`), with `ResearchBodiesLive` / `ResearchBodiesProgress`; xUnit `ResearchBodiesLiveTests`, `ResearchBodiesProgressTests`. A find belongs to no flight, like the science it paid. Test install `modded-discovery`, lane RBD-1 (five in-game cells over the mod's own methods).
 
-Accepted: the money stays on the timeline when a Re-Fly replaces the flight that found the planet, like all mission and mod income; finding it again is not paid twice.
+Left: RBD-1's first green flight.
+
+Accepted: the money stays on the timeline when a Re-Fly replaces the flight that found the planet, like all mission and mod income; finding it again is not paid twice. After a rewind to before a stopped research plan, the refund returns at its date and the research shown stays until the next load.
 
 ---
 

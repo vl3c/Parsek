@@ -22,6 +22,7 @@ namespace Parsek.Tests
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            KspStatePatcher.SuppressUnityCallsForTesting = true;
             Scenario.APIReady = true;
             Scenario.Instance = new Scenario();
             Scenario.IsEnabled = true;
@@ -32,6 +33,10 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ModProgressKeeper.ResetForTesting();
+            LedgerOrchestrator.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            KspStatePatcher.ResetForTesting();
             Scenario.Instance = null;
             Database.instance = null;
             Controller.instance = null;
@@ -207,6 +212,118 @@ namespace Parsek.Tests
             Controller.instance = null;
             Assert.Equal(1, Bound().RaiseTo(Known("Duna", true, 0)));
             Assert.True(duna.isResearched);
+        }
+
+        // ---- on the timeline, through the shared keeper ----
+
+        private float realtime = 100f;
+
+        private void Poll(double ut)
+        {
+            realtime += 1f;
+            ModProgressKeeper.Tick(ut, realtime);
+        }
+
+        private static void StartKeeper()
+        {
+            LedgerOrchestrator.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            ModProgressKeeper.ResetForTesting();
+            ModProgressKeeper.AdaptersForTesting = new IModProgressAdapter[] { new ResearchBodiesProgressAdapter(Bound) };
+        }
+
+        private static List<GameAction> Rows()
+        {
+            return Ledger.Actions.Where(a => a.Type == GameActionType.ModProgress).ToList();
+        }
+
+        [Fact]
+        public void AfterARewind_EachPlanetComesBackAtItsDate_AndResearchAtItsOwn()
+        {
+            StartKeeper();
+            Info duna = Add("Duna", false, 0);
+            Info ike = Add("Ike", false, 0);
+            Poll(100);
+            duna.isResearched = true;              // the telescope
+            Poll(200);
+            duna.researchState = 10;               // a research plan
+            Poll(300);
+            ike.isResearched = true;               // a vessel arrives
+            ike.researchState = 30;
+            Poll(400);
+            Assert.Equal(new[] { 200.0, 300.0, 400.0 }, Rows().Select(r => r.UT));
+            Assert.Equal(new[] { "Discovered: Duna", null, "Discovered: Ike" }, Rows().Select(r => r.ModLabel));
+            Assert.All(Rows(), r => Assert.Null(r.RecordingId));
+
+            duna.isResearched = ike.isResearched = false;
+            duna.researchState = ike.researchState = 0;
+            ModProgressKeeper.OnScenarioLoad();
+            Poll(150);
+            Assert.False(duna.isResearched);
+            Poll(200);
+            Assert.True(duna.isResearched);
+            Assert.Equal(0, duna.researchState);
+            Poll(399);
+            Assert.Equal(10, duna.researchState);
+            Assert.False(ike.isResearched);
+            Poll(400);
+            Assert.True(ike.isResearched);
+            Assert.Equal(30, ike.researchState);
+            Assert.Equal(3, Rows().Count);
+        }
+
+        [Fact]
+        public void PlanetsFoundBeforeThisVersion_AreFiledAtTheLoad_WithNoTimelineText()
+        {
+            StartKeeper();
+            Add("Duna", true, 100);
+            Add("Eve", true, 0);
+            Poll(1000);
+            Assert.Equal(new[] { "Duna", "Eve" }, Rows().Select(r => r.ModSubject).OrderBy(n => n));
+            Assert.All(Rows(), r => Assert.Null(r.ModLabel));
+        }
+
+        [Fact]
+        public void AStoppedPlan_IsNotGivenBackByALoadPastTheStop()
+        {
+            StartKeeper();
+            Info duna = Add("Duna", true, 0);
+            Poll(100);
+            duna.researchState = 40;
+            Poll(200);
+            duna.researchState = 0;
+            Poll(300);
+            Assert.True(Rows().Last().ModProgressClear);
+            Assert.Null(Rows().Last().ModLabel);
+
+            ModProgressKeeper.OnScenarioLoad();
+            Poll(400);
+            Assert.True(duna.isResearched);
+            Assert.Equal(0, duna.researchState);
+        }
+
+        [Fact]
+        public void ModAbsent_IsLookedUpOnce_AndWritesNothing()
+        {
+            int lookups = 0;
+            var adapter = new ResearchBodiesProgressAdapter(() => { lookups++; return null; });
+            Dictionary<string, object> state;
+            Assert.False(adapter.TryReadLive(out state));
+            Assert.False(adapter.TryReadLive(out state));
+            Assert.Equal(0, adapter.MergeIntoLive(new Dictionary<string, object>()));
+            Assert.Equal(1, lookups);
+        }
+
+        [Fact]
+        public void Adapter_RefusesATextItCannotRead()
+        {
+            object state;
+            var adapter = new ResearchBodiesProgressAdapter(() => null);
+            Assert.False(adapter.TryDecode("nonsense", out state));
+            Assert.Null(state);
+            Assert.True(adapter.TryDecode("found=1,percent=30", out state));
+            Assert.Equal("found=1,percent=30", adapter.Encode(state));
+            Assert.True(ModProgress.IsSafeText(adapter.Encode(state)));
         }
     }
 }

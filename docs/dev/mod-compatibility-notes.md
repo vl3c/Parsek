@@ -91,6 +91,19 @@ icons. No GameEvent announces a change.
   vessel carries its recorded type, so without the fence a replay would find the planet it orbits, be
   paid for it, and be billed for research every month it stays (`ResearchBodiesGhostDiscoveryFencePatch`,
   the watch camera's vessel included).
+- **Finds and research come back at their own date.** Game rule: after a rewind a planet is hidden or
+  known as it was then, and each find and research step returns when the clock reaches the date it was
+  first made; finding it earlier is allowed. Built on the shared mod progress rows
+  (`ModProgressKeeper`) with `ResearchBodiesProgressAdapter`: one row per change, holding the whole
+  state of the planet (`found=1,percent=30`), read and raised by `ResearchBodiesLive`. The Timeline
+  shows the find and the finished research, not the monthly steps. Planets found before this version
+  are filed at the first load, without a Timeline line.
+  - No flight owns a find: the science it paid stays when a Re-Fly replaces the flight, so the find
+    stays too.
+  - A stopped research plan is filed as a reset. The keeper only ever adds, so after a rewind to
+    before the stop the refund returns at its date and the research shown stays until the next load.
+  - Replays show at a planet that is still hidden: a rewind takes the find back to its date, and the
+    replay that reaches the planet gets there at the same date. Map lines are not hidden.
 - **Money.** Science is paid under `TransactionReasons.None`, research bills and refunds under
   `Progression`. `ModMoneyScope` names both after the planet and they are counted once across a rewind
   (ledger design 3.15, item 9, "Money of a supported mod").

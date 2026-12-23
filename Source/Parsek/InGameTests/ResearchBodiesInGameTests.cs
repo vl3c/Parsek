@@ -161,6 +161,70 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
+            Description = "A planet found through ResearchBodies' own telescope method gets one dated row on the timeline; hidden again as a rewind's load does, it stays hidden until the clock reaches that row and is found again from then on")]
+        public IEnumerator FoundPlanetComesBackAtItsDate()
+        {
+            ResearchBodiesLive live = RequireLive();
+            CelestialBody planet = RequireHidden(live);
+            MethodInfo find = ResearchBodiesCompat.ResolveController()
+                .GetMethod("FoundBody", BindingFlags.Static | BindingFlags.Public);
+            InGameAssert.IsNotNull(find, "FoundBody was not found");
+            using (var undo = new Undo(live, planet))
+            {
+                try
+                {
+                    // Past the keeper's first look after a load, which files with no text.
+                    yield return new WaitForSecondsRealtime(1f);
+                    double foundUT = Planetarium.GetUniversalTime();
+                    find.Invoke(null, new object[] { 0, planet, null, null });
+                    for (float end = Time.realtimeSinceStartup + 5f;
+                         undo.ProgressRows().Count == 0 && Time.realtimeSinceStartup < end;)
+                        yield return null;
+                    List<GameAction> rows = undo.ProgressRows();
+                    InGameAssert.AreEqual(1, rows.Count, "one row for one find: " + Describe(rows));
+                    GameAction row = rows[0];
+                    InGameAssert.AreEqual(planet.bodyName, row.ModSubject, "the planet of the row");
+                    InGameAssert.AreEqual("Discovered: " + planet.bodyName, row.ModLabel, "the Timeline text");
+                    InGameAssert.IsTrue(row.UT >= foundUT && row.UT <= foundUT + 2.0, "the date of the row");
+
+                    double backUT = Planetarium.GetUniversalTime() + 5.0;
+                    var ahead = new List<GameAction>
+                    {
+                        new GameAction
+                        {
+                            UT = backUT, Type = GameActionType.ModProgress, ModId = row.ModId,
+                            ModSubject = row.ModSubject, ModPayload = row.ModPayload, ModLabel = row.ModLabel
+                        }
+                    };
+                    live.SetForTesting(planet.bodyName, default(ResearchBodiesProgress));
+                    ModProgressKeeper.RowsForTesting = () => ahead;
+                    ModProgressKeeper.OnScenarioLoad();
+                    double lastHiddenUT = double.NaN;
+                    double shownUT = double.NaN;
+                    for (float end = Time.realtimeSinceStartup + 30f; Time.realtimeSinceStartup < end;)
+                    {
+                        yield return null;
+                        double now = Planetarium.GetUniversalTime();
+                        if (ReadOne(live, planet).Found) { shownUT = now; break; }
+                        lastHiddenUT = now;
+                    }
+                    InGameAssert.IsFalse(double.IsNaN(shownUT), planet.bodyName + " did not come back");
+                    InGameAssert.IsTrue(lastHiddenUT > backUT - 1.0 && shownUT >= backUT && shownUT <= backUT + 2.0,
+                        string.Format(IC, "due at UT {0:F2}, last hidden at {1:F2}, back at {2:F2}", backUT, lastHiddenUT, shownUT));
+                    InGameAssert.AreEqual(DiscoveryLevels.Appearance, planet.DiscoveryInfo.Level, "its stock level once back");
+                    yield return new WaitForSecondsRealtime(1f);
+                    InGameAssert.AreEqual(1, undo.ProgressRows().Count, "what the timeline gave back is not filed again");
+                    ParsekLog.Info(Tag, "planet comes back live check passed: rows=1 earlyBy=0 lateBySeconds="
+                        + (shownUT - backUT).ToString("F2", IC));
+                }
+                finally
+                {
+                    ModProgressKeeper.RowsForTesting = null;
+                }
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.SPACECENTER,
             Description = "The upgraded Observatory is on the ledger at its own level 2, and a recalculation does not upgrade it again (needs the lane's upgrade step first)")]
         public void ObservatoryUpgradeIsFiledAtItsOwnLevel()
         {
@@ -266,9 +330,18 @@ namespace Parsek.InGameTests
                 KspStatePatcher.StockPoolAdjustmentSinkForTesting = Adjustments.Add;
             }
 
+            /// <summary>The money rows; the planet's own progress rows are
+            /// <see cref="ProgressRows"/>.</summary>
             internal List<GameAction> NewRows()
             {
-                return Ledger.Actions.Where(a => a != null && !known.Contains(a.ActionId)).ToList();
+                return Ledger.Actions.Where(a => a != null && !known.Contains(a.ActionId)
+                    && a.Type != GameActionType.ModProgress).ToList();
+            }
+
+            internal List<GameAction> ProgressRows()
+            {
+                return Ledger.Actions.Where(a => a != null && !known.Contains(a.ActionId)
+                    && a.Type == GameActionType.ModProgress).ToList();
             }
 
             public void Dispose()
@@ -283,6 +356,7 @@ namespace Parsek.InGameTests
                     }
                     int rows = Ledger.RemoveWhere(a => a != null && !known.Contains(a.ActionId),
                         "research-bodies-test-cleanup").Count;
+                    ModProgressKeeper.OnScenarioLoad(); // it still knows the find just removed
                     StockPoolReference.LoadFrom(reference, "in-game-test-restore");
                     LedgerOrchestrator.RecalculateAndPatch();
                     StockPoolReference.LoadFrom(reference, "in-game-test-restore");

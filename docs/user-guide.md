@@ -539,12 +539,13 @@ Everything else in the menu works as in stock.
 
 ## Other Mods and Rewinds
 
-Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, reputation, research, buildings, contracts and strategies. It cannot rewind another mod's own data, so with some mods installed a rewind is not a clean trip back in time:
+Parsek rewinds and replays what stock KSP keeps: vessels, crew, funds, science, reputation, research, buildings, contracts and strategies. It cannot rewind another mod's own data (ResearchBodies finds below are an exception), so with some mods installed a rewind is not a clean trip back in time:
 
 - **A mod's own saved data goes back to the rewind point.** Anything a mod stores in the save for itself (its own progress, timers, queues or records) comes back as it was at the rewind point, while your committed flights stay on the timeline. The mod does not see those flights happen again as they replay, so its data can disagree with your committed future.
 - **What a mod already heard stays heard.** A mod that reacted to a launch, a crash or a contract when it happened is not told the event was taken back by a rewind or a Re-Fly.
 - **Load your saves through KSP.** F9 and the Load menu restore a save exactly (see Loading a save restores that save). A mod that loads a save on its own, without going through KSP's usual load, can leave Parsek keeping its current timeline instead of the save's.
 - **Mission and mod rewards are kept and counted once.** Money, science or reputation a Making History mission or another mod pays outside stock's contracts and milestones stays on your timeline after a rewind or a Re-Fly to before it, like a cheat. If the mod pays the same reward again after the rewind, you keep the larger of the two payments, never both. Loading a save made before it, or reverting the flight it came in, removes it.
+- **Planets found with ResearchBodies come back at their date.** After a rewind a planet you had found is hidden again until the date you found it, and its research returns step by step the same way. You can find it earlier with another telescope or ship; the science it pays is counted once. A replay never finds a planet for you.
 - **Opening a Kerbal Konstructs launch site can cost twice.** In a career, the price of opening a site stays on your timeline after a rewind to before you paid it, but the site is closed again there, so opening it again is paid again.
 - **Contract packs that count vessels can count ghosts.** A replaying ghost looks like the vessel it replays, so a contract from a contract pack (Contract Configurator) that asks for a number of vessels somewhere, such as stations in orbit, may count a ghost as one of them. A ghost is only a replay: its flight's real vessel appears when that flight ends.
 

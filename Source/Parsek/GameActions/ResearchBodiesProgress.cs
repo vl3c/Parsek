@@ -13,6 +13,9 @@ namespace Parsek
         internal bool Found;
         internal int Percent;
 
+        /// <summary>Set by <see cref="Diff"/> alone, for the Timeline text; never saved.</summary>
+        internal bool FirstFind;
+
         internal const int FullPercent = 100;
 
         private const string FoundKey = "found";
@@ -41,6 +44,25 @@ namespace Parsek
         internal static ResearchBodiesProgress Merge(ResearchBodiesProgress a, ResearchBodiesProgress b)
         {
             return Of(a.Found || b.Found, a.Percent > b.Percent ? a.Percent : b.Percent);
+        }
+
+        /// <summary>The whole of <paramref name="live"/> when it holds more than
+        /// <paramref name="known"/>, else null.</summary>
+        internal static ResearchBodiesProgress? Diff(ResearchBodiesProgress known, ResearchBodiesProgress live)
+        {
+            if (known.Covers(live))
+                return null;
+            live.FirstFind = live.Found && !known.Found;
+            return live;
+        }
+
+        /// <summary>The Timeline text: the find and the finished research. The monthly steps
+        /// between them have none.</summary>
+        internal string Label(string bodyName)
+        {
+            if (FirstFind)
+                return "Discovered: " + bodyName;
+            return Percent == FullPercent ? "Fully researched: " + bodyName : null;
         }
 
         /// <summary>The player stopped a plan: the mod sets the percentage back to 0 and keeps

@@ -81,5 +81,28 @@ namespace Parsek.Tests
             Assert.True(ResearchBodiesProgress.TryDecode("found=0,percent=60,seen=3", out read));
             Assert.Equal(P(true, 60), read);
         }
+
+        [Fact]
+        public void Diff_IsTheWholeNewState_AndMarksOnlyTheFirstFind()
+        {
+            Assert.Null(ResearchBodiesProgress.Diff(P(true, 40), P(true, 40)));
+            Assert.Null(ResearchBodiesProgress.Diff(P(true, 40), P(true, 10)));
+            ResearchBodiesProgress found = ResearchBodiesProgress.Diff(P(false, 0), P(true, 30)).Value;
+            Assert.True(found.FirstFind);
+            Assert.Equal("found=1,percent=30", found.Encode());
+            ResearchBodiesProgress more = ResearchBodiesProgress.Diff(P(true, 0), P(true, 30)).Value;
+            Assert.False(more.FirstFind);
+            Assert.Equal("found=1,percent=30", more.Encode());
+        }
+
+        [Theory]
+        [InlineData(0, 0, "Discovered: Duna")]
+        [InlineData(-1, 30, null)]
+        [InlineData(-1, 100, "Fully researched: Duna")]
+        public void Label_NamesTheFindAndTheFinishedResearch(int hiddenBefore, int percent, string label)
+        {
+            ResearchBodiesProgress known = hiddenBefore == 0 ? P(false, 0) : P(true, 0);
+            Assert.Equal(label, ResearchBodiesProgress.Diff(known, P(true, percent)).Value.Label("Duna"));
+        }
     }
 }

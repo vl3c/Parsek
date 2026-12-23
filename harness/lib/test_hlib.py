@@ -5225,7 +5225,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
     # RBD-1-hidden-planet-finds ENTERED on 2026-12-23 (todo RESEARCHBODIES-SUPPORT: the new
-    # ResearchBodies category, `total=4` literal with the split regexed; 4 / 0 predicted on
+    # ResearchBodies category, `total=5` literal with the split regexed; 5 / 0 predicted on
     # modded-discovery, every cell skips without the mod). Not an H-series id. It leaves on its
     # first green flight.
     # PP-47-part-parity-scansat-states ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
