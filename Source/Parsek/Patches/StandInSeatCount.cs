@@ -15,7 +15,8 @@ namespace Parsek
     /// Complex header, engages its hire lock early and raises the next hire's cost. The
     /// postfix (<c>Patches.ActiveCrewCountPatch</c>) subtracts one per slot whose owner and
     /// ACTIVE stand-in are both counted by stock's own rule, and one per retired stand-in
-    /// stock counts (owner ruling 2026-12-22: he cannot fly, so he costs no crew place). A
+    /// stock counts (owner ruling 2026-12-22: he cannot fly, so he costs no crew place), and one
+    /// per stand-in held for his own recorded flight, whose place in that seat another has taken. A
     /// displaced chain member who is not retired, a slot whose owner is permanently gone (no
     /// active occupant), a slot whose owner is back in his own seat, and a pair either half of
     /// which stock does not count are left as stock counts them.</para>
@@ -138,11 +139,41 @@ namespace Parsek
             return count;
         }
 
-        /// <summary>Stock's raw count less one per seat-sharing pair and one per retired
-        /// stand-in, never below zero.</summary>
-        internal static int ApplySeatSharing(int rawCount, int pairs, int retired = 0)
+        /// <summary>
+        /// The held stand-ins stock counts, less any already half of a pair: the owner, or the
+        /// stand-in who covers him now, is the one kerbal of that seat. Pure.
+        /// </summary>
+        internal static int CountHeld(
+            IEnumerable<KerbalsModule.KerbalSlot> slots, Func<string, bool> isReserved,
+            Func<string, bool> isStockCounted, List<SeatPair> pairs)
         {
-            if (retired > 0) pairs = (pairs > 0 ? pairs : 0) + retired;
+            if (slots == null || isReserved == null || isStockCounted == null) return 0;
+            var held = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var slot in slots)
+            {
+                if (slot == null || slot.Chain == null) continue;
+                foreach (string name in slot.Chain)
+                {
+                    if (string.IsNullOrEmpty(name) || !isReserved(name) || !isStockCounted(name)
+                        || string.Equals(name, slot.OwnerName, StringComparison.Ordinal))
+                        continue;
+                    held.Add(name);
+                }
+            }
+            if (pairs != null)
+                foreach (SeatPair pair in pairs)
+                {
+                    held.Remove(pair.Owner);
+                    held.Remove(pair.StandIn);
+                }
+            return held.Count;
+        }
+
+        /// <summary>Stock's raw count less one per seat-sharing pair, one per retired stand-in and
+        /// one per held one, never below zero.</summary>
+        internal static int ApplySeatSharing(int rawCount, int pairs, int retired = 0, int held = 0)
+        {
+            if (retired + held > 0) pairs = (pairs > 0 ? pairs : 0) + retired + held;
             if (pairs <= 0) return rawCount;
             int result = rawCount - pairs;
             return result < 0 ? 0 : result;
@@ -186,11 +217,12 @@ namespace Parsek
             return caption + " " + sentence;
         }
 
-        internal static string FormatCountLine(int rawCount, int pairs, int result, int retired = 0)
+        internal static string FormatCountLine(int rawCount, int pairs, int result, int retired = 0, int held = 0)
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "Active crew count: raw={0} seatSharingPairs={1} result={2}" + (retired > 0 ? " retired={3}" : ""),
-                rawCount, pairs, result, retired);
+                "Active crew count: raw={0} seatSharingPairs={1} result={2}" + (retired > 0 ? " retired={3}" : "")
+                    + (held > 0 ? " heldStandIns={4}" : ""),
+                rawCount, pairs, result, retired, held);
         }
 
         // ---------------- live gather ----------------
@@ -218,14 +250,16 @@ namespace Parsek
             if (slots == null || slots.Count == 0) return rawCount;
 
             Func<string, bool> isCounted = StockCountedPredicate(roster);
-            var pairList = kerbals.RetiredKerbals.Count > 0 ? new List<SeatPair>() : null;
-            int pairs = CollectSeatSharingPairs(
-                kerbals.SlotsWithoutLeavers().Values, kerbals.IsReservedNow, isCounted, pairList);
+            var pairList = new List<SeatPair>();
+            slots = kerbals.SlotsWithoutLeavers();
+            int pairs = CollectSeatSharingPairs(slots.Values, kerbals.IsReservedNow, isCounted, pairList);
             int retired = CountRetired(kerbals.RetiredKerbals, isCounted, pairList);
-            int result = ApplySeatSharing(rawCount, pairs, retired);
+            int held = CountHeld(slots.Values, kerbals.IsReservedNow, isCounted, pairList);
+            int result = ApplySeatSharing(rawCount, pairs, retired, held);
             ParsekLog.VerboseRateLimited(Tag, "active-crew-count-" + pairs.ToString(CultureInfo.InvariantCulture)
-                    + "-" + retired.ToString(CultureInfo.InvariantCulture),
-                FormatCountLine(rawCount, pairs, result, retired));
+                    + "-" + retired.ToString(CultureInfo.InvariantCulture)
+                    + "-" + held.ToString(CultureInfo.InvariantCulture),
+                FormatCountLine(rawCount, pairs, result, retired, held));
             return result;
         }
 

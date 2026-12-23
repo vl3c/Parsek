@@ -150,6 +150,9 @@ namespace Parsek
                     }
                     else
                     {
+                        // The snapshot names the owner in a seat his stand-in sat in.
+                        VesselSpawner.SeatRecordedCrew(snapshot, Tag,
+                            string.Format(ic, "put-back ship pid={0} ({1})", vesselPid, vesselName));
                         VesselSpawner.RespawnVessel(snapshot, preserveIdentity: true);
                         ParsekLog.Info(Tag,
                             string.Format(ic, "Vessel restored from snapshot after despawn failure: pid={0}", vesselPid));

@@ -2722,7 +2722,8 @@ namespace Parsek
                 // 2026-11-06 (todo GUI-D5).
                 AutoCommitPendingTreeOutsideFlight(
                     commitForUninstallGap ? "cold-load uninstall gap" : "cold-load outside-flight",
-                    uninstallGap: commitForUninstallGap);
+                    uninstallGap: commitForUninstallGap,
+                    cutShortSaveUT: coldLoadedSaveUT);
             }
 
             // A flight an earlier load held because its root could not be read comes back as its

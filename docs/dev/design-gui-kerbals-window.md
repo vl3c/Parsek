@@ -421,9 +421,11 @@ read the shared reservation explanation (`ReservationExplanation.KerbalOnFlight`
   `TryReverseMapCrewNameFromSlots` answer purely off names. So a stand-in who flew a whole
   mission of his own gets it filed under the kerbal he covers, contributes to that kerbal's
   bucket summary, and can FILL the owner's `Last flight` cell with a flight the owner never
-  took; the stand-in's own group does not carry it at all. That filing is the reservation
-  model (#254: the owner's slot is what a stand-in's flight holds) and the per-owner grouping
-  is the operator ruling of 2026-09-15, so it stays. What the player reads is to be labelled:
-  the `(flown by <stand-in>)` note rides the Mission cell and, since 2026-11-07, the owner's
-  Last flight cell too (KERBALS-WINDOW-RESIDUE-2026-09-15 item 5, closed). It does not show on
+  took; the stand-in's own group does not carry it at all. The per-owner grouping is the
+  operator ruling of 2026-09-15, so it stays. The flight holds the owner AND the stand-in who
+  flew it (2026-12-23, game actions design 9.3; that supersedes the reservation half of this
+  note, #254, which held the owner alone): the stand-in then reads `Reserved for <owner>`,
+  with no flight named because the flight is listed under the owner. What the player reads is to be labelled: the
+  `(flown by <stand-in>)` note rides the Mission cell and, since 2026-11-07, the owner's Last
+  flight cell too (KERBALS-WINDOW-RESIDUE-2026-09-15 item 5, closed). It does not show on
   flights recorded today (section 4, "Stand-in attribution").

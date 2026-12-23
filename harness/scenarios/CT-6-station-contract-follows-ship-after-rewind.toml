@@ -66,7 +66,7 @@ description = "A station contract on a recorded ship survives a rewind (todo CON
 instanceProfile = "stock-minimal"
 tags = ["CT-6", "career", "ledger", "contracts", "contract-accept", "station-contract",
         "rewind", "rewind-to-launch", "end-spawn", "orbital", "editor", "scene-change",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs2-orbital-stack-career-station"

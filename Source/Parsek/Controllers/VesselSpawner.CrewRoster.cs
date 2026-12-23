@@ -299,8 +299,9 @@ namespace Parsek
         /// today (being aboard is where the flight left him; the recovery ends his hold). A seat a
         /// stand-in flew is recorded under its owner's name and goes back to that stand-in: the
         /// owner was not aboard and his own flight may still be ahead. Only for a spawn COPY of a
-        /// recorded snapshot, never the stored one, and never inside the spawn primitives, which
-        /// also put back live ships. The primitives then check every name alike: a dead kerbal and
+        /// recorded snapshot, never the stored one, or for the snapshot of a live ship about to be put
+        /// back (<see cref="FlightRecorder.TryBackupSnapshot(Vessel)"/> names the owner there too),
+        /// and never inside the spawn primitives. The primitives then check every name alike: a dead kerbal and
         /// one already aboard another ship leave their seat empty, and one missing from the roster
         /// is made again.
         /// </summary>

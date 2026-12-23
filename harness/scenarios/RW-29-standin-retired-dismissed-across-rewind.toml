@@ -19,15 +19,17 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   A         the stock Jumping Flea on the pad, Jeb aboard, recorded to UT 480, committed,
 #             recovered at its marker (Jeb is held until then).
 #   rewind 1  to ~UT 395. Jeb is held, Debwig is his stand-in.
-#   B         the same craft: the seat goes to Debwig; recorded to UT 425, committed, recovered.
+#   B         the same craft: the seat goes to Debwig; recorded to UT 440, committed, recovered.
 #   crossing  warp to UT 500, past A's end: Jeb is free. THE SUBJECT.
 #   retired   Astronaut Complex: Debwig reads Retired stand-in, Dismiss live, not counted (5 -> 4).
 #   dismissal at UT ~500 through stock's SackAvailable: one KerbalDismissal row, and he leaves
 #             the roster at once (no applicant, nobody to hire back).
-#   rewind 2  to B's launch, before all of it. Jeb is held again: Debwig is back as his stand-in,
-#             whatever the timeline dismisses later.
-#   crossing  warp to UT 540: Jeb is free at A's end, and Debwig leaves the roster on the
-#             dismissal's date.
+#   rewind 2  to B's launch, before all of it. Jeb is held again and Debwig is back, whatever the
+#             timeline dismisses later. He is booked for B, his own flight (todo
+#             STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT): another stand-in covers the seat, and the
+#             three of them count as one kerbal (raw 6 -> 4).
+#   crossing  warp to UT 540: Debwig is free at B's end, Jeb at A's, and Debwig leaves the
+#             roster on the dismissal's date.
 #   reload    a save and a load: he is still gone, never made again.
 #
 # RED ON THE OLD CODE (the commit that adds this lane, and main at 4f3faca0b), between
@@ -40,12 +42,19 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   record label=rw29-ac-retired ... item=Debwig Kerman kind=KerbalRetiredStandIn marked=true blocked=false
 #   Game state: CrewDismissed 'Debwig Kerman'
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Applicant)
+#   [KerbalsModule] Stand-in hold: 'Debwig Kerman' flew recording '<B>' ...              (after rewind 2)
+#   [CrewCount] Active crew count: raw=6 seatSharingPairs=1 result=4 heldStandIns=1      (after rewind 2)
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Crew)   (after rewind 2)
 #   kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman   (after the reload)
 #
 # FLOWN 2026-12-23 on stock-tree from an uncommitted copy of this spec with the same added row:
 # red on a2903a3f2 (`_0705`, both attempts: deleted, then unknown-kerbal), PASS on d74642a01
-# (`_0657`, attempt 1; A's recovery at UT 480.4).
+# (`_0657`, attempt 1; A's recovery at UT 480.4). With the acts after the second rewind
+# (todo STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT) PASS on d729f50735 (`_0702`, attempt 1).
+# TIMING: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
+# (2) the Space Center clock runs at 1x through the screens: after rewind 2 (about UT 396) the
+# capture must come before UT 440, when Debwig's booking ends; (3) raw=5 is the host's four plus Debwig,
+# raw=6 those and the one who covers for him.
 #
 # FAST-LANE CHECKLIST: (1) RW-14 (operator, stock-tree) dismisses Bob, who stands in for nobody;
 # EVA-24's host keeps Jeb held by its older flight for good, so neither can host this; (2) every
@@ -56,7 +65,7 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 # node this host owns, and stock then refuses the launch.
 
 tier = "nightly"
-description = "A stand-in who flew a committed mission is retired, not deleted, and can be dismissed for good: on career-earned-ksc-jeb-home Jeb's pad flight is committed, recovered and rewound, his stand-in Debwig Kerman flies the next one, and when Jeb is home again Debwig stays on the roster as a retired stand-in outside the crew count; he is dismissed, comes back as Jeb's stand-in after a rewind to before that, leaves again on the dismissal's date, and stays gone through a save and a load."
+description = "A stand-in who flew a committed mission is retired, not deleted, and can be dismissed for good: on career-earned-ksc-jeb-home Jeb's pad flight is committed, recovered and rewound, his stand-in Debwig Kerman flies the next one, and when Jeb is home again Debwig stays on the roster as a retired stand-in outside the crew count; he is dismissed, comes back after a rewind to before that and is booked for his own flight while another stand-in covers the seat, leaves again on the dismissal's date, and stays gone through a save and a load."
 instanceProfile = "stock-tree"
 tags = ["RW-29", "career", "kerbals", "stand-in", "kerbal-dismissal", "rewind-to-launch",
         "ksc-marker", "editor-route", "stock-ui", "timeline-ops"]
@@ -90,7 +99,7 @@ steps = [
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                     label = "b",             expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",       args = { ut = "425" },                                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "440" },                                         expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
@@ -106,11 +115,11 @@ steps = [
   { cmd = "KscAction",      args = { action = "sack-kerbal", kerbal = "Debwig Kerman" },   expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "rw29-dismissed" },                           expect = "OK" },
   { cmd = "SaveGame",       args = { name = "rw29-01-dismissed" },                         expect = "OK", budget = 120 },
-  # ---- rewind 2: before B, so Jeb is held again and needs his stand-in ----
+  # ---- rewind 2: before B, so Jeb is held again and Debwig is booked for B ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "rw29-b-rewound" },                           expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "astronaut", act = "open" },                 expect = "OK" },
-  { cmd = "CaptureScreenshot", args = { label = "rw29-ac-active" },                        expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rw29-ac-booked" },                        expect = "OK" },
   { cmd = "StockScreen",    args = { screen = "astronaut", act = "close" },                expect = "OK" },
   { cmd = "MissionMark",    args = { label = "rw29-before-crossing" },                     expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "540", maxRate = "100" },                        expect = "OK", budget = 120 },
@@ -150,8 +159,10 @@ required = [
   "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?kscaction action=sack-kerbal target=Debwig Kerman applied=true",
   # Stock made him an applicant; he is off the roster before the call returns.
   "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?\\[KerbalsModule\\] Dismissed stand-in 'Debwig Kerman' removed from the roster for good \\(was Applicant\\)",
-  # Rewound to before B: Jeb's seat needs him, so he stands in again.
-  "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?record label=rw29-ac-active screen=AstronautComplex tab=Available item=Debwig Kerman kind=KerbalStandIn marked=true blocked=true ",
+  # Rewound to before B: he is back and booked for it. The row's text is the later dismissal's,
+  # which answers before every hold; the count line is the booking and the one who covers.
+  "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?\\[CrewCount\\] Active crew count: raw=6 seatSharingPairs=1 result=4 heldStandIns=1",
+  "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?record label=rw29-ac-booked screen=AstronautComplex tab=Available item=Debwig Kerman kind=KerbalDismissal marked=true blocked=true ",
   # Home, no longer needed, dismissed at the same date as before.
   "MISSIONMARK label=rw29-before-crossing ut=(?:(?!MISSIONMARK label=rw29-crossed )[\\s\\S])*?\\[KerbalsModule\\] Dismissed stand-in 'Debwig Kerman' removed from the roster for good \\(was Crew\\)",
   # Still gone after the load.

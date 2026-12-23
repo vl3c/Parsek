@@ -1441,6 +1441,49 @@ namespace Parsek
             return null;
         }
 
+        // "<count> transforms [legend] <nodes>", at most HierarchyDumpMaxNodes of them.
+        private static string DescribeHierarchy(Transform root)
+        {
+            var hierarchy = new System.Text.StringBuilder();
+            int nodeCount = 0;
+            AppendTransformHierarchy(root, 0, hierarchy, ref nodeCount);
+            if (nodeCount > HierarchyDumpMaxNodes)
+                hierarchy.Append(" ... +")
+                         .Append((nodeCount - HierarchyDumpMaxNodes).ToString(CultureInfo.InvariantCulture))
+                         .Append(" more (truncated at ")
+                         .Append(HierarchyDumpMaxNodes.ToString(CultureInfo.InvariantCulture))
+                         .Append(')');
+            return nodeCount.ToString(CultureInfo.InvariantCulture)
+                + " transforms [depth:name[components](INACTIVE)] " + hierarchy;
+        }
+
+        private static string DescribeJettisonMesh(Transform jettison)
+        {
+            var jmf = jettison.GetComponent<MeshFilter>();
+            return jmf?.sharedMesh != null
+                ? $"verts={jmf.sharedMesh.vertexCount} bounds={jmf.sharedMesh.bounds}"
+                : "(no mesh on jettison transform)";
+        }
+
+        private static string DescribeJettisonMaterials(Transform jettison)
+        {
+            var jmr = jettison.GetComponent<MeshRenderer>();
+            if (jmr == null)
+                return "(no renderer)";
+            var mats = jmr.sharedMaterials;
+            if (mats == null || mats.Length == 0)
+                return "NO MATERIALS";
+            var matNames = new System.Text.StringBuilder();
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (m > 0) matNames.Append(", ");
+                matNames.Append(mats[m] != null
+                    ? $"{mats[m].name}[{mats[m].shader?.name}]"
+                    : "null");
+            }
+            return matNames.ToString();
+        }
+
         /// <summary>
         /// Logs a diagnostic hierarchy dump for engine parts, including warnings about
         /// MeshRenderers that live outside the model subtree (e.g. shroud transforms).
@@ -1448,19 +1491,9 @@ namespace Parsek
         private static void LogEnginePartHierarchyDump(
             Part prefab, Transform modelRoot, string partName, uint persistentId)
         {
-            var hierarchy = new System.Text.StringBuilder();
-            int nodeCount = 0;
-            AppendTransformHierarchy(prefab.transform, 0, hierarchy, ref nodeCount);
-            if (nodeCount > HierarchyDumpMaxNodes)
-                hierarchy.Append(" ... +")
-                         .Append((nodeCount - HierarchyDumpMaxNodes).ToString(CultureInfo.InvariantCulture))
-                         .Append(" more (truncated at ")
-                         .Append(HierarchyDumpMaxNodes.ToString(CultureInfo.InvariantCulture))
-                         .Append(')');
+            // The walk stays inside the message: a dropped line (rate limit, verbose off) never makes it.
             ParsekLog.VerboseRateLimited("GhostVisual", $"part_dump_{partName}",
-                $"  ENGINE PART HIERARCHY DUMP for '{partName}' pid={persistentId}: " +
-                $"{nodeCount.ToString(CultureInfo.InvariantCulture)} transforms " +
-                $"[depth:name[components](INACTIVE)] {hierarchy}", 60.0);
+                $"  ENGINE PART HIERARCHY DUMP for '{partName}' pid={persistentId}: {DescribeHierarchy(prefab.transform)}", 60.0);
 
             // Also log MeshRenderers found from Part root vs modelRoot
             var allMR = prefab.GetComponentsInChildren<MeshRenderer>(true);
@@ -1592,37 +1625,13 @@ namespace Parsek
                         ghostJettison.localScale = UnityEngine.Vector3.one;
                     }
 
-                    // Log diagnostic info for jettison transform state
-                    var jmf = ghostJettison.GetComponent<MeshFilter>();
-                    var jmr = ghostJettison.GetComponent<MeshRenderer>();
-                    string jmeshInfo = jmf?.sharedMesh != null
-                        ? $"verts={jmf.sharedMesh.vertexCount} bounds={jmf.sharedMesh.bounds}"
-                        : "(no mesh on jettison transform)";
-                    string matInfo = "(no renderer)";
-                    if (jmr != null)
-                    {
-                        var mats = jmr.sharedMaterials;
-                        if (mats == null || mats.Length == 0)
-                            matInfo = "NO MATERIALS";
-                        else
-                        {
-                            var matNames = new System.Text.StringBuilder();
-                            for (int m = 0; m < mats.Length; m++)
-                            {
-                                if (m > 0) matNames.Append(", ");
-                                matNames.Append(mats[m] != null
-                                    ? $"{mats[m].name}[{mats[m].shader?.name}]"
-                                    : "null");
-                            }
-                            matInfo = matNames.ToString();
-                        }
-                    }
+                    // Mesh and materials are read inside the message, so only for a line that prints.
                     ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_hit_{partName}_{jettisonName}",
                         $"    Jettison '{jettisonName}' matched: scale={ghostJettison.localScale} " +
                         $"active={ghostJettison.gameObject.activeSelf} " +
                         $"srcScale={srcJettison.localScale} srcActive={srcJettison.gameObject.activeSelf} " +
                         $"srcPos={srcJettison.localPosition} " +
-                        $"mesh={jmeshInfo} materials=[{matInfo}]", 60.0);
+                        $"mesh={DescribeJettisonMesh(ghostJettison)} materials=[{DescribeJettisonMaterials(ghostJettison)}]", 60.0);
                     // Log world position chain for spatial debugging
                     ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_pos_{partName}_{jettisonName}",
                         $"    Jettison '{jettisonName}' ghost chain: " +

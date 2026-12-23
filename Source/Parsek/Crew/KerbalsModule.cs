@@ -714,6 +714,7 @@ namespace Parsek
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             extendedRowCounts.Clear();
+            seatHolds.Clear();
             ClearStandInExitState();
         }
 
@@ -928,6 +929,7 @@ namespace Parsek
             untaggedRecoveryFundsUTs.Clear();
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
+            seatHolds.Clear();
             ClearStandInExitState();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;

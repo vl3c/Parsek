@@ -1,4 +1,4 @@
-# In-game test category inventory (all 184 categories)
+# In-game test category inventory (all 185 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -155,6 +155,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `IncompleteBallistic` | 11 | 11 | 0 | 0 | 0 | 0 | H9 | A |
 | `InfernalRobotics` | 1 | 1 | 0 | 0 | 0 | 1 | PP-47-part-parity-kas-ir-states (MULTI, LIVE-PROVEN 2026-12-23, pinned whole; todo INFERNAL-ROBOTICS-REPLAY). One FLIGHT cell: a real arm of an Infernal Robotics hinge, a half-size piston and a rotator held by its moving side, moved by the mod itself, read by the recorder's poll and compared with its ghost at the start, half way, at the end and from the moved snapshot. Skips without the mod | A |
 | `JointBreakCheckCoroutine` | 3 | 3 | 0 | 0 | 0 | 3 | LT-5-long-tail-playback-flight (MULTI, appended 2026-11-16 by test gap audit B11 and MEASURED the same day: reading run `2026-11-16_2036`, PASS attempt 1, 122 s, `total=3 passed=3 failed=0 skipped=0` - every cell ran and passed - pinned whole. PROMOTED to bucket **A** (A3) by that run, on the promotion rule below). Was NOT DRIVEN (W8b-2 characterization of the `ParsekFlight.DeferredJointBreakCheck` coroutine, 2026-11-10, branch `refactor-w8b2-joint-break`). Three FLIGHT cells that drive the real coroutine over a synthetic parked split recorder marked destroyed, never the live one: the no-recorder skip with every split-state field cleared by the finally block, a decouple-only check with no new vessel (WithinSegment, one PartDestroyed segment event per Decoupled event among the last five part events, newest first), and a decouple-only check over a destroyed decouple-captured child (DebrisSplit, fed to the crash coalescer as a DECOUPLE seeded from the callback point; the coalescer is reset in the same frame). Its own category so no pinned `BATCH_COMPLETE` tally moves. Self-skips without a ParsekFlight instance or an active vessel, or while a real split check, decouple capture or breakup window is live. | A |
+| `KscGhostPosition` | 1 | 0 | 1 | 0 | 0 | 1 | AIR-2-runway-circuit-ksc-ghost (SPACECENTER), wired 2026-12-23 (todo NEXT-TESTS-TO-BUILD-2026-11-11), not re-flown, interim pin. One cell: every first-run ghost the Space Center replays against its recorded body-fixed place at the current UT, through `FlightGhostPosition`'s comparison. Self-skips when it compared nothing | A |
 | `KSP` | 6 | 6 | 4 | 4 | 0 | 0 | H13 | A |
 | `KasLinks` | 4 | 4 | 0 | 0 | 0 | 4 | PP-47-part-parity-kas-ir-states (MULTI, LIVE-PROVEN 2026-12-23, pinned whole; todo KAS-LINK-READS-AS-DOCK). Four FLIGHT cells that link two real ships with a KAS pipe while one is recorded: an attached link reads as nothing, docked mode as a dock and undocking as an undock, with a smaller ship and with a station, undocking one of two docked pipes parts the ships, and one of two breaking off keeps them together. Skips without the mod | A |
 | `KerbalInventorySpawn` | 2 | 2 | 0 | 0 | 0 | 2 | H72-kerbal-inventory-spawn (authored 2026-09-27, branch `lane-inventory-spawn`, NOT YET FLOWN: `total=2` literal with the split regexed, predicted `passed=2 skipped=0`, and both cells already required through the runner's `PASSED:` lines, over `b1-pad-craft`'s seated Jeb, whose roster entry carries a two-part inventory so neither self-skip can fire; A1, `H36`'s standing, like CN-2 / CN-3 before their reading runs; the end-to-end capture -> commit -> spawn-at-end restore is `EVA-6-placed-part-spawn-after-rewind`, a seam lane with no batch, which absorbed EVA-7 on 2026-12-22). Opened by KERBAL-INVENTORY-NOT-RESTORED-AT-SPAWN (2026-09-27, branch `kss2-inventory`). Two FLIGHT cells over the ACTIVE vessel: a `TryBackupSnapshot` captures one `INVENTORY` per crew member with a stored inventory (roster backing field, a live `KerbalInventoryScenario` instance or a loaded EVA kerbal's own module) without writing a default onto anyone who had none, and the spawn restore's roster applier replaces a kerbal's roster inventory and drops the live instance, then the spawn-failure rollback writer puts the prior back. Both self-skip without a crewed active vessel (the first also when no crew member has a stored inventory). Its OWN category for the standing reason - a cell added to a pinned category moves a committed `BATCH_COMPLETE` tally. NEVER FLOWN | A |
@@ -279,9 +280,11 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-23: **185 categories / 874 declarations**.
-Buckets **A 147 categories (545 declarations)**, **B 32 categories (316 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-23 `RealChuteGhostVisual` 7 (lane PP-16, green since
+Totals, re-derived from the table on 2026-12-23: **186 categories / 875 declarations**.
+Buckets **A 148 categories (546 declarations)**, **B 32 categories (316 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-23 todo NEXT-TESTS-TO-BUILD-2026-11-11 added the
+SPACECENTER category `KscGhostPosition` 1 (lane AIR-2) in **A** (185 -> 186 categories, 874 -> 875
+declarations). Before it, the same day, `RealChuteGhostVisual` 7 (lane PP-16, green since
 2026-12-21) moved from **C** to **A**. Before it, the same day, todo PART-PACK-SUPPORT added the FLIGHT
 category `PartPacks` 8 (lanes PP-31, PP-33 and PP-35) in **A** (A 145 -> 146 categories,
 530 -> 538 declarations), 184 -> 185 categories, 866 -> 874 declarations. Before it, the same day, todos INFERNAL-ROBOTICS-REPLAY and

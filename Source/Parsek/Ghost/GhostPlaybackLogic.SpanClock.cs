@@ -2258,6 +2258,10 @@ namespace Parsek
             if (!double.IsNaN(tSid) && !double.IsInfinity(tSid) && tSid > 0.0)
             {
                 var lic = CultureInfo.InvariantCulture;
+                // The mission's identity in the rate keys, as integers: this runs several times per member
+                // per frame, and a formatted double is a string even for a line the rate limit drops.
+                long anchorKey = BitConverter.DoubleToInt64Bits(phaseAnchorUT);
+                long spanKey = BitConverter.DoubleToInt64Bits(spanStartUT);
                 // The RENDERED instance: regime (a)'s region-B flip renders instance N+1 (cycleIndex was
                 // incremented; raw delta rawAdvNext); region A / regime (b) renders instance N (raw delta
                 // rawLaunchAdvance). The launching-cycle slack for the rendered instance is slack_{(rendered)-1}:
@@ -2304,7 +2308,7 @@ namespace Parsek
                 // secondaryActive reports the live N+1 secondary this frame (regime b only).
                 ParsekLog.VerboseRateLimited(
                     "Reaim",
-                    $"perloop-launch-advance.{phaseAnchorUT.ToString("R", lic)}.{spanStartUT.ToString("R", lic)}",
+                    $"perloop-launch-advance.{anchorKey}.{spanKey}",
                     $"per-loop launch advance: cycleIndex={cycleIndex.ToString(lic)} " +
                     $"Tsid={tSid.ToString("R", lic)}s cadence={cycleDuration.ToString("R", lic)}s " +
                     $"deltaN={effectiveLaunchAdvance.ToString("R", lic)}s slack={renderedSlack.ToString("R", lic)}s " +
@@ -2335,7 +2339,7 @@ namespace Parsek
                 if (boundaryOverlapEngagedA || boundaryOverlapEngagedNext)
                     ParsekLog.VerboseRateLimited(
                         "Reaim",
-                        $"boundary-overlap-engaged.{phaseAnchorUT.ToString("R", lic)}.{spanStartUT.ToString("R", lic)}",
+                        $"boundary-overlap-engaged.{anchorKey}.{spanKey}",
                         $"boundary-overlap engaged: looped re-aim launch realigns via a secondary in-SOI ghost " +
                         $"on the zero-slack loops (the seam now closes on every loop). cycleIndex={cycleIndex.ToString(lic)} " +
                         $"cadence={cycleDuration.ToString("R", lic)}s Tsid={tSid.ToString("R", lic)}s");
@@ -2349,7 +2353,7 @@ namespace Parsek
                     double actualLaunchUT = nominalLNext - advNext;
                     ParsekLog.VerboseRateLimited(
                         "Reaim",
-                        $"launch-instant.{phaseAnchorUT.ToString("R", lic)}.{spanStartUT.ToString("R", lic)}",
+                        $"launch-instant.{anchorKey}.{spanKey}",
                         $"launch instant: secondary instance N={secondaryCycleIndex.ToString(lic)} launches at " +
                         $"UT={actualLaunchUT.ToString("R", lic)} (nominal L_N={nominalLNext.ToString("R", lic)} " +
                         $"advance={advNext.ToString("R", lic)}s)");
@@ -2363,7 +2367,7 @@ namespace Parsek
                     // Rate-limited per mission identity (its own key); logging-only, no control-flow effect.
                     ParsekLog.VerboseRateLimited(
                         "Reaim",
-                        $"boundary-overlap-secondary-clock-launch.{phaseAnchorUT.ToString("R", lic)}.{spanStartUT.ToString("R", lic)}",
+                        $"boundary-overlap-secondary-clock-launch.{anchorKey}.{spanKey}",
                         $"boundary-overlap secondary clock-launch: secondaryCycle={secondaryCycleIndex.ToString(lic)} " +
                         $"currentUT={currentUT.ToString("R", lic)} secondaryLoopUT={secondaryLoopUT.ToString("R", lic)} " +
                         $"spanStart={spanStartUT.ToString("R", lic)}");
