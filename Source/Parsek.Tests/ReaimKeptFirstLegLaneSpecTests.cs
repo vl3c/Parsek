@@ -1,0 +1,228 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Parsek.MapRender;
+using Parsek.Reaim;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The pre-flight model of lanes V20M, V20T and V20K (step 3 of docs/dev/plans/plan-reaim-two-arc-trips.md):
+    /// every stop is recomputed from the unit the real builder makes of kerbin-return-recorded for a loop
+    /// switched on now, the real resolver's orbits are flown past the real crossing census at those stops, and
+    /// every log pattern is run over the lines the code writes.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ReaimKeptFirstLegLaneSpecTests : IDisposable
+    {
+        private const string Fixture = "kerbin-return-recorded";
+        private const string Tree = "6c0002fea2134f688e2c3e9252026543";
+        // The save's clock and the few seconds the lane's first steps take.
+        private const double SwitchOnUT = 60393900.0;
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        // Written by the seam, the far watch, the scene load and the map's own summaries.
+        private static readonly string[] FlightOnly =
+        {
+            "missionconfig applied:", "SetLoopEnabled:", "startloopplayback initiated:", "FastForwardToEventUT:",
+            "\\[FarWatch\\]", "ShouldPopulateTerminalOrbit", "faithful-parity summary", "seam-endpoint summary",
+            "loadgame ", "ParsekTrackingStation initialized", "Split summary:", "phase=GhostCreated", "factory chain ",
+            "ParsekKSC initialized", "\\[KSCGhost\\]",
+        };
+
+        private readonly ITestOutputHelper output;
+        private readonly List<string> lines = new List<string>();
+
+        public ReaimKeptFirstLegLaneSpecTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+        }
+
+        public void Dispose()
+        {
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            OptimizerRepeatPassSweepTests.Reset();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private sealed class StockGeometry : SeamCrossingTracker.IGeometry
+        {
+            private readonly StockReaimBodies stock;
+            internal StockGeometry(StockReaimBodies stock) { this.stock = stock; }
+
+            private Vector3d Place(OrbitSegment s, double ut, double liveUT)
+            {
+                CelestialBody body = stock[s.bodyName];
+                Vector3d at = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
+                    s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
+                return s.bodyName == "Sun" ? at : at + body.orbit.getRelativePositionAtUT(liveUT);
+            }
+
+            public bool TryGapMeters(OrbitSegment a, double aUT, OrbitSegment b, double bUT, double liveUT, out double m)
+            {
+                m = (Place(a, aUT, liveUT) - Place(b, bUT, liveUT)).magnitude;
+                return true;
+            }
+            public double SoiRadius(string b) => b == "Sun" ? double.PositiveInfinity : stock[b].sphereOfInfluence;
+            public double PhaseLockAllowance(string b, double shift) => 0.0;
+            public bool TryNextRecording(string rec, out string next, out IReadOnlyList<OrbitSegment> legs)
+            {
+                next = null;
+                legs = null;
+                return false;
+            }
+        }
+
+        private static List<OrbitSegment> Window(GhostPlaybackLogic.LoopUnit unit, Recording rec, long w)
+        {
+            Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
+                unit.ReaimPlan.Value, unit.ReaimSchedule.Value, w, out List<OrbitSegment> segs, out _));
+            return segs;
+        }
+
+        // The ghost on the map at each instant, as the probe hands it to the census.
+        private void Fly(GhostPlaybackLogic.LoopUnit unit, Recording rec, StockReaimBodies stock,
+            IEnumerable<(double At, string Body, long Cycle)> stops)
+        {
+            var census = new SeamCrossingTracker(new StockGeometry(stock));
+            var found = new List<SeamCrossingTracker.Crossing>();
+            foreach ((double at, string body, long wantCycle) in stops)
+            {
+                double live = unit.PhaseAnchorUT + at;
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double head, out long cycle));
+                Assert.Equal(wantCycle, cycle);
+                List<OrbitSegment> segs = Window(unit, rec, cycle);
+                OrbitSegment leg = segs[MapRenderProbe.FindCoveringOrbitSegmentIndex(segs, head)];
+                Assert.True(leg.bodyName == body, at.ToString("R", IC) + " is at " + leg.bodyName + ", not " + body);
+                OrbitSegment drawn = leg;
+                drawn.epoch += live - head;
+                found.Clear();
+                census.Observe(new SeamCrossingTracker.Sample
+                {
+                    Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head, Shift = live - head,
+                    Conic = drawn, Seed = leg, OnConic = true, Reaimed = true, Segments = rec.OrbitSegments,
+                }, found);
+                lines.AddRange(found.Select(c => "[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c)));
+                if (census.TryGetJoin(out SeamCrossingTracker.Join join))
+                    lines.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatJoin(join));
+            }
+            lines.Add("[Parsek][VERBOSE][MapRender] " + census.FormatCensus());
+        }
+
+        private static List<double> Stops(string spec, string cmd)
+            => Regex.Matches(spec, "(?m)^  \\{ cmd = \"" + cmd + "\", +args = \\{ ut = \"\\$\\{mc\\.phaseAnchorUt\\+(\\d+)\\}\"")
+                .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, IC)).ToList();
+
+        private void Check(string spec, int required, params string[] bad)
+        {
+            List<string> want = DepartureTurnLaneSyncTests.Patterns(spec, "required"),
+                forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
+            Assert.Equal(required, want.Count(p => !FlightOnly.Any(p.StartsWith)));
+            foreach (string p in want.Where(p => !FlightOnly.Any(p.StartsWith)))
+                Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p + "\n" + string.Join("\n", lines.Where(l => l.Contains("seam-") || l.Contains("kept"))));
+            foreach (string p in forbidden)
+                Assert.False(lines.Any(l => Regex.IsMatch(l, p)), "a good run writes " + p);
+            foreach (string b in bad)
+                Assert.True(forbidden.Any(p => Regex.IsMatch(b, p)), "nothing forbids " + b);
+        }
+
+        [Fact]
+        public void V20M_StopsAtEveryEdgeOfTwoLaunches_AndItsPatternsReadTheCodesOwnLines()
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec("V20M-jool-kerbin-player-loop.toml");
+            using (var stock = new StockReaimBodies())
+            {
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(Fixture, SwitchOnUT, out Recording rec, trueWindows: true);
+                Assert.True(unit.PhaseAnchorUT > SwitchOnUT);
+                ReaimMissionPlan plan = unit.ReaimPlan.Value;
+                var want = new List<(double Jump, double Until, string Body, long Cycle)>();
+                for (long w = 0; w <= 1; w++)
+                {
+                    double launch = unit.LaunchUTForCycle(w) - unit.PhaseAnchorUT;
+                    double Off(double recordedUT) => Math.Round(launch + GhostPlaybackLogic.CompressSpanUT(recordedUT, unit.LoiterCuts) - unit.SpanStartUT);
+                    void Stop(double ut, double by, string body, double dwell = 12.0) => want.Add((Off(ut) + by, Off(ut) + by + dwell, body, w));
+                    List<OrbitSegment> legs = Window(unit, rec, w).Where(s => s.bodyName == "Sun").ToList();
+                    double bend = legs.Where(s => s.startUT > plan.RecordedDepartureUT).Select(s => s.startUT).DefaultIfEmpty(double.NaN).Single();
+                    Stop(plan.RecordedSoiExitUT, -60.0, "Jool");
+                    Stop(plan.RecordedSoiExitUT, 180.0, "Sun");
+                    Stop(plan.RecordedDepartureUT, -120.0, "Sun");
+                    if (w == 0)
+                        Stop(plan.RecordedDepartureUT, -30.0, "Sun", 60.0); // the far watch
+                    Stop(plan.RecordedDepartureUT, 120.0, "Sun");
+                    if (!double.IsNaN(bend)) // the aimed arc is two arcs on some launches
+                    {
+                        Stop(bend, -90.0, "Sun");
+                        Stop(bend, 150.0, "Sun");
+                    }
+                    Stop(plan.RecordedArrivalUT, -60.0, "Sun");
+                    Stop(plan.RecordedArrivalUT, 180.0, "Kerbin");
+                }
+                output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + " cadence " + unit.CadenceSeconds.ToString("R", IC) + " stops "
+                    + string.Join(" ", want.Select(s => s.Jump.ToString("F0", IC))));
+                foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("transfer plane"))) output.WriteLine(l);
+                Fly(unit, rec, stock, want.SelectMany(s => new[] { (s.Jump, s.Body, s.Cycle), (s.Until, s.Body, s.Cycle) }));
+                foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
+                Assert.Equal(want.Select(s => s.Jump), Stops(spec, "TimeJump"));
+                Assert.Equal(want.Select(s => s.Until), Stops(spec, "WarpToUT"));
+                Assert.Contains("saveTemplate       = \"fixtures/saves/" + Fixture + "\"", spec);
+                Assert.Contains("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + Tree + "\", mode = \"follow\" }", spec);
+                Check(spec, 12,
+                    "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
+                    "kept first leg: mission='x' member=y loop=refused reason=not-asked exitUT=1",
+                    "seam-crossing pid=1 recId=x cycle=u1 from=Jool to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=",
+                    "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
+                    "drone follow target jumped kind=SameBody");
+            }
+        }
+
+        [Fact]
+        public void V20T_FliesOverKerbinsEdgeInTheTrackingStation()
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec("V20T-jool-kerbin-ts-arrival.toml");
+            using (var stock = new StockReaimBodies())
+            {
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(Fixture, SwitchOnUT, out Recording rec, trueWindows: true);
+                double entry = Math.Round(unit.LaunchUTForCycle(0) - unit.PhaseAnchorUT
+                    + GhostPlaybackLogic.CompressSpanUT(unit.ReaimPlan.Value.RecordedArrivalUT, unit.LoiterCuts) - unit.SpanStartUT);
+                output.WriteLine("Kerbin's edge " + entry.ToString("F0", IC));
+                Fly(unit, rec, stock, new[] { (entry - 60.0, "Sun", 0L), (entry + 180.0, "Kerbin", 0L) });
+                Assert.Equal(new[] { entry - 60.0 }, Stops(spec, "TimeJump"));
+                Assert.Equal(new[] { entry + 180.0 }, Stops(spec, "WarpToUT"));
+                Check(spec, 4,
+                    "kept first leg: member=x window=0 verdict=refused reason=burn-turn psi=1.000",
+                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=");
+            }
+        }
+
+        // The Space Center draws nothing of a flight that starts at Jool; the lane still stands where the ship is
+        // round Kerbin, 70 percent of the way through its coast there.
+        [Fact]
+        public void V20K_StandsOnTheKerbinCoast()
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec("V20K-jool-kerbin-ksc-arrival.toml");
+            using (new StockReaimBodies())
+            {
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(Fixture, SwitchOnUT, out Recording rec, trueWindows: true);
+                OrbitSegment coast = Window(unit, rec, 0).Where(s => s.bodyName == "Kerbin").OrderByDescending(s => s.endUT - s.startUT).First();
+                double at = Math.Round(GhostPlaybackLogic.CompressSpanUT(coast.startUT + 0.7 * (coast.endUT - coast.startUT), unit.LoiterCuts) - unit.SpanStartUT);
+                output.WriteLine("coast " + at.ToString("F0", IC));
+                Assert.Equal(new[] { at }, Stops(spec, "TimeJump"));
+                Assert.Equal(new[] { at + 12.0 }, Stops(spec, "WarpToUT"));
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, unit.PhaseAnchorUT + at, out double head, out long cycle));
+                Assert.Equal(0L, cycle);
+                Assert.InRange(head, coast.startUT, coast.endUT);
+                Check(spec, 1);
+            }
+        }
+    }
+}

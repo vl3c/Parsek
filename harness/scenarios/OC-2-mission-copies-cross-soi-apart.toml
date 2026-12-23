@@ -10,7 +10,10 @@ id = "OC-2-mission-copies-cross-soi-apart"
 #
 # HOST: V20M's `kerbin-return-recorded`, one recording that leaves Jool's sphere, coasts
 # around the Sun and enters Kerbin's (span 27787321.140 .. 60393896.914, 32,606,575.8 s).
-# Its loop is not re-aimed (a return, not a launch from Kerbin), so no setting is forced.
+# A loop of this flight switched on now is aimed from its burn round the Sun and jumps nowhere
+# (V20M, `docs/dev/plans/plan-reaim-two-arc-trips.md` step 3, 2026-12-23), so this lane turns the hidden
+# setting `forceFaithfulLoopPlayback` on and gets the recorded path, clock and jumps it measures. Same
+# stops and counts as before (the test below builds the loop that way); not re-flown since.
 # The loop unit read headless from the real builder with a 20,000,000 s interval
 # (`SeamCrossingTrackerTests.ARealLoopThatIsNotReaimed_JumpsAtEveryCrossingOfEveryCopy`):
 # overlapCadence=20000000, overlaps=yes, so copy k launches at A + 20,000,000 k and two
@@ -72,6 +75,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  # This flight is aimed from its burn round the Sun since 2026-12-23; the lane needs the recorded path.
+  { cmd = "SetSetting", args = { name = "forceFaithfulLoopPlayback", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
   { cmd = "MissionConfig", args = { tree = "6c0002fea2134f688e2c3e9252026543", loop = "true", intervalSeconds = "20000000", unit = "sec" }, label = "mc", expect = "OK" },
   # Copy 0 leaves Jool.
@@ -103,6 +108,7 @@ count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [
+  "setting name=forceFaithfulLoopPlayback old=false new=true",
   "missionconfig applied: mission='[^']*' tree=6c0002fea2134f688e2c3e9252026543 loop=True intervalSeconds=20000000 [^\\r\\n]*unitBuilt=True [^\\r\\n]*overlapCadenceSeconds=20000000 ",
   "MissionLoopUnit: mission='[^']*' tree=6c0002fea2134f688e2c3e9252026543 [^\\r\\n]*overlapCadence=20000000 overlaps=yes ",
   # Copy 1 around its own crossing: Jool before it, the Sun after it, the span clock 20,000,000 s on.
@@ -126,6 +132,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=",
   "ENGAGED re-aim",
+  "kept first leg: ",
   # No crossing the census could not read, and none beyond the three.
   "seam-crossing census [^\\r\\n]*unmeasured=[1-9]",
   "seam-crossing census crossings=([4-9]|[1-9]\\d)",

@@ -36,7 +36,8 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        // The planned step that aims a shape removes its row here.
+        // The answer of the classifier alone. The loop builder aims the return from Jool from the end of its
+        // burn (ReaimKeptFirstLegTests); forced faithful playback and older loops still go by this answer.
         private static readonly string[] Declined =
         {
             "duna3-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",

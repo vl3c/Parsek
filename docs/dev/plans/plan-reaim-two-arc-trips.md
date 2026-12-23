@@ -1,7 +1,7 @@
 # Plan: looped trips with a big burn, a long stay or a fast path round the Sun
 
-Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 and 2 are BUILT 2026-12-23 behind
-`KeptFirstLeg.Switch`, which is off: nothing a player sees has changed. Not flown. Step S5 of
+Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 to 3 are BUILT 2026-12-23 and on for loops
+switched on from this build whose flight ends in orbit. Not flown: V20M first (section 8). Step S5 of
 `plan-1-0-6-loops-and-routes-sequence.md`, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, weaknesses W3b, W3c and W3d
 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`.
 
@@ -21,7 +21,9 @@ the arc after that burn.**
 ## 2. What is refused today
 
 `ReaimShapeCensusTests` runs every committed fixture recording that holds a Sun leg (29 rows) through
-`ReaimClassifier.Classify`. 24 are aimed. Five are refused:
+`ReaimClassifier.Classify`. 24 are aimed. Five are refused (since step 3 the loop builder aims
+`kerbin-return-recorded` from its burn; the plain classifier still answers as below, and the forced faithful
+setting and older loops go by that answer):
 
 | Fixture | Flight | Reason logged | What it really is |
 |---|---|---|---|
@@ -236,20 +238,20 @@ REAIM-PAD-ALIGNED-WINDOWS-DRIFT.
 
 ## 8. Build steps
 
-One builder each. Every step ships behind the same constant switch, off until step 3.
+One builder each. Steps 1 and 2 shipped behind a constant switch; step 3 deleted it.
 
 | Step | Work | Files | Tests | Lane |
 |---|---|---|---|---|
 | 1 BUILT | Plan and clock: the classifier returns the kept-leg plan; psi and the early liftoff from the closed form; eligibility. Switch off | `Reaim/ReaimClassifier.cs`, `Reaim/OrbitDepartureTurn*.cs`, `Reaim/ReaimWindowDigest.cs`, `Missions/MissionLoopUnitBuilder.cs` | the three fixtures give the plan; all other units keep their digest with the switch on and off | none |
 | 2 BUILT | Per launch: turn the kept Sun segments, solve from the burn, fold, assemble, refuse with a reason | `Reaim/ReaimPlaybackResolver*.cs`, `Reaim/ReaimSegmentAssembler.cs`, a new `Reaim/KeptFirstLeg.cs` | section 5's rows through `BuildWindowSegments`; gaps between segments under 1 km; a refused launch gives today's segments | none |
-| 3 | Map traps, census join at the burn, log lines; switch on for flights that end in orbit | `Ghost/GhostMapPresence*.cs`, `MapRender/SeamCrossingTracker.cs`, `Display/GhostTrajectoryPolylineRenderer.cs` | the line before the burn ends at the burn; one join per launch | V20M, V20K, V20T on `kerbin-return-recorded` |
+| 3 BUILT | Map traps and the census join at the burn (proven, no code needed); switch on for flights that end in orbit, for loops switched on from this build; refused launches on the build line | `Missions/MissionLoopUnitBuilder*.cs`, `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs` | the line before the burn ends at the burn; one join per launch; the ship moves every second through the burn; older loops and routes bit for bit as before | V20M, V20T, V20K and OC-2 re-authored on `kerbin-return-recorded`, flights owed |
 | 4 | Landings and stays of a turn or more, flown whole; move the `duna-park` shape onto this path | the above, S4 restitch in `ReaimPlaybackResolver` | `duna3` and `moho2` aimed with the arrival refused by name; landing rows of `ReaimLandingCensusTests` | V25M, AT-1, TP-4, TP-9; a new lane on `duna3-landing-stock` |
 | 5 | Leave out whole turns round the Sun, launches moved by x | `Reaim/ReaimLoiterCompressor.cs`, `Missions/MissionLoopUnitBuilder.cs` | `moho2` loops every 3 windows; the join of the cut stay closes | a new lane on `moho2-landing-stock` |
 | 6 | W3c: a transfer over 1.5 turns becomes a kept leg of N turns with no burn | `Reaim/ReaimClassifier.cs` | section 5's table as pinned cells | needs a recording lane first |
 | 7 | W3d: accept hyperbolic Sun arcs | `Reaim/ReaimTransferSynthesizer.cs`, `Reaim/OrbitArrivalTurn.cs`, `Reaim/OrbitDepartureTurn.cs`, `Reaim/BrokenPlaneTransfer.cs` | the open orbit survives store, assemble and draw; no fold on it | needs a recording lane first |
 | 8 | A flight that starts round the Sun (section 6) | `Reaim/ReaimClassifier.cs`, `Missions/MissionLoopUnitBuilder.cs` | the pinned Sun-start cells through the builder | needs a recording lane first |
 
-**Built 2026-12-23 (steps 1 and 2).** `Reaim/KeptFirstLeg.cs` (the leg, the switch, the refusals, both lines),
+**Built 2026-12-23 (steps 1 and 2).** `Reaim/KeptFirstLeg.cs` (the leg, the refusals, both lines),
 `Reaim/ReaimPlaybackResolver.KeptLeg.cs` (fly, solve, assemble), `Missions/MissionLoopUnitBuilder.KeptFirstLeg.cs`
 (the unseen trial, the in-place turn's clock), and a few lines each in the classifier, digest, assembler, departure
 eligibility and `GhostPlaybackLogic.LaunchCutShift`. Tests: `ReaimKeptFirstLegTests`. With the switch on only
@@ -259,12 +261,27 @@ proven on `duna3` cut to end in Duna orbit: earlier rows and the dropped stage t
 The kept leg replaces the few minutes of recorded samples round the burn by its orbit, which runs to the burn's end;
 a re-aimed window never draws samples round the Sun.
 
-**Step 3 needs**, besides its row: the line before the burn must end at the burn on the map
-(`ExpandStoredBoundsAcrossEquivalentSegments`, `IsLegSupersededByReaimedConic`: the recorded burn between the two
-orbits must stay hidden); the join census must take the burn as a second join next to the fold;
-`KeptFirstLeg.Switch` on, and the row of `ReaimShapeCensusTests` for the Jool return re-read with it; V20M, V20K,
-V20T and OC-2 re-read. A committed fixture that launches from the ground, burns round the Sun and ends in orbit does not
-exist; the first real flight of that shape is a recording lane or waits for step 4.
+**Built 2026-12-23 (step 3).** Corrections to the plan above, from the code and `ReaimKeptFirstLegReaderTests`:
+
+- The map needed no code. The turned leg ends and the solved arc starts at the same instant, so the rules built for
+  the fold already stop the line at the burn (`IsBuiltOrbitChange`) and keep the recorded burn hidden
+  (`IsLegSupersededByReaimedConic`). The chain has no traced piece round the Sun and no hole. The flight map and the
+  Tracking Station read the same lists.
+- The census needed no code. It measures every pair of built arcs that touch, so the burn is its own `seam-join`. Its
+  `recordedUT` (37099419.3) tells it from the fold's.
+- The burn's samples: an aimed launch has none. The ship, the map icon and the far camera fly on along the turned leg
+  to the end of the 863 s burn and from there on the solved arc: no step off one second of flight over 1 km in windows
+  0 to 10. The engines still fire at their recorded moment.
+- The switch is deleted. `mission.LoopFliesTrueWindows` (save key `loopTrueWindowsFromUT`) decides: it already means
+  "switched on by a build that flies the true windows", 1.0.6 is not released, and a route's own mission never carries
+  it. An older loop keeps today's look and clock to the last bit, and says so: `loop=refused reason=not-asked`. No edit
+  under `Logistics/` was needed.
+- A launch that turns in place is not moved by its turn, so the first launch may go as soon as the loop is on:
+  the first-launch floor leaves out the day an early liftoff can take (`FirstDepartureNotBeforeUT`).
+- The loop's build line ends in `refusedLaunches=<n>/11`: the first 11 launches solved unseen, nothing kept.
+- Of the committed fixtures only `kerbin-return-recorded` changes (`OnlyTheReturnFromJoolChanges`). A committed
+  fixture that launches from the ground, burns round the Sun and ends in orbit does not exist; the first real flight of
+  that shape is a recording lane or waits for step 4.
 
 Recording lanes for
 steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
@@ -279,8 +296,14 @@ Then, for two launches running:
 - `seam-join ... body=Sun verdict=clean` at the burn;
 - the census line with `jumps=0 unmeasured=0`, and no `icon-jump` or `line-blink`.
 
-V20M, V20T and V20K watch this flight un-aimed today, and OC-2 needs its jumps (`jumps=3`, `reaimed=false`). Step
-3 must re-read all four. OC-2 needs the forced faithful setting or another host.
+The lanes (2026-12-23, not flown on these shapes). `ReaimKeptFirstLegLaneSpecTests` recomputes every stop and runs
+every pattern over the code's own lines.
+
+- **V20M** proves the list above: launches 0 and 1, stops on both sides of Jool's edge, of the burn, of launch 0's
+  fold (launch 1 has one arc) and of Kerbin's edge, and a far watch through the end of the burn on launch 0.
+- **V20T** opens the Tracking Station 60 s before Kerbin's edge on launch 0 and crosses it there.
+- **V20K** stands on launch 0's Kerbin coast; the Space Center still draws nothing of a flight that starts at Jool.
+- **OC-2** turns `forceFaithfulLoopPlayback` on and keeps its stops, its two copies and its three jumps.
 
 ## 9. Risks
 
@@ -291,8 +314,7 @@ V20M, V20T and V20K watch this flight un-aimed today, and OC-2 needs its jumps (
 - **The launch turn covers more pieces.** Dropped stages and earlier recordings must turn by the same psi. One that
   cannot is refused by the existing rule, and the loop keeps today's look.
 - **Mixed looks.** A loop with some launches refused changes its look between launches. Section 5 has none for the
-  fixtures; the 80 percent rule removes most others. The count of refused launches should be on the loop's build
-  line.
+  fixtures; the 80 percent rule removes most others. The count of refused launches is on the loop's build line.
 - **`duna-park` is aimed and flown today.** Step 4 replaces a path with green lanes. Do it only after step 3 has
   flown.
 - **Eve and Moho.** A few launches arrive 30 to 70 degrees off after an early burn. They are aimed and do not jump,
