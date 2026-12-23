@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics;
 
 namespace Parsek.InGameTests
 {
@@ -54,6 +56,64 @@ namespace Parsek.InGameTests
                 taken.Add(RaceIds.ShortId("p_abcdef" + new string('0', 22) + end, taken));
             InGameAssert.AreEqual(3, taken.Count, "three ids that begin alike must get three short ids");
             ParsekLog.Info(Tag, "LocalFolderAndShortIds: short ids " + string.Join(", ", new List<string>(taken).ToArray()));
+        }
+
+        [InGameTest(Category = "RaceExchange", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save with a committed flight every flight's shared files are derived "
+                + "in small steps, get the same names a second time, and leave the save's own files alone.")]
+        public IEnumerator SharedFilesAreDerivedInSteps()
+        {
+            if (RaceSession.Current == null)
+            {
+                InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
+                yield break;
+            }
+            // An index of its own that knows no file yet, so every file is derived; none is written.
+            var index = new OwnMirrorIndex();
+            var source = new RaceExportSource(index, ParsekRaceBoot.GravParameterOf);
+            var first = new Dictionary<string, string>();
+            PublicState state = source.Snapshot().Shared;
+            if (state == null || state.Recordings.Count == 0)
+            {
+                InGameAssert.Skip("requires a committed flight and no open Re-Fly");
+                yield break;
+            }
+            Func<bool> step = source.Derive(state, file =>
+            {
+                InGameAssert.AreEqual(RaceHash.Name64(file.Bytes), file.Hash, "a file's name is the hash of its bytes");
+                first.Add(file.Id + file.Suffix, file.Hash);
+                index.Add(RaceFileNames.Payload(file.Id, file.Hash, file.Suffix), RaceHash.Proof256(file.Bytes), file.From);
+                return null;
+            });
+            // Two milliseconds of a frame, as the exchange itself takes.
+            var clock = Stopwatch.StartNew();
+            while (step())
+            {
+                if (clock.Elapsed.TotalMilliseconds < 2)
+                    continue;
+                yield return null;
+                clock.Restart();
+            }
+            state = source.Snapshot().Shared;
+            foreach (PublicRecording rec in state.Recordings)
+                InGameAssert.IsTrue(rec.PrecName != null && rec.GhostName != null, "a flight without its files' names: " + rec.Id);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+                ParsekLog.Info(Tag, "SharedFilesAreDerivedInSteps: held tree " + held.TreeId + " " + held.Reason);
+            InGameAssert.IsTrue(first.Count > 0, "no file was derived");
+
+            // Another source knows no name yet, so it derives every file again.
+            int same = 0;
+            var other = new RaceExportSource(new OwnMirrorIndex(), ParsekRaceBoot.GravParameterOf);
+            Func<bool> again = other.Derive(other.Snapshot().Shared, file =>
+            {
+                InGameAssert.AreEqual(first[file.Id + file.Suffix], file.Hash, "the name the second time: " + file.Id);
+                same++;
+                return null;
+            });
+            while (again())
+                yield return null;
+            InGameAssert.AreEqual(first.Count, same, "files the second time");
+            ParsekLog.Info(Tag, "SharedFilesAreDerivedInSteps: flights=" + state.Recordings.Count + " files=" + same);
         }
 
         /// <summary>

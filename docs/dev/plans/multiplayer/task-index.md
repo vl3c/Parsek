@@ -273,7 +273,7 @@ went.
 | R3E-01 | Exchange vocabulary and the own-mirror scan | M | P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10 | - | - | - | no | - | merged #3485 |
 | R3E-02 | Public state from the own model | M | R3E-01 | - | R3W-03 (key list) | - | no | R3E-01 | merged #3485 |
 | R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
-| R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 |
+| R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 (in review, #3497) |
 | R3E-05 | Synthetic shared-folder builder (test only) | - | dropped: work moved to T-16, R1-08, T-02, R3E-16 tests | - | - | - | - | - | - |
 | R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | merged #3486 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
@@ -297,7 +297,7 @@ went.
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 7 |
 | R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
 | R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | 4 |
-| R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | 3 |
+| R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | 3 (in review, #3497) |
 | R3E-29 | The own shared history comes back from the folder | S | R3E-11, R3E-16, R3E-18 | - | - | - | no | - | 6 |
 | R3E-30 | A shared file cannot unpack to more than it says | S | go | - | - | - | no | - | merged #3440 |
 
@@ -408,7 +408,7 @@ went.
 | T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review, branch `mp/r1-screens-and-rules`) |
 | T-14 | Lane RACE-5-stock-kerbin-after-race | - | dropped: work moved to R2-13 | - | - | - | - | - | - |
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
-| T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 |
+| T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 (in review, #3502) |
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 |
 | T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
@@ -1126,7 +1126,7 @@ T-52's real-ledger cells; R3E-22's driver tests; R3E-26's, R3E-27's and R3E-28's
 | R4-02 | The ladder table standard-1 | 1 |
 | R3E-03 | The public ghost snapshot | 2 |
 | R3E-26 | The derived public trajectory | 2 |
-| R3E-04 | Write a standing to the own mirror; golden v5 | 3 |
+| R3E-04 | Write a standing to the own mirror; golden v5 | 3 (in review, #3497) |
 | R3E-28 | The self-proof line of a standing | 3 |
 | R3E-11 | Milestone reach rows (A1) and the MILESTONE... | 4 |
 | R3E-16 | The main-thread transport and the copy-out | 4 |

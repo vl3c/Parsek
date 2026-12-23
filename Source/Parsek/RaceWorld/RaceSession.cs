@@ -53,17 +53,27 @@ namespace Parsek
         /// <summary>Set once, by <see cref="Open"/>.</summary>
         internal RaceLooks Looks { get; private set; }
 
-        /// <summary>The name, look and site as they are shared.</summary>
-        internal StandingLook PublicLook
+        /// <summary>
+        /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
+        /// </summary>
+        /// <param name="memory">Of this save and player.</param>
+        internal void StartSync(IPublicStateSource source, SyncMemory memory)
         {
-            get { return new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot }; }
+            Sync.OnSessionStart(source, new RaceClock(), new SyncInputs
+            {
+                PlayerId = Link.PlayerId,
+                RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
+                Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
+                LastStandingDigest = Local?.LastStandingDigest,
+                Memory = memory,
+            });
         }
 
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
             Link = link;
             Runtime = new RaceRuntime(this);
-            Sync = new RaceSyncDriver(folder, link.PlayerId);
+            Sync = new RaceSyncDriver(folder);
 
             RaceLocal local = null;
             RaceManifest manifest = null;

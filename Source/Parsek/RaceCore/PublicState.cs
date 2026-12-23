@@ -11,27 +11,44 @@ namespace Parsek
         internal readonly double EndUT;
         /// <summary>The name the player sees, made fit for a race file; a kerbal's own name is never one (design 4.3).</summary>
         internal readonly string VesselName;
+        /// <summary>It came off another flight through a decoupler; its tree file says so too.</summary>
+        internal readonly bool ParentAnchored;
         /// <summary>With <see cref="Id"/>, the key of the trajectory bytes the save itself holds.</summary>
         internal readonly string PrecHash;
+        /// <summary>The name of the shared trajectory file; null while the own mirror does not hold it
+        /// (<see cref="OwnMirrorIndex"/>).</summary>
+        internal readonly string PrecName;
+        /// <summary>With <see cref="Id"/>, the key of the snapshot bytes the save itself holds.</summary>
+        internal readonly string GhostHash;
+        /// <summary>The ghost looks like the craft, so the save holds the craft's snapshot alone.</summary>
+        internal readonly bool GhostFromVessel;
+        /// <summary>The name of the shared ghost file; null while the own mirror does not hold it.</summary>
+        internal readonly string GhostName;
         /// <summary>The layout of the SHARED trajectory file, whatever layout the save's own has.</summary>
         internal readonly int Format;
         internal readonly int Generation;
 
-        internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName,
-            string precHash, int format, int generation)
+        internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName, bool parentAnchored,
+            string precHash, string precName, string ghostHash, bool ghostFromVessel, string ghostName, int format, int generation)
         {
             Id = id;
             TreeId = treeId;
             StartUT = startUT;
             EndUT = endUT;
             VesselName = vesselName;
+            ParentAnchored = parentAnchored;
             PrecHash = precHash;
+            PrecName = precName;
+            GhostHash = ghostHash;
+            GhostFromVessel = ghostFromVessel;
+            GhostName = ghostName;
             Format = format;
             Generation = generation;
         }
     }
 
-    /// <summary>One mission and its tree file.</summary>
+    /// <summary>One mission and its tree file. The file is whole once every flight in it has its names:
+    /// it holds their files' proofs.</summary>
     internal sealed class PublicTree
     {
         internal readonly string Id;
@@ -55,6 +72,8 @@ namespace Parsek
     {
         internal string TreeId;
         internal string Reason;
+        /// <summary>Its flights that count now, not fit to share; null when the mission could not be read.</summary>
+        internal IReadOnlyList<PublicRecording> Recordings;
     }
 
     /// <summary>

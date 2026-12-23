@@ -1455,7 +1455,7 @@ Singleplayer / Multiplayer before the career type selection".
   how the ruling "typed or pasted in the setup window and in Settings" is met: the field is reached
   from Settings, and it is the same field. A name or look change writes `local.cfg` and goes out
   with the player's next standing; `player.cfg` is a write-once join record and is not touched
-  (2026-12-22). `local.cfg` exists already, so it is written through `IRaceFolder.SafeWriteOver`
+  (2026-12-22). `local.cfg` exists already, so it is written through `IRaceFolder.Replace`
   (temporary file, then a swap, the old file whole until then, `RaceFreeze` asked first), which T-12
   added together with `RacePlayerSettings.TrySetFolder`: the same race in another folder, with its
   refusals. This task adds the other cases to that class. In a folder that holds the race without this

@@ -577,7 +577,7 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   - `action=set-folder path=${raceShared}` to `KnownActions`, through the same validator as
     Settings. Single-phase. R1-18 is not built yet (2026-12-22), so the validator lands here with
     its first caller: `RaceWorld/RacePlayerSettings.TrySetFolder` (the same race in another folder)
-    and the replacing write `IRaceFolder.SafeWriteOver`; R1-18 adds the name, the look, the empty
+    and the replacing write `IRaceFolder.Replace`; R1-18 adds the name, the look, the empty
     folder and the folder without `race.cfg` to it. The verb leaves the non-mutating list.
   - Its rows in the hlib tables and the `#### RaceCommand` contract of
     `design-autotest-command-seam.md`, and any per-verb row R1-08, R1-10 and R1-11 left out.
@@ -679,6 +679,38 @@ Dropped: replaced by R1-06 (OV-11).
 - **Registers:** none.
 - **Size:** M. **Depends on:** R3E-04, R1-10. **PC:** no.
 - **Risk:** medium; it must follow the codec exactly, so it writes only through it.
+- **As built** (branch `mp/t-16-race-folder-builder`), where the text above is wrong or not all there:
+  - **Files:** `Generators/RaceFolderBuilder.cs` (the folder, and `RacePlayerBuilder` for one player)
+    and `Generators/RaceFault.cs` (the enum and `RaceDamage`, which does it). `Files()` gives the
+    folder, or one player's part of it, as path and bytes; `WriteTo(IRaceFolder)` writes it, and a
+    second call takes away what is no longer in it, so `Repair()` then `WriteTo` is the bad file that
+    is repaired later.
+  - **A share is the real one:** `Share(stamp)` puts the player's missions into the model with the
+    sidecar files of `ScenarioWriter`, and runs `RaceSync.Run` and `RaceExportSource` over them into an
+    own mirror in memory, then clears the model again. It refuses to run beside a model of the test's
+    own, so a test builds the folder first. A user is in the collection `Sequential`.
+  - **Names** are `RaceFileNames.Payload` with `RaceHash.Name64`, as the exporter gives them, not
+    `SidecarContentHash.Compute` (the same function, in a module the race may not name).
+  - **What a fault says is proven anew** up to the standing, so that only the content is at fault; the
+    faults of a proof leave it wrong. Compressed bytes come from `PortableDeflate`, so a committed
+    folder (T-17) is the same from every runtime.
+  - **Not faults but arguments of `Player(...)`:** two players on one site, and a fifth with an early
+    join time. `WithoutRaceFile()` is the deleted `race.cfg`.
+  - **A placeholder** is a property of the transport, not of the bytes: the fault names the files
+    (`Placeholders()`), and R3E-16's fake has to serve them so.
+  - **A line feed in a name** cannot be written (stock's `AddValue` makes a blank of it), so that fault
+    is a file no Parsek wrote, and today's reader refuses it; the line break that does come through is
+    U+2028, in `NameWithTags`.
+  - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field. Dates
+    with `since` (R3E-11), receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
+    yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
+    `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
+    read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's
+    header check.
+  - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
+    separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
+  - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
+    `OwnMirror`; R3E-18 adds its type to `ReasonTables` and its verdict takes the place of the test's own.
 
 ### T-17 Committed shared-folder fixtures
 

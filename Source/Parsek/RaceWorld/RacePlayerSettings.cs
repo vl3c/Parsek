@@ -257,7 +257,7 @@ namespace Parsek
             change(local);
             if (!RaceSavePlan.TryFormatLocal(local, out bytes, out reason))
                 return reason;
-            if (!own.SafeWriteOver(RaceManifestCodec.LocalFileName, bytes, out reason))
+            if (!own.Replace(RaceManifestCodec.LocalFileName, bytes, out reason))
                 return RaceSetupReasons.With(LocalNotWritten, reason);
             session.UseLocal(local);
             return null;

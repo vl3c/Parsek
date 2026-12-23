@@ -66,7 +66,7 @@ namespace Parsek
                 && TryWriteNewFile(path, bytes, null, out reason);
         }
 
-        public bool SafeWriteOver(string relativePath, byte[] bytes, out string reason)
+        public bool Replace(string relativePath, byte[] bytes, out string reason)
         {
             string path;
             if (!TryResolve(root, relativePath, out path, out reason) || !MayWrite(out reason))
@@ -74,13 +74,12 @@ namespace Parsek
             try
             {
                 FileIOUtils.SafeWriteBytes(bytes, path, "Race");
-                return true;
             }
             catch (Exception ex)
             {
                 reason = ReasonOf(ex);
-                return false;
             }
+            return reason == null;
         }
 
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)

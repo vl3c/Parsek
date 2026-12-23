@@ -8,8 +8,11 @@ namespace Parsek
     /// Reads a standing from the bytes of a <c>.pstd</c> file (design 6.1, 6.3). A standing is used
     /// whole or not at all: anything wrong in a part this build reads refuses the file, with one
     /// reason. Keys and blocks it does not know are passed over. It never throws.
+    ///
+    /// <para>The last line proves the rest. A standing half arrived can read as a whole one with fewer
+    /// flights, so a file that does not prove itself is still arriving, whatever it looks like.</para>
     /// </summary>
-    internal static class StandingCodec
+    internal static partial class StandingCodec
     {
         internal const int MaxBytes = 16 * 1024 * 1024;
         /// <summary>The most nodes in the file, of any block.</summary>
@@ -53,6 +56,8 @@ namespace Parsek
         internal const string KeyName = "name";
         internal const string KeyUT = "ut";
 
+        /// <summary>The file does not prove itself: it is half there, or somebody changed it.</summary>
+        internal const string ReasonArriving = "still-arriving";
         internal const string ReasonTooManyRows = "too-many-rows";
         /// <summary>Followed by the key: a number that is not finite.</summary>
         internal const string BadNumberPrefix = "bad-number:";
@@ -64,6 +69,8 @@ namespace Parsek
         internal static bool TryRead(byte[] bytes, out Standing standing, out string reason)
         {
             standing = null;
+            if (!ProvesItself(bytes))
+                return Refuse(ReasonArriving, out reason);
             ConfigNode file;
             if (!RaceCfgText.TryParse(bytes, MaxLines, out file, out reason))
                 return false;

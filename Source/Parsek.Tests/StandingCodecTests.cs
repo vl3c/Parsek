@@ -172,7 +172,8 @@ namespace Parsek.Tests
         public void NoStandingInIt()
         {
             Assert.Equal("missing:STANDING", Refusal(Bytes(InMemoryRaceFolder.RaceCfg())));
-            Assert.Equal("empty", Refusal(new byte[0]));
+            Assert.Equal("still-arriving", Refusal(new byte[0]));
+            Assert.Equal("still-arriving", Refusal(null));
         }
 
         [Fact]
@@ -180,13 +181,17 @@ namespace Parsek.Tests
         {
             byte[] whole = Bytes(Node(5, new byte[] { 1 }));
             for (int cut = 0; cut < whole.Length; cut++)
-                Refusal(whole.Take(cut).ToArray());
+                Assert.Equal("still-arriving", Refusal(whole.Take(cut).ToArray()));
             foreach (byte damage in new byte[] { 0, (byte)'{', (byte)'}', (byte)'\n', (byte)'=', (byte)'9', 0xFF })
             {
                 for (int i = 0; i < whole.Length; i++)
                 {
                     byte[] bytes = (byte[])whole.Clone();
                     bytes[i] = damage;
+                    if (bytes[i] != whole[i])
+                        Assert.Equal("still-arriving", Refusal(bytes));
+                    // Proved again, as a writer with a fault would: whatever it says, nothing throws.
+                    bytes = StandingCodec.WithProof(bytes);
                     Standing standing;
                     string reason;
                     Assert.Equal(StandingCodec.TryRead(bytes, out standing, out reason), reason == null);
@@ -217,7 +222,7 @@ namespace Parsek.Tests
                 all.Append("REC\n{\nid = ").Append(RecId(i)).Append("\ntree = ").Append(TreeId)
                     .Append("\nstartUT = 1\nendUT = 2\nprec = ").Append(Name)
                     .Append("\nrecordingFormatVersion = 2\nrecordingSchemaGeneration = 1\n}\n");
-            return Encoding.UTF8.GetBytes(all.Append("}\n}\n").ToString());
+            return StandingCodec.WithProof(Encoding.UTF8.GetBytes(all.Append("}\n}\n").ToString()));
         }
     }
 }

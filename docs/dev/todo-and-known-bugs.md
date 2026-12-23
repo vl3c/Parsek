@@ -2607,8 +2607,8 @@ Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolder
 
 What: the new module `RaceExport`. `RaceExportSource` reads the effective recordings and their
 missions into a `PublicState`; `RaceTreeProjection` makes each mission's public tree file;
-`PublicStateDigest` is the one hash an unchanged state is known by. `RaceSyncDriver` logs it once per
-session (`[RaceExport] public state: ...`).
+`RaceSyncDriver` logs what it found once per session (`[RaceExport] public state: ...`). The hash an
+unchanged state is known by is `StandingCodec.Digest` since R3E-04.
 
 Decided in it:
 
@@ -2635,12 +2635,95 @@ Decided in it:
 R3W-03 added five keys to the list, those `LinkedOldTip` asks about: `splitRuleVersion`,
 `parentBranchPointId`, `childBranchPointId`, `vesselPersistentId`, `switchSegmentSessionId`.
 
-Owed: `PROOFS` (R3E-03 / R3E-26);
-`recordedVesselGuid` (R3E-25).
+Owed: `recordedVesselGuid` (R3E-25).
 
 Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
 second copy of the key list; every key the save writes is named shared or private),
-`PublicStateDigestTests`, `OwnMirrorTests`.
+`StandingDigestTests`, `OwnMirrorTests`.
+
+## MP-PUBLIC-GHOST: the look of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-03, design 4.3, 6.3, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: `PublicGhostProjection` makes the shared `_ghost.craft` from the snapshot the ghost is drawn
+from. `PublicPayloadJob` does it in small steps, `PublicPayloadPass` runs the jobs of every flight
+without a name, the own index (R3E-04) keeps the names, and `RaceExportSource` says them
+(`PublicRecording.GhostName`). `PortableDeflate` compresses.
+
+Decided in it:
+
+- **A list of what is kept, not of what is cut.** The keys the ghost builder reads, one list for all
+  modules (it finds many by the class of the prefab's module, which a mod may rename), plus the fields
+  in `ModPartModuleTable` for those modules. Every module stays with its name: the n-th of a name in the
+  snapshot is the n-th of the prefab. A new snapshot reader in `Ghost/` must add its key;
+  `PublicGhostProjectionTests` reds when the fixtures hold the key.
+- **The craft's name is not in the file.** It can be a kerbal's, the ghost is not built from it, and a
+  renamed craft keeps its file.
+- **The source is the save's file with the hash the recording names**, never the snapshot in memory,
+  which play changes. A ghost that equals its craft has no file, so the craft's is read.
+- **Text to text.** Stock's `ConfigNode` reader takes 30 ms for a large craft in one piece.
+- **An own compressor.** `DeflateStream` gives other bytes with another zlib: 35 of 716 fixture ghosts
+  came out different on Linux. A file's name is the hash of its bytes. `PortableDeflate` is about 2 %
+  larger. The save's own files are written as before.
+- **What a rival's loader refuses is not written.** `RacePayloadLimits` is the one set of limits, and
+  `RivalFlightLoader` reads it too. Such a flight holds back its mission with a reason. A flight with
+  neither snapshot does too (`no-ghost`). The load budget (3 million units, R3W-04) is split: a craft may
+  have 150 different parts, and the trajectory gets the other half. A flight past either is not shared.
+
+Gates: `PublicGhostProjectionTests`, `PublicPayloadRoundTripTests` (every fixture flight through the real
+loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
+RACE-9; its save needs a committed flight or the cell skips itself).
+
+## MP-PUBLIC-TRAJECTORY: the path of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-26, design 4.3, 6.1, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: `PublicTrajectoryJob` decodes the save's `.prec`, `PublicTrajectoryProjection` takes out what is
+private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
+
+- **No funds, science or reputation**, in the flat points and in both sample lists of every section. All
+  are zeroed before the encode, because the writer leaves out flat points that its reader can rebuild.
+- **Always layout 2 and save counter 0.** A flight that was saved again has other bytes at home and the
+  same file outside. The save's own file is only read.
+- **Text of events** stays for the five kinds a replay reads (time jump, flag taken down, teleport, held
+  part twice). A crew transfer's text names the kerbal, so it goes; the event stays. A flag keeps who
+  planted it (design 7.6).
+- **Held back, with a reason:** a value that is no number or above 1e18, an orbit stock cannot solve
+  (`StockOrbitLimits`, also for the orbit after the end in the tree file: `bad-orbit`), a sample without a
+  body, over 5000 sections and orbits, no sample at all, and a flight dearer to load than a rival's Parsek
+  pays for (`LoadWork`, never less than the loader's own count).
+
+Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
+loaded from the save's own files; every number field of every row is judged alike by writer and loader).
+
+## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`, and nothing leaves the PC until R3E-16]
+
+What: `RaceSync.Run` is one run of the exchange. Its export stage writes the shared files of new
+flights, then the tree files with their `PROOFS`, then the standing that names them.
+`StandingCodec.Write` makes the text and its last line, which proves the rest. `RaceSyncDriver` runs it when a
+scene's load is over and derives about 2 ms a frame (`[RaceSync] exported seq=...`, `nothing new`,
+`not shared: reason=...`).
+
+Decided in it:
+
+- **A standing never names a file that is not there.** A flight has names only while the own index knows
+  its files, the index only knows files the folder lists, and a file enters it after its write. A game that
+  ends anywhere leaves files the next export uses.
+- **What was shared last is read from the newest own standing**, not from `local.cfg`.
+- **A mission that was shared and is not ready holds the whole export back**, or rivals would read it as
+  withdrawn. R3E-27 shares it as it was instead.
+- **Nothing is exported in flight.** A mission flown on, and a quickload into one, take its committed
+  flights out of the effective ones until the merge. A mission that waits for its merge is `not-merged`.
+- **The stamp is when the newest change was first seen**, never before the standing it repeats, unless that one is
+  ahead of the clock. More than 5 minutes ahead of it, a standing with the note `clock-set-right` follows.
+- **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
+  could not be written is tried again at the next scene. Each is a WARN once.
+
+Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
+sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
+once today); R3E-18 (a game that just joined must not write before its first import; today it does);
+R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
+about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
+from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).
+
+Gates: `RaceSyncExportTests`, `StandingCodecRoundTripTests`, `OwnMirrorIndexTests`, `StandingDigestTests`,
+`RaceExportSourceTests`, `FormatGoldenRaceExchangeTests` (golden `v5`).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

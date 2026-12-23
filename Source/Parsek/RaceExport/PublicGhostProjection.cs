@@ -1,0 +1,334 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The craft's look as rivals get it: the snapshot of the ghost with nothing in it but what the
+    /// ghost is built from (design 4.3, 7.6). The list below names what is KEPT, so a value nobody
+    /// thought of stays at home: a crew member, an action group, a note, stored science, a mod's own
+    /// settings.
+    ///
+    /// <para>It goes from text to text, a stretch at a time, and builds no node: stock's reader takes
+    /// 30 ms for a large craft in one piece, and stock's writer decides about line ends and blanks,
+    /// which the file's name depends on.</para>
+    ///
+    /// <para>The craft's own name is not in it. It can be a kerbal's, the ghost is not built from it,
+    /// and the standing says it (<see cref="RacePublicNames"/>).</para>
+    /// </summary>
+    internal sealed class PublicGhostProjection
+    {
+        internal const string ReasonUnreadable = "ghost-unreadable";
+        internal const string ReasonBadNumber = "ghost-bad-number";
+        internal const string ReasonNoParts = "ghost-no-parts";
+        internal const string ReasonUnsafeText = "ghost-unsafe-text";
+
+        /// <summary>The names kept in a node. A child node that is not named goes with all that is in it.</summary>
+        internal sealed class PublicKeys
+        {
+            internal readonly HashSet<string> Values;
+            internal readonly Dictionary<string, PublicKeys> Nodes = new Dictionary<string, PublicKeys>(StringComparer.Ordinal);
+            /// <summary>Of them, those that say where the craft or a part is: left out, the part would be
+            /// somewhere else.</summary>
+            internal readonly HashSet<string> Places = new HashSet<string>(StringComparer.Ordinal);
+
+            internal PublicKeys(params string[] values)
+            {
+                Values = new HashSet<string>(values, StringComparer.Ordinal);
+            }
+
+            internal PublicKeys PlacedBy(params string[] places)
+            {
+                Values.UnionWith(places);
+                Places.UnionWith(places);
+                return this;
+            }
+
+            internal PublicKeys With(string node, PublicKeys kept)
+            {
+                Nodes.Add(node, kept);
+                return this;
+            }
+        }
+
+        /// <summary>
+        /// One list for every module, not one per module name: the ghost builder finds many modules by
+        /// the class of the prefab's module, which a mod may derive and rename. The node of every
+        /// module stays with its name, even with nothing else in it, because the n-th module of a
+        /// name in the snapshot is the n-th of the prefab. The fields of the modules in
+        /// <see cref="ModPartModuleTable"/> are added from that table, and for those modules alone.
+        /// </summary>
+        private static readonly PublicKeys Module = new PublicKeys(
+                "name", "moduleID",
+                // Animations, deployed parts, gear, ladders, control surfaces.
+                "animTime", "animSwitch", "animState", "animStates", "state", "stateString", "StateName",
+                "deployState", "deployPercent", "deploy", "aeroDeployAngle", "deployAngle", "isDeployed",
+                "isDamaged", "LegExtension",
+                // Parachutes.
+                "persistentState", "reverseOrientation", "size", "originalSize", "caseId",
+                // Lamps.
+                "isOn", "isBlinking", "blinkRate", "lightR", "lightG", "lightB", "movementTransformName",
+                "rotationAngle", "pitchAngle",
+                // Shrouds, fairings, decouplers, structural nodes.
+                "isJettisoned", "activejettisonName", "shroudHideOverride", "fsm", "nArcs", "visibilityState",
+                "spawnState", "showMesh", "parsekStructureShown", "NodeSetIdx", "isDecoupled",
+                // Which look of the part: variant, subtype, size, flag.
+                "currentVariant", "selectedVariant", "variantName", "moduleVariantName", "currentSubtype",
+                "currentScaleFactor", "currentScale", "defaultScale", "active", "available", "DryCost",
+                "OriginalCrewCapacity", "currentflagUrl", "flagSize", "flagDisplayed", "displayingPortrait",
+                "isMirrored", "nominalAmountRecip",
+                // Engines, propellers, robotics.
+                "thrustPercentage", "independentThrottle", "runningPrimary", "targetExtension", "targetAngle",
+                "mirrorRotation", "reverseThrust", "inverted", "servoTransformPosition", "servoTransformRotation",
+                // Asteroids and comets.
+                "seed", "currentState", "prefabBaseURL")
+            .With("XSECTION", new PublicKeys("h", "r"))
+            .With("PARACHUTE", new PublicKeys("parachuteName", "baseParachuteName", "capName",
+                "preDeploymentAnimation", "deploymentAnimation", "preDeploymentSpeed", "deploymentSpeed",
+                "forcedOrientation", "maxRotation", "preDeployedDiameter", "deployedDiameter",
+                "referenceDiameter", "canopyCount", "depState"))
+            .With("CHUTE", new PublicKeys("chuteID", "modelID"));
+
+        internal static readonly PublicKeys Vessel = new PublicKeys("type", "lastUT", "root").PlacedBy("CoM")
+            .With("CTRLSTATE", new PublicKeys("mainThrottle"))
+            .With("PART", new PublicKeys("name", "part", "persistentId", "parent", "attN", "srfN", "sym",
+                    "moduleVariantName", "flag").PlacedBy("pos", "position", "rot", "rotation")
+                .With("PARTDATA", new PublicKeys("pos", "rot", "tpersID"))
+                .With("RESOURCE", new PublicKeys("name", "amount", "maxAmount"))
+                .With("MODULE", Module));
+
+        private struct Frame
+        {
+            /// <summary>Null inside a node that is not shared.</summary>
+            internal PublicKeys Keys;
+            /// <summary>More that this one module keeps.</summary>
+            internal HashSet<string> Also;
+        }
+
+        private readonly byte[] text;
+        private readonly MemoryStream kept = new MemoryStream();
+        private int position;
+        /// <summary>The nodes around the line, the outermost first. The first is the codec's own
+        /// wrapper and the second the craft.</summary>
+        private readonly List<Frame> open = new List<Frame>();
+        private int nameStart, nameLength;
+        private bool named;
+        private bool closed;
+        private readonly HashSet<string> partNames = new HashSet<string>(StringComparer.Ordinal);
+
+        internal PublicGhostProjection(byte[] snapshotText)
+        {
+            text = snapshotText;
+        }
+
+        /// <summary>Why there is no text to share; null while there may be one.</summary>
+        internal string Reason { get; private set; }
+
+        /// <summary>Reads about <paramref name="maxBytes"/> more; true at the end or at a <see cref="Reason"/>.</summary>
+        internal bool Step(int maxBytes)
+        {
+            long until = Math.Min(text.Length, (long)position + maxBytes);
+            while (Reason == null && position < until)
+                NextLine();
+            if (Reason == null && position < text.Length)
+                return false;
+            if (Reason == null && !closed)
+                Reason = ReasonUnreadable;
+            if (Reason == null && partNames.Count == 0)
+                Reason = ReasonNoParts;
+            if (Reason == null && partNames.Count > RacePayloadLimits.MaxPartNames)
+                Reason = RacePayloadLimits.ReasonTooLarge;
+            return true;
+        }
+
+        /// <summary>The text to share, once <see cref="Step"/> is through without a <see cref="Reason"/>.</summary>
+        internal byte[] ToArray()
+        {
+            return kept.ToArray();
+        }
+
+        // The codec writes one value, one node name or one brace to a line. So a brace inside a value
+        // is that value's text here, where stock's reader would take it for a node's.
+        private void NextLine()
+        {
+            int start = position;
+            int end = Array.IndexOf(text, (byte)'\n', start);
+            if (end < 0)
+                end = text.Length;
+            position = end + 1;
+            Trim(ref start, ref end);
+            if (start == end)
+                return;
+            if (end - start == 1 && text[start] == (byte)'{')
+                Open();
+            else if (end - start == 1 && text[start] == (byte)'}')
+                Close();
+            else
+            {
+                int equals = Array.IndexOf(text, (byte)'=', start, end - start);
+                if (equals >= 0)
+                    Value(start, equals, end);
+                // After a name comes its brace and nothing else.
+                bool isName = equals < 0;
+                if (named || isName && closed)
+                    Reason = ReasonUnreadable;
+                named = isName;
+                nameStart = start;
+                nameLength = end - start;
+            }
+        }
+
+        private void Open()
+        {
+            if (!named)
+            {
+                Reason = ReasonUnreadable;
+                return;
+            }
+            named = false;
+            var frame = new Frame();
+            if (open.Count == 0)
+                frame.Keys = Wrapper;
+            else if (open.Count == 1)
+                frame.Keys = Vessel;
+            else if (open[open.Count - 1].Keys != null)
+                open[open.Count - 1].Keys.Nodes.TryGetValue(Text(nameStart, nameStart + nameLength), out frame.Keys);
+            if (frame.Keys != null)
+            {
+                Write(open.Count, nameStart, nameLength);
+                Write(open.Count, (byte)'{');
+            }
+            open.Add(frame);
+        }
+
+        private static readonly PublicKeys Wrapper = new PublicKeys();
+        private static readonly PublicKeys Part = Vessel.Nodes["PART"];
+
+        private void Close()
+        {
+            if (named || open.Count == 0)
+            {
+                Reason = ReasonUnreadable;
+                return;
+            }
+            PublicKeys ended = open[open.Count - 1].Keys;
+            open.RemoveAt(open.Count - 1);
+            if (ended != null)
+                Write(open.Count, (byte)'}');
+            closed = open.Count == 0;
+        }
+
+        private void Value(int start, int equals, int end)
+        {
+            if (open.Count < 2)
+            {
+                Reason = ReasonUnreadable;
+                return;
+            }
+            Frame frame = open[open.Count - 1];
+            if (frame.Keys == null)
+                return;
+            int keyEnd = equals, valueStart = equals + 1;
+            Trim(ref start, ref keyEnd);
+            Trim(ref valueStart, ref end);
+            string key = Text(start, keyEnd);
+            if (!frame.Keys.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key)))
+                return;
+            string value = Text(valueStart, end);
+            if (frame.Keys == Module && key == "name")
+            {
+                frame.Also = FieldsOf(value);
+                open[open.Count - 1] = frame;
+            }
+            // Stock's reader ends a value at either.
+            if (value.IndexOf('{') >= 0 || value.IndexOf('}') >= 0 || value.IndexOf("//", StringComparison.Ordinal) >= 0)
+                return;
+            // A name is a name, also one that reads like a number.
+            if (key != "name" && RacePayloadLimits.HoldsBadNumber(value))
+            {
+                if (frame.Keys.Places.Contains(key))
+                    Reason = ReasonBadNumber;
+                return;
+            }
+            if (frame.Keys == Part && (key == "name" || key == "part"))
+            {
+                // A number behind the name is the part's own, not the name's.
+                int line = value.LastIndexOf('_');
+                partNames.Add(line > 0 && uint.TryParse(value.Substring(line + 1), NumberStyles.None,
+                    CultureInfo.InvariantCulture, out _) ? value.Substring(0, line) : value);
+            }
+            Write(open.Count, start, keyEnd - start, valueStart, end - valueStart);
+        }
+
+        private static HashSet<string> FieldsOf(string moduleName)
+        {
+            if (!ModPartModuleTable.Covers(moduleName))
+                return null;
+            var fields = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ModPartModuleRow row in ModPartModuleTable.RowsOf(moduleName))
+            {
+                foreach (string field in new[] { row.stateField, row.presentField, row.brokenField,
+                    row.savedSpinField ?? row.spinField })
+                {
+                    if (field != null)
+                        fields.Add(field);
+                }
+                foreach (ModClipRow clip in row.clips ?? new ModClipRow[0])
+                {
+                    if (clip.levelField != null)
+                        fields.Add(clip.levelField);
+                }
+            }
+            return fields;
+        }
+
+        // ----- text -----
+
+        private void Trim(ref int start, ref int end)
+        {
+            while (start < end && text[start] <= (byte)' ')
+                start++;
+            while (end > start && text[end - 1] <= (byte)' ')
+                end--;
+        }
+
+        private string Text(int start, int end)
+        {
+            return Encoding.UTF8.GetString(text, start, end - start);
+        }
+
+        private void Write(int depth, byte brace)
+        {
+            Indent(depth);
+            kept.WriteByte(brace);
+            kept.WriteByte((byte)'\n');
+        }
+
+        private void Write(int depth, int start, int length)
+        {
+            Indent(depth);
+            kept.Write(text, start, length);
+            kept.WriteByte((byte)'\n');
+        }
+
+        private void Write(int depth, int keyStart, int keyLength, int valueStart, int valueLength)
+        {
+            Indent(depth);
+            kept.Write(text, keyStart, keyLength);
+            kept.Write(Between, 0, Between.Length);
+            kept.Write(text, valueStart, valueLength);
+            kept.WriteByte((byte)'\n');
+        }
+
+        private static readonly byte[] Between = { (byte)' ', (byte)'=', (byte)' ' };
+
+        private void Indent(int depth)
+        {
+            for (int i = 0; i < depth; i++)
+                kept.WriteByte((byte)'\t');
+        }
+    }
+}
