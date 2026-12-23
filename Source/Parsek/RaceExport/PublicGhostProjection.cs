@@ -266,7 +266,7 @@ namespace Parsek
             if (frame.Keys == Module && key == "name")
             {
                 frame.Also = FieldsOf(value);
-                frame.HasDecals = value == GhostMeshSwitches.TundraSoot;
+                frame.HasDecals = value == DecalModule;
                 open[open.Count - 1] = frame;
             }
             // Stock's reader ends a value at either.
@@ -290,6 +290,9 @@ namespace Parsek
             }
             Write(open.Count, start, keyEnd - start, valueStart, end - valueStart);
         }
+
+        /// <summary><c>GhostMeshSwitches.TundraSoot</c>; this module may not name the Ghost module.</summary>
+        private const string DecalModule = "ModuleTundraSoot";
 
         /// <summary>The two values <c>GhostMeshSwitches</c> reads per decal: whether it is on, and its picture.</summary>
         private static bool IsDecal(string key)

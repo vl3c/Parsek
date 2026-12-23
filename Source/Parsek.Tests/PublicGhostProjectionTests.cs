@@ -285,7 +285,7 @@ namespace Parsek.Tests
                 + "MODULE\n{\nname = FSmeshSwitch\nselectedObject = 2\nother = secret\n}\n"
                 + "MODULE\n{\nname = InterstellarTextureSwitch2\nselectedTexture = 1\n}\n"
                 + "MODULE\n{\nname = ModuleBdbSymmetricalPart\nisSideA = False\n}\n"
-                + "MODULE\n{\nname = ModuleTundraSoot\nselectedIndex = 3\ntoggleSoot = True\nFlag1Active = True\n"
+                + "MODULE\n{\nname = " + GhostMeshSwitches.TundraSoot + "\nselectedIndex = 3\ntoggleSoot = True\nFlag1Active = True\n"
                 + "Flag1TexturePath = Tundra/logo\nFlagNote = secret\n}\n"
                 + "MODULE\n{\nname = ModuleSimpleAdjustableFairing\ndeployed = True\nnumSegments = 4\n}\n"
                 + "MODULE\n{\nname = FSpropellerTweak\nbladeNumber = 5\nbladeLengthSlider = 1.5\nengineLengthSlider = 0.5\n}\n"
