@@ -326,7 +326,7 @@ went.
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | merged #3543 |
 | R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | merged #3543 |
 | R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | merged #3476 |
-| R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | 8 |
+| R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | PRNUM |
 | R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | PRNUM |
 | R3W-24 | Plaque replicas in flight | M | R3W-23 | S7 | - | - | in-game | - | PRNUM |
 | R3W-25 | Reading a rival plaque | S | R3W-24 | S7 | - | r3w Q1 (answered: popup only if S7 fails) | in-game | - | PRNUM |
@@ -1321,7 +1321,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-13 | Show or hide a rival (reader side) | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | merged #3540 |
 | R3W-15 | A5: per-trajectory style | merged #3537 |
-| R3W-22 | Removal and replacement at scene load | 8 |
+| R3W-22 | Removal and replacement at scene load | PRNUM |
 | R3W-28 | Source gate: what the rival lane never calls | merged #3535 |
 | R3W-12 | Launch areas kept clear | PRNUM |
 | R3W-16 | Labels on rival ghosts in flight | merged #3537 |

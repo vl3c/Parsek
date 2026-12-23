@@ -1322,6 +1322,10 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-09, R3E-18 (the live import). **PC:** no.
 - **Risk:** low.
 
+- **As built:** no code, as expected: a store never changes and a scene keeps the one it took. The proof is
+  `RaceRuntimeTests.ANewerStandingWithoutAFlight_ReplacesTheStoreAtTheNextScene`. No line of its own is logged: the import
+  says `rival's standing applied`, and the next scene's `built` line says what is there.
+
 ### R3W-23 Rival flag records
 
 - **Change:** new `RaceWorld/RivalFlags.cs` data half: a `RivalFlagRecord` (player id,
