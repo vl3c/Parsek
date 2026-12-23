@@ -1789,6 +1789,56 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   (T-21 no longer waits for it), and T-37 (the changed-file scenario) follows it.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-18, T-18. **PC:** no.
   **Risk:** medium.
+- **As built** (branch `mp/r3e-19-witness`; todo id `MP-WITNESS`), where the text above is wrong or the
+  next tasks need to know more:
+  - **Files:** `WitnessLog.cs` is what was seen and refused of one rival, with the one reader and writer of
+    `witness.cfg` (`RivalCache` reads its `REFUSED` rows through it). The work is part of the import
+    (`RivalImport.Witness.cs`), not of `RaceSync`: whether a standing is good depends on what the poll found.
+  - **`REFUSED` has no `length` and no `writeUtc`.** A listing gives names only (R3E-16), and widening the port for
+    it would make every listing open every file. A file at fault is copied again instead, one copy per row, and
+    judged by its SHA-256: `fileProof` is the one it must have. So a file that is written again with the same bytes
+    is still refused without a rule of its own. At most four rows of a rival have their turn in a poll, and at most four taken
+    standings are read again (`MaxRereads`). `RequestProof` stays R3E-20's; it can take the place of these copies.
+  - **A standing that was taken is read again once in a visit of the save**: the newest, the one before it and the last
+    before the end date. So an edit made while a player sits in one save is noticed when he loads it next, or in that
+    session if it was there before the check. While something is open about one, it is read in every poll.
+  - **Three polls** (`PatientPolls`) have to find the same wrong bytes, the newest one gone, or an unseen standing
+    before the newest that does not connect. Until then nothing is marked and the last good one stays. For wrong bytes and
+    the chain polls less than 45 seconds apart count as one (`CountsAfter`): each scene begins with a poll, and a player goes through
+    three scenes in less time than a file needs to arrive. **What is left:** a sync program that writes under the
+    file's own name and loses its connection for minutes in the middle of it looks the same as an edit; the mark goes when the rest
+    arrives (simulator `LostDirectory` 1631). A folder that is missing
+    or not listed is never evidence, and neither is a missing newest one while a higher one is on its way.
+  - **The chain.** One that contradicts a standing that was SEEN here is refused at once. When the one before it was never seen here, the
+    newest applies at once (the older file can be kept online for minutes) and is withdrawn after three polls if
+    they do not connect; then neither of the two is used, since nobody can tell which was changed, and the one before them is in effect.
+  - **The marks** are `files-changed:` and a word: `changed`, `two-versions` (two whole standings under one number; the
+    log adds that the player may be playing on two computers, edge case 3), `chain`, `backwards`, or the reader's reason
+    for a fault in the standing's own bytes. **No task shows them yet:** the design's sentence in the window (7.15) is in none of
+    R4's or R6's texts, so whoever next edits the board's rows (R4-10, R6-05, R6-06) has to take it, with the disagreements.
+  - **A row goes** when the file is right again (with every other row for that file), when the file is gone and was not the
+    newest seen, and when a later standing comes into effect. A standing file that still differs then is marked again as long as it is the one
+    before the newest, since that one is read. A row that a kill left behind goes when the cache is read (`ClearSettled`).
+  - **A later standing that names the file at fault is refused for it too** (`NamesFileAtFault`): every standing names all the
+    flights, so taking it would undo the withdrawal while the file is as bad as before. The file is asked for once more in that poll,
+    so a standing that comes together with the repair is taken at once.
+  - **`SEEN_STANDING` has `otherProof`**, which the plan has not. Without it the case of 7.15 where the writer's heal makes
+    the boards agree cannot end: who took the changed file first would refuse the real one as a change for ever. It is
+    set only while a standing is new here and a receipt in effect names other bytes, and it never moves who saw the real one.
+    **Left open:** in a race of two, nobody else has a receipt. A game that joined on the changed file then keeps it until the
+    writer has shared one or two standings more.
+  - **Receipts** are `Standing.Seen` (player id to number) and `Standing.SeenProofs`; the block is optional, sorted by id, refused like every other block, and no
+    part of the digest. An export runs before the import of its tick, so what is in effect when it writes is what was there before. A disagreement is
+    `"<teller> <of> <number>"` in `RivalStandingVerdict.Disagreements`, in the import's verdicts only: `RivalCache.ReadVerdicts` has
+    none, since it knows no own standings. A number that this PC does not know contradicts nothing, so a pruned file or a
+    rebuilt cache makes none.
+  - **`witness.cfg`** holds at most 2000 rows of each kind (the lowest numbers go first), and is written only when its text changed: once a
+    poll and when the scene ends. One that another program holds is waited for, and the rival's folder is left alone in
+    that poll; a damaged one is begun anew from the cache. One failed write is tried again at the next poll.
+  - **`rivals/index.cfg`** lists a rival with nothing but a mark too, so his verdict can have no `Manifest`.
+  - **`raceparse.py`** has the facet as `witness` in each save's entry of the `raceParse` row: seen, highest seen beside the
+    newest in the folder, marks, what is not sound. T-21 is not built, so it is report-only and has no window to arm yet.
+  - **For T-37:** its two mutations can be planted at `RivalImport.WriteWitness` and `CheckAgain`.
 
 ### R3E-20 Self-heal of the own subfolder
 

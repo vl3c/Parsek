@@ -42,6 +42,8 @@ namespace Parsek
         internal const string NodeMissionName = "MISSION";
         internal const string NodeDisclosure = "DISCLOSURE";
         internal const string NodeSaveMark = "SAVE_MARK";
+        internal const string NodeSeen = "SEEN";
+        internal const string NodeSeenRival = "RIVAL";
         internal const string KeyId = "id";
         internal const string KeyTree = "tree";
         internal const string KeyStartUT = "startUT";
@@ -99,7 +101,8 @@ namespace Parsek
                 || !TryReadFlags(node, read, out reason)
                 || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
-                || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason))
+                || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason)
+                || !TryReadSeen(node, read, out reason))
             {
                 // What a newer format may hold is not known here, so a value is not bad for it.
                 if (read.FormatClass == RaceFormatClass.Newer)
@@ -262,6 +265,30 @@ namespace Parsek
                     || !TryReadNumber(row, KeyUT, out mark.UT, out reason))
                     return false;
                 marks.Add(mark);
+            }
+            return true;
+        }
+
+        private static bool TryReadSeen(ConfigNode node, Standing s, out string reason)
+        {
+            reason = null;
+            foreach (ConfigNode row in Rows(node.GetNode(NodeSeen), NodeSeenRival))
+            {
+                string id, proof;
+                int seq;
+                if (!RaceLinkCodec.TryReadString(row, RaceLinkCodec.KeyPlayerId, out id, out reason)
+                    || !RaceLinkCodec.TryReadInt(row, KeySeq, out seq, out reason)
+                    || !TryReadHash(row, KeyHash, RaceHash.IsProof256, out proof, out reason))
+                    return false;
+                // Nobody is his own rival.
+                if (!RaceIds.IsPlayerId(id) || id == s.PlayerId)
+                    return Refuse(UnsafeIdPrefix + RaceLinkCodec.KeyPlayerId, out reason);
+                if (seq < 1 || seq > RaceFileNames.MaxSeq)
+                    return Bad(KeySeq, out reason);
+                if (s.Seen.ContainsKey(id))
+                    return Refuse(DuplicatePrefix + NodeSeenRival, out reason);
+                s.Seen.Add(id, seq);
+                s.SeenProofs.Add(id, proof);
             }
             return true;
         }

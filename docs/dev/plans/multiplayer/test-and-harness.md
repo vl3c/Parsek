@@ -703,10 +703,10 @@ Dropped: replaced by R1-06 (OV-11).
     is a file no Parsek wrote, and today's reader refuses it; the line break that does come through is
     U+2028, in `NameWithTags`.
   - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
-    Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
-    yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
-    `EditedNewest`, `TwoMachines`, `DeletedLatest` and `FutureStamp` read as sound today and wait for
-    R3E-19.
+    Tool marks from the recording (R3E-10) have no writer yet; the export brings them when that task lands,
+    and `Says(...)` puts a mark into a standing until then. A builder player has no import, so a receipt comes
+    in by `Says(...)` too. `EditedNewest`, `TwoMachines` and `DeletedLatest` are caught by who saw the real file
+    (R3E-19); `FutureStamp` reads as sound.
   - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
     separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
   - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
@@ -818,14 +818,16 @@ Dropped: replaced by R1-06 (OV-11).
     and each standing in sight has its files) and `rest` (another scene changes nothing).
   - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and six planted
     defects (`SimPlant`) are each found by the rule that is there for them.
-  - **The import's seam is `RaceSim.Rival`**, one line: it answers with what the import has in effect in that
-    PC's cache (`RivalCache.ReadVerdicts`), so all of this tests the import. `PlainRivalReader` reads the shared
-    folder itself, for `agree` and for the plant `OlderStandingShown`. A file of a rival that stays cut off for three
-    looks passes for a wrong one, and its standing is withdrawn; `back` lets that pass, `agree` wants it back at the end.
+  - **The import's seam is `RaceSim.Rival`**: since R3E-19 the import's own verdict (`RaceSimMachine.VerdictOf`), so all of
+    this tests the import. `PlainRivalReader` reads the shared folder itself and is left to the planted defects. A file of
+    a rival that stays cut off for three looks passes for a changed one, and its standing is withdrawn; `back` and `accused`
+    let that pass, `agree` wants it back at the end.
   - **What R3E-20 has to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
     one seat, which may stay held as `shared-newer:` or `conflict:`. The other rules hold there today; what one of the two
     says after it took the other's standings in is what its own save holds. A PC without its race directory has to
-    agree like any other since R3E-29. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs.
+    agree like any other since R3E-29. R1-27 (the later joiner moves) adds its own.
+  - **A rule of R3E-19, `accused`:** an honest race marks nobody, and at rest, with everything put back, no PC has a
+    mark. `log` gives the line of an applied standing its place once per player and number in a game.
   - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
     compare contents, and `TryPeek` looks without opening. `FakeRaceTransport` answers a file kept online that is opened
     without a connection with an error; it threw.

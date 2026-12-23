@@ -35,14 +35,14 @@ namespace Parsek
             AddIfSet(node, KeyNote, s.ShareNote);
             AddIfSet(node, KeySignature, s.Signature);
             AddPublicState(node, s, true);
+            AddSeen(node, s);
             return WithProof(Encoding.UTF8.GetBytes(RaceCfgText.Text(file, "\n")));
         }
 
         /// <summary>
         /// One SHA-256 over what a standing says of its player, so that an unchanged state is not shared
         /// again (design 7.5). Not in it is what differs between two standings of one state: the number,
-        /// the stamp, the chain, the note and since when a date is shared, and once it is written what was
-        /// seen of the others.
+        /// the stamp, the chain, the note, since when a date is shared and what was seen of the others.
         ///
         /// <para>Taken of standings that were read, never of one still to be written: reading trims
         /// a name, and a state that reads back otherwise than it was made would be shared anew each time.</para>
@@ -145,6 +145,22 @@ namespace Parsek
             AddIfSet(row, KeyRecordingId, string.IsNullOrEmpty(milestone.RecordingId) ? null : milestone.RecordingId);
             if (withSince)
                 row.AddValue(KeySince, Number(milestone.Since));
+        }
+
+        private static void AddSeen(ConfigNode node, Standing s)
+        {
+            if (s.Seen.Count == 0)
+                return;
+            ConfigNode seen = node.AddNode(NodeSeen);
+            var ids = new List<string>(s.Seen.Keys);
+            ids.Sort(StringComparer.Ordinal);
+            foreach (string id in ids)
+            {
+                ConfigNode row = seen.AddNode(NodeSeenRival);
+                row.AddValue(RaceLinkCodec.KeyPlayerId, id);
+                row.AddValue(KeySeq, Number(s.Seen[id]));
+                row.AddValue(KeyHash, s.SeenProofs[id]);
+            }
         }
 
         private static void AddNames(ConfigNode parent, string rowName, Dictionary<string, string> names)

@@ -88,12 +88,12 @@ namespace Parsek.Tests.Race.Sim
         }
 
         /// <summary>
-        /// The standing of a rival that a PC goes by, asked after each frame of its game: what the import has put
-        /// in effect, as the next scene load reads it.
+        /// The standing of a rival that a PC goes by, asked after each frame of its game: what its import has in
+        /// effect, so every run is a test of that.
         /// </summary>
         internal static Standing Rival(RaceSimMachine machine, string rivalId)
         {
-            return RivalCache.ReadVerdicts(machine.Files).Find(v => v.PlayerId == rivalId).Shared;
+            return machine.VerdictOf(rivalId)?.Shared;
         }
 
         private Standing RivalAsTaken(RaceSimMachine machine, string rivalId)
@@ -645,6 +645,7 @@ namespace Parsek.Tests.Race.Sim
                 local.SetValue(RaceManifestCodec.KeyLastStandingDigest, RaceSync.DigestNotKnown, true);
                 m.Files.With(RaceManifestCodec.LocalFileName, local);
             }
+            m.LoseRivals();
             checks.LoseDirectory(m);
             trace.Add("the race directory of " + m.Name + " is gone" + (all ? "" : ", but for local.cfg"));
         }

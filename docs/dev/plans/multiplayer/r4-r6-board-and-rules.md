@@ -911,9 +911,9 @@ Dropped: replaced by T-28 and T-32 (OV-07).
     and `SeenFirstOf` (the rival's place). The player's number is the entry's own `since`.
   - `RacePlayerRecord.StandingOf(seq)` looks in the newest standing, in the one before the end and then asks
     `Kept`. The own ones are read from `own/standings`, each once in a visit of the save.
-  - `Standing.Seen` (player id to highest number) is what R3E-19's reader has to fill. Until then it is
-    empty and the rule blocks nobody.
-  - Row T12 waits for the recorded opponents; the case through R3E-17's driver goes with R3E-19.
+  - `Standing.Seen` (player id to highest number) comes from R3E-19's receipts. T-31's made-up races carry
+    them, so the rule is proven through the driver and the import on every PC.
+  - Row T12 waits for the recorded opponents.
   - The counts are part of the line `Board computed: ... seenFirst=N historyIncomplete=M`, in a race
     with the rule. Marks in the window: `s` seen first, `#` cannot be checked, `>` after the end.
 

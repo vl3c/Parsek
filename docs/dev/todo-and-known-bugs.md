@@ -2135,8 +2135,8 @@ Decided in it:
 
 Log: `[RivalStore] built rivals=N flights=M unplayable=K ms=T keptOut[<reason>]=J`. Gates:
 `RivalStoreBuildTests`, `RivalCacheBuilderTests`. In-game cell
-`RaceRivalLane.RivalStoreBuildsFromScratchCache`, not flown. Owed: the import (R3E-18) writes
-`rivals/index.cfg`, R3E-19 the `REFUSED` rows.
+`RaceRivalLane.RivalStoreBuildsFromScratchCache`, not flown. The import writes
+`rivals/index.cfg` (MP-IMPORT) and the `REFUSED` rows (MP-WITNESS).
 
 ## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [MERGED 2026-12-23 (PR 3503); multiplayer R3W-03, design 7.7; no player-visible change, `RivalStore` calls it (MP-RIVAL-STORE)]
 
@@ -2751,7 +2751,7 @@ Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends
 
 Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
 
-## MP-NO-RETAKES: the house rule "no retakes" and the board at the end of a race [BUILT 2026-12-23, branch `mp/r6-02-no-retakes`; multiplayer R6-02, R6-03, design 7.10, 7.11; the rule blocks nobody until R3E-19 writes who had seen what]
+## MP-NO-RETAKES: the house rule "no retakes" and the board at the end of a race [BUILT 2026-12-23, branch `mp/r6-02-no-retakes`; multiplayer R6-02, R6-03, design 7.10, 7.11]
 
 The player's rules it builds:
 
@@ -2762,7 +2762,7 @@ The player's rules it builds:
   is the last one, not the clock. Everybody with the most points wins; nobody does without a first.
 - What is first shared after that still shows on the board, with a `>`.
 
-Owed: the receipts (R3E-19) and "arrived late" (R6-04). The window and the
+Who had seen what is in the shares since MP-WITNESS. Owed: "arrived late" (R6-04). The window and the
 messages: MP-RACE-END.
 
 Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`, `TestCommandBoardReadbackTests`,
@@ -3195,6 +3195,41 @@ Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the
 flight discarded in its quicksave, twelve ends of a loaded mission by the player and by Parsek, and where his discards are
 counted), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
 
+## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; no player-visible change outside a race save, and no window shows a mark yet]
+
+What: the import notes in `Parsek/Race/rivals/<short>/witness.cfg` the SHA-256 of every standing it took
+(`RaceCore/WitnessLog.cs`, `RivalImport.Witness.cs`) and holds the shared folder against it. A changed file, two versions
+of one number, a chain that does not connect and a newest standing that is gone leave the last good one in effect and mark
+the player with `files-changed:<how>`. The refusal outlives the game, and ends when the file is right again. Each own
+standing says in `SEEN` which standing of each rival its player had; what a rival's `SEEN` says otherwise is a disagreement.
+
+Decided in it:
+
+- **Nothing counts before three polls in a row found the same**, except a standing that contradicts one that was seen. For wrong
+  bytes and the chain they are at least 45 seconds apart, however many scenes the player goes through. A folder that is
+  missing or not listed is no evidence.
+- **A later standing does not make up for a bad file it names too**: it is refused as well, until the file is right.
+- **An older standing that is gone is "history incomplete"**: a log line, no mark.
+- **Two standings that do not connect, neither seen before: neither is used**, the one before them is.
+- **Who took a changed file while a receipt named another takes the real one** when it is back (`otherProof`). Who saw the
+  real one is moved by no receipt.
+- **No mark moves a point, and no reason accuses anybody.**
+- **What a taken standing is worth is asked once in a visit of the save**, by a copy: at most four of a rival in a poll.
+
+Log: `rival's standing refused: ... reason=`, `rival's standing withdrawn: ... file=... reason=`, `rival's mark cleared: ...`,
+`rival's history is incomplete: ...`, `receipt disagrees: ...`, `rival's witness log not used: ...`, each once per game.
+
+Known limits: an edit made during a visit after the check is noticed at the next load. In a race of two, a game that joined on a changed
+file keeps it, unmarked, until the writer has shared once or twice more: nobody else has a receipt. A download that stops half way for
+minutes, under the file's own name, marks its player until the rest is there.
+
+Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
+`rivals/`); the Space Race window's sentence for a mark and for a disagreement (7.15), which no task of the plan names yet; T-37 (the changed-file scenario on the simulator); T-21 (windows to
+arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
+
+Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),
+`RaceSyncSimulatorTests` (rule `accused`), `test_raceparse.WitnessFacetTests`.
+
 ## MP-IMPORT: the rivals' standings come into the save's race folder, and the race's messages are posted [BUILT 2026-12-23, branch `mp/r3e-18-import`; multiplayer R3E-18 and R3E-22, design 6.3, 7.3, 7.5, 7.6, 7.15; no player-visible change outside a race save]
 
 What: after its own share the exchange goes through the other players' folders. For each it takes the
@@ -3230,9 +3265,9 @@ Decided in it:
 - **The board and the race's news come after the import**, once per look at the folder (`RaceSync.ImportSome`): a
   board from before it could call a first new that a rival had taken by then. In between it stands on the cache.
 
-Owed: R3E-19 (`witness.cfg` and the marks; a withdrawal outlives the visit of
-the save; a standing that is changed or gone after it was seen, which nothing notices today, a newer-format one
-included); ~~R3E-21 (nothing is pruned from `rivals/`, part files included)~~ (MP-RIVAL-CLEANUP); R1-27 (the later joiner's
+A withdrawal outlives the visit of the save, and a changed file marks its player, since MP-WITNESS.
+
+Owed: ~~R3E-21 (nothing is pruned from `rivals/`, part files included)~~ (MP-RIVAL-CLEANUP); R1-27 (the later joiner's
 move and its message); R4-09 (a reader of the driver's last `SyncResult`, "receiving n of m"); R6-06 (the
 milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
 takes `RivalCache.ReadVerdicts`.
@@ -3316,11 +3351,9 @@ MP-SYNC-TICKS.
 `nothing new` and `UpToDate`, though the shared folder has nothing of the player, until his next change.~~
 Fixed in MP-OWN-HISTORY.
 
-`RaceSim.Rival` reads what the import has in effect on that PC (R3E-18).
+Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
-Owed: R3E-20
-(ends what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs); R3E-19 and R1-27
-(their cases).
+Owed: R3E-20 (ends what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs); R1-27 (its case).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.

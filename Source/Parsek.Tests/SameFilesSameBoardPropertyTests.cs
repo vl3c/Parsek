@@ -196,6 +196,7 @@ namespace Parsek.Tests
                         player.TakeBack(Names[i].ToLowerInvariant() + "1");
                     clock = clock.AddMinutes(OneIn(5) ? -20 : 10 + Draw(60));
                     player.Share(RaceTimestamp.Format(clock));
+                    SayWhatWasSeen(player, i);
                     if (n == count && OneIn(3))
                     {
                         string kind = OneIn(2) ? FlightTools.TestTooling : "cheat";
@@ -208,6 +209,24 @@ namespace Parsek.Tests
                 }
             }
             return shares;
+        }
+
+        /// <summary>A receipt for some of the players before this one: any of their standings, as this player's game had it.</summary>
+        private void SayWhatWasSeen(RacePlayerBuilder player, int players)
+        {
+            for (int i = 0; i < players; i++)
+            {
+                RacePlayerBuilder rival = race.Players[i];
+                int seq = Draw(rival.Newest.Seq + 1);
+                if (seq == 0)
+                    continue;
+                string proof = RaceHash.Proof256(rival.Files()["standings/" + RaceFileNames.Standing(seq)]);
+                player.Says(s =>
+                {
+                    s.Seen[rival.Id] = seq;
+                    s.SeenProofs[rival.Id] = proof;
+                });
+            }
         }
 
         private void Send(Share share)
@@ -238,7 +257,8 @@ namespace Parsek.Tests
 
         private void Look(RaceSimMachine m, RaceSimMachine late)
         {
-            if (m == late)
+            // What a game shares before its player's first share here would have the number of that one.
+            if (m == late || !m.Files.Files.Keys.Any(f => f.StartsWith("own/standings/", StringComparison.Ordinal)))
                 return;
             m.LeaveScene();
             // What the player of this PC reads dates in.
@@ -352,7 +372,7 @@ namespace Parsek.Tests
         {
             string[] should = expected.Split('\n'), does = actual.Split('\n');
             int at = Enumerable.Range(0, Math.Max(should.Length, does.Length)).First(i => i >= should.Length || i >= does.Length || should[i] != does[i]);
-            return string.Format(CultureInfo.InvariantCulture, "race {0}, the PC of {1}, line {2}:\n  the files give: {3}\n  it has:         {4}\nwhat happened:\n  {5}", seed, m.Name,
+            return string.Join("\n", should.Except(does).Select(l => "< " + l).Concat(does.Except(should).Select(l => "> " + l))) + "\n" + string.Format(CultureInfo.InvariantCulture, "race {0}, the PC of {1}, line {2}:\n  the files give: {3}\n  it has:         {4}\nwhat happened:\n  {5}", seed, m.Name,
                 at, at < should.Length ? should[at] : "nothing", at < does.Length ? does[at] : "nothing", string.Join("\n  ", trace.Skip(trace.Count - 60)));
         }
     }

@@ -50,11 +50,6 @@ namespace Parsek
         internal readonly List<StandingTree> Trees = new List<StandingTree>();
         /// <summary>Every once-ever milestone, also those outside the race's ladder.</summary>
         internal readonly List<StandingMilestone> Milestones = new List<StandingMilestone>();
-        /// <summary>
-        /// The number of the newest standing of each rival that its writer's game knew, by player id. Empty until the
-        /// receipts of R3E-19 are written.
-        /// </summary>
-        internal readonly Dictionary<string, int> Seen = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>By recording id.</summary>
         internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
         /// <summary>By recording id, then by date.</summary>
@@ -67,6 +62,13 @@ namespace Parsek
         internal StandingGame Game;
         /// <summary>Dated marks on the whole save (<c>SAVE_MARK</c> in <c>DISCLOSURE</c>).</summary>
         internal readonly List<StandingMark> SaveMarks = new List<StandingMark>();
+        /// <summary>
+        /// The highest standing of each rival that was in effect on the writer's PC before this one was written, by
+        /// player id. What a player had seen decides what he can still be first at (design 7.11).
+        /// </summary>
+        internal readonly Dictionary<string, int> Seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        /// <summary>The SHA-256 of the file of each of <see cref="Seen"/>.</summary>
+        internal readonly Dictionary<string, string> SeenProofs = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Reserved (design 7.15, step A); null in this format.</summary>
         internal string Signature;
     }

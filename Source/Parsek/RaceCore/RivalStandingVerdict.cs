@@ -41,9 +41,16 @@ namespace Parsek
         internal int FilesTotal;
         /// <summary>The join record; null when it is missing. The standing's name, look and site win over it.</summary>
         internal PlayerManifest Manifest;
-        /// <summary>What is marked on this player's row (design 7.15).</summary>
+        /// <summary>
+        /// What is marked on this player's row (design 7.15): that files in the player's folder were changed, and how
+        /// that was noticed (<see cref="WitnessLog.MarkPrefix"/>). A mark moves no point.
+        /// </summary>
         internal List<string> Marks;
-        /// <summary>Receipts of other players that say otherwise (design 7.15).</summary>
+        /// <summary>
+        /// Where this player says to have seen another standing than this PC knows (design 7.15): his id, the id of
+        /// the player whose standing it is, and its number, with a blank between them. It changes neither a score nor
+        /// which standing is in effect.
+        /// </summary>
         internal List<string> Disagreements;
     }
 }

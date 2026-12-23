@@ -34,6 +34,8 @@ namespace Parsek.Tests.Race.Sim
             internal readonly Dictionary<string, int> TakenOfRival = new Dictionary<string, int>(StringComparer.Ordinal);
             /// <summary>The rivals of whom a half file lay there for so long that it was taken for a wrong one.</summary>
             internal readonly HashSet<string> Withdrawn = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>The standings of rivals that this game said it applied.</summary>
+            internal readonly HashSet<string> Applied = new HashSet<string>(StringComparer.Ordinal);
             /// <summary>The warnings since the game was started.</summary>
             internal readonly HashSet<string> Warnings = new HashSet<string>(StringComparer.Ordinal);
             internal int Lines, MayWrite;
@@ -104,6 +106,7 @@ namespace Parsek.Tests.Race.Sim
         internal void NewGame(RaceSimMachine m)
         {
             Of(m).Warnings.Clear();
+            Of(m).Applied.Clear();
         }
 
         internal void NewScene(RaceSimMachine m, bool inFlight)
@@ -147,6 +150,7 @@ namespace Parsek.Tests.Race.Sim
             Record r = Of(m);
             r.Own.Clear();
             r.Lost.Clear();
+            // With it went what it had of the others.
             r.TakenOfRival.Clear();
         }
 
@@ -453,6 +457,10 @@ namespace Parsek.Tests.Race.Sim
             if (taken == null || taken.Seq > before)
                 r.Withdrawn.Remove(rival);
             r.TakenOfRival[rival] = taken != null ? taken.Seq : 0;
+            string says = MarksOn(r.Machine, rival);
+            // Half a file that stays so for days passes for a changed one until the rest is there.
+            if (says != null && !everTouched && !r.Withdrawn.Contains(rival))
+                throw new SimFailure("accused", r.Machine.Name + " says of " + rival + ", whose files nobody changed: " + says);
             if (taken == null)
                 return;
             foreach (string path in IsOld(taken) ? new string[0] : Named(taken))
@@ -462,6 +470,19 @@ namespace Parsek.Tests.Race.Sim
             }
             if (taken.Seq != before)
                 Taken++;
+        }
+
+        /// <summary>
+        /// What a PC holds against a rival's files; null when it is nothing. Two PCs on one seat do give one number to
+        /// two files, so of theirs nothing is said here.
+        /// </summary>
+        private string MarksOn(RaceSimMachine m, string rival)
+        {
+            RivalStandingVerdict? verdict = m.VerdictOf(rival);
+            if (verdict == null || records.Select(r => r.Machine.PlayerId).Distinct().Count() < records.Count)
+                return null;
+            string[] all = verdict.Value.Marks.Concat(verdict.Value.Disagreements).ToArray();
+            return all.Length > 0 ? string.Join(", ", all) : null;
         }
 
         private static IEnumerable<string> Named(Standing s)
@@ -491,7 +512,8 @@ namespace Parsek.Tests.Race.Sim
                     r.NotShared = line.Substring(reason + NotSharedLine.Length);
                 else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
                     r.NotShared = null;
-                if (line.Contains("copied out seq=") || line.Contains("standing passed over") || line.Contains("rival's standing applied: "))
+                if (line.Contains("copied out seq=") || line.Contains("standing passed over")
+                    || line.Contains("rival's standing applied: ") && r.Applied.Add(line))
                     r.MayWrite += LinesPerStanding;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);
@@ -537,6 +559,9 @@ namespace Parsek.Tests.Race.Sim
                     if (seen == null || KeyOf(seen) != KeyOf(newest))
                         return other.Machine.Name + " goes by " + (seen != null ? RaceFileNames.Standing(seen.Seq) : "nothing") + " of " + m.Name
                             + ", whose newest is " + RaceFileNames.Standing(newest.Seq);
+                    string says = MarksOn(other.Machine, m.PlayerId);
+                    if (says != null)
+                        return other.Machine.Name + " still says of " + m.Name + ", whose files are as they were: " + says;
                 }
             }
             return IncompleteAnywhere();

@@ -229,6 +229,8 @@ namespace Parsek.Tests.Race.Sim
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
+        /// <summary>By player id, as the game last had them. The next game has them from the cache.</summary>
+        private readonly Dictionary<string, RivalStandingVerdict> rivals = new Dictionary<string, RivalStandingVerdict>(StringComparer.Ordinal);
         internal SimDisk Disk { get; private set; }
         internal FakeRaceTransport Transport { get; private set; }
 
@@ -244,14 +246,13 @@ namespace Parsek.Tests.Race.Sim
         }
 
         /// <summary>The player's look and space center: one of each to every player, so no two share one.</summary>
-        internal int Seat => PlayerId[PlayerId.Length - 1] - '1';
+        internal int Seat => Math.Max(0, "1234".IndexOf(PlayerId[PlayerId.Length - 1]));
         internal bool InScene => driver != null;
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
         /// <summary>What the scene's last run of the exchange came to; null outside a scene.</summary>
-        internal SyncResult Result => driver != null
-            ? (SyncResult)typeof(RaceSyncDriver).GetField("last", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(driver) : null;
+        internal SyncResult Result => driver != null ? ResultOf(driver) : null;
         /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
         internal string Share => memory.LoggedShare;
 
@@ -315,6 +316,34 @@ namespace Parsek.Tests.Race.Sim
                 Look = new StandingLook { DisplayName = Name, Look = Seat, SiteSlot = Seat }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
+            NoteRivals();
+        }
+
+        private static readonly FieldInfo LastResult = typeof(RaceSyncDriver).GetField("last", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>Of the driver's last run; null once it has let go.</summary>
+        internal static SyncResult ResultOf(RaceSyncDriver driver)
+        {
+            return (SyncResult)LastResult.GetValue(driver);
+        }
+
+        private void NoteRivals()
+        {
+            foreach (RivalStandingVerdict verdict in ResultOf(driver)?.Verdicts ?? new List<RivalStandingVerdict>())
+                rivals[verdict.PlayerId] = verdict;
+        }
+
+        /// <summary>What the import says of a rival; null before it said anything.</summary>
+        internal RivalStandingVerdict? VerdictOf(string rivalId)
+        {
+            RivalStandingVerdict verdict;
+            return rivals.TryGetValue(rivalId, out verdict) ? verdict : (RivalStandingVerdict?)null;
+        }
+
+        /// <summary>What was said of the rivals is of files that are gone.</summary>
+        internal void LoseRivals()
+        {
+            rivals.Clear();
         }
 
         private void TakeSave()
@@ -339,6 +368,7 @@ namespace Parsek.Tests.Race.Sim
         {
             bool goesOn = driver.Step();
             SharedThrough = driver.SharedThrough;
+            NoteRivals();
             return goesOn;
         }
 

@@ -32,9 +32,9 @@ namespace Parsek
         private int Prune(RivalState rival, int most)
         {
             // A newer standing that is not in effect for one wrong file still names the right ones.
-            foreach (int seq in rival.Withdrawn.Keys)
+            foreach (RefusedStanding row in rival.Witness.Refused.Values)
             {
-                if (seq > rival.AppliedSeq)
+                if (row.File != null && row.Seq > rival.AppliedSeq)
                     return 0;
             }
             KeepRule kept = WhatIsKept(rival);

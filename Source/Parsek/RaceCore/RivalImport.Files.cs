@@ -18,11 +18,13 @@ namespace Parsek
         /// </summary>
         internal const int MaxOpenFiles = 64;
 
-        /// <summary>A file of a rival that did not have the right bytes, and in how many polls it had the same wrong ones.</summary>
+        /// <summary>A file of a rival that did not have the right bytes, and how often it had the same wrong ones.</summary>
         private sealed class WrongFile
         {
             internal string Bytes;
-            internal int Polls;
+            internal int Times;
+            /// <summary>The poll in which it was last counted.</summary>
+            internal DateTime CountedAt;
         }
 
         private readonly Dictionary<string, WrongFile> wrongFiles = new Dictionary<string, WrongFile>(StringComparer.Ordinal);
@@ -172,39 +174,24 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A sync program can still be writing a file under its own name. Only the same wrong bytes in a row
-        /// of polls are a changed file (design 7.15): then no standing that names it is in effect.
+        /// A sync program can still be writing a file under its own name. Only the same wrong bytes for a while
+        /// (<see cref="IsWrongForGood"/>) are a changed file (design 7.15): then no standing that names it is in effect.
         /// </summary>
         private void NoteWrong(RivalState rival, RivalFile file, RaceArrival arrival)
         {
-            string bytes = arrival.Proof ?? arrival.Reason;
-            WrongFile wrong;
-            if (!wrongFiles.TryGetValue(arrival.SharedPath, out wrong) || wrong.Bytes != bytes)
-                wrongFiles[arrival.SharedPath] = wrong = new WrongFile { Bytes = bytes };
-            wrong.Polls++;
             Warn("rival's file is wrong: player=" + rival.PlayerId + " file=" + file.Name + " reason=" + arrival.Reason);
-            if (wrong.Polls < PatientPolls)
+            if (!IsWrongForGood(arrival.SharedPath, arrival.Proof ?? arrival.Reason))
                 return;
             bool any = false;
             Standing standing;
             while ((standing = Names(rival.Shared, file) ? rival.Shared : Names(rival.BeforeEnd, file) ? rival.BeforeEnd : null) != null)
             {
                 any = true;
-                string path = RacePaths.RivalStandings(rival.CacheDir) + "/" + RaceFileNames.Standing(standing.Seq);
-                byte[] kept;
-                ports.Local.TryRead(path, StandingCodec.MaxBytes, out kept, out _);
-                rival.Withdrawn[standing.Seq] = new WithdrawnStanding { File = file, Proof = kept != null ? RaceHash.Proof256(kept) : null };
-                string reason = Discard(path);
-                ParsekLog.Warn("RaceSync", string.Format(CultureInfo.InvariantCulture, "rival's standing withdrawn: player={0} seq={1} file={2} reason={3}",
-                    rival.PlayerId, standing.Seq, file.Name, reason ?? "changed"));
-                rival.CacheRead = false;
-                ReadCache(rival);
+                Withdraw(rival, standing, file.Name, file.Proof, WitnessLog.WordChanged);
             }
-            if (!any || !rival.Walked)
-                return;
-            // An older one that nobody asked for while this one was in effect.
-            rival.Walked = rival.Settled = isConcluded = false;
-            Next(rival);
+            // There can be an older one that nobody asked for while this one was in effect.
+            if (any)
+                WalkAgain(rival);
         }
 
         private static bool Names(Standing standing, RivalFile file)
