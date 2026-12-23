@@ -117,7 +117,18 @@ namespace Parsek
         /// to a <see cref="GameActionType.ModProgress"/> row. Progress no flight made writes its
         /// row directly, with no event. Explicitly numbered and append-only.
         /// </summary>
-        ModProgressMade = 30
+        ModProgressMade = 30,
+
+        /// <summary>
+        /// A ship a committed recording left in the world was destroyed, and the running flight
+        /// does not record it (another ship rammed it, stock deleted it). <c>key</c> is that
+        /// committed recording's id, <c>detail</c> <c>pid=</c>, <c>guid=</c> and <c>vessel=</c> of
+        /// the lost ship. Tagged to the flight that did it like every flight event, so a revert or
+        /// a dropped flight takes it back. Converted to a
+        /// <see cref="GameActionType.VesselDestroyed"/> row. Explicitly numbered and append-only,
+        /// like <see cref="ExperienceGained"/>.
+        /// </summary>
+        VesselDestroyed = 31
     }
 
     public struct GameStateEvent
@@ -275,6 +286,8 @@ namespace Parsek
                     return "Scan";
                 case GameStateEventType.ModProgressMade:
                     return "Mod";
+                case GameStateEventType.VesselDestroyed:
+                    return "Vessel";
                 default:
                     return "Event";
             }
@@ -408,6 +421,8 @@ namespace Parsek
                 }
                 case GameStateEventType.ModProgressMade:
                     return ExtractDetailField(detail, "label") ?? "Mod progress: " + key;
+                case GameStateEventType.VesselDestroyed:
+                    return $"\"{ExtractDetailField(detail, "vessel") ?? key}\" destroyed";
                 case GameStateEventType.ResourceScanCompleted:
                 {
                     string biome = ExtractDetailField(detail, "biome");

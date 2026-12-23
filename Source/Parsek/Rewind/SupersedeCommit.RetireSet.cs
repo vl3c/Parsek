@@ -268,8 +268,9 @@ namespace Parsek
         /// Design section 2.12 Terms: a LOSS row only takes value from the player and is
         /// re-recorded by the replacement flight from its own events. The complete list:
         /// <c>KerbalAssignment</c> ending <c>Dead</c> / <c>Aboard</c> / <c>Unknown</c>,
-        /// <c>ReputationPenalty</c> from <c>KerbalDeath</c> / <c>Other</c>, and
-        /// <c>FacilityDestruction</c>. Every other row in a retire set is a SEALING row when
+        /// <c>ReputationPenalty</c> from <c>KerbalDeath</c> / <c>Other</c>,
+        /// <c>FacilityDestruction</c> and <c>VesselDestroyed</c> (a ship the flight destroyed).
+        /// Every other row in a retire set is a SEALING row when
         /// the replay counts it (<see cref="SelectSealingRows"/>, 3.15 item 10), including
         /// any type or source added later until it is reviewed into this list (the default
         /// arms return false on purpose).
@@ -299,6 +300,7 @@ namespace Parsek
                             return false;
                     }
                 case GameActionType.FacilityDestruction:
+                case GameActionType.VesselDestroyed:
                     return true;
                 default:
                     return false;

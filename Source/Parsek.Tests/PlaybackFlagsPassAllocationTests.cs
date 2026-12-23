@@ -454,7 +454,7 @@ namespace Parsek.Tests
                 Assert.Equal("terminal state " + state, SpawnRejectReasonText.TerminalState(state));
                 Assert.Equal("recovered after commit (recovery ledger row, terminal " + state + ")",
                     SpawnRejectReasonText.RecoveredAfterCommit(state));
-                Assert.Equal("terminated by the player after commit (termination ledger row, terminal " + state + ")",
+                Assert.Equal("terminated or destroyed after commit (ledger row, terminal " + state + ")",
                     SpawnRejectReasonText.TerminatedAfterCommit(state));
                 Assert.Equal("unfinalized recording, snapshot situation maps to terminal " + state,
                     SpawnRejectReasonText.UnfinalizedSituation(state));

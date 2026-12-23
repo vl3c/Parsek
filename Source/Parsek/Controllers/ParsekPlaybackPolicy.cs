@@ -83,6 +83,83 @@ namespace Parsek
         internal readonly Dictionary<string, HeldGhostInfo> ghostlessSpawnRetries =
             new Dictionary<string, HeldGhostInfo>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// Per vessel that holds an end spawn claim and was seen in this flight scene: until when
+        /// its loss would be a death of the spawn itself, counted from first sight and again from
+        /// its first frame under physics. Keyed by the live pid.
+        /// </summary>
+        private readonly Dictionary<uint, (double freshUntilUT, bool underPhysics)> standingSpawns =
+            new Dictionary<uint, (double freshUntilUT, bool underPhysics)>();
+
+        internal void NoteStandingSpawn(
+            uint pid, bool underPhysics, double ut, double nearestArrivalSeconds = double.PositiveInfinity)
+        {
+            double window = VesselSpawner.SpawnDeathWindowSeconds(nearestArrivalSeconds);
+            standingSpawns[pid] = (ut + window, underPhysics);
+            ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
+                "Spawned vessel standing: pid={0} underPhysics={1} ut={2:F2} spawnDeathWindow={3:F2}s nearestArrival={4:F2}s",
+                pid, underPhysics, ut, window, nearestArrivalSeconds));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void NoteStandingSpawn(Vessel v)
+        {
+            bool underPhysics = v.loaded && !v.packed;
+            if (standingSpawns.TryGetValue(v.persistentId, out var seen) && (seen.underPhysics || !underPhysics))
+                return;
+            double nearest = double.PositiveInfinity;
+            List<Vessel> loaded = underPhysics ? FlightGlobals.VesselsLoaded : null;
+            for (int i = 0; loaded != null && i < loaded.Count; i++)
+            {
+                Vessel other = loaded[i];
+                if (other == null || other == v || GhostMapPresence.IsGhostOrDroneVessel(other.persistentId))
+                    continue;
+                nearest = Math.Min(nearest, VesselSpawner.ArrivalSeconds(
+                    other.GetWorldPos3D() - v.GetWorldPos3D(), other.srf_velocity - v.srf_velocity));
+            }
+            NoteStandingSpawn(v.persistentId, underPhysics, CurrentUniversalTimeSafe(), nearest);
+        }
+
+        /// <summary>
+        /// Would the loss of the put-back vessel <paramref name="pid"/> at <paramref name="ut"/> be
+        /// a death of the spawn itself? True for one never seen standing.
+        /// </summary>
+        internal bool IsFreshSpawn(uint pid, double ut)
+            => !standingSpawns.TryGetValue(pid, out var seen) || ut < seen.freshUntilUT;
+
+        // A Re-Fly turns the spawn-death checks off, not the world: a put-back ship can be hit
+        // in the attempt too, so its standing is still noted.
+        private void NoteStandingSpawnsDuringReFly()
+        {
+            var committed = RecordingStore.CommittedRecordings;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                var rec = committed[i];
+                if (!GhostPlaybackLogic.ShouldCheckForSpawnDeath(
+                        rec.VesselSpawned, rec.SpawnedVesselPersistentId, rec.SpawnAbandoned))
+                    continue;
+                Vessel v = FlightRecorder.FindVesselByPid(rec.SpawnedVesselPersistentId);
+                if (v != null)
+                    NoteStandingSpawn(v);
+            }
+        }
+
+        /// <summary>
+        /// The flight, not committed yet, that destroyed the ship <paramref name="recordingId"/>
+        /// left in the world (its <see cref="GameStateEventType.VesselDestroyed"/> event waits for
+        /// that flight's commit); null when there is none.
+        /// </summary>
+        internal static string FindUncommittedFlightThatDestroyed(string recordingId)
+        {
+            var events = GameStateStore.Events;
+            for (int i = events.Count - 1; i >= 0; i--)
+                if (events[i].eventType == GameStateEventType.VesselDestroyed
+                    && string.Equals(events[i].key, recordingId, StringComparison.Ordinal)
+                    && RecordingStore.IsUncommittedLiveRecordingId(events[i].recordingId))
+                    return events[i].recordingId;
+            return null;
+        }
+
         /// <summary>Minimum real seconds between two seam-marker ScreenMessages (design 7.3 / Q5).
         /// The engine's (marker, cycle) dedup is the semantic rule; this is the physical floor that
         /// keeps a high-warp loop from stacking readable lines faster than they can be read. It
@@ -200,6 +277,7 @@ namespace Parsek
                     $"RunSpawnDeathChecks: skipped during active re-fly session " +
                     $"sess={scenario.ActiveReFlySessionMarker.SessionId ?? "<no-id>"} — " +
                     "Strip kills are intentional and must not trigger respawn");
+                NoteStandingSpawnsDuringReFly();
                 return;
             }
             if (RewindContext.IsRewinding)
@@ -250,7 +328,10 @@ namespace Parsek
                         ? spawnedVessel.id.ToString("N")
                         : null;
                     if (IsSpawnClaimHeldByLiveVessel(rec, spawnedVessel.persistentId, spawnedVesselGuid))
+                    {
+                        NoteStandingSpawn(spawnedVessel);
                         continue;
+                    }
                     staleStampOtherLaunch++;
                     ParsekLog.InfoRateLimited("Policy",
                         "spawn-claim-other-launch|" + (rec.RecordingId ?? "(none)") + "|" + (spawnedVesselGuid ?? "(none)"),
@@ -307,16 +388,30 @@ namespace Parsek
                     continue;
                 }
 
-                // The player terminated the vessel (Tracking Station Terminate / Delete): a
-                // removal, not a death. Clear the claim without counting a death; the spawn
-                // gate refuses on the same VesselTerminated evidence.
+                // The player terminated the vessel (Tracking Station Terminate / Delete) or a
+                // committed flight destroyed it: gone for good, not a death of the spawn. Clear
+                // the claim without counting a death; the spawn gate refuses on the same row.
                 if (TryClearTerminatedSpawnClaim(
                         rec, EffectiveState.IsTerminatedByLedgerRowLive, out uint terminatedOldPid))
                 {
                     terminated++;
                     ParsekLog.Info("Policy",
-                        $"Spawned vessel terminated by the player: #{i} \"{rec.VesselName}\" " +
+                        $"Spawned vessel terminated or destroyed (ledger row): #{i} \"{rec.VesselName}\" " +
                         $"pid={terminatedOldPid} - spawn claim cleared, no respawn");
+                    continue;
+                }
+
+                // A flight still running or awaiting its merge destroyed it. Whether the loss
+                // stands is that flight's to decide, so the claim is kept until then: the commit
+                // files the row (above), a discard drops the event and the death counts as before.
+                string destroyedBy = FindUncommittedFlightThatDestroyed(rec.RecordingId);
+                if (destroyedBy != null)
+                {
+                    ParsekLog.InfoRateLimited("Policy",
+                        "spawn-claim-destroyed-uncommitted|" + rec.RecordingId + "|" + destroyedBy,
+                        $"Spawned vessel destroyed by an uncommitted flight: #{i} \"{rec.VesselName}\" " +
+                        $"pid={rec.SpawnedVesselPersistentId} flight={destroyedBy} - spawn claim kept, " +
+                        "no spawn death counted, no respawn");
                     continue;
                 }
 
@@ -384,6 +479,8 @@ namespace Parsek
                 // Vessel died since last frame
                 rec.SpawnDeathCount++;
                 detected++;
+                // A re-spawn can keep the pid (a chain tip): its window starts anew.
+                standingSpawns.Remove(rec.SpawnedVesselPersistentId);
 
                 if ((rec.TerminalStateValue == TerminalState.Orbiting
                         && VesselSpawner.HasRecordedTerminalOrbit(rec))
@@ -441,7 +538,7 @@ namespace Parsek
                 || debrisGone > 0 || handedOn > 0)
                 ParsekLog.Info("Policy",
                     $"RunSpawnDeathChecks: {detected} death(s) detected, {abandoned} abandoned, " +
-                    $"{recovered} recovered, {terminated} terminated by the player, " +
+                    $"{recovered} recovered, {terminated} terminated or destroyed (ledger row), " +
                     $"{stockDeleted} deleted by stock (predicted touchdown), " +
                     $"{debrisGone} spawned debris gone, " +
                     $"{handedOn} continued by a later recording, " +
@@ -671,8 +768,9 @@ namespace Parsek
         /// <summary>
         /// The terminated half of <see cref="RunSpawnDeathChecks"/>, the twin of
         /// <see cref="TryClearRecoveredSpawnClaim"/>: when <paramref name="isTerminatedByLedgerRow"/>
-        /// finds a <see cref="GameActionType.VesselTerminated"/> row for the recording, the
-        /// vessel left the world through the player's Terminate, not a death. Clears the spawn
+        /// finds a <see cref="GameActionType.VesselTerminated"/> or
+        /// <see cref="GameActionType.VesselDestroyed"/> row for the recording, the vessel left the
+        /// world for good (the player's Terminate, another flight), not a spawn death. Clears the spawn
         /// claim and leaves the death count, <see cref="Recording.SpawnAttempts"/> and the
         /// abandon flag alone. Returns false (nothing touched) otherwise.
         /// </summary>

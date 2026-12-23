@@ -595,8 +595,9 @@ namespace Parsek
             }
 
             // Terminated after commit: the player removed the vessel this recording left in
-            // the world (Tracking Station Terminate / Delete, a VesselTerminated ledger row).
-            // Like a recovery, it is never spawned back.
+            // the world (Tracking Station Terminate / Delete, a VesselTerminated ledger row), or
+            // another flight destroyed it (a VesselDestroyed row). Like a recovery, it is never
+            // spawned back.
             if (EffectiveState.IsTerminatedByLedgerRowLive(rec))
             {
                 reason = SpawnRejectReasonText.TerminatedAfterCommit(rec.TerminalStateValue);

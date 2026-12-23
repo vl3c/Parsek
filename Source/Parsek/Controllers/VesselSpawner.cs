@@ -592,6 +592,36 @@ namespace Parsek
         /// </summary>
         internal const int MaxSpawnDeathCycles = 3;
 
+        /// <summary>
+        /// How long after it is first under physics a vessel Parsek put back can still die of the
+        /// spawn itself (a spawn death, retried). After it, only the world destroys it, and a
+        /// destroyed ship stays destroyed. Just over the G-force grace a spawn gets (240 physics
+        /// frames, 4.8 s).
+        /// </summary>
+        internal const double SpawnDeathPhysicsWindowSeconds = 5.0;
+
+        /// <summary>
+        /// Pure: <see cref="SpawnDeathPhysicsWindowSeconds"/>, cut short to three quarters of the
+        /// time the nearest other vessel needs to reach this one. Stock puts a landed ship under
+        /// physics only when another comes within 200 m, so a fast lander coming down on a base
+        /// hits it inside the full window, and that is no spawn death. The quarter left covers
+        /// the size of the two ships.
+        /// </summary>
+        internal static double SpawnDeathWindowSeconds(double nearestArrivalSeconds)
+            => Math.Min(SpawnDeathPhysicsWindowSeconds, 0.75 * nearestArrivalSeconds);
+
+        /// <summary>
+        /// Pure: seconds until a vessel at <paramref name="offset"/> moving at
+        /// <paramref name="relativeVelocity"/> (both relative to the target) reaches it at its
+        /// present closing speed; positive infinity when it is not closing.
+        /// </summary>
+        internal static double ArrivalSeconds(Vector3d offset, Vector3d relativeVelocity)
+        {
+            double distance = offset.magnitude;
+            double closing = distance > 0.0 ? -Vector3d.Dot(offset, relativeVelocity) / distance : 0.0;
+            return closing > 0.0 ? distance / closing : double.PositiveInfinity;
+        }
+
         /// <summary>The trajectory-tail seed (built from body-fixed samples with the
         /// body's live rotation) as <c>seedSource</c>.</summary>
         internal const string TerminalOrbitSeedTrajectoryTail = "trajectory-tail";

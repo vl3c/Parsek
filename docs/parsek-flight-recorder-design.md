@@ -766,9 +766,10 @@ vessel the committed future uses after the landing UT; this pass, run right afte
 loads and before the spawn-state reconcile, the orphaned-crew rescue and the career recalc, decides
 each vessel of the loaded world through its vessel identity (`VesselIdentity`, a positive launch
 guid match plus a leg carrying the vessel's pid; a pid alone decides nothing). A leg that starts at
-or after the landing, or a recovery or Tracking Station termination row after it, is the holds'
+or after the landing, or a recovery, Tracking Station termination or loss row (another flight
+destroyed it, section 12.9.6) after it, is the holds'
 (the vessel exists until that UT and then leaves, exactly like a later recovery: owner ruling Q2).
-A recovery or termination row at or before the landing, with nothing flown after it, or a committed
+A recovery, termination or loss row at or before the landing, with nothing flown after it, or a committed
 dock into the vessel at or before the landing by a flight the save does not hold, removes the
 vessel; the dock claims are filtered and identified as the holds do (no superseded claimant, none
 inside the active Re-Fly session's suppressed subtree; an unstamped claim on an asteroid takes the
@@ -1773,7 +1774,7 @@ Undocking follows the same ghost logic as docking. If R1 involves undocking a mo
 
 ### 12.9 Edge Cases
 
-**12.9.1 - Vessel destruction terminates the chain.** If R1 docks with S (so S is part of R1's tree) and S is then destroyed, the ghost chain terminates with no spawn. Ghost-S plays the crash, then disappears. A surviving piece with a controller spawns as a real vessel at its final recorded position. Surviving debris comes back as real debris (Section 13.1, owner ruling 2026-12-01). For a ship that is only hit, without a dock, see Section 12.9.6.
+**12.9.1 - Vessel destruction terminates the chain.** If R1 docks with S (so S is part of R1's tree) and S is then destroyed, the ghost chain terminates with no spawn. Ghost-S plays the crash, then disappears. A surviving piece with a controller spawns as a real vessel at its final recorded position. Surviving debris comes back as real debris (Section 13.1, owner ruling 2026-12-01). For a ship that is hit or destroyed without a dock, see Section 12.9.6.
 
 **12.9.2 — Spawn-point collision.** At a chain tip, a real vessel spawns at the ghost's position. If the player has parked another vessel at that position, the spawn could cause physics overlap. Resolution: bounding box overlap check at spawn time. See Section 13 (Spawn System) for full details.
 
@@ -1794,6 +1795,13 @@ Undocking follows the same ghost logic as docking. If R1 involves undocking a mo
 **Ghost mesh transition at intermediate links:** When ghost-S reaches R1's completion UT and the spawn is suppressed, the ghost's visual must change from bare-S to S+A (the post-merge form). The mechanism: destroy the current ghost GameObject (bare-S mesh), create a new ghost GameObject from R1's endpoint VesselSnapshot (which contains the S+A part layout). This is a visual transition only — the ghost remains a ghost. The new ghost continues on the chain using R2's trajectory data.
 
 **12.9.6 - Cross-perspective interaction attribution.** A recording is of vessel B. During that recording, B collides with station S and breaks off S's solar panel. The damage belongs to S's own timeline and is a ghosting trigger for S (not met today, see todo DESIGN-REVIEW-2026-12-23): Parsek records only the vessels of the running tree and S is not one of them (Section 12.2), so nothing is written for S, and after a rewind S is whole again.
+
+*When S is lost outright* (2026-12-23, S2-G1): a ship that was destroyed stays destroyed; after a rewind it is there, as a ghost, until the moment it was lost. S is a ship a committed recording left in the world, and the flight running when it dies does not record it.
+
+- *What is written.* `onVesselWillDestroy` ends in `ParsekScenario.NoteRecordedVesselLost`: one `VesselDestroyed` game-state event per committed recording S continues, tagged to the running flight. That flight's commit turns it into a `VesselDestroyed` ledger row: `recordingId` is the flight, `lostRecordingId` the recording of S. A stock revert or a dropped flight never files it; with nothing recording the row is written at once, untagged, and a revert takes it back with the flight's other untagged rows (never in a Re-Fly session).
+- *What it does.* The row counts as removal evidence for S exactly like a Tracking Station termination: S is never spawned again, its spawn claim ends without counting a spawn death, and a rewind to before the loss holds S as a ghost until it (not met today, see todo DESIGN-REVIEW-2026-12-23, when the rewind goes back to before S's own flight: between the end of S's replay and the loss a landed S shows no ghost, the same as for a later recovery). While the flight still awaits its merge, S's spawn claim is kept and nothing is put back.
+- *Re-Fly.* The row belongs to the flight that did it. While that flight is flown again its loss does not count from the rewind point on, so S stands there and can be hit or missed; the merge retires the row, and a new hit writes a new one. A loss a kept flight causes holds S during the session as any other later use does.
+- *What is no loss.* A ship whose root part survives (stock keeps the vessel; the wreck keeps the claim), a ship the running flight records itself (its own recording ends Destroyed), a placed ground part, debris, and a ship Parsek put back that breaks up of the spawn itself: within 5 s of its first moment under physics (`VesselSpawner.SpawnDeathWindowSeconds`), less when another vessel was already closing in on it. That is a spawn death, put back up to three times (`VesselSpawner.MaxSpawnDeathCycles`), and so is one lost while no flight scene watched it.
 
 **12.9.7 — Single recording with vessel separation.** R1 launches vessel A. A separates into A1 and A2. A1 docks to S1, A2 docks to S2. The DAG handles this naturally — the chain walker follows edges through split/merge nodes. S1 and S2 are ghosted independently.
 

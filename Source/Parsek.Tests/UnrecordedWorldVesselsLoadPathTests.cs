@@ -647,7 +647,7 @@ namespace Parsek.Tests
             string scenario = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(dir, "ParsekScenario.UnrecordedWorldVessels.cs")));
             Assert.Contains("partUIds: CollectPartUIds(null, pv)", scenario);
             Assert.Contains("partUIds: CollectPartUIds(v, v.protoVessel)", scenario);
-            Assert.Contains("Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld);", scenario);
+            Assert.Contains("Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnInThisFlight);", scenario);
             int remove = scenario.IndexOf("private static void RemoveCreatedKerbal(", StringComparison.Ordinal);
             int guard = scenario.IndexOf("using (SuppressionGuard.Crew())", remove, StringComparison.Ordinal);
             int call = scenario.IndexOf("roster.Remove(pcm);", remove, StringComparison.Ordinal);
