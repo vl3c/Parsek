@@ -11,8 +11,12 @@ One planner, two styles, named by the owner:
 
 - **As flown**, the default for looped missions: the recorded mission, moved in time or turned to
   fit, with waits added or trimmed.
-- **Optimized**, the default for supply routes: a path made for steady deliveries, for at most 2%
-  extra. Launches, docks and landings stay exact.
+- **Optimized**, the default for supply routes (confirmed 19:51Z): a path made for steady
+  deliveries. Launches, docks and landings stay exact.
+
+The 2% limit on extra fuel belongs to certain segments, "like transfers between same-body
+stations". A newly aimed trip between planets is a separate rule, "which can use more or less fuel
+than what the flown mission did; i consider them separate" (19:51Z).
 
 The rules of each situation, with their dates and what is still open, are in
 `docs/dev/route-and-loop-rules.md` and only there. For the code this means:
@@ -55,10 +59,10 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | Step | Work | What the player sees | State |
 |---|---|---|---|
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
-| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | written, not merged: branch `claude/project-thread-axllsw`, review findings of 5.1 open |
+| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | written, not merged: commit b34e85cfe in the history of branch `claude/project-thread-axllsw`, findings of 5.1 open |
 | 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | open |
-| 2 | the planner and its table; as flown trips get the turned ground launch and the line-up of two stations | newly switched on loops launch from the right place | open |
-| 3 | routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
+| 2 | the planner and its table; as flown trips get the line-up of two stations and, if the owner confirms it, the turned ground launch | newly switched on loops launch from the right place | open |
+| 3 | if the owner confirms it, routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
 | 4 | one result per launch between planets too; about 30 files read the two schedules | nothing | open |
 | 5 | new rules: turned Mun paths, planet trips from the real start station, exact landings after added laps, shorter waits | per rule | open |
 | 6 | optimized trips get newly made paths, first from the parking orbit to the station (`ground-to-station` in the rules file) | shorter, cleaner route flights | open, the largest one |
@@ -121,11 +125,9 @@ Shapes where the trip was wrong without a problem:
 
 - Do loops round one planet that are already switched on take the new rules at once, or keep their
   clock until they are switched off and on? This plan assumes they keep it. Asked before step 2.
-- The drop-down of step 7: that "Optimized" is the default is an assumption, and where it sits is
-  not decided. A change of style moves announced deliveries, so what happens to a run under way
-  needs a rule.
-- What the 2% is measured on. Proposal, not confirmed: only what the optimized style adds by
-  itself. The same trip in another transfer window can cost much more than 2% (roughly +5% to Duna
-  and +27% to Dres as the median of ten windows), so a strict limit would stop most planet routes.
+- Turned ground launches for as flown trips (step 2) and exact windows for new routes (step 3):
+  both open in the rules file.
+- The drop-down of step 7: where it sits. A change of style moves announced deliveries, so what
+  happens to a run under way needs a rule.
 - Does the new path round the Sun fit the as flown style? Without it the ship misses the planet.
 - The other open rows are in the rules file.
