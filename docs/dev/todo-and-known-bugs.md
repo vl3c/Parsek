@@ -1962,7 +1962,7 @@ settings stay the player's own. `RaceCore/RaceDifficultyHold.cs` names them,
 from the save's `race.cfg` and refuses a copy that does not match the mark's difficulty digest; then
 nothing is set back (`[Race] Difficulty not held` line) and the controls are grey all the same. Proof:
 xUnit `RaceDifficultyHoldTests`. Owed on the PC: in-game `RaceMode` at the Space Center of a race save
-(`ProgressionSettingsHeld`), in a career for the sliders, and `RaceLaunch`, whose switch now goes grey
+(`ProgressionSettingsHeld`, on lane RACE-9), in a career for the sliders, and `RaceLaunch`, whose switch now goes grey
 through the same helper.
 
 Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
@@ -2300,6 +2300,8 @@ Start New window and the Create, Join, Continue and Settings pages by name and t
 too, and checks the input locks with every page. `op=state window=settings` reads the section's folder,
 status and player. `ExitToMainMenu` also leaves the Space Center. The harness step `raceSave` spoils a
 race save for the Continue page. Lane RACE-19-setup-screens walks all of it and makes a real race.
+The lane opens Parsek's main window before Settings, in both visits: the seam refuses a window behind a
+closed main window, and `Race19LaneLogTests` asks the seam's own rule (`mp/r1-followups`, 2026-12-23).
 
 ~~Known limit: a race save that lost its WHOLE `Parsek/Race/` folder opens from Continue, but Settings
 cannot take a folder for it, because nobody knows the player's name then.~~ Fixed 2026-12-23
@@ -2373,7 +2375,9 @@ propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, he
 antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
 part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
 uses, experiments, the base variant, and the stock resources. A changed resource makes every part that
-holds or uses it changed. `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
+holds or uses it changed. On `mp/r1-followups` (2026-12-23) a panel's `sunTracking`, an experiment's
+`scienceValueRatio` and the rate of an SAS unit that stands alone joined, and a key written twice counts
+as stock reads it: first line or last, key by key (the plan lists them). `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
 renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
 in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
 and load is R1-20.

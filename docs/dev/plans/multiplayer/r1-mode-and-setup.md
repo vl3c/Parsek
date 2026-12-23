@@ -1522,8 +1522,9 @@ three dumps need the owner's PC ("Making the table" below).
       converter or a panel multiplies them by;
     - air intakes, radiators, `ModuleDragModifier` and `ModuleDragAreaModifier`, a fairing's mass and
       size, a shroud's mass, room for cargo, robot motors, wheel motors, the kerbal's jetpack;
-    - what a command module, a control point and an SAS unit can do; an experiment's
-      `xmitDataScalar`, `rerunnable`, `dataIsCollectable` and `experimentID`.
+    - what a command module, a control point and an SAS unit can do, and what an SAS unit that stands
+      alone uses; an experiment's `xmitDataScalar`, `scienceValueRatio` (it multiplies the subject's
+      science cap), `rerunnable`, `dataIsCollectable` and `experimentID`.
     `ModuleEnginesFX` is written as `ModuleEngines` and `ModuleRCSFX` as `ModuleRCS`: the two differ
     only in how the flame is played, and a visual mod that renames the one to the other would otherwise
     read as a missing engine. Any other module is its name alone. Modules that only draw, only work in the editor or only serve
@@ -1536,8 +1537,16 @@ three dumps need the owner's PC ("Making the table" below).
   - Of a variant: only one that changes a value is listed, by name (`ModulePartVariants` mass and
     cost, its `baseMass` and `baseCost` under `baseName`, or `base` without one; the subtypes of
     `ModuleB9PartSwitch`).
-  - A key written twice (a patch without its `@`) counts as stock reads it: the last line of a part's
-    or module's own key and the last node of a curve, the first line inside a resource or a variant.
+  - A key written twice (a patch without its `@`) counts as stock reads it (each listed key checked
+    against the decompiled readers, 2026-12-23). A `KSPField` or a field of `Part` ends as the last line,
+    and a curve as its last node. What stock asks for by name (`GetValue`) is the first line: an engine's
+    `maxThrust` and `minThrust`, a panel's `type` and `sunTracking`, an upgrade's `name__` and the keys
+    that join and unlock it, everything inside a resource, a propellant or a variant. Of two
+    `rescaleFactor` lines both count: the model takes the first, a fairing's shell the last. An upgrade
+    that is neither exclusive nor additive is laid with stock's overwriting copy, so of two lines or two
+    nodes of one name the last one is left.
+  - A rate is read under the names its own reader has: `name`, `rate` and `resourceFlowMode`, the lab's
+    `amount` for `rate`, and `ResourceName`, `Ratio` and `FlowMode` in converters and drills.
   - **NOT read, and why.** A value can still join before the first table is made, never after.
     - Attach points: the owner's answer.
     - What a player sets on the part himself and his craft file holds: thrust limit, gimbal limit,
