@@ -1005,6 +1005,13 @@ cells and stay their own pull requests; the one member that waits for a later ta
   constructor form before it), R3W-09, spike S11 (ghost cost per frame at race scale; its
   measurement sets the cap). **PC:** no.
 - **Risk:** low; inert for own ghosts by construction.
+- **As built:** simpler than planned, with the same rules. No Core type and no constructor argument: the
+  engine has one hook, `MayBuildGhost(slot)`, asked in `TryReserveSpawnSlot` after the spawn
+  throttle, and null on the player's own engine, which is never refused by construction. The rival lane
+  answers it from `RaceWorld/RivalGhostRoom.cs`: a new rival ghost is built while the ghosts that stand
+  or are being built, own and rivals' together (`CountBuiltGhosts`), are fewer than `MaxGhosts`. One that
+  stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" comes with
+  R3W-11, which makes the first leftover. The cap is from spike S11 (`r0-spikes.md`).
 
 ### R3W-15 A5: per-trajectory style
 

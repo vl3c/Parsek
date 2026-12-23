@@ -3531,14 +3531,14 @@
    "levels": {
     "ERROR": 2,
     "INFO": 7,
-    "VERBOSE": 9,
+    "VERBOSE": 10,
     "WARN": 3
    },
    "modules": {
-    "Controllers": 5,
+    "Controllers": 6,
     "RaceWorld": 16
    },
-   "sites": 21
+   "sites": 22
   },
   "RivalStore": {
    "levels": {
@@ -4485,7 +4485,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 13045,
+  "sites": 13046,
   "tags": 383
  }
 }

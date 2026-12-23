@@ -30,6 +30,7 @@ namespace Parsek
         private readonly RivalLaneVerdict[] verdicts;
         private readonly Func<string, bool> isShown;
         private readonly RivalOpenQueue opens;
+        private readonly RivalGhostRoom room = new RivalGhostRoom();
         private readonly RivalStyleSource styles;
         private readonly string[] labels;
         private GUIStyle labelStyle;
@@ -96,6 +97,8 @@ namespace Parsek
                         (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
                             => positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place),
                 };
+                engine.MayBuildGhost = slot => room.Take(
+                    engine.TryGetGhostState(slot, out GhostPlaybackState state) && GhostPlaybackEngine.IsBuiltOrBuilding(state));
                 policy = new RivalPlaybackPolicy(engine);
                 ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
                     + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
@@ -139,6 +142,9 @@ namespace Parsek
                 double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
                 opens.Tick(store.Flights, ut, lead, isShown);
                 RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts);
+                int own = host.Engine != null ? host.Engine.CountBuiltGhosts() : 0;
+                int rivals = engine.CountBuiltGhosts();
+                room.Begin(own + rivals);
                 engine.UpdatePlayback(store.Flights, flags, new FrameContext
                 {
                     currentUT = ut,
@@ -154,6 +160,10 @@ namespace Parsek
                     autoLoopIntervalSeconds = LoopTiming.DefaultLoopIntervalSeconds,
                     activeReFlyMarker = null,
                 });
+                if (room.Refused > 0)
+                    ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
+                        "no room for more ghosts: refused={0} own={1} rivals={2} max={3}", room.Refused, own, rivals,
+                        RivalGhostRoom.MaxGhosts));
             }
             catch (Exception ex)
             {
