@@ -341,6 +341,12 @@ namespace Parsek.Tests
                     action.RecoveredVesselName = "Jumping Flea " + iteration;
                     action.RecoveredVesselPid = 100000u + (uint)iteration;
                     break;
+                case GameActionType.VesselDestroyed:
+                    action.RecoveredVesselName = "Mun Base " + iteration;
+                    action.RecoveredVesselPid = 100000u + (uint)iteration;
+                    action.LostRecordingId = "rec-lost-" + iteration;
+                    action.LostVesselGuid = "0123456789abcdef0123456789abcdef";
+                    break;
                 case GameActionType.MilestoneRecordReached:
                     action.MilestoneId = "RecordsDepth";
                     action.MilestoneRecordReach = 0.5 + (iteration % 3);

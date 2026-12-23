@@ -15,9 +15,9 @@ namespace Parsek
     /// <see cref="ParsekLog.ScreenMessage"/> (the only player channel CLAUDE.md allows for
     /// this). The evaluation is pure; <see cref="ParsekHarmony"/> collects the inputs at
     /// <c>Startup.Instantly</c> and posts the queued notices once a playable scene settles,
-    /// because KSP clears screen messages on every level load. A load-time event notice (the
-    /// inert-tree notice, GC-3) uses the same queue through
-    /// <see cref="ParsekHarmony.QueueNoticeForSettledScene"/>.
+    /// because KSP clears screen messages on every level load. The queue is
+    /// <see cref="SettledSceneNotices"/>; a load-time event notice (the inert-tree notice, GC-3)
+    /// uses it through <see cref="ParsekHarmony.QueueNoticeForSettledScene"/>.
     /// </summary>
     internal static class StartupNotices
     {
@@ -28,8 +28,6 @@ namespace Parsek
 
         /// <summary>Feature names listed in the patch notice before "and N more".</summary>
         internal const int MaxListedFeatures = 3;
-
-        private static readonly List<string> pending = new List<string>();
 
         // Ordered: the first rule whose prefix starts the patch class name wins, so the
         // switch-intent Fly patch is "vessel switch recording", not "ghost vessels".
@@ -201,19 +199,14 @@ namespace Parsek
 
         internal static void Enqueue(string notice)
         {
-            if (!string.IsNullOrEmpty(notice))
-                pending.Add(notice);
+            SettledSceneNotices.Enqueue(new SettledSceneNotice(notice, NoticeDurationSeconds));
         }
 
-        internal static int PendingCount => pending.Count;
+        internal static int PendingCount => SettledSceneNotices.PendingCount;
 
-        /// <summary>Returns and clears the queued notices.</summary>
-        internal static List<string> TakePending()
-        {
-            var taken = new List<string>(pending);
-            pending.Clear();
-            return taken;
-        }
+        /// <summary>Returns and clears the texts of the queued notices.</summary>
+        internal static List<string> TakePending() =>
+            SettledSceneNotices.TakePending().Select(n => n.Text).ToList();
 
         /// <summary>
         /// True for the scenes where a posted message stays readable: the loading screen
@@ -236,7 +229,7 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
-            pending.Clear();
+            SettledSceneNotices.Clear();
         }
     }
 
@@ -244,8 +237,9 @@ namespace Parsek
     /// One-frame step of the startup-notice poster, driven by a coroutine on
     /// <see cref="ParsekHarmony"/>. Waits until one postable scene has stayed current for
     /// <see cref="StartupNotices.SceneSettleSeconds"/> with ScreenMessages present, then
-    /// posts every queued notice; a post stock drops (a scene load in progress) goes back
-    /// in the queue and is retried on the next tick.
+    /// posts every queued notice for its own seconds; a post stock drops (a scene load in
+    /// progress) goes back in the queue and is retried on the next tick, and one that is no
+    /// longer wanted is let go.
     /// </summary>
     internal sealed class StartupNoticePoster
     {
@@ -257,7 +251,7 @@ namespace Parsek
 
         /// <summary>Returns true once the queue is empty (the coroutine can stop).</summary>
         internal bool Tick(GameScenes scene, bool screenMessagesReady, float realtimeNow,
-            Func<string, bool> tryPost)
+            Func<string, float, bool> tryPost)
         {
             if (StartupNotices.PendingCount == 0)
                 return true;
@@ -280,18 +274,24 @@ namespace Parsek
                 settled = true;
             }
 
-            foreach (var notice in StartupNotices.TakePending())
+            foreach (SettledSceneNotice notice in SettledSceneNotices.TakePending())
             {
-                if (tryPost(notice))
+                if (notice.StillWanted != null && !notice.StillWanted(scene))
+                {
+                    ParsekLog.Info("Init", string.Format(CultureInfo.InvariantCulture,
+                        "Queued message no longer wanted in {0}: {1}", scene, notice.Text));
+                }
+                else if (tryPost(notice.Text, notice.Seconds))
                 {
                     ParsekLog.Info("Init", string.Format(CultureInfo.InvariantCulture,
                         "Startup notice posted in {0} after {1} dropped attempt(s): {2}",
-                        scene, DroppedAttempts, notice));
+                        scene, DroppedAttempts, notice.Text));
+                    notice.Shown?.Invoke();
                 }
                 else
                 {
                     DroppedAttempts++;
-                    StartupNotices.Enqueue(notice);
+                    SettledSceneNotices.Enqueue(notice);
                 }
             }
             return StartupNotices.PendingCount == 0;

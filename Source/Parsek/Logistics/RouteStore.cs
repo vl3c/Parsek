@@ -25,7 +25,7 @@ namespace Parsek.Logistics
         private const string RouteChildNodeName = "ROUTE";
         private const string DismissedCandidatesNodeName = "DISMISSED_ROUTE_CANDIDATES";
         private const string DismissedTreeIdValueName = "treeId";
-        private const string PromptedCandidatesNodeName = "PROMPTED_ROUTE_CANDIDATES";
+        internal const string PromptedCandidatesNodeName = "PROMPTED_ROUTE_CANDIDATES";
         private const string StateFloorValueName = "routeStateFloorUT";
 
         /// <summary>
@@ -1247,16 +1247,21 @@ namespace Parsek.Logistics
 
             // M6 Record-Supply-Run helper: sparse sibling node, same contract
             // as the dismissed set - written only when at least one tree was
-            // prompted, sorted ordinal for deterministic save bytes.
-            if (promptedCandidateTreeIds.Count > 0)
+            // prompted, sorted ordinal for deterministic save bytes. An offer made but not
+            // seen yet rides along (RouteRunPrompt.ResumeUnseenOffer reads it).
+            string unseenOffer = RouteRunPrompt.UnseenOfferTreeId;
+            if (promptedCandidateTreeIds.Count > 0 || unseenOffer != null)
             {
                 ConfigNode promptedNode = parent.AddNode(PromptedCandidatesNodeName);
                 var ids = new List<string>(promptedCandidateTreeIds);
                 ids.Sort(StringComparer.Ordinal);
                 for (int i = 0; i < ids.Count; i++)
                     promptedNode.AddValue(DismissedTreeIdValueName, ids[i]);
+                if (unseenOffer != null)
+                    promptedNode.AddValue(RouteRunPrompt.UnseenOfferValueName, unseenOffer);
                 ParsekLog.Verbose(Tag,
-                    $"SaveRoutesTo: wrote {ids.Count} prompted candidate tree id(s)");
+                    $"SaveRoutesTo: wrote {ids.Count} prompted candidate tree id(s) " +
+                    $"unseenOffer={unseenOffer ?? "<none>"}");
             }
         }
 

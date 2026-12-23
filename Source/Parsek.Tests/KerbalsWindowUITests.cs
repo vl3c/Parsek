@@ -769,10 +769,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Roster_ARetireeWithNoSlotStillGetsARow()
+        public void Roster_ARetireeWithNoSlot_GetsARow_OnlyWhileTheRosterHasHim()
         {
-            KerbalsPresentation.RosterRowSet set = Roster(
+            // One an older build deleted is in no stock list and stays gone (owner ruling
+            // 2026-12-22), so the window does not bring him back either.
+            Assert.Empty(Roster(
                 new List<KerbalsPresentation.RosterKerbal>(),
+                retired: new List<string> { "Hanley Kerman" }).Involved);
+
+            KerbalsPresentation.RosterRowSet set = Roster(
+                new List<KerbalsPresentation.RosterKerbal> { Kerbal("Hanley Kerman", "Pilot") },
                 retired: new List<string> { "Hanley Kerman" });
 
             KerbalsPresentation.RosterRow row = Find(set, "Hanley Kerman");
@@ -885,17 +891,18 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, false, false, false, true)]
-        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, true, false, false, false)]
-        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, false, true, false, false)]
-        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, false, false, true, false)]
-        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Active, false, false, false, false)]
-        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Retired, false, false, false, false)]
-        public void IsDeletedStandIn_OnlyADisplacedUnlistedUnretiredUnreservedMember(
-            int status, bool inRoster, bool retired, bool reserved, bool expected)
+        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, false, false, true)]
+        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, true, false, false)]
+        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Displaced, false, true, false)]
+        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Active, false, false, false)]
+        // A retired one the roster lost is gone too (owner ruling 2026-12-22).
+        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Retired, false, false, true)]
+        [InlineData((int)KerbalsWindowUI.ChainMemberStatus.Retired, true, false, false)]
+        public void IsDeletedStandIn_AnInactiveUnlistedUnreservedMember(
+            int status, bool inRoster, bool reserved, bool expected)
         {
             Assert.Equal(expected, KerbalsPresentation.IsDeletedStandIn(
-                (KerbalsWindowUI.ChainMemberStatus)status, inRoster, retired, reserved));
+                (KerbalsWindowUI.ChainMemberStatus)status, inRoster, reserved));
         }
 
         [Fact]
@@ -1117,7 +1124,7 @@ namespace Parsek.Tests
         public void Roster_ARetiredChainMemberIsTaggedRetiredRatherThanActive()
         {
             var roster = new List<KerbalsPresentation.RosterKerbal>
-                { Kerbal("Jebediah Kerman", "Pilot") };
+                { Kerbal("Jebediah Kerman", "Pilot"), Kerbal("Lars Kerman", "Pilot") };
 
             KerbalsPresentation.RosterRowSet set = Roster(
                 roster, JebCoveredByLars(), retired: new List<string> { "Lars Kerman" });

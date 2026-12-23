@@ -1051,6 +1051,13 @@ namespace Parsek.Tests
                     action.EndedVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);
                     action.EndCause = rng.Next(0, 2) == 0 ? VesselEndCause.Destroyed : VesselEndCause.Deleted;
                     break;
+                // VesselDestroyed: the same, plus the lost ship's recording and launch.
+                case GameActionType.VesselDestroyed:
+                    action.RecoveredVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);
+                    action.RecoveredVesselPid = (uint)rng.Next(1, 1000000);
+                    action.LostRecordingId = "rec-lost-" + rng.Next(0, 8).ToString(IC);
+                    action.LostVesselGuid = "0123456789abcdef0123456789abcdef";
+                    break;
                 // ResourceScanUnlocked: the scanned body (and biome, for a surface scan)
                 // is the row's whole payload.
                 // MilestoneKindAchieved: a milestone id and the kind are the row's whole payload.

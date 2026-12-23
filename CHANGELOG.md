@@ -159,6 +159,7 @@ Not released yet.
   (DATE-LINE-LONGITUDE-AVERAGED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
+- **W, A and D no longer drive your parked rover** while you watch a nearby ghost. (S10-G1)
 - **A kerbal on a spacewalk wears their backpack, jetpack and parachute pack in the replay,** in
   flights you already recorded too. (GHOST-EVA-KERBAL-HAS-NO-PACKS)
 - **The watch camera glides to the rest of the ship when a stage drops,** instead of jumping.
@@ -205,6 +206,8 @@ Not released yet.
   when KSP keeps that piece as the original vessel.
 - **A rewatch now also starts when the game's folder and the save have long names.**
   (REWATCH-REFUSED-LONG-PATH)
+- **Rewatch shows the mission also when its ghosts are switched off,** and is greyed for a flight
+  that never left the launch site. (S6-G1)
 
 ### Missions and Re-Fly
 
@@ -280,6 +283,17 @@ Not released yet.
   and Continue Flying no longer leaves the game paused. (REFLY-DIALOG-ESC-LOCKS-CONTROLS)
 - **Esc on the question you get when leaving a Re-Fly no longer hides ghost icons on the map**
   for the rest of that flight. (MERGE-DIALOG-ESC-EMPTIES-VESSEL-IDS)
+- **The Re-Fly question now says what really happens:** the date you go back to, the ship you fly,
+  and that ships recovered later show as ghosts and keep their rewards. (S5-G3)
+- **The Mission Profile shows a rover's drives as Drive,** and a bump or an undock is no longer a
+  Flight. (S11-G2)
+- **The Mission Profile shows `-` for a vessel or phase with a burn that was not measured,** not a
+  total that is too low. (S11-G3)
+- **A looped mission plays again right after a rewind or an earlier save,** instead of staying
+  silent until the date you ticked Loop. (S9-G4)
+- **A looped mission without a launch window now shows the countdown to its next launch.** (S9-G6)
+- **Driving off in a parked ship you opened from the Tracking Station or the Space Center is now
+  recorded** right away. (S1-G1)
 - **Quitting to the main menu right after a separation keeps its Re-Fly point.**
   (RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT)
 - **The Timeline's Custom range reaches Space Center events before the first flight,** and dragging
@@ -293,6 +307,8 @@ Not released yet.
   flight in progress as its own mission. (LOAD-UNREADABLE-FILE-DROPS-RECORDING)
 - **Mission, folder, route and ship names you type with "//" in them are refused,** because the
   save file would cut them short. (FOLDER-NAME-DOUBLE-SLASH)
+- **A saved ship with parts you no longer have installed now waits until they are back;** its crew
+  is safe, and the game's loading error is gone. (S14-G1)
 - **With a planet pack, saving a flight no longer drops recorded points near a small moon.**
 
 ### Installing Parsek into a running career
@@ -320,6 +336,8 @@ Not released yet.
   a stand-in flew it. (STAND-IN-FLOWN-SHIP-SEATS-THE-ORIGINAL)
 - **The crew of a ship that just came back are no longer offered for your next launch,** and a
   stand-in aboard a ship is no longer deleted when the kerbal he stands in for returns.
+- **A stand-in who flew a mission stays when the original kerbal returns:** he can't fly again,
+  takes no crew place, and you can dismiss him for good. (STAND-IN-WHO-FLEW-IS-DELETED)
 - **Experience a kerbal banked in a lab is no longer lost by a later rewind** once he is recovered.
   (GAP4-3)
 - **Fewer and shorter pauses in long careers** when a rewatch or time warp passes career events;
@@ -352,6 +370,10 @@ Not released yet.
   a rewind.
 - **Parsek's dates, durations, route intervals and Warp to time now follow a modded calendar,**
   such as Kronometer's, instead of stock's days and years. (PLANET-MOD-SUPPORT-PRIORITY)
+- **After a rewind, a contract for a new station, base or satellite counts the ship you launch for
+  it,** and not an old ship that comes back at the end of its flight. (X2-G2)
+- **Sending science from a lab counts as a real visit,** so a rewind no longer pays it twice.
+  (S3-G1)
 - **A stand-in no longer takes the seat of a kerbal who is still outside on EVA.**
   (RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA)
 
@@ -401,6 +423,10 @@ Not released yet.
   longer undoes a paid building upgrade.
 - **After going back, an experiment that returns beside its science station keeps its science**
   instead of starting again. (GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS)
+- **A base another ship destroyed stays destroyed.** After a rewind it stands there as a ghost
+  until the moment it was lost. (S2-G1)
+- **A ship comes back after a rewind also when you launched the same craft again meanwhile.**
+  (S12-G1)
 
 ### Fast-forward
 
@@ -468,6 +494,8 @@ Not released yet.
   for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**
   (LOGISTICS-LOCKS-CAMERA)
+- **The supply route offer, and the losses a Re-Fly took back, are now shown after a flight ends,**
+  in the next scene, instead of being lost while it loads. (S12-G5)
 
 ### Launch sites from other mods
 

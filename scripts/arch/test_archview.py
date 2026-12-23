@@ -4330,6 +4330,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # route tick calls and which asks it for the loop unit, joins: 502.
         # RouteEndpointNames (a depot or stop named by its vessel) reads the effective
         # recordings for the Logistics window and the origin text, so it joins: 503.
+        # A ship another flight destroyed (DESIGN-REVIEW-2026-12-23, S2-G1): RecordedShipLosses
+        # reads the recording trees for the scenario module, and the rewind hold's ChangeClaim
+        # carries the lost ship's recording, so both join: 505.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.

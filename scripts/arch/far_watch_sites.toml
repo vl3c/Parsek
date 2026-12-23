@@ -222,10 +222,10 @@ members = [
 "Parsek.GameStateRecorder::ResolveRescueCarrierRecordingIdLive(ProtoCrewMember)" = { count = 1, codes = ["DRONE-NA"], audit = "C GameActions/GameStateRecorder.Handlers.cs:1232" }
 "Parsek.GhostMapPresence::DescribeVessel(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.TargetingAndSelection.cs:479" }
 "Parsek.GhostMapPresence::RemoveAllGhostVesselsBeforeFarSwitch(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "main after ba7cd9eb: the far Switch-To pre-stock ghost strip; a target is never the drone, and focus moves only between loaded vessels while it exists (7.3)" }
-"Parsek.GhostPlaybackLogic::AnyLiveRealVesselSharesRecordedCraft(Parsek.Recording)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.SpawnDecision.cs:819, 862" }
 "Parsek.GhostPlaybackLogic::FlagExistsAtPosition(Parsek.FlagEvent,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.PartEvents.cs:1617" }
 "Parsek.GhostPlaybackLogic::RealVesselExists(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.cs:210" }
 "Parsek.GhostPlaybackLogic::RemoveStandingFlagsLive(Parsek.RemovedReplayFlags/Tombstone)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.PartEvents.cs:1509" }
+"Parsek.GhostPlaybackLogic::ScanLiveVesselsForRecordedShip(Parsek.Recording,int32&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.SpawnDecision.cs: matches a rewound recording's own number and launch guid, which the drone never carries" }
 "Parsek.GhostPlaybackLogic::ResolveLiveVesselGuid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.cs:342" }
 "Parsek.KerbalsModule/KerbalRosterFacade::IsKerbalOnLiveVessel(string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/KerbalsModule.Roster.cs:278" }
 "Parsek.KerbalsModule/KerbalRosterFacade::IsKerbalOnVesselWithPid(string,uint64)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/KerbalsModule.Roster.cs:325" }

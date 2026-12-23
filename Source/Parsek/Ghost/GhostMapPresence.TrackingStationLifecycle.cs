@@ -1318,6 +1318,10 @@ namespace Parsek
             bool reselectSpawnedVessel = false)
         {
             Recording rec = committed[index];
+            // Before the adoption and the stale-vessel replacement below: a chain tip this
+            // install cannot build must not settle on, or remove, its pre-claim vessel.
+            if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, index, "TRACKSTATION"))
+                return;
             TrackingStationSpawnHandoffState handoffState =
                 CaptureTrackingStationSpawnHandoffState(index);
             bool realVesselExists = rec.VesselPersistentId != 0

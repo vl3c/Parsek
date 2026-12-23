@@ -207,6 +207,7 @@ namespace Parsek
                 LedgerActionRetag = 3,
                 MilestoneRetag = 4,
                 ChildParentRecordingRewrite = 5,
+                LostRecordingRetag = 6,
             }
 
             /// <summary>
@@ -219,6 +220,7 @@ namespace Parsek
             /// <item><see cref="Kind.LedgerActionRetag"/>: <see cref="Action"/>=GameAction reference + <see cref="OldId"/> / <see cref="NewId"/>.</item>
             /// <item><see cref="Kind.MilestoneRetag"/>: <see cref="Milestone"/>=milestone reference + <see cref="OldId"/> / <see cref="NewId"/>.</item>
             /// <item><see cref="Kind.ChildParentRecordingRewrite"/>: <see cref="Recording"/>=child + <see cref="OldId"/> / <see cref="NewId"/> of its <c>ParentRecordingId</c>.</item>
+            /// <item><see cref="Kind.LostRecordingRetag"/>: <see cref="Action"/>=GameAction reference + <see cref="OldId"/> / <see cref="NewId"/> of its <c>LostRecordingId</c>.</item>
             /// </list>
             /// </summary>
             internal struct Entry
@@ -338,6 +340,10 @@ namespace Parsek
                     case Kind.LedgerActionRetag:
                         if (e.Action != null)
                             e.Action.RecordingId = e.OldId;
+                        break;
+                    case Kind.LostRecordingRetag:
+                        if (e.Action != null)
+                            e.Action.LostRecordingId = e.OldId;
                         break;
                     case Kind.MilestoneRetag:
                         if (e.Milestone != null)
@@ -1106,6 +1112,17 @@ namespace Parsek
                     a.RecordingId = tip.RecordingId;
                     result.ActionsRetagged++;
                 }
+                // The origin's own ship, lost to another flight after the rewind UT: that ending
+                // is TIP's, and the merge flies the ship again.
+                result.ActionsRetagged += Ledger.RetagLostRecordingId(
+                    origin.RecordingId, tip.RecordingId, rewindUT,
+                    a => snapshot.Ledger.Add(new SplitMutationLedger.Entry
+                    {
+                        EntryKind = SplitMutationLedger.Kind.LostRecordingRetag,
+                        Action = a,
+                        OldId = origin.RecordingId,
+                        NewId = tip.RecordingId,
+                    }));
                 if (result.ActionsRetagged > 0)
                     Ledger.BumpStateVersion();
                 if (openCrewIntervalsByEndUT > 0)
@@ -1385,7 +1402,8 @@ namespace Parsek
             {
                 for (int i = snapshot.Ledger.Count - 1; i >= 0; i--)
                 {
-                    if (snapshot.Ledger[i].EntryKind == SplitMutationLedger.Kind.LedgerActionRetag)
+                    if (snapshot.Ledger[i].EntryKind == SplitMutationLedger.Kind.LedgerActionRetag
+                        || snapshot.Ledger[i].EntryKind == SplitMutationLedger.Kind.LostRecordingRetag)
                         hadLedgerActionRetag = true;
                     SplitMutationLedger.Undo(snapshot.Ledger[i]);
                 }

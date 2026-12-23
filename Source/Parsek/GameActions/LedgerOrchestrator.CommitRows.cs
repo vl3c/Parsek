@@ -698,6 +698,10 @@ namespace Parsek
                 // end delivered twice collapses to one, two owning trees keep both.
                 case GameActionType.VesselEnded:
                     return a.RecordingId ?? "";
+                // VesselDestroyed: per (flight that did it, lost ship's recording); one flight
+                // can destroy two ships in one instant.
+                case GameActionType.VesselDestroyed:
+                    return (a.RecordingId ?? "") + "|" + (a.LostRecordingId ?? "");
                 // ResourceScanUnlocked: per (body, biome). The default "" would collapse
                 // two bodies or two biomes unlocked at the same UT into one row.
                 case GameActionType.ResourceScanUnlocked:

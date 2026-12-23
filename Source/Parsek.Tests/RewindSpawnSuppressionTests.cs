@@ -21,11 +21,32 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            VesselNameStore.ResetForTesting();
+        }
+
+        private const uint RoverPid = 110406740u;
+        private const string OwnGuid = "11111111111111111111111111111111";
+        private const string RelaunchGuid = "22222222222222222222222222222222";
+
+        private static void SetLiveVessels(params (uint pid, string guid)[] vessels) =>
+            GhostPlaybackLogic.SetLiveVesselsOverrideForTesting(() => vessels);
+
+        private static Recording MakeRewoundRover()
+        {
+            Recording rec = MakeRecording(
+                "rewound-rover", "Rover A", RoverPid, "tree-rover", startUT: 31.0, endUT: 1829.9);
+            rec.RecordedVesselGuid = OwnGuid;
+            rec.SpawnSuppressedByRewind = true;
+            rec.SpawnSuppressedByRewindReason =
+                ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
+            rec.SpawnSuppressedByRewindUT = 30.0;
+            return rec;
         }
 
         public void Dispose()
         {
-            GhostPlaybackLogic.ResetLiveSameCraftOverrideForTesting();
+            GhostPlaybackLogic.ResetLiveVesselsOverrideForTesting();
+            VesselNameStore.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -120,7 +141,7 @@ namespace Parsek.Tests
         public void ShouldSpawnAtRecordingEnd_SameRecordingMarker_StandaloneNoLiveLaunch_LiftsAndSpawns()
         {
             // The fix: a STANDALONE Rewind-to-Launch target the player did not re-fly
-            // (no live same-craft vessel present) must still materialize its recorded
+            // (its recorded ship is not in the world) must still materialize its recorded
             // terminal. The same-recording block lifts and the recording falls through
             // to the normal spawn gates (Landed terminal + snapshot → needsSpawn=true).
             // The decision stays pure: the marker is preserved, not mutated.
@@ -155,9 +176,8 @@ namespace Parsek.Tests
         [Fact]
         public void ShouldSpawnAtRecordingEnd_SameRecordingMarker_StandaloneLiveLaunchPresent_StaysBlocked()
         {
-            // A live same-craft vessel IS present (a genuine re-fly / relaunch in
-            // progress). The block must stay absolute so the rewound vessel cannot
-            // respawn next to the re-flight (the original #573 protection).
+            // The recorded ship itself IS in the world: the block must stay absolute so it
+            // is never there twice (the original #573 protection).
             var rec = MakeRecording(
                 "standalone-target-reflight",
                 "Kerbal X",
@@ -184,7 +204,7 @@ namespace Parsek.Tests
         [Fact]
         public void ShouldSpawnAtRecordingEnd_SameRecordingMarker_ChainTarget_StaysBlockedWithoutLiveLaunch()
         {
-            // A CHAIN rewind target stays blocked even with no live same-craft vessel:
+            // A CHAIN rewind target stays blocked even with its ship not in the world:
             // a continuation tip can resurrect via the chain-tip spawn path, which is
             // the #573 phantom class. Only standalone targets are liftable.
             var rec = MakeRecording(
@@ -870,11 +890,11 @@ namespace Parsek.Tests
         // ----------------------------------------------------------------
         // Scene-agnostic #573 rewind lift: the Space Center (KSC) spawn path.
         // The original fix (PR #1068) was flight-only; ShouldSpawnAtKscEnd now
-        // routes the standalone-no-live-craft lift through the same shared
+        // routes the standalone lift through the same shared
         // resolver (GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence)
         // so a rewound-then-abandoned standalone target re-materializes while the
         // player watches its ghost from the Space Center / Tracking Station. The
-        // live-craft scan is injected via SetLiveSameCraftOverrideForTesting so
+        // live vessel list is injected via SetLiveVesselsOverrideForTesting so
         // these stay pure xUnit (no FlightGlobals).
         // ----------------------------------------------------------------
 
@@ -893,8 +913,8 @@ namespace Parsek.Tests
                 ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
             rec.SpawnSuppressedByRewindUT = 50.0;
 
-            // No live same-craft vessel: the player rewound to launch and did NOT re-fly.
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ => false);
+            // Nothing of this craft is in the world: the player rewound and did NOT launch it again.
+            SetLiveVessels();
 
             var result = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
 
@@ -913,7 +933,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShouldSpawnAtKscEnd_StandaloneSameRecordingMarker_LiveCraftPresent_StaysBlocked()
+        public void ShouldSpawnAtKscEnd_StandaloneSameRecordingMarker_OwnShipLive_StaysBlocked()
         {
             var rec = MakeRecording(
                 "ksc-standalone-reflight",
@@ -927,10 +947,10 @@ namespace Parsek.Tests
                 ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
             rec.SpawnSuppressedByRewindUT = 50.0;
 
-            // A live same-craft vessel IS present (a genuine re-fly / relaunch in
-            // progress): the block must stay absolute so the rewound vessel cannot
-            // respawn next to the re-flight (the original #573 protection).
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ => true);
+            // The recorded ship ITSELF is in the world (same number, same launch): the
+            // block must stay so it is never there twice.
+            rec.RecordedVesselGuid = OwnGuid;
+            SetLiveVessels((rec.VesselPersistentId, OwnGuid));
 
             var result = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
 
@@ -956,10 +976,10 @@ namespace Parsek.Tests
             rec.SpawnSuppressedByRewindUT = 50.0;
 
             // Even with no live craft, a CHAIN target stays blocked: the resolver never
-            // consults the live-craft scan for chain targets (a continuation tip can
+            // consults the live vessel list for chain targets (a continuation tip can
             // resurrect via the chain-tip spawn path, the #573 phantom class). Only
             // standalone targets are liftable.
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ => false);
+            SetLiveVessels();
 
             var result = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
 
@@ -969,46 +989,91 @@ namespace Parsek.Tests
         }
 
         // ----------------------------------------------------------------
-        // #16 triage verdict: the rewind-suppression live-craft scan is
-        // DELIBERATELY pid-only and must stay that way.
-        //
-        // The live re-flight this block exists to protect against IS a
-        // same-craft stranger by construction: relaunching the rewound craft
-        // reuses the craft-baked persistentId and gets a FRESH launch Guid. A
-        // launch-Guid gate here would therefore lift the block during exactly
-        // the re-fly it must hold for and resurrect the #573 duplicate. The
-        // accepted cost is the narrower case below (a preserved unrelated
-        // launch of the same craft holds the block), which is why the held
-        // decision is logged rather than silent.
+        // S12-G1 (todo DESIGN-REVIEW-2026-12-23): the live check asks for the recorded
+        // SHIP, not for its craft. Stock gives every launch of one craft file the same
+        // persistentId, so a relaunch after a rewind used to hold the first ship back for
+        // as long as the second one existed. The timeline is append-only: a relaunch adds
+        // a flight and replaces none, so both ships must stand there. The recorded ship
+        // itself (same launch guid, a guid linked to it, or a guid nobody knows) still
+        // holds the block: it is never in the world twice.
         // ----------------------------------------------------------------
 
         [Fact]
-        public void ResolveRewindSuppressionLiveLaunchPresence_LiveSameCraftPresent_HoldsBlockAndLogsIt()
+        public void ShouldSpawnAtKscEnd_RewoundFlight_RelaunchOfTheSameCraftLive_Spawns()
         {
-            var rec = MakeRecording(
-                "held-standalone",
-                "Kerbal X",
-                3620499050u,
-                treeId: null,
-                startUT: 0.0,
-                endUT: 182.766);
-            rec.RecordedVesselGuid = "11111111-1111-1111-1111-111111111111";
-            rec.SpawnSuppressedByRewind = true;
-            rec.SpawnSuppressedByRewindReason =
-                ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
-            rec.SpawnSuppressedByRewindUT = 50.0;
+            Recording rec = MakeRewoundRover();
+            SetLiveVessels((RoverPid, RelaunchGuid));
 
-            // A live vessel shares the craft-baked pid. Whether it is the genuine
-            // re-flight or a preserved unrelated launch of the same craft, the resolver
-            // reports "present" and the block stays closed - pid-only by design.
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ => true);
+            var result = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
 
-            Assert.True(GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec));
+            Assert.True(result.needsSpawn,
+                $"The first ship must come back beside a relaunch of its craft. Got reason='{result.reason}'.");
+            Assert.True(rec.SpawnSuppressedByRewind);
+            Assert.Contains(logLines, l =>
+                l.Contains("[Rewind]") &&
+                l.Contains("same-recording spawn suppression lifted") &&
+                l.Contains("otherLaunchesOfCraft=1"));
+        }
+
+        [Fact]
+        public void ShouldSpawnAtTrackingStationEnd_RewoundFlight_RelaunchOfTheSameCraftLive_Spawns()
+        {
+            Recording rec = MakeRewoundRover();
+            SetLiveVessels((RoverPid, RelaunchGuid));
+
+            var result = GhostMapPresence.ShouldSpawnAtTrackingStationEnd(rec, rec.EndUT + 1, chains: null);
+
+            Assert.True(result.needsSpawn,
+                $"The first ship must come back beside a relaunch of its craft. Got reason='{result.reason}'.");
+        }
+
+        [Fact]
+        public void IsNearbySpawnCandidateEligible_RewoundFlight_RelaunchOfTheSameCraftLive_IsListed()
+        {
+            Recording rec = MakeRewoundRover();
+            SetLiveVessels((RoverPid, RelaunchGuid));
+
+            Assert.True(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
+                rec, currentUT: 60.0, chains: null));
+        }
+
+        [Fact]
+        public void ShouldSpawnAtKscEnd_RewoundFlight_RelaunchAndOwnShipLive_StaysBlocked()
+        {
+            Recording rec = MakeRewoundRover();
+            SetLiveVessels((RoverPid, RelaunchGuid), (RoverPid, OwnGuid));
+
+            var result = GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1);
+
+            Assert.False(result.needsSpawn);
+            Assert.Contains("#573", result.reason);
             Assert.Contains(logLines, l =>
                 l.Contains("[Rewind]") &&
                 l.Contains("same-recording spawn suppression HELD"));
             Assert.DoesNotContain(logLines, l =>
                 l.Contains("same-recording spawn suppression lifted"));
+        }
+
+        [Fact]
+        public void ShouldSpawnAtKscEnd_RewoundFlight_LiveShipLinkedToIt_StaysBlocked()
+        {
+            // The ship resumed or respawned under a fresh guid is still the recorded ship.
+            Recording rec = MakeRewoundRover();
+            VesselNameStore.AddLink(RelaunchGuid, OwnGuid, VesselIdentityLinkKind.Spawn, "test");
+            SetLiveVessels((RoverPid, RelaunchGuid));
+
+            Assert.False(GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1).needsSpawn);
+        }
+
+        [Fact]
+        public void ShouldSpawnAtKscEnd_RewoundFlight_LaunchUnknown_StaysBlocked()
+        {
+            // No launch guid to compare: nothing proves the live vessel is another ship.
+            Recording rec = MakeRewoundRover();
+            rec.RecordedVesselGuid = null;
+            SetLiveVessels((RoverPid, RelaunchGuid));
+
+            Assert.False(GhostPlaybackLogic.ShouldSpawnAtKscEnd(rec, rec.EndUT + 1).needsSpawn);
         }
 
         [Fact]
@@ -1026,10 +1091,10 @@ namespace Parsek.Tests
                 endUT: 182.766);
 
             bool scanned = false;
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ =>
+            GhostPlaybackLogic.SetLiveVesselsOverrideForTesting(() =>
             {
                 scanned = true;
-                return false;
+                return Array.Empty<(uint, string)>();
             });
 
             Assert.True(GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec));
@@ -1059,7 +1124,7 @@ namespace Parsek.Tests
             rec.SpawnSuppressedByRewindReason =
                 ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
             rec.SpawnSuppressedByRewindUT = 30.0;
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ => false);
+            SetLiveVessels();
 
             Assert.True(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
                 rec, currentUT: 60.0, chains: null));
@@ -1067,7 +1132,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void IsNearbySpawnCandidateEligible_StandaloneRewindTarget_LiveCraftPresent_IsNotListed()
+        public void IsNearbySpawnCandidateEligible_StandaloneRewindTarget_OwnShipLive_IsNotListed()
         {
             var rec = MakeRecording(
                 "rsc-standalone-reflight",
@@ -1079,7 +1144,8 @@ namespace Parsek.Tests
             rec.SpawnSuppressedByRewind = true;
             rec.SpawnSuppressedByRewindReason =
                 ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(_ => true);
+            rec.RecordedVesselGuid = OwnGuid;
+            SetLiveVessels((rec.VesselPersistentId, OwnGuid));
 
             Assert.False(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
                 rec, currentUT: 60.0, chains: null));
