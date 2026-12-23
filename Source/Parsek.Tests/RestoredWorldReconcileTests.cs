@@ -213,18 +213,37 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void MergeMissingClusterParts_AddsOnlyAbsentParts_LiveProgressKept()
+        public void MergeStoredClusterParts_AddsAbsentParts_LiveProgressKept()
         {
             ConfigNode live = Cluster(500, ClusterPart(500, null, 0, 1), ClusterPart(600, null, 9, 1));
             ConfigNode remapped = Cluster(500, ClusterPart(500, null, 0, 2), ClusterPart(600, null, 1, 2), ClusterPart(700, null, 2, 2));
 
-            int added = GroundScienceClusterCopy.MergeMissingClusterParts(live, remapped);
+            Assert.True(GroundScienceClusterCopy.MergeStoredClusterParts(live, remapped, out int added, out int restored));
 
             Assert.Equal(1, added);
+            Assert.Equal(0, restored);
             Assert.Equal(new List<uint> { 500, 600, 700 }, GroundScienceClusterCopy.ClusterPartIds(live));
             ConfigNode kept600 = live.GetNode("MANNEDSCIENCEPARTS").GetNodes("MANNEDSCIENCEPART")[1].GetNode("EXPERIMENT");
             Assert.Equal("9", kept600.GetValue("TotalScienceGenerated"));
-            Assert.Equal(0, GroundScienceClusterCopy.MergeMissingClusterParts(live, remapped));
+            Assert.False(GroundScienceClusterCopy.MergeStoredClusterParts(live, remapped, out _, out _));
+        }
+
+        [Fact]
+        public void MergeStoredClusterParts_PartStockConnectedWithNoProgress_TakesTheStoredEntry()
+        {
+            // An experiment that spawns loaded beside its running station: stock connects it at
+            // once, under its new id, as a new experiment that has generated nothing.
+            ConfigNode live = Cluster(500, ClusterPart(500, null, 0, 1), ClusterPart(600, NewGuidA, 0, 1));
+            ConfigNode remapped = Cluster(500, ClusterPart(500, null, 0, 2), ClusterPart(600, NewGuidA, 4.75, 2));
+
+            Assert.True(GroundScienceClusterCopy.MergeStoredClusterParts(live, remapped, out int added, out int restored));
+
+            Assert.Equal(0, added);
+            Assert.Equal(1, restored);
+            Assert.Equal(new List<uint> { 500, 600 }, GroundScienceClusterCopy.ClusterPartIds(live));
+            Assert.Equal(4.75, GroundScienceClusterCopy.SumScienceGenerated(live));
+            // The second pass finds nothing to do: the entry now carries its progress.
+            Assert.False(GroundScienceClusterCopy.MergeStoredClusterParts(live, remapped, out _, out _));
         }
 
         [Fact]

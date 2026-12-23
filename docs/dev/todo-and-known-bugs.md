@@ -22,6 +22,24 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~GHOST-WATERFALL-PLUMES~~: replayed engines and thrusters show the Waterfall plume the real part shows [DONE 2026-12-23, PR 3487, on the owner's go of 2026-12-22, which reverses his ruling of 2026-11-21; flown green]
+
+What it does: in flight, a ghost of a part with `ModuleWaterfallFX` builds that part's own Waterfall effects and drives them from the recorded engine and thruster power, the air, the speed and Waterfall's own randomness. Contract: `docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts".
+
+Left out on purpose, each named in the `Waterfall plume plan` log line of the part where it applies:
+- An effect with a particle asset, a scrolling texture or a `custom` / `velocity` controller is not drawn. No effect of the installs `modded-compat` and `steam-mirror` has one (538 and 539 effects parsed, 0 left out).
+- An engine started again after a cut to zero throttle shows its ignition flash again, because the recording holds its power and not its on / off switch. Gimbal-driven bends stay straight.
+- The Space Center view and the VAB preview keep the particle flame, as Waterfall itself draws only in flight.
+
+Flights: MC-1 `2026-12-23_0012` PARSEK-FAIL (8 of 10 pass, 1 designed skip). Driving 100 lit engines took 0.64 ms a frame. The failing cell counted meshes the config packs turn off with a brightness of 0 (drawn black by Waterfall too; the ghost now leaves them out) and lit engines of a recording with no engine event (a debris rule the test did not allow for). PP-8 `2026-12-23_0014` (first build): 50 of 60 full-throttle plumes and all thrusters alike, 13 of 42 low-throttle ones. The rest had one cause: the ghost named the plume model without Unity's `(Clone)`, so its root's size, position, material and brightness were never applied (too wide and short at low throttle, a solid bar on the Nerv, RAPIER and Vector). Fixed. On the fixed build MC-1 `2026-12-23_0126` PASS and PP-8 `2026-12-23_0128`: 154 pass, 7 warn, 3 fail of 164. PP-6 `2026-12-23_0153` (jets in the air) PASS: 14 pass, 2 warn, 2 fail of 18, and the two fails show no difference in the pictures.
+
+Left as it is:
+- `restock-engine-schnauzer-1` with ReStock and Waterfall: its config names a parent the model lacks, so the real engine shows no flame at all. The ghost keeps the recovered particle flame.
+- `restock-engine-cherenkov`, seen from straight behind: a nearly black disc on both sides, smaller on the ghost.
+- The Juno's plume is too faint to photograph on either side, so no picture proves it; MC-1 shows its ghost plume lights and goes out.
+
+---
+
 ## ~~LEASE-NO-WAITING-ORDER~~: a freed KSP copy went to whichever session asked at the right second, so a short lane could wait for hours [FILED 2026-12-23, about 15 threads on 3 copies, one single-lane thread waiting since 02:10; FIXED 2026-12-23, branch `ksp-copy-waiting-list`; Python cells; harness, small]
 
 - Fix: a claim refused because the copies are taken keeps a place on a waiting list, a freed place goes to the longest waiting worktree that could take it, and one that stops asking for five minutes drops out. `ksp_lease.py claim --wait MINUTES` asks in turn by itself. Contract: `harness/README.md` -> "Copy leases", "Waiting in turn".
@@ -604,13 +622,37 @@ Fix: the bucket is 0.00001 degree (5.6 cm on Duna, 10 cm on Kerbin), so each rec
 
 ---
 
-## REWATCH-MARKER-OVER-KERBAL: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna), OPEN: what draws it is not known; diagnostic added, branch `claude/project-thread-69p761` (1.0.6), xUnit `ScreenMarkerProbeTests`; rewatch, UI, low]
+## ~~REWATCH-MARKER-OVER-KERBAL~~: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna); cause FOUND and FIXED 2026-12-22, branch `claude/project-thread-69p761` (1.0.6); xUnit `MapNodeRefreshHidePatchTests`; lanes MRW-14 green `2026-12-22_2245` and MRW-21 green `2026-12-23_0158` (the type of a linked part); rewatch, UI, low]
 
-Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin. Same size in both shots though the kerbal is twice as large in one, so it is a screen UI element, not a mesh. The watch camera looks at the ghost's origin, so it may be stuck to the screen centre instead.
+Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin.
 
-Ruled out: Parsek's map markers (drawn only with the map open) and ghost labels (text only); a stock label of Bob's map ghost (he had none: `Skipped ghost map ... terminal=Boarded`); a stock label of the camera drone while it is the active vessel (stock `VesselLabels.ProcessLabel` disables the active vessel's label, and the drone is held 20 m above the ground). Left: another stock `VesselLabel` or `MapNode` shown at the wrong place, or another mod's UI. The KSP.log holds nothing about it, so nothing was hidden on a guess.
+What it is: a stock map node (`MapNode`) that was never updated. Its prefab shows `OrbitIcons_Pe` (that pentagon) at the middle of the screen, where the watch camera holds the ghost. The screen marker probe names it in the archived flights `2026-12-22_0235_MRW-14` and `2026-12-22_0248_MRW-18`: `path=MainCanvas/nodeCanvasContainer/Go-ob ED Monitor Map Node/Sprite sprite=OrbitIcons_Pe`, at the screen centre, one per placed science part. Not the F4 vessel labels, which were on: their sprites are half transparent corner brackets with range text.
 
-Next: `WatchModeController.SampleScreenMarkers` logs, every 5 s while a ghost is watched in the flight view (also paused, verbose logging on), `[CameraFollow] Screen marker probe: ...` with every small UI graphic near the ghost or the screen centre: object path, sprite, owning vessel label or map node, canvas. When the marker shows again, read that line: it names the object to hide, and `near=0` means it is not Unity UI (IMGUI or a mesh).
+Cause (KSP 1.12.5 and KSPCommunityFixes 1.41.1, decompiled). A placed science part Parsek spawns before its control station names no controller, so stock types its vessel `DeployedScienceController` as its module starts and calls `OrbitRendererBase.RefreshMapObject`, which makes the part a map node. Plain stock hides a new node in the same frame's `LateUpdate`; KSPCommunityFixes' `DisableMapUpdateInFlight` skips that LateUpdate while the map is closed and hides nodes only as a renderer starts, so this one stays until the map is opened. On our side, `GroundScienceClusterRestore` linked the parts to the station 1 s after its spawn, before stock's own scan at 2 s, and left out the type change stock makes when it links one, so the parts kept a station's type and marker for good.
+
+Fix: `MapNodeRefreshHidePatch` (postfix on `RefreshMapObject`) hides the nodes it leaves active in flight with the map closed, the way KSPCommunityFixes does at a start; opening the map shows them again. `RetypeLinkedPartVesselCore` gives a linked part's vessel `DeployedSciencePart`, with stock's own refresh and rename event. The `GroundScienceRestore` cell checks the type. A save made before the fix keeps the station type on parts already linked there (map marker only, the science works); no repair for it. The probe (`WatchModeController.SampleScreenMarkers`) stays: MRW-14 reads it.
+
+---
+
+## ~~REWATCH-REFUSED-LONG-PATH~~: a rewatch did not start in a game with a long folder or save name [FILED and FIXED 2026-12-23, found by lane MRW-21 (`2026-12-22_2347`, INVALID) on the install copy `stock-minimal-2`, branch `claude/project-thread-69p761` (1.0.6); xUnit `ReturnPointPaths_ResolveTheGameFolder_SoTheCopyFitsWindowsPathLimit`; MRW-21 green on that same copy `2026-12-23_0158`; rewatch, medium]
+
+Seen: `[Rewatch] return point failed DirectoryNotFoundException: Could not find a part of the path ...`, `Aborted phase=Preparing reason=return-point-copy-failed`; the save itself is not touched. The path of the file that failed is 260 characters, and Windows takes at most 259; the same lane on `stock-minimal` (258) started. The files that reach the limit are quarantined recording versions, `_versions/_quarantine/<date>/<id>.<hash>_vessel.craft`, which the copy holds under `GameData/Parsek/PluginData/Rewatch/<save>/copy/`.
+
+Cause: KSP names its own folder as `<game>/KSP_x64_Data/../`, and those 16 characters count.
+
+Fix: `RewatchReturnPoint` resolves the game folder first (`ReturnPointsRootUnder`, `SaveDirUnder`). In a default Steam install (`C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program/`) that raises the longest save name that fits, with such a file in the save, from about 22 to about 38 characters. A longer one is still refused with the same message and an untouched save; no report of one.
+
+---
+
+## ~~GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS~~: a placed experiment that came back beside its running station started its science from zero [FILED and FIXED 2026-12-23, found by lane MRW-21's first flight (`2026-12-22_2306`), branch `claude/project-thread-69p761` (1.0.6); xUnit `MergeStoredClusterParts_PartStockConnectedWithNoProgress_TakesTheStoredEntry`; MRW-21 green `2026-12-23_0158` on a station with no science, RLH-7 green `2026-12-23_0207` on a later part joining with the science it had made; career, rewind, medium]
+
+Seen: after a rewind, an experiment that spawns within loading range of its station, after the station, gets its own cluster pass and nothing is restored (every counter of the pass 0).
+
+Cause (KSP 1.12.5, decompiled). The spawn unlinks the part. `ModuleGroundSciencePart.OnStart` finds `ControlUnitId == 0` and fires `onGroundSciencePartDeployed`; the running station's `ModuleGroundExpControl.OnGroundSciencePartDeployed` links it at once and `DeployedSciencePart.Spawn` puts a new experiment with `TotalScienceGenerated = 0` in the cluster under the part's new id. Our merge added only the parts the live cluster lacks, by id, so the stored entry with the real progress was dropped and the experiment could earn the same science again. An experiment that spawns unloaded (the Space Center) or before its station was not affected.
+
+Fix: `GroundScienceClusterCopy.MergeStoredClusterParts` also takes the stored entry of a part whose live experiment has generated less than the stored one. Progress only rises, so a part that carries its own keeps it. The pass line gains `unchanged=`, and a pass with nothing to do logs `DeployedScience cluster already up to date`.
+
+Not changed: a station the restored save holds itself is still left alone (`leftAlone`), so an experiment placed there after the rewind point and spawned beside it keeps stock's new entry. Not measured: an experiment with progress that spawns loaded beside its running station (MRW-21's station has made none; RLH-7's part joins unloaded, at the Space Center).
 
 ---
 
@@ -808,7 +850,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~REAIM-ARRIVAL-WAIT-READS-AS-JUMP: the map check calls a looped landing's arrival a jump, and a few missions do wait in open space and jump~~ DONE 2026-12-22 (found by V3L `2026-12-22_2225` and V3L2 `2026-12-22_2233` on build 1ca784aa75; branch `claude/arrival-wait-1797981245`, 1.0.6; lanes extended, re-flights owed; missions, re-aim, map render tracer, medium)
+## ~~REAIM-ARRIVAL-WAIT-READS-AS-JUMP: the map check calls a looped landing's arrival a jump, and a few missions do wait in open space and jump~~ DONE 2026-12-22 (found by V3L `2026-12-22_2225` and V3L2 `2026-12-22_2233` on build 1ca784aa75; branch `claude/arrival-wait-1797981245`, 1.0.6; lanes extended, both green 2026-12-23; missions, re-aim, map render tracer, medium)
 
 - What was read: `seam-crossing ... from=Sun to=Duna verdict=jump ratio=0.0616 gap=2949980m` and `from=Sun to=Eve verdict=jump ratio=0.0357 gap=3036273m`, where a looped landing waits for its planet to turn (12,253 s at Duna, 7,245 s at Eve). Both flights passed: no line required the crossing.
 - The two readings are the instrument. The clock stands exactly on the SOI entry, which is the first instant of the planet's leg (legs are half-open), so the ship waits on the planet's leg and moves with it. The census compared the ship's last place around the Sun with the planet on the first frame of the new leg, and at 10000x that frame was 383 s (Duna) and 276 s (Eve) into the wait: 2,949,980 m is 382.6 s of Duna's own motion at 7,710 m/s, 3,036,273 m is 276.0 s of Eve's at 11,003 m/s.
@@ -818,7 +860,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Tests: `ArrivalHoldSeamTests` (every unit and window, the lanes' own warp steps, a unit that rounds short, 20000 random clocks) and three cells of `SeamCrossingTrackerTests`; each half of the fix fails them when taken out.
 - Not this: arrivals that do not turn (moon tours, stations, duna-one) keep their 0.9 to 1.34 radii change AT the entry, REAIM-SOI-EDGE-ARRIVAL-JUMP and step S5.
 - V3L2 PASS `2026-12-23_0012`, clean at 39 m. V3L `2026-12-23_0026` PARSEK-FAIL (build 091d3bfa7c) with both edges clean (44 m, 39 m) and 60 `unmeasured` lines after them, the third part of the instrument: a ghost's loop shift is registered each half second, so during the wait the census's recorded instant ran on 25 s and fell back, and it took the same ship for a new launch each time and counted every edge again. `SeamCrossingTracker.SameLaunch` now goes by the loop's own launch name on one map vessel (`AWaitingShip_IsOneFlight_WhileItsShiftLagsTheClock`, red without it on Eve 3).
-- Owed: V3L again. It must print `from=Sun to=Eve|Duna verdict=clean ratio=0.00..`, with no `jump` or `unmeasured`, and no icon jump or line blink over the new 50x steps at both ends of the wait.
+- V3L PASS `2026-12-23_0231` (build fae65112b2): both edges clean (7 m, 39 m), `measured=2 unmeasured=0`.
 
 ---
 
@@ -990,9 +1032,11 @@ Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Left: the 
 
 ---
 
-## MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed [FILED 2026-12-23 while flying SCN-1; OPEN; read from the code, NOT seen in game; rewind, mods, low]
+## ~~MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed~~ [FILED 2026-12-23 while flying SCN-1; FIXED the same day, branch `claude/project-thread-flv94y`; lanes SCN-2 and SCN-3 flown green (`2026-12-23_0213`, `2026-12-23_0217`); rewind, mods, low]
 
-KSP adds the scenario module of a newly installed mod (SCANsat's `SCANcontroller`) to an existing save in `GamePersistence.UpdateScenarioModules`. The main menu's load and stock's F9 call it (decompiled `QuickSaveLoad.onQuickloadPipelineFinished`); Parsek's own loads of an older save do not: `RewindLauncher` (Rewind to Launch, Warp back), `RewindInvoker` (Re-Fly) and `RevertInterceptor` (the discard's return). So after a rewind to before the mod was installed the mod has no scenario until the save is loaded from the main menu. Seen on the harness's direct flight load of a save made without SCANsat, which skips the call too. What Parsek filed for such a mod is not lost: it is given back at that next load. Fix: the same call in the three loads, before the game is written as `persistent.sfs`, with one lane per kind of load.
+KSP adds the scenario module of a newly installed mod (SCANsat's `SCANcontroller`) to an existing save in `GamePersistence.UpdateScenarioModules`. The main menu's load and stock's F9 call it (decompiled `QuickSaveLoad.onQuickloadPipelineFinished`); Parsek's own loads of an older save do not: `RewindLauncher` (Rewind to Launch, Warp back), `RewindInvoker` (Re-Fly) and `RevertInterceptor` (the discard's return). So after a rewind to before the mod was installed the mod has no scenario until the save is loaded from the main menu. Seen on the harness's direct flight load of a save made without SCANsat, which skips the call too. What Parsek filed for such a mod is not lost: it is given back at that next load.
+
+Fix: `RewindMissingScenarios.AddTo` makes the same call in the three loads, right after the live difficulty settings are installed and before the game is started or written as `persistent.sfs`, and logs the modules it added (`scenario modules the save lacked: added=N [names]`). A source gate in `DifficultySettingsCarryTests` holds the call and its place in each load. Lanes: SCN-2 (Rewind to Launch) and SCN-3 (Re-Fly, then Discard Re-Fly), each from a save made without SCANsat, then a scan at the Space Center.
 
 ---
 
@@ -1025,6 +1069,30 @@ Ranks 1 and 2, built 2026-12-22 (plan section 9; `docs/parsek-flight-recorder-de
 Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (KerbinSide Remastered), and Real Solar System with KSC Switcher.
 
 Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
+
+## ~~RESEARCHBODIES-SUPPORT: support ResearchBodies, planets hidden until they are found~~ [DONE 2026-12-23, PR 3494; owner go 2026-12-22 ("ResearchBodies yeah, we should support that also"), branch `claude/project-thread-w1jplc` (1.0.6); mods, career, medium]
+
+What breaks without support, from the mod's source (version 1.13.0): a replayed flight finds the planet it orbits and is paid and billed for it; after a rewind the mod forgets what was found while the flights that found it stay on the timeline; its science (reason `None`) and research bills (`Progression`) reach the ledger as nameless adjustments, so finding or researching a planet again after a rewind counts twice; its two-level Observatory was filed as level 3 and set again on every recalculation, firing stock's upgrade events each time.
+
+Built: the discovery fence and the money scope (`Patches/ResearchBodiesPatches.cs`, `GameActions/ModMoneyScope.cs`, `LiveOnlyIncome.DecideAbsorb` for costs and refunds) and the facility level count (`StockFacilityLevels.LevelCountOf`). Rule and details: `docs/dev/mod-compatibility-notes.md` "ResearchBodies", ledger design 3.15 item 9. xUnit `ModMoneyTests`, `ResearchBodiesPatchTests`, `ModFacilityLevelTests`.
+
+Found planets and research come back at their own date after a rewind: `ResearchBodiesProgressAdapter` on the shared mod progress rows (`ModProgressKeeper`), with `ResearchBodiesLive` / `ResearchBodiesProgress`; xUnit `ResearchBodiesLiveTests`, `ResearchBodiesProgressTests`. A find belongs to no flight, like the science it paid. Test install `modded-discovery`, lane RBD-1 (five in-game cells over the mod's own methods).
+
+RBD-1 PASS `2026-12-23_0200` (five of five cells). Not flown: the mod's monthly bill for a ship that stays at a planet, and the mod added to a running career.
+
+Accepted: the money stays on the timeline when a Re-Fly replaces the flight that found the planet, like all mission and mod income; finding it again is not paid twice. After a rewind to before a stopped research plan, the refund returns at its date and the research stays; stopping that plan again is not refunded a second time.
+
+---
+
+## TIMELINE-BREAK-FORGETS-WHICH-TIMELINE-THE-SAVE-CAME-FROM: a mod reward earned after two rewinds can be taken back as a repeat [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
+
+Two launches at UT 50 and UT 250, a mission or mod reward of 1000 at UT 200. The player rewinds to the first launch, lets the clock run past 250, then rewinds to the second launch, whose save already holds the reward of UT 200, and earns the same reward again at UT 300. Stock pays it, and `LiveOnlyIncome.DecideAbsorb` takes it back: a `TimelineBreak` holds only the UT it loaded, not the timeline that save was made on, so `IsOnTimeline` counts the reward of UT 200 as another timeline's. The same order can take back the refund of a second ResearchBodies plan. Fix: record on the break which timeline the loaded save belongs to and follow that lineage (an additive key). Shown by unit test in the review, for income on main and for refunds.
+
+## MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK: the fee of a contract that charges for accepting it is not held back ahead of its date [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
+
+Contract packs charge for an accept with a negative advance (Contract Configurator's `advanceFunds`; ResearchBodies' research contracts take 50,000 or 100,000 funds). `FundsModule` skips it on purpose: stock takes the money and the stock pool reference files what it took as a kept `StockPoolAdjustment`, so the total is right and comes back at its date after a rewind. What is missing: after a rewind the fee is not held back from spending ahead of its date like a purchase, and the Timeline does not name it. A fix must tell accepts of older saves apart (they already have their adjustment, so charging the row takes the fee twice) and charge only what stock took (stock's `Funding.AddFunds` stops at 0).
+
+---
 
 ## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
 

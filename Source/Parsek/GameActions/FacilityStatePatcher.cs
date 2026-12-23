@@ -144,7 +144,9 @@ namespace Parsek
 
                 int currentLevel = facility.FacilityLevel;
 
-                FacilityLevelDecision decision = ResolveFacilityLevelPatch(currentLevel, targetLedgerLevel);
+                FacilityLevelDecision decision = ResolveFacilityLevelPatch(
+                    currentLevel, targetLedgerLevel, facility.MaxLevel);
+                targetLevel = decision.TargetKspLevel;
                 if (!decision.ShouldWrite)
                 {
                     skippedCount++;
@@ -552,11 +554,17 @@ namespace Parsek
         /// <summary>
         /// Resolves a facility's level patch outcome from the live KSP level + the ledger tier.
         /// Mirrors <see cref="PatchFacilities"/>: map the ledger tier to a KSP level, then write
-        /// iff it differs from the current KSP level. Pure.
+        /// iff it differs from the current KSP level. A target above the live building's own
+        /// <paramref name="maxKspLevel"/> means its highest level: stock's setLevel stops there
+        /// too (decompiled KSP 1.12.5), but fires the upgrade events each time it is asked. A
+        /// facility with no levels loaded (0) is not capped. Pure.
         /// </summary>
-        internal static FacilityLevelDecision ResolveFacilityLevelPatch(int currentKspLevel, int ledgerLevel)
+        internal static FacilityLevelDecision ResolveFacilityLevelPatch(
+            int currentKspLevel, int ledgerLevel, int maxKspLevel = 0)
         {
             int targetKspLevel = ToKspFacilityLevel(ledgerLevel);
+            if (maxKspLevel > 0 && targetKspLevel > maxKspLevel)
+                targetKspLevel = maxKspLevel;
             return new FacilityLevelDecision(currentKspLevel != targetKspLevel, targetKspLevel);
         }
 

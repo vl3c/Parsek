@@ -347,12 +347,12 @@ namespace Parsek
                 }
                 case GameStateEventType.FacilityUpgraded:
                 {
-                    string levelInfo = FormatLevelChange(e.valueBefore, e.valueAfter);
+                    string levelInfo = FormatLevelChange(e.key, e.valueBefore, e.valueAfter);
                     return levelInfo != null ? $"\"{key}\" {levelInfo}" : $"\"{key}\"";
                 }
                 case GameStateEventType.FacilityDowngraded:
                 {
-                    string levelInfo = FormatLevelChange(e.valueBefore, e.valueAfter);
+                    string levelInfo = FormatLevelChange(e.key, e.valueBefore, e.valueAfter);
                     return levelInfo != null ? $"\"{key}\" {levelInfo}" : $"\"{key}\"";
                 }
                 case GameStateEventType.BuildingDestroyed:
@@ -428,13 +428,13 @@ namespace Parsek
             return $"\"{display}\" {verb}";
         }
 
-        private static string FormatLevelChange(double before, double after)
+        private static string FormatLevelChange(string facilityId, double before, double after)
         {
             if (before == 0 && after == 0)
                 return null;
             // KSP facility levels are normalized 0-1; convert to integer-ish levels
-            int lvBefore = (int)System.Math.Round(before * 2);
-            int lvAfter = (int)System.Math.Round(after * 2);
+            int lvBefore = StockFacilityLevels.LevelFromNormalized(facilityId, before) - 1;
+            int lvAfter = StockFacilityLevels.LevelFromNormalized(facilityId, after) - 1;
             return $"(lv {lvBefore} \u2192 {lvAfter})";
         }
 

@@ -99,9 +99,9 @@ namespace Parsek
         /// normalized facility level (0, 0.5, 1 for stock's three tiers), the same mapping
         /// the upgrade row converter uses, clamped to 1..3.
         /// </summary>
-        internal static int LedgerLevelFromNormalized(float normalizedLevel)
+        internal static int LedgerLevelFromNormalized(string facilityId, float normalizedLevel)
         {
-            return StockFacilityLevels.LedgerLevelFromNormalized(normalizedLevel);
+            return StockFacilityLevels.LedgerLevelFromNormalized(facilityId, normalizedLevel);
         }
 
         private static int ClampLedgerLevel(int level)
@@ -172,7 +172,7 @@ namespace Parsek
                     ledgerPaidFallbacks++;
                     continue;
                 }
-                result[kvp.Key] = LedgerLevelFromNormalized(kvp.Value);
+                result[kvp.Key] = LedgerLevelFromNormalized(kvp.Key, kvp.Value);
             }
             return result;
         }
