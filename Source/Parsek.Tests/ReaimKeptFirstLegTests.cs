@@ -1,0 +1,648 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using Parsek.Reaim;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A looped flight with a big burn round the Sun, aimed from that burn (KeptFirstLeg, steps 1 and 2 of
+    /// docs/dev/plans/plan-reaim-two-arc-trips.md): the recorded flights through the real unit builder, clock
+    /// and resolver on stock orbit objects, windows 0 to 10, with the switch on for the test only; then what
+    /// is refused, and that everything else is bit for bit what it is with the switch off.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ReaimKeptFirstLegTests : IDisposable
+    {
+        private const long Windows = 10;
+        private const string Return = "kerbin-return-recorded";
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+        private readonly ITestOutputHelper output;
+        private readonly List<string> lines = new List<string>();
+
+        public ReaimKeptFirstLegTests(ITestOutputHelper output) { this.output = output; Reset(); }
+
+        public void Dispose()
+        {
+            Reset();
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            RecordingStore.SuppressLogging = false;
+        }
+
+        private static void Reset()
+        {
+            KeptFirstLeg.OnForTesting = false;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            GhostPlaybackLogic.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            OptimizerRepeatPassSweepTests.Reset();
+        }
+
+        private void Listen()
+        {
+            lines.Clear();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+        }
+
+        private static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture, Action<List<Recording>> mutate = null)
+            => OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                c => { mutate?.Invoke(c); CommittedListOptimizer.PopulateLoopSyncParentIndices(c); },
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
+
+        private static bool Ask(OrbitArrivalTurnFixtureTests.LoadedUnit u, long window,
+            out List<OrbitSegment> segments, out ReaimPlaybackResolver.WindowDecision decision)
+        {
+            Recording t = u.Committed[u.TransferMemberIndex];
+            ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
+            bool aimed = ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                key, t.OrbitSegments, u.Plan, u.Schedule, window, out segments, out long w);
+            Assert.Equal(window, w);
+            Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                key, t.OrbitSegments, u.Plan, u.Schedule, window, out decision));
+            return aimed;
+        }
+
+        private static Vector3d At(OrbitSegment s, CelestialBody body, double ut)
+            => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
+                s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
+
+        // Turned about the pole in the orbits' own frame (+Z).
+        private static Vector3d Turned(Vector3d p, double deg) => OrbitArrivalTurn.RotateAboutPole(p.xzy, deg).xzy;
+
+        private static double Field(string line, string name)
+            => double.Parse(Regex.Match(line, @"\b" + name + @"=(-?[0-9.]+)").Groups[1].Value, IC);
+
+        private static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit u)
+            => new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u },
+                u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
+
+        private static string Med(List<double> v) { v = v.OrderBy(x => x).ToList(); return v[v.Count / 2].ToString("F1", IC) + " / " + v.Last().ToString("F1", IC); }
+
+        // Every hand-over of the drawn path at the instants the unit's clock reaches them, the kept leg against
+        // the planet it left, the arrival against the recorded one turned, and the plan's own numbers. The world
+        // frame's own angle must not matter.
+        // catches: the jump at Jool's edge and at Kerbin's, a hole at the burn, a leg turned the wrong way.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(137.0)]
+        public void TheReturnFromJool_JoinsEverywhere(double zupAngleDeg)
+        {
+            using (var stock = new StockReaimBodies(zupAngleDeg))
+            {
+                KeptFirstLeg.OnForTesting = true;
+                Listen();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return);
+                GhostPlaybackLogic.LoopUnit unit = u.Unit;
+                ReaimMissionPlan plan = u.Plan;
+                Recording rec = u.Committed[u.TransferMemberIndex];
+                foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("departure turn") || l.Contains("[Reaim]")))
+                    output.WriteLine(l);
+                Assert.NotNull(plan.KeptLeg);
+                Assert.True(plan.KeptLeg.TurnsInPlace);
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none "));
+                Assert.Equal(4, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
+                CelestialBody sun = stock["Sun"], jool = stock["Jool"], kerbin = stock["Kerbin"];
+                double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT;
+                double worstEdge = 0, worstBurn = 0, worstFold = 0, worstArrive = 0, worstTurnedIn = 0, worstTurnedOut = 0;
+                var burns = new List<double>(); var dvs = new List<double>(); var mids = new List<double>(); var arrs = new List<double>();
+                for (long w = 0; w <= Windows; w++)
+                {
+                    lines.Clear();
+                    Assert.True(Ask(u, w, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d), "window " + w);
+                    string said = Assert.Single(lines, l => l.Contains("kept first leg: member="));
+                    Assert.Matches("kept first leg: member=" + rec.RecordingId + " window=" + w.ToString(IC)
+                        + @" verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+$", said);
+                    string plane = Assert.Single(lines, l => l.Contains("transfer plane: member="));
+                    burns.Add(Field(said, "burnTurn")); dvs.Add(Field(said, "burnDv"));
+                    mids.Add(plane.Contains("legs=two") ? Field(plane, "mid") : 0.0); arrs.Add(Field(plane, "arrive"));
+                    Assert.Equal(d.DepartureTurnDeg, Field(said, "psi"), 3);
+                    Assert.NotEqual(0.0, d.DepartureTurnDeg);
+                    double shift = burnUT - u.Schedule.DepartureUTForWindow(w), launch = unit.LaunchUTForCycle(w) + 1.0;
+                    Assert.Equal(u.Schedule.DepartureUTForWindow(w), Field(said, "burnUT"), 1);
+                    // The unit's clock reaches the edge, the burn and the arrival when the build says.
+                    foreach (double ut in new[] { exitUT, burnUT, entryUT })
+                    {
+                        Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, launch, ut, out double live));
+                        Assert.InRange(live - (ut - shift), -0.01, 0.01);
+                    }
+
+                    OrbitSegment escape = drawn.Last(s => s.bodyName == "Jool");
+                    List<OrbitSegment> legs = drawn.Where(s => s.bodyName == "Sun").ToList();
+                    Assert.Equal(exitUT, legs[0].startUT); Assert.Equal(entryUT, legs.Last().endUT);
+                    worstEdge = Math.Max(worstEdge, (At(legs[0], sun, exitUT)
+                        - jool.orbit.getRelativePositionAtUT(exitUT - shift) - At(escape, jool, exitUT)).magnitude);
+                    for (int i = 1; i < legs.Count; i++)
+                    {
+                        Assert.Equal(legs[i - 1].endUT, legs[i].startUT);
+                        double gap = (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude;
+                        if (legs[i].startUT <= burnUT) worstBurn = Math.Max(worstBurn, gap); else worstFold = Math.Max(worstFold, gap);
+                    }
+                    Assert.Contains(legs, s => s.startUT == burnUT);
+                    OrbitSegment arrive = drawn.First(s => s.bodyName == "Kerbin");
+                    worstArrive = Math.Max(worstArrive, (At(legs.Last(), sun, entryUT)
+                        - kerbin.orbit.getRelativePositionAtUT(entryUT - shift) - At(arrive, kerbin, entryUT)).magnitude);
+                    // Both planets' sides are the recorded ones, turned.
+                    OrbitSegment recEscape = rec.OrbitSegments.Last(s => s.bodyName == "Jool" && !s.isPredicted),
+                        recArrive = rec.OrbitSegments.First(s => s.bodyName == "Kerbin");
+                    worstTurnedOut = Math.Max(worstTurnedOut,
+                        (At(escape, jool, exitUT) - Turned(At(recEscape, jool, exitUT), d.DepartureTurnDeg)).magnitude);
+                    worstTurnedIn = Math.Max(worstTurnedIn,
+                        (At(arrive, kerbin, entryUT) - Turned(At(recArrive, kerbin, entryUT), d.OrbitArrivalTurnDeg)).magnitude);
+                }
+                output.WriteLine(string.Format(IC, "gaps: Jool {0:F1} burn {1:F1} fold {2:F1} Kerbin {3:F1} m; turned out {4:F2} in {5:F2} m; burn {6} deg, dv {7:F0} to {8:F0} m/s, mid {9}, arrive {10}",
+                    worstEdge, worstBurn, worstFold, worstArrive, worstTurnedOut, worstTurnedIn, Med(burns), dvs.Min(), dvs.Max(), Med(mids), Med(arrs)));
+                Assert.True(worstEdge < 1000.0); Assert.True(worstBurn < 1000.0);
+                Assert.True(worstFold < 1000.0); Assert.True(worstArrive < 1000.0);
+                Assert.True(worstTurnedOut < 100.0); Assert.True(worstTurnedIn < 1.0);
+            }
+        }
+
+        // The four flights of the plan's section 5 table, solved from the resolver's own frames.
+        [Theory]
+        [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
+        [InlineData(Return)]
+        public void TheResolversSolve_GivesThePlansNumbers(string fixture)
+        {
+            using (new StockReaimBodies())
+            {
+                OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+                List<Recording> all = RecordingStore.CommittedRecordings.ToList();
+                Recording rec = all.First(r => r.OrbitSegments != null && r.OrbitSegments.Any(s => s.bodyName == "Sun" && !s.isPredicted));
+                List<OrbitSegment> segs = rec.OrbitSegments.OrderBy(s => s.startUT).ToList();
+                Assert.False(ReaimClassifier.Classify(segs, bodies).Supported);
+                ReaimMissionPlan plan = ReaimClassifier.Classify(segs, bodies, keepFirstLeg: true);
+                Assert.True(plan.Supported);
+                Assert.NotNull(plan.KeptLeg);
+                plan.OrbitArrivalTurnEligible = true;
+                plan.DepartureTurnEligible = true;
+                var tree = all.Where(r => !r.IsDebris && r.TreeId == rec.TreeId).ToList();
+                double start = tree.Min(r => r.StartUT), end = tree.Max(r => r.EndUT);
+                ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
+                    bodies.OrbitPeriod(plan.LaunchBody), bodies.OrbitPeriod(plan.TargetBody), plan.RecordedDepartureUT,
+                    plan.RecordedTransferTofSeconds, start, end, end);
+                Listen();
+                for (long w = 0; w <= Windows; w++)
+                    ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                        ReaimMemberKey.Compute(rec.RecordingId, segs, plan, sched), segs, plan, sched, w, out _, out _);
+                List<string> said = lines.Where(l => l.Contains("kept first leg: member=")).ToList(),
+                    planes = lines.Where(l => l.Contains("transfer plane: member=")).ToList();
+                Assert.Equal(11, said.Count);
+                output.WriteLine(string.Format(IC, "{0}: refused {1} | burn turn {2} dv {3:F0} to {4:F0} | mid {5} | arrive {6} | stay {7:F2} at {8:F2}", fixture,
+                    said.Count(l => l.Contains("verdict=refused")), Med(said.Select(l => Field(l, "burnTurn")).ToList()),
+                    said.Min(l => Field(l, "burnDv")), said.Max(l => Field(l, "burnDv")),
+                    Med(planes.Select(l => l.Contains("legs=two") ? Field(l, "mid") : 0.0).ToList()), Med(planes.Select(l => Field(l, "arrive")).ToList()),
+                    plan.KeptLeg.StayTurns, plan.KeptLeg.BurnTripFraction));
+                Assert.DoesNotContain(said, l => l.Contains("verdict=refused"));
+            }
+        }
+
+        // A recorded sample stands over the ground, which has turned since: every reader must put it back by the
+        // time and forward by psi, onto the turned orbits.
+        private static int CheckSamples(OrbitArrivalTurnFixtureTests.LoadedUnit u, int index, string body, double beforeUT,
+            Func<double, double> liveAt, long k, double psi, double day)
+        {
+            GhostPlaybackLogic.LoopUnitSet set = SetOf(u.Unit);
+            List<IPlaybackTrajectory> all = u.Committed.Cast<IPlaybackTrajectory>().ToList();
+            int asked = 0;
+            foreach (TrajectoryPoint p in u.Committed[index].Points.Where(p => p.ut < beforeUT && p.bodyName == body).Where((_, i) => i % 7 == 0))
+            {
+                double live = liveAt(p.ut);
+                double map = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    index, live, p.ut, all, set, new LoopTurnBackBodiesCache()).BodyFixedShiftFor(body).Seconds;
+                double turned = (live - p.ut - map) / day * 360.0;
+                Assert.True(Math.Abs(OrbitArrivalTurn.Wrap180(turned - psi)) < 1e-4, u.Committed[index].RecordingId + " window " + k + " ut="
+                    + p.ut.ToString("R", IC) + " turned " + OrbitArrivalTurn.Wrap180(turned).ToString("R", IC) + " want " + psi.ToString("R", IC));
+                var state = new GhostPlaybackState();
+                GhostPlaybackLogic.StampLoopTurnBack(state,
+                    GhostPlaybackLogic.ResolveLoopTurnBackBodies(new LoopTurnBackBodiesCache(), index, all, set), live);
+                state.launchCut = u.Unit.LaunchCutForCycle(k);
+                state.bodyFixedShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(index, live, p.ut, set);
+                Assert.Equal(map, GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, p.ut).BodyFixedShiftFor(body).Seconds, 3);
+                Assert.Equal(map, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, body).Seconds, 3);
+                Assert.Equal(map, ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, p.ut).BodyFixedShiftFor(body).Seconds, 3);
+                asked++;
+            }
+            return asked;
+        }
+
+        // Every orbit a unit's other launch-side pieces are drawn on is the recorded one turned by psi.
+        private static string[] CheckTurnedPieces(OrbitArrivalTurnFixtureTests.LoadedUnit u, long k, double liveUT, CelestialBody body, double psi)
+        {
+            List<IPlaybackTrajectory> all = u.Committed.Cast<IPlaybackTrajectory>().ToList();
+            Assert.Equal(u.Plan.LaunchPieces.TurnedIds.Length, ParsekFlightPlaybackHost.SubstituteLaterPieces(u.Unit, liveUT, all));
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (!(all[i] is ReaimedPieceTrajectory piece)) continue;
+                List<OrbitSegment> was = u.Committed[i].OrbitSegments;
+                Assert.Equal(was.Count, piece.OrbitSegments.Count);
+                for (int s = 0; s < was.Count; s++)
+                    Assert.True((At(piece.OrbitSegments[s], body, was[s].startUT) - Turned(At(was[s], body, was[s].startUT), psi)).magnitude < 100.0,
+                        u.Committed[i].RecordingId + " window " + k);
+            }
+            return u.Plan.LaunchPieces.TurnedIds;
+        }
+
+        // A stage left in orbit round Jool on the way out, on the ship's own first orbit.
+        private static void DropsAStageAtJool(List<Recording> committed)
+        {
+            RecordingTree tree = RecordingStore.CommittedTrees.Single();
+            Recording t = committed.Single();
+            OrbitSegment first = t.OrbitSegments.First(s => s.bodyName == "Jool");
+            double exit = t.OrbitSegments.Where(s => s.bodyName == "Sun").Min(s => s.startUT), from = t.Points[0].ut;
+            var stage = new Recording
+            {
+                RecordingId = "stage", VesselName = "Stage", TreeId = t.TreeId, IsDebris = true, ParentAnchorRecordingId = t.RecordingId,
+                TerminalStateValue = TerminalState.Orbiting, TerminalOrbitBody = "Jool", ExplicitStartUT = from, ExplicitEndUT = exit - 1000.0,
+            };
+            stage.OrbitSegments.Add(first);
+            stage.Points.AddRange(t.Points.Where(p => p.ut < exit - 1000.0 && p.bodyName == "Jool"));
+            tree.AddOrReplaceRecording(stage);
+            committed.Add(stage);
+        }
+
+        // The burns recorded round Jool, the ship's and those of a stage it left there, and the map's list.
+        // catches: a burn drawn the whole turn off its orbit in any reader, a stage left where it was.
+        [Fact]
+        public void EverythingRoundJool_TakesTheTurn_InEveryReader()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                KeptFirstLeg.OnForTesting = true;
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return, DropsAStageAtJool);
+                GhostPlaybackLogic.LoopUnit unit = u.Unit;
+                int index = u.TransferMemberIndex, stage = u.Committed.FindIndex(r => r.IsDebris);
+                Assert.Equal(index, u.Committed[stage].LoopSyncParentIdx);
+                Assert.True(u.Plan.KeptLeg != null && u.Plan.KeptLeg.TurnsInPlace);
+                double exitUT = u.Plan.RecordedSoiExitUT;
+                for (long k = 0; k <= 5; k++)
+                {
+                    Assert.True(Ask(u, k, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d));
+                    double launch = unit.LaunchUTForCycle(k), psi = d.DepartureTurnDeg;
+                    double Live(double ut)
+                    {
+                        Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, launch + 1.0, ut, out double live));
+                        return live;
+                    }
+                    foreach (int i in new[] { index, stage })
+                        Assert.True(CheckSamples(u, i, "Jool", exitUT, Live, k, psi, stock["Jool"].rotationPeriod) > 2);
+                    Assert.Equal(new[] { "stage" }, CheckTurnedPieces(u, k, launch + 100.0, stock["Jool"], psi));
+                    List<OrbitSegment> mapList = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
+                        index, u.Committed[index].RecordingId, u.Committed[index].OrbitSegments, launch + 100.0, SetOf(unit),
+                        out OrbitDepartureTurn.LaunchTurnBodies bodies);
+                    Assert.Same(drawn, mapList);
+                    Assert.True(bodies.Covers("Jool"));
+                    Assert.False(bodies.Covers("Sun") || bodies.Covers("Kerbin"));
+                }
+            }
+        }
+
+        // A launch with no good path is drawn as recorded, and nothing of it is turned.
+        // catches: a half-applied turn (the samples moved and the orbits not, or the other way round).
+        [Fact]
+        public void ARefusedLaunch_IsTheRecordedFlight_AndTheLogSaysWhy()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                KeptFirstLeg.OnForTesting = true;
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return);
+                Recording rec = u.Committed[u.TransferMemberIndex];
+                // Kerbin stands a third of its orbit ahead of where the loop expects it.
+                Orbit o = stock["Kerbin"].orbit;
+                stock["Kerbin"].orbitDriver.orbit = new Orbit(o.inclination, o.eccentricity, o.semiMajorAxis, o.LAN,
+                    o.argumentOfPeriapsis, o.meanAnomalyAtEpoch + 2.1, o.epoch, o.referenceBody);
+                ReaimPlaybackResolver.Shared.ResetForTesting();
+                Listen();
+                var why = new List<string>();
+                for (long k = 0; k <= 3; k++)
+                {
+                    lines.Clear();
+                    Assert.False(Ask(u, k, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d));
+                    Assert.True(drawn == null || drawn.Count == 0);
+                    string said = Assert.Single(lines, l => l.Contains("kept first leg: member="));
+                    why.Add(Regex.Match(said, @"verdict=refused reason=([a-z-]+) psi=").Groups[1].Value);
+                    Assert.False(d.Reaimed);
+                    Assert.Equal(0.0, d.DepartureTurnDeg); Assert.Equal(0.0, d.OrbitArrivalTurnDeg);
+                    Assert.Same(rec, ReaimPlaybackResolver.Shared.ResolveForFrame(
+                        u.Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec, u.Plan, u.Schedule, k, out _));
+                    Assert.Null(u.Unit.LaunchCutForCycle(k)?.Turn);
+                }
+                output.WriteLine(string.Join(" ", why));
+                Assert.All(why, w => Assert.NotEqual("", w));
+                Assert.Contains(KeptFirstLeg.ReasonBurnTurn, why);
+            }
+        }
+
+        // duna3-landing-stock without its Ike pass and landing: from Kerbin's pad, a dropped stage and two
+        // earlier rows, 27 days round the Sun, the burn, and an end in orbit round Duna.
+        private static void EndsRoundDuna(List<Recording> committed)
+        {
+            RecordingTree tree = RecordingStore.CommittedTrees.Single();
+            Recording t = committed.Single(r => r.OrbitSegments != null && r.OrbitSegments.Any(s => s.bodyName == "Sun" && !s.isPredicted));
+            double arrival = t.OrbitSegments.Where(s => s.bodyName == "Duna").Min(s => s.startUT);
+            double cut = t.OrbitSegments.Where(s => s.bodyName == "Ike").Min(s => s.startUT);
+            foreach (Recording r in committed.Where(r => r != t && r.StartUT > arrival - 1.0).ToList())
+            {
+                committed.Remove(r);
+                tree.Recordings.Remove(r.RecordingId);
+            }
+            t.OrbitSegments.RemoveAll(s => s.startUT >= cut);
+            t.Points.RemoveAll(p => p.ut >= cut);
+            t.TrackSections.RemoveAll(s => s.endUT > cut);
+            t.ExplicitEndUT = cut;
+            t.ChildBranchPointId = null;
+            t.TerminalStateValue = TerminalState.Orbiting;
+            t.TerminalOrbitBody = "Duna";
+            // The dropped stage stays in orbit (it fell), so its orbit has to turn too.
+            Recording stage = committed.Single(r => r.IsDebris);
+            stage.TerminalStateValue = TerminalState.Orbiting;
+            stage.TerminalOrbitBody = "Kerbin";
+            OrbitSegment fall = stage.OrbitSegments[0];
+            fall.isPredicted = false;
+            stage.OrbitSegments[0] = fall;
+        }
+
+        // From the ground the whole flight up to the edge turns with Kerbin itself: it launches up to a day early
+        // and waits at the edge. Earlier rows and the stage it dropped go with it.
+        // catches: a piece left behind by the early launch, a wait that moves the departure, the jump at the edge.
+        [Fact]
+        public void AFlightFromTheGround_LaunchesEarly_AndEveryPieceTurnsWithIt()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                KeptFirstLeg.OnForTesting = true;
+                Listen();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load("duna3-landing-stock", EndsRoundDuna);
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=early"));
+                GhostPlaybackLogic.LoopUnit unit = u.Unit;
+                ReaimMissionPlan plan = u.Plan;
+                Assert.False(plan.KeptLeg.TurnsInPlace);
+                Assert.True(unit.LaunchHoldEngaged);
+                CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"], duna = stock["Duna"];
+                double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT, day = kerbin.rotationPeriod;
+                Assert.Equal(exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, plan.DepartureTurnHoldUT, 6);
+                double worst = 0.0;
+                var waits = new List<string>();
+                for (long k = 0; k <= Windows; k++)
+                {
+                    Assert.True(Ask(u, k, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d), "window " + k);
+                    double psi = d.DepartureTurnDeg, shift = burnUT - u.Schedule.DepartureUTForWindow(k);
+                    Assert.NotEqual(0.0, psi);
+                    Assert.Equal(psi, unit.ArrivalTurnSource.LaunchTurnDegrees(k), 9);
+                    double advance = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT, k,
+                        unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
+                    Assert.InRange(advance, 0.0, day);
+                    waits.Add((advance / 3600.0).ToString("F1", IC));
+                    double liftoff = unit.LaunchUTForCycle(k) - advance;
+                    double Live(double ut) => liftoff + ut - unit.SpanStartUT;
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, Live(unit.SpanStartUT + 500.0), out double at, out long cycle));
+                    Assert.Equal(k, cycle); Assert.InRange(at - unit.SpanStartUT, 499.99, 500.01);
+                    foreach (double ut in new[] { exitUT + 1.0, burnUT + 1.0, entryUT + 1.0 })
+                    {
+                        Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut - shift, out at, out cycle));
+                        Assert.Equal(k, cycle); Assert.InRange(at - ut, -0.05, 0.05);
+                    }
+                    int asked = 0;
+                    for (int i = 0; i < u.Committed.Count; i++)
+                        asked += CheckSamples(u, i, "Kerbin", plan.DepartureTurnHoldUT, Live, k, psi, day);
+                    Assert.True(asked > 30, asked.ToString(IC));
+                    Assert.Equal(new[] { "683c99abe14442dd8269951245f6e66f", "df77e350f78143209bd507497cd4dce2" },
+                        CheckTurnedPieces(u, k, Live(unit.SpanStartUT + 500.0), kerbin, psi).OrderBy(id => id, StringComparer.Ordinal));
+
+                    OrbitSegment escape = drawn.Last(s => s.bodyName == "Kerbin"), arrive = drawn.First(s => s.bodyName == "Duna");
+                    List<OrbitSegment> legs = drawn.Where(s => s.bodyName == "Sun").ToList();
+                    worst = Math.Max(worst, (At(legs[0], sun, exitUT) - kerbin.orbit.getRelativePositionAtUT(exitUT - shift) - At(escape, kerbin, exitUT)).magnitude);
+                    for (int i = 1; i < legs.Count; i++)
+                        worst = Math.Max(worst, (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude);
+                    worst = Math.Max(worst, (At(legs.Last(), sun, entryUT) - duna.orbit.getRelativePositionAtUT(entryUT - shift) - At(arrive, duna, entryUT)).magnitude);
+                }
+                output.WriteLine("largest gap " + worst.ToString("F1", IC) + " m; lifts off early by " + string.Join(" ", waits) + " h");
+                Assert.True(worst < 1000.0, worst.ToString("R", IC));
+            }
+        }
+
+        // ------------------------------------------------------------------ what is refused
+
+        private static KeptFirstLeg LegOf(double burn, double arrive, params (double from, double to, double sma)[] orbits)
+        {
+            var segs = orbits.Select(o => new OrbitSegment { bodyName = "Sun", startUT = o.from, endUT = o.to, semiMajorAxis = o.sma }).ToList();
+            segs.Add(new OrbitSegment { bodyName = "Sun", startUT = burn, endUT = arrive, semiMajorAxis = 20e9 });
+            return KeptFirstLeg.From(segs, 0, segs.Count - 1, arrive, "Sun", OrbitArrivalTurnFixtureTests.SunMu);
+        }
+
+        private static double Period(double sma) => 2.0 * Math.PI * Math.Sqrt(sma * sma * sma / OrbitArrivalTurnFixtureTests.SunMu);
+
+        // catches: a refusal that lets a loop through, or names the wrong cause.
+        [Fact]
+        public void ALoop_IsRefusedByName()
+        {
+            ReaimMissionPlan Plan(KeptFirstLeg leg) => new ReaimMissionPlan { KeptLeg = leg, OrbitArrivalTurnEligible = true, DepartureTurnEligible = true };
+            KeptFirstLeg early = LegOf(3e6, 10e6, (0.0, 3e6, 14e9));
+            Assert.Null(KeptFirstLeg.DecideLoop(Plan(early), false, double.NaN));
+            Assert.Null(KeptFirstLeg.DecideLoop(Plan(LegOf(8e6, 10e6, (0.0, 8e6, 14e9))), false, double.NaN));
+            Assert.Equal("burn-late", KeptFirstLeg.DecideLoop(Plan(LegOf(8.01e6, 10e6, (0.0, 8.01e6, 14e9))), false, double.NaN));
+            ReaimMissionPlan p = Plan(early);
+            p.OrbitArrivalTurnEligible = false; p.OrbitArrivalTurnDecline = "landing";
+            Assert.Equal("arrival-landing", KeptFirstLeg.DecideLoop(p, false, double.NaN));
+            double turn = Period(14e9);
+            Assert.Equal("stay-of-a-turn", KeptFirstLeg.DecideLoop(Plan(LegOf(turn * 1.01, turn * 2, (0.0, turn * 1.01, 14e9))), false, double.NaN));
+            Assert.Null(KeptFirstLeg.DecideLoop(Plan(LegOf(turn * 0.99, turn * 2, (0.0, turn * 0.99, 14e9))), false, double.NaN));
+            Assert.Equal("launch-moon", KeptFirstLeg.DecideLoop(Plan(early), true, double.NaN));
+            Assert.Equal("cut-in-the-stay", KeptFirstLeg.DecideLoop(Plan(early), false, 1e6));
+            p = Plan(early);
+            p.DepartureTurnEligible = false; p.DepartureTurnDecline = "launch-station";
+            Assert.Equal("launch-launch-station", KeptFirstLeg.DecideLoop(p, false, double.NaN));
+        }
+
+        // Whole turns of the stay bring the ship back to where it was: they do not make a burn late.
+        [Fact]
+        public void TheBurnsPlaceInTheTrip_LeavesOutWholeTurns()
+        {
+            double turn = Period(14e9);
+            Assert.Equal(0.3, LegOf(3e6, 10e6, (0.0, 3e6, 14e9)).BurnTripFraction, 9);
+            KeptFirstLeg leg = LegOf(5.0 * turn + 3e6, 5.0 * turn + 10e6, (0.0, 5.0 * turn + 3e6, 14e9));
+            Assert.Equal(0.3, leg.BurnTripFraction, 6);
+            Assert.Equal(5.0 + 3e6 / turn, leg.StayTurns, 9);
+        }
+
+        // Holes between the recorded pieces of a leg (physics samples there) are closed: one orbit per orbit
+        // flown, each to the start of the next, the last to the burn.
+        [Fact]
+        public void TheKeptLeg_HasNoHoles()
+        {
+            KeptFirstLeg leg = LegOf(3e6, 10e6, (0.0, 1e5, 14e9), (1.01e5, 1e6, 14e9), (1.1e6, 2.9e6, 14.5e9));
+            Assert.Equal(new[] { (0.0, 1.1e6), (1.1e6, 3e6) }, leg.Orbits.Select(o => (o.startUT, o.endUT)));
+            Assert.Null(KeptFirstLeg.From(new List<OrbitSegment>
+            {
+                new OrbitSegment { bodyName = "Sun", startUT = 0.0, endUT = 1e6, semiMajorAxis = 14e9 },
+                new OrbitSegment { bodyName = "Eve", startUT = 1e6, endUT = 2e6, semiMajorAxis = -1e6 },
+                new OrbitSegment { bodyName = "Sun", startUT = 2e6, endUT = 3e6, semiMajorAxis = 20e9 },
+            }, 0, 2, 3e6, "Sun", OrbitArrivalTurnFixtureTests.SunMu)); // passed a planet: not this shape
+        }
+
+        [Fact]
+        public void ABurn_MayBendThirtyDegreesMoreThanItDid()
+        {
+            Assert.False(KeptFirstLeg.BendsTooFar(33.0, 3.2));
+            Assert.True(KeptFirstLeg.BendsTooFar(33.3, 3.2));
+            Assert.True(KeptFirstLeg.BendsTooFar(double.NaN, 3.2));
+            Assert.Equal(90.0, KeptFirstLeg.BendDegrees(new Vector3d(5.0, 0.0, 0.0), new Vector3d(0.0, 0.1, 0.0)), 9);
+            Assert.True(KeptFirstLeg.TurnDegrees(OrbitArrivalTurn.RotateAboutPole(new Vector3d(1.0, 0.2, 0.0), -170.0), new Vector3d(3.0, 0.0, 0.0), out double psi));
+            Assert.Equal(-170.0, psi, 9);
+            Assert.False(KeptFirstLeg.TurnDegrees(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
+        }
+
+        // The landings wait for step 4: their loop says so and keeps today's look
+        // (WithTheSwitchOn_OnlyTheReturnFromJoolChanges).
+        [Theory]
+        [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
+        public void ALandingAfterTheBurn_KeepsTodaysLook_AndTheLogSaysWhy(string fixture)
+        {
+            using (new StockReaimBodies())
+            {
+                KeptFirstLeg.OnForTesting = true;
+                Listen();
+                Assert.Throws<Xunit.Sdk.XunitException>(() => Load(fixture)); // not aimed
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='" + fixture + "' ") && l.Contains(" loop=refused reason=arrival-landing ")
+                    && l.EndsWith(" - today's look"));
+            }
+        }
+
+        // Another recording of the unit round the Sun would stay behind: only the ship's own leg turns.
+        [Fact]
+        public void AnotherRecordingRoundTheSun_RefusesTheLoop()
+        {
+            using (new StockReaimBodies())
+            {
+                KeptFirstLeg.OnForTesting = true;
+                Listen();
+                Assert.Throws<Xunit.Sdk.XunitException>(() => Load(Return, c =>
+                {
+                    DropsAStageAtJool(c);
+                    Recording stage = c.Last();
+                    OrbitSegment sun = c[0].OrbitSegments.First(s => s.bodyName == "Sun");
+                    stage.OrbitSegments.Add(sun);
+                    stage.TerminalOrbitBody = "Sun";
+                    stage.ExplicitEndUT = sun.endUT;
+                }));
+                Assert.Single(lines, l => l.Contains(" loop=refused reason=launch-other-recording-round-the-sun "));
+            }
+        }
+
+        // catches: two plans that differ only in the kept leg sharing a cached window.
+        [Fact]
+        public void TheKeptLeg_IsInTheWindowDigest()
+        {
+            var plan = new ReaimMissionPlan { Supported = true, LaunchBody = "Kerbin", TargetBody = "Duna" };
+            var sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
+            var seen = new HashSet<ulong> { ReaimWindowDigest.Compute(null, plan, sched) };
+            KeptFirstLeg leg = LegOf(3e6, 10e6, (0.0, 3e6, 14e9));
+            foreach (KeptFirstLeg l in new[] { leg, leg.InPlace(true), LegOf(3.1e6, 10e6, (0.0, 3e6, 14e9)), LegOf(3e6, 10e6, (1.0, 3e6, 14e9)), LegOf(3e6, 10e6, (0.0, 3e6, 14.1e9)) })
+            {
+                plan.KeptLeg = l;
+                seen.Add(ReaimWindowDigest.Compute(null, plan, sched));
+            }
+            Assert.Equal(6, seen.Count);
+        }
+
+        // ------------------------------------------------------------------ everything else
+
+        // Every value of a unit that a clock, a ghost or a route could read, and its first windows' orbits.
+        internal static string Dump(string fixture, bool withSwitch)
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            KeptFirstLeg.OnForTesting = withSwitch;
+            OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            CommittedListOptimizer.PopulateLoopSyncParentIndices(RecordingStore.CommittedRecordings.ToList());
+            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            var sb = new StringBuilder();
+            foreach (RecordingTree tree in trees)
+            {
+                var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
+                { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
+                if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false,
+                        out GhostPlaybackLogic.LoopUnit unit))
+                { sb.Append("none;"); continue; }
+                Walk(sb, unit, 0);
+                for (long k = 0; k < 4; k++)
+                {
+                    sb.Append("\nlaunch ").Append(B(unit.LaunchUTForCycle(k)));
+                    Walk(sb, unit.LaunchCutForCycle(k), 0);
+                }
+                if (!unit.IsReaim) continue;
+                Recording t = committed[unit.TransferMemberIndex];
+                ReaimMemberKey key = unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
+                Walk(sb.Append("\nkey "), key, 0);
+                for (long w = 0; w < 4; w++)
+                {
+                    bool aimed = ReaimPlaybackResolver.Shared.TryResolveWindowSegments(key, t.OrbitSegments,
+                        unit.ReaimPlan.Value, unit.ReaimSchedule.Value, w, out List<OrbitSegment> segments, out _);
+                    Walk(sb.Append("\nw").Append(w).Append(aimed ? " aimed " : " recorded "), segments, 0);
+                }
+            }
+            return sb.ToString();
+        }
+
+        private static string B(double v) => BitConverter.DoubleToInt64Bits(v).ToString("X16", IC) + " ";
+
+        private static void Walk(StringBuilder sb, object o, int depth)
+        {
+            switch (o)
+            {
+                case null: return;
+                case double v: sb.Append(B(v)); return;
+                case float f: sb.Append(B(f)); return;
+                case string s: sb.Append(s).Append(' '); return;
+                case Delegate _: case Recording _: case RecordingTree _: return;
+                case IEnumerable list: foreach (object e in list) Walk(sb, e, depth + 1); sb.Append(']'); return;
+            }
+            Type type = o.GetType();
+            if (type.IsPrimitive || type.IsEnum) { sb.Append(Convert.ToString(o, IC)).Append(' '); return; }
+            if (type.Namespace == null || !(type.Namespace.StartsWith("Parsek", StringComparison.Ordinal)
+                || type.Namespace.StartsWith("System", StringComparison.Ordinal)) || depth > 7) return;
+            foreach (FieldInfo f in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).OrderBy(f => f.Name, StringComparer.Ordinal))
+            {
+                object v = f.GetValue(o);
+                if (v == null || v is Delegate) continue;
+                sb.Append(f.Name).Append('='); Walk(sb, v, depth + 1);
+            }
+        }
+
+        // catches: a kept leg on any other flight, and a refused loop that is not today's to the last bit.
+        [Fact]
+        public void WithTheSwitchOn_OnlyTheReturnFromJoolChanges()
+        {
+            using (new StockReaimBodies())
+            {
+                ParsekLog.SuppressLogging = true;
+                var changed = new List<string>();
+                int units = 0;
+                foreach (string fx in FixtureCorpus.FixturesWithTrees())
+                {
+                    string off = Dump(fx, false);
+                    if (off.Contains("launch ")) units++;
+                    if (off != Dump(fx, true)) changed.Add(fx);
+                }
+                Assert.True(units > 30, units.ToString(IC));
+                Assert.Equal(new[] { Return }, changed);
+            }
+        }
+    }
+}

@@ -23,8 +23,8 @@ namespace Parsek.Reaim
         /// <summary>The kept leg turns the launch side, so it needs the departure turn too.</summary>
         internal static bool IsOn => (Switch || OnForTesting) && OrbitDepartureTurn.IsSwitchOn;
 
-        /// <summary>A burn later than this share of the trip refuses the loop: the short last arc cannot
-        /// make up for where the target is.</summary>
+        /// <summary>A burn later than this share of the trip (whole turns of the stay left out) refuses the
+        /// loop: the short last arc cannot make up for where the target is.</summary>
         internal const double MaxBurnTripFraction = 0.8;
 
         /// <summary>A launch whose burn turns the path this much more than the recorded burn did is
@@ -63,22 +63,28 @@ namespace Parsek.Reaim
         /// samples take the turn themselves (<see cref="LaunchSideTurn"/>).</summary>
         internal bool TurnsInPlace { get; }
 
+        /// <summary>How long the whole turns of the stay took, seconds.</summary>
+        private readonly double wholeTurnSeconds;
+
         private KeptFirstLeg(IReadOnlyList<OrbitSegment> orbits, double exitUT, double burnUT, double arrivalUT,
-            double stayTurns, bool turnsInPlace)
+            double stayTurns, double wholeTurnSeconds, bool turnsInPlace)
         {
             Orbits = orbits;
             ExitUT = exitUT;
             BurnUT = burnUT;
             ArrivalUT = arrivalUT;
             StayTurns = stayTurns;
+            this.wholeTurnSeconds = wholeTurnSeconds;
             TurnsInPlace = turnsInPlace;
         }
 
         internal KeptFirstLeg InPlace(bool turnsInPlace)
-            => new KeptFirstLeg(Orbits, ExitUT, BurnUT, ArrivalUT, StayTurns, turnsInPlace);
+            => new KeptFirstLeg(Orbits, ExitUT, BurnUT, ArrivalUT, StayTurns, wholeTurnSeconds, turnsInPlace);
 
-        /// <summary>Where in the trip the burn was, 0 at the launch planet's edge, 1 at the target's.</summary>
-        internal double BurnTripFraction => (BurnUT - ExitUT) / (ArrivalUT - ExitUT);
+        /// <summary>Where in the trip the burn was, 0 at the launch planet's edge, 1 at the target's. Whole
+        /// turns round the Sun bring the ship back to where it was, so they are no part of the trip.</summary>
+        internal double BurnTripFraction
+            => (BurnUT - ExitUT - wholeTurnSeconds) / (ArrivalUT - ExitUT - wholeTurnSeconds);
 
         /// <summary>
         /// The kept leg of <paramref name="sorted"/> between its first Sun segment
@@ -106,7 +112,7 @@ namespace Parsek.Reaim
             }
             if (orbits.Count == 0)
                 return null;
-            double turns = 0.0;
+            double turns = 0.0, whole = 0.0;
             for (int i = 0; i < orbits.Count; i++)
             {
                 OrbitSegment o = orbits[i];
@@ -115,9 +121,11 @@ namespace Parsek.Reaim
                 double period = ReaimLoiterCompressor.OrbitalPeriod(o.semiMajorAxis, sunMu);
                 if (!(period > 0.0))
                     return null;
-                turns = Math.Max(turns, (o.endUT - o.startUT) / period);
+                double flown = (o.endUT - o.startUT) / period;
+                turns = Math.Max(turns, flown);
+                whole += Math.Floor(flown) * period;
             }
-            return new KeptFirstLeg(orbits, exit, burn, arrivalUT, turns, false);
+            return new KeptFirstLeg(orbits, exit, burn, arrivalUT, turns, whole, false);
         }
 
         /// <summary>
