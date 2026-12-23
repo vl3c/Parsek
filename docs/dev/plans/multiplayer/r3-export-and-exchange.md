@@ -889,7 +889,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     save and came back, and under "no retakes" that loses it for good. `Build` takes the kept own
     standings of R3E-01's scan, which R3E-29 puts back when the local folder was lost. Every
     once-ever stock milestone id is exported, so a ladder retune needs no new export; the ladder
-    filter is R4-03's, applied when the board is built (`Ladder.MemberOf`, R4-04).
+    filter is R4-03's, applied when the board is built (`RaceLadder.MemberOf`, R4-04).
   - Codec: `MILESTONES { M { id ut recordingId since } }`.
 - **Proof:** `CommittedMilestoneReachCollectTests` (rewind plus earlier re-earn gives two rows and
   the later one is listed though not effective; repeatable records excluded; a tombstoned row is

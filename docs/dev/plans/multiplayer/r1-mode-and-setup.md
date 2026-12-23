@@ -988,7 +988,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     every rule, the date rule and the slot included, has its caller in this task (A1).
   - `RaceWorld/RaceInstallFacts.cs`: the live reads
     (`ExpansionsLoader.IsExpansionInstalled`, the loaded mod list from `AssemblyLoader`,
-    `GameSettings.KERBIN_TIME` for the calendar), each in a `NoInlining` core. The Kerbin
+    `ParsekTimeFormat.Calendar` for the calendar), each in a `NoInlining` core. The Kerbin
     reads are R2-02's (`RaceWorld/KerbinProbe.cs`).
   - `Source/Parsek/Controllers/ParsekRaceSetup.cs` (Controllers): `Create(RaceCreateRequest)`
     validates, then makes the save first and writes the shared folder last (full review F11:

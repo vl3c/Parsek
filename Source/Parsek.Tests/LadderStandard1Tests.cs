@@ -10,7 +10,7 @@ namespace Parsek.Tests
     public class LadderStandard1Tests
     {
         // Points per step: flyby, orbit, landing, kerbal, return from orbit, return from the surface.
-        // A retune changes this table on purpose.
+        // Once a game can name standard-1, its points are that game's for good: a retune is a new ladder id.
         private const string Golden = @"
             Mun     1 2  3 1 2  4
             Minmus  1 2  3 1 2  4

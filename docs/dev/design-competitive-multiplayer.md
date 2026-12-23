@@ -666,9 +666,11 @@ RaceManifest (race.cfg, written once by the creator)
   ladderId: string          - which ladder table applies ("standard-1")
   dateUnit: string          - how game dates are compared; always SECOND in this
                               format (6.6)
-  calendar: string          - KERBIN or EARTH: how long a displayed day is, the same
+  calendar: string          - KERBIN, EARTH, or a planet pack's lengths of a minute, an
+                              hour, a day and a year in seconds ("60 3600 36000
+                              15768000"): how long a displayed day is, the same
                               for every player (6.6); display only, it never affects
-                              scoring; taken from the creator's own calendar setting
+                              scoring; taken from the creator's own calendar
                               at creation (owner, 2026-11-15)
   alternateSites: bool      - the stock alternate launch sites are in use (7.3);
                               false unless the creator turns it on
@@ -1171,12 +1173,13 @@ What exact seconds cost, accepted knowingly by the owner:
   first by flying one second earlier. Groups that dislike this switch on the "no retakes"
   house rule (7.11).
 
-`calendar` fixes how long a displayed day is (a Kerbin day of 6 hours or an Earth day of 24),
-because the stock setting is per player and the board must read the same for everyone. It is
+`calendar` fixes how long a displayed day is (a Kerbin day of 6 hours, an Earth day of 24, or
+the day of the creator's planet pack, whose lengths travel in the file, so that a player without the
+pack reads the same days), because the stock setting is per player and the board must read the same for everyone. It is
 for display only and never affects scoring. The race takes it from the creator's own
 calendar setting when the race is created, and the setup dialog shows it; it has no field of
 its own (owner, 2026-11-15). The window shows dates in that calendar. Days are counted from
-day 1 at game time 0, with no year, in both calendars ("day 30"), with the time of day to
+day 1 at game time 0, with no year, in every calendar ("day 30"), with the time of day to
 the second where two dates would otherwise read alike (7.13). The window formats them
 itself: Parsek's own time formatter and stock `KSPUtil.PrintDateCompact` follow the player's
 own calendar setting.
@@ -1287,7 +1290,7 @@ must know stands on the page.
   suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
   pictures are the ones stock's crew list shows. The vintage and the future suit's come with their
   expansion; without it the color fills the picture's place and the suit can be picked all the same;
-- the race's calendar: the creator's own stock calendar setting (Kerbin or Earth days),
+- the race's calendar: the creator's own (Kerbin or Earth days, or a planet pack's),
   shown in the dialog and written into the manifest, with no field of its own; it only sets
   how dates are displayed (6.6).
 
@@ -2636,7 +2639,7 @@ Station (owner, 2026-11-15).
 - **Parts that do not count here:** the header says how many installed parts do not count
   in this game ("12 installed parts do not count"), and its hover names them (the first
   ten and a count), so a player can see them before building with them.
-- **Dates** read "day 31": days counted from day 1 with no year, in both calendars, with
+- **Dates** read "day 31": days counted from day 1 with no year, in every calendar, with
   the time of day to the second in the hover. Dates are compared to the second (6.6), so
   when two dates in one row fall on the same day, both cells show the time of day too
   ("day 31, 2:14:05"). The window formats them itself, because the existing date formatters
@@ -4210,7 +4213,7 @@ existing module needs no registration; a new module registers with its first fil
 | Slots and looks assignment | `Source/Parsek/RaceCore/RaceSlots.cs` |
 | Site table and launch areas | `Source/Parsek/RaceCore/SiteTable.cs`; each site row carries its launch areas (`SiteRow.LaunchAreas`), tested through `LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs` (P1) |
 | Public state, digest, sync pipeline, ports | `Source/Parsek/RaceCore/PublicState.cs`, `Source/Parsek/RaceCore/PublicStateDigest.cs`, `Source/Parsek/RaceCore/RaceSync.cs` (one partial file per stage), `Source/Parsek/RaceCore/SyncPorts.cs`, `Source/Parsek/RaceCore/RacePorts.cs` (`IRaceFolder`), `Source/Parsek/RaceCore/IRaceTransport.cs`, `Source/Parsek/RaceCore/IRacePayload.cs`, `Source/Parsek/RaceCore/IPublicStateSource.cs` |
-| Milestone table, ladder, board, house rules, checks | `Source/Parsek/RaceCore/MilestoneTable.cs`, `Source/Parsek/RaceCore/Ladder.cs`, `Source/Parsek/RaceCore/RaceBoard.cs`, `Source/Parsek/RaceCore/HouseRules.cs`, `Source/Parsek/RaceCore/ClaimChecks.cs` |
+| Milestone table, ladder, board, house rules, checks | `Source/Parsek/RaceCore/MilestoneTable.cs`, `Source/Parsek/RaceCore/RaceLadder.cs`, `Source/Parsek/RaceCore/LadderStandard1.cs`, `Source/Parsek/RaceCore/RaceBoard.cs`, `Source/Parsek/RaceCore/HouseRules.cs`, `Source/Parsek/RaceCore/ClaimChecks.cs` |
 | Window row model, message text | `Source/Parsek/RaceCore/RaceBoardPresentation.cs`, `Source/Parsek/RaceCore/RaceMessages.cs` |
 | The one reader of the own model | `Source/Parsek/RaceExport/RaceExportSource.cs`; the own half of the payload port, `Source/Parsek/RaceExport/OwnPayloadReader.cs`; the copies made for sharing, `Source/Parsek/RaceExport/PublicTrajectoryProjection.cs`, `Source/Parsek/RaceExport/PublicGhostProjection.cs`, `Source/Parsek/RaceExport/RaceTreeProjection.cs` |
 | Session, facade, sync driver | `Source/Parsek/RaceWorld/RaceSession.cs`, `Source/Parsek/RaceWorld/RaceRuntime.cs`, `Source/Parsek/RaceWorld/RaceSyncDriver.cs` |
