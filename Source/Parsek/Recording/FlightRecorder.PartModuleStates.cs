@@ -1445,9 +1445,14 @@ namespace Parsek
         /// </summary>
         internal static bool HasDedicatedAnimateHandler(Part p)
         {
+            return p.FindModuleImplementing<ModuleCargoBay>() != null || HasDedicatedAnimateHandlerBesideBay(p);
+        }
+
+        /// <summary><see cref="HasDedicatedAnimateHandler"/> without the cargo bay.</summary>
+        private static bool HasDedicatedAnimateHandlerBesideBay(Part p)
+        {
             if (p.FindModuleImplementing<ModuleDeployablePart>() != null) return true;
             if (p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null) return true;
-            if (p.FindModuleImplementing<ModuleCargoBay>() != null) return true;
 
             for (int m = 0; m < p.Modules.Count; m++)
             {
@@ -1460,6 +1465,32 @@ namespace Parsek
                 if (string.Equals(module.moduleName, "ModuleRobotArmScanner", StringComparison.Ordinal)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether no ModuleAnimateGeneric of the part is recorded as a deploy of its own. False on
+        /// a part with no dedicated handler, and on one whose only handler is a cargo bay that names
+        /// one ModuleAnimateGeneric: the part's other ones (a second door, a lamp switch) are its
+        /// own, and <paramref name="bayModuleIndex"/> is the one the bay's poll reads (-1 for none).
+        /// </summary>
+        internal static bool SkipsStandaloneAnimateGeneric(Part p, out int bayModuleIndex)
+        {
+            bayModuleIndex = -1;
+            if (!HasDedicatedAnimateHandler(p)) return false;
+            bayModuleIndex = FindBayModuleBesideStandaloneAnimations(p);
+            return bayModuleIndex < 0;
+        }
+
+        private static int FindBayModuleBesideStandaloneAnimations(Part p)
+        {
+            var bay = p.FindModuleImplementing<ModuleCargoBay>();
+            if (bay == null || bay.DeployModuleIndex < 0 || bay.DeployModuleIndex >= p.Modules.Count
+                || !(p.Modules[bay.DeployModuleIndex] is ModuleAnimateGeneric)) return -1;
+            bool any = false;
+            for (int m = 0; m < p.Modules.Count; m++)
+                any |= m != bay.DeployModuleIndex && p.Modules[m] is ModuleAnimateGeneric other
+                    && !string.IsNullOrEmpty(other.animationName);
+            return any && !HasDedicatedAnimateHandlerBesideBay(p) ? bay.DeployModuleIndex : -1;
         }
 
         private void CheckAnimateGenericState(Vessel v)

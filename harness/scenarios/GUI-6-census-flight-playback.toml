@@ -25,8 +25,8 @@ tier = "operator"
 # bound since the Model 1 redesign) and under `MaxListRelativeSpeed = 50 m/s`. The showcase
 # corpus's only nearby ghost is its rover, measured at 435 m and 470 m on earlier flights,
 # so the window lists nothing and closes itself: `op=open window=spawncontrol` is declared
-# `expect = "ERROR"`, the reason is pinned in the log contracts, and the proximity scan's
-# `hidden beyond spawn radius` count proves the rover was sampled and hidden by distance.
+# `expect = "ERROR"` and the reason is pinned in the log contracts. A watch runs at that step, so
+# the proximity scan samples nothing (ededcfbb1d) and its own refusal line is pinned with it.
 # The window's picture with a row in it is RSC-1's.
 #
 # WHAT IT PHOTOGRAPHS (12 PNGs, each with a `<label>.gui.json` dump beside it):
@@ -301,8 +301,8 @@ steps = [
   # also the list bound. So the window has no row and closes itself on its first draw,
   # and `ERROR window-self-closed` is the verdict this step asserts (GUI-2's shape). The
   # window's own picture comes from RSC-1, whose candidate is inside both gates. The
-  # `hidden beyond spawn radius` line below proves the rover was SEEN and hidden, rather
-  # than never sampled.
+  # `Proximity check skipped while a watch runs` line below names the second reason the list is
+  # empty: this step runs under a watch.
   { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "ERROR" },
 
   # --- THE LIVE-CREW REFRESH, either side of a real crew change (see the header) ---
@@ -379,10 +379,11 @@ required = [
   # --- REAL SPAWN CONTROL HIDES THE OUT-OF-RADIUS ROVER. The step declares
   # `expect = "ERROR"`; the wire message never reaches KSP.log, so the REASON is pinned
   # here (any other error says something different), beside the window's own auto-close
-  # line and the proximity scan's count of ghosts it sampled and hid by distance.
+  # line and the proximity scan's refusal: a watch runs here, so it samples nothing
+  # (ededcfbb1d, 2026-12-01; the 250 m radius itself is RSC-1's).
   "\\[Parsek\\]\\[ERROR\\]\\[TestCommands\\] uiaction error reason=window-self-closed window=spawncontrol frames=[0-9]+",
   "\\[Parsek\\]\\[VERBOSE\\]\\[UI\\] Real Spawn Control auto-close: reason=zero-candidates candidates=0",
-  "\\[Parsek\\]\\[VERBOSE\\]\\[Flight\\] Proximity check: .* \\+ [1-9][0-9]* hidden beyond spawn radius 250m",
+  "\\[Parsek\\]\\[INFO\\]\\[Flight\\] Proximity check skipped while a watch runs ",
   # --- the negative dialog assertion (see the header) ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dialog open=false count=0",
   # --- one capture, proving the write-and-settle path end to end ---
