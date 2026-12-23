@@ -16,7 +16,7 @@ namespace Parsek
     /// the flight cache for a resumed flight (<see cref="EntersFlightCache"/>), the game stock has
     /// just announced (<see cref="Entered"/>), else the current one. The space center sites follow
     /// this decision at once (<see cref="RaceSites"/>, plan R2-01), because a built scene cannot
-    /// take a move.</para>
+    /// take a move. Only the Space Center's camera waits for its scene (R2-04).</para>
     ///
     /// <para>Again after the load, which wins: <see cref="ParsekRaceScenario"/> decides from its
     /// loaded node, and this addon decides once the scene's Start methods have run, because a game
@@ -71,6 +71,10 @@ namespace Parsek
         // The game stock announced last (onGameStatePostLoad) and the frame it did so in.
         private AnnouncedGame announced;
         private int announcedFrame = -1;
+
+        // Frames after the load event at which to stop asking for the Space Center's camera, which comes
+        // with its scene.
+        private const int CameraGiveUpFrame = 120;
 
         // Counts scene requests, so an after-load decision that a newer request overtook is dropped.
         private int requestSerial;
@@ -172,6 +176,8 @@ namespace Parsek
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
         private void HandleLevelLoaded(GameScenes scene)
         {
+            if (scene == GameScenes.SPACECENTER)
+                StartCoroutine(LowerCamera(requestSerial));
             if (scene != GameScenes.MAINMENU)
                 StartCoroutine(DecideWhenLoaded(scene, requestSerial));
             else
@@ -199,6 +205,20 @@ namespace Parsek
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
+        }
+
+        /// <summary>
+        /// Lowers the camera of a built Space Center to its site (<see cref="RaceSites.LowerCamera"/>).
+        /// </summary>
+        private IEnumerator LowerCamera(int serial)
+        {
+            for (int frame = 1; frame <= CameraGiveUpFrame; frame++)
+            {
+                yield return null;
+                if (serial != requestSerial || RaceSites.LowerCamera())
+                    yield break;
+            }
+            ParsekLog.Warn(Tag, "Space Center camera not found, so it was not lowered");
         }
 
         /// <summary>

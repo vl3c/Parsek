@@ -1671,13 +1671,16 @@ not have it). The rule goes by the race mark, so it holds while Parsek is off in
 The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
 2026-12-23; lane SITES-3 (R2-14) will host it.
 
-## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, branch `mp/r2-01-site-table`; multiplayer R2-01, design 7.3; decision and log line only, nothing on Kerbin moves until R2-03 and R2-04; open for the two items at the end]
+## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479) and R2-07 (branch `mp/r2-07-copies-at-sites`), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
 being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`
 (nothing while Kerbin is stock and stays so). `RaceCore/SiteTable.cs` holds the four rows of
 `kerbin-equator-1`, `RaceCore/RaceSitesPlan.cs` the pure decision, `RaceWorld/RaceSites.cs` the state,
-which outlives every save. `executed=False` on a line says the action was only recorded.
+which outlives every save. Since R2-03 the decision is carried out: `RaceCore/RaceSitesSequence.cs` runs
+the steps, `RaceWorld/RaceSitesWorld.Terrain.cs` lays a copy of the stock KSC's ground patch at sites 1 to
+3 in every race save and takes them away again, `RaceWorld/RaceSitesWorld.Move.cs` stands the working
+space center at the player's own site and back (R2-04); `Sites applied` / `Sites restored to stock` say so.
 
 Decided in it:
 
@@ -1696,13 +1699,31 @@ Decided in it:
   hand from another save's folder and loaded in flight. When Parsek drops an unchanged recording on the
   way out (`SceneExitInterceptor.SafeWritePersistent`), it writes the flight's own game over the
   `persistent.sfs` stock has just written, so the flight's game is the one that loads.
+- **A failed apply leaves stock Kerbin.** What was laid is taken back, a Warn names the step, and the
+  next scene request tries again.
+- **No terrain restart.** Stock starts the terrain for every Space Center and flight after the request and
+  reads its patches then (decompiled `PQS.StartSphere`, `SetupMods`); a restart of our own costs 1.3 s and
+  can leave two terrain update loops.
+- **A race's patch answers on its own side of Kerbin only** (`RaceSitePatch`). Stock's
+  `PQSMod_MapDecalTangent.OnVertexBuildHeight` has no such test, so about 13 to 16 km from a space center
+  the altitude above ground would have been the opposite site's.
+- **The move is three numbers.** Stock places its KSC object from them at every terrain start. Its copies
+  of the place (`SpaceCenter`, the launch points, `CommNetHome`) are turned by the same amount; reading them
+  from the objects again is wrong in a flight near another planet, by hundreds of metres.
+- **The Space Center camera** is lowered in every scene at a higher site, and placed at once: its own update
+  does not run while the dialog after a recovery holds it.
 - **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
   R2-02's.
 
+- **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
+  behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
+  height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. R2-07
+  stands one at every site but the player's (`RaceSitesWorld.Scenery.cs`), site 0 included when the player is
+  elsewhere, whether or not a seat is taken.
+
 Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
-picks the final ones; the runway's east end and half width are estimates until S4a's footprint dump is
-read into the table. Owed on the PC: `RaceMode` (RACE-9), and one look at the log of a race save and of a
-single-player save.
+picks the final ones. Owed on the PC: one look at the log of a race save and of a single-player save, and
+the in-game categories `RaceSites`, `RaceSitesFlight` and `RaceSitesStock` (never flown; lanes RACE-9, RACE-10 and SITES-2).
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 
