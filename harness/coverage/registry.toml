@@ -815,6 +815,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # fixed sample points), the values SITES-2 (R2-13) compares a restored stock Kerbin
 # against. `create`, `join` and `refusal` (multiplayer T-13, claimed by
 # RACE-1-setup-create-join): a race made in a shared folder, a seat taken in it (a new
-# player's and a start over), and a setup the race refuses.
+# player's and a start over), and a setup the race refuses. `setup-ui` (multiplayer T-43,
+# claimed by RACE-19-setup-screens): the Start New window, the Create, Join and Continue
+# pages and the Settings section driven through their own controls (`UiAction op=setup`).
 [D19]  # competitive multiplayer race
-values = ["stock-sites", "create", "join", "refusal"]
+values = ["stock-sites", "create", "join", "refusal", "setup-ui"]

@@ -138,6 +138,12 @@ namespace Parsek.TestCommands
         /// body, or press Apply / Create Paused / Create and Activate / Cancel through its
         /// own press body (<see cref="TestCommandUiRouteTrim"/>). Single-phase.</summary>
         Trim = 24,
+
+        /// <summary><c>op=setup setupAct= [setupFrom=] [setupLabel=] [setupText=] [setupThen=]</c>:
+        /// open, read and drive the multiplayer setup pages, by the names and texts on them
+        /// (<see cref="TestCommandUiSetup"/>). The one op that also runs at the main menu, where no
+        /// game is loaded. Two-phase.</summary>
+        Setup = 25,
     }
 
     /// <summary>What one settle poll of a TWO-PHASE <c>UiAction</c> op concludes.</summary>
@@ -292,6 +298,7 @@ namespace Parsek.TestCommands
         internal const string MockOpToken = "mock";
         internal const string WarpOpToken = "warp";
         internal const string TrimOpToken = "trim";
+        internal const string SetupOpToken = "setup";
 
         /// <summary>The <c>recording=</c>-less spelling the payload and the log line echo
         /// for an ALL-recordings flip. A sentinel token rather than an empty value, the
@@ -745,7 +752,7 @@ namespace Parsek.TestCommands
             DescribeOpToken, PointerOpToken, FindOpToken, ExpandOpToken, TargetOpToken,
             PickerOpToken, DialogOpToken, PlaybackOpToken, RaiseOpToken,
             DismissOpToken, RunOpToken, StateOpToken, SortOpToken, SelectOpToken,
-            EditOpToken, MockOpToken, WarpOpToken, TrimOpToken,
+            EditOpToken, MockOpToken, WarpOpToken, TrimOpToken, SetupOpToken,
         });
 
         /// <summary>A window's tab tokens, comma-joined, or the empty string when it has
@@ -791,6 +798,7 @@ namespace Parsek.TestCommands
                 case MockOpToken: op = UiActionOp.Mock; break;
                 case WarpOpToken: op = UiActionOp.Warp; break;
                 case TrimOpToken: op = UiActionOp.Trim; break;
+                case SetupOpToken: op = UiActionOp.Setup; break;
                 default:
                     rejectReason = OpArgInvalidReason;
                     return false;
@@ -827,6 +835,7 @@ namespace Parsek.TestCommands
                 case UiActionOp.Mock: return MockOpToken;
                 case UiActionOp.Warp: return WarpOpToken;
                 case UiActionOp.Trim: return TrimOpToken;
+                case UiActionOp.Setup: return SetupOpToken;
                 default: return string.Empty;
             }
         }
@@ -961,7 +970,8 @@ namespace Parsek.TestCommands
                || op == UiActionOp.Raise || op == UiActionOp.Dismiss
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
-               || op == UiActionOp.Edit || op == UiActionOp.Mock;
+               || op == UiActionOp.Edit || op == UiActionOp.Mock
+               || op == UiActionOp.Setup;
 
         /// <summary>
         /// Whether a SETTLED two-phase op's read-back must additionally be refused when the

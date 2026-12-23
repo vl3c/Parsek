@@ -1076,9 +1076,9 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     removed; files under <KSP root>/parsek-partparity/<label>/). OK `label= done= next=
     #     cases= complete= crashed= setupFaults= controls= wall= hostDamaged= hostDamage=`.
     "PartParitySweep",
-    # ADDITIVE (63 -> 64 implemented, reserved unchanged at 4), the flight Esc-menu "Quit to
+    # ADDITIVE (63 -> 64 implemented, reserved unchanged at 4), the pause menu's "Quit to
     # Main Menu" (stock saveAndExit(MAINMENU): confirm-exit, save, LoadScene(MAINMENU)).
-    #   ExitToMainMenu, FLIGHT, TWO-PHASE, 120 s: refused `dialog-required variant=` when a
+    #   ExitToMainMenu, FLIGHT or SPACECENTER, TWO-PHASE, 120 s: refused `dialog-required variant=` when a
     #     merge modal would block the exit (a live Re-Fly, auto-merge off, an armed switch
     #     segment session); otherwise the prefix commits a live or pending tree without the
     #     dialog. OK `scene=MAINMENU persisted=true` once the main menu held for the NewGame
@@ -3665,7 +3665,11 @@ UIACTION_OP_VALUES: Tuple[str, ...] = (
     # no arg reads the open form back, `trimRow= trimTick=` sets one row's Use box, and
     # `trimPress=` presses Apply / Create Paused / Create and Activate / Cancel. The form
     # is opened by `op=target window=routetrim` (route= or mission=).
-    "trim")
+    "trim",
+    # `setup` drives the multiplayer setup pages (T-43): stock popups, at the main menu
+    # and in a race save. No window, no Parsek UI and, at the menu, no loaded game; its
+    # five args are UISETUP_* below.
+    "setup")
 UIACTION_WINDOW_KEY = "window"
 UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     "main", "missions", "timeline", "kerbals", "logistics", "structure",
@@ -3855,6 +3859,9 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("srcRecordings", "srcActions", "srcEvents", "customRange",
                  "preset", "scrollY"),
     "missions": ("archived", "scrollX"),
+    # What the Multiplayer section shows (T-43). READ ONLY: `value=` is what the lane
+    # expects to stand there, and another text is ERROR `state-not-applied`.
+    "settings": ("raceFolder", "raceStatus", "racePlayer"),
 }
 
 # Which half of `op=state`'s two-shaped grammar each key takes. A BOOL key takes
@@ -3863,7 +3870,10 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
 # wrong half has misunderstood the key, and applying the other half would report OK over
 # a state nobody asked for. Reasons: `state-value-arg-not-for-key` /
 # `state-bool-arg-not-for-key`.
-UIACTION_STATE_VALUE_KEYS: Tuple[str, ...] = ("preset", "scrollY", "scrollX")
+UIACTION_STATE_VALUE_KEYS: Tuple[str, ...] = ("preset", "scrollY", "scrollX", "raceFolder",
+                                              "raceStatus", "racePlayer")
+# `key=raceFolder value=`. The path itself is never on the wire or in a log.
+UIACTION_RACE_FOLDER_VALUES: Tuple[str, ...] = ("set", "none")
 
 # `op=state`'s open-valued half. Deliberately NOT a VERB_SCOPED_CLOSED_ARGS row: the two
 # value keys take different shapes (a preset NAME, a scroll OFFSET in pixels), so the
@@ -4113,6 +4123,33 @@ UIROUTETRIM_TICK_VALUES: Tuple[str, ...] = ("true", "false")
 UIROUTETRIM_PRESS_KEY = "trimPress"
 UIROUTETRIM_PRESS_VALUES: Tuple[str, ...] = (
     "apply", "createpaused", "createactivate", "cancel")
+
+# `op=setup`'s args, mirroring TestCommandUiSetup (UiSetupMirrorTests keeps them equal).
+# `setupAct` says what is done and which of the others it reads: `open` reads `setupFrom`,
+# `type` / `pick` / `press` read `setupLabel` (the control's text, or a part of it that
+# fits only one), `type` reads `setupText` too. `setupThen` is optional on every act: the
+# page the step must end on. `Closed` is no page, `StockNewGame` stock's own window and
+# `Game` the race's Space Center, which is waited for.
+UISETUP_ACT_KEY = "setupAct"
+UISETUP_FROM_KEY = "setupFrom"
+UISETUP_LABEL_KEY = "setupLabel"
+UISETUP_TEXT_KEY = "setupText"
+UISETUP_THEN_KEY = "setupThen"
+UISETUP_KEYS: Tuple[str, ...] = (UISETUP_ACT_KEY, UISETUP_FROM_KEY, UISETUP_LABEL_KEY,
+                                 UISETUP_TEXT_KEY, UISETUP_THEN_KEY)
+UISETUP_ACT_VALUES: Tuple[str, ...] = ("open", "read", "type", "pick", "press", "escape")
+UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFolder",
+                                        "settingsPlayer")
+UISETUP_THEN_GAME = "Game"
+UISETUP_THEN_VALUES: Tuple[str, ...] = (
+    "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateRules", "JoinFolder",
+    "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer", "StartOver", "Move",
+    "StockNewGame", UISETUP_THEN_GAME)
+UISETUP_READS: Dict[str, Tuple[str, ...]] = {
+    "open": (UISETUP_FROM_KEY,), "read": (), "type": (UISETUP_LABEL_KEY, UISETUP_TEXT_KEY),
+    "pick": (UISETUP_LABEL_KEY,), "press": (UISETUP_LABEL_KEY,), "escape": ()}
+# The seam waits this long for a game to start; the step needs a budget above it.
+UISETUP_GAME_SECONDS = 240.0
 
 # The four rect args, all REQUIRED together on `op=rect`: a partial rect mixes a
 # commanded position with a stale size, so the capture it produces is not reproducible.
@@ -7758,6 +7795,33 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     return errors
 
 
+def _ui_setup_arg_problems(index: int, step_args: Dict) -> List[str]:
+    """Which args an ``op=setup`` step needs and may carry (TestCommandUiSetup.TryParse),
+    and that a folder it types is the staged one."""
+    act = step_args.get(UISETUP_ACT_KEY)
+    if act is None:
+        return ["driver.steps[%d].args.%s: op=setup REQUIRES it (one of %s); the seam "
+                "answers REJECTED setup-act-arg-invalid"
+                % (index, UISETUP_ACT_KEY, " or ".join(repr(v) for v in UISETUP_ACT_VALUES))]
+    reads = UISETUP_READS.get(str(act))
+    if reads is None:
+        return []  # the closed-value row says it
+    errors: List[str] = []
+    for key in (UISETUP_FROM_KEY, UISETUP_LABEL_KEY, UISETUP_TEXT_KEY):
+        if key in reads and step_args.get(key) is None:
+            errors.append("driver.steps[%d].args.%s: setupAct=%s REQUIRES it; the seam "
+                          "answers REJECTED setup-arg-missing" % (index, key, act))
+        elif key not in reads and key in step_args:
+            errors.append("driver.steps[%d].args.%s: setupAct=%s does not read it; the seam "
+                          "answers REJECTED setup-arg-unused" % (index, key, act))
+    text = step_args.get(UISETUP_TEXT_KEY)
+    if isinstance(text, str) and text != RACE_SHARED_TOKEN and ("/" in text or "\\" in text):
+        errors.append("driver.steps[%d].args.%s: a folder a lane types must be %s (the folder "
+                      "the harness stages and snapshots), got %r"
+                      % (index, UISETUP_TEXT_KEY, RACE_SHARED_TOKEN, text))
+    return errors
+
+
 def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape checks for one ``UiAction`` step.
 
@@ -8033,6 +8097,15 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
                     "driver.steps[%d].args.%s: only op=trim reads it, but this step is "
                     "op=%s -- the arg would be silently ignored" % (index, key, op))
 
+    if op == "setup":
+        errors.extend(_ui_setup_arg_problems(index, step_args))
+    else:
+        for key in UISETUP_KEYS:
+            if key in step_args:
+                errors.append(
+                    "driver.steps[%d].args.%s: only op=setup reads it, but this step is "
+                    "op=%s -- the arg would be silently ignored" % (index, key, op))
+
     if op not in ("expand", "playback", "state") and UIACTION_STATE_KEY in step_args:
         errors.append(
             "driver.steps[%d].args.%s: only op=expand, op=playback and op=state read it, "
@@ -8190,6 +8263,13 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
                         "state-value-arg-invalid"
                         % (index, UIACTION_VALUE_KEY, probe,
                            ",".join(UIACTION_PRESET_VALUES)))
+                if probe is not None and text == "raceFolder" \
+                        and probe not in UIACTION_RACE_FOLDER_VALUES:
+                    errors.append(
+                        "driver.steps[%d].args.%s: %r is neither of raceFolder's two texts "
+                        "(%s), so the step can only answer ERROR state-not-applied"
+                        % (index, UIACTION_VALUE_KEY, probe,
+                           ",".join(UIACTION_RACE_FOLDER_VALUES)))
                 if probe is not None and text in ("scrollY", "scrollX"):
                     bad = False
                     try:
@@ -8590,6 +8670,9 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     UIACTION_DESCRIBE_KEY: ("UiAction", UIACTION_DESCRIBE_VALUES),
     UIROUTETRIM_TICK_KEY: ("UiAction", UIROUTETRIM_TICK_VALUES),
     UIROUTETRIM_PRESS_KEY: ("UiAction", UIROUTETRIM_PRESS_VALUES),
+    UISETUP_ACT_KEY: ("UiAction", UISETUP_ACT_VALUES),
+    UISETUP_FROM_KEY: ("UiAction", UISETUP_FROM_VALUES),
+    UISETUP_THEN_KEY: ("UiAction", UISETUP_THEN_VALUES),
     ANSWERMERGE_DIALOG_KEY: ("AnswerMergeDialog", ANSWERMERGE_DIALOG_VALUES),
     ANSWERMERGE_EXIT_KEY: ("AnswerMergeDialog", ANSWERMERGE_EXIT_VALUES),
     STOCKSCREEN_SCREEN_KEY: (STOCKSCREEN_VERB, STOCKSCREEN_SCREEN_VALUES),
@@ -10765,7 +10848,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_harness_step(
                 i, steps, race_declared, race_fixtures, pair_declared,
                 (spec.get("runtime") or {}).get("budgetSeconds")
-                if isinstance(spec.get("runtime"), dict) else None))
+                if isinstance(spec.get("runtime"), dict) else None,
+                spec, run_save_name))
             continue
         # A mission-kind step (design M-B1) is a HARNESS-SIDE handoff, NOT a seam
         # command: it writes nothing to the channel, so it is EXEMPT from the
@@ -10945,6 +11029,14 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_capture_screenshot_step(i, step_args))
         elif cmd == "UiAction":
             errors.extend(validate_ui_action_step(i, step_args))
+            if step_args.get(UISETUP_THEN_KEY) == UISETUP_THEN_GAME \
+                    and step.get("expect", "OK") == "OK":
+                need = required_step_wait(UISETUP_GAME_SECONDS)
+                if not isinstance(step.get("budget"), (int, float)) or step["budget"] < need:
+                    errors.append(
+                        "driver.steps[%d].budget: a step with %s=%s waits for a game to start "
+                        "and needs a budget of %ds or more, got %r"
+                        % (i, UISETUP_THEN_KEY, UISETUP_THEN_GAME, need, step.get("budget")))
         elif cmd == "DumpGuiTree":
             errors.extend(validate_dump_gui_tree_step(i, step_args))
         elif cmd == DUMPMAPGEOMETRY_VERB:
@@ -12032,7 +12124,26 @@ HARNESS_STEP_KEY = "harness"
 RACE_FOLDER_STEP = "raceFolder"
 # The pair rendezvous (multiplayer T-54, "Paired lanes" below).
 BARRIER_STEP = "barrier"
-HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP)
+# A race save as a player can find it (multiplayer T-43), changed while the game is at the
+# main menu so that the Continue page reads it:
+#
+#   { harness = "raceSave", args = { op = "lose",  save = "${runSave} - <name>" } }
+#   { harness = "raceSave", args = { op = "newer", save = "${runSave}" } }
+#
+#   lose     removes race.cfg and local.cfg from the save's Parsek/Race/. The race mark
+#            in the save and the player's own join record stay.
+#   newer    gives a save without a race a mark that only a newer Parsek reads.
+#
+# `save` is the run save or an entry of the spec's `snapshotSaves`, spelled as there, so
+# a lane changes no save but its own. Refusals and the verdict are raceFolder's.
+RACE_SAVE_STEP = "raceSave"
+RACE_SAVE_OP_KEY = "op"
+RACE_SAVE_SAVE_KEY = "save"
+RACE_SAVE_ARG_KEYS: Tuple[str, ...] = (RACE_SAVE_OP_KEY, RACE_SAVE_SAVE_KEY)
+RACE_SAVE_OP_LOSE = "lose"
+RACE_SAVE_OP_NEWER = "newer"
+RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER)
+HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP)
 # The step-level keys a harness step may carry (no cmd / phase / expect / budget /
 # label: it writes nothing to the channel and has no response payload).
 HARNESS_STEP_ALLOWED_KEYS: Tuple[str, ...] = (HARNESS_STEP_KEY, "args")
@@ -12194,14 +12305,53 @@ def race_folder_args_problems(where: str, args: Any, race_declared: bool,
     return errors
 
 
+def race_save_step_name(spec: Optional[Dict], run_save_name: Optional[str],
+                        value: Any) -> Optional[str]:
+    """The save folder a ``raceSave`` step's ``save`` names, or None when it is neither
+    the run save nor one the spec declares in ``snapshotSaves``."""
+    if not run_save_name or not isinstance(value, str):
+        return None
+    name = run_save_name + value[len(RUN_SAVE_TOKEN):] if value.startswith(RUN_SAVE_TOKEN) else value
+    own = [run_save_name] + [full for full, _ in spec_snapshot_saves(spec, run_save_name)]
+    return name if name in own else None
+
+
+def race_save_args_problems(where: str, args: Any, race_declared: bool,
+                            spec: Optional[Dict], run_save_name: Optional[str]) -> List[str]:
+    """Errors for one raceSave step's ``args``; read before any boot and again by run.py."""
+    errors: List[str] = []
+    if not race_declared:
+        errors.append("%s: a %s step needs a [fixture.%s] block"
+                      % (where, RACE_SAVE_STEP, RACE_FIXTURE_TABLE))
+    if not isinstance(args, dict):
+        errors.append("%s.args: must be a table { op = ..., save = ... }, got %s"
+                      % (where, type(args).__name__))
+        return errors
+    for key in sorted(str(k) for k in args if k not in RACE_SAVE_ARG_KEYS):
+        errors.append("%s.args.%s: unknown key (accepted: %s)"
+                      % (where, key, ", ".join(RACE_SAVE_ARG_KEYS)))
+    if args.get(RACE_SAVE_OP_KEY) not in RACE_SAVE_OPS:
+        errors.append("%s.args.%s: %r must be one of %s"
+                      % (where, RACE_SAVE_OP_KEY, args.get(RACE_SAVE_OP_KEY),
+                         " or ".join(repr(o) for o in RACE_SAVE_OPS)))
+    if race_save_step_name(spec, run_save_name, args.get(RACE_SAVE_SAVE_KEY)) is None:
+        errors.append("%s.args.%s: %r must be %s or an entry of fixture.%s: a lane changes "
+                      "only its own saves" % (where, RACE_SAVE_SAVE_KEY, args.get(RACE_SAVE_SAVE_KEY),
+                                              RUN_SAVE_TOKEN, SNAPSHOT_SAVES_KEY))
+    return errors
+
+
 def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
                           race_fixtures: Optional[Iterable[str]] = None,
                           pair_declared: bool = False,
-                          budget_seconds: Any = None) -> List[str]:
+                          budget_seconds: Any = None,
+                          spec: Optional[Dict] = None,
+                          run_save_name: Optional[str] = None) -> List[str]:
     """Errors for the harness step ``steps[index]``: its kind, its step-level keys,
     its place (after the boot, before a later seam step, not after the quit) and
     its kind's args. ``pair_declared`` / ``budget_seconds`` are what a ``barrier``
-    step is checked against (the spec's ``[pair]`` block, ``runtime.budgetSeconds``)."""
+    step is checked against (the spec's ``[pair]`` block, ``runtime.budgetSeconds``),
+    ``spec`` / ``run_save_name`` what a ``raceSave`` step's save is."""
     where = "driver.steps[%d]" % index
     step = steps[index]
     errors: List[str] = []
@@ -12229,6 +12379,9 @@ def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
                          if harness_step_kind(s) == BARRIER_STEP]
         errors.extend(barrier_args_problems(where, step.get("args"), pair_declared,
                                             budget_seconds, earlier_names))
+    elif kind == RACE_SAVE_STEP:
+        errors.extend(race_save_args_problems(where, step.get("args"), race_declared,
+                                              spec, run_save_name))
     return errors
 
 
@@ -12242,10 +12395,11 @@ def format_race_folder_step_args(args: Any) -> str:
 def format_harness_step_args(step: Any) -> str:
     """A harness step's args for a log line, in its kind's key order."""
     args = step.get("args") if isinstance(step, dict) else None
-    if harness_step_kind(step) == BARRIER_STEP:
+    if harness_step_kind(step) in (BARRIER_STEP, RACE_SAVE_STEP):
         args = args if isinstance(args, dict) else {}
+        keys = BARRIER_ARG_KEYS if harness_step_kind(step) == BARRIER_STEP else RACE_SAVE_ARG_KEYS
         return " ".join("%s=%s" % (k, args.get(k) if args.get(k) is not None else "-")
-                        for k in BARRIER_ARG_KEYS)
+                        for k in keys)
     return format_race_folder_step_args(args)
 
 
@@ -19700,6 +19854,10 @@ def select_stale_save_snapshot_tmp_dirs_to_sweep(
 SNAPSHOT_SAVES_KEY = "snapshotSaves"
 SNAPSHOT_SAVE_DIR_INFIX = SAVE_SNAPSHOT_DIR_SUFFIX + "-"
 SNAPSHOT_SAVE_SUFFIX_RE = NEWGAME_AS_SUFFIX_RE
+# What stands between the run save's name and the suffix: `-` in a save a step names, ` - `
+# in one the setup pages make ("<game name> - <player name>", RaceSavePlan), where the lane
+# gives its game the run save's name.
+SNAPSHOT_SAVE_JOINERS: Tuple[str, ...] = ("-", " - ")
 SNAPSHOT_SAVE_MISSING_SUBKIND = "snapshot-save-missing"
 # Every results/ name ending another pass keys on with endswith (claims, retention
 # sweeps, the archive). A named-save dir name may end in none of them.
@@ -19716,17 +19874,24 @@ def snapshot_save_dir_clash(suffix: str) -> Optional[str]:
     return next((s for s in RESULTS_NAME_SUFFIXES if tail.endswith(s)), None)
 
 
-def snapshot_save_suffix(entry: Any, run_save_name: Optional[str]) -> Optional[str]:
-    """The suffix of one ``snapshotSaves`` entry (``${runSave}-<suffix>`` or the
-    literal ``<runSaveName>-<suffix>``), or None when the entry has neither shape or
-    the suffix is not a plain ``[A-Za-z0-9_]+`` name."""
+def _split_snapshot_save(entry: Any, run_save_name: Optional[str]) -> Optional[Tuple[str, str]]:
+    """``(joiner, suffix)`` of one ``snapshotSaves`` entry, or None."""
     if not isinstance(entry, str):
         return None
-    for prefix in (RUN_SAVE_TOKEN + "-", (run_save_name + "-") if run_save_name else None):
-        if prefix and entry.startswith(prefix):
-            suffix = entry[len(prefix):]
-            return suffix if SNAPSHOT_SAVE_SUFFIX_RE.match(suffix) else None
+    for name in (RUN_SAVE_TOKEN, run_save_name):
+        for joiner in SNAPSHOT_SAVE_JOINERS:
+            if name and entry.startswith(name + joiner):
+                suffix = entry[len(name + joiner):]
+                return (joiner, suffix) if SNAPSHOT_SAVE_SUFFIX_RE.match(suffix) else None
     return None
+
+
+def snapshot_save_suffix(entry: Any, run_save_name: Optional[str]) -> Optional[str]:
+    """The suffix of one ``snapshotSaves`` entry (``${runSave}-<suffix>`` or ``${runSave} -
+    <suffix>``, or either with the literal run save name), or None when the entry has no
+    such shape or the suffix is not a plain ``[A-Za-z0-9_]+`` name."""
+    split = _split_snapshot_save(entry, run_save_name)
+    return split[1] if split else None
 
 
 def validate_snapshot_saves(fixture: Any, run_save_name: Optional[str],
@@ -19754,8 +19919,8 @@ def validate_snapshot_saves(fixture: Any, run_save_name: Optional[str],
             continue
         suffix = snapshot_save_suffix(entry, run_save_name)
         if suffix is None:
-            errors.append("%s: %r must be '%s-<suffix>' (or runSaveName %r plus '-<suffix>') "
-                          "with a [A-Za-z0-9_] suffix: a lane snapshots only a folder of its "
+            errors.append("%s: %r must be '%s-<suffix>' (or runSaveName %r plus '-<suffix>'; "
+                          "' - ' for '-' in a save the setup pages make) with a [A-Za-z0-9_] suffix: a lane snapshots only a folder of its "
                           "own directly inside saves/" % (at, entry, RUN_SAVE_TOKEN,
                                                           run_save_name))
             continue
@@ -19770,8 +19935,12 @@ def validate_snapshot_saves(fixture: Any, run_save_name: Optional[str],
                           "results/ pass keys on" % (at, suffix, SNAPSHOT_SAVE_DIR_INFIX,
                                                      suffix, clash))
             continue
-        full = "%s-%s" % (run_save_name, suffix)
-        if entry not in step_values and full not in step_values:
+        joiner = _split_snapshot_save(entry, run_save_name)[0]
+        full = "%s%s%s" % (run_save_name, joiner, suffix)
+        # A save of the setup pages is named by the two names a lane types.
+        typed = joiner != "-" and suffix in step_values \
+            and not step_values.isdisjoint((RUN_SAVE_TOKEN, run_save_name))
+        if entry not in step_values and full not in step_values and not typed:
             warnings.append("%s: no driver step arg names %r; unless the lane creates it "
                             "another way, the run reds PARSEK-FAIL(%s)"
                             % (at, full, SNAPSHOT_SAVE_MISSING_SUBKIND))
@@ -19788,10 +19957,10 @@ def spec_snapshot_saves(spec: Optional[Dict], run_save_name: Optional[str]) -> L
     value = fixture.get(SNAPSHOT_SAVES_KEY)
     out: List[Tuple[str, str]] = []
     for entry in value if isinstance(value, list) else ():
-        suffix = snapshot_save_suffix(entry, run_save_name)
-        if suffix is not None and snapshot_save_dir_clash(suffix) is None \
-                and suffix not in (s for _, s in out):
-            out.append(("%s-%s" % (run_save_name, suffix), suffix))
+        split = _split_snapshot_save(entry, run_save_name)
+        if split is not None and snapshot_save_dir_clash(split[1]) is None \
+                and split[1] not in (s for _, s in out):
+            out.append((run_save_name + split[0] + split[1], split[1]))
     return out
 
 

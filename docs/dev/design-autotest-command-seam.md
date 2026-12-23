@@ -1274,7 +1274,15 @@ commit / auto-commit log lines, not through this verb's payload.
 
 #### R12/A3 - `ExitToMainMenu` (2026-11-23, lanes QTM-1 / RFQ-2)
 
-**Contract.** FLIGHT-only (`RequiresFlight`), two-phase, budget 120 s (the
+**From the Space Center (2026-12-23, multiplayer T-43, lane RACE-19).** The verb also runs at the
+Space Center, whose pause menu has the same button (`RequiresRewindScene`; any other scene defers
+`not-in-rewind-scene`). It leaves the way `NewGame` and `RaceSetup` leave it, through the same two
+helpers (`DecideLeaveSpaceCenter`, `SaveBeforeLeavingSpaceCenter`): refused with their reasons, the
+save written, then `LoadScene(MAINMENU)` and the completion below. Log: `Info` "exittomainmenu
+driving scene-exit dest=MAINMENU from=SPACECENTER persisted=true save=<save>", or `Warn`
+"exittomainmenu rejected reason=...". What follows is the FLIGHT half.
+
+**Contract.** FLIGHT (`RequiresRewindScene` with the Space Center above), two-phase, budget 120 s (the
 `ExitToSpaceCenter` size). Drives stock's flight Esc-menu Quit to Main Menu
 (`saveAndExit(MAINMENU)`): `SceneExitInterceptor.SafeWritePersistent(MAINMENU)` (confirm-exit,
 the pid dictionaries, the save), then `HighLogic.LoadScene(MAINMENU)`, so the LoadScene
@@ -3671,7 +3679,7 @@ table, and a fourth such state is one row rather than a fourth op.
 
 THE GRAMMAR IS TWO-SHAPED AND EACH HALF REFUSES THE OTHER. A BOOL key takes
 `state=true|false` and answers `state-value-arg-not-for-key` to a `value=`; a VALUE key
-(`preset`, `scrollY`, `scrollX`) takes `value=` and answers `state-bool-arg-not-for-key` to a
+(`preset`, `scrollY`, `scrollX`, and the three of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
 `state=`. Refused rather than resolved by precedence, the `expand-state-with-bulk-key`
 rule: a step carrying the wrong half has misunderstood the key, and silently applying the
 other half would report OK over a state nobody asked for. Neither half has a default
@@ -3698,6 +3706,12 @@ by the very frame the settle waits for. `state-clamped-by-tab` names the live ta
 remedy - an `op=tab` step first - is readable from the answer. Reported as a REFUSAL and
 not as an applied-then-disagreeing ERROR because the game is not failing to follow: the
 lane asked for a state that tab does not have.
+
+`window=settings` HAS THREE READ-ONLY KEYS (2026-12-23, multiplayer T-43): what the Multiplayer
+section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
+`racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
+after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
+section's buttons are pressed by `op=setup`.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the
@@ -4118,6 +4132,43 @@ payload is read before a press closes the window, so it names the form pressed. 
 `hlib.UIROUTETRIM_*` (`GuiCensusSeamVerbTests`). The `Create Supply Route?` confirm and its
 `op=raise popup=createroute` row left in the same change: the Create form replaced it. First
 consumer: `GUI-26-census-createroute-and-running-batch` (read, photograph, cancel).
+
+**`op=setup` - the multiplayer setup pages (2026-12-23, multiplayer T-43).** The Start New window, the
+Create, Join and Continue pages and the two pages of the Settings section are stock popups. This op
+drives the one that stands through its own controls and says all it shows. It is the one `UiAction` op
+that is dispatched at the MAIN MENU with no game loaded, and it needs no Parsek window
+(`TestCommandUiSetup.NeedsNoGame`). A page is found by its name, a control by its text, never by
+position: the whole text, or a part of it that fits only one control.
+
+| `setupAct=` | reads | does |
+|---|---|---|
+| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
+| `read` | | nothing |
+| `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
+| `pick` | `setupLabel=` | turns a switch, a suit or a save on |
+| `press` | `setupLabel=` | presses a button; `Cancel` is stock's in every language |
+| `escape` | | closes the window as stock answers the key |
+
+`setupThen=` is optional on each act: the page the step must end on, a name of `RaceSetupPage`,
+`StartOver` or `Move` (the two questions), `StockNewGame` (stock's own window), `Closed` (none), or
+`Game`: no page, and the Space Center of a running race has settled. `Game` is waited for up to 240 s,
+so the step carries `budget = 300` (hlib refuses less).
+
+Two-phase: read 5 frames after the act, later while the search for saves runs (60 s). Each step checks
+the lock as well: ours is held exactly while one of our pages stands, stock's `newGameDialog` while
+stock's window does, and with no page neither is, and Start New answers. The payload and the line
+`uiaction setup ok act= on=[] then= page= lock= stockLock= live=[] greyed=[] picked=[] offered=[]
+fields=[] says=[] frames=` list the buttons, choices, fields and texts of the page, items split by
+`|`, lines of one text by ` / `. No path is repeated: a field with one shows `(path)`.
+
+REJECTED (nothing was done): `setup-act-arg-invalid`, `setup-from-arg-invalid`,
+`setup-then-arg-invalid`, `setup-arg-missing <key>`, `setup-arg-unused <key>`, `setup-wrong-scene`,
+`setup-no-race`, `setup-no-page`, `setup-not-found`, `setup-ambiguous`, `setup-greyed` (it is there and
+a player could not use it), `setup-page-differs` (an `open` over a page that stands). ERROR (done, and
+the page did not follow): `setup-page-differs`, `setup-two-windows`, `setup-lock-left`,
+`setup-lock-missing`, `setup-menu-dead`, `setup-timeout`. Mirrors: `hlib.UISETUP_*`
+(`GuiCensusSeamVerbTests`). A lane may type no folder but `${raceShared}`. First consumer:
+RACE-19-setup-screens.
 
 **First consumers.** `GUI-1-census-ksc` (nine KSC windows, 22 captures across Advanced and
 Basic) and `GUI-2-census-flight` (the flight-only windows plus the flight form of the main

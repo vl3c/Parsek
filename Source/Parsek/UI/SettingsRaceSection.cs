@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace Parsek
 {
+    internal enum SettingsRaceButton { Check, ChangeFolder, ChangePlayer }
+
     /// <summary>
     /// The Multiplayer section of the Settings window (multiplayer plan R1-18; design 7.2): where the
     /// shared folder is and what the last look at it found, and the player's name and look. It is there
@@ -21,23 +23,27 @@ namespace Parsek
 
         private string lastShown;
 
+        /// <summary>What the last pass drew: whether a folder is set, the line under it, and the player's.</summary>
+        internal bool FolderShown { get; private set; }
+        internal string StatusShown { get; private set; }
+        internal string PlayerShown { get; private set; }
+
         /// <summary>Whether what the section says has changed since the last pass, and with it perhaps its height.</summary>
         internal bool Draw(GUIStyle header)
         {
             RaceSession session = RaceSession.Current;
             if (session == null)
                 return false;
-            string path = session.HasFolder ? session.Local.SharedFolderPath : null, freeze;
+            string path = session.HasFolder ? session.Local.SharedFolderPath : null;
             string status = RaceSettingsText.Status(session.HasFolder, session.FolderSeen);
             string name = "You: " + RaceText.CleanName(session.DisplayName);
-            string blocked = RaceFreeze.WritesAllowed(out freeze) ? null : RaceSettingsText.WhyBlocked(freeze);
-            string blockedHere = blocked ?? (path == null ? RaceSettingsText.SetFolderFirst : null);
+            SettingsRaceButton? pressed = null;
 
             GUILayout.Label(Header, header);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Shared folder");
-            bool check = Button("Check", RaceSettingsText.CheckHover, blockedHere);
-            bool changeFolder = Button("Change", RaceSettingsText.ChangeFolderHover, blocked);
+            Button(session, SettingsRaceButton.Check, "Check", RaceSettingsText.CheckHover, ref pressed);
+            Button(session, SettingsRaceButton.ChangeFolder, "Change", RaceSettingsText.ChangeFolderHover, ref pressed);
             GUILayout.EndHorizontal();
             GUILayout.Label(path == null ? new GUIContent(RaceSettingsText.NoFolder)
                 : new GUIContent(RaceSetupText.EndOfPath(path, PathShown), RaceSetupText.EndOfPath(path, HoverMost)));
@@ -45,23 +51,41 @@ namespace Parsek
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(name);
-            bool changePlayer = Button("Change", RaceSettingsText.ChangePlayerHover, blockedHere);
+            Button(session, SettingsRaceButton.ChangePlayer, "Change", RaceSettingsText.ChangePlayerHover, ref pressed);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             DrawLook(session.Look);
             GUILayout.EndHorizontal();
 
-            if (check)
-                RacePlayerSettings.CheckOwnFolder(session, RaceSharedFolder.Open);
-            else if (changeFolder)
-                RaceSetupDialog.InGame(session).ChangeFolder();
-            else if (changePlayer)
-                RaceSetupDialog.InGame(session).ChangePlayer();
+            if (pressed != null)
+                Press(session, pressed.Value);
 
+            FolderShown = path != null;
+            StatusShown = status;
+            PlayerShown = name;
             string shown = path + "|" + status + "|" + name;
             bool changed = shown != lastShown;
             lastShown = shown;
             return changed;
+        }
+
+        /// <summary>The hover of a greyed button; null for a live one.</summary>
+        internal static string WhyGreyed(RaceSession session, SettingsRaceButton button)
+        {
+            string freeze;
+            if (!RaceFreeze.WritesAllowed(out freeze))
+                return RaceSettingsText.WhyBlocked(freeze);
+            return button != SettingsRaceButton.ChangeFolder && !session.HasFolder ? RaceSettingsText.SetFolderFirst : null;
+        }
+
+        internal static void Press(RaceSession session, SettingsRaceButton button)
+        {
+            if (button == SettingsRaceButton.Check)
+                RacePlayerSettings.CheckOwnFolder(session, RaceSharedFolder.Open);
+            else if (button == SettingsRaceButton.ChangeFolder)
+                RaceSetupDialog.InGame(session).ChangeFolder();
+            else
+                RaceSetupDialog.InGame(session).ChangePlayer();
         }
 
         private static void DrawLook(int look)
@@ -80,14 +104,17 @@ namespace Parsek
             GUILayout.Label("Suit: " + RaceSetupDialog.SuitName(row.Suit));
         }
 
-        private static bool Button(string text, string hover, string blocked)
+        private static void Button(RaceSession session, SettingsRaceButton button, string text, string hover,
+            ref SettingsRaceButton? pressed)
         {
+            string blocked = WhyGreyed(session, button);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && blocked == null;
-            bool pressed = GUILayout.Button(new GUIContent(text, blocked ?? hover), GUILayout.Width(ButtonWidth));
+            bool clicked = GUILayout.Button(new GUIContent(text, blocked ?? hover), GUILayout.Width(ButtonWidth));
             DisabledHoverEcho.CarryLastControl(blocked == null, blocked);
             GUI.enabled = enabled;
-            return pressed && blocked == null;
+            if (clicked && blocked == null)
+                pressed = button;
         }
     }
 }

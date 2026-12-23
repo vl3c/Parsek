@@ -1872,7 +1872,24 @@ The folder is read only when a button is pressed. "Not checked yet." stands ther
 Gates: `RacePlayerSettingsTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
 `SettingsSectionGateWiringTests`, `GrepAuditTests.RaceGateReaders`. Owed: the in-game category `RaceMode`
 in a race save (`SettingsPagesOpenAndClose`, with a picture of both pages) and a look at the section
-itself; then T-43 (RACE-19).
+itself; then T-43 (built, MP-SETUP-SCREENS-LANE).
+
+## MP-SETUP-SCREENS-LANE: a lane walks the multiplayer setup screens [BUILT 2026-12-23, branch `mp/t-43-setup-screens-lane`; multiplayer T-43; test tooling, no player-visible change; first flight owed]
+
+What: `UiAction op=setup` (`TestCommandUiSetup.cs`, `ParsekTestCommandAddon.UiSetup.cs`) drives the
+Start New window and the Create, Join, Continue and Settings pages by name and text, at the main menu
+too, and checks the input locks with every page. `op=state window=settings` reads the section's folder,
+status and player. `ExitToMainMenu` also leaves the Space Center. The harness step `raceSave` spoils a
+race save for the Continue page. Lane RACE-19-setup-screens walks all of it and makes a real race.
+
+Known limit, seen while building and left as it is: a race save that lost its WHOLE `Parsek/Race/`
+folder opens from Continue, but Settings cannot take a folder for it. Nobody knows the player's name
+then, and `local.cfg` is not written without one (`RacePlayerSettingsTests.NoNameAnywhere_CannotBeWritten`).
+The player's way back is to start over in his seat. The lane therefore keeps the join record.
+
+Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
+`GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. Owed: the first
+flight of RACE-19-setup-screens.
 
 ## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; in-game proof owed, lane RACE-21]
 

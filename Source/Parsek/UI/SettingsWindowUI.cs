@@ -44,6 +44,9 @@ namespace Parsek
         // Null outside a multiplayer game.
         private SettingsRaceSection raceSection;
 
+        /// <summary>The multiplayer section as it was drawn last; null when it never was. Read by the automation seam.</summary>
+        internal SettingsRaceSection RaceSectionForTesting => raceSection;
+
         // Auto-loop editing
         private string settingsAutoLoopText = "";
         private bool settingsAutoLoopEditing;

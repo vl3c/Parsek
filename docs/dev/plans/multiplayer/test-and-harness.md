@@ -1205,8 +1205,21 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Proof:** `TestCommandUiAction` token cells; `GuiCensusSeamVerbTests` mirror; the lane.
   The keyboard feel stays on the owner list. The step that shows the content warning (R1-20's
   dialog) joins the lane in R1-20's pull request, so the lane does not wait for that task.
-- **Registers:** seam doc, hlib UiAction tables, `design-gui-state-gallery.md`, catalog, D19
-  `setup-ui`, status.
+- **Registers:** seam doc, hlib UiAction tables, catalog, D19 `setup-ui`, status.
+- **As built** (2026-12-23, branch `mp/t-43-setup-screens-lane`), where it differs from the above:
+  - One op, `UiAction op=setup`, in place of `raise` + `dialog` + `state` per page: those three need a
+    loaded game and a table row per control. It finds a page by its name and a control by its text, so
+    a row that a later task adds moves no step. `open` presses the button itself, not Parsek's method.
+  - Every step that names its page (`setupThen=`) checks the input locks, not only the ways out.
+  - `ExitToMainMenu` also leaves the Space Center: a lane starts with `LoadGame`, because a command
+    that waits for the main menu of a booting game times out.
+  - The two spoiled saves are made in the lane by a harness step (`raceSave`), so no fixture holds a
+    race. The second save loses `race.cfg` and `local.cfg` and keeps the player's own join record:
+    without that Settings cannot take a folder again (todo MP-SETUP-SCREENS-LANE).
+  - No gallery states: the gallery feeds IMGUI windows, and the setup pages are stock popups its
+    recorder does not see. RACE-21 photographs them.
+  - Rows added later (play without scoring, the content warning) add a step or a text here in their
+    own pull requests.
 - **Size:** M. **Depends on:** R1-15, R1-17, R1-18, R1-26. **PC:** yes.
 - **Risk:** medium; a stock `PopupDialog` at the main menu is new to the seam.
 
@@ -1932,7 +1945,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-minimal) | no (launch) | unestimated | The content warning and the launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | unestimated | Refused loads (edges 24, 32) |
-| RACE-19-setup-screens | T-43 | operator | yes | unestimated | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
+| RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceLooks`, `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |

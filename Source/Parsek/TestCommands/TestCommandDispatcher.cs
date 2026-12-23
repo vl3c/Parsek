@@ -402,7 +402,8 @@ namespace Parsek.TestCommands
 
         /// <summary>Requires a scene whose Parsek window offers the Recordings table's "R"
         /// (Rewind-to-Launch) button: FLIGHT or the Space Center; else
-        /// Defer(not-in-rewind-scene). InvokeRewindToLaunch only.</summary>
+        /// Defer(not-in-rewind-scene). InvokeRewindToLaunch, and ExitToMainMenu: the same two scenes
+        /// have a pause menu with stock's Quit to Main Menu.</summary>
         RequiresRewindScene,
 
         /// <summary>Requires a scene with a map: FLIGHT or the Tracking Station; else
@@ -510,8 +511,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// The wrong-scene DEFER token for a <see cref="VerbSceneRequirement.RequiresRewindScene"/>
-        /// verb (InvokeRewindToLaunch): the run is in a scene with no Recordings table (the main
-        /// menu, the editor, the Tracking Station). A bounded defer, the FLIGHT verbs' shape.
+        /// verb (InvokeRewindToLaunch, ExitToMainMenu): the run is in a scene with no Recordings table (the
+        /// main menu, the editor, the Tracking Station). A bounded defer, the FLIGHT verbs' shape.
         /// </summary>
         internal const string NotInRewindSceneReason = "not-in-rewind-scene";
 
@@ -615,9 +616,10 @@ namespace Parsek.TestCommands
                 // (StartRecording / InvokeRewind / TimeJump / the EVA family). The verb's
                 // REAL refusals - the wedge guard - are executor-side and typed REJECTED.
                 ["ExitToSpaceCenter"] = VerbSceneRequirement.RequiresFlight,
-                // The flight Esc-menu Quit to Main Menu: FLIGHT is its precondition for
-                // ExitToSpaceCenter's reasons (a defer on a scene still settling in).
-                ["ExitToMainMenu"] = VerbSceneRequirement.RequiresFlight,
+                // Quit to Main Menu, which the pause menus of FLIGHT and the Space Center have:
+                // the rewind row's two scenes, and a defer on one still settling in for
+                // ExitToSpaceCenter's reasons.
+                ["ExitToMainMenu"] = VerbSceneRequirement.RequiresRewindScene,
                 // R12. SimulateStockSwitchClick's scene depends on its site=: the map-view
                 // "Switch To" click exists only in FLIGHT (the map is a FLIGHT overlay), the
                 // Tracking Station Fly only in TRACKSTATION, the KSC marker Fly only at the
@@ -925,7 +927,8 @@ namespace Parsek.TestCommands
                     ? DispatchResult.Reject(NotInFlightReason)
                     : DispatchResult.Defer(NotInFlightReason);
             }
-            if (req == VerbSceneRequirement.RequiresGameLoaded && !state.SettingsPresent)
+            if (req == VerbSceneRequirement.RequiresGameLoaded && !state.SettingsPresent
+                && !TestCommandUiSetup.NeedsNoGame(parsed.Verb, Arg(parsed, "op"), state.Scene))
                 return DispatchResult.Defer("game-not-loaded");
             if (req == VerbSceneRequirement.RequiresWarpScene && !IsWarpScene(state.Scene))
                 return DispatchResult.Defer(NotInWarpSceneReason);

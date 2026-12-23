@@ -14,6 +14,7 @@ namespace Parsek
         // One left edge for every field and switch of a page, also inside a scroll list.
         private const float RowWidth = 440f, FieldWidth = 300f;
         private const int MaxPathTyped = 400, PathShown = 46;
+        internal const string PathEndsIn = "\nIt ends in ";
         // Stock's text on the picture of a career is longer and has a style of its own.
         private const int WhiteTextCareer = 7;
 
@@ -272,7 +273,7 @@ namespace Parsek
             {
                 FieldRow("Shared folder:", typed, null, MaxPathTyped, store),
                 WhiteLabel(() => RaceSetupText.StayOnThisPc
-                    + (now().Length > PathShown ? "\nIt ends in " + RaceSetupText.EndOfPath(now(), PathShown) : "")),
+                    + (now().Length > PathShown ? PathEndsIn + RaceSetupText.EndOfPath(now(), PathShown) : "")),
                 new DialogGUIHorizontalLayout(false, false, 8f, new RectOffset(), TextAnchor.MiddleLeft,
                     CallButton("Check", () => check()), WhiteLabel(answer)),
             };

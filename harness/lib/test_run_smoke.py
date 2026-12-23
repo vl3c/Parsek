@@ -9484,6 +9484,67 @@ class RaceFolderHarnessStepSmokeTests(unittest.TestCase):
         self.assertIn("[HARNESS] step=2 raceFolder op=delete from=- path=a", out.getvalue())
 
 
+class RaceSaveHarnessStepTests(unittest.TestCase):
+    """Multiplayer T-43: a `{ harness = "raceSave" }` step changes one save of the lane."""
+
+    SPEC = {"fixture": {"saveTemplate": "fixtures/saves/fresh-career", "race": {"sharedFolder": "empty"},
+                        "snapshotSaves": ["${runSave} - Sam"]}}
+    SAVE = "GAME\n{\n\tversion = 1.12.5\n\tSCENARIO\n\t{\n\t\tname = Funding\n\t}\n\tFLIGHTSTATE\n\t{\n\t}\n}\n"
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="parsek harness racesave ")
+        self.saves = os.path.join(self.tmp, "saves")
+        for rel, text in {"fresh-career/persistent.sfs": self.SAVE,
+                          "fresh-career - Sam/persistent.sfs": self.SAVE,
+                          "fresh-career - Sam/Parsek/Race/race.cfg": "a",
+                          "fresh-career - Sam/Parsek/Race/local.cfg": "b",
+                          "fresh-career - Sam/Parsek/Race/own/player.cfg": "c"}.items():
+            path = os.path.join(self.saves, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+        self.logger = run.HarnessLogger(os.path.join(self.tmp, "h.log"))
+
+    def tearDown(self):
+        self.logger.close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _run(self, op, save):
+        step = {"harness": "raceSave", "args": {"op": op, "save": save}}
+        return run.run_harness_step(step, 3, "0004", self.tmp, self.logger, spec=self.SPEC)
+
+    def _files(self):
+        return sorted(os.path.relpath(os.path.join(d, f), self.saves).replace(os.sep, "/")
+                      for d, _, files in os.walk(self.saves) for f in files)
+
+    def test_lose_keeps_the_join_record_and_the_save(self):
+        row = self._run("lose", "${runSave} - Sam")
+        self.assertTrue(row["met"], row)
+        self.assertEqual(["fresh-career - Sam/Parsek/Race/own/player.cfg",
+                          "fresh-career - Sam/persistent.sfs", "fresh-career/persistent.sfs"],
+                         self._files())
+        again = self._run("lose", "${runSave} - Sam")
+        self.assertFalse(again["met"])
+        self.assertEqual(hlib.HARNESS_STEP_INVALID_SUBKIND, again["subkind"])
+
+    def test_newer_adds_one_mark_and_changes_nothing_else(self):
+        self.assertTrue(self._run("newer", "${runSave}")["met"])
+        with open(os.path.join(self.saves, "fresh-career", "persistent.sfs"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(1, text.count("raceLinkFormat = 99"))
+        node = "".join("\t%s\n" % line for line in run.raceoverlay.NEWER_RACE_NODE)
+        self.assertEqual(self.SAVE, text.replace(node, ""))
+        # A race save is refused, not given a second mark.
+        self.assertFalse(self._run("newer", "${runSave}")["met"])
+
+    def test_no_other_save_is_touched(self):
+        before = self._files()
+        for op, save in (("lose", "${runSave}"), ("lose", "default"), ("newer", "${runSave} - Rita")):
+            with self.subTest(save=save):
+                self.assertFalse(self._run(op, save)["met"])
+        self.assertEqual(before, self._files())
+
+
 class RaceFolderHarnessStepAfterAnUnmetStepSmokeTests(unittest.TestCase):
     """Multiplayer T-06 review: a harness step runs only while every step driven
     before it is met. On a MISSION-OK run a post-mission step that answers ERROR does

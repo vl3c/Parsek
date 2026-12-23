@@ -18,7 +18,9 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// Pure decision + payload helpers for the two-phase <c>ExitToMainMenu</c> seam verb: the
-    /// player's Esc-menu "Quit to Main Menu" out of FLIGHT. Stock's flight pause menu runs
+    /// player's Esc-menu "Quit to Main Menu" out of FLIGHT or the Space Center. The Space Center's
+    /// (stock <c>KSCPauseMenu</c>: <c>SaveGame</c>, <c>LoadScene</c>) has no prefix branch and no dialog;
+    /// its gate is <c>TestCommandNewGame.DecideGate</c>. The rest of this is about FLIGHT's. Stock's flight pause menu runs
     /// <c>saveAndExit(MAINMENU)</c> (decompiled <c>PauseMenu</c>, KSP 1.12.5:
     /// <c>onSceneConfirmExit</c>, <c>ClearpersistentIdDictionaries</c>, <c>SaveGame</c>,
     /// <c>LoadScene(MAINMENU)</c>), which is <c>SceneExitInterceptor.SafeWritePersistent</c>

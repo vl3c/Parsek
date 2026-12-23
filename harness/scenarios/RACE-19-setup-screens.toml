@@ -1,0 +1,227 @@
+schema = 1
+id = "RACE-19-setup-screens"
+tier = "operator"
+# =====================================================================================
+# THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
+# docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
+# AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
+# (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
+# RACE-21 photographs the pages; neither is repeated here.
+#   start new   Start New opens Parsek's window; Cancel closes it; Singleplayer reaches stock's
+#               own new game window.
+#   create      Next without a folder stays on the page and says why. A switch survives Back and
+#               Next. The game that is made is real: it is NOT a test game (R1-23).
+#   join        A second player joins it. The page says the house rule and greys the suit the
+#               first one has.
+#   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
+#               third was made by a newer Parsek, says so and cannot be picked.
+#   settings    The section says the folder, what a look at it found, and the player. Sam, whose
+#               save forgot the folder, names it again there.
+#   lock        Every step that names a page checks the lock too: held while a page stands, gone
+#               after Cancel, Escape, stock's window and a started game, and Start New answers.
+#
+# THE TWO SPOILED SAVES are made on the way, by two `raceSave` steps of the harness while the
+# game is at the main menu, so no fixture holds a race. Sam's join record stays: without it
+# nobody knows his name, and naming the folder again is refused.
+#
+# PAGES ARE FOUND BY NAME AND CONTROLS BY THEIR TEXT, so a row added to a page moves nothing here.
+# The Continue list may hold games of other race lanes flown on this copy; the texts picked are
+# this lane's own.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race19LaneLogTests (xUnit) plays these steps
+# through the code that writes the lines and matches every pattern below against what it wrote,
+# and looks up each text the steps press or read in the source of the pages.
+#
+# PRE-REGISTERED READINGS:
+#   - `setup-timeout` on the first `setupFrom=startNew`: Parsek never took the button
+#     (ParsekRaceMenu), or the menu stayed locked. Read the `[StartNew]` lines.
+#   - `setup-lock-left`: the menu is dead for the player. A product defect.
+#   - `setup-not-found` right after a merge that changed a page: a reworded control; the REJECTED
+#     line names the page.
+#   - `setup-timeout` with `setupThen=Game`: the game did not start; the `[Race]` line before says why.
+#
+# TIME. One boot, five loads of the Space Center and four trips to the main menu: about 130 to
+# 185 s by SWS-1 (96 s, 2 loads and a launch). One flight, because Continue needs the saves that
+# Create and Join made.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane walks the pages, and all
+# screens share one boot; (2)-(5) no waits, dwells, burns or coasts; (6) every step is
+# deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
+# (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "The multiplayer setup screens (multiplayer T-43, AUTHORED, NEVER FLOWN): Start New with Cancel and with Singleplayer reaching stock's window, a real race created through the Create pages, joined through the Join pages, three saves on Continue (good, without its race files, made by a newer Parsek), and the Settings section, where the second player names the folder again; no input lock stays behind."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-19", "career", "main-menu", "new-game", "save-switch", "ui", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave} - Rita", "${runSave} - Sam"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame and four steps that start a game, 300 each, and four ExitToMainMenu, 120
+# each = 1980; runtime 2700 adds the pages, the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+
+  # ---- Start New: Cancel, Singleplayer to stock, Escape ----
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Cancel", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Singleplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "StockNewGame" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "escape", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Back", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "escape", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race19-start-new" }, expect = "OK" },
+
+  # ---- Rita creates the game ----
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Create a game", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Name of the game:", setupText = "${runSave}" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Your name:", setupText = "Rita" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateRules" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "No retakes" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Back", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateRules" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Create", setupThen = "Game" }, expect = "OK", budget = 300 },
+
+  # ---- what Settings says in it ----
+  { cmd = "UiAction", args = { op = "open", window = "settings" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "set" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "Not checked yet." }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsCheck", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "The folder can be reached and holds this game." }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsPlayer", setupThen = "ChangePlayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Cancel", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race19-rita" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+
+  # ---- Sam joins it ----
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Join a game", setupThen = "JoinFolder" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "JoinFolder" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "JoinSeat" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Rita has it" }, expect = "REJECTED" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Your name:", setupText = "Sam" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Join", setupThen = "Game" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race19-sam" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+  { harness = "raceSave", args = { op = "lose",  save = "${runSave} - Sam" } },
+  { harness = "raceSave", args = { op = "newer", save = "${runSave}" } },
+
+  # ---- Continue: the newer save is greyed, Rita's opens ----
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Continue a game", setupThen = "Continue" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Made by a newer Parsek." }, expect = "REJECTED" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "You play as Rita." }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Load", setupThen = "Game" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race19-rita-again" }, expect = "OK" },
+  { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
+
+  # ---- Continue: Sam's opens without its race files, and Settings takes the folder ----
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Continue a game", setupThen = "Continue" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "fresh-career - Sam" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Load", setupThen = "Game" }, expect = "OK", budget = 300 },
+  { cmd = "UiAction", args = { op = "open", window = "settings" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "none" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Sam" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsFolder", setupThen = "ChangeFolder" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "ChangeFolder" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Save", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "set" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "The folder can be reached and holds this game." }, expect = "OK" },
+  { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race19-sam-again" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["create", "join", "refusal", "setup-ui"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # ---- Start New, and every way out of it ----
+  "exittomainmenu driving scene-exit dest=MAINMENU from=SPACECENTER persisted=true save=fresh-career[\\s\\S]*?uiaction setup ok act=open on=\\[startNew\\] then=StartNew page=StartNew lock=true stockLock=false [\\s\\S]*?uiaction setup ok act=press on=\\[Cancel\\] then=Closed page=Closed lock=false stockLock=false ",
+  "uiaction setup ok act=press on=\\[Next\\] then=StockNewGame page=StockNewGame lock=false stockLock=true [\\s\\S]*?uiaction setup ok act=escape then=Closed page=Closed lock=false stockLock=false ",
+  "uiaction setup ok act=press on=\\[Back\\] then=StartNew page=StartNew [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=Multiplayer page=Multiplayer lock=true stockLock=false [^\\n]*\\n[\\s\\S]*?uiaction setup ok act=escape then=Closed page=Closed lock=false stockLock=false [\\s\\S]*?MISSIONMARK label=race19-start-new ut=",
+
+  # ---- Create: no folder is said, the switch stays, and it is no test game ----
+  "uiaction setup ok act=press on=\\[Next\\] then=CreateGame page=CreateGame [^\\n]*fields=\\[[^\\n]*Name of the game:fresh-career\\|[^\\n]*Your name:Rita\\|[^\\n]*Shared folder:\\(empty\\)[^\\n]*says=\\[[^\\n]*Type the whole path of the folder",
+  "uiaction setup ok act=press on=\\[Check\\] then=CreateGame page=CreateGame [^\\n]*Shared folder:\\(path\\)[^\\n]*This folder is ready\\. The game never ends\\.",
+  "uiaction setup ok act=pick on=\\[No retakes\\] [\\s\\S]*?uiaction setup ok act=press on=\\[Back\\] then=CreateGame [\\s\\S]*?uiaction setup ok act=press on=\\[Next\\] then=CreateRules page=CreateRules [^\\n]*picked=\\[[^\\]\\n]*No retakes",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career - Rita slot=0 look=0 mode=CAREER partSets=\\S+ wrote=save,players/\\2/player\\.cfg,race\\.cfg testGame=false\\s*\\n[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?uiaction setup ok act=press on=\\[Create\\] then=Game page=Closed lock=false stockLock=false [\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 lastSync=none folder=ok seats=1 [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
+
+  # ---- Settings in it ----
+  "uiaction state window=settings key=raceStatus want=Not checked yet\\. after=Not checked yet\\. [\\s\\S]*?\\[Race\\] Folder checked: ok[\\s\\S]*?uiaction setup ok act=open on=\\[settingsCheck\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceStatus want=The folder can be reached and holds this game\\. [\\s\\S]*?uiaction setup ok act=open on=\\[settingsPlayer\\] then=ChangePlayer page=ChangePlayer lock=true [^\\n]*Your name:Rita[\\s\\S]*?MISSIONMARK label=race19-rita ut=",
+
+  # ---- Join: the game as Rita made it, her suit greyed, the second seat ----
+  "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found",
+  "uiaction setup ok act=press on=\\[Next\\] then=JoinSeat page=JoinSeat [^\\n]*greyed=\\[[^\\]\\n]*Rita has it[^\\n]*says=\\[[^\\n]*fresh-career[^\\n]*No retakes\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Rita has it\\] page=JoinSeat",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career - Sam slot=1 look=1 mode=CAREER [^\\n]* wrote=save,players/\\2/player\\.cfg [\\s\\S]*?uiaction setup ok act=press on=\\[Join\\] then=Game page=Closed lock=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=fresh-career testGame=false name=Sam look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race19-sam ut=",
+
+  # ---- Continue: what is said of each save, and the same game again ----
+  "MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career loads=False note=\\[Made by a newer Parsek\\. Update Parsek to play it\\.\\] ",
+  "MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Sam loads=True note=\\[Some of its multiplayer files are missing\\.\\] race\\.cfg=not-found local\\.cfg=not-found",
+  "uiaction setup ok act=press on=\\[Continue a game\\] then=Continue page=Continue [^\\n]*greyed=\\[[^\\]\\n]*fresh-career / Made by a newer Parsek\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Made by a newer Parsek\\.\\] page=Continue",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Rita raceId=\\1[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 [^\\n]* seats=2 [\\s\\S]*?MISSIONMARK label=race19-rita-again ut=",
+
+  # ---- Sam without his files: he plays, and Settings takes the folder ----
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race19-rita-again ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Sam raceId=\\1[\\s\\S]*?Session: raceId=\\1 folder=missing name=Sam look=1[\\s\\S]*?uiaction state window=settings key=raceFolder want=none after=none [\\s\\S]*?\\[Race\\] Folder changed: before=missing case=same-race wrote=none[\\s\\S]*?uiaction setup ok act=press on=\\[Save\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceFolder want=set after=set [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true [^\\n]*name=Sam look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race19-sam-again ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] (?:Create|Join|StartOver) undone: ",
+  "\\[Race\\] Create: [^\\n]*testGame=true",
+  "racecommand status: mark=true [^\\n]*testGame=true",
+  "\\[Race\\] Gate: corrected after load ",
+  "\\[Race\\] Gate: race save [^\\n]* active=False",
+  "the save did not open",
+  "uiaction setup rejected reason=setup-(?!greyed )",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
