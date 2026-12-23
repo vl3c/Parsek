@@ -1,0 +1,165 @@
+schema = 1
+id = "RVR-29-route-ended-at-earlier-stop"
+tier = "operator"
+# =====================================================================================
+# RVR-29: A SUPPLY ROUTE TRIMMED AT ITS END ONLY, so that it stops at an earlier stop of its
+# flight, serves that stop alone, on its own run length and its own launches (todo
+# ROUTES-FINISH-1-0-6 B3, plan docs/dev/plans/plan-routes-1-0-6.md T5.3). The start trims are
+# RVR-24 / RVR-25 / MINE-16; no lane before this one passes an `end`.
+#
+# AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# THE HOST is LSD-15's `depot-route-ground-stop-derived`, PARTLY EDITED, NOT FLOWN (that lane's
+# header): the pad-to-station flight of `depot-route-recorded` with 200 s docked at a rover beside
+# the pad (`Ground Depot`, pid 90564594, 200 of 400 LiquidFuel) put before its liftoff. Its two
+# stops both receive cargo, which this trim needs: on every other committed two-stop flight the
+# first stop only loads (`rover-relay-c-recorded`, `rover-relay-recorded`, the two-station
+# flights) and the end-only trim is refused `end-stop-delivers-nothing`.
+#
+# THE DRIVE (rails warp only, focused on the orbiting `Depot`, as LSD-15):
+#   1. LoadGame, drop the recorder the boot restores, read both depots.
+#   2. Create the route from the whole flight (Paused, two stops), `RouteCommand action=trim
+#      start=default end=1` (the seam wants a start; `default` leaves it alone), activate.
+#   3. 100x to 44200, 10x to 44300: run 1, delivery at 44279.10.
+#   4. 100x to 65810 (still one run), 10x to 65850: run 2, delivery at 65828.52.
+#   5. Read both depots, list the route, save, quit.
+#
+# THE NUMBERS, derived (the headless cell `RouteWarpLaneFixtureTests.
+# LaneRvr29_EndTrimmedToTheGroundStop_TwoRunsOnItsOwnSchedule_StationUntouched` makes the same
+# route on the same fixture through the same code; none measured in flight):
+#   The run: 1120.247 to the ground dock 1180.247, 60 s (untrimmed: 16168.002 s).
+#   The launches: one per Kerbin turn (21549.425 s), 44219.10 and 65768.52: the first two whole
+#        turns after the recorded launch. The untrimmed route launches at 44409.10 and next at
+#        87507.95 (LSD-15), so a trim that kept the old schedule delivers at 44469.10 and has no
+#        second run in this lane. The launch keeps the pad's heading because the recording that
+#        holds the kept leg runs on to orbit: the edited dock did not split it. In a flown
+#        flight the leg ends at the dock.
+#   Cargo: Ground Depot 200 + 100 + 100 = 400 LiquidFuel (its capacity: no third run fits, and
+#        none is due); Depot stays 600 LiquidFuel and 700 Oxidizer.
+#   Recordings: the fixture's 22; this lane records nothing.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - the `Route cursor clock:` line that carries the launch grid (Verbose, first tick after
+#     the activation);
+#   - the route ship is drawn past its last stop, up to orbit (the unsplit recording above):
+#     not a finding on this host.
+#   - 100x at the Depot's altitude: LSD-15 flew it.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-15's host and warps. Not folded into it: a trim replaces the route it proves.
+#   2 explicit-UT waits only (WarpToUT 44200 / 44300 / 65810 / 65850).
+#   3 minimal dwells: 100 s and 40 s at 10x around the two runs.
+#   4 about 29,560 game s at 100x (about 300 s wall): the second launch is the subject, and a
+#     TimeJump would not show that nothing leaves in between.
+#   5 not applicable (no burn, no coast). 6 fail fast: no retry, the outcome is deterministic.
+#   7 tight windows: recordings exact, amounts exact, run instants to 0.1 s.
+#   8 tier operator until the first green flight. 9 flight_efficiency.py owed after it.
+# =====================================================================================
+description = "RVR-29 a supply route ended at an earlier stop (todo ROUTES-FINISH-1-0-6 B3, plan T5.3), never flown: on the derived fixture depot-route-ground-stop-derived the two-stop pad-to-station route is trimmed at its end only (RouteCommand action=trim start=default end=1), so it is a 60 s run to the depot beside the pad: 100 LiquidFuel there at 44279.10 and again one Kerbin turn later at 65828.52 (200 to 400), nothing at the orbiting Depot (600 LiquidFuel, 700 Oxidizer)."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route", "route-trim", "route-delivery", "dispatch-cadence", "RVR-29",
+        "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/depot-route-ground-stop-derived"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "3620499050" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:200", tolerance = "0.01" }, label = "g0", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:600;Oxidizer:700", tolerance = "0.01" }, label = "s0", expect = "OK" },
+  # 2: the whole flight's route, ended at its first stop.
+  { cmd = "SealSlot",            args = { tree = "c9ef80ee91b34de2b3717a4fb8bd1226" },    expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "c9ef80ee91b34de2b3717a4fb8bd1226", name = "RVR29 Pad Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "trim", route = "RVR29 Pad Run", start = "default", end = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "RVR29 Pad Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rvr29-active" },                       expect = "OK" },
+  # 3: run 1, launch 44219.10, delivery 44279.10.
+  { cmd = "WarpToUT",            args = { ut = "44200", maxRate = "100" },                expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "rvr29-before1" },                      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "44300", maxRate = "10" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rvr29-ran1" },                         expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:300", tolerance = "0.01" }, label = "g1", expect = "OK" },
+  # 4: run 2, launch 65768.52, delivery 65828.52.
+  { cmd = "WarpToUT",            args = { ut = "65810", maxRate = "100" },                expect = "OK", budget = 540 },
+  { cmd = "MissionMark",         args = { label = "rvr29-before2" },                      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "65850", maxRate = "10" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rvr29-ran2" },                         expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, label = "g2", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:600;Oxidizer:700", tolerance = "0.01" }, label = "s2", expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's 22; this lane records nothing.
+count = { min = 22, max = 22 }
+
+[expectations.routes]
+# Report-only until the first green flight: one route, the ground stop alone, two runs.
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 2, max = 2 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["90564594"]
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=c9ef80ee91b34de2b3717a4fb8bd1226 route=[^ \\r\\n]+ name='RVR29 Pad Run' status=Paused [^\\r\\n]* stops=2 ",
+  # The trim: the start kept, the end at the first cargo stop, a 60 s run.
+  "RouteAnalysis trim eligible windowsAfterEnd=1 stops=1 tree=c9ef80ee91b34de2b3717a4fb8bd1226 start=Default end=dock-1180\\.24[0-9]*-target-90564594",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Default end=dock-1180\\.24[0-9]*-target-90564594\\] oldSpan=1120\\.24[0-9]*\\.\\.17478\\.24[0-9]* newSpan=1120\\.24[0-9]*\\.\\.1180\\.24[0-9]* transit=60 interval=60 cadence=1 stops=2->1 [^\\r\\n]* status=Paused",
+  "Added event: type=RouteTrimmed route=[0-9a-f]{8} ",
+  "routecommand complete action=trim route=[^ \\r\\n]+ name='RVR29 Pad Run' match=[^ \\r\\n]+ start=default end=1 spanStartUT=1120\\.24[0-9]* spanEndUT=1180\\.24[0-9]* stops=1 transit=60",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='RVR29 Pad Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # The trimmed route's own launch grid.
+  "(?s)MISSIONMARK label=rvr29-active (?:(?!MISSIONMARK label=rvr29-ran1 ).)*?Route cursor clock: route [0-9a-f]{8} [^\\r\\n]*cadence=21549\\.42[0-9]* anchor=44219\\.(?:09|10)[0-9]*",
+  # Run 1.
+  "(?s)MISSIONMARK label=rvr29-before1 (?:(?!MISSIONMARK label=rvr29-ran1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Ground Depot pid=90564594 resource=LiquidFuel requested=100 written=100 tankBefore=200 tankAfter=300 capacity=400 path=unloaded ",
+  "(?s)MISSIONMARK label=rvr29-before1 (?:(?!MISSIONMARK label=rvr29-ran1 ).)*?LoopRoute: route [0-9a-f]{8} cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=442[78][0-9]\\.?[0-9]*; [^\\r\\n]*completedCycles=1 runUT=44279\\.(?:09|10)[0-9]*",
+  "(?s)MISSIONMARK label=rvr29-ran1 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR29 Pad Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* origin=ksc stops=1 stopPids=90564594 [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  # Run 2, one trimmed interval after run 1.
+  "(?s)MISSIONMARK label=rvr29-before2 (?:(?!MISSIONMARK label=rvr29-ran2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Ground Depot pid=90564594 resource=LiquidFuel requested=100 written=100 tankBefore=300 tankAfter=400 capacity=400 path=unloaded ",
+  "(?s)MISSIONMARK label=rvr29-before2 (?:(?!MISSIONMARK label=rvr29-ran2 ).)*?LoopRoute: route [0-9a-f]{8} cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=658[23][0-9]\\.?[0-9]*; [^\\r\\n]*completedCycles=2 runUT=65828\\.5[0-9]*",
+  "(?s)MISSIONMARK label=rvr29-ran2 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='RVR29 Pad Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* stops=1 stopPids=90564594 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected", "routecommand refused",
+  "Trim refused: route=", "Trim loop unit refused:",
+  # The dropped stop gets nothing, and no run is flown as a two-stop one.
+  "Delivery write: route=[^ \\r\\n]+ dest=Depot pid=3620499050 ",
+  "LoopRoute\\(multi\\): route [0-9a-f]{8} cycle=",
+  "LoopRoute: route [0-9a-f]{8} cycle=cycle-[0-9]+ BLOCKED",
+  # Nothing between the two runs, and no third one.
+  "(?s)MISSIONMARK label=rvr29-ran1 (?:(?!MISSIONMARK label=rvr29-before2 ).)*FIRED full cycle",
+  "cycle=cycle-2 ",
+  "Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+]
+
+[runtime]
+# One LoadGame (300 s), the seal and three route commands, about 29,560 game s of rails warp at
+# 100x (about 300 s; 600 s if stock holds the Depot at 50x), 140 game s at 10x, a save.
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
