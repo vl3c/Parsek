@@ -278,7 +278,7 @@ required = [
   # synthesizer's own geometry claim above.
   "seam-endpoint summary evaluated=1 outsideSoi=0",
   "ENGAGED re-aim Kerbin->Jool via Sun",
-  # THE DEPARTURE TURN (S3 step P5) and the clean crossing it buys. NOT FLOWN GREEN: numbers from
+  # THE DEPARTURE TURN (S3 step P5) and the clean crossing it buys. Flown green 2026-12-23_0039: numbers from
   # DepartureTurnLaneSyncTests, which also holds the warp steps to D0. The first pin wanted
   # `advance=150[01]`, which this flight can never print: the test built the loop with a Kerbin year
   # rounded to 9203545 s, which put its anchor 1.4 s after the game's 34378351.11, and the launch at
@@ -293,7 +293,7 @@ required = [
   "seam-join pid=\\d+ recId=[\\w-]+ cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m",
   # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
   # flies two arcs: the mid-transfer jump and every later one are on the second.
-  # NOT FLOWN: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
+  # Flown green 2026-12-23_0039: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
   # pin them exactly from the first green run.
   "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-smaller foldUT=371[67][0-9]{4}\\.[0-9] mid=0\\.[0-9]{2} arrive=0\\.[0-9]{2} depart=0\\.0[0-9]",
   # ARMED off PASS 1's own bytes (run `2026-08-17_2107`). THE TILT LINE, whole, as V12A

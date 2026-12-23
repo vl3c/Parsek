@@ -4,7 +4,7 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies the Missions subsystem, which turns a tree of raw recordings into a named, selectable, loopable mission and replays it phase-locked to the live sky.*
 
-**Status:** shipped. Mission abstraction + whole-mission looping (PR #958), launch-window periodicity / phase-locking (PR #963), zero-drift reschedule, mission/group name link (PR #977; folders saved by id since PR #3068, section 8), interplanetary transfer re-aim (PR #981 / #982), and destination-SOI arrival hold (PR #1024 / #1026 / #1030). The player-facing description (sections 1.2 and 9) is current to the v0.10.5 Missions window redesign (title bar with Log, Interact column, Advanced-only loop grid).
+**Status:** shipped. Mission abstraction + whole-mission looping (PR #958), launch-window periodicity / phase-locking (PR #963), zero-drift reschedule, mission/group name link (PR #977; folders saved by id since PR #3068, section 8), interplanetary transfer re-aim (PR #981 / #982), and destination-SOI arrival hold (PR #1024 / #1026 / #1030). The player-facing description (sections 1.2 and 9) is current to 2026-12-22 (Profile and Log at the right of the bar, caret under the number, Advanced-only loop grid).
 
 **Out of scope:** logistics supply runs and supply routes are a DOWNSTREAM CONSUMER of this subsystem, not part of it (see `docs/parsek-logistics-supply-routes-design.md`; logistics depends on Missions, never the reverse). The recording / tree data model itself (forks, merges, branch points, the optimizer) is owned by `docs/parsek-flight-recorder-design.md` and `docs/parsek-recording-finalization-design.md`. Map and Tracking-Station ghost rendering is owned by `docs/parsek-ghost-trajectory-rendering-design.md`.
 
@@ -35,7 +35,7 @@ It deliberately does NOT cover logistics (the supply-run / supply-route layer ab
 | Situation | What happens |
 |-----------|--------------|
 | Commits a flown mission (a tree) | A default Mission (everything included) is auto-created, named after the tree's root group |
-| Opens the Missions window (its first tab) | Each mission is a two-line bar (title, summary, `Log`, `Watch` over `Rewind`, a collapse caret under the index) over one row per physical vessel or EVA kerbal, indented by separation lineage, debris hidden |
+| Opens the Missions window (its first tab) | Each mission is a two-line bar (title, summary, `Profile` over `Log`, `Watch` over `Rewind`, a collapse caret under the index) over one row per physical vessel or EVA kerbal, indented by separation lineage, debris hidden |
 | Double-clicks a ship row | Renames that ship everywhere (every row of it, its ghosts and the real vessel; the recordings keep the name they were recorded with); the mission keeps its name. EVA kerbal rows and another mission's rows refuse (owner ruling 2026-12-04) |
 | Renames a mission | Only the mission and its folders change; no ship is renamed. The Timeline's Launch row reads `Launch: <Mission> (<Ship>)` while the two names differ |
 | Unchecks a vessel or an interval (Advanced) | That part drops from the loop selection (start / end trim) |
@@ -51,17 +51,17 @@ A mothership stack (controller M) carries a drop pod (controller D). At separati
 
 ```
 #    Missions and vessels                                              Interact
-1    Drop pod                [Warp to...]  [Log]                     [  Watch  ]
+1    Drop pod                          [  Warp to...  ] [Profile]    [  Watch  ]
 v    Kerbin . 41m . Jebediah Kerman . Landed
-                              Loop [x] every [30] [sec]               [ Rewind  ]
+                              Loop [x] every [30] [sec] [  Log  ]    [ Rewind  ]
 [x]  \- M   Launch -> Decoupled (D) -> Recovered
 [x]     \- D   Decoupled -> Landed                                   [Fly][Seal]
 ```
 
-The bar's first line is the title and the Advanced loop grid beside `Log`; its second line is
+The bar's first line is the title, (Advanced) `Warp to...` and `Profile`; its second line is
 the collapse caret under the index (`v` here: a down caret while the rows show, a right caret
-while they are hidden), the summary, `Delete` and the `Loop ... every ...` row. `Watch` and
-`Rewind` stack in the Interact column, one per line. Each vessel row carries an include
+while they are hidden), the summary, (Advanced) the `Loop ... every ...` row, and `Log` under
+`Profile`. `Watch` and `Rewind` stack in the Interact column, one per line. Each vessel row carries an include
 checkbox (Advanced); unchecking the pod (D) drops its stretch from the loop selection and greys
 its row.
 
@@ -76,7 +76,7 @@ Turn Loop on with a period >= the span: one shared span clock sweeps `[earliest 
 3. **Boundaries fall between whole recordings, never mid-recording.** The atom is the post-optimizer recording. A selection is always a whole number of legs. The subsystem never operates on the recorder's raw in-flight buffer.
 4. **Topology lives in one place (the tree DAG), expressed twice (Recordings tab and Missions tab).** Dock / undock are recorded entirely as `RecordingTree.BranchPoints`; the Missions window is a different VIEW of that same topology, not a second source of truth. No machine-generated Mission rows on dock.
 5. **Looping reuses the span clock; periodicity only chooses WHEN.** Phase-locking and re-aim change the relaunch UT and (for interplanetary) regenerate the transfer geometry; they never change the recorded trajectory or the loop mechanics. Off / unsupported is byte-identical to plain looping.
-6. **Fail closed to faithful.** Any unsupported geometry (cross-parent rendezvous, 2+-moon destinations, deep chains) leaves the mission on the faithful replay path, never half-applied. Periodicity that cannot align a given window still launches on cadence and shows the un-aligned state.
+6. **Fail closed to faithful.** Any unsupported geometry (moons that never line up again together, a flight past more than one planet, deep chains) leaves the mission on the faithful replay path, never half-applied. Periodicity that cannot align a given window still launches on cadence and shows the un-aligned state.
 7. **Observable from the log alone.** Every store mutation, loop-unit build, phase-lock decision, and re-aim engagement logs its inputs and outputs so a KSP.log read reconstructs what looped, when, and why.
 
 ---
@@ -85,7 +85,7 @@ Turn Loop on with a period >= the span: one shared span clock sweeps `[earliest 
 
 | Term | Definition |
 |------|------------|
-| Mission | A persisted, named selection over ONE recording tree, plus loop settings. Stored as the SET of excluded through-line heads + excluded interval keys, not as a frozen include list. `Mission.cs` |
+| Mission | A persisted, named selection over ONE recording tree, plus loop settings. Stored as the SET of excluded interval keys, not as a frozen include list. `Mission.cs` |
 | Mission tree | The committed branch topology a Mission projects over, scoped by `Recording.TreeId`. Always has at least one Mission. |
 | Leg | One controlled (non-debris) recording, post-optimizer. The atom. Debris is excluded from the spine and rides along its parent at playback. |
 | Node | A boundary point between two consecutive legs (including a path's start and end). NOT a recording. |
@@ -106,12 +106,12 @@ Design-concept to implementation-class mapping (names diverge):
 
 | Concept here | Class |
 |--------------|-------|
-| Mission | `Mission` (`Mission.cs:13`) |
-| Mission store | `MissionStore` (`MissionStore.cs:10`) |
-| Mission structure walk | `MissionStructureBuilder.Build` (`MissionStructure.cs:122`) |
-| Through-line collapse | `MissionThroughLineBuilder.Build` (`MissionThroughLine.cs:38`) |
-| Interval composition | `MissionCompositionBuilder.Build` (`MissionComposition.cs:63`) |
-| Mission -> loop units adapter | `MissionLoopUnitBuilder.Build` (`MissionLoopUnitBuilder.cs:38`); single-selection entry point `MissionLoopUnitBuilder.TryBuildLoopUnitForSelection` (M-MIS-11 item 1, consumed by `RouteOrchestrator.ResolveLoopUnit`) |
+| Mission | `Mission` (`Mission.cs`) |
+| Mission store | `MissionStore` (`MissionStore.cs`) |
+| Mission structure walk | `MissionStructureBuilder.Build` (`MissionStructure.cs`) |
+| Through-line collapse | `MissionThroughLineBuilder.Build` (`MissionThroughLine.cs`) |
+| Interval composition | `MissionCompositionBuilder.Build` (`MissionComposition.cs`) |
+| Mission -> loop units adapter | `MissionLoopUnitBuilder.Build` (`MissionLoopUnitBuilder.cs`); single-selection entry point `MissionLoopUnitBuilder.TryBuildLoopUnitForSelection` (M-MIS-11 item 1, consumed by `RouteOrchestrator.ResolveLoopUnit`) |
 | Span clock | `GhostPlaybackLogic.TryComputeSpanLoopUT` (`GhostPlaybackLogic.SpanClock.cs`) |
 | Periodicity solve | `MissionPeriodicity` (`MissionPeriodicity.cs`) |
 | Re-aim | `Source/Parsek/Reaim/*` |
@@ -142,17 +142,17 @@ A single spine is one path. A selection may follow several forks at once, making
 
 ```
                  OverlapCadenceSeconds (true launch-to-launch)
-                 |     |     |     |        <- flight scene self-overlaps when this < span
+                 |     |     |     |        <- the mission overlaps itself when this < span
 launch instances v     v     v     v
                  [=====mission span=====]   <- one instance sweeps the whole span (recorded part)
                  ^
                  PhaseAnchorUT (clamped to >= spanEnd: first-play floor)
                  |
-                 CadenceSeconds (>= span: the single-instance clock for KSC / TS)
+                 CadenceSeconds (>= span: the clock of a mission that does not overlap itself)
 ```
 
-- `CadenceSeconds` (span-clock cadence): the loop period RAISED to at least the span, so a single span instance never truncates. The Space Center and Tracking Station have no overlap machinery and always render one span instance off this clock.
-- `OverlapCadenceSeconds` (true launch cadence): the loop period NOT raised to the span. When shorter than the span the flight scene relaunches the mission before the prior instance finishes, so several staggered instances play at once (self-overlap), capped by `GhostPlayback.MaxOverlapMissionInstances`.
+- `CadenceSeconds` (span-clock cadence): the loop period RAISED to at least the span, so a single span instance never truncates. Every scene uses it for a mission that does not overlap itself.
+- `OverlapCadenceSeconds` (true launch cadence): the loop period NOT raised to the span. When shorter than the span every scene relaunches the mission before the prior instance finishes, so several staggered instances play at once (self-overlap), capped by `GhostPlayback.MaxOverlapMissionInstances`.
 
 ### 4.3 Periodicity overlay (chooses WHEN cycle 0 lands)
 
@@ -193,11 +193,11 @@ A selection of legs defining what is in the mission. Along each path it is a con
 - Trim rule (both edges): the START edge is the first included leg (everything before is greyed, pre-start). The END edge is set by exclusion: excluding a leg drops that leg AND everything downstream of it (its sequence-successors and, if it is a fork leg, that whole branch). At a merge, dropping this path's parent drops the merged child from THIS path only; the co-parent's own Mission is unaffected.
 - Forks may select MULTIPLE branches: one branch = a single-path mission; both = the whole-mission subtree.
 - tree : selection is 1 : many, and selections may OVERLAP (share the trunk or any legs). The engine already renders many concurrent ghost instances of one recording, so this is free.
-- PERSISTED as the set of EXCLUDED through-line head ids (coarse) plus excluded interval keys (finer start / end trim); the included set is DERIVED live. An interval key is a composition interval (`MissionCompositionNode.HeadLegId`: a leg id, `<head>/segN` for a later structural interval, `<key>@dockM` for a docked sub-interval), derived from the recordings alone, so it names the same stretch of the same recording for every consumer (render windows, loop units, routes, the Log). The Missions vessel rows only group these intervals for display (a ship's row may cross from one composition run into its own post-undock run), and the per-vessel checkbox writes exactly the keys of the intervals its row draws; how the rows are grouped never changes which interval a stored key names. Because the optimizer preserves the earliest segment's id on split and merge, an excluded head id keeps matching after a re-split / re-merge, so the selection survives topology churn (new sub-legs inside an included through-line auto-join and stay included).
+- PERSISTED as the set of EXCLUDED interval keys (start / end trim); the included set is DERIVED live. An older whole-line list (`excludedHead`) was never written by any UI and was removed 2026-11-06; the key is dropped on the next save. An interval key is a composition interval (`MissionCompositionNode.HeadLegId`: a leg id, `<head>/segN` for a later structural interval, `<key>@dockM` for a docked sub-interval), derived from the recordings alone, so it names the same stretch of the same recording for every consumer (render windows, loop units, routes, the Log). The Missions vessel rows only group these intervals for display (a ship's row may cross from one composition run into its own post-undock run), and the per-vessel checkbox writes exactly the keys of the intervals its row draws; how the rows are grouped never changes which interval a stored key names. Because the optimizer preserves the earliest segment's id on split and merge, an excluded key keeps matching after a re-split / re-merge, so the selection survives topology churn (new sub-legs inside an included through-line auto-join and stay included).
 
 ### 5.5 Mission (the persisted entity)
 
-A persisted, named object wrapping a selection: a `TreeId`, the excluded sets, loop on / off + period + time unit + anchor UT, a name, and an archived flag.
+A persisted, named object wrapping a selection: a `TreeId`, the excluded interval keys, the included partner links, loop on / off + period + time unit + anchor UT, a name, and the collapsed view state. A mission has no archived flag.
 
 Invariant: every recorded tree has exactly one Mission. A default Mission (everything included) is auto-created when the tree is first recorded, and there is no way to add or delete one. Older builds let the player CLONE a Mission (a second selection over the same tree, inserted right after the first) and DELETE a clone; both were removed on 2026-11-22 (owner decision), and `MissionStore.Load` drops every Mission after a tree's first (`DropLegacyClones`), so a save that still holds a clone loads without it.
 
@@ -205,7 +205,7 @@ Invariant: every recorded tree has exactly one Mission. A default Mission (every
 
 ## 6. Data Model
 
-### 6.1 `Mission` (`Mission.cs:13`)
+### 6.1 `Mission` (`Mission.cs`)
 
 All instance fields public (the class is `internal sealed`).
 
@@ -213,18 +213,17 @@ All instance fields public (the class is `internal sealed`).
 Id: string                                  - GUID; fresh on load if missing
 TreeId: string                              - the recording tree this projects over
 Name: string                                - display name (kept in sync with the root group name)
-ExcludedThroughLineHeadIds: HashSet<string> - dropped through-lines (coarse selection)   (:18)
-ExcludedIntervalKeys: HashSet<string>       - dropped composition intervals (finer trim)  (:25)
+ExcludedIntervalKeys: HashSet<string>       - dropped composition intervals (start / end trim)
 IncludedForeignDockLinkIds: HashSet<string> - included cross-tree dock links (M-MIS-8; foreign Dock/Board BranchPoint GUIDs)
-LoopPlayback: bool                          - loop on / off                                (:35)
-LoopIntervalSeconds: double = UntouchedLoopIntervalSentinel - period in seconds            (:36)
-LoopTimeUnit: LoopTimeUnit = Sec            - Sec / Min / Hour / Auto display unit          (:37)
-LoopAnchorUT: double = NaN                  - UT loop was last enabled at; span clock phases from this (:42)
+LoopPlayback: bool                          - loop on / off
+LoopIntervalSeconds: double = UntouchedLoopIntervalSentinel - period in seconds
+LoopTimeUnit: LoopTimeUnit = Sec            - Sec / Min / Hour / Auto display unit
+LoopAnchorUT: double = NaN                  - UT loop was last enabled at; span clock phases from this
 LoopTrueWindowsFromUT: double = NaN         - that UT again when a build that flies the true transfer windows enabled it; counts only while equal to LoopAnchorUT
 Collapsed: bool                             - Missions tab view state: only the two-line bar draws
 ```
 
-Ctors: default + `Mission(id, treeId, name)` (`:50`). `Clone(newId)` duplicates the definition only, for transient probes that never enter the store.
+Ctors: default + `Mission(id, treeId, name)`. `Clone(newId)` duplicates the definition only, for transient probes that never enter the store.
 
 Route-owned backing missions only (fields set by `RouteBackingMission.BuildMission` on the Mission a supply route builds for its loop; never saved, never in `MissionStore`, and a player mission never sets them; logistics design 0.4):
 
@@ -232,27 +231,30 @@ Route-owned backing missions only (fields set by `RouteBackingMission.BuildMissi
 SpanStartFloorUT: double = -1               - the route's span floor: the UT a mining-site route's loop starts at, inside a recording
 RouteHiddenPartPidsByRecordingId            - parts the loop ghost of a recording hides (a middle stop draws the transporter alone)
 RouteOriginStationPid / Guid / RouteOriginUndockUT - the orbital station a route starts docked at, read by StationOriginLock
+RouteDestinationStationPid / Guid / RouteDestinationDockUT - the orbital station a route is locked to and the recorded dock with it, read by StationPhaseLock
+RouteReturnDockUT                           - the recorded dock at which a round trip comes back to its start station
+RouteLadderBase / RouteLadderNext           - the base of the route's station ladder and the launch announced after it
 ```
 
 **The span floor (`SpanStartFloorUT`, 2026-12-12, logistics todo ROUTE-LOOP-TRIM).** A supply route the player starts at its mining site (logistics design 5.6) begins its loop at the first contributing harvest window's start, T, which is usually in the middle of a recording: not a separation, dock or board, so no interval key can express it. The route stores T (`Route.SpanStartFloorUT`, sparse key `spanStartFloorUT`) and copies it onto its backing Mission. Every member window is then clipped to start at or after the floor, and a member that ends at or before it is dropped (7.3 step 3), so the span clock starts at T and the ghost appears mid-recording in its recorded state; the exclusions logistics computes beside it remove the intervals that end by T and the vessels that are not on the transport's line. The floor is not a selection: it changes no interval key and no included set, the Missions tab never shows it, and every player-mission read (period cell, periodicity view, span, mission Watch) passes no floor. Only the route's own reads pass it: its loop unit build and the route Watch (`MissionsWindowUI.ComputeRouteWatchMemberWindows`); the render-composition manifest records it beside the route.
 
-### 6.2 `MissionStore` (`MissionStore.cs:10`)
+### 6.2 `MissionStore` (`MissionStore.cs`)
 
 Static, survives scene changes. Holds `List<Mission> missions` and `SuppressLogging`.
 
 - Seeding at commit: a tree commit (and a committed tree's update) creates the tree's default Mission at once through `EnsureDefaultForCommittedTree` (called from `TreeCommitService`), the same seeding the cold load runs, so the Mission's name matches and its id is saved from the first save on (todo MISSION-NOT-SEEDED-AT-COMMIT); the load-time `EnsureDefaultsForTrees` stays as the backstop.
-- Lifecycle (run in this order on load): `Load` ends with `DropLegacyClones` (one Mission per tree), then `PruneOrphans` (`:70`), `EnsureDefaultsForTrees` (`:42`, seeds default name from `tree.AutoGeneratedRootGroupName`), `ReconcileSelections` (`:101`, drops stale excluded ids after topology change, warns), `NormalizeOneLoopPerTree` (`:256`).
-- Loop control: `SetLoopEnabled(target, on, currentUT)` (`:211`).
+- Lifecycle (run in this order on load): `Load` ends with `DropLegacyClones` (one Mission per tree), then `PruneOrphans`, `EnsureDefaultsForTrees` (seeds default name from `tree.AutoGeneratedRootGroupName`), `ReconcileSelections` (drops stale excluded interval keys and partner links after a topology change, warns), `NormalizeOneLoopPerTree`.
+- Loop control: `SetLoopEnabled(target, on, currentUT)`.
 - Lookup and rename: `FindById`, `FindOriginalMission` (the tree's one Mission), `RenameMission`. There is no add, clone or delete.
-- Persistence: `Save` / `Load` (`:364` / `:382`).
+- Persistence: `Save` / `Load`.
 
 ### 6.3 Derived read models (never serialized)
 
 All pure, rebuilt each build:
 
-- `MissionStructure` + `MissionStructureBuilder.Build` (`MissionStructure.cs:98`, `:122`) - the controlled-leg fork-tree DAG.
-- `MissionThroughLine` / `MissionThroughLineView` + `MissionThroughLineBuilder.Build` (`MissionThroughLine.cs:14`, `:38`) - through-line collapse.
-- `MissionCompositionNode` + `MissionCompositionBuilder.Build` (`MissionComposition.cs:28`, `:63`) - per-interval composition.
+- `MissionStructure` + `MissionStructureBuilder.Build` (`MissionStructure.cs`) - the controlled-leg fork-tree DAG.
+- `MissionThroughLine` / `MissionThroughLineView` + `MissionThroughLineBuilder.Build` (`MissionThroughLine.cs`) - through-line collapse.
+- `MissionCompositionNode` + `MissionCompositionBuilder.Build` (`MissionComposition.cs`) - per-interval composition.
 
 ### 6.4 Loop-unit types (`GhostPlaybackLogic.SpanClock.cs`)
 
@@ -289,15 +291,15 @@ The INDEX CONTRACT is the seam tying scenes together: `OwnerIndex` / `MemberIndi
 
 ### 6.5 Periodicity types (`MissionPeriodicity.cs`)
 
-`ConstraintKind` (`:24`), `PhaseConstraint` (`:40`), `Support` enum (`:79`, e.g. `Supported` / `UnsupportedCrossParent` / `UnsupportedRendezvous`), `TransitedBodyRotationMode { Drop, Loose, Tight }` (`:106`), `ConstraintExtraction` (`:128`), `PeriodicitySolution` (`:154`), and the `IBodyInfo` seam (`:212`) with the FlightGlobals-backed `FlightGlobalsBodyInfo`. The seam keeps the solver pure and headless-testable.
+`ConstraintKind`, `PhaseConstraint`, `Support` enum (e.g. `Supported` / `UnsupportedCrossParent` / `UnsupportedRendezvous`), `TransitedBodyRotationMode { Drop, Loose, Tight }`, `ConstraintExtraction`, `PeriodicitySolution`, and the `IBodyInfo` seam with the FlightGlobals-backed `FlightGlobalsBodyInfo`. The seam keeps the solver pure and headless-testable.
 
 ### 6.6 Serialization
 
 Mission state persists through `ParsekScenario` OnSave / OnLoad into the `.sfs` (lightweight; no sidecar). Derived read models are never serialized.
 
-- Save (`ParsekScenario` -> `MissionStore.Save`): purges the obsolete `missionHideArchived` / `missionWindowWidth` / `missionWindowHeight` keys, then writes one `MISSION` ConfigNode per mission via `Mission.Save`.
-- Per-Mission keys (`Mission.Save`): `id`, `treeId`, `name`, `loopPlayback`, `loopIntervalSeconds` ("R" InvariantCulture), `loopTimeUnit` (enum name), `loopAnchorUT` ("R" InvariantCulture), `loopTrueWindowsFromUT` (same, only when set), `collapsed`, `selectionSchemaGeneration` (always written as `Mission.CurrentSelectionSchemaGeneration` = 1, never read), repeated `excludedHead`, repeated `excludedInterval`, repeated `foreignDockLink` (M-MIS-8; SPARSE - written only when a cross-tree dock link is included).
-- Load (`ParsekScenario.cs:2768` -> `MissionStore.Load` `:382`): parses every `MISSION` node via `Mission.Load` (`:93`, every loop field defended with TryParse + field default; missing id -> fresh GUID), then runs the four lifecycle passes in order.
+- Save (`ParsekScenario` -> `MissionStore.Save`): removes the node's old `MISSION` nodes, then writes one per mission via `Mission.Save`.
+- Per-Mission keys (`Mission.Save`): `id`, `treeId`, `name`, `loopPlayback`, `loopIntervalSeconds` ("R" InvariantCulture), `loopTimeUnit` (enum name), `loopAnchorUT` ("R" InvariantCulture), `loopTrueWindowsFromUT` (same, only when set), `collapsed`, `selectionSchemaGeneration` (`Mission.CurrentSelectionSchemaGeneration` = 1; a newer build's number is written back as loaded, section 13), repeated `excludedInterval`, repeated `foreignDockLink` (M-MIS-8; SPARSE - written only when a cross-tree dock link is included).
+- Load (`ParsekScenario.cs` -> `MissionStore.Load`): parses every `MISSION` node via `Mission.Load` (every loop field defended with TryParse + field default; missing id -> fresh GUID), then runs the four lifecycle passes in order.
 
 ---
 
@@ -312,9 +314,9 @@ A default Mission (everything included) is auto-created when a tree is first com
 When Loop is on, ALL included legs replay together over the span `[earliest included start, latest included recorded end]`, relaunching on the cadence:
 
 - Period >= span (or Auto resolves to >= span): ONE shared span clock sweeps the whole span and wraps as a unit. Each leg renders only while the clock is inside its own recorded window. A multi-leg, multi-branch mission plays back exactly like the original flight.
-- Period < span: the mission OVERLAPS ITSELF, relaunching every `OverlapCadenceSeconds` so multiple staggered instances play concurrently (flight scene only; capped by `MaxOverlapMissionInstances`).
+- Period < span: the mission OVERLAPS ITSELF, relaunching every `OverlapCadenceSeconds` so multiple staggered instances play concurrently (in flight, at the Space Center, on the map and in the Tracking Station; capped by `MaxOverlapMissionInstances`).
 
-Debris rides along its parent leg via `ShouldSourceDebrisFromUnitSpan` (`GhostPlaybackEngine.cs:1765`). The mechanism reduces each member to a per-recording overlap loop over the EXISTING `UpdateOverlapPlayback` machinery, so the engine needed no new playback path: `UpdateUnitMemberPlayback` (`GhostPlaybackEngine.cs:2119`) routes a member through the overlap path when the unit overlaps and the single span-clock instance otherwise.
+Debris rides along its parent leg via `ShouldSourceDebrisFromUnitSpan` (`GhostPlaybackLogic.SpanClock.cs`). The mechanism reduces each member to a per-recording overlap loop over the EXISTING `UpdateOverlapPlayback` machinery, so the engine needed no new playback path: `UpdateUnitMemberPlayback` (`GhostPlaybackEngine.LoopUnits.cs`) routes a member through the overlap path when the unit overlaps and the single span-clock instance otherwise.
 
 **Timing reads the recorded span, drawing keeps the predicted fall** (owner ruling 2026-11-24, R4c in `docs/dev/todo-and-known-bugs.md`: "A dropped stage's predicted fall plays in mission loops but does not count toward loop timing."). A stage the player stopped watching carries a predicted tail (a fall of minutes, days or the 50-year horizon, an escape to its final orbit, a chute descent). The span end is the latest RECORDED member end (`PredictedEndingTakeover.ResolveRecordedEndUT`, window-clipped), so a tail changes no cadence, overlap cap, Auto period, first-play floor, phase snap, KSC / Tracking Station clock, supply-route clock or route origin span. The member's own window keeps the tail:
 
@@ -333,7 +335,7 @@ At most `MaxOverlapGhostsPerRecording` (20) copies of one recording are drawn; a
 
 **A loop that flies extra laps, or skips some, is drawn the same everywhere** (built 2026-12-22, todo LOOP-MAP-POLYLINE-PHASING-KNOB). When a looped mission waits in orbit for its meeting by flying more or fewer laps than it was recorded with, the rest of the flight happens later or earlier over a planet that has turned meanwhile. From there on the ghost, its map line, its map icon, its orbit line, the Space Center ghost, the pieces it dropped and the ship it docks with are all moved round the planet by the same amount, so the ghost stays on its line and beside its partner. A loop with its recorded laps is unchanged.
 
-**Every copy of a self-overlapping mission ends at its own end** (owner ruling 2026-11-24; built 2026-11-24 on branch `loop-own-end`, held for 1.0.4 by owner ruling, not merged; todo OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END). A row shorter than the period used to keep its newest copy frozen at its last frame until the next launch, beside the same vessel flying on as the next row; nobody asked for that (a clamp written for one recording's overlap, reused). The rule holds for members and ride-along debris alike, whether the end is recorded, trimmed or predicted:
+**Every copy of a self-overlapping mission ends at its own end** (owner ruling 2026-11-24; merged 2026-11-26, PR #2827; todo OVERLAP-PRIMARY-HELD-PAST-ITS-RECORDED-END). A row shorter than the period used to keep its newest copy frozen at its last frame until the next launch, beside the same vessel flying on as the next row; nobody asked for that (a clamp written for one recording's overlap, reused). The rule holds for members and ride-along debris alike, whether the end is recorded, trimmed or predicted:
 
 - A Destroyed ending explodes there, once. Every other ending (Landed, Splashed, Orbiting, SubOrbital, Docked, Boarded, Recovered, a row that continues) just goes, and the next row's copy carries on. No landed copy stays parked.
 - A member trimmed before its end ends quietly at its TRIMMED end: it is placed there, not at the recording's end, and explodes only when the trimmed window reaches the recording's end (within 0.05 s).
@@ -358,11 +360,11 @@ The restart after a hold picks a copy that is drawn now: the mission's first row
 
 ### 7.3 The build pipeline
 
-The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Build(...)` (`MissionLoopUnitBuilder.cs:38`) -> `GhostPlaybackEngine.SetLoopUnits(units)` (`GhostPlaybackEngine.cs:254`). Per looping Mission, `TryBuildMissionUnit` (`:111`):
+The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Build(...)` (`MissionLoopUnitBuilder.cs`) -> `GhostPlaybackEngine.SetLoopUnits(units)` (`GhostPlaybackEngine.LoopUnits.cs`). Per looping Mission, `TryBuildMissionUnit`:
 
 1. Resolve the tree by `TreeId`.
 2. Build read models: `MissionStructureBuilder.Build` -> `MissionThroughLineBuilder.Build` -> `MissionCompositionBuilder.Build`.
-3. Compute trimmed member windows: `ComputeTrimmedMemberWindows` (`:650`) calls `MissionIntervalSelection.ComputeRenderWindows(compRoots, excludedIntervalKeys)` (`MissionIntervalSelection.cs:35`) for per-vessel `[StartUT, EndUT]`, intersects each member's recorded window, drops members entirely outside. On a route backing mission with a span floor (6.1) each window's start is also raised to the floor (`rStart = max(winStart, rec.StartUT, SpanStartFloorUT)`), and a member whose clipped window is empty is dropped, so a mining-site route's span starts at its floor. This is the single source of truth shared by the span clock, the periodicity extractor, and the UI.
+3. Compute trimmed member windows: `ComputeTrimmedMemberWindows` (`MissionMemberWindows.cs`) calls `MissionIntervalSelection.ComputeRenderWindows(compRoots, excludedIntervalKeys)` (`MissionIntervalSelection.cs`) for per-vessel `[StartUT, EndUT]`, intersects each member's recorded window, drops members entirely outside. On a route backing mission with a span floor (6.1) each window's start is also raised to the floor (`rStart = max(winStart, rec.StartUT, SpanStartFloorUT)`), and a member whose clipped window is empty is dropped, so a mining-site route's span starts at its floor. This is the single source of truth shared by the span clock, the periodicity extractor, and the UI.
 4. Sort members by trimmed start; timing span = `[min start, max recorded end]` (`ComputeTimingSpanEndUT`), drawn span end = `max end`.
 5. Derive the two cadences (Section 4.2).
 6. Owner = earliest-start member.
@@ -370,31 +372,32 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 8. Periodicity / re-aim when `bodyInfo != null` (Section 7.4 / 7.5). Strict superset: no body-info or unsupported config keeps the raw cadences byte-identical.
 9. Construct the `LoopUnit`.
 
-A cheap `BuildSignature` (`:717`) gates the allocating `Build` so it only runs on input change; it folds a route backing mission's span floor (`SF:<UT>`), so a trim that moves the floor rebuilds the unit.
+A cheap `BuildSignature` gates the allocating `Build` so it only runs on input change; it folds a route backing mission's span floor (`SF:<UT>`), so a trim that moves the floor rebuilds the unit.
 
 ### 7.4 Phase-locking to a launch window (same-parent periodicity)
 
 For a celestial mission, an arbitrary relaunch time means the replay no longer matches the live sky: the recorded inertial orbit no longer sits over the launch site (the body has rotated), and a recorded transfer aims at where the target USED to be. Periodicity fixes WHEN the loop relaunches so the bodies are back in their recorded-launch configuration.
 
-`MissionPeriodicity.ExtractConstraints` (`:283`) walks the trimmed member set and emits:
+`MissionPeriodicity.ExtractConstraints` walks the trimmed member set and emits:
 
 - `Rotation(B)` only when the set has BOTH a surface / atmospheric segment of B AND an inertial orbit of B (the ascent-to-orbit hand-off).
 - `Orbital(C)` for every SOI-entry body. Direct-child orbital target = `Supported`; sibling / cross-parent = `UnsupportedCrossParent`; a rendezvous / dock the station rule below does not cover = `UnsupportedRendezvous`.
 - `VesselOrbital(station)` for a rendezvous with exactly one vessel outside the mission on a closed orbit around the same parent (M-MIS-4, `dev/design-mission-phasing-alignment.md` section 5). Since 2026-12-10 (todo LOOPED-DOCK-LIVE-STATION steps 1 to 3) the unit build reads the live station once: when it still passes the recorded meeting point, the constraint is locked to the live station's phase and a launch is scheduled only when the station is within its tolerance (owner decision Q1, about 20 s on LKO); a mission that only docks with it (an Absolute approach, an old recording) gets the same lock from its Dock branch point. Step 5 hands the looped approach to the live station (section 5.7 of that note). Step 6 (section 5.8) builds no unit while the live station does not pass the recorded meeting point (gone, landed, around another body, or moved past the orbit-scaled limit): the loop stops, with one screen message, and resumes by itself, with another, when the station is back (Q2); nothing is saved and `LoopPlayback` stays on. A route's backing mission and a meeting recorded on the ground are not stopped this way.
 - Moon-rooted frame (rule 4a): when the launch body is a moon and the mission stays inside its planet's SOI (Laythe -> Vall, Mun -> Minmus, a moon -> planet return), each sibling moon emits a `Supported` `Orbital(C)`, the planet emits nothing, and the launch moon emits `Orbital(launch moon)` once the mission leaves it, so the loop waits until both moons are back in place. A moon launch that leaves the planet's SOI stays `UnsupportedCrossParent`.
 
-`Solve` (`:561`) picks the dominant constraint, locks `P = m * dominantPeriod` (joint best-fit `FindBestJointMultiple`, up to 16 multiples), and returns the next window `UT0 + k*P >= now`. In the builder (`MissionLoopUnitBuilder.cs:267`), when `ShouldPhaseLock` the anchor SNAPS to `NextWindowUT` and the cadence is quantized to a multiple of P (`QuantizeCadenceToMultipleOfP` `:621`). Tolerance is physics-derived (orbital: roughly `SOI_radius(C) / orbital_velocity(C)`; rotation: a small fraction of a degree); the residual is reported green when within tolerance, amber otherwise.
+`Solve` picks the dominant constraint, locks `P = m * dominantPeriod` (joint best-fit `FindBestJointMultiple`, up to 16 multiples), and returns the next window `UT0 + k*P >= now`. In the builder (`MissionLoopUnitBuilder.cs`), when `ShouldPhaseLock` the anchor SNAPS to `NextWindowUT` and the cadence is quantized to a multiple of P (`QuantizeCadenceToMultipleOfP`). Tolerance is physics-derived (orbital: roughly `SOI_radius(C) / orbital_velocity(C)`; rotation: a small fraction of a degree); a launch outside its tolerance puts `(!)` after the countdown, with the reason in the hover.
 
-Drifting multi-constraint configs get a ZERO-DRIFT non-uniform schedule (`MissionPeriodicity.TryBuildRelaunchSchedule` `:1049`), anchored on the tightest-tolerance constraint so error never accumulates, throttled to the player's period. `TransitedBodyRotationMode` (Drop / Loose / Tight, UI labels Off / Loose / Precise) trades cadence against landing-handoff precision.
+Drifting multi-constraint configs get a ZERO-DRIFT non-uniform schedule (`MissionPeriodicity.TryBuildRelaunchSchedule`), anchored on the tightest-tolerance constraint so error never accumulates, throttled to the player's period. `TransitedBodyRotationMode` (Drop / Loose / Tight) trades cadence against landing-handoff precision; it is fixed at Loose since 2026-08-27 (`ParsekSettings.LandingBodyAlignmentMode`), with no setting.
 
 ### 7.5 Interplanetary transfer re-aim (cross-parent)
 
 For a cross-parent mission the exact recorded celestial configuration recurs only on the joint resonance of every transited body's period, which is effectively centuries away, so a pure replay-as-is loop would almost never launch. Re-aim removes that wall: the heliocentric transfer is REGENERATED per launch window with a Lambert solve so it always intercepts the target, while everything timing alone CAN make faithful (the launch-pad rotation lock, the recorded SOI-local arcs) stays as designed.
 
-Engaged in `MissionLoopUnitBuilder.cs:329` only when not phase-locked. `ReaimClassifier.Classify` (`Reaim/ReaimClassifier.cs`) screens each member's SOI chain; supported single-hop interplanetary transfers get a synodic-window schedule from `ReaimWindowPlanner.Plan` (windows = `RecordedDepartureUT + k*synodic`, each re-solving Lambert for the target's actual position using the recorded time-of-flight). Supporting knobs:
+Engaged in `MissionLoopUnitBuilder.cs` only when not phase-locked. `ReaimClassifier.Classify` (`Reaim/ReaimClassifier.cs`) screens each member's SOI chain; supported single-hop interplanetary transfers get a synodic-window schedule from `ReaimWindowPlanner.Plan` (windows = `RecordedDepartureUT + k*synodic`, each re-solving Lambert for the target's actual position using the recorded time-of-flight). Supporting knobs:
 
 - `ReaimLoiterCompressor.ComputeCuts` excises repeated parking orbits down to ~1 rev (launch side).
 - `PadAlignLaunch` snaps the launch to the recorded body-rotation phase (whole sidereal day). The snap also rounds the window spacing to whole days, so window k leaves k rounding errors off the true one. A loop switched on since 2026-12-23 keeps only the first snap and flies the synodic period on the launch hold (`TryFlyTrueWindows`, todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): asked for by `loopTrueWindowsFromUT == loopAnchorUT`, and only when the departure may turn and the window has a launch day to spare; every other loop, and every supply route, keeps the whole-day spacing with a logged reason.
+- Leaving the launch planet (owner rulings 2026-12-22): a looped ship leaves with NO jump. It lifts off up to 6 hours early and waits that time at the edge of the sphere of influence; a steep bend there is accepted, and a flight to a tilted planet may bend slightly in mid-course. From Minmus it leaves when Minmus is back in place, up to 25 days from the best day, one launch per window. State: ruled, not built. The departure turn is in the code but switched off (`OrbitDepartureTurn.DepartureTurnSwitch`), so the icon still jumps about one sphere of influence there; the mid-course bend and the launch from a moon are not built (todo REAIM-SOI-EDGE-DEPARTURE-JUMP, REAIM-MOON-LAUNCH).
 - `ArrivalHoldPlanner.ComputeArrivalHold` defers the in-SOI replay (loop-clock dead time at the heliocentric-to-capture boundary, the inverse of a loiter cut) so the destination's deorbit rotation phase recurs and the landing lands on the recorded site, or, for a trip that goes on to the destination's moons, so the moon (or the moons' joint configuration) is back where the recording had it (`design-mission-multimoon-alignment.md`, sections 3 and 9).
 - A plain hold refuses a loiter cut that ends after the arrival. When that refusal leaves a looped landing (rotation constraint, no station, at most one constrained moon, not Drop mode) or a station dock with no hold, `MissionLoopUnitBuilder.RetryPlainHoldKeepingDestinationLoiterWhole` retries it with the destination loiter whole, if a whole align period still fits in the cadence; otherwise the unit keeps the faithful look and logs `whole-loiter hold declined reason=no-room`. Joint, multi-moon and moon-pass holds are not retried, nor is a parking-path arrival whose descent trigger engages: the trigger lands it on its spot and would not wait for a hold. For the same reason such an arrival gives up a rotation hold it already has when the capture shift moves the parking orbit's end earlier but not past the SOI entry (`ParkingTriggerDisplacesArrivalHold`, `arrival hold given up path=parking`), and the ship waits in its parking orbit (todo REAIM-PARKING-PATH-ARRIVAL-HOLD). An arrival already aligned in window 0 stores one whole period, not 0, so the per-loop hold keeps every later window aligned (todo REAIM-LANDING-HOLD-EVERY-LANDING).
 - Landing room reserve (W1 landings PR M, owner ruling 2026-12-19 "every second window"): a looped landing's arrival hold waits up to one target day, plus up to one launch-body day when the launch hold is engaged. When the compressed span (the destination loiter kept whole) plus those terms does not fit the synodic cadence, the span clock would clamp the hold and the landing would come down off its spot (Moho: 14 of 20 windows). `ReaimWindowPlanner.ReserveLandingHoldRoom` (pure) then raises the cadence to the smallest multiple k of the synodic period that fits (k from 2 to `MaxReservedCadenceMultiple` = 4; Moho flies every second window, 10 of 20, all on the spot). The raised cadence is not the synodic period, so `PadAlignLaunch` declines and the launch hold engages. Only a landing that takes the rotation hold (`ArrivalHoldPlanner.TakesLandingRotationHold`: supported plan, landing rotation, no station, no joint landing-station, not Drop, no moon configuration hold) is considered; an orbit-only unit, a dock and every unit whose hold already fits keep today's cadence byte-identically. No multiple within the bound fits: today's cadence, one `landing cadence reserve declined reason=` Info line. The reserve is chosen from the unit's shape before the arrival hold is computed; when the final hold is not applied (a landing that neither the plain hold nor the whole-loiter retry below covers), the build undoes it (`MissionLoopUnitBuilder.UndoLandingCadenceReserve`): today's cadence, anchor, pad alignment and launch hold come back, the unreserved clock is cleared, one `landing cadence reserve UNDONE reason=no-arrival-hold` Info line, all before the descent trigger's direct-path fence reads them. The unit keeps the clock it would have run without the reserve (`LoopUnit.UnreservedCadenceSeconds` / `UnreservedPhaseAnchorUT`, NaN when not reserved) so a supply route's loop cursors counted on it convert (`parsek-logistics-supply-routes-design.md`, M5 "Reserved landing cadence"). One Info line per build: `landing cadence RESERVED dest=... every k windows (was b)`.
@@ -407,7 +410,7 @@ Per-window playback substitution happens at runtime via `ReaimPlaybackResolver.S
 
 ### 7.6 Concurrent missions and self-overlap
 
-Multiple Missions loop concurrently, at most one per tree. Enabling loop on a Mission clears it only on other same-tree Missions (same-tree variants share trunk legs, so they would collide on the single-owner `OwnerByIndex`). Different-tree Missions have disjoint committed indices and never collide. Self-overlap (period < span) is a flight-scene visual; KSC / TS always render one span instance.
+Multiple Missions loop concurrently, at most one per tree. Enabling loop on a Mission clears it only on other same-tree Missions (same-tree variants share trunk legs, so they would collide on the single-owner `OwnerByIndex`). Different-tree Missions have disjoint committed indices and never collide. Self-overlap (period < span) is drawn in every scene, one copy per launch (table in 7.2).
 
 ---
 
@@ -480,12 +483,12 @@ is `docs/dev/design-ui-basic-advanced.md` section 4.5. In short:
   and one `Interact` column that carries every per-row action. The header and every row kind
   lay out the same columns in both modes.
 - The mission bar is two table rows. Line 1: index, bold title (double-click renames, through
-  `MissionGroupLink`), then right-aligned (Advanced) `Warp to...` and `Log`; dates
+  `MissionGroupLink`), then right-aligned (Advanced) `Warp to...` and `Profile`; dates
   and events; `Watch`. Line 2: the collapse caret in the `#` column under the index (a
   clickable glyph, down while the rows show and right while they are hidden, hover
   `Collapse this mission` / `Expand this mission`), the muted summary (body, duration, crew,
   outcome, and in Advanced the amber `Next launch T- ...` of a looping mission), then
-  (Advanced) `Loop [x] every [N] [unit]` (there is no delete); `Rewind` or `Forward` in the Interact
+  (Advanced) `Loop [x] every [N] [unit]`, then `Log` under `Profile`; `Rewind` or `Forward` in the Interact
   column under `Watch`, at the same width. A route-bound tree draws a `Route` button instead of the loop row (both modes, left of Log; it opens the Logistics window on that route).
 - Loop toggle (`CommitMissionLoopToggle` -> `MissionStore.SetLoopEnabled(mission, on, UT)`) is
   not drawn on a route-bound tree (`RouteTreeGuard` mutual exclusion: logistics is the
@@ -525,14 +528,14 @@ flags).
 
 1. **Empty / single-leg selection.** A mission with one included leg loops as a degenerate span (member window == span). Handled by the same path; no overlap.
 2. **Member id not in CommittedRecordings.** The adapter skips ids not currently committed; the unit is built from whatever resolves. Out-of-range indices are never handed to the engine (consumers guard bounds but assume positional alignment).
-3. **Excluded head id no longer resolves after topology change.** `ReconcileSelections` drops it and WARN-logs, so id churn fails loudly instead of silently re-including a dropped branch.
+3. **Excluded interval key no longer resolves after topology change.** `ReconcileSelections` drops it and WARN-logs, so id churn fails loudly instead of silently re-including a dropped branch.
 4. **Re-split / re-merge of an included through-line.** Safe: the optimizer preserves the earliest segment's id, so the excluded boundary keeps matching and new sub-legs auto-join (Section 5.4).
-5. **A genuinely new branch (e.g. a re-fly supersede split).** Under the excluded-id model it defaults to INCLUDED. Accepted for v1 (Open Question 17.1).
+5. **A genuinely new branch (e.g. a re-fly supersede split).** Under the excluded-id model it defaults to INCLUDED. Accepted for v1 (14.1).
 6. **Two looping Missions on the same tree.** Forbidden by `SetLoopEnabled` (clears same-tree siblings) and re-enforced by `NormalizeOneLoopPerTree` on load (keeps the first per tree, warns on clearing extras); a defensive first-claimant guard in the builder covers a hand-edited save.
-7. **Period < span.** Self-overlap in flight; one span instance in KSC / TS.
+7. **Period < span.** The mission overlaps itself in every scene, one copy per launch.
 8. **Loop enabled mid-flight, before the span completes once.** The first-play floor clamps the anchor to `>= spanEndUT` (the recorded end), so the first relaunch waits for the first real play to finish; a predicted fall still in the air is not waited for and keeps playing in flight.
-9. **Phase-lock config that is over-constrained.** The best-fit window's residual exceeds tolerance; reported amber, still launched on cadence (fail closed to faithful).
-10. **Cross-parent rendezvous / dock (`UnsupportedRendezvous`).** Not re-aimed; stays on the faithful path.
+9. **Phase-lock config that is over-constrained.** The best-fit window's residual exceeds tolerance; the countdown carries `(!)`, still launched on cadence (fail closed to faithful).
+10. **Rendezvous / dock at another planet.** Supported for one station (M-MIS-4): the arrival is held until the station is in place, jointly with the landing site when the mission also lands. Two different stations in one mission stay `UnsupportedRendezvous` and loop on a timer.
 11. **2+-moon destination.** A 2+-moon RESONANT destination (Jool's inner three) is now SUPPORTED: it engages `ArrivalHoldPlanner.ComputeMultiMoonConfigHold` on the joint configuration period (M-MIS-6, Section 14.4). An incommensurate moon pack (Bop / Pol) finds no aligned window and ambers to the faithful replay. The retired 2+-moon reject was `DestinationConstraintExtractor`'s `MaxConstrainedMoons` gate, NOT `ReaimClassifier` (which only guards the heliocentric single-hop shape: the target must be a direct Sun child - Jool passes). A deep / multi-hop chain (target reached via another moon, or a second heliocentric leg) is still declined by `ReaimClassifier` and stays faithful (deferred, M-MIS-7).
 12. **Re-aim window where the Lambert solve does not converge.** `BuildWindowSegments` returns null; that window degrades to the un-aligned faithful (Bug-2) render, surfaced as a distinct state, never garbage.
 13. **Debris whose UT-covering leg is excluded while an overlapping leg is included.** It does not ride (it belongs to the leg it physically left). Acceptable v1; the adapter must not assume "parent leg" means the anchor parent.
@@ -569,7 +572,7 @@ Save-format policy: `docs/dev/design-save-format-policy.md` (1.0 baseline `selec
 
 ## 14. Open Questions (deferred gaps)
 
-These were settled-as-deferred at design time; most have since shipped (14.1 / 14.2 / 14.3 / 14.4 are RESOLVED below, leaving M-MIS-7 intra-SOI re-aim as the sole remaining gap). See `docs/dev/design-mission-abstractions.md` open questions 1-8 and `docs/dev/design-mission-periodicity.md` Phase 4 for the design discussion. The ordered, investigated completion plan for these gaps (with requirements and reuse mandates) is the **M-MIS milestone roadmap** at the top of `docs/dev/todo-and-known-bugs.md`: 14.1 -> M-MIS-9, 14.2 -> M-MIS-5, 14.3 -> M-MIS-8, 14.4 -> M-MIS-3 (inclined / eccentric targets) + M-MIS-6 (multi-moon window alignment) + M-MIS-7 (intra-SOI re-aim); looped rendezvous / station-dock alignment (not in the original list) is M-MIS-4.
+These were settled-as-deferred at design time; most have since shipped (14.1 / 14.2 / 14.3 / 14.4 are RESOLVED below, leaving M-MIS-7 intra-SOI re-aim as the sole remaining gap). See `docs/dev/design-mission-abstractions.md` open questions 1-8 and `docs/dev/design-mission-periodicity.md` Phase 4 for the design discussion. The ordered, investigated completion plan for these gaps (with requirements and reuse mandates) was the **M-MIS milestone roadmap**, now in `docs/dev/done/todo-and-known-bugs-v13.md` (what is left: "Missions feature completion milestones" in `docs/dev/todo-and-known-bugs.md`): 14.1 -> M-MIS-9, 14.2 -> M-MIS-5, 14.3 -> M-MIS-8, 14.4 -> M-MIS-3 (inclined / eccentric targets) + M-MIS-6 (multi-moon window alignment) + M-MIS-7 (intra-SOI re-aim); looped rendezvous / station-dock alignment (not in the original list) is M-MIS-4.
 
 ### 14.1 New branches default to included (RESOLVED - M-MIS-9, 2026-06-12)
 Original gap: a genuinely new branch added after a Mission was defined (most realistically a re-fly supersede split) defaults to INCLUDED under the excluded-id persistence model - acceptable for Missions themselves, but risky once logistics persists routes on top of Missions. Shipped for that risky consumer: routes freeze their backing selection to the creation-time member set (`Route` creation-time member freeze, PR #1127, including the positional-key hole fix), and route recovery credit is scoped to the creation-time source tree (M-MIS-9-R1, PR #1129), so a post-creation branch can no longer silently join a route's backing selection. Mission selections deliberately keep the default-included excluded-id model; plan: `docs/dev/done/plans/plan-mmis9-route-branch-freeze.md`.
@@ -581,7 +584,7 @@ Shipped: `MissionCompositionBuilder.BuildNode` now emits an interval edge at eve
 Shipped: a mission whose vessel was docked by a foreign tree's vessel can include that link's PARTNER JOURNEY (the docked stretch + its post-undock offshoot in the foreign tree) via an explicit "Partner journey" affordance in the Missions window. The Mission stays single-tree and persists only the included dock-link ids (`Mission.IncludedForeignDockLinkIds`, sparse `foreignDockLink` codec key - pre-existing missions round-trip byte-identically); the link and journey derive live via the same PID + launch-guid claim rule `GhostChainWalker` uses (`MissionCrossTreeDock`). Foreign members join the loop unit on ONE shared span clock; periodicity / re-aim fail closed to faithful for cross-tree units (two trees = two launches). Design note: `dev/design-mission-crosstree-dock.md`.
 
 ### 14.4 Destination-SOI alignment generalization (RESOLVED - M-MIS-6, 2026-07-08)
-Shipped in 0.10.3 with `JoolConfigHoldInGameTest` as the automated merge gate: the 2+-moon "mini star system" case (Jool's resonant inner three) now aligns via a per-loop configuration hold, generalizing the earlier single-constrained-moon arrival hold. `DestinationConstraintExtractor` emits the full multi-moon set (all `MoonConfigs` plus the constrained moons' landing rotations in `MoonRotations`) instead of rejecting - the old `MaxConstrainedMoons` gate is retired - and `ArrivalHoldPlanner.ComputeMultiMoonConfigHold` owns the hold on the joint configuration period T_config (a whole number of anchor-moon periods, found by the joint recurrence scan) with the finite aligned horizon surfaced on engage. Incommensurate moon packs (Bop / Pol) find no aligned window and fail closed to the faithful replay with an AMBER arrival state (not a silent exclusion). Design note: `docs/dev/design-mission-multimoon-alignment.md`. A lone destination moon (Kerbin -> Duna -> Ike, no Duna landing) takes the same hold since 2026-11-07 (design note section 9). Loops that START at a moon and end at another (Laythe -> Vall) remain unaligned (todo MOON-TO-MOON-LOOP-NOT-RETIMED).
+Shipped in 0.10.3 with `JoolConfigHoldInGameTest` as the automated merge gate: the 2+-moon "mini star system" case (Jool's resonant inner three) now aligns via a per-loop configuration hold, generalizing the earlier single-constrained-moon arrival hold. `DestinationConstraintExtractor` emits the full multi-moon set (all `MoonConfigs` plus the constrained moons' landing rotations in `MoonRotations`) instead of rejecting - the old `MaxConstrainedMoons` gate is retired - and `ArrivalHoldPlanner.ComputeMultiMoonConfigHold` owns the hold on the joint configuration period T_config (a whole number of anchor-moon periods, found by the joint recurrence scan) with the finite aligned horizon surfaced on engage. Incommensurate moon packs (Bop / Pol) find no aligned window and fail closed to the faithful replay with an AMBER arrival state (not a silent exclusion). Design note: `docs/dev/design-mission-multimoon-alignment.md`. A lone destination moon (Kerbin -> Duna -> Ike, no Duna landing) takes the same hold since 2026-11-07 (design note section 9). Loops that start at a moon and end at another moon of the same planet (Laythe -> Vall) wait for both moons since 1.0.2 (7.4, rule 4a). Loops from a moon to another PLANET are not aimed yet (todo REAIM-MOON-LAUNCH).
 
 ---
 
@@ -597,7 +600,7 @@ Log format is fixed: `[Parsek][LEVEL][Subsystem] message`. All mission builders 
 | `[ReaimDiag]` | One-shot Verbose segment / cut dumps for save-reload diagnosis |
 | `[RouteGuard]` | Loop toggle blocked when the tree is route-bound |
 
-Key event sites: `SetLoopEnabled` (Info, `MissionStore.cs:211`), `ReconcileSelections` / `NormalizeOneLoopPerTree` (Warn), structure-build summary (`MissionStructure.cs:211`), loop-unit collisions (`MissionLoopUnitBuilder.cs:71,90`), phase-lock decision (`:594,604`), re-aim engage / pad-align / arrival hold (`:494,510,533`). The engine counts inactive-unit frame skips under `MissionLoopUnitInactive` (`GhostPlaybackEngine.cs:743`). Convention: per-build / per-frame summaries are batch-counted and logged once (VerboseRateLimited), never per-item.
+Key event sites: `SetLoopEnabled` (Info, `MissionStore.cs`), `ReconcileSelections` / `NormalizeOneLoopPerTree` (Warn), structure-build summary (`MissionStructure.cs`), loop-unit collisions, phase-lock decision, re-aim engage / pad-align / arrival hold (all `MissionLoopUnitBuilder.cs`). The engine counts inactive-unit frame skips under `MissionLoopUnitInactive` (`GhostPlaybackEngine.LoopFalls.cs`, `GhostPlaybackEngine.Diagnostics.cs`). Convention: per-build / per-frame summaries are batch-counted and logged once (VerboseRateLimited), never per-item.
 
 ---
 
@@ -605,16 +608,16 @@ Key event sites: `SetLoopEnabled` (Info, `MissionStore.cs:211`), `ReconcileSelec
 
 ### 16.1 Unit tests (`Source/Parsek.Tests/`)
 
-- **MissionStructureTests** (19) - leg fork-tree derivation: debris exclusion, sequence / branch edges, merges, roots, continuation flagging.
-- **MissionCompositionTests** (16) - composition intervals, structural vs crew peels, label formatting, atom expansion, event-name mapping.
-- **MissionLoopUnitBuilderTests** (35) - trimmed member windows, span / cadence derivation, owner selection, collisions, `ComputeTrimmedMemberWindows`, `BuildSignature`, `QuantizeCadenceToMultipleOfP`.
-- **MissionStoreTests** (22) - defaults, prune, reconcile, `SetLoopEnabled` (one-loop-per-tree + concurrent cross-tree), normalize, the legacy-clone drop on load, find / rename.
+- **MissionStructureTests** - leg fork-tree derivation: debris exclusion, sequence / branch edges, merges, roots, continuation flagging.
+- **MissionCompositionTests** - composition intervals, structural vs crew peels, label formatting, atom expansion, event-name mapping.
+- **MissionLoopUnitBuilderTests** - trimmed member windows, span / cadence derivation, owner selection, collisions, `ComputeTrimmedMemberWindows`, `BuildSignature`, `QuantizeCadenceToMultipleOfP`.
+- **MissionStoreTests** - defaults, prune, reconcile, `SetLoopEnabled` (one-loop-per-tree + concurrent cross-tree), normalize, the legacy-clone drop on load, find / rename.
 - **MissionGroupLinkTests** - main-mission <-> root-group rename, subgroup cascade, collision numbering (rule B), default-name seeding.
-- **MissionSpanClockTests** (61) - `TryComputeSpanLoopUT` math: phase anchor, boundary epsilon, inter-cycle tail, loiter cuts, arrival hold, schedule path.
-- **MissionPeriodicityTests** (53) - `ExtractConstraints` rules, `Solve`, dominant / anchor selection, joint best-fit, `NextWindow`, `CircularPhaseError`, transited-body modes.
-- **MissionZeroDriftScheduleTests** (34) - `TryBuildRelaunchSchedule`, near-coincidence search, throttle / anchor behavior.
-- **MissionsWindowPeriodicityDisplayTests** (37) - period / TTL display formatting, phase-locked vs scheduled vs re-aim labels, approx-period formatter.
-- **MissionsWindowSortTests** (6) - mission-row sort keys + tiebreakers.
+- **MissionSpanClockTests** - `TryComputeSpanLoopUT` math: phase anchor, boundary epsilon, inter-cycle tail, loiter cuts, arrival hold, schedule path.
+- **MissionPeriodicityTests** - `ExtractConstraints` rules, `Solve`, dominant / anchor selection, joint best-fit, `NextWindow`, `CircularPhaseError`, transited-body modes.
+- **MissionZeroDriftScheduleTests** - `TryBuildRelaunchSchedule`, near-coincidence search, throttle / anchor behavior.
+- **MissionsWindowPeriodicityDisplayTests** - period / TTL display formatting, phase-locked vs scheduled vs re-aim labels, approx-period formatter.
+- **MissionsWindowSortTests** - mission-row sort keys + tiebreakers.
 
 Re-aim carries its own non-`Mission*` test files (Lambert, window planner, loiter compressor, arrival hold, playback resolver).
 
@@ -659,19 +662,19 @@ New source files: `Mission.cs`, `MissionStore.cs`, `MissionStructure.cs`, `Missi
 
 | Concept | Code |
 |---------|------|
-| Mission entity | `Mission.cs:13` |
-| Store + lifecycle + loop control | `MissionStore.cs` (`SetLoopEnabled` `:211`, `NormalizeOneLoopPerTree` `:256`) |
+| Mission entity | `Mission.cs` |
+| Store + lifecycle + loop control | `MissionStore.cs` (`SetLoopEnabled`, `NormalizeOneLoopPerTree`) |
 | Structure / through-line / composition | `MissionStructure.cs`, `MissionThroughLine.cs`, `MissionComposition.cs` |
-| Interval start / end trim | `MissionIntervalSelection.cs` (`ComputeRenderWindows` `:35`) |
-| Include / exclude selection cascade | `MissionSelection.cs` |
-| Mission -> loop units | `MissionLoopUnitBuilder.cs` (`Build` `:38`, `ComputeTrimmedMemberWindows` `:650`, `BuildSignature` `:717`) |
+| Interval start / end trim | `MissionIntervalSelection.cs` (`ComputeRenderWindows`) |
+| Member windows from the selection | `MissionMemberWindows.cs` (`ComputeTrimmedMemberWindows`) |
+| Mission -> loop units | `MissionLoopUnitBuilder.cs` (`Build`, `BuildSignature`) |
 | Span clock + loop-unit types | `GhostPlaybackLogic.SpanClock.cs` (`LoopUnit`, `LoopUnitSet`, `LoopCut`, `TryComputeSpanLoopUT`) |
-| Engine consumption | `GhostPlaybackEngine.cs` (`SetLoopUnits` `:254`, `UpdateUnitMemberPlayback` `:2119`) |
-| Periodicity | `MissionPeriodicity.cs` (`ExtractConstraints` `:283`, `Solve` `:561`, `TryBuildRelaunchSchedule` `:1049`) |
+| Engine consumption | `GhostPlaybackEngine.LoopUnits.cs` (`SetLoopUnits`, `UpdateUnitMemberPlayback`) |
+| Periodicity | `MissionPeriodicity.cs` (`ExtractConstraints`, `Solve`, `TryBuildRelaunchSchedule`) |
 | Re-aim | `Reaim/ReaimClassifier.cs`, `ReaimWindowPlanner.cs`, `ReaimLoiterCompressor.cs`, `ArrivalHoldPlanner.cs`, `ReaimPlaybackResolver.cs`, `ReaimedTrajectory.cs`; the solver `Trajectory/UvLambert.cs` |
-| Name / group sync | `MissionGroupLink.cs` (`RenameMissionGroup` `:57`) |
+| Name / group sync | `MissionGroupLink.cs` (`RenameMissionGroup`) |
 | UI | `UI/MissionsWindowUI.cs` (`DrawMissionsTabContent`, `DrawMissionHeader`, `ShowsLoopAuthoringControls`, `GetLoopUnitSet`), `MissionPresentation.cs`, `MissionVesselRows.cs` |
-| Serialization | `Mission.Save` / `Load` (`Mission.cs:75` / `:93`), `MissionStore.Save` / `Load`, `ParsekScenario.cs:980` / `:2768` |
+| Serialization | `Mission.Save` / `Load` (`Mission.cs`), `MissionStore.Save` / `Load`, `ParsekScenario.cs` |
 
 ---
 

@@ -129,8 +129,11 @@ namespace Parsek.Tests
             }
 
             // Frames at the given live times through the census, the orbit following its seed a frame late as in the game.
-            internal List<string> Fly(IEnumerable<double> lives, long only = 0)
+            // The game registers a ghost's loop shift each half second, not each frame: refreshFrames holds it that long.
+            internal List<string> Fly(IEnumerable<double> lives, long only = 0, int refreshFrames = 1)
             {
+                double shift = double.NaN;
+                int frame = 0;
                 var tracker = new SeamCrossingTracker(new Geometry(Stock));
                 var said = new List<string>();
                 OrbitSegment? last = null;
@@ -140,11 +143,13 @@ namespace Parsek.Tests
                         continue;
                     OrbitSegment conic = last ?? seed;
                     last = seed;
-                    conic.epoch += live - loopUT;
+                    if (frame++ % refreshFrames == 0)
+                        shift = live - loopUT;
+                    conic.epoch += shift;
                     var found = new List<SeamCrossingTracker.Crossing>();
                     tracker.Observe(new SeamCrossingTracker.Sample
                     {
-                        Pid = 7, RecId = Transfer.RecordingId, Cycle = "u" + window.ToString(IC), HeadUT = loopUT, Shift = live - loopUT,
+                        Pid = 7, RecId = Transfer.RecordingId, Cycle = "u" + window.ToString(IC), HeadUT = live - shift, Shift = shift,
                         Conic = conic, Seed = seed, OnConic = true, Reaimed = true, Segments = Transfer.OrbitSegments,
                     }, found);
                     said.AddRange(found.Select(c => SeamCrossingTracker.FormatCrossing(c)));
@@ -302,6 +307,31 @@ namespace Parsek.Tests
                 output.WriteLine("  short of the leg: " + late);
                 double ratio = double.Parse(Regex.Match(late, "verdict=jump ratio=([0-9.]+)").Groups[1].Value, IC);
                 Assert.InRange(ratio, 0.9 * wait * speed / x.Planet.sphereOfInfluence, 1.1 * wait * speed / x.Planet.sphereOfInfluence);
+            }
+        }
+
+        // V3L 2026-12-23_0026: the ghost's loop shift is registered each half second, so while the clock waits the
+        // instant the census reads runs on for 25 s at 50x and then falls back. That is one flight all the way:
+        // taken for a new launch each time, it counted every edge of the flight again (60 unmeasured ones).
+        [Theory]
+        [InlineData(DunaLanding, 0.0)]
+        [InlineData(Eve3, Eve3Anchor)]
+        public void AWaitingShip_IsOneFlight_WhileItsShiftLagsTheClock(string fixture, double anchor)
+        {
+            using (var stock = new StockReaimBodies(230.0))
+            {
+                Wait x = Load(stock, fixture, anchor);
+                double entry = x.Entry(0), leaves = entry + x.Seconds(0);
+                foreach (int refresh in new[] { 2, 7, 28, 60 })
+                    foreach (double step in new[] { 1.0, 30.0 })
+                    {
+                        var lives = new List<double>();
+                        for (double t = entry - 300.0; t < Math.Min(leaves + 600.0, entry + 3000.0 * step); t += step)
+                            lives.Add(t);
+                        List<string> said = x.Fly(lives, refreshFrames: refresh);
+                        output.WriteLine(fixture + " refresh " + refresh + " step " + step.ToString(IC) + ": " + said.Count + "\n  " + string.Join("\n  ", said.Take(5)));
+                        Assert.Matches("from=Sun to=" + x.Plan.TargetBody + " verdict=clean ", Assert.Single(said));
+                    }
             }
         }
 

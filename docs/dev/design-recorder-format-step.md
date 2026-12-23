@@ -1342,11 +1342,10 @@ pass takes exactly today's decisions (R8, 4.6), and every row it produces from v
 file: `WriteBinaryTrajectoryFile: ... version=2 flatRule=<none|section-authoritative|...> rawBytes=<bytes> storedBytes=<bytes>` (as built).
 
 **(d) F5 mid-flight, then F9.** F5: `ParsekScenario.OnSave` writes the in-flight tree as
-`isActive=True`, each recording in its own layout; the quicksave names their hashes. F9: an
-in-session `QuickloadFlight` load keeps memory's recordings; `TryRestoreActiveTreeNode`
-restores the active tree from the quicksave node; `TrimForQuickloadResume` cuts the
-trajectories at the resume UT in memory; the next save writes each trimmed recording in its own
-layout. A flight that started before the update and was F5-saved on the new build keeps its old
+`isActive=True`, each recording in its own layout; the quicksave names their hashes. F9 is a
+cold load (`docs/dev/design-load-restores-the-save.md` 4.1): the committed recordings and the
+active tree are read from the quicksave and from the file versions its hashes name; the next save
+writes each recording in its own layout. A flight that started before the update and was F5-saved on the new build keeps its old
 recordings at v1 (still growing as v1, 4.3) and its new segments at v2.
 
 **(e) Rewind-to-Launch from a compressed rewind save.** `CanRewind` -> resolver finds
@@ -1380,9 +1379,10 @@ because the CRC rejects it; v1 could read a structurally valid garbage file as a
 **(h) A truncated or bit-flipped new-layout file on load.** `TryProbe` reads the plain header.
 `Read` checks the lengths, inflates, checks the CRC and parses to the exact end. Any failure ->
 `MarkSidecarLoadFailure(rec, "trajectory-invalid: <reason>")` and a Warn naming file, reason
-and sizes -> `DropFailedSidecarHydrationRecordings` (`TreeLoad.cs:196-260`) prunes the
-recording from its tree for this load (its whole tree when it is the root), exactly as for an
-unreadable v1 file today. What v2 changes, as a risk (R-2 below): a single flipped bit anywhere
+and sizes -> the whole committed mission is set aside through `InertRecordingTrees` (reason
+`sidecar-unreadable-*`), written back verbatim and read again at the next cold load, for both
+layouts (`docs/dev/design-save-format-policy.md` 4.1, which also covers a flight in progress; until
+2026-12-05 the recording was pruned). What v2 changes, as a risk (R-2 below): a single flipped bit anywhere
 in a v2 body fails the whole file, where in v1 it changed one value or one count.
 
 **(i) The optimizer meets a v1 and a v2 neighbour of one chain** (today only after a
@@ -1426,10 +1426,9 @@ A Re-Fly point taken in that flight is written plain when a slot names an old-la
 - **R-1, a v1 file relabelled or rewritten.** The three overwrites (3.2, item 2) and the
   currency check (item 3) are the only routes; each gets a test that fails if it returns. The
   lift of 4.1 is the one intended move, pinned by its own cell.
-- **R-2, error amplification.** One flipped bit loses a whole v2 recording on that load (and
-  today's failure route forgets it on the next save). Mitigation inside this design: none beyond
-  the hash resolve to a retained copy. A follow-up todo is proposed: keep a recording whose
-  sidecar failed as inert instead of pruning it, for every layout.
+- **R-2, error amplification.** One flipped bit makes a whole v2 recording unreadable, and its
+  mission does not load. Mitigation: the hash resolve to a retained copy, and since 2026-12-05 the
+  mission is kept inert instead of pruned (todo UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD, done).
 - **R-3, Unity Mono Deflate.** PSN0 already uses `DeflateStream` with `CompressionLevel` in
   game, so the API exists; output size and speed under KSP's Mono are measured in the first
   lane flight, not assumed from Mono 6.8.
