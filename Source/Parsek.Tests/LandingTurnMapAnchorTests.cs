@@ -83,7 +83,11 @@ namespace Parsek.Tests
 
             string poly = ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs");
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),", poly);
-            Assert.Contains("anchorSegments = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),", poly);
+            Assert.Contains("List<OrbitSegment> legAnchorSegs = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);", poly);
+            Assert.Contains("anchorSegments = legAnchorSegs,", poly);
+            // A leg is drawn in space exactly when that same list has nothing to anchor it to.
+            Assert.Contains("DecideLegInSpace( runWindow, legAnchorSegs ?? member.rec.OrbitSegments,", poly);
+            Assert.Contains("List<OrbitSegment> ownSegs = p.anchorSegments ?? p.rec?.OrbitSegments;", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,", poly);
             Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody);", poly);
             Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT, loopUnits, out memberLaunchTurnBody, runCopyCycle);", poly);

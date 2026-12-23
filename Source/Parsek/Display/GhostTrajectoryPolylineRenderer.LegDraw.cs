@@ -187,15 +187,19 @@ namespace Parsek.Display
         }
 
         /// <summary>The recorded place the conic anchor starts from for sample <paramref name="i"/>: as
-        /// recorded, or with the window's launch turn when that tilts, so the turned conics it is fitted
-        /// between are already its own. A turn about the pole is left to the fit. Pure.</summary>
+        /// recorded, or with the window's own turn, so the turned conics it is fitted between are already
+        /// its own: <paramref name="poleTurnDegrees"/> about the pole
+        /// (<see cref="AnchorPoleTurnDegrees"/>), or a moon launch's when that tilts. Pure.</summary>
         internal static void LegAnchorPlace(
-            LegPolyline leg, int i, double basisUT, LoopTurnBack turnBack, out double latDeg, out double lonDeg)
+            LegPolyline leg, int i, double basisUT, LoopTurnBack turnBack, double poleTurnDegrees,
+            out double latDeg, out double lonDeg)
         {
             latDeg = leg.lats[i];
             lonDeg = leg.lons[i];
             LegPointTurnBackSeconds(leg.relativeShadowAnchor, i, turnBack.BodyFixedShiftFor(leg.bodyName),
                 turnBack, leg.bodyName).At(basisUT).TiltPlace(ref latDeg, ref lonDeg);
+            if (poleTurnDegrees != 0.0)
+                lonDeg += poleTurnDegrees;
         }
 
         /// <summary>

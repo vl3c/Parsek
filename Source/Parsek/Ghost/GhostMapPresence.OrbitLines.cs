@@ -108,12 +108,12 @@ namespace Parsek
 
         /// <summary>
         /// The re-aimed segment list of committed member <paramref name="committedIndex"/> when its
-        /// window this frame is a LANDING-TURNED one (the target conics turned by psi and the clock
-        /// held psi / 360 of a target day: <c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
+        /// window this frame turned its target conics by psi, for a landing or for an arrival that stays
+        /// in orbit (<c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
         /// the target body in <paramref name="targetBody"/>; null (and a null body) for every other
         /// member and window. The polyline's conic anchor brackets a target-body leg with this list,
         /// so the leg meets the turned conics the map draws instead of the recorded ones (todo
-        /// MAP-REAIM-LANDING-LEG-UNTURNED). The window is the one the map draws
+        /// MAP-REAIM-LANDING-LEG-UNTURNED, REAIM-MAP-LEG-TURN-LEFTOVERS). The window is the one the map draws
         /// (<see cref="ResolveEffectiveMapOrbitSegments(int, string, List{OrbitSegment}, double, GhostPlaybackLogic.LoopUnitSet, out long)"/>'s
         /// resolver read) and its decision is the cached entry every reader shares.
         /// </summary>
@@ -129,7 +129,7 @@ namespace Parsek
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
                 return null;
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
-            if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
+            if (!Parsek.Reaim.ReaimPlaybackResolver.MayTurnArrival(plan))
                 return null;
             long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
@@ -211,7 +211,7 @@ namespace Parsek
             return turned;
         }
 
-        // A switched-on later piece of a landing-turned window (W1 step E2): its turned segment list
+        // A switched-on later piece of an arrival-turned window (W1 step E2): its turned segment list
         // and the target body, read from the TRANSFER member's window decision (the piece turns by
         // that window's psi), so the polyline anchors a piece's target-body legs on the turned conics
         // the map draws, not on its recorded ones (the MAP-REAIM-LANDING-LEG-UNTURNED class, for

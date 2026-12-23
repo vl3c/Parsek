@@ -155,8 +155,9 @@ namespace Parsek
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
         public string TurnedConicBody;
-        /// <summary>The launch turn of the placement's window (<see cref="LaunchSideTurn"/>), null past the
-        /// planet's edge and on every unit but a moon launch that turns.</summary>
+        /// <summary>The window's turn at the drawn time (<see cref="LaunchCutClock.TurnAt"/>): a moon
+        /// launch's up to the planet's edge, an orbit arrival's from the target's edge on; null for every
+        /// other placement.</summary>
         public LaunchSideTurn LaunchTurn { get; private set; }
         /// <summary>The recorded instant <see cref="LaunchTurn"/> was read for: how the ground stood under
         /// the sample being drawn, which a turn that tilts depends on.</summary>
@@ -165,12 +166,16 @@ namespace Parsek
         /// <summary>The live time of a placement <see cref="WithLaunchTurn"/> was asked for.</summary>
         internal double LiveUT => DrawnUT + ReplayOffsetSeconds;
 
-        /// <summary>This placement with the launch turn <paramref name="clock"/> has at the drawn recorded
+        /// <summary>This placement with the window's turn <paramref name="clock"/> has at the drawn recorded
         /// time. Pure.</summary>
         internal LoopTurnBack WithLaunchTurn(LaunchCutClock clock, double drawnUT)
         {
             LoopTurnBack turned = this;
             turned.LaunchTurn = clock?.TurnAt(drawnUT);
+            // A turned later piece hands out its samples at the target turned already.
+            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival
+                && turned.LaunchTurn.IsAt(TurnedConicBody))
+                turned.LaunchTurn = null;
             turned.DrawnUT = drawnUT;
             return turned;
         }

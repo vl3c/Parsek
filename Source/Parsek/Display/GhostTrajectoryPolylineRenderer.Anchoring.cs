@@ -70,7 +70,7 @@ namespace Parsek.Display
 
         /// <summary>
         /// PURE: the segment list a leg's conic anchor brackets with (todo
-        /// MAP-REAIM-LANDING-LEG-UNTURNED). On a landing-turned re-aim window
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). On a re-aim window that turned its target orbits
         /// (<paramref name="landingTurned"/> non-null, from
         /// <see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/>) a leg on the target
         /// body <paramref name="landingTurnBody"/> brackets with the window's turned list, the conics
@@ -102,6 +102,33 @@ namespace Parsek.Display
             List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
             string legBodyName)
             => launchTurnBody.Covers(legBodyName) ? launchTurned : null;
+
+        /// <summary>
+        /// How far (degrees about the body's pole) the window turned the conics a leg is anchored between:
+        /// the node of <paramref name="turned"/>, the window's piece before the leg, less that of the
+        /// recorded piece it was made from (the window joins pieces of one orbit and keeps the first one's
+        /// start and elements). The samples take it before the fit, which is then left with next to nothing: the fit
+        /// swings each end along the shortest arc, which is not the way round the pole, so on its own it
+        /// carries the middle of a long leg, or of any leg on an inclined orbit, off its path (todo
+        /// REAIM-MAP-LEG-TURN-LEFTOVERS). 0 for a leg anchored to the recording's own segments, and for a
+        /// turn about a moon's tilted orbit (its inclination changes, and <see cref="LegAnchorPlace"/>
+        /// takes that one from the turn-back). Pure.
+        /// </summary>
+        internal static double AnchorPoleTurnDegrees(Recording rec, OrbitSegment turned)
+        {
+            List<OrbitSegment> recorded = rec.OrbitSegments;
+            for (int i = 0; recorded != null && i < recorded.Count; i++)
+            {
+                OrbitSegment was = recorded[i];
+                if (was.startUT != turned.startUT
+                    || !string.Equals(was.bodyName, turned.bodyName, StringComparison.Ordinal))
+                    continue;
+                double degrees = turned.longitudeOfAscendingNode - was.longitudeOfAscendingNode;
+                return was.inclination != turned.inclination || was.argumentOfPeriapsis != turned.argumentOfPeriapsis
+                    || double.IsNaN(degrees) || double.IsInfinity(degrees) ? 0.0 : degrees;
+            }
+            return 0.0;
+        }
 
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
@@ -670,10 +697,11 @@ namespace Parsek.Display
             double rotationPeriod = body.rotationPeriod;
             Vector3d bodyPos = body.position;
             double invScale = ScaledSpace.InverseScaleFactor;
+            double poleTurn = anchorSegments != null ? AnchorPoleTurnDegrees(rec, segB) : 0.0;
             for (int i = 0; i < m; i++)
             {
                 double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);
-                LegAnchorPlace(leg, i, basisUT, turnBack, out double lat, out double lon);
+                LegAnchorPlace(leg, i, basisUT, turnBack, poleTurn, out double lat, out double lon);
                 double lonAtBasis = BodyFixedLongitudeAtUT(lon, basisUT, liveUT, rotationPeriod);
                 Vector3d world = body.GetWorldSurfacePosition(lat, lonAtBasis, leg.alts[i]);
                 leg.scratchScaledSpace[i] = center + (Vector3)((world - bodyPos) * invScale);
@@ -702,12 +730,12 @@ namespace Parsek.Display
                     "Anchor leg: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=true basis=inertial " +
                     "before=seg{4}(ecc={5:F3} sma={6:F0}) " +
                     "after=seg{7}(ecc={8:F3} sma={9:F0}) residualStart={10:F0}km residualEnd={11:F0}km " +
-                    "rotAngleStart={12:F1} rotAngleEnd={13:F1}",
+                    "rotAngleStart={12:F1} rotAngleEnd={13:F1} windowTurn={14:F1}",
                     rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
                     beforeIdx, segB.eccentricity, segB.semiMajorAxis,
                     afterIdx, segA.eccentricity, segA.semiMajorAxis, residStart, residEnd,
                     Quaternion.Angle(Quaternion.identity, rotStart),
-                    Quaternion.Angle(Quaternion.identity, rotEnd)),
+                    Quaternion.Angle(Quaternion.identity, rotEnd), poleTurn),
                 2.0);
             return true;
         }

@@ -143,18 +143,20 @@ namespace Parsek.Display
 
             double liveUT = Planetarium.GetUniversalTime();
             double rotationPeriod = body.rotationPeriod;
-            Vector3d first = InertialBodyRelative(body, bodyPos, leg, 0, liveUT, rotationPeriod, turnBack);
-            Vector3d last = InertialBodyRelative(body, bodyPos, leg, m - 1, liveUT, rotationPeriod, turnBack);
+            double poleTurn = anchorSegments != null
+                ? AnchorPoleTurnDegrees(rec, segs[beforeIdx]) : 0.0;
+            Vector3d first = InertialBodyRelative(body, bodyPos, leg, 0, liveUT, rotationPeriod, turnBack, poleTurn);
+            Vector3d last = InertialBodyRelative(body, bodyPos, leg, m - 1, liveUT, rotationPeriod, turnBack, poleTurn);
             if (!PolylineHeadMath.AnchorAcceptsRadii(first.magnitude, last.magnitude,
                     seamStart.magnitude, seamEnd.magnitude, ScaledSpace.InverseScaleFactor))
                 return false;
 
             HeadRotation rotStart = PolylineHeadMath.FromToRotation(first, seamStart);
             HeadRotation rotEnd = PolylineHeadMath.FromToRotation(last, seamEnd);
-            Vector3d a = idx == 0 ? first : InertialBodyRelative(body, bodyPos, leg, idx, liveUT, rotationPeriod, turnBack);
+            Vector3d a = idx == 0 ? first : InertialBodyRelative(body, bodyPos, leg, idx, liveUT, rotationPeriod, turnBack, poleTurn);
             Vector3d b = idx + 1 == m - 1
                 ? last
-                : InertialBodyRelative(body, bodyPos, leg, idx + 1, liveUT, rotationPeriod, turnBack);
+                : InertialBodyRelative(body, bodyPos, leg, idx + 1, liveUT, rotationPeriod, turnBack, poleTurn);
             double fa = PolylineHeadMath.AnchorSlerpFraction(leg.recordedUTs, m, idx, leg.startUT, leg.endUT);
             double fb = PolylineHeadMath.AnchorSlerpFraction(leg.recordedUTs, m, idx + 1, leg.startUT, leg.endUT);
             head = PolylineHeadMath.AnchoredHead(a, fa, b, fb, rotStart, rotEnd, frac);
@@ -174,11 +176,11 @@ namespace Parsek.Display
         /// centre: the conic anchor's inertial re-capture (<see cref="TryAnchorLegToConicSeam"/>).</summary>
         private static Vector3d InertialBodyRelative(
             CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i, double liveUT, double rotationPeriod,
-            LoopTurnBack turnBack)
+            LoopTurnBack turnBack, double poleTurnDegrees)
         {
             int m = leg.PointCount;
             double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);
-            LegAnchorPlace(leg, i, basisUT, turnBack, out double lat, out double lon);
+            LegAnchorPlace(leg, i, basisUT, turnBack, poleTurnDegrees, out double lat, out double lon);
             double lonAtBasis = BodyFixedLongitudeAtUT(lon, basisUT, liveUT, rotationPeriod);
             return body.GetWorldSurfacePosition(lat, lonAtBasis, leg.alts[i]) - bodyPos;
         }

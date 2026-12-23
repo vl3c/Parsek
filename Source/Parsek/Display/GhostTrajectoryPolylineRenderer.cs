@@ -2327,7 +2327,7 @@ namespace Parsek.Display
                     bool hasReaimLegFilter = TryResolveReaimedLegFilter(
                         recordingIndex, rec, currentUT, loopUnits,
                         out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
-                    // A landing-turned window's target-body legs anchor on its turned conics (todo
+                    // An arrival-turned window's target-body legs anchor on its turned conics (todo
                     // MAP-REAIM-LANDING-LEG-UNTURNED); null for every other member and window.
                     List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
@@ -4084,7 +4084,7 @@ namespace Parsek.Display
                         {
                             memberReaimEffective = chainRunMemberEffectiveScratch[mi];
                             memberReaimBody = memberUnit.ReaimPlan.Value.CommonAncestor;
-                            // A landing-turned window's target-body legs anchor on its turned conics
+                            // An arrival-turned window's target-body legs anchor on its turned conics
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                                 member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
@@ -4125,8 +4125,12 @@ namespace Parsek.Display
                             // A coast on one orbit cut out of its own recording's conics (an EVA, a
                             // short physics spell) lies on that orbit, and a stretch that leads into
                             // an orbit ends on it (3.8): no seam turn.
+                            // Asked of the list the conic anchor brackets the leg with (ApplyHeadLegClips).
+                            List<OrbitSegment> legAnchorSegs = SelectLegAnchorSegments(
+                                memberLandingTurnSegs, memberLandingTurnBody,
+                                memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);
                             bool legInSpace = DecideLegInSpace(
-                                runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
+                                runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
                             double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);
                             if (legSeamSpin != 0.0)
                                 // Per frame per turned leg: the interpolated key and message are
@@ -4159,9 +4163,7 @@ namespace Parsek.Display
                                     currentUT, headUT, committed, loopUnits),
                                 turnBack = ResolveLegLoopTurnBack(
                                     member.index, currentUT, headUT, committed, loopUnits),
-                                anchorSegments = SelectLegAnchorSegments(
-                                    memberLandingTurnSegs, memberLandingTurnBody,
-                                    memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),
+                                anchorSegments = legAnchorSegs,
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this
@@ -4451,7 +4453,9 @@ namespace Parsek.Display
                         || p.legIndex < 0 || p.legIndex >= set.legs.Length)
                         continue;
                     LegPolyline leg = set.legs[p.legIndex];
-                    List<OrbitSegment> ownSegs = p.rec != null ? p.rec.OrbitSegments : null;
+                    // The list the conic anchor brackets the leg with: a turned window's joins the pieces of
+                    // one orbit, so a stretch inside it has nothing either side to be anchored to.
+                    List<OrbitSegment> ownSegs = p.anchorSegments ?? p.rec?.OrbitSegments;
                     bool answered = runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)
                         && entry.HeadUT == p.clipHeadUT;
                     bool inSpace = answered

@@ -149,8 +149,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A landing-turned re-aim window's ghost where none of its assembled segments covers the UT
-        /// (todo REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS): the window's
+        /// An arrival-turned re-aim window's ghost where none of its assembled segments covers the UT
+        /// (todos REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS, REAIM-MAP-LEG-TURN-LEFTOVERS): the window's
         /// <see cref="Parsek.Reaim.ReaimedTrajectory"/> presents no points or sections, so the engine
         /// places it from orbit only, and between the arrival's conics (over the recorded Absolute
         /// sections after the SOI arrival) nothing moved the model. This places it on the covering
@@ -158,8 +158,9 @@ namespace Parsek
         /// (<see cref="Parsek.Reaim.ReaimedTrajectory.TryFindLandingTurnSection"/>) through the
         /// section-frames path a plain recording takes, with the state's body-fixed shift
         /// (<see cref="GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds"/>: the knob shift under
-        /// the loop turn-back opened by the caller). No extra turn: after the held clock the recorded
-        /// samples at today's rotation are the turned path. The point write stamps the positioned
+        /// the loop turn-back opened by the caller). After a landing's held clock the recorded samples at
+        /// today's rotation are the turned path; an orbit arrival holds nothing, and its turn-back carries
+        /// the window's turn (<see cref="LaunchCutClock.ArrivalTurn"/>). The point write stamps the positioned
         /// frame through the caller's <c>positioningState</c>. False, placing nothing, for every other
         /// trajectory and UT. A turned later piece (<see cref="Parsek.Reaim.ReaimedPieceTrajectory"/>)
         /// is not handled here on purpose: it presents its own recorded points and sections, so the
@@ -208,11 +209,13 @@ namespace Parsek
             TrackSection section = sections[sectionIdx];
             // Per frame while the window is between its conics: the key and the message are built
             // only when the line emits.
+            BodyFixedTurn turn = activeLoopTurnBack.BodyFixedShiftFor(reaimed.LandingTurnBody);
+            bool orbitTurn = activeLoopTurnBack.LaunchTurn != null && activeLoopTurnBack.LaunchTurn.IsArrival;
             ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section|{traj.RecordingId}",
                 CultureInfo.InvariantCulture,
-                $"Landing-turned re-aim ghost placed on its recorded section: rec={ShortRecordingId(traj.RecordingId)} " +
+                $"{(orbitTurn ? "Orbit" : "Landing")}-turned re-aim ghost placed on its recorded section: rec={ShortRecordingId(traj.RecordingId)} " +
                 $"ut={ut:F2} section={sectionIdx} [{section.startUT:F2},{section.endUT:F2}] " +
-                $"body={reaimed.LandingTurnBody} frames={frames.Count} source={frameSource}",
+                $"body={reaimed.LandingTurnBody} frames={frames.Count} source={frameSource} shift={turn.Seconds:F1}s",
                 5.0);
             return true;
         }
