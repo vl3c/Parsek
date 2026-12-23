@@ -1836,3 +1836,27 @@ knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body t
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.
+A leg flown past a moon between two turned legs takes the same turn, and the fall body's shift,
+when that moon stands over the planet's ground (`ResolveTailTurnBody`, Ike over Duna;
+2026-12-22, todo ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP): the turned legs meet the moon where
+it is now. Any other leg around another body stays unturned.
+
+**The coast lead (a direct hop's extra laps, todo ROUTES-FINISH-1-0-6 C3).** During such a run the
+loop clock waits at one recorded instant of a coast while the ship flies whole laps of its orbit.
+Which segment, section or window applies is asked at the held loop time; only the place on the orbit
+is read at loop time plus the lead. On the map the lead goes into the epoch shift
+(`GhostMapPresence.ResolveMapLoopEpochShift`, `live - (effUT + lead)`), for a vessel on a recorded
+segment or endpoint tail only: one value through the whole hold, one hold longer after it, so the
+icon glides at the live rate with no re-seed. The stored bounds take the whole hold in
+(`WidenCoastHoldBounds`), the same two live instants before, in and after it; a window of a lap or
+more draws the stock full ellipse. Every segment refresh goes through `DriveGhostOrbitForLoopSample`
+(source gate `CoastLeadDrawingTests`). The plain markers, the icon placement pass and the Space
+Center take the lead with the loop turn-back (`ResolveSampleLoopTurnBack`, `LoopTurnBack.OrbitUT`).
+A station approach's carrier is drawn ahead of or behind the loop clock (its skew), inside the hold
+too, where every instant reads the same recorded UT. So its lead is the corrected instant's: the
+sample is exactly the held UT and the lead carries the skew. The caller names the clock it sampled
+(`CoastLeadClock`): `Map` (default, the skew in 0.25 s steps, `ResolveStationApproachMapUT`), `Flight`
+(the flight ghost's own instant) or `Plain` (the Space Center, no skew). The epoch shift then moves
+only by those steps. A caller that moves a loop UT itself before it asks gets no lead.
+The probe's recorded-segment parity check finds no segment at `live - shift` during a hold and stands
+down there; its other checks run.

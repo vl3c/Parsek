@@ -95,6 +95,20 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("-", RouteCreationFormatters.FormatEndpointPlace(new RouteEndpoint()));
         }
 
+        // catches: "vessel #7007" or "root #4243" shown for a depot whose name is known, and
+        // an unknown name losing today's text.
+        [Fact]
+        public void FormatDepotIdentity_ANumberOnlyWhenNoNameIsKnown()
+        {
+            var depot = new RouteCreationFormatters.RouteOriginIdentity
+            {
+                Kind = RouteCreationFormatters.RouteOriginKind.Depot, DepotVesselPid = 7007u,
+            };
+            Assert.Equal("vessel #7007", RouteCreationFormatters.FormatDepotIdentity(depot));
+            depot.DepotVesselName = "B";
+            Assert.Equal("B", RouteCreationFormatters.FormatDepotIdentity(depot));
+        }
+
         // -----------------------------------------------------------------
         // Reject messages
         // -----------------------------------------------------------------

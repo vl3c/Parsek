@@ -269,10 +269,10 @@ namespace Parsek.Logistics
                     - GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, window, unit.CadenceSeconds);
 
         /// <summary>
-        /// The seconds from the next launch to its dock: the route's recorded transit plus the
+        /// The seconds from the next launch to its dock: the route's run length plus the
         /// extra (or minus the dropped) coast laps the station ladder announced for that launch,
         /// or plus the time a re-aimed ship launches before its window (it waits that time out
-        /// on the way, so the dock keeps its date). The plain transit for every other route and
+        /// on the way, so the dock keeps its date). The plain run length for every other route and
         /// before a launch is scheduled. Read-only.
         /// </summary>
         internal static double NextRunTransitSeconds(Route route, double nowUT)
@@ -280,16 +280,16 @@ namespace Parsek.Logistics
             if (route == null)
                 return 0.0;
             if (!RouteStatusPolicy.GhostDriving(route.Status))
-                return route.TransitDuration;
+                return route.RunSeconds;
             GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
                 && TryResolveNextReaimLaunch(route, unit.Value, nowUT, out _, out _, out double earlySeconds))
-                return route.TransitDuration + earlySeconds;
+                return route.RunSeconds + earlySeconds;
             MissionRelaunchSchedule schedule = unit?.RelaunchSchedule;
             return schedule != null && schedule.IsStationLadder
                 && schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
-                ? route.TransitDuration + schedule.LadderExtraSeconds(next.Cycle)
-                : route.TransitDuration;
+                ? route.RunSeconds + schedule.LadderExtraSeconds(next.Cycle)
+                : route.RunSeconds;
         }
 
         /// <summary>

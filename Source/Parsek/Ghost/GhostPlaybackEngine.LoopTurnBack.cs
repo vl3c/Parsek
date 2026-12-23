@@ -24,6 +24,10 @@ namespace Parsek
         // first placement and the first distance query).
         private string landingRiderScopeBody;
         private double landingRiderScopeLiveUT = double.NaN;
+        // The entry's coast lead (UpdateUnitMemberPlayback): a ghost created during a hold (a
+        // load, a warp) takes it before its first placement, which would otherwise draw one
+        // frame up to a lap away.
+        private double coastLeadScopeSeconds;
         // The launch-side loiter cut's shift of the entry (GhostPlaybackLogic.ResolveLaunchCutShiftSeconds),
         // so a state created inside it is placed right on its first frame. 0 on every other entry.
         private double launchCutScopeShiftSeconds;
@@ -62,6 +66,7 @@ namespace Parsek
             // Every entry starts unstamped as a landing rider; TryUpdateLoopSyncedDebris stamps a
             // turned rider again once its parent clock has named the window.
             landingRiderScopeBody = null;
+            coastLeadScopeSeconds = 0.0;
             launchCutScopeShiftSeconds = 0.0;
             launchCutScope = null;
 
@@ -85,8 +90,20 @@ namespace Parsek
             loopTurnBackScopeBodies = null;
             turnedConicScopeBody = null;
             landingRiderScopeBody = null;
+            coastLeadScopeSeconds = 0.0;
             launchCutScopeShiftSeconds = 0.0;
             launchCutScope = null;
+        }
+
+        /// <summary>
+        /// Opens the coast lead part of the entry's scope and stamps the entry's live primary
+        /// state with it.
+        /// </summary>
+        private void SetCoastLeadScope(GhostPlaybackState primary, double leadSeconds)
+        {
+            coastLeadScopeSeconds = leadSeconds;
+            if (primary != null)
+                primary.coastLeadSeconds = leadSeconds;
         }
 
         /// <summary>
@@ -110,16 +127,16 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, double loopUT, long cycle,
             bool secondGhost = false)
         {
-            double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT);
+            double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle);
             launchCutScopeShiftSeconds = shift;
-            launchCutScope = unit.LaunchCut;
+            launchCutScope = unit.LaunchCutForCycle(cycle);
             if (shift != 0.0 && ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseOnChange(
                     "Engine",
                     (secondGhost ? "launch-cut-shift-second-" : "launch-cut-shift-")
                         + i.ToString(CultureInfo.InvariantCulture),
                     cycle.ToString(CultureInfo.InvariantCulture) + "|" + shift.ToString("R", CultureInfo.InvariantCulture),
-                    "launch side after a cut parking orbit: #" + i.ToString(CultureInfo.InvariantCulture)
+                    (shift < 0.0 ? "launch side after a cut parking orbit: #" : "launch side after a wait at the moon: #") + i.ToString(CultureInfo.InvariantCulture)
                         + " rec=" + (traj?.RecordingId ?? "?")
                         + " cycle=" + cycle.ToString(CultureInfo.InvariantCulture)
                         + " bodyFixedShift=" + shift.ToString("F1", CultureInfo.InvariantCulture)
@@ -136,6 +153,7 @@ namespace Parsek
             GhostPlaybackLogic.StampLandingTurnRider(state, landingRiderScopeBody, landingRiderScopeLiveUT);
             if (state == null)
                 return;
+            state.coastLeadSeconds = coastLeadScopeSeconds;
             if (launchCutScopeShiftSeconds != 0.0)
                 state.bodyFixedShiftSeconds = launchCutScopeShiftSeconds;
             state.launchCut = launchCutScope;

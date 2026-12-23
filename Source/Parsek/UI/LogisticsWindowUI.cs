@@ -253,6 +253,8 @@ namespace Parsek
         // the candidate refreshes.
         private readonly RouteTrimService.TrimOfferCache trimOffers =
             new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer);
+        // How long one run of each candidate really takes, remembered the same way.
+        private readonly CandidateRunLengths candidateRuns = new CandidateRunLengths();
         // DisplayNames.Version the candidate display cache was built under: a rename (a depot
         // origin's current name) rebuilds it at once instead of at the next throttle tick.
         private int candidateDisplayNamesVersion = int.MinValue;
@@ -293,6 +295,8 @@ namespace Parsek
             // The destination's live vessel name, null when none answers; the create
             // dialog names the destination by it.
             public string DestinationName;
+            // One run as the route would fly it (the docked time it leaves out taken off).
+            public double RunSeconds;
         }
         private readonly Dictionary<string, CandidateDisplay> candidateDisplayCache =
             new Dictionary<string, CandidateDisplay>();

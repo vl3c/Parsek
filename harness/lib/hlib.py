@@ -480,6 +480,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # purges. No RP. Consumer:
                                         # RS-1-relay-route-endpoint-lost-rescan.
                                         "rescan-substitute",
+                                        # old-ground-route: no recording. The
+                                        # two-stop relay route of
+                                        # rover-relay-c-recorded as a build
+                                        # before instant docks saved it, 60 s
+                                        # into a run (launch UT 350.4, pickup
+                                        # flown), with its route event log,
+                                        # APPENDED to the host's own
+                                        # ParsekScenario. `--filter
+                                        # InjectOldGroundRoute`; the injector
+                                        # refuses a save at another UT or one
+                                        # that already holds a route. No RP.
+                                        # Consumer:
+                                        # RVR-28-old-route-drops-docked-wait.
+                                        "old-ground-route",
                                         # leaves-departure: ONE committed
                                         # single-recording tree on
                                         # eva2-lko-crewed: a probe (its own

@@ -97,6 +97,9 @@ namespace Parsek
         public StationCommittedLaunch RouteLadderNext;
         public bool RouteLadderNextSet;
         public bool RouteLadderBaseDeferred;
+        // The game UT the route's backing mission was made at (each tick makes it anew); NaN
+        // without a usable one. The ladder build re-derives no launch before it.
+        public double RouteLadderBuildUT = double.NaN;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
@@ -104,6 +107,14 @@ namespace Parsek
         // start at or after it and drops a member that ends before it. -1 = no floor; a
         // player mission never sets it.
         public double SpanStartFloorUT = -1.0;
+
+        // Route-owned backing missions only (never saved): the docked time a supply route's loop
+        // leaves out, sorted by start (Logistics/RouteStayCuts, plan-route-instant-docks.md). The
+        // loop-unit build puts them on a flat unit and refuses them on any other
+        // (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second.
+        // RouteBackingMission.BuildMission sets it while the route runs the cut run
+        // (Route.RunLengthSeconds).
+        public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedStayCuts;
 
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and

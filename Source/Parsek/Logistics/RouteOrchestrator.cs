@@ -160,6 +160,7 @@ namespace Parsek.Logistics
             if (previousStatus == RouteStatus.Paused && route.IsLoopRoute && !IsRunUnderWay(route))
             {
                 RestartLoopObservation(route, currentUT);
+                RouteStaySwitch.SwitchIdle(route, currentUT, "send-once");
                 restartedLoop = true;
             }
             else if (previousStatus == RouteStatus.Paused && route.IsLoopRoute)
@@ -276,6 +277,7 @@ namespace Parsek.Logistics
             long prevObserved = route.LastObservedLoopCycleIndex;
             double prevAnchor = route.LoopAnchorUT;
             RestartLoopObservation(route, currentUT);
+            RouteStaySwitch.SwitchIdle(route, currentUT, "activate");
 
             // M6 hold reasons: activation resets loop observation, so a
             // prior-session hold must not present as current. (Pause keeps the
@@ -432,6 +434,7 @@ namespace Parsek.Logistics
             else
             {
                 RestartLoopObservation(route, currentUT);
+                RouteStaySwitch.SwitchIdle(route, currentUT, "endpoint-rescan");
                 SkipUndeliveredLostCycle(route);
                 if (route.NextDispatchUT < currentUT)
                     route.NextDispatchUT = currentUT;
@@ -725,6 +728,11 @@ namespace Parsek.Logistics
 
             RunLoopRouteQueue(loopRuns, currentUT, env,
                 ref dispatched, ref transitioned, ref skipped, ref errored);
+
+            // Routes whose loop can leave out docked time move to the shorter run here, after
+            // every owed window has flown and before the next tick reads the cursors against the
+            // new clock.
+            RouteStaySwitch.AfterTick(snapshot, currentUT);
 
             ParsekLog.VerboseRateLimitedComposed(Tag, TickSummaryLogKey,
                 () => $"Tick: ut={currentUT.ToString("R", IC)} " +
