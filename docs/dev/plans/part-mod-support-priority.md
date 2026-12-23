@@ -130,7 +130,7 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    The scanners are one row of `ModPartModuleTable`. SCANsat keeps its maps in its own save data,
    which a rewind brings back to the rewind point; Parsek files what a scan adds as timeline rows
    and gives each back on its date (`GameActions/ScanSatProgress.cs`). The rule is the owner's
-   resource scan rule of 2026-10-06 applied to maps; his word on it is still owed.
+   resource scan rule of 2026-10-06 applied to maps; he confirmed it on 2026-12-23.
 10. Infernal Robotics Next. Built and flown green 2026-12-23 (todo INFERNAL-ROBOTICS-REPLAY): its servos are
     recorded by the stock robotics poll (`PartStatePoller.PollRobotics`) and turn or slide on the
     ghost with the parts attached to them (`Recording/InfernalRoboticsServo.cs`).
