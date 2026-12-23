@@ -1409,3 +1409,11 @@ name = "Parsek.VesselSpawner"
 reason = "only the missing-parts message latch is tagged"
 [type.fields]
 missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
+
+[[type]]
+name = "Parsek.SettledSceneNotices"
+reason = "the screen messages that wait for the next settled scene"
+[type.fields]
+pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
+sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
+startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"

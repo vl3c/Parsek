@@ -3,6 +3,17 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, messages raised while a scene loads (todo DESIGN-REVIEW-2026-12-23,
+S12-G5): one screen message producer leaves (3.14, **109** producers, was 110), the revert's
+`Recording unstashed (revert)`; no window, dialog, overlay or control. Stock drops a screen message
+from the load request until the scene has loaded, so the end of a flight said nothing. Four existing
+producers now wait and post once the next scene has been current for 3 s, for 6 s
+(`LogIO/SettledSceneNotices.cs`, on the startup notices' poster): the supply route offer
+(`RouteRunPrompt`), the Re-Fly losses line, `Re-Fly slot sealed` with its failure line, and the
+ledger guard's line. With no load running or following they show at once, as before. The merge lines
+(`Merged to timeline ...`) stay unseen after an ordinary scene exit on purpose: the owner wants no
+message there.
+
 SURFACE CHANGE 2026-12-22, both saves are kept (todo REWATCH-PUT-BACK-KEEP-BOTH,
 `docs/dev/design-mission-rewatch.md` 6.4): no producer, window, dialog or control joins; the main
 menu's rewatch messages (3.14) name a save where they named a folder. `'<save>' was played on after an
@@ -2061,9 +2072,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (110 producers)
+### 3.14 Screen messages (109 producers)
 
-The whole non-window notification budget, grouped by trigger class: 110 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 109 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2126,12 +2137,13 @@ ruling): `Lost on the way: ...` (`TimeJumpManager`), one per clock jump that los
 joined (109, 2026-12-22, design-mission-rewatch.md 6.4): the main menu's Load of a save a crashed
 rewatch left (`RewatchPutBackGate.TryAgain`), one per click, for a refused load or a finished put-back.
 One has joined (110, 2026-12-22, owner ruling): a rewind refused because another program holds the
-save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click.
+save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has left (109, 2026-12-23,
+todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`.
 
 | trigger class | producers | notes |
 |---|---|---|
-| Recorder lifecycle | 7 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 2) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording unstashed (revert)`, `Recording discarded - vessel idle on pad` |
-| Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit IS announced (not met today for an ordinary scene exit: it commits during the load, when stock drops screen messages; see todo DESIGN-REVIEW-2026-12-23) |
+| Recorder lifecycle | 6 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 1) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording discarded - vessel idle on pad` |
+| Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit is announced in flight; an ordinary scene exit commits during the load, when stock drops screen messages, and stays silent on purpose (2026-12-23). `Re-Fly slot sealed` and its failure line wait for the next settled scene |
 | Re-Fly / rewind | 13 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 2, `RevertInterceptor` 1, `RewindLauncher` 2) | the `RewindLauncher` ones are the damaged compressed launch save and the save file in use (2026-12-22), and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
@@ -2149,7 +2161,7 @@ save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click.
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | the backup hold's, the load-fault hold's and the backup folder's notices are texts queued through the `ParsekHarmony` settled-scene site, one per load that arms the hold |
-| Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool |
+| Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool; raised in a load it waits for the next settled scene |
 | Playback seam | 1 (`ParsekPlaybackPolicy`) | throttled |
 | Startup problems | 2 (`ParsekHarmony`, text from `StartupNotices`): failed Harmony patches (count + affected features), misplaced install | queued at `Startup.Instantly`, posted once per process after a playable scene has been current 3 s, re-queued while stock drops posts during a scene load; silent on a correct install |
 

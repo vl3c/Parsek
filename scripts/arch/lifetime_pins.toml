@@ -410,7 +410,6 @@ keys = [
     "Parsek.SidecarVersionResolution::versionCount",
     "Parsek.SpawnWarpOutcomeWatch::abandonNotes",
     "Parsek.SpawnedHarvesterRestore::pending",
-    "Parsek.StartupNotices::pending",
     "Parsek.StockUiAdministrationDecoration::states",
     "Parsek.StockUiAstronautDecoration::rowStates",
     "Parsek.StockUiCrewDialogDecoration::disabledColor",

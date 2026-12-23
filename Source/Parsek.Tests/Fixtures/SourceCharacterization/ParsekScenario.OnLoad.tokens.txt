@@ -439,7 +439,6 @@ A:revertPruneCutoffUTForRoutes
 A:ctx.Phase
 S:"revert-milestones"
 C:MilestoneStore.RestoreMutableState
-A:hadPendingTree
 C:PendingTreeSlot.UnstashPendingTreeOnRevert
 A:editorBoundaryUT
 C:ResolveEditorRevertBoundaryUT
@@ -456,8 +455,6 @@ S:$"{(pruneInclusive ? "at/after" : "after")} launchUT="
 S:$"{pruneCutoffUT.ToString("R", CultureInfo.InvariantCulture)} "
 S:"(launch-pad/PRELAUNCH currency earned before auto-record)"
 C:LedgerOrchestrator.PruneRevertedFlightStrategyConversionRows
-C:ParsekLog.ScreenMessage
-S:"Recording unstashed (revert)"
 C:ParsekLog.Verbose
 S:"Scenario"
 S:"Scheduling budget deduction coroutine (singletons may not be ready yet)"
@@ -769,6 +766,7 @@ A:ctx.SaveScopedStoresLoaded
 C:ParsekLog.Verbose
 S:"Scenario"
 S:"OnLoad: every save-scoped store loaded (cold)"
+C:RouteRunPrompt.ResumeUnseenOffer
 A:ctx.Phase
 S:"route-loop-reconcile"
 A:reconcileUtForLoops
