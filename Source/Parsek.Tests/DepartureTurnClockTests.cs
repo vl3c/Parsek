@@ -97,13 +97,13 @@ namespace Parsek.Tests
             double spanEnd = SpanStart + (snapped && tight ? 40.9 * Day : SpanSeconds);
             var source = psi == null ? null : new GhostPlaybackLogic.ArrivalTurnSource(
                 "xfer", null, new ReaimMemberKey("xfer", true, 1UL), null,
-                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped,
-                turnedLaunchHoldUT: exit - (brief ? ShortLead : OrbitDepartureTurn.LaunchHoldLeadSeconds));
+                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped);
             OrbitArrivalTurnFixtureTests.LoadedUnit eeloo = Eeloo.Value; // only its plan, so the unit reads as re-aimed
             return new GhostPlaybackLogic.LoopUnit(
                 0, new[] { 0 }, SpanStart, spanEnd, cadence, anchor, cadence, null, null, eeloo.Plan, eeloo.Schedule,
                 launchBodyRotationPeriodSeconds: Day, launchHoldEngaged: true,
-                recordedSoiExitUT: exit, arrivalTurnSource: source);
+                recordedSoiExitUT: exit - (brief ? ShortLead : OrbitDepartureTurn.LaunchHoldLeadSeconds),
+                arrivalTurnSource: source);
         }
 
         public static IEnumerable<object[]> Shapes()
@@ -156,9 +156,10 @@ namespace Parsek.Tests
 
             internal Copy At(long n, double ut)
             {
-                double t = ut - Launch(n), exit = u.RecordedSoiExitUT - u.SpanStartUT, wait = Advance(n);
-                // A turned copy waits on the planet's side of the edge, so it crosses when the wait is over.
-                double stand = psi(n) == 0.0 ? exit : u.ArrivalTurnSource.TurnedLaunchHoldUT - u.SpanStartUT;
+                double t = ut - Launch(n), wait = Advance(n);
+                // Every copy, turned or not, waits on the planet's side of the edge, so it crosses when the
+                // wait is over.
+                double stand = u.RecordedSoiExitUT - u.SpanStartUT;
                 double phase = t <= stand ? t : t <= stand + wait ? stand : t - wait;
                 return new Copy
                 {
@@ -267,15 +268,15 @@ namespace Parsek.Tests
         }
 
         // Instants round each copy: just before and after its launch, through the climb, either side of the
-        // nominal start, of the wait at the SOI exit and of the recorded end.
+        // nominal start, of the wait before the SOI exit and of the recorded end.
         private static IEnumerable<double> Instants(Oracle o, GhostPlaybackLogic.LoopUnit u, long n)
         {
             double launch = o.Launch(n), nominal = o.Nominal(n), wait = o.Advance(n);
-            double exit = launch + u.RecordedSoiExitUT - u.SpanStartUT;
+            double stand = launch + u.RecordedSoiExitUT - u.SpanStartUT;
             foreach (double d in new[] { -5.0, -0.5, 0.5, 5.0, 600.0, 0.5 * wait, wait - 1.0, wait + 1.0 })
                 yield return launch + d;
             foreach (double d in new[] { -1.0, 0.5, 0.5 * wait, wait - 0.5, wait + 1.0, wait + 50000.0 })
-                yield return exit + d;
+                yield return stand + d;
             yield return nominal + o.Span - 1.0;
             yield return nominal + o.Span + 1.0;
         }
@@ -566,9 +567,14 @@ namespace Parsek.Tests
             {
                 GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(u, Math.Max(0, k), out double end);
                 yield return end;
-                foreach (double frac in new[] { 0.0, 0.13, 0.37, 0.61, 0.89, 0.99, 0.9999 })
+                IEnumerable<double> instants = new[] { 0.0, 0.13, 0.37, 0.61, 0.89, 0.99, 0.9999 }
+                    .Select(frac => u.PhaseAnchorUT + (k + frac) * Math.Max(1.0, u.CadenceSeconds));
+                // Round the departure, where a unit that launches early waits.
+                if (u.IsReaim)
+                    instants = instants.Concat(new[] { -9000.0, -150.0, -61.0, -30.0, -0.5, 0.5, 90.0 }.Select(d => u.PhaseAnchorUT
+                        + k * u.CadenceSeconds + GhostPlaybackLogic.CompressSpanUT(u.ReaimPlan.Value.RecordedSoiExitUT, u.LoiterCuts) - u.SpanStartUT + d));
+                foreach (double ut in instants)
                 {
-                    double ut = u.PhaseAnchorUT + (k + frac) * Math.Max(1.0, u.CadenceSeconds);
                     foreach (Reader r in new[]
                     {
                         SceneReaders["render manifest"], PrimaryReaders["span clock"], PrimaryReaders["route clock"],
@@ -593,22 +599,45 @@ namespace Parsek.Tests
                             i, b.Committed[i].StartUT, b.Committed[i].EndUT, ut, set, out bool hidden,
                             out bool second, out double secondUT, out long secondCycle);
                         yield return hidden ? 1.0 : 0.0;
-                        yield return second ? secondUT + secondCycle : 0.0;
+                        yield return second ? secondUT : 0.0;
+                        yield return second ? secondCycle : 0.0;
                     }
                 }
             }
         }
 
+        // Readings of a unit with the switch off and on: bit for bit the same, but for a unit that waits short of
+        // the exit, whose copies stand up to that lead earlier in the recording while they wait and in the last
+        // minute before the exit. Returns how many moved.
+        private static int AssertSameButTheWait(Built off, double[] was, Built on)
+        {
+            double[] now = Readings(on).ToArray();
+            Assert.True(was.Length == now.Length, on.Name + ": another number of copies");
+            double wait = on.Unit.RecordedSoiExitUT, lead = off.Unit.LaunchHoldEngaged ? off.Unit.RecordedSoiExitUT - wait : 0.0;
+            int moved = 0;
+            for (int i = 0; i < was.Length; i++)
+            {
+                if (was[i].Equals(now[i]))
+                    continue;
+                moved++;
+                Assert.True(now[i] >= wait - Tol && was[i] <= wait + lead + Tol && was[i] > now[i] && was[i] - now[i] <= lead + Tol,
+                    on.Name + ": a clock reading moved from " + was[i].ToString("R", IC) + " to " + now[i].ToString("R", IC));
+            }
+            return moved;
+        }
+
         /// <summary>
         /// Trap 2 over the committed saves. With the switch on and no window turned, every clock reading of
-        /// every looped unit is bit for bit today's, though the pad-snapped units now carry the launch hold;
-        /// and nothing else of a unit moves, so no hold-room check read that hold (each unit's cadence,
-        /// anchor, cuts and arrival hold are the same bits). With the switch off, no unit has either.
+        /// every looped unit is bit for bit the one with the switch off, though the pad-snapped units now carry
+        /// the launch hold; a unit that launched early already differs only while it waits. Nothing else of a
+        /// unit moves, so no hold-room check read that hold (each unit's cadence, anchor, cuts and arrival hold
+        /// are the same bits). With the switch off, no unit has either.
         /// </summary>
         [Fact]
-        public void SwitchedOnWithNoTurn_EveryCommittedUnit_IsBitIdentical()
+        public void SwitchedOnWithNoTurn_EveryCommittedUnit_IsBitIdentical_ButWhereItWaits()
         {
             int units = 0, snapped = 0, held = 0, uniform = 0;
+            var unturned = new List<string>();
             double worstRemainder = 0.0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
@@ -626,8 +655,11 @@ namespace Parsek.Tests
                 {
                     GhostPlaybackLogic.LoopUnit a = off[i].Unit, c = on[i].Unit;
                     units++;
-                    double[] now = Readings(on[i]).ToArray();
-                    Assert.True(offReadings[i].SequenceEqual(now), on[i].Name + ": a clock reading moved with no turn");
+                    int moved = AssertSameButTheWait(off[i], offReadings[i], on[i]);
+                    if (a.LaunchHoldEngaged)
+                        Assert.True(moved > 0, on[i].Name + ": waits where it did");
+                    else
+                        Assert.Equal(0, moved);
                     Assert.Equal(new[] { a.CadenceSeconds, a.PhaseAnchorUT, a.SpanStartUT, a.SpanEndUT, a.ArrivalHoldSeconds, a.ArrivalHoldAtUT, a.ArrivalAlignPeriodSeconds },
                         new[] { c.CadenceSeconds, c.PhaseAnchorUT, c.SpanStartUT, c.SpanEndUT, c.ArrivalHoldSeconds, c.ArrivalHoldAtUT, c.ArrivalAlignPeriodSeconds });
                     Assert.Equal(a.HasDescentTrigger, c.HasDescentTrigger);
@@ -635,17 +667,22 @@ namespace Parsek.Tests
                     if (!eligible)
                     {
                         Assert.Equal(a.LaunchHoldEngaged, c.LaunchHoldEngaged);
+                        if (c.LaunchHoldEngaged)
+                        {
+                            Assert.Equal(c.ReaimPlan.Value.RecordedSoiExitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, c.RecordedSoiExitUT);
+                            unturned.Add(on[i].Name.Split(' ')[0]);
+                        }
                         continue;
                     }
                     Assert.True(c.LaunchHoldEngaged && c.ArrivalTurnSource != null, on[i].Name);
                     Assert.Equal(!a.LaunchHoldEngaged, c.ArrivalTurnSource.UnturnedLaunchIsAligned);
+                    Assert.Equal(c.ReaimPlan.Value.DepartureTurnHoldUT, c.RecordedSoiExitUT);
                     if (a.LaunchHoldEngaged)
                     {
                         held++;
                         continue;
                     }
                     snapped++;
-                    Assert.Equal(c.ReaimPlan.Value.RecordedSoiExitUT, c.RecordedSoiExitUT);
                     if (GhostPlaybackLogic.UnitHasUniformCycles(a))
                         uniform++;
                     // Trap 3: no unit that takes the hold draws a separate copy of a fall per launch today.
@@ -670,6 +707,8 @@ namespace Parsek.Tests
             // unit each, none of which may turn: the pad-snapped and the held units are as they were.
             Assert.Equal("137 units, 10 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
+            // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
+            Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
             Assert.True(worstRemainder > Day - 0.01, "no unit reads as nearly a whole day; the rule is untested");
         }
 
@@ -709,7 +748,7 @@ namespace Parsek.Tests
                     GhostPlaybackLogic.LoopUnit u = on[i].Unit, today = off[i].Unit;
                     if (!u.ReaimPlan.Value.DepartureTurnEligible)
                     {
-                        Assert.True(Readings(off[i]).SequenceEqual(Readings(on[i])), on[i].Name);
+                        AssertSameButTheWait(off[i], Readings(off[i]).ToArray(), on[i]);
                         continue;
                     }
                     Assert.False(u.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
@@ -719,7 +758,8 @@ namespace Parsek.Tests
                             turned++;
                     var o = new Oracle(u, psi, u.ArrivalTurnSource.UnturnedLaunchIsAligned);
                     int compared = 0;
-                    double worst = 0.0, exit = GhostPlaybackLogic.CompressSpanUT(u.RecordedSoiExitUT, u.LoiterCuts);
+                    double worst = 0.0, stand = GhostPlaybackLogic.CompressSpanUT(u.RecordedSoiExitUT, u.LoiterCuts),
+                        exit = GhostPlaybackLogic.CompressSpanUT(u.ReaimPlan.Value.RecordedSoiExitUT, u.LoiterCuts);
                     for (long n = 0; n <= Windows; n++)
                     {
                         string at = on[i].Name + " window " + n.ToString(IC);
@@ -731,7 +771,7 @@ namespace Parsek.Tests
                             Copy c = Shown(u, launch + t, n, at);
                             // Measured with the skipped parking revolutions taken out, as the clock runs.
                             Assert.True(Math.Abs(GhostPlaybackLogic.CompressSpanUT(c.LoopUT, u.LoiterCuts)
-                                - Math.Min(exit, u.SpanStartUT + t)) < 0.01,
+                                - Math.Min(stand, u.SpanStartUT + t)) < 0.01,
                                 at + " t=" + t.ToString("R", IC) + " " + c);
                         }
                         Assert.Equal(launch, MissionsWindowUI.ComputeNextRelaunchUT(u, launch - 100.0), 2);
@@ -860,6 +900,51 @@ namespace Parsek.Tests
             ReaimPlaybackResolver.Shared.ResetForTesting();
             plan.DepartureTurnNoRoomBeforeFirst = false;
             Assert.Equal(90.0, Turn(0));
+        }
+
+        // Where a unit that launches early and may not turn waits, and the line that says it. The committed Eve
+        // flight goes by the Mun; what is added plays on a stage that is not the transfer member.
+        // catches: a wait on the planet's leg over data the planet still carries (the wait would tear it from
+        // its ground), a wait given up for data that plays long after the departure, and a silent one.
+        [Theory]
+        [InlineData(double.NaN, double.NaN, 60.0)]
+        [InlineData(-3000.0, -20.0, 19.0)]
+        [InlineData(-3000.0, -1.5, 0.0)]
+        [InlineData(-3000.0, 5000.0, 60.0)] // still going at the exit: its end is off the orbit wherever the wait is
+        [InlineData(90000.0, 95000.0, 60.0)] // back at Kerbin later in the mission
+        public void AUnitThatMayNotTurn_WaitsShortOfTheExit_AfterThePlanetsLastData(double from, double to, double lead)
+        {
+            OrbitDepartureTurn.SwitchOffForTesting = false;
+            FakeWindows(w => 0.0);
+            double exit = CommittedUnits("eve-orbit-recorded", true).Single().Unit.ReaimPlan.Value.RecordedSoiExitUT;
+            int transfer = CommittedUnits("eve-orbit-recorded", true).Single().Unit.TransferMemberIndex;
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            string named = null;
+            Built b = CommittedUnits("eve-orbit-recorded", true, recs =>
+            {
+                if (double.IsNaN(from))
+                    return;
+                Recording r = recs.Where((x, i) => i != transfer).OrderBy(x => Math.Abs(x.EndUT - exit)).First();
+                named = r.RecordingId;
+                r.TrackSections.Add(new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.Absolute, startUT = exit + from, endUT = exit + to,
+                    frames = new List<TrajectoryPoint>
+                    {
+                        new TrajectoryPoint { ut = exit + from, bodyName = "Kerbin" }, new TrajectoryPoint { ut = exit + to, bodyName = "Kerbin" },
+                    },
+                });
+            }).Single();
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            Assert.True(b.Unit.LaunchHoldEngaged);
+            Assert.False(b.Unit.ReaimPlan.Value.DepartureTurnEligible);
+            Assert.Equal(exit - lead, b.Unit.RecordedSoiExitUT, 6);
+            Assert.EndsWith("(Kerbin->Eve): today's departure look" + (lead > 0.0
+                    ? ", waits " + lead.ToString("F1", IC) + "s before the exit"
+                    : ", waits on the exit reason=no-coast-before-exit at=" + named),
+                Assert.Single(lines, l => l.Contains(" departure turn ")));
         }
 
         // ------------------------------------------------------------------ what the builder hands the unit decision

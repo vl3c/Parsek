@@ -890,8 +890,16 @@ namespace Parsek
             plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible
                 && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
             plan.DepartureTurnLaunchOffsetSeconds = launchHoldEngaged ? phaseAnchorUT - spanStartUT : double.NaN;
-            plan.DepartureTurnHoldUT = plan.DepartureTurnEligible
-                ? Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT(inputs, out _) : double.NaN;
+            plan.DepartureTurnHoldUT = double.NaN;
+            string noWait = null;
+            if (plan.DepartureTurnEligible || launchHoldEngaged)
+                plan.DepartureTurnHoldUT = Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT(inputs, out noWait);
+            string wait = !double.IsNaN(plan.DepartureTurnHoldUT)
+                ? ", waits " + (plan.RecordedSoiExitUT - plan.DepartureTurnHoldUT)
+                    .ToString("F1", CultureInfo.InvariantCulture) + "s before the exit"
+                : launchHoldEngaged ? $", waits on the exit reason={Parsek.Reaim.OrbitDepartureTurn.ReasonNoCoastBeforeExit}" +
+                    (noWait != null ? $" at={noWait}" : "")
+                : "";
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' departure turn " +
@@ -904,36 +912,39 @@ namespace Parsek
                           plan.LaunchPieces.TurnedIds.Length.ToString(CultureInfo.InvariantCulture) +
                           (plan.LaunchPieces.TurnedIds.Length > 0
                               ? $" [{string.Join(",", plan.LaunchPieces.TurnedIds)}]" : "") +
-                          ", waits " + (plan.RecordedSoiExitUT - plan.DepartureTurnHoldUT)
-                              .ToString("F1", CultureInfo.InvariantCulture) + "s before the exit" +
-                          $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
+                          wait + $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
                         : $"not eligible reason={plan.DepartureTurnDecline}" +
                           (detail != null ? $" at={detail}" : "") +
-                          $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look"));
+                          $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look" + wait));
             return plan;
         }
 
         /// <summary>
-        /// Switches the launch hold on for a pad-snapped unit whose launches may turn
+        /// Settles the launch side of the clock: where the unit waits its early launches out
+        /// (<see cref="Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT"/>, the exit when it has no orbit to
+        /// wait on), and switches the launch hold on for a pad-snapped unit whose launches may turn
         /// (plan-reaim-departure-restitch.md section 3, trap 2): the snap left it off because a whole
         /// number of launch-planet days needs no early launch, but a turned window does. Runs after
         /// every hold-room check, which must read the hold as the snap left it: counting a launch day
         /// there would cost a tight unit its arrival hold. Returns true when the unit is pad-snapped,
         /// so a window with no turn launches at its nominal start exactly
         /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
-        /// nothing, and returns false, for a unit that already holds, may not turn, or while the
-        /// switch is off. Pure.
+        /// nothing for a unit that neither holds nor may turn, or while the switch is off. Pure.
         /// </summary>
         private static bool EngageDepartureTurnClock(
             ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
             ref bool launchHoldEngaged, ref double launchHoldRotationPeriod, ref double launchHoldSoiExitUT)
         {
-            if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || launchHoldEngaged
-                || !reaimPlan.HasValue || !reaimPlan.Value.DepartureTurnEligible)
+            if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || !reaimPlan.HasValue
+                || !(launchHoldEngaged || reaimPlan.Value.DepartureTurnEligible))
+                return false;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            launchHoldSoiExitUT = double.IsNaN(plan.DepartureTurnHoldUT)
+                ? plan.RecordedSoiExitUT : plan.DepartureTurnHoldUT;
+            if (launchHoldEngaged)
                 return false;
             launchHoldEngaged = true;
-            launchHoldRotationPeriod = bodyInfo.RotationPeriod(reaimPlan.Value.LaunchBody);
-            launchHoldSoiExitUT = reaimPlan.Value.RecordedSoiExitUT;
+            launchHoldRotationPeriod = bodyInfo.RotationPeriod(plan.LaunchBody);
             return true;
         }
 
@@ -1010,8 +1021,7 @@ namespace Parsek
                 turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
                 launchTurnDegreesForWindow: launch
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
-                unturnedLaunchIsAligned: unturnedLaunchIsAligned,
-                turnedLaunchHoldUT: launch ? plan.DepartureTurnHoldUT : double.NaN);
+                unturnedLaunchIsAligned: unturnedLaunchIsAligned);
         }
 
         /// <summary>

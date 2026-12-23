@@ -273,7 +273,7 @@ namespace Parsek.Tests
                     GhostPlaybackLogic.SpanLoopFrame f = Frame(unit, ut);
                     if (f.HasSecondary)
                         seconds++;
-                    shortOfExit = Math.Min(shortOfExit, unit.RecordedSoiExitUT - f.LoopUT);
+                    shortOfExit = Math.Min(shortOfExit, unit.ReaimPlan.Value.RecordedSoiExitUT - f.LoopUT);
                 }
             }
             if (!(longest > 0.0))
@@ -290,7 +290,7 @@ namespace Parsek.Tests
                 arrivalRestitchRotationDeg: turn);
             List<OrbitSegment> one = Window(1.0e10, 0.0), other = Window(2.0e10, 33.0);
             Assert.NotEqual(one, other);
-            double limit = unit.RecordedSoiExitUT - shortOfExit;
+            double limit = plan.RecordedSoiExitUT - shortOfExit;
             List<OrbitSegment> Launch(List<OrbitSegment> l) => l.Where(s => s.startUT <= limit).ToList();
             Assert.NotEmpty(Launch(one));
             Assert.Equal(Launch(one), Launch(other));
