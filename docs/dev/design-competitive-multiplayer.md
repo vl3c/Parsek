@@ -2264,7 +2264,7 @@ sees every date before flying anything; that is the ruling's intent, and the hou
 
 **Messages.** When a sync changes the holder of a milestone the local player held or now
 holds, one on-screen message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
-"Mun Landing is yours again"). A sync that brings many changes sends one summary message; the
+"Mun Landing is yours now: day 42"). A sync that brings many changes sends one summary message; the
 window has the detail. These are events that changed something, which is what a screen message
 is for. Messages name a player in words; names are unique within a race (7.2), so a name
 cannot be confused with another player's. When both dates fall on one game day, the message

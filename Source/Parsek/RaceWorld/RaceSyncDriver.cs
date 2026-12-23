@@ -36,6 +36,8 @@ namespace Parsek
         private const double StepMs = 2.0;
         /// <summary>A game that ends derives at most this many files a second time, and compares as many with the shared ones.</summary>
         private const int FilesPerSave = 64;
+        /// <summary>How long a message stays: long enough to read a player, a first and two dates.</summary>
+        private const float MessageSeconds = 10f;
 
         private readonly IRaceFolder folder;
         private readonly Stopwatch frame = new Stopwatch();
@@ -299,6 +301,7 @@ namespace Parsek
                 LogPublicState(result.PublicState);
             inputs.Memory.Board = result.Board;
             LogBoard();
+            Post(result);
             Say("carried", result.Carried);
             if (result.Outcome != SyncOutcome.Deriving)
                 Say("outcome", result.Outcome == SyncOutcome.NotShared ? "not shared: reason=" + result.Reason
@@ -324,6 +327,31 @@ namespace Parsek
             }
             derivedToken = sharedToken;
             derive = ports.Own.Derive(result.PublicState, Keep);
+        }
+
+        /// <summary>
+        /// The one place where a race speaks on the screen. The note of what was said comes after it: a game that
+        /// ends between the two says it twice, which is better than never.
+        /// </summary>
+        internal void Post(SyncResult result)
+        {
+            foreach (string message in result.Messages)
+            {
+                ParsekLog.ScreenMessage(message, MessageSeconds);
+                ParsekLog.Info(Tag, "Message posted: " + message);
+            }
+            if (result.Told == null)
+                return;
+            bool isNew = result.Told != (inputs.Memory.Told ?? inputs.Told);
+            inputs.Memory.Told = result.Told;
+            if (isNew)
+            {
+                NoteLocal(RaceManifestCodec.NodeTold, node =>
+                {
+                    node.RemoveNodes(RaceManifestCodec.NodeTold);
+                    node.AddNode(result.Told.Write());
+                });
+            }
         }
 
         private void Say(string kind, string line)
@@ -420,6 +448,11 @@ namespace Parsek
         /// <summary>Notes one value in <c>local.cfg</c>. Whatever else the file holds stays.</summary>
         private bool NoteLocal(string key, string value)
         {
+            return NoteLocal(key, node => node.SetValue(key, value, true));
+        }
+
+        private bool NoteLocal(string what, Action<ConfigNode> change)
+        {
             byte[] bytes;
             string reason;
             ConfigNode node;
@@ -427,12 +460,12 @@ namespace Parsek
                 && RaceCfgText.TryParse(bytes, out node, out reason)
                 && RaceManifestCodec.TryReadLocal(node, out _, out reason))
             {
-                node.SetValue(key, value, true);
+                change(node);
                 if (RaceCfgText.TryFormat(node, out bytes, out reason))
                     folder.Replace(RaceManifestCodec.LocalFileName, bytes, out reason);
             }
-            if (reason != null && inputs.Memory.Warned.Add(key + " " + reason))
-                ParsekLog.Info(Tag, key + " not noted, reason=" + reason);
+            if (reason != null && inputs.Memory.Warned.Add(what + " " + reason))
+                ParsekLog.Info(Tag, what + " not noted, reason=" + reason);
             return reason == null;
         }
 

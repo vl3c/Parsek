@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
+MP-RACE-MESSAGES): one screen message producer joins (3.14, **113** producers, was 112), in a running
+multiplayer game only. No window, dialog, overlay or control.
+
 STRUCTURAL CHANGE 2026-12-23, the Space Race window (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R4-09 and R4-10, todo MP-SPACE-RACE-WINDOW): one new window (3.7d) with a launcher in
 the main window (3.1), both only in a running multiplayer game, in both modes and both scenes. So
@@ -1837,7 +1841,8 @@ Top to bottom:
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
 In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
-editor) worked it out, because a flight shares and receives nothing. Before the first one it says `There
+editor) worked it out, with this player's own flight once it is committed: nothing of a rival comes in
+during a flight. Before the first one it says `There
 is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
 not read, `The rules of this game could not be read, so there is no board.`
 
@@ -2153,9 +2158,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (112 producers)
+### 3.14 Screen messages (113 producers)
 
-The whole non-window notification budget, grouped by trigger class: 112 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 113 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2224,7 +2229,9 @@ multiplayer R2-02): `This Space Race save was not loaded, and nothing in it was 
 made with a newer version of Parsek.`, `A race needs the stock Kerbin, and a mod changes it in this
 game.`, `Its space centers could not be set up.`, `Its race data cannot be read.` One has joined (112,
 2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
-(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only.
+(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. One has joined (113,
+2026-12-23, multiplayer R4-07): the one place a running multiplayer game speaks from
+(`RaceSyncDriver.Post`), one per message; its texts are in the table.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2242,6 +2249,7 @@ game.`, `Its space centers could not be set up.`, `Its race data cannot be read.
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun Landing: day 30 beats your day 42`, `Mun Landing is yours: day 31 beats Bogdan's day 40`, `Mun Landing is yours now: day 42`, `Bogdan now holds Mun Landing: day 50`, `Bogdan matched your day 42 on Mun Landing: you share its points`, `You share Mun Landing with Bogdan: day 42`, `Bogdan no longer shares Mun Landing with you`; at most two at once, else `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...` after a load). The time of day joins when both dates are on one day. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Refused race load | 1 (`ParsekRaceBoot.AllowsStart`) | a race save that cannot have its space centers here; the player stays at, or goes to, the main menu |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |

@@ -14,6 +14,8 @@ Not released yet.
   your color and your suit. (MP-SETTINGS-SECTION)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
+- **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
+  one from them, also after you were away. (MP-RACE-MESSAGES)
 
 ## 1.0.6
 

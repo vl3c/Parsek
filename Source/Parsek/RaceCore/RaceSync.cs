@@ -1,3 +1,6 @@
+using System;
+using System.Globalization;
+
 namespace Parsek
 {
     /// <summary>
@@ -10,6 +13,8 @@ namespace Parsek
     /// </summary>
     internal static partial class RaceSync
     {
+        private const int MostChangesLogged = 20;
+
         internal static SyncResult Run(SyncPorts ports, SyncInputs inputs)
         {
             var result = new SyncResult();
@@ -27,8 +32,31 @@ namespace Parsek
                 result.Board = RaceBoard.Compute(inputs.Race.LadderId,
                     RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest),
                     inputs.KnownBodies);
+                if (result.Board != null && result.ImportHold == null)
+                    Tell(inputs, result);
             }
             return result;
+        }
+
+        /// <summary>
+        /// Only after a run that could take the rivals' results in: without them they would seem to have lost
+        /// their firsts.
+        /// </summary>
+        private static void Tell(SyncInputs inputs, SyncResult result)
+        {
+            GameCalendar calendar;
+            RaceCalendar.TryRead(inputs.Race.Calendar, out calendar);
+            RaceNews news = RaceMessages.Since(inputs.Memory.Told ?? inputs.Told, result.Board, inputs.PlayerId, calendar,
+                away: inputs.Memory.Told == null);
+            result.Told = news.Told;
+            result.Messages.AddRange(news.Messages);
+            for (int i = 0; i < Math.Min(news.Changes.Count, MostChangesLogged); i++)
+                ParsekLog.Info("RaceBoard", news.Changes[i]);
+            if (news.Changes.Count > MostChangesLogged)
+            {
+                ParsekLog.Info("RaceBoard", "Holder changed: " + (news.Changes.Count - MostChangesLogged).ToString(CultureInfo.InvariantCulture)
+                    + " more");
+            }
         }
     }
 }

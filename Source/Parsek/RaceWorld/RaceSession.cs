@@ -86,6 +86,7 @@ namespace Parsek
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 LastStandingDigest = Local?.LastStandingDigest,
+                Told = RaceTold.Read(Local?.Told),
                 Memory = memory,
             });
         }

@@ -2504,7 +2504,6 @@ Decided in it:
   calendar nor a player's own clock setting can change who is first.
 - **The lengths travel in the file**, not the name of a mod: a player without the creator's calendar
   mod still reads the same days. Equal lengths are one text, stock's name first.
-- The day number and the time of day land with their first reader, the message text (R4-07).
 - The second Create page says which days the dates count in; a planet pack's by their lengths
   (`RaceSetupText.DaysOf`), since the file carries no name of them.
 
@@ -2529,6 +2528,27 @@ Owed:
 Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
 `ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
 
+## MP-RACE-MESSAGES: a message when a rival takes a first, or loses one to you [BUILT 2026-12-23, branch `mp/r4-07-messages`; multiplayer R4-07, design 7.8]
+
+What: after a run of the exchange that could take the rivals' results in, `RaceMessages.Since` compares the
+board with what this player was last told (`TOLD` in the save's `local.cfg`) and
+`RaceSyncDriver.Post` says what is new, once: "Bogdan took Mun Landing: day 30 beats your day 42".
+
+The player's rules it builds:
+
+- Only a first that is or was yours, and is or was a rival's, is worth a message.
+- What changed while the game was closed is told at the next Space Center or Tracking Station, once. A
+  newcomer is told nothing about how things stood when they came.
+- More than two changes at once are one message that names the window. During a flight there is none.
+- A rival whose files cannot be read now has lost nothing.
+
+Log: `[RaceBoard] Holder changed: milestone=.. from=.. to=.. ut=..` for every change (20 a run, then a
+count), and `[RaceSync] Message posted: ..`.
+
+Owed: a real change of hands, which needs R3E-11 and R3E-18; the lane is T-32 RACE-7.
+
+Gates: `RaceMessagesTests`, `RaceSyncTickTests`.
+
 ## MP-RACE-BOARD: who holds each first, and the points, worked out from the shared standings [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-03 to R4-06 and T-30, design 7.8; shown by MP-SPACE-RACE-WINDOW]
 
 What: at the end of every run of the exchange `RaceBoard.Compute` reads each player's newest usable
@@ -2547,7 +2567,7 @@ The player's rules it builds:
 - With a ladder or a race file this build cannot read there is no board; sharing goes on.
 
 Owed: real dates. No standing carries milestones before R3E-11, and no rival's is read before R3E-18, so
-in a game every board is empty until both are in; the messages (R4-07) wait for the same.
+in a game every board is empty until both are in; the messages (MP-RACE-MESSAGES) wait for the same.
 
 Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
 `ListHandlesSourceSyncTests`.
