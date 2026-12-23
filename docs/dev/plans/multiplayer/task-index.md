@@ -336,7 +336,7 @@ went.
 | R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | 11 |
 | R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | 12 |
 | R3W-31 | Whole-save harness lane | - | dropped: work moved to T-27 | - | - | - | - | - | - |
-| R3W-32 | Per-frame cost check | S | R3W-14 | - | T-47 (the scale folder) | - | in-game | - | 9 (in review, #PRNUM) |
+| R3W-32 | Per-frame cost check | S | R3W-14 | - | T-47 (the scale folder) | - | in-game | - | 9 (in review, #3548) |
 | R3W-33 | A foreign lane's ghost gives its own map pose | S-M | P3-05, R3W-17 | - | - | - | in-game | - | merged #3413 |
 
 ### A.9 `r4-r6-board-and-rules.md` (26 tasks, 2 dropped, 1 merged, 16 pull requests left)
@@ -382,7 +382,7 @@ went.
 | R5-06 | Watch overlay title carries the prefix (con... | S | P3b-03, R5-03, R3W-26 | - | - | deferred with P3b, R3W-26 | no | - | 12 |
 | R5-07 | The look table's visual half (RaceCore) | S | R1-03 | - | S3a, S3b (done 2026-12-23) | - | in-game | - | merged #3441 |
 | R5-08 | The rival ghost dresser (RaceWorld) | M | R5-02, R5-07, R5-12 | - | - | - | in-game | - | merged #3492 |
-| R5-09 | The rival lane wears the looks and colors | M | R3W-09, R3W-15, R3W-18, R3W-20, R3W-21, R5-03, R5-04, R5-08 | - | S3c | - | in-game | - | 12 (in review, #PRNUM) |
+| R5-09 | The rival lane wears the looks and colors | M | R3W-09, R3W-15, R3W-18, R3W-20, R3W-21, R5-03, R5-04, R5-08 | - | S3c | - | in-game | - | 12 (in review, #3548) |
 | R5-10 | The dress rules (RaceCore, pure) | S | R5-07 | - | - | - | no | R5-11 | merged #3499 |
 | R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | - | - | - | in-game | - | merged #3499 |
 | R5-12 | The replacement suit sets (stock's own suits) | S | R3W-02 | S3 (answered) | - | - | in-game | R5-08 | merged #3492 |
@@ -1326,7 +1326,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-12 | Launch areas kept clear | 9 |
 | R3W-16 | Labels on rival ghosts in flight | merged #3537 |
 | R3W-18 | `RivalMapPresence` | merged #3540 |
-| R3W-32 | Per-frame cost check | 9 (in review, #PRNUM) |
+| R3W-32 | Per-frame cost check | 9 (in review, #3548) |
 | R3W-19 | "Whose ghost" answers for rivals | merged #3543 |
 | R3W-23 | Rival flag records | 10 |
 | R3W-20 | Tracking Station composition | merged #3543 |
@@ -1407,7 +1407,7 @@ RACE-20 (its log contract).
 | R5-10 | The dress rules (RaceCore, pure) | merged #3499 |
 | R5-11 | `RaceLooks`: own roster dressing | merged #3499 |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | merged #3533 |
-| R5-09 | The rival lane wears the looks and colors | 12 (in review, #PRNUM) |
+| R5-09 | The rival lane wears the looks and colors | 12 (in review, #3548) |
 
 ### F.12 MS-8 End date and no retakes (10 tasks, 0 merged; left: waves 6 to 11)
 
