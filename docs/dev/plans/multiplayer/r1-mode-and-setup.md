@@ -1433,10 +1433,12 @@ Singleplayer / Multiplayer before the career type selection".
 
 - **Change:** `UI/SettingsWindowUI.cs`: a Multiplayer section drawn only when
   `RaceGate.IsRaceActive` (no `UiSurface` key, design 15.14); during a Mission Rewatch its controls
-  are greyed with the text "Not available while rewatching" (R1-25): the folder path shortened with
-  the full path in the hover and a Change button that opens the dialog's folder field
-  (`RaceSetupDialog` folder-only mode, added here with its first caller, A1); display name and look
-  (any free one); a status line (folder reachable or the reason). The rules live in
+  are greyed with the text "Not available while rewatching" (R1-25): the folder's end with
+  more of it in the hover (71 characters, the hover strip's room) and a Change button that opens the
+  dialog's folder page (`RaceSetupDialog.Settings.cs`, added here with its first caller, A1); display
+  name, color and suit with a Change button that opens a second page with the suit pictures of Join (a
+  taken one greyed under its player's name); a status line (folder reachable or the reason) and a
+  Check button for it, because the folder is read on a button press only (design 15.9). The rules live in
   `RaceWorld/RacePlayerSettings.cs` over `RaceCore` checks: same race id accepted; empty folder
   accepted after the stock confirmation, writing `race.cfg` and `players/<id>/player.cfg` from the
   local copies (design 7.2 "move the race here"); a folder with no `race.cfg` that holds this
@@ -1445,8 +1447,9 @@ Singleplayer / Multiplayer before the career type selection".
   is typed or pasted into the same text field as the Create page and checked on Check (no browse
   button; owner, 2026-11-15). The Settings window opens 280 wide, too narrow for a path, so
   Settings itself shows the folder (shortened, the whole path in the hover) and a Change button,
-  and the Change button opens that same typed field in the setup dialog's folder-only mode: page 5
-  in `HighLogic.UISkin`, since the main menu's skin object is gone in a running game, with Parsek's
+  and the Change button opens that same typed field in the setup dialog: a page in
+  `UISkinManager.GetSkin("MainMenuSkin")`, which stock's own save list wears in a running game
+  (decompiled KSP 1.12.5, `KSCPauseMenu`; the main menu's skin object is gone there), with Parsek's
   own windows hidden while it is open (`ParsekDialogGate`), as for every Parsek popup. This is
   how the ruling "typed or pasted in the setup window and in Settings" is met: the field is reached
   from Settings, and it is the same field. A name or look change writes `local.cfg` and goes out
@@ -1454,14 +1457,16 @@ Singleplayer / Multiplayer before the career type selection".
   (2026-12-22). `local.cfg` exists already, so it is written through `IRaceFolder.SafeWriteOver`
   (temporary file, then a swap, the old file whole until then, `RaceFreeze` asked first), which T-12
   added together with `RacePlayerSettings.TrySetFolder`: the same race in another folder, with its
-  refusals. This task adds the other cases to that class. The folder field uses R1-10's reason words. Nothing else is offered: mode,
+  refusals. This task adds the other cases to that class. In a folder that holds the race without this
+  player's join record, the record is put there too. The folder field uses R1-10's reason words. Nothing else is offered: mode,
   end date, "no retakes" and shared launch sites are fixed for good after Create, and the creator is a
   player like the others (owner, 2026-11-15). R4-09 adds the Sync now button (calling `RequestSyncNow`)
   and the sync status text to this section (OV-40); rivals' times are R4.
 - **Proof:** xUnit `RacePlayerSettingsTests` (the four folder cases, name clash, look
   taken); `TooltipEchoBudgetTests` (hover text within 71 characters); the section's state
   read through `UiAction op=state` in SPACECENTER by T-43's RACE-19. Logs: `[Race] Folder changed:
-  from=.. to=.. case=..`, `[Race] Look changed: ..`.
+  before=.. case=same-race|put-back|moved wrote=..` (no path: it holds the PC user's name), `[Race] Look
+  changed: ..`.
 - **Registers:** `design-gui-inventory.md` (Settings section); todo and a CHANGELOG entry
   under `1.1.0`.
 - **Size:** M. **Depends on:** R1-08, R1-09, R1-10, R1-14, R1-25. **PC:** yes.

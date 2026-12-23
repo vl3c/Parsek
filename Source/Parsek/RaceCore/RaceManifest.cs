@@ -101,6 +101,11 @@ namespace Parsek
         internal bool? FirstImportDone;
         /// <summary>The <c>SHOW</c> node as read; null when absent.</summary>
         internal ConfigNode Show;
+
+        internal RaceLocal Copy()
+        {
+            return (RaceLocal)MemberwiseClone();
+        }
     }
 
     /// <summary>

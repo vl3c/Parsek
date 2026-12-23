@@ -10,6 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
+- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
+  your color and your suit. (MP-SETTINGS-SECTION)
 
 ## 1.0.6
 

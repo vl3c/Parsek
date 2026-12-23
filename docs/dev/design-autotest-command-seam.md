@@ -6245,16 +6245,19 @@ driver-arg, and so is `missing-arg path`. `sync`, `offline` and `online` are pla
 SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
 `set-folder` writes; `recording` post-mission role.
 
-**`set-folder`.** In a running race it names the shared folder again, as the player will in Settings
+**`set-folder`.** In a running race it names the shared folder again, as the player does in Settings
 (R1-18), through the same checks (`RacePlayerSettings.TrySetFolder`): the path rules, a folder that
 takes a write, and this very race in it. It writes this save's `Parsek/Race/local.cfg` whole in
-place of the old one and touches nothing shared. The session uses the new folder at once. OK
+place of the old one, and into the folder only what is missing there: this player's join record, and
+the race file when his own player folder is there without it. An empty folder is refused
+(`folder-no-race`): moving the race takes the player's yes, which the verb does not give. The session uses the new folder at once. OK
 payload: `action raceId folder` (`ok`) `changed` (whether it is another path than before); the log
 line is `racecommand set-folder:` and the same fields. REJECTED: `racecommand-no-race` (no race
 runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
 `folder-characters`, `folder-path-too-long`, `folder-missing`, `folder-not-writable`,
-`folder-no-race`, `race-unreadable`, `race-format-newer`, `file-not-readable`, `race-frozen`).
-ERROR: `local-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+`folder-unreadable`, `folder-no-race`, `folder-has-players`, `race-unreadable`, `race-format-newer`,
+`file-not-readable`, `race-frozen`), and `own-files-unreadable <file>` (the save lost the copy the
+folder needs). ERROR: `local-not-written <why>`, `folder-not-written <why>`. In a spec `path` takes `${raceShared}` only.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and

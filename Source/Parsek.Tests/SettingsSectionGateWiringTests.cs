@@ -137,6 +137,19 @@ namespace Parsek.Tests
             Assert.DoesNotContain("settings.uiComplexityMode", src);
         }
 
+        // catches: a single-player save that shows or runs any of the Multiplayer section (design 15.14).
+        [Fact]
+        public void TheMultiplayerSectionRunsInAnActiveRaceOnly()
+        {
+            string src = ReadSettingsWindowSource();
+            Match gate = Regex.Match(src, @"if\s*\(RaceGate\.IsRaceActive\)\s*\{(?<body>(?:[^{}]|\{[^{}]*\})*)\}");
+            Assert.True(gate.Success);
+            Assert.Contains("raceSection.Draw(", gate.Groups["body"].Value);
+            Assert.Contains("GUILayout.Space(SpacingSmall);", gate.Groups["body"].Value);
+            Assert.Equal(1, Regex.Matches(src, @"raceSection\.Draw\(").Count);
+            Assert.Equal(1, Regex.Matches(src, @"new SettingsRaceSection\(").Count);
+        }
+
         // Design section 4 / the "Result" paragraph: Basic hides exactly Diagnostics and
         // Sample Density. Everything else in the window is unconditional, including the
         // Interface section that hosts the mode toggle itself.

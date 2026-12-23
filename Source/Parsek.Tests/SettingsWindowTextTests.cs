@@ -22,6 +22,13 @@ namespace Parsek.Tests
             yield return new object[] { nameof(SettingsWindowUI.AutoLaunchTooltip), SettingsWindowUI.AutoLaunchTooltip };
             yield return new object[] { nameof(SettingsWindowUI.VerboseLoggingTooltip), SettingsWindowUI.VerboseLoggingTooltip };
             yield return new object[] { nameof(SettingsWindowUI.ReadableMirrorsTooltip), SettingsWindowUI.ReadableMirrorsTooltip };
+            yield return new object[] { nameof(RaceSettingsText.CheckHover), RaceSettingsText.CheckHover };
+            yield return new object[] { nameof(RaceSettingsText.ChangeFolderHover), RaceSettingsText.ChangeFolderHover };
+            yield return new object[] { nameof(RaceSettingsText.ChangePlayerHover), RaceSettingsText.ChangePlayerHover };
+            yield return new object[] { nameof(RaceSettingsText.SetFolderFirst), RaceSettingsText.SetFolderFirst };
+            foreach (string freeze in new[] { RaceFreeze.ReasonRewatch, RaceFreeze.ReasonReturnPoint, RaceFreeze.ReasonInert })
+                yield return new object[] { freeze, RaceSettingsText.WhyBlocked(freeze) };
+            yield return new object[] { "a long path", RaceSetupText.EndOfPath("C:\\" + new string('a', 200), SettingsRaceSection.HoverMost) };
             yield return new object[] { nameof(SettingsWindowPresentation.DefaultsButtonTooltip), SettingsWindowPresentation.DefaultsButtonTooltip };
         }
 
@@ -35,6 +42,33 @@ namespace Parsek.Tests
             Assert.DoesNotContain("\n", text);
             Assert.True(text.Length <= SettingsStripBudget,
                 $"{name} is {text.Length} chars, over the {SettingsStripBudget}-char Settings strip: \"{text}\"");
+        }
+
+        // catches: the Multiplayer section telling a player of a running game to start over, join or
+        // create one, or showing a reason's token.
+        [Fact]
+        public void RaceSection_EveryReasonReadsForARunningGame()
+        {
+            Assert.Equal(RaceSettingsText.NotChecked, RaceSettingsText.Status(true, null));
+            Assert.Equal(RaceSettingsText.Reached, RaceSettingsText.Status(true, RaceStatus.FolderOk));
+            Assert.NotEqual(RaceSettingsText.NotChecked, RaceSettingsText.Status(false, null));
+            Assert.Null(RaceSettingsText.WhyBlocked(RaceFreeze.ReasonNone));
+            Assert.Equal(RewatchHooks.NotWhileRewatchingText, RaceSettingsText.ForReason("race-frozen rewatch"));
+            Assert.Equal(RaceSettingsText.PutBackFirst, RaceSettingsText.ForReason("race-frozen return-point"));
+            foreach (string reason in new[]
+                     {
+                         "other-race", "own-files-unreadable race.cfg", "local-not-written io:IOException", "folder-path-unsafe",
+                         "folder-characters", "folder-path-too-long", "folder-missing", "folder-not-writable x", "folder-unreadable x",
+                         "folder-no-race", "folder-has-players", "race-unreadable x", "race-format-newer", "folder-not-written x",
+                         "file-not-readable x", "display-name-empty", "display-name-taken", "look-taken", "look-invalid",
+                     })
+            {
+                string line = RaceSettingsText.Status(true, reason);
+                Assert.DoesNotContain(reason.Split(' ')[0], line);
+                Assert.DoesNotContain("did not work", line);
+                Assert.DoesNotContain("join", line);
+                Assert.DoesNotContain("start over", line);
+            }
         }
 
         // The name the main window's launcher for each surface carries, or null for a

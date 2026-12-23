@@ -19,6 +19,10 @@ namespace Parsek
         /// <summary>The second one: the game found there and the player's seat in it.</summary>
         JoinSeat,
         Continue,
+        /// <summary>In a running game, from Settings: another shared folder.</summary>
+        ChangeFolder,
+        /// <summary>In a running game, from Settings: another name or look.</summary>
+        ChangePlayer,
     }
 
     /// <summary>What a player can do on a page.</summary>
@@ -36,6 +40,10 @@ namespace Parsek
         /// <summary>The game of a create, a join or a start over is running.</summary>
         Started,
         Load,
+        ChangeFolder,
+        ChangePlayer,
+        /// <summary>What a page of Settings changed is kept.</summary>
+        Saved,
         Back,
         Cancel,
         Escape,
@@ -71,6 +79,12 @@ namespace Parsek
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.Continue : page;
                 case RaceSetupAct.Load:
                     return page == RaceSetupPage.Continue ? RaceSetupPage.Closed : page;
+                case RaceSetupAct.ChangeFolder:
+                    return page == RaceSetupPage.Closed ? RaceSetupPage.ChangeFolder : page;
+                case RaceSetupAct.ChangePlayer:
+                    return page == RaceSetupPage.Closed ? RaceSetupPage.ChangePlayer : page;
+                case RaceSetupAct.Saved:
+                    return page == RaceSetupPage.ChangeFolder || page == RaceSetupPage.ChangePlayer ? RaceSetupPage.Closed : page;
                 case RaceSetupAct.Back:
                     return Before(page);
                 case RaceSetupAct.Cancel:

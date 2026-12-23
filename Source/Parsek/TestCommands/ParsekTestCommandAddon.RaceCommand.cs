@@ -39,7 +39,7 @@ namespace Parsek.TestCommands
             string reason = path == null ? TestCommandRaceCommand.MissingArgReason + " " + TestCommandRaceCommand.PathKey
                 : session == null ? TestCommandRaceCommand.NoRaceReason : null;
             string before = session?.Local?.SharedFolderPath;
-            if (reason != null || !RacePlayerSettings.TrySetFolder(session, path, RaceFolder.ForCurrentSave(),
+            if (reason != null || !RacePlayerSettings.TrySetFolder(session, path, false, RaceFolder.ForCurrentSave(),
                     RaceSharedFolder.Open, out reason))
             {
                 string verdict = TestCommandRaceCommand.SetFolderVerdict(reason);

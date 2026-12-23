@@ -20644,7 +20644,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
             with open(os.path.join(PARSEK_SOURCE_DIR, *parts), encoding="utf-8-sig") as fh:
                 return dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
         self.assertEqual((hlib.RACECOMMAND_NO_RACE_REASON,
-                          consts("RaceWorld", "RaceSession.cs")["ReasonOtherRace"]),
+                          consts("RaceWorld", "RaceSession.cs")["ReasonOtherRace"],
+                          consts("RaceWorld", "RacePlayerSettings.cs")["OwnFilesUnreadable"]),
                          hlib.RACECOMMAND_REASONS)
         self.assertEqual(consts("RaceWorld", "RacePlayerSettings.cs")["LocalNotWritten"],
                          hlib.RACECOMMAND_ERROR_REASON)

@@ -5657,6 +5657,29 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
+
+What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
+in Basic and Advanced: the shared folder with Check and Change, what the last look at it found, the
+player's name with Change, his color and suit. Both Change buttons open a page of the race setup
+dialog (`UI/RaceSetupDialog.Settings.cs`), the second with the same suit pictures as Join. A
+single-player save asks one flag per draw and shows nothing.
+
+`RacePlayerSettings` is the one validator, for the pages and for `RaceCommand action=set-folder`:
+- the folder: this race; this player's own folder without the race file (the file is put back);
+  no race and no players (the race moves there after a stock confirmation); anything else is refused.
+  Files go only where they are missing, the race file last, and are taken back when a step fails;
+- the name and the look: one nobody else has, read from the folder again at Save. Only `local.cfg`
+  changes; the join record in the folder stays as it is, so the others see it with the next standing
+  (R3E), not before.
+
+The folder is read only when a button is pressed. "Not checked yet." stands there in each new scene.
+
+Gates: `RacePlayerSettingsTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
+`SettingsSectionGateWiringTests`, `GrepAuditTests.RaceGateReaders`. Owed: the in-game category `RaceMode`
+in a race save (`SettingsPagesOpenAndClose`, with a picture of both pages) and a look at the section
+itself; then T-43 (RACE-19).
+
 ## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; in-game proof owed, lane RACE-21]
 
 What: the two Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
@@ -5782,14 +5805,11 @@ Gates: `RaceManifestWriteTests`, `RaceCreatePlanTests`, `RaceSaveListingTests`,
 `FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Owed: the first flight of lane
 RACE-1-setup-create-join (T-13, authored 2026-12-22), which reads it in the game.
 
-## MP-RACE-SET-FOLDER: a running race's shared folder can be named again [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer T-12, design 6.1, 7.2; no player-visible change: only the seam verb `RaceCommand action=set-folder` reaches it until the Settings section (R1-18)]
+## MP-RACE-SET-FOLDER: a running race's shared folder can be named again [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer T-12, design 6.1, 7.2; the player reaches it through MP-SETTINGS-SECTION]
 
 What: `RaceWorld/RacePlayerSettings.TrySetFolder` checks the path with the setup dialog's rules, wants
 a folder that takes a write and holds this very race, and writes `local.cfg` whole in place of the old
 one. The running session uses the folder at once. Whatever is refused changes nothing.
-
-Left for R1-18: an empty folder (the race moves there), a folder without `race.cfg` that holds this
-player's own record, the name and the look.
 
 Gates: `RacePlayerSettingsTests`, `RaceFolderWriteTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. Owed: the first flight of lane RACE-1-setup-create-join (T-13).

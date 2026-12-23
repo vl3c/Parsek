@@ -63,6 +63,8 @@ namespace Parsek
     /// it closes or is asked anything. What a player typed or picked is kept in this object, not in the window.</para>
     ///
     /// <para>If a page cannot be built, stock's own new game window opens in its place.</para>
+    ///
+    /// <para>Settings opens two pages of it in a running race (<c>RaceSetupDialog.Settings.cs</c>).</para>
     /// </summary>
     internal partial class RaceSetupDialog
     {
@@ -176,12 +178,14 @@ namespace Parsek
 
         private void OpenStockInstead(Exception ex, PopupDialog old)
         {
-            ParsekLog.Error(Tag, "Setup page " + Page + " could not be shown, stock's new game window opens: " + ex);
+            ParsekLog.Error(Tag, "Setup page " + Page + " could not be shown"
+                + (session == null ? ", stock's new game window opens: " : ": ") + ex);
             Popup = null;
             Page = RaceSetupPage.Closed;
             try
             {
-                host.OpenStockNewGame();
+                if (session == null)
+                    host.OpenStockNewGame();
             }
             finally
             {
@@ -200,8 +204,8 @@ namespace Parsek
             firstKey = null;
             typedText.Clear();
             fields.Clear();
-            InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
-            art = host.ReadArt();
+            InputLockManager.SetControlLock(session == null ? ControlTypes.MAIN_MENU : ControlTypes.All, LockId);
+            art = session == null ? host.ReadArt() : readArtInGame();
             if (Page == RaceSetupPage.Continue && scan == null)
                 scan = host.FindSaves();
             opening = true;
@@ -259,6 +263,15 @@ namespace Parsek
                     title = "Continue a Multiplayer Game";
                     parts = ContinuePage();
                     height = 260f;
+                    break;
+                case RaceSetupPage.ChangeFolder:
+                    title = "Shared Folder";
+                    parts = ChangeFolderPage();
+                    height = 180f;
+                    break;
+                case RaceSetupPage.ChangePlayer:
+                    title = "Your Name, Color and Suit";
+                    parts = ToFit(ChangePlayerPage(), 300f);
                     break;
                 default:
                     throw new InvalidOperationException("no window for " + Page);

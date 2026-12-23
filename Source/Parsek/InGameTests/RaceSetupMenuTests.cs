@@ -428,7 +428,7 @@ namespace Parsek.InGameTests
             return InputLockManager.GetControlLock(id) != ControlTypes.None;
         }
 
-        private static IEnumerator Frames(int count)
+        internal static IEnumerator Frames(int count)
         {
             for (int i = 0; i < count; i++)
                 yield return null;
@@ -502,7 +502,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static IEnumerator Shot(string label)
+        internal static IEnumerator Shot(string label)
         {
             string folder = Path.Combine(KSPUtil.ApplicationRootPath, TestCommandCaptureScreenshot.ScreenshotsDirName);
             string path = Path.Combine(folder, TestCommandCaptureScreenshot.FileNameFor(label));

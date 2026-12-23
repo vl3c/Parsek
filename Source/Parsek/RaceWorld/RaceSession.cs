@@ -35,13 +35,19 @@ namespace Parsek
         internal readonly RaceManifest Manifest;
 
         /// <summary>Null when neither <c>local.cfg</c> nor the join record read.</summary>
-        internal readonly string DisplayName;
+        internal string DisplayName { get; private set; }
 
         /// <summary>-1 when neither <c>local.cfg</c> nor the join record read.</summary>
-        internal readonly int Look = -1;
+        internal int Look { get; private set; } = -1;
 
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
         internal bool HasFolder { get; private set; }
+
+        /// <summary>
+        /// What the last look at the shared folder in this scene found: null before any,
+        /// <see cref="RaceStatus.FolderOk"/>, or the reason it cannot be used.
+        /// </summary>
+        internal string FolderSeen { get; private set; }
 
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
@@ -50,7 +56,7 @@ namespace Parsek
 
             RaceLocal local = null;
             RaceManifest manifest = null;
-            PlayerManifest own = null;
+            PlayerManifest own;
             ConfigNode node;
             string reason;
             if (TryReadNode(folder, RaceManifestCodec.LocalFileName, out node, out reason))
@@ -77,13 +83,7 @@ namespace Parsek
                     LogRefused(RaceManifestCodec.KeySharedFolderPath, RaceReadReasons.UnsafePath);
                 return;
             }
-            if (TryReadNode(folder, OwnPlayerPath, out node, out reason)
-                && RaceManifestCodec.TryReadPlayer(node, out own, out reason)
-                && (own.PlayerId != link.PlayerId || !RaceSlots.IsOfRace(own, link.RaceId)))
-            {
-                reason = own.PlayerId != link.PlayerId ? ReasonOtherPlayer : ReasonOtherRace;
-                own = null;
-            }
+            TryReadOwnRecord(folder, link, out own, out reason);
             LogRefused(OwnPlayerPath, reason);
             if (own != null)
             {
@@ -102,13 +102,35 @@ namespace Parsek
         }
 
         /// <summary>
-        /// <c>local.cfg</c> was written again with <paramref name="local"/>. The race mark, the name and
-        /// the look are fixed for the scene.
+        /// <c>local.cfg</c> was written again with <paramref name="local"/>. The race mark is fixed for the scene.
         /// </summary>
         internal void UseLocal(RaceLocal local)
         {
             Local = local;
+            DisplayName = local.DisplayName;
+            Look = local.Look;
             HasFolder = RacePathRules.CheckRoot(local.SharedFolderPath);
+        }
+
+        /// <param name="problem">Null: the folder holds this race.</param>
+        internal void NoteFolder(string problem)
+        {
+            FolderSeen = problem ?? RaceStatus.FolderOk;
+        }
+
+        /// <summary>The save's own copy of this player's join record; false with a reason for anybody else's.</summary>
+        internal static bool TryReadOwnRecord(IRaceFolder folder, RaceLink link, out PlayerManifest own, out string reason)
+        {
+            own = null;
+            ConfigNode node;
+            if (TryReadNode(folder, OwnPlayerPath, out node, out reason)
+                && RaceManifestCodec.TryReadPlayer(node, out own, out reason)
+                && (own.PlayerId != link.PlayerId || !RaceSlots.IsOfRace(own, link.RaceId)))
+            {
+                reason = own.PlayerId != link.PlayerId ? ReasonOtherPlayer : ReasonOtherRace;
+                own = null;
+            }
+            return own != null;
         }
 
         internal void Attach()

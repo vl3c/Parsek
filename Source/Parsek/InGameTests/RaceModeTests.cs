@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 
 namespace Parsek.InGameTests
@@ -249,6 +250,63 @@ namespace Parsek.InGameTests
             }
             ParsekLog.Info(Tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark="
                 + (ownNode != null));
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save the two pages Settings opens (the shared folder; the name, color and suit) "
+                + "are built from stock's parts in the main menu's skin, lock the game while they are up and leave no "
+                + "lock behind; nothing is changed. The second page needs the race's shared folder. Photographs both.")]
+        public IEnumerator SettingsPagesOpenAndClose()
+        {
+            if (RequireRunningRace() == null)
+                yield break;
+            RaceSession session = RaceSession.Current;
+            InGameAssert.IsNotNull(session, "a running race has a session");
+            string name = session.DisplayName, folder = session.Local != null ? session.Local.SharedFolderPath : null;
+            int look = session.Look;
+            RaceSetupDialog dialog = RaceSetupDialog.InGame(session);
+            try
+            {
+                dialog.ChangeFolder();
+                yield return RaceSetupMenuTests.Frames(5);
+                CheckPage(dialog, RaceSetupPage.ChangeFolder);
+                yield return RaceSetupMenuTests.Shot("r118-shared-folder");
+                dialog.Press(RaceSetupAct.Cancel);
+                yield return RaceSetupMenuTests.Frames(3);
+                CheckClosed(dialog);
+
+                dialog.ChangePlayer();
+                yield return RaceSetupMenuTests.Frames(5);
+                if (session.FolderSeen == RaceStatus.FolderOk)
+                {
+                    CheckPage(dialog, RaceSetupPage.ChangePlayer);
+                    yield return RaceSetupMenuTests.Shot("r118-name-and-suit");
+                    dialog.Press(RaceSetupAct.Cancel);
+                    yield return RaceSetupMenuTests.Frames(3);
+                }
+                CheckClosed(dialog);
+            }
+            finally
+            {
+                dialog.Close();
+            }
+            InGameAssert.IsTrue(name == session.DisplayName && look == session.Look
+                && folder == (session.Local != null ? session.Local.SharedFolderPath : null), "Cancel changes nothing");
+            ParsekLog.Info(Tag, "SettingsPagesOpenAndClose: folder=" + session.FolderSeen);
+        }
+
+        private static void CheckPage(RaceSetupDialog dialog, RaceSetupPage page)
+        {
+            InGameAssert.AreEqual(page, dialog.Page, "the page is open");
+            InGameAssert.IsTrue(dialog.Popup != null, "its window stands: " + page);
+            InGameAssert.IsTrue(InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.All,
+                "the game sleeps behind " + page);
+        }
+
+        private static void CheckClosed(RaceSetupDialog dialog)
+        {
+            InGameAssert.AreEqual(RaceSetupPage.Closed, dialog.Page, "no page is open");
+            InGameAssert.IsTrue(InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None, "no lock is left");
         }
 
         private static void AssertReadsOwnGame(GameScenes target, string ownNode, string what)

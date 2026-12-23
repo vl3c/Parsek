@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -16,6 +17,13 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("Closed", "Open", "StartNew")]
+        [InlineData("Closed", "ChangeFolder", "ChangeFolder")]
+        [InlineData("ChangeFolder", "Saved", "Closed")]
+        [InlineData("Closed", "ChangePlayer", "ChangePlayer")]
+        [InlineData("ChangePlayer", "Saved", "Closed")]
+        [InlineData("ChangePlayer", "Back", "ChangePlayer")]
+        [InlineData("StartNew", "ChangeFolder", "StartNew")]
+        [InlineData("CreateGame", "Saved", "CreateGame")]
         [InlineData("StartNew", "Singleplayer", "Closed")]
         [InlineData("StartNew", "Multiplayer", "Multiplayer")]
         [InlineData("Multiplayer", "Continue", "Continue")]
@@ -164,6 +172,11 @@ namespace Parsek.Tests
             internal bool FailsToOpen;
 
             internal Shown(IRaceSetupHost host) : base(host)
+            {
+            }
+
+            internal Shown(RaceSession session, InMemoryRaceFolder own, InMemoryRaceFolder shared)
+                : base(session, own, path => shared, () => new RaceSetupArt())
             {
             }
 
@@ -326,6 +339,60 @@ namespace Parsek.Tests
             Assert.Throws<InvalidOperationException>(() => dialog.Press(RaceSetupAct.Open));
             Assert.Equal(RaceSetupPage.Closed, dialog.Page);
             Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        // ---- from Settings, in a running race (R1-18)
+
+        [Fact]
+        public void SettingsChangesTheLook_AndTheWholeGameSleepsMeanwhile()
+        {
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg());
+            InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", InMemoryRaceFolder.RaceCfg())
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg())
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('a'), "Ana", 0, 0));
+            RaceSession session = RaceSession.Open(RaceSessionTests.Link(), own);
+            var dialog = new Shown(session, own, shared);
+            dialog.ChangePlayer();
+            Assert.Equal(RaceSetupPage.ChangePlayer, dialog.Page);
+            Assert.Equal(ControlTypes.All, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+
+            // Refused: the page again, and nothing kept.
+            dialog.SavePlayer("Vera", 0);
+            Assert.Equal(RaceSetupPage.ChangePlayer, dialog.Page);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            Assert.Equal(1, session.Look);
+
+            dialog.SavePlayer("Vera", 2);
+            Assert.Equal(2, session.Look);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        [Fact]
+        public void NoLookPageWithoutTheFolder_AndTheFolderPageOpens()
+        {
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg());
+            var shared = new InMemoryRaceFolder { CannotWrite = "not-found" };
+            RaceSession session = RaceSession.Open(RaceSessionTests.Link(), own);
+            var dialog = new Shown(session, own, shared);
+            dialog.ChangePlayer();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal("folder-missing", session.FolderSeen);
+
+            dialog.ChangeFolder();
+            Assert.Equal(RaceSetupPage.ChangeFolder, dialog.Page);
+            dialog.SaveFolder(true);
+            Assert.Equal(RaceSetupPage.ChangeFolder, dialog.Page);
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Empty(dialog.Standing);
+
+            // A page that cannot be built opens nothing of stock's in a running game, and leaves no lock.
+            dialog.FailsToOpen = true;
+            dialog.ChangeFolder();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Assert.Contains(log, l => l.Contains("[ERROR][StartNew] Setup page ChangeFolder could not be shown: "));
         }
 
         [Fact]

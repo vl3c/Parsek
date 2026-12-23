@@ -30,6 +30,9 @@ namespace Parsek
         /// <summary><see cref="RacePlayerFolders.OtherRace"/>.</summary>
         internal List<string> OtherRace = new List<string>();
 
+        /// <summary><see cref="RacePlayerFolders.StillArriving"/>.</summary>
+        internal bool StillArriving;
+
         internal int FreeSlot = -1;
         internal List<int> FreeLooks = new List<int>();
 
@@ -81,6 +84,7 @@ namespace Parsek
             status.PlayersReason = folders.ListReason;
             status.Refused = folders.Refused;
             status.OtherRace = folders.OtherRace;
+            status.StillArriving = folders.StillArriving;
             // The seats by what lies in the folder alone, as every PC reads it.
             status.Seats = RaceSlots.RacePlayers(folders.Players, out status.Ignored);
             int own = status.Seats.FindIndex(p => p.PlayerId == Session.Link.PlayerId);

@@ -254,7 +254,7 @@ namespace Parsek
         }
 
         /// <summary>Stock's own names of the suits (decompiled <c>HelmetSuitPickerWindow.LocalizedSuitText</c>).</summary>
-        private static string SuitName(RaceSuitStyle suit)
+        internal static string SuitName(RaceSuitStyle suit)
         {
             return Localizer.Format(suit == RaceSuitStyle.Vintage ? "#autoLOC_8012022"
                 : suit == RaceSuitStyle.Future ? "#autoLOC_8012023"

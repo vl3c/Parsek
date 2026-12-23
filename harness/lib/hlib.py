@@ -6605,9 +6605,11 @@ RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder")
 # Each action's own args; every one of them is REQUIRED.
 RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",)}
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
-# set-folder's own refusals beside RACESETUP_REASONS: no race runs, or the folder is another's.
-RACECOMMAND_REASONS: Tuple[str, ...] = (RACECOMMAND_NO_RACE_REASON, "other-race")
-# An ERROR: the choice was taken and local.cfg could not be written.
+# set-folder's own refusals beside RACESETUP_REASONS: no race runs, the folder is another race's, or
+# the save has lost the copy that a folder without the race file needs.
+RACECOMMAND_REASONS: Tuple[str, ...] = (RACECOMMAND_NO_RACE_REASON, "other-race",
+                                        "own-files-unreadable")
+# An ERROR: the choice was taken and local.cfg could not be written. RaceSetup's folder-not-written is one too.
 RACECOMMAND_ERROR_REASON = "local-not-written"
 
 
@@ -16799,6 +16801,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # RaceCommand action=set-folder; its other refusals are RaceSetup's, below.
     "racecommand-no-race": "driver-gate",
     "other-race": "driver-gate",
+    "own-files-unreadable": "driver-gate",
     # RaceSetup (RACESETUP_REASONS less the five that come after the first write). A choice
     # the spec makes is the arg's fault; the folder, the install and the saves are the state's.
     "racesetup-arg-invalid": "driver-arg",

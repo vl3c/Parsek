@@ -121,7 +121,8 @@ namespace Parsek.TestCommands
         /// <summary>A choice that was refused is REJECTED; one Parsek took and could not keep is an ERROR.</summary>
         internal static string SetFolderVerdict(string reason)
         {
-            return reason.StartsWith(RacePlayerSettings.LocalNotWritten, StringComparison.Ordinal) ? "ERROR" : "REJECTED";
+            return reason.StartsWith(RacePlayerSettings.LocalNotWritten, StringComparison.Ordinal)
+                || reason.StartsWith(RaceSetupReasons.FolderNotWritten, StringComparison.Ordinal) ? "ERROR" : "REJECTED";
         }
 
         /// <summary><c>&lt;playerId&gt;,&lt;site&gt;,&lt;look&gt;,&lt;name&gt;</c>; the name is last because it may hold a comma.</summary>

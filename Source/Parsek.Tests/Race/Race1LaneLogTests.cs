@@ -187,7 +187,7 @@ namespace Parsek.Tests.Race
             RefusedJoin(new RaceJoinRequest { DisplayName = "ana" });
             RefusedJoin(new RaceJoinRequest { DisplayName = "Bob", Look = 0 });
             string before = session.Local.SharedFolderPath, reason;
-            Assert.True(RacePlayerSettings.TrySetFolder(session, SharedPath, ana.Save.Folder, path => shared, out reason), reason);
+            Assert.True(RacePlayerSettings.TrySetFolder(session, SharedPath, false, ana.Save.Folder, path => shared, out reason), reason);
             ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(
                 TestCommandRaceCommand.BuildSetFolderPayload(session, before != session.Local.SharedFolderPath)));
             Label("race1-refused");

@@ -6,7 +6,7 @@ using static Parsek.Tests.Generators.InMemoryRaceFolder;
 
 namespace Parsek.Tests
 {
-    /// <summary>What a player changes in a running race (<see cref="RacePlayerSettings"/>; multiplayer T-12).</summary>
+    /// <summary>What a player changes in a running race (<see cref="RacePlayerSettings"/>; multiplayer T-12, R1-18).</summary>
     [Collection("Sequential")]
     public class RacePlayerSettingsTests : IDisposable
     {
@@ -14,7 +14,7 @@ namespace Parsek.Tests
 
         private readonly List<string> log = new List<string>();
         private readonly InMemoryRaceFolder own;
-        private readonly InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg());
+        private readonly InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg()).WithPlayer(PlayerCfg());
         private readonly RaceSession session;
         private readonly byte[] before;
         private string opened;
@@ -39,14 +39,16 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private string Set(string typed, RaceSession to = null)
+        private IRaceSharedFolder Open(string path)
+        {
+            opened = path;
+            return shared;
+        }
+
+        private string Set(string typed, RaceSession to = null, bool moveHere = false)
         {
             string reason;
-            bool ok = RacePlayerSettings.TrySetFolder(to ?? session, typed, own, path =>
-            {
-                opened = path;
-                return shared;
-            }, out reason);
+            bool ok = RacePlayerSettings.TrySetFolder(to ?? session, typed, moveHere, own, Open, out reason);
             Assert.Equal(ok, reason == null);
             // A path holds the player's PC user name.
             Assert.DoesNotContain(log, l => l.Contains("Moved"));
@@ -110,7 +112,7 @@ namespace Parsek.Tests
             shared.CannotWrite = null;
 
             shared.With("race.cfg", RaceCfg("race_ffffffffffffffffffffffffffffffff"));
-            Assert.Equal("other-race", Set(NewPath));
+            Assert.Equal("other-race", Set(NewPath, moveHere: true));
             shared.With("race.cfg", "");
             Assert.StartsWith("race-unreadable ", Set(NewPath));
             ConfigNode newer = RaceCfg();
@@ -134,6 +136,201 @@ namespace Parsek.Tests
             Assert.Equal(before, own.Files["local.cfg"]);
             Assert.DoesNotContain(log, l => l.Contains("Folder changed"));
             Assert.Contains(log, l => l.Contains("[Race] Folder change refused: reason=folder-no-race"));
+        }
+
+        // ---- a folder without the race's file
+
+        private static readonly string OwnRecord = "players/" + LocalPlayerId + "/player.cfg";
+
+        private RaceFolderUse Check(out string reason)
+        {
+            RaceFolderUse use = RacePlayerSettings.CheckFolder(session, NewPath, Open, out reason);
+            Assert.Equal(use == RaceFolderUse.None, reason != null);
+            Assert.Empty(shared.Writes);
+            Assert.Empty(own.Writes);
+            return use;
+        }
+
+        [Fact]
+        public void AnEmptyFolder_TakesTheRaceOnlyWhenThePlayerSaysSo()
+        {
+            own.With("own/player.cfg", PlayerCfg());
+            shared.Files.Clear();
+            shared.With("holiday.txt", "x");
+            Assert.Equal(RaceFolderUse.MoveHere, Check(out _));
+            Assert.Equal("folder-no-race", Set(NewPath));
+            Assert.Empty(shared.Writes);
+
+            Assert.Null(Set(NewPath, moveHere: true));
+            // The race file last: with it the folder is a race.
+            Assert.Equal(new[] { OwnRecord, "race.cfg" }, shared.Writes);
+            Assert.Equal(own.Files["race.cfg"], shared.Files["race.cfg"]);
+            Assert.Equal(own.Files["own/player.cfg"], shared.Files[OwnRecord]);
+            Assert.Equal(NewPath, session.Local.SharedFolderPath);
+            Assert.Equal("ok", session.FolderSeen);
+            Assert.Contains(log, l => l.Contains("[Race] Folder changed: before=set case=moved wrote=" + OwnRecord + ",race.cfg"));
+        }
+
+        [Fact]
+        public void ThisPlayersOwnFolderWithoutARaceFile_GetsItBack()
+        {
+            shared.Files.Remove("race.cfg");
+            Assert.Equal(RaceFolderUse.PutBack, Check(out _));
+            Assert.Null(Set(NewPath));
+            Assert.Equal(new[] { "race.cfg" }, shared.Writes);
+            Assert.Contains(log, l => l.Contains("case=put-back wrote=race.cfg"));
+        }
+
+        [Fact]
+        public void TheRaceWithoutThisPlayer_GetsHisJoinRecord()
+        {
+            shared.Files.Remove(OwnRecord);
+            // Accepted also when the save has lost its own copy: the race file is what counts.
+            Assert.Null(Set(NewPath));
+            Assert.Empty(shared.Writes);
+
+            own.With("own/player.cfg", PlayerCfg());
+            Assert.Null(Set(NewPath));
+            Assert.Equal(new[] { OwnRecord }, shared.Writes);
+        }
+
+        [Fact]
+        public void PlayersWithoutARaceFile_AreNotMovedInto()
+        {
+            shared.Files.Clear();
+            shared.WithPlayer(PlayerCfg(PlayerId('a'), "Ana", raceId: RaceId));
+            string reason;
+            Check(out reason);
+            // This race's file is still on its way.
+            Assert.Equal("folder-no-race", reason);
+            shared.Files.Clear();
+            shared.WithPlayer(PlayerCfg(PlayerId('a'), "Ana", raceId: "race_ffffffffffffffffffffffffffffffff"));
+            Check(out reason);
+            Assert.Equal("folder-has-players", reason);
+            Assert.Equal("folder-has-players", Set(NewPath, moveHere: true));
+            Assert.Empty(shared.Writes);
+        }
+
+        [Theory]
+        [InlineData("own/player.cfg", "own-files-unreadable player.cfg")]
+        [InlineData("race.cfg", "own-files-unreadable race.cfg")]
+        public void ALostCopyMovesNoRace(string lost, string expected)
+        {
+            own.With("own/player.cfg", PlayerCfg());
+            own.Files.Remove(lost);
+            shared.Files.Clear();
+            Assert.Equal(expected, Set(NewPath, RaceSession.Open(RaceSessionTests.Link(), own), true));
+            Assert.Empty(shared.Files);
+            Assert.Empty(own.Writes);
+        }
+
+        [Theory]
+        [InlineData("race.cfg", null, true, "folder-not-written io:IOException")]
+        [InlineData("race.cfg", null, false, "folder-not-written io:IOException left-behind")]
+        [InlineData(null, "local.cfg", true, "local-not-written io:IOException")]
+        public void AMoveThatFails_IsTakenBack(string failShared, string failOwn, bool undoes, string expected)
+        {
+            own.With("own/player.cfg", PlayerCfg());
+            shared.Files.Clear();
+            shared.FailWriteTo = failShared;
+            shared.UndoSucceeds = undoes;
+            own.FailWriteTo = failOwn;
+            Assert.Equal(expected, Set(NewPath, moveHere: true));
+            Assert.True(shared.Undone);
+            Assert.Empty(shared.Files);
+            Assert.Equal(before, own.Files["local.cfg"]);
+            Assert.Equal("C:\\Sync\\Race", session.Local.SharedFolderPath);
+        }
+
+        [Fact]
+        public void TheFolderIsLookedAtOnRequest()
+        {
+            Assert.Null(session.FolderSeen);
+            RacePlayerSettings.CheckOwnFolder(session, Open);
+            Assert.Equal("ok", session.FolderSeen);
+            shared.CannotWrite = "not-found";
+            RacePlayerSettings.CheckOwnFolder(session, Open);
+            Assert.Equal("folder-missing", session.FolderSeen);
+            shared.CannotWrite = null;
+            shared.Files.Remove("race.cfg");
+            RacePlayerSettings.CheckOwnFolder(session, Open);
+            Assert.Equal("folder-no-race", session.FolderSeen);
+            Assert.Empty(shared.Writes);
+            Assert.Empty(own.Writes);
+        }
+
+        // ---- the name and the look
+
+        private string SetPlayer(string name, int look, RaceSession of = null)
+        {
+            string reason;
+            Assert.Equal(RacePlayerSettings.TrySetPlayer(of ?? session, name, look, own, Open, out reason), reason == null);
+            return reason;
+        }
+
+        [Fact]
+        public void ANameAndALookNobodyHas()
+        {
+            shared.WithPlayer(PlayerCfg(PlayerId('a'), "Ana", 0, 0));
+            Assert.Null(SetPlayer(" Vera K ", 3));
+            Assert.Equal("Vera K", session.DisplayName);
+            Assert.Equal(3, session.Look);
+            // The join record is written once, at the join.
+            Assert.Empty(shared.Writes);
+            Assert.Equal(new[] { "local.cfg" }, own.Writes);
+            Assert.Contains(log, l => l.Contains("[Race] Look changed: name=changed look=1 to 3"));
+            Assert.DoesNotContain(log, l => l.Contains("Look change") && l.Contains("Vera"));
+
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("Vera K", next.DisplayName);
+            Assert.Equal(3, next.Look);
+            Assert.Equal("C:\\Sync\\Race", next.Local.SharedFolderPath);
+            Assert.True(next.Local.FirstImportDone);
+        }
+
+        [Fact]
+        public void NothingNew_AsksNobody()
+        {
+            Assert.Null(SetPlayer("Vera", 1));
+            Assert.Null(opened);
+            Assert.Empty(own.Writes);
+        }
+
+        [Fact]
+        public void NameAndLookRefusals()
+        {
+            shared.WithPlayer(PlayerCfg(PlayerId('a'), "Ana", 0, 0, "2026-12-22T18:00:00Z"));
+            // Ana had look 0 first, so Bob is drawn in the first free one: his own Settings say so too.
+            shared.WithPlayer(PlayerCfg(PlayerId('b'), "Bob", 0, 1, "2026-12-22T18:40:00Z"));
+            Assert.Equal("display-name-empty", SetPlayer(" ", 1));
+            Assert.Equal("look-invalid", SetPlayer("Vera", 4));
+            Assert.Equal("look-invalid", SetPlayer("Vera", -1));
+            Assert.Equal("display-name-taken", SetPlayer("ANA", 1));
+            Assert.Equal("look-taken", SetPlayer("Vera", 0));
+            Assert.Equal("look-taken", SetPlayer("Vera", 2));
+
+            shared.FailWith = "io:IOException";
+            Assert.StartsWith("race-unreadable ", SetPlayer("Vera", 3));
+            Assert.StartsWith("race-unreadable ", session.FolderSeen);
+            shared.FailWith = null;
+            RaceFreeze.Install(() => true);
+            Assert.Equal("race-frozen rewatch", SetPlayer("Vera", 3));
+            RaceFreeze.ResetForTesting();
+            Assert.Empty(own.Writes);
+            own.FailWriteTo = "local.cfg";
+            Assert.Equal("local-not-written io:IOException", SetPlayer("Vera", 3));
+            Assert.Equal(1, session.Look);
+            Assert.Equal("Vera", session.DisplayName);
+        }
+
+        [Fact]
+        public void NoFolder_NoNewLook()
+        {
+            own.Files.Remove("local.cfg");
+            own.With("own/player.cfg", PlayerCfg());
+            RaceSession bare = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("folder-path-unsafe", SetPlayer("Vera", 3, bare));
+            Assert.Equal(1, bare.Look);
         }
     }
 }

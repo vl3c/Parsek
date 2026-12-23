@@ -1483,6 +1483,8 @@ any time; the new one is validated before it is accepted:
 
 - It holds this race (same race id): accepted. This is the normal case, a folder that was
   moved, renamed or mounted under another drive letter.
+- It holds this player's own subfolder and no race file: accepted, and Parsek puts the race file
+  back from its local copy.
 - It is empty: accepted after a confirmation, as "move the race here". Parsek writes the
   race file and the player's own subfolder there from its local copies. The other players
   point their games at the new folder the same way, and each brings their own files. The
