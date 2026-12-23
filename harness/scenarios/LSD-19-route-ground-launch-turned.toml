@@ -7,7 +7,9 @@ tier = "operator"
 # passes"; design doc 8.5, docs/dev/plans/plan-route-catch-up-hop.md section 9; todo
 # ROUTE-GROUND-LAUNCH-WAITS-DAYS).
 #
-# Authored 2026-12-23, NEVER FLOWN.
+# Authored 2026-12-23. LIVE-PROVEN the same day on its first flight, `2026-12-23_1911` (138 s):
+# launch 37087.66, the orbit drawn turned by 35667.42 s, dock 53145.66 with the Depot 9,124 m
+# away, no step on the way (`maxSeamJump=0.00m`), 80.28 LiquidFuel and 98.12 Oxidizer unloaded.
 #
 # THE FIXTURE: `depot-route-recorded`, its own saved route 5420f805 (pad to `Depot`, tree
 # c9ef80ee): launch 1420.25, orbits, dock 17478.25. Save UT 36138.11, the live Depot (pid
@@ -31,7 +33,7 @@ tier = "operator"
 #   9.3 km higher or lower than recorded, its own orbit being slightly stretched.
 #   Unloads 80.28 LiquidFuel and 98.12 Oxidizer.
 #
-# WATCH ITEMS on the first flight:
+# WATCH ITEMS of the first flight, all clean:
 #   - `lsd19-orbit`: the ship's icon stands on its drawn orbit, and that orbit meets the Depot's
 #     place at the dock (map-geometry dump);
 #   - `lsd19-approach`: no step between the orbit's end (17208.72 recorded) and the samples;
@@ -47,7 +49,7 @@ tier = "operator"
 description = "LSD-19 supply route from the ground (owner ruling 2026-12-23, plan-route-catch-up-hop.md section 9): on depot-route-recorded the pad-to-Depot route leaves at 37087.66, when the live Depot stands over the pad as recorded, its orbits are drawn turned by Kerbin's spin since the recording (35667.42 s), and it reaches the live Depot, which the player sits on, and unloads."
 instanceProfile = "stock-minimal"
 tags = ["LSD-19", "logistics", "route", "ground-launch", "station", "docking", "map-render",
-        "map-geometry", "screenshots", "pending-flight"]
+        "map-geometry", "screenshots", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/depot-route-recorded"

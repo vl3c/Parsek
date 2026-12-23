@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 195 |
 | seam-only lanes | 790 |
-| LIVE-PROVEN date in status row | 869 |
-| no LIVE-PROVEN date | 116 |
+| LIVE-PROVEN date in status row | 870 |
+| no LIVE-PROVEN date | 115 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -120,7 +120,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 3 | - | - | 3 | - | - | 3 |
 | LS | 3 | - | 3 | - | - | - | 3 |
-| LSD | 18 | - | - | 18 | - | 1 | 17 |
+| LSD | 18 | - | - | 18 | - | 1 | 18 |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 2 | - | - | 2 | - | - | 2 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
@@ -489,7 +489,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 680 | 161 | 611 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +138 |
+| Kerbin | 680 | 161 | 612 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +138 |
 | Mun | 106 | 16 | 96 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +26 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1980,7 +1980,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LSD-16-mission-loop-ground-stop | operator | rover-relay-c-recorded | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-23 |
 | LSD-17-route-orbital-f9-and-cold-load | operator | bdock-redock-transfer-recorded | seam | Kerbin | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-12-23 |
 | LSD-18-route-three-stations-docked-wait | operator | station-trio-recorded | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-12-23 |
-| LSD-19-route-ground-launch-turned | operator | depot-route-recorded | seam | Kerbin | warp, time-jump | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| LSD-19-route-ground-launch-turned | operator | depot-route-recorded | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-3-looped-dock-station-moved | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-22 |
 | LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
@@ -2883,7 +2883,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V16T-laythe-ts-arrival | operator | laythe-orbit-recorded | seam | Jool, Laythe | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-19 |
 | V17M-laythe-vall-player-loop | operator | vall-transfer-recorded | seam | Jool, Laythe, Vall | warp, time-jump | - | LIVE-PROVEN 2026-08-20 |
 | V17T-laythe-vall-ts-arrival | operator | vall-transfer-recorded | seam | Jool, Laythe, Vall | reload, save, warp, time-jump, scene-change | - | LIVE-PROVEN 2026-08-20 |
-| V18T-depot-route-ts-arrival | nightly | depot-route-recorded | seam | Kerbin | reload, save, time-jump, scene-change | - | SPEC CHANGED 2026-12-23, NOT YET RE-FLOWN... |
+| V18T-depot-route-ts-arrival | nightly | depot-route-recorded | seam | Kerbin | reload, save, time-jump, scene-change | - | FLOWN GREEN 2026-12-23_1924 PASS attempt... |
 | V19M-laythe-jool-player-loop | operator | jool-return-recorded | seam | Jool, Laythe | warp, time-jump | - | LIVE-PROVEN 2026-08-21 |
 | V19T-laythe-jool-ts-arrival | operator | jool-return-recorded | seam | Jool, Laythe | reload, save, warp, time-jump, scene-change | - | LIVE-PROVEN 2026-08-21 |
 | V2-loop-arrival-dwell | operator | duna-direct-recorded | m3_loop_arrival_dwell | Duna | - | - | LIVE-PROVEN 2026-08-06 |

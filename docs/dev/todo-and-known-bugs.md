@@ -801,8 +801,8 @@ What: `RouteBackingMission.CollectSpanOffshoots` (Stop and mining starts, and a 
 
 - What: such a route waited for a turn of the planet at which the station was also back at its recorded place in space. On `depot-route-recorded` that is every few days for a trip of 4.5 hours, and the ship still ended up to about 42 km from the live station.
 - Fix: the ship leaves whenever the station stands over the launch site as recorded (every 2743.65 s there), and the whole flight is turned with the planet, so every ground point stays exact. Player's rule: design doc 8.5; sums, conditions and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
-- Tests: `StationOverheadTests`, `DepotRouteStationTimedArrivalTests`; lanes V18T (re-aimed) and LSD-19 (new).
-- Left: looped missions do not follow the rule yet (they will, design doc 8.2a). The time left over at the dock (up to 5.7 s on that route) could be made zero, since every launch instant is valid. Such a route still keeps its windows with a second station, with a ground stop on the way, or when it leaves the planet.
+- Tests: `StationOverheadTests`, `DepotRouteStationTimedArrivalTests`; lanes V18T (re-aimed) and LSD-19 (new), both green 2026-12-23.
+- Left: looped missions do not follow the rule (a loop may be turned the same way later, design doc 8.2a). The time left over at the dock (up to 5.7 s on that route) could be made zero, since every launch instant is valid. Such a route still keeps its windows with a second station, with a ground stop on the way, or when it leaves the planet.
 
 ---
 

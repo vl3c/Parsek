@@ -98,7 +98,7 @@ tier = "operator"
 description = "LSD-7 stations out of step on almost the same orbit (todo ROUTES-FINISH-1-0-6 C3, circling rule): on bdock-redock-transfer-recorded the route from Station A to Station B is created and the seam moves Station B 10 degrees ahead along its own orbit (SetVesselOrbit op=phase); the destination reading stays Match and Locked (no hold), the first run leaves Station A at 4385.25 and circles two laps (rung 3), a save and a player's load focused on Station B keep the announced run, and the ship docks at 8408.27 next to the player at B (the start station read 53 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90, and Station A (given a MonoPropellant tank by the staging) pays 3.02 units for the circling, 50 to 46.98."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "circling", "destination-station", "dock",
-        "LSD-7", "pending-flight"]
+        "LSD-7", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
