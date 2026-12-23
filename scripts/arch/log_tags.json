@@ -74,6 +74,7 @@
   "Parsek.PartStateSeeder::SeedRcs -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedRealChuteCanopies -> Verbose(arg 2)",
   "Parsek.PartStateSeeder::SeedWheelDamage -> Verbose(arg 2)",
+  "Parsek.PartStateSeeder::StampSurfaceDeflections -> Verbose(arg 2)",
   "Parsek.Rendering.SmoothingPipeline::RegisterDedupKeyOnce -> Info(arg 5)",
   "Parsek.StartupAddonDuplicate::Log -> Info+Warn(arg 0)",
   "Parsek.StartupAddonDuplicate::Log -> Info+Warn(arg 0)",
@@ -83,7 +84,7 @@
  "nonLiteral": {
   "byKind": {
    "call": 208,
-   "other": 27
+   "other": 28
   },
   "byMethod": {
    "Parsek.FlightRecorder::LogReFlyOrbitSegmentVelocityNonFinite": 1,
@@ -110,12 +111,12 @@
    "Parsek.PartStatePoller::PollRobotArmScanners": 2,
    "Parsek.PartStatePoller::PollRobotics": 4,
    "Parsek.PartStatePoller::PollWheelDamage": 1,
-   "Parsek.PartStateSeeder::<EmitEvaStateSeedEvents>g__Emit|25_0": 1,
-   "Parsek.PartStateSeeder::<EmitOpenBurstStops>g__Emit|41_0": 1,
+   "Parsek.PartStateSeeder::<EmitEvaStateSeedEvents>g__Emit|26_0": 1,
+   "Parsek.PartStateSeeder::<EmitOpenBurstStops>g__Emit|42_0": 1,
    "Parsek.PartStateSeeder::<EmitSeedEvents>g__EmitDeployableFromUlongSet|2": 1,
    "Parsek.PartStateSeeder::<EmitSeedEvents>g__EmitFromUintSet|1": 1,
    "Parsek.PartStateSeeder::EmitOpenBurstStops": 1,
-   "Parsek.PartStateSeeder::EmitSeedEvents": 8,
+   "Parsek.PartStateSeeder::EmitSeedEvents": 9,
    "Parsek.Patches.VesselCycleReFlySwitchPatch::RunCycle": 1,
    "Parsek.TestCommands.PartParityAirContext::AdvanceCase": 4,
    "Parsek.TestCommands.PartParityAirContext::ArmChute": 2,
@@ -299,16 +300,16 @@
   "BgRecorder": {
    "helperSites": 7,
    "levels": {
-    "INFO": 85,
-    "VERBOSE": 111,
-    "WARN": 24,
+    "INFO": 87,
+    "VERBOSE": 112,
+    "WARN": 27,
     "mixed": 6
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 225
+    "Recording": 231
    },
-   "sites": 226
+   "sites": 232
   },
   "Boundary": {
    "levels": {
@@ -405,16 +406,17 @@
    "sites": 10
   },
   "ChainTip": {
+   "helperSites": 1,
    "levels": {
     "ERROR": 1,
-    "INFO": 4,
+    "INFO": 5,
     "VERBOSE": 1,
     "WARN": 4
    },
    "modules": {
-    "Recording": 10
+    "Recording": 11
    },
-   "sites": 10
+   "sites": 11
   },
   "ChainTipCargo": {
    "levels": {
@@ -909,12 +911,12 @@
    "levels": {
     "INFO": 3,
     "VERBOSE": 4,
-    "WARN": 6
+    "WARN": 7
    },
    "modules": {
-    "Crew": 13
+    "Crew": 14
    },
-   "sites": 13
+   "sites": 14
   },
   "CrewMove": {
    "levels": {
@@ -1337,17 +1339,27 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 261,
+    "INFO": 262,
     "VERBOSE": 212,
-    "WARN": 127
+    "WARN": 128
    },
    "modules": {
-    "Controllers": 577,
+    "Controllers": 579,
     "Ghost": 8,
     "Logistics": 16,
     "Recording": 2
    },
-   "sites": 603
+   "sites": 605
+  },
+  "FlightCutShort": {
+   "levels": {
+    "INFO": 4,
+    "WARN": 1
+   },
+   "modules": {
+    "Controllers": 5
+   },
+   "sites": 5
   },
   "FlightGhostPosition": {
    "levels": {
@@ -1727,15 +1739,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 248,
+    "VERBOSE": 256,
     "WARN": 23
    },
    "modules": {
-    "Ghost": 276,
+    "Ghost": 284,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 278
+   "sites": 286
   },
   "GhostWarpFx": {
    "levels": {
@@ -1769,17 +1781,18 @@
    "sites": 4
   },
   "Ghoster": {
+   "helperSites": 1,
    "levels": {
     "ERROR": 6,
-    "INFO": 25,
+    "INFO": 26,
     "VERBOSE": 30,
     "WARN": 15
    },
    "modules": {
     "Controllers": 20,
-    "Ghost": 56
+    "Ghost": 57
    },
-   "sites": 76
+   "sites": 77
   },
   "GravityHack": {
    "levels": {
@@ -2047,13 +2060,13 @@
   "KerbalsModule": {
    "levels": {
     "INFO": 36,
-    "VERBOSE": 85,
+    "VERBOSE": 87,
     "WARN": 14
    },
    "modules": {
-    "Crew": 135
+    "Crew": 137
    },
-   "sites": 135
+   "sites": 137
   },
   "KscActionResearchInGame": {
    "levels": {
@@ -2063,6 +2076,16 @@
     "InGameTests": 1
    },
    "sites": 1
+  },
+  "KscGhostPosition": {
+   "levels": {
+    "INFO": 2,
+    "WARN": 1
+   },
+   "modules": {
+    "InGameTests": 3
+   },
+   "sites": 3
   },
   "KspStatePatcher": {
    "helperSites": 6,
@@ -3565,15 +3588,15 @@
   "RivalLane": {
    "levels": {
     "ERROR": 2,
-    "INFO": 7,
-    "VERBOSE": 9,
-    "WARN": 3
+    "INFO": 9,
+    "VERBOSE": 12,
+    "WARN": 4
    },
    "modules": {
-    "Controllers": 5,
-    "RaceWorld": 16
+    "Controllers": 6,
+    "RaceWorld": 21
    },
-   "sites": 21
+   "sites": 27
   },
   "RivalStore": {
    "levels": {
@@ -3781,13 +3804,14 @@
   },
   "Snapshot": {
    "levels": {
-    "VERBOSE": 1,
-    "WARN": 1
+    "VERBOSE": 2,
+    "WARN": 2
    },
    "modules": {
-    "Ghost": 2
+    "Ghost": 2,
+    "Recording": 2
    },
-   "sites": 2
+   "sites": 4
   },
   "SnapshotSidecarTest": {
    "levels": {
@@ -4213,19 +4237,19 @@
    "sites": 34
   },
   "TestRunner": {
-   "helperSites": 9,
+   "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 502,
+    "INFO": 510,
     "VERBOSE": 237,
-    "WARN": 195,
+    "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 949,
+    "InGameTests": 958,
     "TestCommands": 1
    },
-   "sites": 950
+   "sites": 959
   },
   "TestSub": {
    "levels": {
@@ -4519,19 +4543,19 @@
   "Zone": {
    "levels": {
     "INFO": 1,
-    "VERBOSE": 10
+    "VERBOSE": 11
    },
    "modules": {
     "Controllers": 8,
-    "Ghost": 3
+    "Ghost": 4
    },
-   "sites": 11
+   "sites": 12
   }
  },
  "totals": {
-  "forwarders": 78,
-  "nonLiteralSites": 235,
-  "sites": 13157,
-  "tags": 387
+  "forwarders": 79,
+  "nonLiteralSites": 236,
+  "sites": 13204,
+  "tags": 389
  }
 }
