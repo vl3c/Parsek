@@ -230,6 +230,11 @@ namespace Parsek.Tests
         [InlineData("kerbin-changed mod:Kopernicus", "A race needs the stock Kerbin, and a mod changes it in this game.")]
         [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
         [InlineData("link-invalid:raceId", "Its race data cannot be read.")]
+        [InlineData("content-table-unknown", "It was made with a newer version of Parsek.")]
+        [InlineData("content-differs Mun is made of cheese.", "This game cannot be played without scoring, and your KSP is not like "
+            + "the stock one. Mun is made of cheese.")]
+        [InlineData("content-not-confirmed", "Your KSP is not like the stock one, so your flights would not score. "
+            + "Open it from the main menu to choose.")]
         public void TheMessage_SaysWhy(string reason, string why)
         {
             Assert.Equal("This Space Race save was not loaded, and nothing in it was changed. " + why,

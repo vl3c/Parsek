@@ -2400,9 +2400,52 @@ holds or uses it changed. On `mp/r1-followups` (2026-12-23) a panel's `sunTracki
 as stock reads it: first line or last, key by key (the plan lists them). `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
 renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
 in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
-and load is R1-20.
+and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
+
+## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and
+the counted ones with other values; `RaceWorld/UncountedPartsWarning.cs` posts one screen message with
+up to three part titles as the player's vessel leaves the launch site and when a dock or an engineer
+brings another such part. Stowed parts are read as well, launch clamps never.
+
+Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTENT-CHECK), so its flights
+do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
+rule, which goes by the ghost snapshot.
+
+Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), once a table is committed.
+
+Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
+
+## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree and parts are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
+multipliers, resources and counted parts that `RaceWorld/ContentProbe.cs` reads, once per process, with
+the table the game names. It is asked before a create or a join makes anything and before a save's
+first scene. Where play without scoring is allowed the player is asked in stock's confirmation dialog,
+with the first three differences; where it is not, the game is refused. `RaceSession.ContentDiff` has
+the accepted difference for the launch warning (R1-22) and the export (R3E-25).
+
+Decided in it:
+
+- **A question answers later, so the start is asked twice.** `ParsekRaceContentGate` turns the start
+  back, and Continue starts the same game with a pass that lives for that one call.
+- **What a player lacks is no difference:** a counted part, an upgrade or an experiment that is not
+  installed. Without an expansion they are missing, and there is less to score with.
+- **Only the main menu asks.** A race save loaded from inside another game (no stock button does it)
+  is turned back to the main menu with a message that says to open it there. F9 and the pause menu's
+  Load never pass `Game.Start`, so they are not asked either.
+- **The Create page's `Check` and `Next` do not judge the content:** whether the game allows play
+  without scoring is on the second page.
+- **If the dialog cannot be built, the save loads** and the text is a screen message.
+
+Owed: RACE-9 (`ContentProbeMatchesRnD`); once a table is committed, the second `Game.Start` after
+Continue at the main menu (SITES-2, T-41's RACE-15), the refused load (T-42's RACE-17), and the
+question on the Create and Join pages (a step of RACE-19 on an install that differs).
+
+Gates: `RaceContentCheckTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
 
 ## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
 

@@ -41,13 +41,18 @@ namespace Parsek
         bool CheckCreate(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason);
 
         /// <summary>Makes the race and starts its game.</summary>
-        bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason);
+        /// <param name="confirmUnscored">
+        /// Asked, before anything is made, when this install's tree or parts are not the race's: given
+        /// the text of the question, whether to play without scoring. False gives <see cref="RaceSetupReasons.ContentNotConfirmed"/>.
+        /// </param>
+        bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, Func<string, bool> confirmUnscored,
+            out string reason);
 
         /// <summary>The race in a shared folder.</summary>
         bool ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason);
 
         /// <summary>Joins a race, or starts over as one of its players, and starts the game.</summary>
-        bool Join(RaceJoinRequest request, out string reason);
+        bool Join(RaceJoinRequest request, Func<string, bool> confirmUnscored, out string reason);
     }
 
     /// <summary>
@@ -71,6 +76,8 @@ namespace Parsek
         private const string Tag = "StartNew";
         internal const string LockId = "ParsekRaceSetup";
         internal const string NamePrefix = "ParsekRaceSetup";
+        private const string UnscoredName = "ParsekRaceSetupUnscored";
+        private const string ChoiceSource = "dialog";
 
         internal const string NotAvailable = "Not available yet.";
         internal const string Searching = "Looking for your multiplayer games...";
@@ -78,7 +85,8 @@ namespace Parsek
         internal const string UseResumeSaved = "Open it with Resume Saved in the main menu.";
 
         // Stock's new game window (decompiled MainMenu.NewGame and CreateNewGameDialog).
-        private const float Width = 500f, ControlWidth = 200f, ControlHeight = 30f, ButtonWidth = 80f;
+        internal const float Width = 500f;
+        private const float ControlWidth = 200f, ControlHeight = 30f, ButtonWidth = 80f;
         private const int WhiteText = 6;
         // Stock's Resume Saved list (decompiled LoadGameDialog.CreateLoadList).
         private const int RowButton = 11, RowTitle = 0, RowDetail = 1, RowDate = 2;
@@ -319,6 +327,55 @@ namespace Parsek
                 ParsekLog.Warn(Tag, "Window " + dialog.name + " could not be built: half-built windows closed=" + closed);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Asks in stock's confirmation dialog, in the page's place. Its answers run with the question
+        /// still open, so each must show a page or close the setup.
+        /// </summary>
+        private void Ask(string name, string text, string title, string yes, Action onYes, Action onNo, float width = 0f)
+        {
+            PopupDialog question = OpenQuestion(name, text, title, yes, onYes, onNo, width), page = Popup;
+            Popup = question;
+            Dismiss(page);
+        }
+
+        protected virtual PopupDialog OpenQuestion(string name, string text, string title, string yes, Action onYes, Action onNo, float width)
+        {
+            PopupDialog question = SpawnQuestion(name, text, title, yes, onYes, onNo, width);
+            question.onDestroy.AddListener(() => OnWindowGone(question));
+            return question;
+        }
+
+        /// <summary>Stock's confirmation dialog; Escape is a no. <paramref name="width"/> 0: as wide as stock makes it.</summary>
+        internal static PopupDialog SpawnQuestion(string name, string text, string title, string yes, Action onYes, Action onNo, float width)
+        {
+            var buttons = new DialogGUIBase[]
+            {
+                new DialogGUIButton(yes, () => onYes(), true), new DialogGUIButton(CancelText, () => onNo(), true),
+            };
+            PopupDialog question = SpawnWhole(width > 0f ? new MultiOptionDialog(name, text, title, null, width, buttons)
+                : new MultiOptionDialog(name, text, title, null, buttons), null, null);
+            question.OnDismiss = () => onNo();
+            MenuNavigation.SpawnMenuNavigation(question.gameObject, Navigation.Mode.Vertical, true);
+            return question;
+        }
+
+        /// <summary>
+        /// The warning before a game that will not score. Continue does it all again with the text the
+        /// player has accepted; anything else comes back to the page with nothing made.
+        /// </summary>
+        private void AskUnscored(string text, Action goOn)
+        {
+            Ask(UnscoredName, text, RaceSetupText.UnscoredTitle, RaceSetupText.UnscoredYes, () =>
+            {
+                RaceContentCheck.LogChoice(true, ChoiceSource);
+                goOn();
+            }, () =>
+            {
+                RaceContentCheck.LogChoice(false, ChoiceSource);
+                ShowOrStock(null);
+            }, Width);
         }
 
         private void Finish(PopupDialog window)

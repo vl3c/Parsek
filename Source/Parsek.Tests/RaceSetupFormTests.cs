@@ -119,7 +119,9 @@ namespace Parsek.Tests
                 RaceSetupText.Reasons.Keys.OrderBy(r => r, StringComparer.Ordinal));
             foreach (string reason in RaceSetupReasons.All)
             {
-                string line = RaceSetupText.ForReason(reason + " io:IOException");
+                // The one detail that is the player's to read.
+                string detail = reason == RaceSetupReasons.ContentDiffers ? "" : " io:IOException";
+                string line = RaceSetupText.ForReason(reason + detail);
                 Assert.Equal(RaceSetupText.Reasons[reason], line);
                 Assert.True(line.EndsWith(".", StringComparison.Ordinal) || line.EndsWith("game", StringComparison.Ordinal), line);
                 // A sentence, never the token of the log.

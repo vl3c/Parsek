@@ -480,6 +480,17 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandLoadGame.PlayerLoadArgInvalidReason, r.Reason);
         }
 
+        [Theory]
+        [InlineData("unscoredConfirm=Continue")]
+        [InlineData("unscoredConfirm=yes")]
+        [InlineData("unscoredConfirm=")]
+        public void LoadGame_UnscoredConfirm_BadValue_Rejects_ArgInvalid(string argToken)
+        {
+            var r = TestCommandDispatcher.DecideDispatch(CmdArgs("LoadGame", argToken), MainMenu());
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal(TestCommandLoadGame.UnscoredConfirmArgInvalidReason, r.Reason);
+        }
+
         // ----- S4.4: RecordingState awaitRecorderLive=refly -----
         //
         // A named-condition wait: defer until a recorder AND a re-fly marker are live.

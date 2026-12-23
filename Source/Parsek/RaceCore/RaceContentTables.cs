@@ -26,6 +26,9 @@ namespace Parsek
 
         private static string[] ids;
 
+        /// <summary>Test seam: one more table this build knows, which no resource holds.</summary>
+        internal static RaceContentTable ExtraForTesting;
+
         /// <summary>Oldest first.</summary>
         internal static string[] Ids => ids ?? (ids = SortIds(typeof(RaceContentTables).Assembly.GetManifestResourceNames()));
 
@@ -34,14 +37,14 @@ namespace Parsek
 
         internal static bool IsKnown(string id)
         {
-            return Array.IndexOf(Ids, id) >= 0;
+            return Array.IndexOf(Ids, id) >= 0 || (ExtraForTesting != null && ExtraForTesting.Id == id);
         }
 
         /// <summary>False when <paramref name="id"/> is not <see cref="IsKnown"/>.</summary>
         internal static bool TryGet(string id, out RaceContentTable table)
         {
-            table = null;
-            if (!IsKnown(id) || loaded.TryGetValue(id, out table))
+            table = ExtraForTesting != null && ExtraForTesting.Id == id ? ExtraForTesting : null;
+            if (table != null || !IsKnown(id) || loaded.TryGetValue(id, out table))
                 return table != null;
             string reason;
             if (!RaceContentTable.TryParse(ReadResource(id), out table, out reason) || table.Id != id)

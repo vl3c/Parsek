@@ -1,0 +1,152 @@
+using System;
+using System.Runtime.CompilerServices;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The tree and part check before a race save's first scene (multiplayer plan R1-20), part of
+    /// <see cref="ParsekRaceBoot.AllowsStart"/>. A race that allows play without scoring asks the player
+    /// in stock's confirmation dialog, which answers later: the start is turned back meanwhile and
+    /// asked again on Continue.
+    ///
+    /// <para>Decompiled KSP 1.12.5: F9 and the pause menu's Load do not go through <c>Game.Start</c>, so
+    /// they never come here; and the race that runs already has its answer.</para>
+    /// </summary>
+    internal static class ParsekRaceContentGate
+    {
+        internal const string SourceDialog = "dialog";
+        internal const string SourceSeam = "seam";
+        internal const string LockId = "ParsekRaceContent";
+        private const string DialogName = "ParsekRaceContentWarning";
+        private const string Tag = "Race";
+
+        // The game whose start goes on without a question, and the automation seam's answer: each only
+        // for as long as the one call of Game.Start runs.
+        private static Game passFor;
+        private static bool seamContinues;
+
+        /// <summary>Set once, by the automation seam as it arms: nobody is there to click a dialog.</summary>
+        private static bool seamArmed;
+
+        /// <summary>Test seam: replaces stock's dialog; gets the text, and what Continue and Cancel do.</summary>
+        internal static Action<string, Action, Action> ShowForTesting;
+
+        internal static void ArmForSeam()
+        {
+            seamArmed = true;
+        }
+
+        internal static void ResetForTesting()
+        {
+            passFor = null;
+            seamContinues = false;
+            seamArmed = false;
+            ShowForTesting = null;
+        }
+
+        /// <summary>Starts <paramref name="game"/>, whose player has already chosen to play without scoring.</summary>
+        internal static void StartAccepted(Game game, Action start)
+        {
+            passFor = game;
+            try
+            {
+                start();
+            }
+            finally
+            {
+                passFor = null;
+            }
+        }
+
+        /// <summary>Starts a game with the seam's answer to the question it may bring up.</summary>
+        internal static void StartForSeam(bool goOn, Action start)
+        {
+            seamContinues = goOn;
+            try
+            {
+                start();
+            }
+            finally
+            {
+                seamContinues = false;
+            }
+        }
+
+        /// <summary>
+        /// Null when nothing of the tree and the parts keeps the game from starting, else the reason.
+        /// <paramref name="waits"/>: it is no refusal yet, the player has been asked.
+        /// </summary>
+        /// <param name="askAgain">What Continue does.</param>
+        internal static string Judge(Game game, RaceLink link, bool bypassEntryCost, bool atMainMenu, Action askAgain, out bool waits)
+        {
+            waits = false;
+            if (link.ContentTableId == null || (passFor != null && ReferenceEquals(passFor, game))
+                || (RaceGate.HasRaceMark && RaceGate.SameLink(RaceGate.CurrentLink, link)))
+                return null;
+            if (!RaceContentTables.IsKnown(link.ContentTableId))
+                return RaceSetupReasons.ContentTableUnknown;
+            bool asked = false;
+            string reason = RaceContentCheck.Ask(link.ContentTableId, ContentProbe.DiffFor(link, bypassEntryCost), link.AllowUnscoredPlay, text =>
+            {
+                if (seamArmed)
+                {
+                    RaceContentCheck.LogChoice(seamContinues, SourceSeam);
+                    return seamContinues;
+                }
+                // Nowhere else: the scene the player is in belongs to a game that is gone.
+                if (!atMainMenu)
+                    return false;
+                asked = Show(text, askAgain);
+                // Without a window nobody could ever start the save.
+                return !asked;
+            });
+            waits = asked;
+            return reason;
+        }
+
+        private static bool Show(string text, Action askAgain)
+        {
+            Action goOn = () =>
+            {
+                Unlock();
+                RaceContentCheck.LogChoice(true, SourceDialog);
+                askAgain();
+            }, cancel = () =>
+            {
+                Unlock();
+                RaceContentCheck.LogChoice(false, SourceDialog);
+            };
+            try
+            {
+                if (ShowForTesting != null)
+                    ShowForTesting(text, goOn, cancel);
+                else
+                    ShowDialog(text, goOn, cancel);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Unlock();
+                ParsekLog.Error(Tag, "Content warning: no window, the game starts without the question: " + ex);
+                ParsekLog.ScreenMessage(text, RaceLoadRefusal.MessageSeconds);
+                return false;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowDialog(string text, Action goOn, Action cancel)
+        {
+            InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
+            PopupDialog window = RaceSetupDialog.SpawnQuestion(DialogName, text, RaceSetupText.UnscoredTitle, RaceSetupText.UnscoredYes,
+                goOn, cancel, RaceSetupDialog.Width);
+            // A lock left behind by a window that a mod closed would keep the menu dead.
+            window.onDestroy.AddListener(Unlock);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Unlock()
+        {
+            InputLockManager.RemoveControlLock(LockId);
+        }
+    }
+}

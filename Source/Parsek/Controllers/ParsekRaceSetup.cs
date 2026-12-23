@@ -23,7 +23,8 @@ namespace Parsek
         bool Mark(RaceLink link, out string detail);
 
         /// <summary>False when the start was turned back (<see cref="ParsekRaceBoot.AllowsStart"/>).</summary>
-        bool Start();
+        /// <param name="unscoredAccepted">The player has accepted to play without scoring, so the start does not ask him again.</param>
+        bool Start(bool unscoredAccepted);
 
         /// <summary>Removes the save again. False when some of it is still there.</summary>
         bool Discard();
@@ -87,20 +88,50 @@ namespace Parsek
         /// then neither a save nor a race is left behind; except <see cref="RaceSetupReasons.StartFailed"/>,
         /// when both are whole and the save opens from the menu.
         /// </summary>
+        /// <param name="confirmUnscored">
+        /// Given the text of the warning when this install's tree or parts are not the race's
+        /// (<see cref="RaceContentCheck"/>): whether to play without scoring. Asked before anything is made.
+        /// </param>
         internal static bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters,
-            string flagUrl, out RaceCreatePlan plan, out string reason)
+            string flagUrl, Func<string, bool> confirmUnscored, out RaceCreatePlan plan, out string reason)
         {
             IRaceSharedFolder shared;
             return TryPrepare(request, mode, parameters, out plan, out shared, out reason)
-                && Run(plan, new NewRaceSave(plan.SaveName, mode, parameters, flagUrl), shared, out reason);
+                && Run(plan, new NewRaceSave(plan.SaveName, mode, parameters, flagUrl), shared, out reason,
+                    DiffOf(plan, parameters), confirmUnscored);
         }
 
-        /// <summary>Every check of a join or a start over, with nothing made.</summary>
-        internal static bool TryPrepareJoin(RaceJoinRequest request, out RaceJoinPlan plan, out string reason)
+        /// <summary>
+        /// Every check of a join or a start over, with nothing made, the tree and the parts included.
+        /// </summary>
+        internal static bool TryPrepareJoin(RaceJoinRequest request, Func<string, bool> confirmUnscored, out RaceJoinPlan plan,
+            out string reason)
         {
             GameParameters parameters;
-            IRaceSharedFolder shared;
-            return TryPrepareJoin(request, out plan, out parameters, out shared, out reason);
+            return TryPrepareJoin(request, out plan, out parameters, out _, out reason)
+                && CheckContent(plan, parameters, confirmUnscored, out reason);
+        }
+
+        /// <summary>
+        /// The check of the tree and the parts alone, as the first step of <see cref="Run"/> makes it.
+        /// Not one of <see cref="TryPrepare"/>'s: the Create page asks those before the player has said
+        /// whether his game allows play without scoring.
+        /// </summary>
+        internal static bool CheckContent(RaceSavePlan plan, GameParameters parameters, Func<string, bool> confirmUnscored,
+            out string reason)
+        {
+            reason = AskContent(plan, DiffOf(plan, parameters), confirmUnscored);
+            return Accept(plan.Action, reason);
+        }
+
+        private static string AskContent(RaceSavePlan plan, RaceContentDiff content, Func<string, bool> confirmUnscored)
+        {
+            return RaceContentCheck.Ask(plan.Link.ContentTableId, content, plan.Link.AllowUnscoredPlay, confirmUnscored);
+        }
+
+        private static RaceContentDiff DiffOf(RaceSavePlan plan, GameParameters parameters)
+        {
+            return ContentProbe.DiffFor(plan.Link, parameters.Difficulty.BypassEntryPurchaseAfterResearch);
         }
 
         private static bool TryPrepareJoin(RaceJoinRequest request, out RaceJoinPlan plan,
@@ -121,8 +152,16 @@ namespace Parsek
         /// </summary>
         internal static bool TryReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
         {
-            reason = ReadRace(folder, out view, out install, out _, out _)
+            GameParameters parameters;
+            reason = ReadRace(folder, out view, out install, out parameters, out _)
                 ?? RaceInstallCheck.Check(view.Race, install);
+            if (reason == null)
+            {
+                RaceManifest race = view.Race;
+                // Only the refusal: a race that may be played anyway asks when the player joins.
+                reason = RaceContentCheck.Ask(race.ContentTableId, ContentProbe.DiffFor(race.ContentTableId, race.GameMode,
+                    race.PartSets, parameters.Difficulty.BypassEntryPurchaseAfterResearch), race.AllowUnscoredPlay, text => true);
+            }
             return Accept("Join", reason);
         }
 
@@ -151,7 +190,8 @@ namespace Parsek
         /// reason, and then nothing is left behind, as for <see cref="Create"/>. When somebody else took
         /// the seat meanwhile, the join is undone and made again with the next free one.
         /// </summary>
-        internal static bool Join(RaceJoinRequest request, string flagUrl, out RaceJoinPlan plan, out string reason)
+        internal static bool Join(RaceJoinRequest request, string flagUrl, Func<string, bool> confirmUnscored,
+            out RaceJoinPlan plan, out string reason)
         {
             RaceJoinPlan joined = null;
             reason = TryForASeat(() =>
@@ -160,7 +200,8 @@ namespace Parsek
                 IRaceSharedFolder shared;
                 string why;
                 if (TryPrepareJoin(request, out joined, out parameters, out shared, out why))
-                    Run(joined, new NewRaceSave(joined.SaveName, ModeOf(joined.Link.GameMode), parameters, flagUrl), shared, out why);
+                    Run(joined, new NewRaceSave(joined.SaveName, ModeOf(joined.Link.GameMode), parameters, flagUrl), shared, out why,
+                        DiffOf(joined, parameters), confirmUnscored);
                 return why;
             });
             plan = joined;
@@ -186,10 +227,14 @@ namespace Parsek
         }
 
         /// <summary>The writes, in order, and their undoing.</summary>
-        internal static bool Run(RaceSavePlan plan, IRaceNewSave save, IRaceSharedFolder shared, out string reason)
+        /// <param name="content">How this install differs from the race's tree and parts; null: it does not.</param>
+        /// <param name="confirmUnscored">As <see cref="Create"/>'s; only asked when something differs.</param>
+        internal static bool Run(RaceSavePlan plan, IRaceNewSave save, IRaceSharedFolder shared, out string reason,
+            RaceContentDiff content = null, Func<string, bool> confirmUnscored = null)
         {
+            content = content ?? RaceContentDiff.None;
             // Asked here and not trusted from the check: from the next line on the folder is ours to remove.
-            reason = save.Exists ? RaceSetupReasons.SaveExists : null;
+            reason = save.Exists ? RaceSetupReasons.SaveExists : AskContent(plan, content, confirmUnscored);
             if (!Accept(plan.Action, reason))
                 return false;
             string detail = null, step = RaceSetupReasons.SaveNotCreated, wrote = "save";
@@ -246,7 +291,7 @@ namespace Parsek
                 plan.Link.ContentTableId ?? "none", plan.Link.AllowUnscoredPlay ? "on" : "off", wrote, plan.LogTail));
             try
             {
-                if (!save.Start())
+                if (!save.Start(content.Any))
                 {
                     // The refusal has told the player and the log why.
                     reason = RaceSetupReasons.StartFailed;
@@ -384,9 +429,15 @@ namespace Parsek
                 return detail == null;
             }
 
-            public bool Start()
+            public bool Start(bool unscoredAccepted)
             {
-                return NewSaveStarter.StartGame(game);
+                bool started = false;
+                Action start = () => started = NewSaveStarter.StartGame(game);
+                if (unscoredAccepted)
+                    ParsekRaceContentGate.StartAccepted(game, start);
+                else
+                    start();
+                return started;
             }
 
             public bool Discard()

@@ -107,7 +107,7 @@ namespace Parsek
                 WhiteLabel(RaceSetupText.UnscoredPlay),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 WhiteLabel(() => createAnswer),
-                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", CreateNow)),
+                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };
         }
 
@@ -133,20 +133,29 @@ namespace Parsek
             Press(RaceSetupAct.Next);
         }
 
-        private void CreateNow()
+        /// <param name="accepted">The warning the player has answered with Continue; null from the page.</param>
+        private void CreateNow(string accepted)
         {
             RaceCreateRequest request;
-            string problem, reason;
+            string problem, reason, warning = null;
             if (create.TryRequest(out request, out problem))
             {
-                if (host.Create(request, mode, difficulty, out reason))
+                if (host.Create(request, mode, difficulty, text => (warning = text) == accepted, out reason))
                 {
                     Press(RaceSetupAct.Started);
+                    return;
+                }
+                if (reason == RaceSetupReasons.ContentNotConfirmed)
+                {
+                    createAnswer = " ";
+                    AskUnscored(warning, () => CreateNow(warning));
                     return;
                 }
                 problem = RaceSetupText.ForReason(reason);
             }
             createAnswer = Problem(problem);
+            if (accepted != null)
+                ShowOrStock(Popup);
         }
 
         private DialogGUIToggle ModeToggle(Game.Modes choice)

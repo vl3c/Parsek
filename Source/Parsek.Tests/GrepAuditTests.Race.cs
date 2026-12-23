@@ -1827,6 +1827,8 @@ namespace Parsek.Tests
                 "the log line of each scene request, and the space center sites the entered game wants: both hold while Parsek is inert"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
                 "the same log line, which prints both answers; and the race session and the race-only facts, which live while the race is active"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceContentGate.cs", "HasRaceMark",
+                "a load of the race that is loaded has been asked; what Parsek does in it is no matter"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
                 "compares the loaded mark with the one decided at the scene request; identity, not activity"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "HasRaceMark",

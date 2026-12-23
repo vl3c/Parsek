@@ -2860,19 +2860,19 @@
   "Race": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 6,
-    "INFO": 29,
+    "ERROR": 8,
+    "INFO": 30,
     "VERBOSE": 4,
     "WARN": 10,
     "mixed": 2
    },
    "modules": {
-    "Controllers": 28,
+    "Controllers": 25,
     "Patches": 2,
-    "RaceCore": 3,
-    "RaceWorld": 18
+    "RaceCore": 5,
+    "RaceWorld": 21
    },
-   "sites": 51
+   "sites": 53
   },
   "RaceDevInGame": {
    "levels": {
@@ -4141,12 +4141,12 @@
     "ERROR": 182,
     "INFO": 476,
     "VERBOSE": 52,
-    "WARN": 443
+    "WARN": 444
    },
    "modules": {
-    "TestCommands": 1153
+    "TestCommands": 1154
    },
-   "sites": 1153
+   "sites": 1154
   },
   "TestHelper": {
    "helperSites": 1,

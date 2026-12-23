@@ -112,8 +112,8 @@ namespace Parsek.Tests.Race
 
         private const string Subscribes = "adds or removes the gate's own handlers at the game's start and end; ";
 
-        private const string OnlyInASession = "heard only between RaceSession's Attach and Detach, which an active race alone "
-            + "gets; the category RaceLooks drives a dresser of its own in any save";
+        private const string OnlyInASession = "heard only between RaceSession's Attach and Detach, which an active race alone gets";
+        private const string LooksOnlyInASession = OnlyInASession + "; the category RaceLooks drives a dresser of its own in any save";
 
         private static readonly Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.Ordinal)
         {
@@ -185,7 +185,8 @@ namespace Parsek.Tests.Race
                 "RaceLoadGatePatch.Prefix", new Entry
                 {
                     Ungated = "runs before the gate's decision for the game it may turn back; a game without a mark starts after one look",
-                    Invoke = v => { if (v.Mark == null) Assert.Null(ParsekRaceBoot.RefuseStart(v.Facts(), "SPACECENTER")); },
+                    Invoke = v => { if (v.Mark == null) Assert.Null(ParsekRaceBoot.RefuseStart(v.Facts(), "SPACECENTER",
+                        link => throw new InvalidOperationException("the parts were asked about"))); },
                 }
             },
             {
@@ -269,8 +270,11 @@ namespace Parsek.Tests.Race
                     Invoke = v => new RaceSitesWorld().TintNewBuilding(null, 0),
                 }
             },
-            { "RaceLooks.OnKerbalAdded", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
-            { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "RaceLooks.OnKerbalAdded", new Entry { Ungated = LooksOnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = LooksOnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "UncountedPartsWarning.HandleFlightReady", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "UncountedPartsWarning.HandleSituationChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "UncountedPartsWarning.HandleVesselModified", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };
 
         // The held option goes by the mark, so a race save keeps it off while Parsek is off.

@@ -36,18 +36,10 @@ namespace Parsek.InGameTests
                 dump.AddUpgrade(upgrade);
             foreach (ConfigNode experiment in GameDatabase.Instance.GetConfigNodes("EXPERIMENT_DEFINITION"))
                 dump.AddExperiment(experiment);
-            foreach (CelestialBody body in FlightGlobals.Bodies)
-            {
-                CelestialBodyScienceParams s = body.scienceValues;
-                dump.AddBody(body.bodyName, s.LandedDataValue, s.SplashedDataValue, s.FlyingLowDataValue, s.FlyingHighDataValue,
-                    s.InSpaceLowDataValue, s.InSpaceHighDataValue, s.RecoveryValue);
-            }
+            foreach (KeyValuePair<string, string> body in ContentProbe.ReadBodies())
+                dump.AddBody(body.Key, body.Value);
 
-            // As the game holds them: of two definitions of one name stock keeps the first (PartResourceDefinitionList.Add).
-            var resources = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (PartResourceDefinition r in PartResourceLibrary.Instance.resourceDefinitions)
-                resources[GameplayFingerprint.Clean(r.name)] = RaceContentTable.ResourceValues(r.density, r.unitCost, r.specificHeatCapacity,
-                    r.resourceFlowMode.ToString(), r.resourceTransferMode.ToString());
+            Dictionary<string, string> resources = ContentProbe.ReadResources();
             foreach (KeyValuePair<string, string> r in resources.OrderBy(r => r.Key, StringComparer.Ordinal))
                 dump.AddResource(r.Key, r.Value);
 
