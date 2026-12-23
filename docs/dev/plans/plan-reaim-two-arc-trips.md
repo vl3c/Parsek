@@ -1,7 +1,7 @@
 # Plan: looped trips with a big burn, a long stay or a fast path round the Sun
 
 Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 to 3 are BUILT 2026-12-23 and on for loops
-switched on in 1.0.6 whose flight ends in orbit; no released version writes the key that says so
+switched on in 1.0.6; of step 4 the landings are built the same day (section 8). No released version writes the key that says so
 (`loopTrueWindowsFromUT`). V20M flew green on both launches with the ship's attitude in the burn
 (`2026-12-23_1202`), V20K and OC-2 green the same day; V20T is owed (section 8). Step S5 of
 `plan-1-0-6-loops-and-routes-sequence.md`, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, weaknesses W3b, W3c and W3d
@@ -122,7 +122,8 @@ recorded burn's own bend plus 30 (`KeptFirstLeg.BendsTooFar`). Whole turns of th
 percent: `moho2` burns at 95 percent of the clock but 58 percent of the trip, and aims in every launch. The loop
 is first worked out unseen on copies of its values, so a refused one never differs from today's; its one line is
 `kept first leg: mission='<name>' member=<id> loop=aimed|refused reason=<r> exitUT= burnUT= burnAt= stayTurns= orbits=`.
-Loop reasons: `burn-late`, `arrival-<why>` (`arrival-landing` until step 4), `stay-of-a-turn` (step 4),
+Loop reasons: `burn-late`, `arrival-<why>` (a landing the descent trigger times, a station, a moon tour; any other
+landing is aimed, below), `stay-of-a-turn`,
 `launch-moon`, `cut-in-the-stay`, `launch-<why>` (`other-recording-round-the-sun` among them: only the ship's own
 Sun leg is turned). Launch reasons: `burn-turn`, `kept-leg-state`, `assemble`, and the solver's own.
 
@@ -281,7 +282,7 @@ a re-aimed window never draws samples round the Sun.
 - A launch that turns in place is not moved by its turn, so the first launch may go as soon as the loop is on:
   the first-launch floor leaves out the day an early liftoff can take (`FirstDepartureNotBeforeUT`).
 - The loop's build line ends in `refusedLaunches=<n>/11`: the first 11 launches solved unseen, nothing kept.
-- Of the committed fixtures only `kerbin-return-recorded` changes (`OnlyTheReturnFromJoolChanges`). A committed
+- Of the committed fixtures only `kerbin-return-recorded` changes (`OnlyTheTripsWithABigBurnChange`). A committed
   fixture that launches from the ground, burns round the Sun and ends in orbit does not exist; the first real flight of
   that shape is a recording lane or waits for step 4.
 
@@ -295,6 +296,22 @@ a re-aimed window never draws samples round the Sun.
   (`KeptFirstLeg.ThrustTurn`: 5.2 to 19.6 degrees in windows 0 to 10), from the first sample of the burn to its end.
   The coasts before and after it lead with the recorded end of the ship (here: engines ahead). The rule for every
   turned arrival is section 5.5 of `docs/dev/design-ghost-attitude-seams.md`.
+
+**Built 2026-12-23 (step 4, landings).** `ReaimKeptFirstLegLandingTests`, `ReaimKeptFirstLegReaderTests`.
+
+- A landing no longer refuses the loop. `KeptFirstLeg.ArrivalRefusal` answers what may still refuse it, and the build
+  line of an aimed loop says `arrival=turned`, or why the arrival keeps its place (`arrival=moon-pass` for `duna3`).
+- An arrival that may turn meets the solved arc at the sphere's edge, with the landing turn's own wait: `duna3` without
+  its pass of Ike and the stage it left there reads 0 m at the edge in launches 0 to 10.
+- An arrival that may not is aimed at the target's centre (`ShellInputs.ToCentre`, the fold included), as every aimed
+  flight is whose arrival is refused. `duna3`, launches 0 to 10, today against now: Kerbin's edge up to 27,000,000 km
+  against 0; Duna's edge 4,800,000 to 41,400,000 km against 47,920 km, one sphere of Duna; the burn and the kept joins 0.
+  One ship every 2 windows instead of 20 at once. The burn turns the path by at most 4.9 degrees at 843 to 1125 m/s.
+- The landing comes down over the recorded ground: the arrival hold lines Duna's day up with the recorded one, and the
+  whole descent is flown at whole Duna days after the recording (0.00000 degrees off in 11 launches).
+- A window of a kept first leg names its samples at the target although its arrival did not turn
+  (`ReaimPlaybackResolver.ResolveForFrame`): the capture burn is flown instead of the ship standing still, and the plan
+  of the ship's attitude reads the recording. The nose stays within 0.05 degrees of the drawn push through `duna3`'s burn.
 
 Recording lanes for
 steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s

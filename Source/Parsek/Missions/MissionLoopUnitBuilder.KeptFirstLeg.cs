@@ -71,7 +71,8 @@ namespace Parsek
                 if (cuts[c].EndUT > decided.KeptLeg.ExitUT && cuts[c].StartUT < decided.KeptLeg.BurnUT)
                     cutEnd = cuts[c].EndUT;
             string reason = decided.KeptLeg.DecideLoop(
-                decided.OrbitArrivalTurnEligible ? null : decided.OrbitArrivalTurnDecline ?? "not-decided",
+                KeptFirstLeg.ArrivalRefusal(ReaimPlaybackResolver.MayTurnArrival(decided), decided.OrbitArrivalTurnDecline,
+                    decided.LandingTurnDecline, descent != null, out string keepsPlace),
                 decided.DepartureTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
                 schedule?.MoonLaunch != null, cutEnd);
             if (!SuppressLogging)
@@ -81,7 +82,8 @@ namespace Parsek
                         ? ReaimPlaybackResolver.CountRefusedKeptLaunches(
                             committed[transferMember].OrbitSegments, decided, schedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
-                        : -1));
+                        : -1,
+                    keepsPlace));
             return reason == null;
         }
 

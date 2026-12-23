@@ -55,12 +55,12 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
         }
 
-        private static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture, Action<List<Recording>> mutate = null)
+        internal static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture, Action<List<Recording>> mutate = null)
             => OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
                 c => { mutate?.Invoke(c); CommittedListOptimizer.PopulateLoopSyncParentIndices(c); },
                 new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), trueWindows: true);
 
-        private static bool Ask(OrbitArrivalTurnFixtureTests.LoadedUnit u, long window,
+        internal static bool Ask(OrbitArrivalTurnFixtureTests.LoadedUnit u, long window,
             out List<OrbitSegment> segments, out ReaimPlaybackResolver.WindowDecision decision)
         {
             Recording t = u.Committed[u.TransferMemberIndex];
@@ -73,24 +73,24 @@ namespace Parsek.Tests
             return aimed;
         }
 
-        private static Orbit OrbitOf(OrbitSegment s, CelestialBody body)
+        internal static Orbit OrbitOf(OrbitSegment s, CelestialBody body)
             => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                 s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body);
 
-        private static Vector3d At(OrbitSegment s, CelestialBody body, double ut) => OrbitOf(s, body).getRelativePositionAtUT(ut);
+        internal static Vector3d At(OrbitSegment s, CelestialBody body, double ut) => OrbitOf(s, body).getRelativePositionAtUT(ut);
 
         // Turned about the pole in the orbits' own frame (+Z).
-        private static Vector3d Turned(Vector3d p, double deg) => OrbitArrivalTurn.RotateAboutPole(p.xzy, deg).xzy;
+        internal static Vector3d Turned(Vector3d p, double deg) => OrbitArrivalTurn.RotateAboutPole(p.xzy, deg).xzy;
 
-        private static double Field(string line, string name)
+        internal static double Field(string line, string name)
             => double.Parse(Regex.Match(line, @"\b" + name + @"=(-?[0-9.]+)").Groups[1].Value, IC);
 
-        private static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit u)
+        internal static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit u)
             => new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u },
                 u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
 
-        private static string Med(List<double> v) { v = v.OrderBy(x => x).ToList(); return v[v.Count / 2].ToString("F1", IC) + " / " + v.Last().ToString("F1", IC); }
+        internal static string Med(List<double> v) { v = v.OrderBy(x => x).ToList(); return v[v.Count / 2].ToString("F1", IC) + " / " + v.Last().ToString("F1", IC); }
 
         // Every hand-over of the drawn path at the instants the unit's clock reaches them, the kept leg against
         // the planet it left, the arrival against the recorded one turned, and the plan's own numbers. The world
@@ -177,18 +177,22 @@ namespace Parsek.Tests
         // recording leads, turned round before the engine lights, and in the burn with its engines pushing the
         // way the drawn path bends, as far off that push as the recorded nose was.
         // catches: the braking burn drawn nose first.
-        [Fact]
-        public void TheBurnRoundTheSun_PushesTheWayThePathBends()
+        [Theory]
+        [InlineData(Return)]
+        [InlineData("duna3-landing-stock")]
+        public void TheBurnRoundTheSun_PushesTheWayThePathBends(string fixture)
         {
             using (var stock = new StockReaimBodies())
             {
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return);
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
                 Recording rec = u.Committed[u.TransferMemberIndex];
                 ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments);
                 CelestialBody sun = stock["Sun"];
                 var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
                 double burnUT = u.Plan.RecordedDepartureUT, ignition = rec.PartEvents.First(
                     e => e.eventType == PartEventType.EngineIgnited && e.ut > u.Plan.RecordedSoiExitUT).ut;
+                double cutoff = rec.PartEvents.Last(e => e.eventType == PartEventType.EngineShutdown && e.ut <= burnUT).ut;
+                Assert.True(cutoff > ignition + 10.0);
                 Vector3d Nose(OrbitSegment s, double ut, UnityEngine.Quaternion ofr)
                 {
                     Orbit o = OrbitOf(s, sun);
@@ -220,11 +224,11 @@ namespace Parsek.Tests
                     Vector3d push = Push(before, after);
                     double worst = 0.0, step = 0.0;
                     UnityEngine.Quaternion last = At(ignition).RecordedFrameRotation;
-                    for (double ut = ignition; ut < burnUT; ut += 0.5)
+                    for (double ut = ignition; ut < cutoff; ut += 0.5)
                     {
                         GhostCoastRun run = At(ut);
-                        Assert.Equal(GhostCoastLeadSource.AsRecorded, run.Source);
-                        Assert.Equal(-1, run.Lead);
+                        Assert.True(run.Source == GhostCoastLeadSource.AsRecorded, run.Source + " at " + ut.ToString("R", IC) + " of " + ignition.ToString("R", IC) + ".." + cutoff.ToString("R", IC) + " run " + run.StartUT + ".." + run.EndUT);
+                        Assert.Equal(recorded.Resolve(ignition - 1.0, was).Lead, run.Lead);
                         Assert.False(run.HasPreTurn);
                         worst = Math.Max(worst, KeptFirstLeg.BendDegrees(Nose(before, ut, run.RecordedFrameRotation), push));
                         step = Math.Max(step, TrajectoryMath.ComputeQuaternionAngleDegrees(last, run.RecordedFrameRotation));
@@ -233,6 +237,7 @@ namespace Parsek.Tests
                     output.WriteLine(string.Format(IC, "window {0}: nose off the push at most {1:F2} deg in the burn, {2:F2} deg a half second", w, worst, step));
                     Assert.InRange(worst, 0.0, recordedOff + 5.0);
                     Assert.True(step < 2.0);
+                    if (fixture != Return) continue; // the coasts below are its own
                     // Every coast leads with the recorded end, and turns into the samples the window draws only.
                     foreach (double ut in new[] { 34000000.0, 37000000.0, burnUT + 1000.0, 45000000.0, 60000000.0, 60380000.0 })
                     {
@@ -375,7 +380,7 @@ namespace Parsek.Tests
 
         // A recorded sample stands over the ground, which has turned since: every reader must put it back by the
         // time and forward by psi, onto the turned orbits.
-        private static int CheckSamples(OrbitArrivalTurnFixtureTests.LoadedUnit u, int index, string body, double beforeUT,
+        internal static int CheckSamples(OrbitArrivalTurnFixtureTests.LoadedUnit u, int index, string body, double beforeUT,
             Func<double, double> liveAt, long k, double psi, double day)
         {
             GhostPlaybackLogic.LoopUnitSet set = SetOf(u.Unit);
@@ -623,7 +628,7 @@ namespace Parsek.Tests
             Assert.Null(Asked(early));
             Assert.Null(Asked(LegOf(8e6, 10e6, (0.0, 8e6, 14e9))));
             Assert.Equal("burn-late", Asked(LegOf(8.01e6, 10e6, (0.0, 8.01e6, 14e9))));
-            Assert.Equal("arrival-landing", Asked(early, arrival: "landing"));
+            Assert.Equal("arrival-moon-tour", Asked(early, arrival: "moon-tour"));
             Assert.Equal("stay-of-a-turn", Asked(LegOf(turn * 1.01, turn * 2, (0.0, turn * 1.01, 14e9))));
             Assert.Null(Asked(LegOf(turn * 0.79, turn, (0.0, turn * 0.79, 14e9))));
             Assert.Equal("launch-moon", Asked(early, moon: true));
@@ -669,19 +674,16 @@ namespace Parsek.Tests
             Assert.False(ReaimPlaybackResolver.TryKeptLegTurn(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
         }
 
-        // The landings wait for step 4: their loop says so and keeps today's look
-        // (OnlyTheReturnFromJoolChanges).
-        [Theory]
-        [InlineData("duna3-landing-stock")]
-        [InlineData("moho2-landing-stock")]
-        public void ALandingAfterTheBurn_KeepsTodaysLook_AndTheLogSaysWhy(string fixture)
+        // A stay of a turn or more waits: its loop says so and keeps today's look (OnlyTheTripsWithABigBurnChange).
+        [Fact]
+        public void ALongStay_KeepsTodaysLook_AndTheLogSaysWhy()
         {
             using (new StockReaimBodies())
             {
                 Listen();
-                Assert.Throws<Xunit.Sdk.XunitException>(() => Load(fixture)); // not aimed
-                Assert.Single(lines, l => l.Contains("kept first leg: mission='" + fixture + "' ") && l.Contains(" loop=refused reason=arrival-landing ")
-                    && l.EndsWith(" - today's look"));
+                Assert.Throws<Xunit.Sdk.XunitException>(() => Load("moho2-landing-stock")); // not aimed
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='moho2-landing-stock' ")
+                    && l.Contains(" loop=refused reason=stay-of-a-turn ") && l.EndsWith(" - today's look"));
             }
         }
 
@@ -791,7 +793,7 @@ namespace Parsek.Tests
 
         // catches: a kept leg on any other flight, and a refused loop that is not today's to the last bit.
         [Fact]
-        public void OnlyTheReturnFromJoolChanges()
+        public void OnlyTheTripsWithABigBurnChange()
         {
             using (new StockReaimBodies())
             {
@@ -805,7 +807,7 @@ namespace Parsek.Tests
                     if (off != Dump(fx, true)) changed.Add(fx);
                 }
                 Assert.True(units > 30, units.ToString(IC));
-                Assert.Equal(new[] { Return }, changed);
+                Assert.Equal(new[] { "duna3-landing-stock", Return }, changed.OrderBy(f => f, StringComparer.Ordinal));
             }
         }
 

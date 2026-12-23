@@ -423,7 +423,10 @@ namespace Parsek.Reaim
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody,
-                    LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds),
+                    // A flight aimed from its burn runs on the recorded clock all the way, so its samples at
+                    // the target stand on the drawn orbits there whether the arrival turned or not.
+                    LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds)
+                        ?? (plan.KeptLeg != null ? plan.TargetBody : null),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
                     plan.KeptLeg != null ? plan.RecordedDepartureUT : double.NaN, resolved.ThrustTurn);
             }
@@ -1286,11 +1289,11 @@ namespace Parsek.Reaim
         // exitVel the recorded escape's launch-body-relative velocity at its SOI exit (.xzy). Null on
         // a turned window, else the first failing reason; live.Shell is the answer either way.
         // fromBurn starts the leg at a ship already round the Sun (its position and velocity, .xzy) and not
-        // at the launch body's centre.
+        // at the launch body's centre; toCentre ends it at the target's centre, for an arrival that may not turn.
         internal static string SolveShellLive(
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
-            TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null)
+            TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null, bool toCentre = false)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1323,6 +1326,7 @@ namespace Parsek.Reaim
                     CentreTiltRepinned = centreTiltRepinned,
                     ExitVel = exitVel,
                     Fold = fold,
+                    ToCentre = toCentre,
                 };
                 double soi = targetBody.sphereOfInfluence;
                 OrbitArrivalTurn.ShellResult shell = OrbitArrivalTurn.SolveShell(inputs);

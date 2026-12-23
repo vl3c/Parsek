@@ -13,13 +13,11 @@ namespace Parsek.Tests
     /// <summary>
     /// What draws a flight aimed from its burn round the Sun (KeptFirstLeg, step 3 of
     /// docs/dev/plans/plan-reaim-two-arc-trips.md): the map's line, the map's traced pieces and the ghost
-    /// with the camera beside it, over the segments the real resolver builds of kerbin-return-recorded.
+    /// with the camera beside it, over the segments the real resolver builds of recorded flights.
     /// </summary>
     [Collection("Sequential")]
     public class ReaimKeptFirstLegReaderTests : IDisposable
     {
-        // The recorded burn: sampled in physics, so no recorded orbit covers it.
-        private const double BurnStartUT = 37098556.092056312;
         private readonly ITestOutputHelper output;
 
         public ReaimKeptFirstLegReaderTests(ITestOutputHelper output)
@@ -40,8 +38,14 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private static OrbitArrivalTurnFixtureTests.LoadedUnit Load()
-            => OrbitArrivalTurnFixtureTests.BuildUnit("kerbin-return-recorded",
+        // The recorded burn starts where the last orbit before it ends: it is sampled in physics, so no
+        // recorded orbit covers it.
+        private static double BurnStartOf(OrbitArrivalTurnFixtureTests.LoadedUnit u)
+            => u.Committed[u.TransferMemberIndex].OrbitSegments.Last(
+                s => s.bodyName == "Sun" && s.endUT < u.Plan.RecordedDepartureUT).endUT;
+
+        private static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture)
+            => OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
                 CommittedListOptimizer.PopulateLoopSyncParentIndices,
                 new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), trueWindows: true);
 
@@ -49,15 +53,18 @@ namespace Parsek.Tests
         // The flight map and the Tracking Station both read these bounds and these lists.
         // catches: the line of one arc widened over the recorded coast on past the burn; the recorded burn
         // drawn where the ship was, beside the turned path; a hole in the path at the burn.
-        [Fact]
-        public void TheMap_DrawsUpToTheBurn_AndNothingOfTheRecordedOne()
+        [Theory]
+        [InlineData("kerbin-return-recorded")]
+        [InlineData("duna3-landing-stock")]
+        public void TheMap_DrawsUpToTheBurn_AndNothingOfTheRecordedOne(string fixture)
         {
             using (new StockReaimBodies())
             {
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
+                double burnStartUT = BurnStartOf(u);
                 Recording rec = u.Committed[u.TransferMemberIndex];
                 double exitUT = u.Plan.RecordedSoiExitUT, burnUT = u.Plan.RecordedDepartureUT, entryUT = u.Plan.RecordedArrivalUT;
-                Assert.True(BurnStartUT > exitUT && BurnStartUT < burnUT);
+                Assert.True(burnStartUT > exitUT && burnStartUT < burnUT);
                 ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments);
                 RecordingStore.ResetForTesting();
                 RecordingStore.AddCommittedInternal(rec);
@@ -84,7 +91,7 @@ namespace Parsek.Tests
                     Assert.Contains(legs, s => s.startUT == burnUT);
 
                     Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
-                        segs, rec.OrbitSegments, "Sun", "Sun", BurnStartUT, burnUT));
+                        segs, rec.OrbitSegments, "Sun", "Sun", burnStartUT, burnUT));
                     GhostRenderChain chain = ChainAssembler.Build(rec, 0, 0, rec.StartUT, rec.EndUT,
                         orbitSegmentsOverride: segs, reaimAncestorBody: "Sun");
                     Assert.DoesNotContain(chain.Segments, s => s.Treatment != Treatment.StockConic
@@ -101,19 +108,22 @@ namespace Parsek.Tests
             }
         }
 
-        // The recorded burn takes 863 s in physics samples round the Sun. An aimed launch has none of them:
+        // The recorded burn of the Jool return takes 863 s in physics samples round the Sun. An aimed launch has none of them:
         // the ship and the camera beside it fly on along the turned first leg to the burn's end, and from
         // there on the aimed arc.
         // catches: a ship that stands still through the burn, falls back to the recorded one, or hops.
-        [Fact]
-        public void TheShip_FliesThroughTheBurn_WithNoStopAndNoHop()
+        [Theory]
+        [InlineData("kerbin-return-recorded")]
+        [InlineData("duna3-landing-stock")]
+        public void TheShip_FliesThroughTheBurn_WithNoStopAndNoHop(string fixture)
         {
             using (var stock = new StockReaimBodies())
             {
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
+                double burnStartUT = BurnStartOf(u);
                 Recording rec = u.Committed[u.TransferMemberIndex];
                 double burnUT = u.Plan.RecordedDepartureUT;
-                Assert.Contains(rec.Points, p => p.ut > BurnStartUT && p.ut < burnUT && p.bodyName == "Sun");
+                Assert.Contains(rec.Points, p => p.ut > burnStartUT && p.ut < burnUT && p.bodyName == "Sun");
                 ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments);
                 double worst = 0.0;
                 for (long w = 0; w <= 10; w++)
@@ -123,7 +133,7 @@ namespace Parsek.Tests
                     Assert.NotSame(rec, flown);
                     Assert.True(flown.Points == null || flown.Points.Count == 0);
                     Vector3d before = Vector3d.zero;
-                    for (double ut = BurnStartUT - 30.0; ut <= burnUT + 30.0; ut += 1.0)
+                    for (double ut = burnStartUT - 30.0; ut <= burnUT + 30.0; ut += 1.0)
                     {
                         OrbitSegment? on = TrajectoryMath.FindOrbitSegment(flown.OrbitSegments, ut);
                         Assert.True(on.HasValue, "nothing to fly at " + ut.ToString("R", CultureInfo.InvariantCulture));

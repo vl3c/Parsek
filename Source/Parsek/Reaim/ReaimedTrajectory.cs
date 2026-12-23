@@ -51,8 +51,9 @@ namespace Parsek.Reaim
     // assembled segment covers the UT; Points and TrackSections stay EMPTY (the loop turn-back unwrap and
     // the map chain assembler read that). A window that turned an arrival which stays in orbit names its
     // own the same way (todo REAIM-MAP-LEG-TURN-LEFTOVERS): nothing waits there, so those samples take the
-    // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). No other window (declined,
-    // faithful, a re-timed capture) names any.
+    // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). A flight aimed from its burn round
+    // the Sun (KeptFirstLeg) names its own although its arrival did not turn: it never re-times the capture.
+    // No other window (declined, faithful, a re-timed capture) names any.
     //
     // ATTITUDE: such a window also names its recorded attitude (AttitudeWindowOf). The coast attitude plan
     // reads which end leads, and how the ship is held through the samples the window does not draw (the

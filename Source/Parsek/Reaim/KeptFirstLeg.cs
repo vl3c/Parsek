@@ -128,8 +128,8 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// Why a loop's launches cannot be aimed from the burn, null when they can: a late burn, an arrival
-        /// that may not turn (<c>arrival-</c> and its reason; a landing waits for step 4 of the plan), a stay
-        /// of a whole turn or more (step 4 too), a flight that starts at a moon, a loiter cut inside the
+        /// that cannot be flown (<c>arrival-</c> and its reason, <see cref="ArrivalRefusal"/>), a stay
+        /// of a whole turn or more (step 4 of the plan), a flight that starts at a moon, a loiter cut inside the
         /// stay (its end, else NaN), a launch side that cannot turn (<c>launch-</c> and its reason). The two
         /// declines are null for a side that may turn. Pure.
         /// </summary>
@@ -147,6 +147,28 @@ namespace Parsek.Reaim
             if (!double.IsNaN(firstCutEndInStay))
                 return ReasonCutInStay;
             return launchDecline != null ? "launch-" + launchDecline : null;
+        }
+
+        /// <summary>
+        /// Why the arrival refuses the whole loop, null when it does not, from the plan's answers: whether it may
+        /// turn, and why the orbit turn and the landing turn do not take it. An arrival that may turn does not, nor does a landing that may not: it is flown to the target's centre and
+        /// stands at its edge as recorded, the step of one sphere every aimed landing has whose arrival is
+        /// refused, and <paramref name="keepsPlace"/> names why it does not turn (null: it turns). A landing the
+        /// descent trigger times is refused, since the trigger would play it before the ship is there. Pure.
+        /// </summary>
+        internal static string ArrivalRefusal(
+            bool mayTurn, string orbitTurnDecline, string landingTurnDecline, bool descentTrigger, out string keepsPlace)
+        {
+            keepsPlace = null;
+            if (mayTurn)
+                return null;
+            string orbit = orbitTurnDecline ?? "not-decided";
+            if (!string.Equals(orbit, OrbitArrivalTurn.ReasonLanding, StringComparison.Ordinal))
+                return orbit;
+            if (descentTrigger)
+                return OrbitArrivalTurn.ReasonDescentTrigger;
+            keepsPlace = landingTurnDecline ?? "not-decided";
+            return null;
         }
 
         /// <summary>The bend of the path at a burn from <paramref name="before"/> to
@@ -210,9 +232,11 @@ namespace Parsek.Reaim
 
         /// <summary>The one line a loop prints when it is built. <paramref name="refusedLaunches"/> of the
         /// first <see cref="LaunchesAskedAtBuild"/> launches of an aimed loop keep the recorded look;
-        /// negative when the planets are not loaded to ask. Pure.</summary>
+        /// negative when the planets are not loaded to ask. <paramref name="keepsPlace"/>: why its arrival does
+        /// not turn, null when it does. Pure.</summary>
         internal static string FormatLoopLine(
-            string missionName, string memberId, KeptFirstLeg leg, string reason, int refusedLaunches)
+            string missionName, string memberId, KeptFirstLeg leg, string reason, int refusedLaunches,
+            string keepsPlace = null)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"kept first leg: mission='{missionName}' member={memberId} loop=" +
@@ -221,7 +245,8 @@ namespace Parsek.Reaim
                 $"burnAt={leg.BurnTripFraction.ToString("F3", ic)} stayTurns={leg.StayTurns.ToString("F2", ic)} " +
                 $"orbits={leg.Orbits.Count.ToString(ic)}" +
                 (reason != null ? " - today's look"
-                    : (leg.TurnsInPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
+                    : " arrival=" + (keepsPlace ?? "turned") +
+                        (leg.TurnsInPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
                         (refusedLaunches < 0 ? "unknown" : refusedLaunches.ToString(ic)) +
                         "/" + LaunchesAskedAtBuild.ToString(ic));
         }

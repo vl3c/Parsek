@@ -193,7 +193,8 @@ namespace Parsek.Reaim
                 && TryRecordedState(to, sunName, sun, ut, out _, out after, out detail);
         }
 
-        // The arc from the burn to the target's sphere edge, with the recorded arrival turned to meet it.
+        // The arc from the burn to the target's sphere edge, with the recorded arrival turned to meet it; to
+        // the target's centre when the arrival may not turn, the step of one sphere any such flight has.
         private static string SolveFromBurn(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double tofSeconds,
             CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight, out LiveShell shell)
@@ -208,11 +209,12 @@ namespace Parsek.Reaim
             bool prograde = !ReaimTransferSynthesizer.IsRetrogradeTransfer(RecordedHeliocentricInclination(
                 memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
-                Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel));
+                Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
+                toCentre: !MayTurnArrival(plan));
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
-        // (or two), the arrival turned to meet it.
+        // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
             in KeptLegFlight flight, in LiveShell shell)
@@ -234,7 +236,7 @@ namespace Parsek.Reaim
                 memberSegments,
                 AsRecorded(ReaimSegmentAssembler.ShiftInTime(
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
-                plan, double.NaN, double.NaN, 0.0, 0.0, false, true, shell.Shell.PsiDeg, 0.0, flight.PsiDeg,
+                plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), shell.Shell.PsiDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
                 keptFirstLeg: kept);
         }
