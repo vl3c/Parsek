@@ -270,7 +270,7 @@ STANDING = _allowed(STANDING=_allowed(
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
-    DISCLOSURE=_allowed(SAVE_MARK=_MARK, MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
+    DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
     SEEN=_allowed(RIVAL=_allowed("playerId seq hash"))))
 
 # RaceTreeFile.Shared and RaceExportSource.AddProofs.
@@ -284,7 +284,7 @@ TREE = _allowed(
             "tOrbLan tOrbArgPe tOrbMna tOrbEpoch tOrbBody terrainHeightAtEnd "
             "recordingFormatVersion recordingSchemaGeneration chainId chainIndex chainBranch "
             "isDebris parentAnchorRecordingId splitRuleVersion parentBranchPointId "
-            "childBranchPointId vesselPersistentId switchSegmentSessionId",
+            "childBranchPointId vesselPersistentId switchSegmentSessionId recordedVesselGuid",
             TERMINAL_POSITION=_POSITION, SURFACE_POSITION=_POSITION),
         BRANCH_POINT=_allowed("id ut type parentId childId")),
     PROOFS=_allowed(P=_allowed("id prec ghost")))
