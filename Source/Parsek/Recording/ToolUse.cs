@@ -167,6 +167,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops the uses first made after <paramref name="cutoffUT"/>, the recording's new end: what
+        /// a cut removes takes its tools with it. One made at the cut stays. An empty list becomes
+        /// null. True when the list changed.
+        /// </summary>
+        internal static bool DropPastUT(Recording rec, double cutoffUT, string site)
+        {
+            List<ToolUse> uses = rec?.ToolUses;
+            if (uses == null || uses.Count == 0)
+                return false;
+            int dropped = uses.RemoveAll(u => u.FirstUT > cutoffUT);
+            if (dropped == 0)
+                return false;
+            if (uses.Count == 0)
+                rec.ToolUses = null;
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Verbose("Recorder",
+                "ToolUse trimmed: rec=" + (rec.RecordingId ?? "<no-id>")
+                + " site=" + (site ?? "unspecified")
+                + " cutoffUT=" + cutoffUT.ToString("R", ic)
+                + " dropped=" + dropped.ToString(ic)
+                + " kept=" + uses.Count.ToString(ic));
+            return true;
+        }
+
+        /// <summary>
         /// Splits <paramref name="first"/>'s uses at <paramref name="splitUT"/>: a use first made
         /// before it stays on <paramref name="first"/> (so the first half also keeps uses from
         /// before its start), every other use moves to <paramref name="second"/> (so the second

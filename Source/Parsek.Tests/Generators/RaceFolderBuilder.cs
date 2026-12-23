@@ -257,7 +257,7 @@ namespace Parsek.Tests.Generators
             {
                 missions.ForEach(mission => Commit(mission, save));
                 Ledger.AddActions(milestones);
-                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf), RaceFolderBuilder.Utc(stamp));
+                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree), RaceFolderBuilder.Utc(stamp));
             }
             finally
             {

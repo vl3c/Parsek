@@ -705,13 +705,13 @@ Dropped: replaced by R1-06 (OV-11).
   - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
     Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
     yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
-    `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
-    read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's
-    header check.
+    `EditedNewest`, `TwoMachines`, `DeletedLatest` and `FutureStamp` read as sound today and wait for
+    R3E-19.
   - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
     separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
   - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
-    `OwnMirror`; R3E-18 adds its type to `ReasonTables` and its verdict takes the place of the test's own.
+    `OwnMirror`, and since R3E-18 those of `RaceCfgText`, `RaceLinkCodec`, `RivalStandingCheck` and
+    `RivalFlightLoader`. What the import makes of every fault is the table `RaceSyncImportTests.Expected`.
 
 ### T-17 Committed shared-folder fixtures
 
@@ -789,6 +789,50 @@ Dropped: replaced by R1-06 (OV-11).
   T-18 lands first). **PC:** no.
 - **Risk:** medium; if `SyncPorts` or `SyncInputs` holds a live type, the binding cannot be
   built, which is a 15.3 contract break to report, not to work around.
+- **As built** (branch `mp/t-18-two-machines`; todo id `MP-TWO-MACHINES`), where the text above is wrong or
+  the next tasks need to know more:
+  - **Files:** `RaceSimMachine.cs` (one PC: disk, clock, transport, flights, and the real `RaceSyncDriver`),
+    `RaceSim.cs` (the drawn runs), `RaceSimChecks.cs` (the rules), `PlainRivalReader.cs`, all in `Race/Sim/`;
+    `RaceSyncSimulatorTests` in the root of the test project, where `scripts/cloud-test.sh` names it like the others.
+  - **It drives the driver, not `RaceSync.Run`.** Asking, deriving and copying go on over frames, so a scene
+    can end, and a game can be killed, after any frame and at any write to the disk. The flights come from
+    `FakePublicState`, not from T-16's builder: the live model is one per process.
+  - **Since R3E-17 it drives the ticks too:** what a player does is found by the next scene or, as often, by the look
+    of the scene he is in; missions are launched, merged and discarded, a flight scene leaves the folder alone and
+    can end at the main menu, and older saves are loaded in the air, played on without a flight, and left for the save of
+    before. `LookAtOlderSave` draws every save but one that holds a flight never shared and lacks one that was (R3E-17's one exception).
+  - **A run is `RaceSim.Run(shape, seed)`**: 90 drawn steps, then everything comes to rest. A failure starts
+    with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
+    same way. Four shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
+    (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
+    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
+    of `Meddled` and 1 to 1000 of the others when `vanished` was put right.
+  - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
+    (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
+    (none that the folder in reach already has), `whole`, `own-files`, `stamp`,
+    `vanished` (a flight leaves only when its player took it back; compared with the last own standing that went out, also when its file is
+    lost: one that never did showed no rival its flights, seed 5423 of `Meddled`), `look`
+    (a look at an older save changes no flight), `invented`, `incomplete` and `back` (what
+    is taken of a rival), `log` (at most 12 lines a scene, 4 a doing in it and 3 a standing, a warning once a game), `error`,
+    `ends`; and at rest `agree` (each PC goes by the newest standing of each rival, which says what his save says,
+    and each standing in sight has its files) and `rest` (another scene changes nothing).
+  - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and six planted
+    defects (`SimPlant`) are each found by the rule that is there for them.
+  - **The import's seam is `RaceSim.Rival`**, one line: until **R3E-18** is there, `PlainRivalReader` reads the
+    shared folder itself. R3E-18 answers there with its verdict's `Shared`, and all of this tests the import;
+    the planted "drops every second import" is `OlderStandingShown` until then. Owed by R3E-18 with it: its
+    messages, "receiving n of m" and nothing imported while the own flight is not out.
+  - **What R3E-20 and R3E-29 have to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
+    one seat, and a PC without its race directory, which may stay held as `shared-newer:` or `conflict:`. The other rules
+    hold there today. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs.
+  - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
+    compare contents, and `TryPeek` looks without opening. `FakeRaceTransport` answers a file kept online that is opened
+    without a connection with an error; it threw.
+  - **Found by it and repaired:** when the file of the newest own standing was damaged, the export compared with
+    an older one, so a standing that had not gone out was never said again, and one that rivals had was
+    not followed by a new one when the flight in it was taken back. Both read `UpToDate`
+    (`RaceSync.DigestSharedLast`). That repair could take a flight from the rivals, which `vanished` did not see then:
+    `own-newest:` in R3E-17's notes.
 
 ### T-19 `RaceCommand action=sync`
 
@@ -1318,8 +1362,11 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Risk:** low.
 - **As built** (`b14627503`, #3448): the rule is `run_index.py race-leaks` (pure half
   `harness/lib/runindex.py`). RACE-20 is written on `b1-pad-craft` (stock-minimal, operator, tag
-  `race`) and has never flown; it has NO `RunTests` step yet, because none of its three categories
-  exists. R5-14, R3E-08 and R3E-13 each add theirs with the category's first test.
+  `race`) and has never flown. It was written with no `RunTests` step, because none of its three
+  categories existed. R3E-08 added `RaceFacts` (pinned `total=2`, the split loose until the first
+  flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R3E-13 added two
+  cells to it (`total=4`) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
+  the opt-out and requires both batch lines in one pattern; R5-14 adds the last.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
 

@@ -20,7 +20,7 @@ namespace Parsek
         internal const string Tag = "Race";
 
         /// <summary>This player's own copy of the join record.</summary>
-        internal const string OwnPlayerPath = "own/" + RaceManifestCodec.PlayerFileName;
+        internal const string OwnPlayerPath = RacePaths.OwnPlayer;
 
         internal const string ReasonOtherRace = "other-race";
         internal const string ReasonOtherPlayer = "other-player";
@@ -72,23 +72,42 @@ namespace Parsek
         internal RaceLooks Looks { get; private set; }
 
         private readonly UncountedPartsWarning partsWarning;
+        private readonly IRaceFolder folder;
+
+        /// <summary>The way to the shared folder; null when there is none to go to. Touches no file.</summary>
+        internal IRaceTransport OpenTransport()
+        {
+            RaceFolder local = folder as RaceFolder;
+            return HasFolder && local != null ? RaceMainThreadTransport.Open(Local.SharedFolderPath, local) : null;
+        }
 
         /// <summary>
         /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
         /// </summary>
+        /// <param name="transport">Null: nothing leaves this PC.</param>
         /// <param name="memory">Of this save and player.</param>
         /// <param name="knownBodies"><see cref="SyncInputs.KnownBodies"/>.</param>
-        internal void StartSync(IPublicStateSource source, SyncMemory memory, ICollection<string> knownBodies, StandingGame game)
+        /// <param name="game"><see cref="SyncInputs.Game"/>.</param>
+        /// <param name="inFlight">The scene is a flight.</param>
+        /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
+        internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
+            StandingGame game, bool inFlight, bool loadedSave)
         {
-            Sync.OnSessionStart(source, new RaceClock(), new SyncInputs
+            Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,
+                RaceId = Link.RaceId,
+                InFlight = inFlight,
+                LoadedSave = loadedSave,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 Game = game,
                 LastStandingDigest = Local?.LastStandingDigest,
+                Told = RaceTold.Read(Local?.Told),
+                FirstImportDone = Local?.FirstImportDone,
+                EndRealTime = Manifest?.EndRealTime,
                 Memory = memory,
             });
         }
@@ -96,6 +115,7 @@ namespace Parsek
         private RaceSession(RaceLink link, IRaceFolder folder)
         {
             Link = link;
+            this.folder = folder;
             Runtime = new RaceRuntime(this, folder);
             Sync = new RaceSyncDriver(folder);
             partsWarning = new UncountedPartsWarning(link, () => ContentDiff);

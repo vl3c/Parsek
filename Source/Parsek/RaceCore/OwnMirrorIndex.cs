@@ -21,6 +21,7 @@ namespace Parsek
         private const string KeyVersion = "indexVersion";
         private const string NodeFile = "FILE";
         private const string KeyFrom = "from";
+        private const string KeyCopiedOut = "copiedOut";
         internal const string ReasonOtherVersion = "other-version";
 
         private sealed class Entry
@@ -33,7 +34,32 @@ namespace Parsek
         private readonly Dictionary<string, Entry> byName = new Dictionary<string, Entry>(StringComparer.Ordinal);
         private readonly Dictionary<string, Entry> bySource = new Dictionary<string, Entry>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The names of the files that were seen whole in the shared folder: standings, flights' files and
+        /// tree files. No two kinds share a name. One that is gone there since stays noted; whether it is
+        /// there now, the folder's listing says.
+        /// </summary>
+        private readonly HashSet<string> copiedOut = new HashSet<string>(StringComparer.Ordinal);
+
         internal int Count => byName.Count;
+
+        internal bool IsCopiedOut(string name)
+        {
+            return copiedOut.Contains(name);
+        }
+
+        /// <summary>True when it was not noted yet.</summary>
+        internal bool NoteCopiedOut(string name)
+        {
+            return RaceFileNames.TryParse(name, out _, out _) && copiedOut.Add(name);
+        }
+
+        /// <summary>The proof of one of the flights' files; null when it is not known.</summary>
+        internal string ProofOf(string name)
+        {
+            Entry entry;
+            return byName.TryGetValue(name, out entry) ? entry.Proof : null;
+        }
 
         /// <summary>The shared file made from one version of a recording's file; false when there is none.</summary>
         internal bool TryFind(string id, string from, out string hash, out string proof)
@@ -94,6 +120,8 @@ namespace Parsek
             }
             foreach (ConfigNode row in node.GetNodes(NodeFile))
                 Add(row.GetValue(StandingCodec.KeyName) ?? "", row.GetValue(StandingCodec.KeyProof), row.GetValue(KeyFrom));
+            foreach (string name in node.GetValues(KeyCopiedOut))
+                NoteCopiedOut(name);
             return true;
         }
 
@@ -101,7 +129,11 @@ namespace Parsek
         {
             var node = new ConfigNode();
             node.AddValue(KeyVersion, Version.ToString(CultureInfo.InvariantCulture));
-            var names = new List<string>(byName.Keys);
+            var names = new List<string>(copiedOut);
+            names.Sort(StringComparer.Ordinal);
+            foreach (string name in names)
+                node.AddValue(KeyCopiedOut, name);
+            names = new List<string>(byName.Keys);
             names.Sort(StringComparer.Ordinal);
             foreach (string name in names)
             {

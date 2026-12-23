@@ -191,5 +191,57 @@ namespace Parsek
             }
             return ids;
         }
+
+        /// <summary>
+        /// Pure: a load that takes the player back before a loss drops the loss. True for a
+        /// <see cref="GameActionType.VesselEnded"/> row the loaded state did not hold
+        /// (<paramref name="heldByLoadedState"/>; null when that is unknown, and the row's date
+        /// decides), on a stock revert and on a backwards flight load, which both keep the ledger
+        /// in memory. Every cold load reads the save's own ledger, and Parsek's own time travel (a
+        /// rewind, a Re-Fly) keeps the timeline, this row with it.
+        /// </summary>
+        internal static bool IsVesselEndUndoneByLoad(
+            GameAction row, LoadKind kind, double loadedUT, Func<string, bool> heldByLoadedState)
+        {
+            if (row == null || row.Type != GameActionType.VesselEnded)
+                return false;
+            if (kind != LoadKind.StockRevert && kind != LoadKind.QuickloadFlight)
+                return false;
+            return heldByLoadedState != null ? !heldByLoadedState(row.ActionId) : row.UT > loadedUT;
+        }
+
+        /// <summary>
+        /// Takes back the <see cref="GameActionType.VesselEnded"/> rows an in-session load undid
+        /// (<see cref="IsVesselEndUndoneByLoad"/>). The revert prune cannot: it removes rows with no
+        /// recording id, and this row names its owner.
+        /// <paramref name="resolveHeld"/> reads what the loaded state held, and is asked only when
+        /// the ledger has such a row, so a save without one gets no pass and no log line.
+        /// </summary>
+        /// <returns>Rows dropped.</returns>
+        internal static int ReconcileVesselEndsAtLoad(
+            LoadKind kind, double loadedUT, Func<Func<string, bool>> resolveHeld)
+        {
+            if (kind != LoadKind.StockRevert && kind != LoadKind.QuickloadFlight)
+                return 0;
+            Func<string, bool> held = null;
+            bool asked = false;
+            List<GameAction> dropped = Ledger.RemoveWhere(row =>
+            {
+                if (row.Type != GameActionType.VesselEnded)
+                    return false;
+                if (!asked)
+                {
+                    asked = true;
+                    held = resolveHeld();
+                }
+                return IsVesselEndUndoneByLoad(row, kind, loadedUT, held);
+            }, "vessel-end-undone-by-load");
+            var ic = CultureInfo.InvariantCulture;
+            for (int i = 0; i < dropped.Count; i++)
+                ParsekLog.Info(FactCapture.Tag, "Vessel end taken back: vessel='" + (dropped[i].EndedVesselName ?? "(null)")
+                    + "' recordingId=" + (dropped[i].RecordingId ?? "(none)") + " ut=" + dropped[i].UT.ToString("F1", ic)
+                    + " load=" + kind + " loadedUT=" + loadedUT.ToString("F1", ic));
+            return dropped.Count;
+        }
     }
 }
