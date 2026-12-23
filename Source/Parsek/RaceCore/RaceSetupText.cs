@@ -12,6 +12,8 @@ namespace Parsek
     {
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
+        internal const string UnscoredPlay = "With this on, a KSP whose mods change the tech tree or the parts that count can still play, "
+            + "but does not score. With this off, it cannot play.";
         internal const string NoEnd = "The game never ends.";
         internal const string EndUnreadable = "Write the end like this: 2027-01-31 20:00. Leave it empty for a game that never ends.";
         private const string Again = " Wait until your sync program has finished, then check again.";

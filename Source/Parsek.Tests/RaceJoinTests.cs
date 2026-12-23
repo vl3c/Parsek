@@ -17,10 +17,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>The race <see cref="RaceCreatePlanTests"/> makes, with one mod the joiner lacks; its creator has site 0 and look 2.</summary>
-        internal static InMemoryRaceFolder Shared(bool noRetakes = false, bool creator = true)
+        internal static InMemoryRaceFolder Shared(bool noRetakes = false, bool creator = true,
+            Action<RaceCreateRequest> change = null)
         {
             RaceCreateRequest request = RaceCreatePlanTests.Request();
             request.NoRetakes = noRetakes;
+            change?.Invoke(request);
             RaceInstall install = RaceCreatePlanTests.Install();
             ConfigNode mod = install.ModList.AddNode("MOD");
             mod.AddValue("id", "Mech");

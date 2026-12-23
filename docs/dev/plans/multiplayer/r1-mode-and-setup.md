@@ -1329,10 +1329,9 @@ Singleplayer / Multiplayer before the career type selection".
     `2027-01-31 20:00`.
   - An untouched page passes the ticked sets by name, not "none": what the page shows is what the race
     gets, also if the install were read differently a second time.
-  - **"Allow play without scoring" is not on the page yet.** `RaceCreateRequest` and the manifest have
-    no such field before R1-19 (`allowUnscoredPlay`). The task that adds the field adds the row, under
-    "no retakes", ticked at first (owner, 2026-11-15), with one line under it saying what each state
-    does (design 7.2).
+  - **"Allow play without scoring"** stands under "no retakes", ticked at first (owner, 2026-11-15), with
+    one line under it saying what each state does (design 7.2). It goes into the request's
+    `AllowUnscoredPlay` (R1-19); the check it governs is R1-20's.
   - R1-20 adds its question here (the warning dialog, and `content-differs` in the answer line).
   - Where a page is higher than the screen at this UI scale, all but its buttons scroll.
 - **Decided by S6** (flown 2026-12-22):
@@ -1411,8 +1410,8 @@ Singleplayer / Multiplayer before the career type selection".
   - A full game shows the page without a live Join; starting over works.
   - A refused join reads the folder again and shows the page over what is there now, with the reason.
   - Other players' names are cleaned and never read as text styles.
-  - Whether play without scoring is allowed joins the summary with its key (R1-19, `allowUnscoredPlay`);
-    " - Test game" after the name with R1-23's; R1-20 adds its refusal and its warning.
+  - The summary says whether play without scoring is allowed (R1-19's `allowUnscoredPlay`);
+    " - Test game" after the name comes with R1-23's; R1-20 adds its refusal and its warning.
   - **For R1-27:** the space center on the page is no promise. Its number and place come from
     `RaceSetupText.PlaceOfSlot(slot)`, counted from 1 in the order of the seats; the message that
     a player was moved must use the same call, so "space center 3" means the same place in both. The

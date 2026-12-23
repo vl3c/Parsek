@@ -36,6 +36,7 @@ namespace Parsek.Tests
             Assert.Equal(sets, request.PartSets);
             Assert.False(request.AlternateSites);
             Assert.False(request.NoRetakes);
+            Assert.True(request.AllowUnscoredPlay);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             Assert.Equal(0, request.Look);
@@ -47,6 +48,7 @@ namespace Parsek.Tests
             RaceSetupForm form = Filled("making-history", "restock-plus");
             form.Look = 3;
             form.NoRetakes = true;
+            form.AllowUnscoredPlay = false;
             form.AlternateSites = true;
             form.End = " 2027-01-31 20:00 ";
             form.SetCounts("restock-plus", false);
@@ -63,6 +65,7 @@ namespace Parsek.Tests
             Assert.Equal("C:\\Sync\\Race", plan.SharedFolderPath);
             Assert.Equal(3, plan.Look);
             Assert.True(race.NoRetakes && race.AlternateSites);
+            Assert.False(race.AllowUnscoredPlay);
             Assert.Equal(new[] { "making-history", "breaking-ground" }, race.PartSets);
             Assert.Equal(new DateTime(2027, 1, 31, 20, 0, 0, DateTimeKind.Local).ToUniversalTime(), race.EndRealTime);
         }
@@ -205,6 +208,13 @@ namespace Parsek.Tests
             return form;
         }
 
+        [Fact]
+        public void TheRulesTheCreatorPicked()
+        {
+            string rules = Shown(RaceJoinPlanTests.Shared(change: request => request.AllowUnscoredPlay = false)).Rules(mode => mode);
+            Assert.EndsWith("\nA KSP with another tech tree or changed parts cannot play.", rules);
+        }
+
         // Vera made the race: site 0, look 2.
         [Fact]
         public void TheSecondPlayer()
@@ -218,7 +228,8 @@ namespace Parsek.Tests
             Assert.True(form.CanJoin);
             Assert.False(form.IsFull || form.StillArriving);
             Assert.Equal("You will have " + RaceSetupText.PlaceOfSlot(1) + ".", form.Site());
-            Assert.Equal("mode of CAREER. The game never ends.\nParts that count: the base game, Making History, ReStock+.",
+            Assert.Equal("mode of CAREER. The game never ends.\nParts that count: the base game, Making History, ReStock+.\n"
+                + "A KSP with another tech tree or changed parts can play, without scoring.",
                 form.Rules(mode => "mode of " + mode));
             Assert.Equal(new[]
             {

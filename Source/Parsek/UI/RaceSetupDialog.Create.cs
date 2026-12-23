@@ -101,6 +101,9 @@ namespace Parsek
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
                 WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
                     + "Whoever joins late can win only what nobody has reached yet."),
+                new DialogGUIToggle(create.AllowUnscoredPlay, "Allow play without scoring", on => create.AllowUnscoredPlay = on,
+                    RowWidth, ControlHeight),
+                WhiteLabel(RaceSetupText.UnscoredPlay),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 WhiteLabel(() => createAnswer),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", CreateNow)),

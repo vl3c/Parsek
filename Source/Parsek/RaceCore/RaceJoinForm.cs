@@ -64,7 +64,7 @@ namespace Parsek
             return player == null ? null : RaceText.CleanName(player.DisplayName);
         }
 
-        /// <summary>The type of game and when it ends, the rules, and the parts that count.</summary>
+        /// <summary>The type of game and when it ends, the rules, the parts that count, and what changing them does.</summary>
         internal string Rules(Func<string, string> modeText)
         {
             RaceManifest race = view.Race;
@@ -76,7 +76,9 @@ namespace Parsek
             var sets = new List<string> { "the base game" };
             foreach (string set in race.PartSets)
                 sets.Add(RaceSetupText.PartSet(set));
-            return rules + "\nParts that count: " + string.Join(", ", sets.ToArray()) + ".";
+            return rules + "\nParts that count: " + string.Join(", ", sets.ToArray()) + ".\n" + (race.AllowUnscoredPlay
+                ? "A KSP with another tech tree or changed parts can play, without scoring."
+                : "A KSP with another tech tree or changed parts cannot play.");
         }
 
         /// <summary>What a joiner should know before he does: information only, none of it refuses him.</summary>

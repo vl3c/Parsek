@@ -20,6 +20,8 @@ namespace Parsek
         internal int Look;
         internal bool AlternateSites;
         internal bool NoRetakes;
+        /// <summary>Ticked at first (owner, 2026-11-15).</summary>
+        internal bool AllowUnscoredPlay = true;
 
         /// <summary>The sets this install has are ticked at first (owner, 2026-12-22).</summary>
         internal RaceSetupForm(string[] installedPartSets)
@@ -80,6 +82,7 @@ namespace Parsek
                 PartSets = counted.ToArray(),
                 EndRealTime = end,
                 NoRetakes = NoRetakes,
+                AllowUnscoredPlay = AllowUnscoredPlay,
             };
             return true;
         }

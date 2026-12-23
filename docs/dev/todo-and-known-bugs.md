@@ -1924,7 +1924,10 @@ Decided in it:
   a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
 
-Left: "allow play without scoring" waits for its key (R1-19) and " - Test game" for R1-23's; the tree and part check (R1-20). Owed on
+- **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
+  what the creator picked. So far it is only written down: the check it governs is R1-20's.
+
+Left: " - Test game" after the name on the Join page (R1-23); the tree and part check (R1-20). Owed on
 the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
 UI scale 1.5 and 2 stays stock's own fault.
 

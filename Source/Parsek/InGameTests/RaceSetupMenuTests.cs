@@ -176,6 +176,7 @@ namespace Parsek.InGameTests
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "Next with everything in order");
                 CheckSuits(-1);
+                InGameAssert.IsTrue(Toggle("Allow play without scoring").toggle.isOn, "ticked at first");
                 CheckFits();
                 yield return Shot("r115-create-2");
                 Suits()[1].toggle.isOn = true;

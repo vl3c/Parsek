@@ -250,7 +250,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.CreateRules:
                     title = "New Multiplayer Game (2/2)";
-                    parts = ToFit(CreateRulesPage(), 470f);
+                    parts = ToFit(CreateRulesPage(), 545f);
                     break;
                 case RaceSetupPage.JoinFolder:
                     title = "Join a Multiplayer Game (1/2)";
@@ -259,7 +259,7 @@ namespace Parsek
                     break;
                 case RaceSetupPage.JoinSeat:
                     title = "Join a Multiplayer Game (2/2)";
-                    parts = ToFit(JoinSeatPage(), 480f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)));
+                    parts = ToFit(JoinSeatPage(), 500f + 34f * (join.Notes().Count + (join.StillArriving ? 2 : 0)));
                     break;
                 case RaceSetupPage.Continue:
                     title = "Continue a Multiplayer Game";
