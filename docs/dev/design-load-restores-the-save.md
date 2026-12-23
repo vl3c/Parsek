@@ -546,8 +546,10 @@ The return (`OnLoad` phase `held-flight-return`, `ReturnHeldFlights`) runs in a 
 the outside-flight commit, and only for a flight an earlier load held. It waits (the flight stays
 held, one Info line with the reason) when the load lands in FLIGHT or at the main menu, during a
 Mission Rewatch, with a Re-Fly session or merge journal live, with a pending tree in the slot, in
-the load that takes over an uninstall gap, when the game's clock or vessel list is not known, or
-when the root or the active recording still cannot be read. Otherwise it commits the flight through `MergeDialog.MergeCommit`. The end of each ship is
+the load that takes over an uninstall gap, when the save's time or vessel list is not known, or
+when the root or the active recording still cannot be read. The time is the loaded save's own
+(`flightState.universalTime`): in the first load after the game starts the Planetarium still reads 0
+at the Space Center. Otherwise it commits the flight through `MergeDialog.MergeCommit`. The end of each ship is
 settled per end recording (`SettleHeldFlightEnds`), before the commit:
 
 | Ship (launch identity: pid + launch guid) | End |

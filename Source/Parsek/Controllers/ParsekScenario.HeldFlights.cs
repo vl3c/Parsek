@@ -152,10 +152,15 @@ namespace Parsek
         /// <summary>
         /// OnLoad phase <c>held-flight-return</c> (cold loads only): commits every flight an
         /// EARLIER load held whose root and active recording can now be read. One that cannot come
-        /// back stays held, unchanged, and says why.
+        /// back stays held, unchanged, and says why. The ship ends are settled at the save's own time:
+        /// in the first load after the game starts <paramref name="coldClockUT"/> is still 0, "not
+        /// ready" (<see cref="ResolveColdLoadClockUT"/>), while the save's time is known.
         /// </summary>
-        internal void ReturnHeldFlights(ConfigNode node, double clockUT, bool uninstallGapArmed)
+        internal void ReturnHeldFlights(
+            ConfigNode node, double loadedSaveUT, double coldClockUT, bool uninstallGapArmed)
         {
+            double clockUT = ResolveInSessionLoadLedgerClockUT(
+                loadedSaveUT, planetariumReady: true, planetariumUT: coldClockUT);
             List<InertRecordingTrees.Entry> held = null;
             for (int i = 0; i < InertRecordingTrees.Entries.Count; i++)
             {

@@ -781,7 +781,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SaveGame | 414 | QL 28, RW 28, V 21, MRW 20, RVR 19, EVA 18, LAB 14, CS 13, MINE 13 +96 |
 | DiscardTree | 354 | V 61, FW 29, RVR 24, EVA 18, B 17, LAB 17, H 15, MINE 15, IR 10 +70 |
 | MissionMark | 337 | RW 28, EVA 20, LAB 17, MINE 13, QL 12, SPW 11, CS 10, IR 9, RLH 9 +100 |
-| RecordingState | 335 | RF 28, V 23, QL 21, FW 20, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +77 |
+| RecordingState | 336 | RF 28, V 23, QL 21, FW 20, LAB 14, EVA 13, MINE 13, VN 12, CS 11 +77 |
 | StartRecording | 299 | B 26, RW 26, EVA 21, LAB 14, MINE 13, QL 11, RLH 9, SPW 9, VN 8 +79 |
 | CommitTree | 265 | RW 27, EVA 20, QL 14, MINE 10, L 9, SPW 9, VN 9, CS 8, LAB 8, B 7 +76 |
 | RunTests | 265 | H 71, RW 27, CS 10, V 10, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4, PP 4 +66 |
@@ -1131,7 +1131,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | ASR-7-chute-stage-lands-after-in-flight-commit | nightly | gs1-two-stage-pad | gs1_auto_chute_booster | Kerbin | warp, physics-warp | - | LIVE-PROVEN 2026-11-22 |
 | ASR-8-armed-chute-stage-falls-drag-free | daily | gs1-armed-chute-drop | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-11-22 |
 | ASR-8b-immediate-exit-keeps-rewind-point | daily | gs1-armed-chute-drop | seam | Kerbin | save, scene-change | - | LIVE-PROVEN 2026-11-30 |
-| ASR-8c-main-menu-exit-keeps-rewind-point | daily | gs1-armed-chute-drop | seam | Kerbin | reload, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN. |
+| ASR-8c-main-menu-exit-keeps-rewind-point | daily | gs1-armed-chute-drop | seam | Kerbin | reload, scene-change | - | stock-minimal; not green yet |
 | ASR-9-escape-stage-ends-orbiting-sun | daily | kerbin-escape-probe-stack | seam | Kerbin, Sun | warp | - | LIVE-PROVEN 2026-11-22 |
 
 ### AST (4)
@@ -1342,7 +1342,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CT-3-vessel-repair-rebuilt-at-space-center | operator | cs-career-mun4-vessel-repair | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | - | LIVE-PROVEN 2026-11-22 |
 | CT-4-parttest-part-returned-on-silent-close | operator | cs-career-mun3 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | CT-5-two-deadlines-in-one-warp-tick | operator | cs-career-mun3 | seam | Kerbin, Mun | save, warp | - | LIVE-PROVEN 2026-12-22 |
-| CT-6-station-contract-follows-ship-after-rewind | nightly | gs2-orbital-stack-career-station | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| CT-6-station-contract-follows-ship-after-rewind | nightly | gs2-orbital-stack-career-station | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | stock-minimal, gs2-orbital-stack-career-s... |
 
 ### CTW (1)
 
@@ -2184,7 +2184,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | QL-19-save-keeps-bg-member-sections | nightly | gs2-orbital-stack | seam | Kerbin | reload, save, warp | RecordingInvariants | LIVE-PROVEN 2026-12-12 |
 | QL-2-quickload-career-recovery-not-paid | nightly | career-pad-craft | b1_pad_hop_career | Kerbin | reload, save, scene-change | - | LIVE-PROVEN 2026-10-08 |
 | QL-20-locked-recording-file-keeps-flight | nightly | gs2-orbital-stack | seam | Kerbin | reload, save, warp | RecordingInvariants | LIVE-PROVEN 2026-12-22 |
-| QL-20b-locked-root-file-sets-flight-aside | nightly | gs2-orbital-stack | seam | Kerbin | reload, save, warp, scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN. |
+| QL-20b-locked-root-file-sets-flight-aside | nightly | gs2-orbital-stack | seam | Kerbin | reload, save, warp, scene-change | - | stock-minimal; not green yet |
 | QL-22-quickload-with-recorder-running | nightly | ast-klaw-lko | ql17_rcs_burst_quicksave | Kerbin | reload, save, warp | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | QL-2b-quickload-booster-career-reward-not-paid | nightly | career-gs1-two-stage-pad | gs1_auto_chute_booster_ca... | Kerbin | reload, save, warp, physics-warp +1 | - | LIVE-PROVEN 2026-10-07 |
 | QL-2c-quickload-strategy-share-not-kept | nightly | career-gs1-leadership-pad | gs1_auto_chute_booster_ca... | Kerbin | reload, save, warp, physics-warp +1 | - | LIVE-PROVEN 2026-10-16 |

@@ -2,8 +2,8 @@ schema = 1
 id = "ASR-8c-main-menu-exit-keeps-rewind-point"
 # =====================================================================================
 # ASR-8c: A SEPARATION FOLLOWED AT ONCE BY QUIT TO MAIN MENU KEEPS ITS RE-FLY REWIND POINT.
-# AUTHORED 2026-12-22 (todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT, the main-menu half),
-# NEVER FLOWN.
+# AUTHORED 2026-12-22 (todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT, the main-menu half).
+# First flight 2026-12-22 INVALID: the exit came before the split was seen; one inert step added.
 #
 # THE BUG. A rewind point's quicksave waits one frame. The main-menu exit commits the flight
 # inside the `HighLogic.LoadScene` prefix, before `OnSceneChangeRequested` runs, so that
@@ -51,7 +51,10 @@ steps = [
   { cmd = "PartAction",        args = { button = "chute", part = "parachuteSingle" },   expect = "OK" },
   { cmd = "PartAction",        args = { button = "chute", part = "parachuteRadial", all = "true" }, expect = "OK" },
   { cmd = "PartAction",        args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, expect = "OK" },
-  # ASR-8b has one inert step here; none is needed, and fewer frames keep the write pending.
+  # One inert step, as in ASR-8b: the exit must come after the split's deferred check wrote its
+  # rewind point record (without it the exit came first and no point existed), and before the
+  # point's file is written.
+  { cmd = "RecordingState",                                                             expect = "OK" },
   { cmd = "ExitToMainMenu",                                                             expect = "OK", budget = 120 },
   { cmd = "MissionMark",       args = { label = "asr8c-at-main-menu" },                 expect = "OK" },
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
@@ -107,7 +110,7 @@ terminalStates = { Destroyed = { min = 2 }, Landed = { max = 0 }, Splashed = { m
 branchPoints   = { JointBreak = { min = 1, max = 1 } }
 
 [runtime]
-# 2 x 300 LoadGame + 120 ExitToMainMenu + 11 default-budget steps at 120 = 2040.
+# 2 x 300 LoadGame + 120 ExitToMainMenu + 12 default-budget steps at 120 = 2160.
 budgetSeconds = 2300
 
 [retry]

@@ -76,8 +76,10 @@ namespace Parsek.Tests
         {
             private readonly ParsekScenarioOnLoadStepOrderTests owner;
             private readonly string root;
+            private readonly HighLogic previousHighLogic = HighLogic.fetch;
             internal HashSet<uint> World = new HashSet<uint> { RocketPid };
             internal double ClockUT = 100.0;
+            internal double SaveUT = double.NaN;
             internal ConfigNode Next;
             internal bool FreshArmed;
             internal string ScheduledRestore;
@@ -100,6 +102,19 @@ namespace Parsek.Tests
                 VesselSpawner.SetMaterializedSourceVesselExistsOverrideForTesting(pid => World.Contains(pid));
                 VesselSpawner.SetMaterializedSourceVesselGuidOverrideForTesting(
                     pid => pid == RocketPid ? RocketGuid : null);
+            }
+
+            private static void InstallLoadedGame(double saveUT)
+            {
+                if (double.IsNaN(saveUT))
+                    return;
+                var game = (Game)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(Game));
+                game.flightState = (FlightState)System.Runtime.Serialization.FormatterServices
+                    .GetUninitializedObject(typeof(FlightState));
+                game.flightState.universalTime = saveUT;
+                // HighLogic.CurrentGame reads and writes HighLogic.fetch, which is null headless.
+                HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
+                HighLogic.CurrentGame = game;
             }
 
             internal string File(string id) => UnwritableFlightMemberTests.TrajectoryPath(id);
@@ -130,7 +145,7 @@ namespace Parsek.Tests
                 List<string> rows = owner.RunScenario(new Scenario
                 {
                     Kind = "Cold", Scene = scene, PrimeWithColdLoad = false,
-                    Arm = () => { Bind(); InstallPlanetarium(ClockUT); },
+                    Arm = () => { Bind(); InstallPlanetarium(ClockUT); InstallLoadedGame(SaveUT); },
                     SaveNode = () => save,
                     AfterLoad = () =>
                     {
@@ -155,6 +170,7 @@ namespace Parsek.Tests
 
             public void Dispose()
             {
+                HighLogic.fetch = previousHighLogic;
                 ResetStatics();
                 VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
                 SidecarLockRetry.ResetForTesting();
@@ -390,6 +406,32 @@ namespace Parsek.Tests
 
                 File.WriteAllBytes(folder.File("rec_rocket"), good);
                 folder.Load(GameScenes.SPACECENTER, () => Assert.Equal(3, Committed(HeldTreeId).Recordings.Count));
+            }
+        }
+
+        // The first load after the game starts lands at the Space Center with the Planetarium still
+        // at 0; the save's own time is what the ship ends are settled at (lane QL-20b, 2026-12-22).
+        [Theory]
+        [InlineData(100.0, false)]
+        [InlineData(5.0, true)]
+        public void HeldFlight_BootLoadAtSpaceCenter_ComesBackAtTheSavesOwnTime(double saveUT, bool spawnsAtEnd)
+        {
+            using (var folder = new HeldFolder(this))
+            {
+                folder.SaveWith(PendingTreeState.Limbo);
+                byte[] good = File.ReadAllBytes(folder.File("rec_rocket"));
+                File.WriteAllBytes(folder.File("rec_rocket"), Garbled);
+                folder.Load(GameScenes.FLIGHT);
+                File.WriteAllBytes(folder.File("rec_rocket"), good);
+                folder.World.Clear();
+                folder.ClockUT = 0.0;
+                folder.SaveUT = saveUT;
+
+                folder.Load(GameScenes.SPACECENTER, () =>
+                {
+                    Assert.NotNull(Committed(HeldTreeId));
+                    Assert.Equal(spawnsAtEnd, WouldSpawn(Committed(HeldTreeId).Recordings["rec_rocket"]));
+                });
             }
         }
 

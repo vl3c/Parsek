@@ -2729,7 +2729,7 @@ namespace Parsek
             // own mission (design-load-restores-the-save.md 4.4). After the outside-flight commit,
             // which empties the pending slot this uses, and before the shared tail.
             ctx.Phase = "held-flight-return";
-            ReturnHeldFlights(node, coldClockUT, ctx.UninstallGapArmed != null);
+            ReturnHeldFlights(node, coldLoadedSaveUT, coldClockUT, ctx.UninstallGapArmed != null);
 
             OnLoadFlowTailSweep(ctx);
 

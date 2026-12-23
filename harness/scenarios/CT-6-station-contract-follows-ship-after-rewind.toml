@@ -53,7 +53,8 @@
 # dwell but the 20 s recording. 4-5 n/a. 6 `[retry] policy = "once"`. 7 the count pinned to one
 # recording. 8-9 owed on the first green flight.
 #
-# STATUS: AUTHORED 2026-12-22 (branch `closeout/lanes`), NEVER FLOWN. If the accept answers
+# STATUS: AUTHORED 2026-12-22. First flight INVALID at the first exit (merge dialog, autoMerge off);
+# autoMerge is now set. If the accept answers
 # `unknown-contract`, stock refused the authored node or withdrew the offer: a fixture fault, not a
 # Parsek one.
 # =====================================================================================
@@ -81,6 +82,8 @@ steps = [
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # The exits below leave a stopped tree of the re-taken ship: the setting merges it with no dialog.
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
   # ---- the ship recorded in orbit ----
   { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                          expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                expect = "OK" },
@@ -99,6 +102,7 @@ steps = [
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "ct6-rewound" },                              expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "550", maxRate = "10" },                         expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "ct6-crossed" },                              expect = "OK" },
   # ---- the flight scene brings the ship back ----
@@ -111,6 +115,7 @@ steps = [
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
   { cmd = "MissionMark",    args = { label = "ct6-rewound-again" },                        expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "450", maxRate = "10" },                         expect = "OK", budget = 120 },
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },

@@ -116,7 +116,7 @@ namespace Parsek.Tests
 
             var scenario = new ParsekScenario();
             ParsekScenario.SetInstanceForTesting(scenario);
-            scenario.ReturnHeldFlights(new ConfigNode("SCENARIO"), rocket.EndUT + 100.0, uninstallGapArmed: false);
+            scenario.ReturnHeldFlights(new ConfigNode("SCENARIO"), rocket.EndUT + 100.0, 0.0, uninstallGapArmed: false);
 
             Assert.Equal(0, InertRecordingTrees.Count);
             Assert.Equal(3, Assert.Single(RecordingStore.CommittedTrees).Recordings.Count);
