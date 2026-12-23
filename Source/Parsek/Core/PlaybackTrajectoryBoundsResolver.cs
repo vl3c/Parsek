@@ -2,6 +2,16 @@ using System.Collections.Generic;
 
 namespace Parsek
 {
+    /// <summary>
+    /// A trajectory that draws part of its flight from another recording's samples, which its own
+    /// Points / OrbitSegments / TrackSections do not show (a re-aim window's climb from the pad).
+    /// </summary>
+    internal interface IBorrowedPayloadStart
+    {
+        /// <summary>The first UT of the borrowed samples; false when nothing is borrowed.</summary>
+        bool TryGetBorrowedPayloadStartUT(out double startUT);
+    }
+
     internal static class PlaybackTrajectoryBoundsResolver
     {
         internal static bool HasPlayablePayload(TrackSection section)
@@ -106,6 +116,12 @@ namespace Parsek
                     endUT = payloadEndUT;
                 found = true;
             }
+
+            // The borrowed samples lead into the trajectory's own payload, so only the start moves.
+            if (found && traj is IBorrowedPayloadStart borrowed
+                && borrowed.TryGetBorrowedPayloadStartUT(out double borrowedStartUT)
+                && borrowedStartUT < startUT)
+                startUT = borrowedStartUT;
 
             return found;
         }

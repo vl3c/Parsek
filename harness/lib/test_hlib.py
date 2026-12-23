@@ -11978,8 +11978,15 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "2026-11-30 (2026-11-30_2243, after a first flight red on a spec typo; "
             "todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH): WL-1's liftoff drive on "
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
-            "+ 5 s and EnterWatchMode on the tree OK. Owes the tier call by measured "
-            "p50, not a human call",
+            "+ 5 s and EnterWatchMode on the tree OK. EXTENDED 2026-12-22 (todo "
+            "REAIM-LOOP-CLIMB-NOT-IN-WINDOW) with loop 1 watched across the top of the air; "
+            "owes that re-flight and the tier call by measured p50, not a human call",
+        "LH-2-reaim-later-loop-launch-burns.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-12-22, NEVER FLOWN (tag "
+            "`pending-flight`; todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, "
+            "REAIM-LOOP-CLIMB-NOT-IN-WINDOW): loop 1 of dres-orbit-recorded far-watched "
+            "through its parking burns, the parking orbit cut and the transfer burn; owes its "
+            "first flight, not a human call",
         "RF-23-second-refly-hides-first-attempt.toml":
             "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
             "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "
@@ -12417,7 +12424,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # changes. Armed on its measurements; the one thing it deliberately does
         # not arm (the seam-endpoint census pair) is documented in the spec with
         # the trade that forced it.
-        "V10-dres-loop-arrival.toml":       "calibration-discipline - a TimeJump observation lane whose brackets come from one recording's replay clock; armed on the tilt/geometry/ready tokens PLUS, as of 2026-08-14 (branch `line-blink-census`), the census pair `evaluated=1 outsideSoi=0`. Iteration 5 executed iteration 4's own restoration recipe: both instrument blockers were closed upstream (a WINDOW-EXIT exemption on the line-blink detector, and a class-split census rate-limit key), and iteration 3's -900/-300/+600 escape bracket was restored. It is KEPT not for the census -- which reads without it, falsifying iteration 4's pre-D0 conclusion -- but because the restored pre-D0 jumps make this lane the LIVE REGRESSION FLOOR for the exemption, which visibly fires there (`line-blink-suppressed ... windowTransitionExempt=True toggleVerdict=InsideWindowOn priorToggleVerdict=WindowExitOff` at currentUT~31276442, the very UT that red three times, and now ARMED as a required token so the floor cannot go vacuous)",
+        "V10-dres-loop-arrival.toml":       "calibration-discipline - a TimeJump observation lane whose brackets come from one recording's replay clock; armed on the tilt/geometry/ready tokens PLUS, as of 2026-08-14 (branch `line-blink-census`), the census pair `evaluated=1 outsideSoi=0`. Iteration 5 executed iteration 4's own restoration recipe: both instrument blockers were closed upstream (a WINDOW-EXIT exemption on the line-blink detector, and a class-split census rate-limit key), and iteration 3's -900/-300/+600 escape bracket was restored. Since the departure turn (2026-12-22_2200) the pre-D0 jumps lie in the turned ship's wait on Kerbin's leg, no line-blink of either kind is printed, and the `line-blink-suppressed` token is gone; the exemption is held by LineBlinkWindowExitExemptionTests",
         # V12 is V9's shape on the Eeloo fixture and it has now reached V9's FINISHING
         # point: it flew twice green on 2026-08-13 (_0053/_0055, byte-identical on
         # every measured token) and is ARMED on those measurements. The three headline
@@ -16566,7 +16573,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")

@@ -185,7 +185,7 @@ Two limits of this table, stated so nobody over-reads it:
 | `PartEventFidelity` | 7 | 7 | 0 | 0 | 0 | 7 | H37 (sixth cell, wheel damage, added 2026-11-07; seventh, the jetpack puff burst, added 2026-12-20 and not yet flown) | A |
 | `PartEventTiming` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips; its deployable cell asserted the retired pre-S2 snap on the census and is re-pinned to the shipped animated contract) | A |
 | `PartParity` | 2 | 0 | 0 | 0 | 2 | 2 | NOT DRIVEN (2026-11-21, P2 of the part ghost parity tool, `design-part-ghost-parity.md`; the second cell 2026-11-22, P6 S3). Two FLIGHT cells, `AllowBatchExecution = false` (it spawns and removes one-part vessels around the active vessel and skips unless that vessel is in a stable orbit): a Ctrl+Shift+T entry that resets `parsek-partparity/ingame/` and runs one sweep step over the eight controls plus the first five stock parts; `SweepStateAcceptanceSet` runs one `states=all` step per P6 acceptance part (`parsek-partparity/ingame-state-<n>/`, the nine orbit-state controls on the first). The lanes drive the same engine through the `PartParitySweep` seam verb, not `RunTests`, so no batch tally exists to pin | C |
-| `Periodicity` | 17 | 2 | 12 | 0 | 3 | 7 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18; 15th cell, the orbit-arrival turn on five Duna windows, added 2026-12-19; 16th cell, the landing turn on five Duna windows through the live resolver build, added 2026-12-20; M2 flew all three green `2026-12-20_1421`; 17th cell, FLIGHT, added 2026-12-20: a dropped stage of a turned landing placed through the real positioner turns with the planet, which M2 scene-skips, so it runs by hand in FLIGHT (PASS in a local lane `2026-12-20_1417`); todos REAIM-ECCENTRIC-FIXED-VINF-SEARCH, REAIM-SOI-EDGE-ARRIVAL-JUMP, REAIM-LANDING-ARRIVAL-TURN, REAIM-LANDING-DROPPED-STAGE-TURN) | B |
+| `Periodicity` | 18 | 2 | 13 | 0 | 3 | 7 | M2 (14th cell, the re-aim eccentric loop windows, added 2026-12-18; 15th cell, the orbit-arrival turn on five Duna windows, added 2026-12-19; 16th cell, the landing turn on five Duna windows through the live resolver build, added 2026-12-20; M2 flew all three green `2026-12-20_1421`; 17th cell, FLIGHT, added 2026-12-20: a dropped stage of a turned landing placed through the real positioner turns with the planet, which M2 scene-skips, so it runs by hand in FLIGHT (PASS in a local lane `2026-12-20_1417`); 18th cell, SPACECENTER, added 2026-12-22, not flown: the departure turn on five Duna windows; todos REAIM-SOI-EDGE-DEPARTURE-JUMP, REAIM-ECCENTRIC-FIXED-VINF-SEARCH, REAIM-SOI-EDGE-ARRIVAL-JUMP, REAIM-LANDING-ARRIVAL-TURN, REAIM-LANDING-DROPPED-STAGE-TURN) | B |
 | `Pipeline-Anchor` | 7 | 7 | 0 | 0 | 0 | 0 | H11 | A |
 | `Pipeline-Anchor-BubbleEntry` | 2 | 2 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 2 of 2 - the whole category at FLIGHT with zero skips) | A |
 | `Pipeline-AnchorPropagate` | 1 | 1 | 0 | 0 | 0 | 0 | LT-1-long-tail-flight (MULTI, flown 2026-09-07, executes 1 of 1 - the whole category at FLIGHT with zero skips) | A |
@@ -276,12 +276,14 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-23: **182 categories / 867 declarations**.
-Buckets **A 144 categories (538 declarations)**, **B 32 categories (316 declarations)**,
+Totals, re-derived from the table on 2026-12-23: **182 categories / 868 declarations**.
+Buckets **A 144 categories (538 declarations)**, **B 32 categories (317 declarations)**,
 **C 6 categories (13 declarations)**: on 2026-12-23 `RealChuteGhostVisual` 7 (lane PP-16, green since
 2026-12-21) moved from **C** to **A**. Before it, the same day, todo PART-PACK-SUPPORT added the FLIGHT
 category `PartPacks` 8 (lanes PP-31, PP-33 and PP-35) in **A** (A 142 -> 143 categories,
-523 -> 531 declarations), 181 -> 182 categories, 859 -> 867 declarations. Before it, the same day,
+523 -> 531 declarations), 181 -> 182 categories, 859 -> 867 declarations; todo
+REAIM-SOI-EDGE-DEPARTURE-JUMP added `Periodicity`'s eighteenth cell, SPACECENTER (lane M2; B 316 -> 317
+declarations), 867 -> 868 declarations. Before it, the same day,
 todo RESEARCHBODIES-SUPPORT added the
 SPACECENTER category `ResearchBodies` 5 (lane RBD-1) in **A** (A 141 -> 142 categories, 518 -> 523
 declarations), 180 -> 181 categories, 854 -> 859 declarations. Before it, the same day,

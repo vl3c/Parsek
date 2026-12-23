@@ -939,6 +939,13 @@ namespace Parsek.Reaim
                 $"(SOI={targetBody.sphereOfInfluence.ToString("F0", ic)})");
         }
 
+        /// <summary>The first of the proximity sweep's samples inside the target's SOI on a conic the
+        /// departure turn re-solved, NaN when none is.</summary>
+        internal static double FirstSampleInTargetSoi(
+            Orbit transfer, CelestialBody target, double departureUT, double arrivalUT)
+            => TryFindTargetEncounterByProximity(transfer, target, departureUT, arrivalUT, out double ut)
+                ? ut : double.NaN;
+
         // Direct geometric encounter check: samples the heliocentric transfer's distance to the target
         // over [departureUT, arrivalUT] (both positions parent-relative, .xzy-unswizzled to a consistent
         // frame) and returns true with the first within-SOI UT when the closest approach falls inside the

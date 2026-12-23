@@ -156,12 +156,13 @@ count = { min = 0, max = 0 }
 # live line confirmed it token for token. This category is the one where a naive
 # "total=N passed=N skipped=0" pin would be WRONG, so the derivation is kept as the
 # explanation of WHY each number is what it is:
-#  - total=17: exactly 17 [InGameTest(Category = "Periodicity")] methods exist
+#  - total=18: exactly 18 [InGameTest(Category = "Periodicity")] methods exist
 #    (ReaimEndToEndInGameTest 11, CrossParentReaimCanaryInGameTest 1,
 #    ReaimEccentricLoopWindowsInGameTest 1, OrbitArrivalTurnInGameTest 1,
+#    OrbitDepartureTurnInGameTest 1,
 #    LandingTurnInGameTest 1, ReaimLandingCoincidenceInGameTest 1, LandingRiderTurnInGameTest 1 -
 #    and the last two are FLIGHT-scene). Re-derive with `grep -c 'Category = "Periodicity"'` over
-#    those seven files; the 11 + 1 + 1 + 1 + 1 + 1 + 1 must equal the pinned total. BATCH_COMPLETE's
+#    those eight files; the 11 + 1 + 1 + 1 + 1 + 1 + 1 + 1 must equal the pinned total. BATCH_COMPLETE's
 #    total is `allTests.Count(Status != NotRun)`, which counts every filtered test too.
 #  - skipped=5, from TWO different filters applied in order by RunCategory:
 #      * FilterSceneEligibleBatchCandidates first drops the 2 Scene = GameScenes.FLIGHT
@@ -175,13 +176,13 @@ count = { min = 0, max = 0 }
 #        by design; re-measured at HEAD 2026-08-15, having been stale by 35 lines since before this
 #        branch and by 271 after its insertion).
 #    Both filters mark the test Skipped, so all 5 land in the skipped tally.
-#  - passed=12: the remaining 12 batch-eligible SPACECENTER tests execute - the other 8 of
+#  - passed=13: the remaining 13 batch-eligible SPACECENTER tests execute - the other 8 of
 #    ReaimEndToEndInGameTest's 11 (EveryWindowResolvesSaneTransfer, BandEdgeWindows,
 #    ObservedEdgeDeparture, KerbinToMoho / KerbinToEeloo StructuralContract,
 #    KerbinToEve UnreachablePlaneRetainsTiltAndStillEncounters, ParkingDeparture,
 #    KerbinToEeloo BandWalk_AcceptsOutsideTheBaseBand) plus
 #    the CrossParentReaimCanary, the eccentric loop windows cell, the orbit-arrival turn
-#    cell and the landing turn cell. Their
+#    cell, the departure turn cell and the landing turn cell. Their
 #    InGameAssert.Skip guards fire only on a non-stock body graph, degenerate live orbit
 #    data, a fixture offset that stock eccentricity drift has pushed outside the
 #    stage-B band, or (the Eve cell) a pinned scan band with no retaining departure -
@@ -193,7 +194,16 @@ count = { min = 0, max = 0 }
 # That is the intended behavior. Do NOT relax this back to a bare failed=0 - the whole
 # point of the scenario is that these solvers actually ran.
 required  = [
-  "BATCH_COMPLETE v1 total=17 passed=12 failed=0 skipped=5 category=Periodicity scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=18 passed=13 failed=0 skipped=5 category=Periodicity scene=SPACECENTER",
+
+  # ---- THE DEPARTURE TURN IN THE GAME, armed 2026-12-22 BEFORE A FLIGHT. ----
+  # OrbitDepartureTurnInGameTest (todo REAIM-SOI-EDGE-DEPARTURE-JUMP) runs the live departure solve over
+  # five Kerbin->Duna loop windows and asserts each turns, the recorded escape turned by psiD crosses
+  # Kerbin's SOI within 1 km of the Sun leg's start, lies psiD east in Kerbin's live frame, and
+  # Kerbin's live spin over the launch advance carries the launch onto it within 100 m. Its measurement
+  # runs headless too (DepartureTurnResolverTests.TheInGameCell_MeasuresNoJump). Re-pinned from
+  # total=17 passed=12.
+  "departure turn Kerbin->Duna: windows=5 turned=5 worstGapM=[0-9.]+ worstFrameDeg=[0-9.]+ worstLaunchM=[0-9.]+ spinRatio=[0-9.]+ \\|",
 
   # ---- THE LANDING TURN IN THE GAME, armed 2026-12-20 BEFORE A FLIGHT. ----
   # LandingTurnInGameTest (todo REAIM-LANDING-ARRIVAL-TURN) builds a synthetic looped Kerbin->Duna
@@ -212,6 +222,10 @@ required  = [
   # gaps and per-window psi after it are the reading. Re-pinned from total=14 passed=10 (not yet
   # flown on 15).
   "orbit-arrival turn Kerbin->Duna: windows=5 turned=5 worstGapKm=[0-9.]+ worstChainGapKm=[0-9.]+ \\|",
+  # The same cell's second line (S8, plan-reaim-transfer-plane.md): the recorded Moho
+  # flight's first window as two arcs, read back through stock Orbit. The first arc lies in Kerbin's
+  # own plane (inclination 0), where stock's node is not defined; the gaps say the round trip holds.
+  "folded transfer Kerbin->Moho: legs=2 foldGapKm=0\\.[0-9]{3} endGapKm=0\\.[0-9]{3} mid=[0-9]+\\.[0-9]{2} firstInc=0\\.000[0-9]{3} \\| <none>",
 
   # ---- THE RE-AIM REPAIRS IN THE GAME, armed 2026-12-18 BEFORE A FLIGHT (plan step 3). ----
   # The leading run of ReaimEccentricLoopWindowsInGameTest's one summary line per target; the

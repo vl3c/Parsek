@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek.Reaim
 {
@@ -8,7 +9,7 @@ namespace Parsek.Reaim
     // reaim-interplanetary-transfers.md, Phase 3c). Called once per frame per re-aim loop member from
     // the trajectory-substitution seam (flight) and the map / Tracking Station orbit path, and on
     // demand by the span clock and the route delivery clock. The caller names the window by the copy
-    // it draws (GhostPlaybackLogic.ResolveDrawnReaimWindow); the resolver synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
+    // it draws (GhostPlaybackLogic.ResolveReaimWindow); the resolver synthesizes that window's heliocentric transfer (live Lambert + PatchedConics),
     // assembles the recorded-span OrbitSegment list, wraps it in a ReaimedTrajectory, and CACHES the
     // result by (member, plan digest, window) so the expensive Lambert/CalculatePatch run happens once
     // per window (never on the per-frame hot path). A reader that never drew the window (a cold route
@@ -48,14 +49,18 @@ namespace Parsek.Reaim
             // spin-axis angle that built the shell endpoint. 0 when the window keeps today's look.
             // ResolveForFrame turns the terminal orbit LAN by the same angle.
             public double OrbitArrivalTurnDeg;
-            // The departure turn psiD (OrbitDepartureTurn) of this window. 0 when the window keeps
-            // today's departure; always 0 until BuildWindowSegments solves it (plan
-            // plan-reaim-departure-restitch.md, P5).
+            // The departure turn psiD (OrbitDepartureTurn) of this window: the angle its launch-side
+            // orbits are drawn turned by and its launch moves for. 0 when the window keeps today's
+            // departure.
             public double DepartureTurnDeg;
             // A later piece's entry (ReaimPlaybackResolver.Pieces.cs): its turned surface for the
             // window and the body-fixed turn it took. Unset on a member's entry.
             public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
             public double PieceBodyFixedTurnDeg;
+            // The angle that surface's inertial data turned by, and about which body: the arrival's
+            // psi at the target, or psiD at the launch planet.
+            public double PieceTurnDeg;
+            public string PieceTurnBody;
             // Least-recently-used stamp (useClock at the last read or the build).
             public long LastUse;
         }
@@ -123,9 +128,9 @@ namespace Parsek.Reaim
         internal const int MaxPendingLogLines = 512;
 
         // Test-only seam for the cache keying / eviction / window-derivation contract.
-        // BuildWindowSegments is Unity-bound (it reads FlightGlobals.Bodies and reconstructs live orbits),
-        // so it cannot run headless; an xUnit test sets this to a pure synthetic builder to exercise the
-        // cache logic without Unity. NULL in production => the core calls the real BuildWindowSegments,
+        // BuildWindowSegments reads FlightGlobals.Bodies and reconstructs live orbits; an xUnit test sets
+        // this to a pure synthetic builder to exercise the cache logic without bodies
+        // (BodyLookupForTesting runs the real one on stock Orbit objects). NULL in production => the core calls the real BuildWindowSegments,
         // so the live path is unchanged. The args mirror BuildWindowSegments: (memberId, memberSegments,
         // plan, schedule, window) -> (segments, captureShiftSeconds). Returning null models a window
         // miss (=> faithful); throwing models a failed build.
@@ -146,6 +151,13 @@ namespace Parsek.Reaim
         // Test-only: the departure turn psiD the override builder's window carries, on the same terms;
         // a window OrbitDepartureTurn.DeclineWindowBeforeSolve refuses gets 0 whatever it answers.
         internal Func<string, long, double> DepartureTurnOverrideForTesting;
+
+        // Test-only: stands in for FlightGlobals.Bodies, whose type initializer needs the engine, so
+        // the real build runs headless on stock Orbit objects. Null in production.
+        internal static Func<string, CelestialBody> BodyLookupForTesting;
+
+        // Test-only: builds as if both shipped fold policies of OrbitArrivalTurn were this. Null in production.
+        internal static TransferFoldPolicy? FoldPolicyForTesting;
 
         /// <summary>True when this window's build solves the arrival shell for a LANDING (the plan
         /// was stamped landing-turn eligible and not orbit-turn eligible; the two are exclusive by
@@ -362,7 +374,7 @@ namespace Parsek.Reaim
         /// <see cref="ReaimedTrajectory"/> when the window's transfer synthesizes, or
         /// <paramref name="inner"/> (the recorded trajectory) on a window miss or a negative
         /// <paramref name="window"/>. Never returns null. <paramref name="window"/> is the drawn copy's
-        /// (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>); <paramref name="windowIndex"/> is
+        /// (<see cref="GhostPlaybackLogic.ResolveReaimWindow"/>); <paramref name="windowIndex"/> is
         /// that window again, or -1 when it is negative or the member is never re-aimed.
         /// <paramref name="member"/> is the unit's key for this member (computed from
         /// <paramref name="inner"/>'s segments when the unit was built).
@@ -404,7 +416,7 @@ namespace Parsek.Reaim
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody,
                     LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds),
-                    resolved.RecordedArrivalUT);
+                    resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg);
             }
             return inner;
         }
@@ -433,7 +445,7 @@ namespace Parsek.Reaim
         /// (keep the faithful recorded segments) on a window miss or a negative window. Shared by the flight
         /// engine (which wraps the list in a <see cref="ReaimedTrajectory"/>) AND the map-presence /
         /// tracking-station orbit path (which searches the list at the recorded-span effUT). Both take
-        /// <paramref name="window"/> from the drawn copy (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>),
+        /// <paramref name="window"/> from the drawn copy (<see cref="GhostPlaybackLogic.ResolveReaimWindow"/>),
         /// so flight and map resolve the IDENTICAL window. Cached by (member, digest, window)
         /// so the live Lambert / CalculatePatch solve runs only when the window advances.
         /// <paramref name="windowIndex"/> is <paramref name="window"/> again, or -1 when it is negative or
@@ -469,10 +481,10 @@ namespace Parsek.Reaim
             if (!member.Eligible)
                 return false;
 
-            // The caller asks by the drawn copy's window (GhostPlaybackLogic.ResolveDrawnReaimWindow);
+            // The caller asks by the drawn copy's window (GhostPlaybackLogic.ResolveReaimWindow);
             // the resolver never maps a UT to a window itself.
             if (window < 0)
-                return false; // no copy of the loop, or one drawn from the recording
+                return false; // no copy of the loop
             windowIndex = window;
             return TryGetOrBuildEntry(member, memberSegments, plan, schedule, window, out entry);
         }
@@ -541,7 +553,7 @@ namespace Parsek.Reaim
                     {
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
-                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg);
+                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg);
                     }
                 }
             }
@@ -669,7 +681,7 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
-            out double orbitArrivalTurnDeg)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg)
         {
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
@@ -679,6 +691,7 @@ namespace Parsek.Reaim
             captureShiftSeconds = 0.0;
             arrivalRestitchRotationDeg = 0.0;
             orbitArrivalTurnDeg = 0.0;
+            departureTurnDeg = 0.0;
             double nominalDepartureUT = schedule.DepartureUTForWindow(windowIndex);
 
             CelestialBody launchBody = FindBody(plan.LaunchBody);
@@ -902,15 +915,18 @@ namespace Parsek.Reaim
                 ? null
                 : (string.IsNullOrEmpty(plan.OrbitArrivalTurnDecline) ? "ineligible" : plan.OrbitArrivalTurnDecline);
             double arrivalTurnDeg = 0.0;
+            LiveShell shell = default(LiveShell);
             if (plan.OrbitArrivalTurnEligible || landingTurn)
             {
                 arriveDecline = TrySolveOrbitArrivalShell(
                     memberId, windowIndex, plan, launchBody, targetBody, departureUT, usedTofSeconds,
                     progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
-                    out Orbit shellOrbit, out arrivalTurnDeg, out string arriveDetail);
+                    out shell);
+                string arriveDetail = shell.Detail;
                 if (arriveDecline == null)
                 {
-                    transferOrbit = shellOrbit;
+                    arrivalTurnDeg = shell.Shell.PsiDeg;
+                    transferOrbit = shell.First;
                     soiEntryUT = departureUT + usedTofSeconds; // the shell endpoint IS the SOI entry
                     ParsekLog.Verbose("ReaimPlayback",
                         $"member={memberId} window={windowIndex} " +
@@ -919,7 +935,6 @@ namespace Parsek.Reaim
                 }
                 else
                 {
-                    arrivalTurnDeg = 0.0;
                     if (landingTurn)
                         ParsekLog.Info("Reaim",
                             $"landing turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
@@ -930,6 +945,16 @@ namespace Parsek.Reaim
                             $"reason={arriveDecline} ({arriveDetail ?? "<none>"}) - today's arrival look this window");
                 }
             }
+
+            // DEPARTURE TURN (OrbitDepartureTurn, todo REAIM-SOI-EDGE-DEPARTURE-JUMP): re-solve the leg
+            // from the recorded SOI exit turned by psiD, with the arrival's turn (when this window has
+            // one) and the fold (todo REAIM-TRANSFER-PLANE-KINK) read from the same solve, so both ends
+            // meet the drawn orbits. The solves above ran unchanged: a window that declines keeps their
+            // conics, arrival turn and clock bit for bit.
+            string engagedLine = ApplyDepartureTurn(
+                memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
+                progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
+                ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
             bool arrivalTurned = arriveDecline == null;
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
@@ -937,6 +962,7 @@ namespace Parsek.Reaim
             // segment's phase matches the recorded-span playback clock: at recorded-span
             // RecordedDepartureUT the orbit sits where it was at absolute departureUT.
             transferSeg = ReaimSegmentAssembler.ShiftInTime(transferSeg, shift);
+            OrbitSegment? secondArc = SecondArcSegment(shell, plan.CommonAncestor, shift);
 
             // Heliocentric-PARK re-phase (departure-side render). A two-burn departure escapes into a
             // Sun-inertial PARKING orbit BEFORE the trans-target burn. That park renders verbatim at its
@@ -1022,11 +1048,13 @@ namespace Parsek.Reaim
             }
             List<OrbitSegment> assembled = AssembleWindowArrival(
                 memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
-                captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg);
+                captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
+                secondArc, shell.Shell.FoldUT + shift);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
                     $"member={memberId} window={windowIndex} heliocentric-leg replace returned empty - faithful this window");
+                departureTurnDeg = 0.0;
                 return null;
             }
 
@@ -1059,6 +1087,8 @@ namespace Parsek.Reaim
                       $"captureShift={captureShift.ToString("R", ic)}s (recordedArrival={plan.RecordedArrivalUT.ToString("R", ic)} -> newArrival={newArrivalUT.ToString("R", ic)})"
                     : $"renderSpan=full-recorded=[{plan.RecordedDepartureUT.ToString("R", ic)},{plan.RecordedArrivalUT.ToString("R", ic)}]") +
                 $" arriveAnchor={OrbitArrivalTurn.FormatAnchor(arriveDecline)}");
+            ParsekLog.Info("Reaim", OrbitArrivalTurn.FormatTransferPlaneLine(
+                memberId, windowIndex, shell.Shell, arriveDecline));
             captureShiftSeconds = captureShift; // success: the capture leg moved by this; PartEvents re-time the same
             arrivalRestitchRotationDeg = restitchDeg; // success: the arrival chain turned by this; the trigger offset reads it back
             orbitArrivalTurnDeg = arrivalTurned ? arrivalTurnDeg : 0.0;
@@ -1066,6 +1096,8 @@ namespace Parsek.Reaim
             // an "ENGAGED" line can never precede a same-window decline-to-faithful.
             if (restitchDeg != 0.0 && restitchEngageDetail != null)
                 ParsekLog.Info("Reaim", restitchEngageDetail);
+            if (engagedLine != null)
+                ParsekLog.Info("Reaim", engagedLine);
             return assembled;
         }
 
@@ -1078,26 +1110,49 @@ namespace Parsek.Reaim
         /// parking departure, the turn refuses it), so at most one of them rotates the chain. The
         /// landing turn's sign is the clock's: the conics turn by +psi (a LAN advance) and the
         /// clock waits +psi / 360 of a target day (GhostPlaybackLogic.ApplyArrivalTurnToHold), so
-        /// the planet turns the same way under them. Pure; the one call BuildWindowSegments makes
+        /// the planet turns the same way under them. The launch planet's orbits turn by the window's
+        /// departure turn <paramref name="departureTurnDeg"/> (0: untouched). Pure; the one call BuildWindowSegments makes
         /// and the call LandingTurnTests' hand-off cell makes.
         /// </summary>
         internal static List<OrbitSegment> AssembleWindowArrival(
             IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSeg, ReaimMissionPlan plan,
             double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
-            bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg)
+            bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg,
+            double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN)
             => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,
                 renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, (hasDepartureOverride || arrivalTurned) ? plan.TargetBody : null,
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
-                includePredictedArrivalSegments: arrivalTurned);
+                includePredictedArrivalSegments: arrivalTurned,
+                launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
+                secondArc: secondArc, foldUT: foldUT);
+
+        /// <summary>One solved window on stock conics. <see cref="Second"/> is null on a one-arc
+        /// leg; else the leg is <see cref="First"/> up to <c>Shell.FoldUT</c> (live time at this
+        /// window's departure) and <see cref="Second"/> after it.</summary>
+        internal struct LiveShell
+        {
+            public Orbit First, Second;
+            public OrbitArrivalTurn.ShellResult Shell;
+            public string Detail;
+        }
+
+        // The second arc in recorded-span time, or null on a one-arc leg.
+        private static OrbitSegment? SecondArcSegment(in LiveShell shell, string commonAncestor, double shift)
+        {
+            if (shell.Second == null)
+                return null;
+            return ReaimSegmentAssembler.ShiftInTime(
+                ReaimOrbitSegmentConverter.ToSegment(shell.Second, commonAncestor), shift);
+        }
 
         // Live (Unity-bound) inputs for the orbit-arrival shell solve of one window (the pure solve and
         // its gates are OrbitArrivalTurn.SolveShell). Every vector is read in ONE synchronous pass in
         // the synthesizer's .xzy frame, so the moving Planetarium frame cancels out of psi (a
-        // difference of two bearings). Returns null on a turned window (shellOrbit = the stock conic
-        // through the shell point, turnDeg = the psi that built it), else the first failing reason:
+        // difference of two bearings). Returns null on a turned window (live = the stock conics
+        // through the shell point and the psi that built it), else the first failing reason:
         // the parking departure and any tof candidate but the recorded one keep the centre conic,
         // then SolveShell's gates in order, then the direct endpoint accept on the stock conic
         // (never the encounter search: the endpoint sits ON the SOI sphere, so a `<= soi` test
@@ -1106,24 +1161,22 @@ namespace Parsek.Reaim
             string memberId, long windowIndex, ReaimMissionPlan plan, CelestialBody launchBody,
             CelestialBody targetBody, double departureUT, double tofSeconds, bool prograde,
             int usedCandidateIndex, bool hasDepartureOverride, bool centreTiltRepinned,
-            out Orbit shellOrbit, out double turnDeg, out string detail)
+            out LiveShell live)
         {
             var ic = CultureInfo.InvariantCulture;
-            shellOrbit = null;
-            turnDeg = 0.0;
-            detail = null;
+            live = default(LiveShell);
             if (hasDepartureOverride)
                 return OrbitArrivalTurn.ReasonParkingDeparture;
             if (usedCandidateIndex != 0)
             {
-                detail = "candidate=" + usedCandidateIndex.ToString(ic);
+                live.Detail = "candidate=" + usedCandidateIndex.ToString(ic);
                 return OrbitArrivalTurn.ReasonTofCandidate;
             }
             OrbitSegment arrivalLeg = plan.ArrivalLeg;
             CelestialBody parent = launchBody.referenceBody;
             if (parent == null || arrivalLeg.bodyName != plan.TargetBody)
             {
-                detail = "arrival leg body '" + arrivalLeg.bodyName + "'";
+                live.Detail = "arrival leg body '" + arrivalLeg.bodyName + "'";
                 return OrbitArrivalTurn.ReasonEntryState;
             }
             Vector3d entryPos, entryVel;
@@ -1138,32 +1191,65 @@ namespace Parsek.Reaim
             }
             catch (Exception ex)
             {
-                detail = "entry-state reconstruction threw " + ex.GetType().Name;
+                live.Detail = "entry-state reconstruction threw " + ex.GetType().Name;
                 return OrbitArrivalTurn.ReasonEntryState;
             }
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
-                entryPos, entryVel, centreTiltRepinned, out shellOrbit, out turnDeg, out detail);
+                entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
+                FoldPolicyOf(plan), out live);
         }
 
-        // The live half of the shell solve, shared by the resolver and its in-game cell
-        // (OrbitArrivalTurnLiveInGameTest): reads the bodies' states in ONE synchronous pass in the
-        // synthesizer's .xzy frame, runs the pure OrbitArrivalTurn.SolveShell, builds the stock conic
-        // from the shell solution and applies the direct endpoint accept. entryPos / entryVel are the
-        // recorded arrival's target-relative state at its SOI entry (.xzy). Null on a turned window
-        // (shellOrbit, turnDeg = the psi that built the shell point), else the first failing reason.
+        // What this unit's windows may fold: an orbit arrival, a landing, or (an arrival no turn
+        // covers) none.
+        private static TransferFoldPolicy FoldPolicyOf(ReaimMissionPlan plan)
+        {
+            if (FoldPolicyForTesting != null)
+                return FoldPolicyForTesting.Value;
+            return ShouldSolveLandingTurn(plan)
+                ? OrbitArrivalTurn.ShippedLandingFoldPolicy : OrbitArrivalTurn.ShippedFoldPolicy;
+        }
+
+        // The recorded escape's launch-body-relative velocity (.xzy) at the recorded SOI exit; zero
+        // when it cannot be read, and then the fold rule leaves the departure corner out.
+        private static Vector3d RecordedExitVelocity(ReaimMissionPlan plan, CelestialBody launchBody)
+        {
+            OrbitSegment escape = plan.ParkingOrbit;
+            if (escape.bodyName != plan.LaunchBody || double.IsNaN(plan.RecordedSoiExitUT))
+                return Vector3d.zero;
+            try
+            {
+                return new Orbit(
+                    escape.inclination, escape.eccentricity, escape.semiMajorAxis,
+                    escape.longitudeOfAscendingNode, escape.argumentOfPeriapsis,
+                    escape.meanAnomalyAtEpoch, escape.epoch, launchBody)
+                    .getOrbitalVelocityAtUT(plan.RecordedSoiExitUT).xzy;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Verbose("Reaim", $"recorded exit velocity unreadable: {ex.GetType().Name}");
+                return Vector3d.zero;
+            }
+        }
+
+        // The live half of the shell solve, shared by the resolver and its cells: reads the bodies'
+        // states in ONE synchronous pass in the synthesizer's .xzy frame, runs the pure
+        // OrbitArrivalTurn.SolveShell, builds the stock conics from its answer and applies the
+        // direct endpoint accept, on a folded leg to the SECOND arc's end. A fold the stock conics
+        // do not confirm is solved again as one arc, so it can never cost a window its turn.
+        // entryPos / entryVel are the recorded arrival's target-relative state at its SOI entry,
+        // exitVel the recorded escape's launch-body-relative velocity at its SOI exit (.xzy). Null on
+        // a turned window, else the first failing reason; live.Shell is the answer either way.
         internal static string SolveShellLive(
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
-            bool prograde, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
-            out Orbit shellOrbit, out double turnDeg, out string detail)
+            bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
+            TransferFoldPolicy fold, out LiveShell live)
         {
             var ic = CultureInfo.InvariantCulture;
-            shellOrbit = null;
-            turnDeg = 0.0;
-            detail = null;
+            live = default(LiveShell);
             CelestialBody parent = launchBody != null ? launchBody.referenceBody : null;
             if (parent == null || targetBody == null || targetBody.orbit == null)
             {
-                detail = "no common parent";
+                live.Detail = "no common parent";
                 return OrbitArrivalTurn.ReasonEntryState;
             }
             try
@@ -1187,18 +1273,33 @@ namespace Parsek.Reaim
                     TargetPositionAtUT = t => targetOrbit.getRelativePositionAtUT(t).xzy,
                     Solver = ReaimTransferSynthesizer.TransferSolver,
                     CentreTiltRepinned = centreTiltRepinned,
+                    ExitVel = exitVel,
+                    Fold = fold,
                 };
+                double soi = targetBody.sphereOfInfluence;
                 OrbitArrivalTurn.ShellResult shell = OrbitArrivalTurn.SolveShell(inputs);
+                if (shell.Folded)
+                {
+                    string refusal = BuildFold(shell.StartPos, shell.V1, shell.HingePos, shell.HingeVelOut,
+                        shell.R2, parent, departureUT, shell.FoldUT, arrivalUT, soi, out live.First, out live.Second);
+                    if (refusal != null)
+                    {
+                        live = default(LiveShell);
+                        inputs.Fold = TransferFoldPolicy.Never;
+                        shell = OrbitArrivalTurn.SolveShell(inputs);
+                        shell.PlaneReason = refusal;
+                    }
+                }
+                live.Shell = shell;
                 if (!shell.Turned)
                 {
-                    detail = shell.Detail;
+                    live.Detail = shell.Detail;
                     return shell.Reason;
                 }
-                var orbit = new Orbit();
-                orbit.UpdateFromStateVectors(inputs.R1.xzy, shell.V1.xzy, parent, departureUT);
-                double gap = (orbit.getRelativePositionAtUT(arrivalUT).xzy - shell.R2).magnitude;
-                double soi = targetBody.sphereOfInfluence;
-                detail =
+                if (live.First == null)
+                    live.First = StockConic(inputs.R1, shell.V1, parent, departureUT);
+                double gap = ((live.Second ?? live.First).getRelativePositionAtUT(arrivalUT).xzy - shell.R2).magnitude;
+                live.Detail =
                     $"psi={shell.PsiDeg.ToString("F3", ic)}deg firstPsi={shell.FirstPsiDeg.ToString("F3", ic)}deg " +
                     $"lastStep={shell.LastStepDeg.ToString("F5", ic)}deg gap={gap.ToString("F1", ic)}m " +
                     $"twoBodyGap={shell.EndpointGapMeters.ToString("F3", ic)}m |rEntry|={entryPos.magnitude.ToString("F0", ic)}m " +
@@ -1207,15 +1308,42 @@ namespace Parsek.Reaim
                     $"vinfLat={shell.CentreVinfLatitudeDeg.ToString("F2", ic)}deg inc={shell.IncDeg.ToString("F3", ic)}deg tilt={shell.Tilt} centreRepinned={centreTiltRepinned}";
                 if (!OrbitArrivalTurn.EndpointWithinTolerance(gap, soi))
                     return OrbitArrivalTurn.ReasonEndpoint;
-                shellOrbit = orbit;
-                turnDeg = shell.PsiDeg;
                 return null;
             }
             catch (Exception ex)
             {
-                detail = "shell solve threw " + ex.GetType().Name;
+                live = default(LiveShell);
+                live.Detail = "shell solve threw " + ex.GetType().Name;
                 return OrbitArrivalTurn.ReasonEntryState;
             }
+        }
+
+        private static Orbit StockConic(Vector3d position, Vector3d velocity, CelestialBody parent, double ut)
+        {
+            var orbit = new Orbit();
+            orbit.UpdateFromStateVectors(position.xzy, velocity.xzy, parent, ut);
+            return orbit;
+        }
+
+        // The two stock conics of a folded leg from r1 to r2. Null when they stand, else why the window
+        // keeps one arc: they do not meet at the fold or the second does not end at the shell point
+        // (within the endpoint tolerance), or the assembler could not store them apart.
+        private static string BuildFold(Vector3d r1, Vector3d v1, Vector3d hingePos, Vector3d hingeVelOut,
+            Vector3d r2, CelestialBody parent, double departureUT, double foldUT, double arrivalUT,
+            double targetSoi, out Orbit first, out Orbit second)
+        {
+            first = StockConic(r1, v1, parent, departureUT);
+            second = StockConic(hingePos, hingeVelOut, parent, foldUT);
+            double foldGap = (first.getRelativePositionAtUT(foldUT)
+                - second.getRelativePositionAtUT(foldUT)).magnitude;
+            double endGap = (second.getRelativePositionAtUT(arrivalUT).xzy - r2).magnitude;
+            if (!OrbitArrivalTurn.EndpointWithinTolerance(foldGap, targetSoi)
+                || !OrbitArrivalTurn.EndpointWithinTolerance(endGap, targetSoi))
+                return OrbitArrivalTurn.FoldGateReason(OrbitArrivalTurn.ReasonEndpoint);
+            return ReaimSegmentAssembler.FoldRefusal(
+                ReaimOrbitSegmentConverter.ToSegment(first, parent.bodyName),
+                ReaimOrbitSegmentConverter.ToSegment(second, parent.bodyName),
+                parent.bodyName, foldUT, departureUT, arrivalUT);
         }
 
         // Live (Unity-bound) S4 arrival re-stitch rotation for one window: the signed spin-axis angle
@@ -1441,6 +1569,11 @@ namespace Parsek.Reaim
         }
 
         private static CelestialBody FindBody(string bodyName)
+            => BodyLookupForTesting != null ? BodyLookupForTesting(bodyName) : FindLiveBody(bodyName);
+
+        // Its own method so that no caller's JIT runs FlightGlobals' initializer.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static CelestialBody FindLiveBody(string bodyName)
         {
             if (string.IsNullOrEmpty(bodyName) || FlightGlobals.Bodies == null)
                 return null;
