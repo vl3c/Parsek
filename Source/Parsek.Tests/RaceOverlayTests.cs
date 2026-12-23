@@ -79,10 +79,32 @@ namespace Parsek.Tests
             Assert.Equal("7, 5, 8, 6", mark.GetValue("scene"));
             Assert.True(session.Manifest.TestGame);
             Assert.Equal(link.SiteSlot == 0 ? "Ana" : "Bob", session.DisplayName);
-            Assert.Equal(new object[] { RaceOverlays.ContentTableId, session.Manifest.AllowUnscoredPlay, session.Manifest.GameMode },
+            string table = name.StartsWith("cs-career/", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
+            Assert.Equal(new object[] { table, session.Manifest.AllowUnscoredPlay, session.Manifest.GameMode },
                 new object[] { link.ContentTableId, link.AllowUnscoredPlay, link.GameMode });
             string local = Encoding.UTF8.GetString(folder.Files[RaceManifestCodec.LocalFileName]);
             Assert.Equal("sharedFolderPath = ${raceShared}", local.Split('\n').Single(l => l.Contains("sharedFolderPath")).Trim());
+        }
+
+        /// <summary>
+        /// The race campaign's saves and the folder its first lane is staged with are one race: the same
+        /// <c>race.cfg</c>, and each player's record there is the one in their save.
+        /// </summary>
+        [Fact]
+        public void TheCampaignsSavesAndItsFirstFolder_AreOneRace()
+        {
+            string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "fixtures", "race", "campaign-start");
+            foreach (string slot in new[] { "slot0", "slot2" })
+            {
+                ConfigNode mark;
+                RaceLink link = Link("cs-career/" + slot, out mark);
+                string save = Path.Combine(Root, "cs-career", slot, "Race");
+                Assert.Equal(File.ReadAllBytes(Path.Combine(folder, RaceManifestCodec.RaceFileName)),
+                    File.ReadAllBytes(Path.Combine(save, RaceManifestCodec.RaceFileName)));
+                Assert.Equal(File.ReadAllBytes(Path.Combine(folder, RacePaths.SharedPlayers, link.PlayerId, RaceManifestCodec.PlayerFileName)),
+                    File.ReadAllBytes(Path.Combine(save, RaceSession.OwnPlayerPath)));
+            }
+            Assert.Equal(3, Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Length);
         }
 
         internal static RaceLink Link(string name, out ConfigNode mark)

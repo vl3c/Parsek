@@ -829,7 +829,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # RACE-16-refused-load-modded-kerbin): a race save an install cannot play stays closed and unchanged.
 # `two-saves` and `quickload-drop` (multiplayer T-39, claimed by RACE-6-two-saves-in-turn): two saves of
 # one race exchange a flight through the shared folder, and the flight leaves the race when its player
-# loads a save from before it and plays on.
+# loads a save from before it and plays on. `campaign` (multiplayer T-50 and T-53, claimed by RCA-1-first-orbit,
+# RCB-1-earlier-orbit and RCA-2-mun-flyby): two careers fly the scripted career's own flights in one race, in
+# turn, and a first changes hands because the later turn flew it on an earlier day.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check", "refused-load", "two-saves", "quickload-drop"]
+          "content-check", "refused-load", "two-saves", "quickload-drop", "campaign"]

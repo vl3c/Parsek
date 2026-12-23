@@ -103,8 +103,8 @@ merged tasks):
   Owed flights: the lanes of P2b.
 - **MS-1b:** the overlay writer of T-48 (in review). Owed flight: RACE-1 again, after its fixed pattern.
 - **MS-1c:** T-31 (in review, #3568). The two-machine board itself is merged.
-- **MS-1d:** T-19 (its `sync` in review), T-21 and RACE-6 (T-39, in review; not flown); T-50; the
-  lanes T-35, T-24, T-26, T-53 and the rest of T-28.
+- **MS-1d:** T-19 (its `sync` in review), T-21 and RACE-6 (T-39, in review; not flown); T-50 (built,
+  not in review yet); the lanes T-35, T-24, T-26, T-53 and the rest of T-28.
 - **MS-1e:** the table of R1-19 (made, not pushed), the notes on the Continue page (R1-26, in review), Sync
   now (R4-09); then the owner's evening.
 - **MS-2:** R1-27 and the lanes T-42 (in review), T-46 and the lane T-36. Owed flight: SITES-2.
@@ -521,7 +521,7 @@ the PC use:
 |-------|-----|------|-----|
 | Sharing | R3E-19; R3E-21 and R3E-29 | R3E-20, then R3E-24 | what was changed or deleted is found and mended |
 | Facts and rules | R6-02, R6-03, R6-07, R6-08 | R3E-09 after S9's report; R6-06 | the marks on the board and the end of a race |
-| Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, T-19's `sync` (the join); T-31 | T-50, T-35, T-36, T-46, T-47 | the critical chain, and the proofs of MS-1d and MS-2 |
+| Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, T-19's `sync` (the join); T-31 | T-53's flights (T-50 is built), T-35, T-36, T-46, T-47 | the critical chain, and the proofs of MS-1d and MS-2 |
 | Rival world | R3W-11, R3W-12, R3W-22 to R3W-25 | R3W-29, R3W-30 | the rest of what a rival leaves in the world |
 | Space centers | R1-27 (the join) | - | the last of the four sites |
 | Board | - | R4-09's Sync now, T-51 after T-21 | the window's last button and its messages |

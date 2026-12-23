@@ -1197,10 +1197,11 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
                            summary=summary)
 
 
-def write_race_folder(check: RaceFolderCheck) -> str:
-    """Write ``harness/fixtures/race/<name>/``: exactly the checked files, byte for
-    byte, replacing an earlier harvest of the same name. Returns the target."""
-    root = _FIXTURES_RACE
+def write_race_folder(check: RaceFolderCheck, target_root: Optional[str] = None) -> str:
+    """Write ``harness/fixtures/race/<name>/`` (or ``<target_root>/<name>/``, the campaign
+    runner's): exactly the checked files, byte for byte, replacing an earlier harvest of
+    the same name. Returns the target."""
+    root = target_root or _FIXTURES_RACE
     target = os.path.join(root, check.name)
     if os.path.lexists(target):
         if os.path.islink(target) or not _strictly_inside(os.path.realpath(target),

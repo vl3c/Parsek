@@ -789,6 +789,36 @@ class RaceParseRowTests(unittest.TestCase):
         # B's save holds OWN_REC (the base save's recording), which is A's id.
         self.assertEqual({OWN_REC}, {f.rival_id for f in b_row.findings})
 
+    # ----- two players who start from one campaign fixture -----
+
+    def _from_one_host(self, host, files=None):
+        """A save whose own flight the rival shared as well: both began with it."""
+        folder = trf.folder(OWN, RIVAL, OWN_REC, OWN_TREE, OWN_REC, OWN_TREE)
+        save = rp.RaceSaveInput("a", files or _marked(_base_save(), OWN), (), frozenset(host))
+        return rp.evaluate_race_parse(self.ARMED, folder, (), [save], ())
+
+    def test_a_flight_of_the_host_fixture_is_nobodys_leak(self):
+        self.assertTrue(self._from_one_host(()).leaked)
+        res = self._from_one_host((OWN_REC, OWN_TREE))
+        self.assertEqual(rp.STATUS_PASS, res.status, res.mismatches)
+
+    def test_a_rivals_own_flight_still_leaks_into_a_save_from_the_host(self):
+        files = _marked(_base_save(), OWN)
+        files["Parsek/GameState/leak.txt"] = ("ref = %s\n" % RIVAL_REC).encode("utf-8")
+        save = rp.RaceSaveInput("a", files, (), frozenset((OWN_REC, OWN_TREE)))
+        res = rp.evaluate_race_parse(self.ARMED, SHARED_FILES, (), [save], ())
+        self.assertTrue(res.leaked)
+        self.assertEqual([RIVAL_REC], [f.rival_id for f in res.saves[0].findings])
+
+    def test_the_host_flights_are_read_from_the_fixture_under_the_overlay(self):
+        spec = {"fixture": {"saveTemplate": "fixtures/saves/cs-career-mc1"}}
+        self.assertEqual(frozenset(), rp.host_flight_ids(spec, HARNESS))
+        spec["fixture"]["raceOverlay"] = {"from": "fixtures/race-overlay/cs-career", "slot": 0}
+        self.assertEqual({"71288de785d2472ea60da273f42ce1c6", "fc1ad3c0a1984f36bce1cde9ce519d87"},
+                         set(rp.host_flight_ids(spec, HARNESS)))
+        spec["fixture"]["saveTemplate"] = "fixtures/saves/nowhere"
+        self.assertEqual(frozenset(), rp.host_flight_ids(spec, HARNESS))
+
     def test_a_save_in_no_race_treats_every_player_as_a_rival(self):
         res = self.evaluate(("boot", _base_save()))
         (row,) = res.saves

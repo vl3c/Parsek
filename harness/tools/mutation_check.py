@@ -472,7 +472,7 @@ def fixture_save_text(spec: Dict) -> Optional[str]:
         return fh.read()
 
 
-def read_race_inputs(ref: mutlib.ArchiveRef):
+def read_race_inputs(ref: mutlib.ArchiveRef, spec: Dict):
     """``(race folder files, [raceparse.RaceSaveInput])`` for a results archive of a
     race run, or None when it carries no race snapshot or a declared save copy is
     missing (an incomplete archive never serves)."""
@@ -494,7 +494,8 @@ def read_race_inputs(ref: mutlib.ArchiveRef):
         dirs.append(os.path.join(results_dir, rec["path"]))
     for save_dir in dirs:
         files, problems = raceparse.read_save_tree(save_dir)
-        saves.append(raceparse.RaceSaveInput(os.path.basename(save_dir), files, problems))
+        saves.append(raceparse.RaceSaveInput(os.path.basename(save_dir), files, problems,
+                                             raceparse.host_flight_ids(spec, HARNESS_ROOT)))
     return folder, saves
 
 
@@ -510,7 +511,7 @@ def run_race_only(specs: Dict[str, Dict], wanted: List[str], refs: List[mutlib.A
                  if r.source == "results" and r.save_dir][:max(1, max_tries)]
 
         def check(label, ref, spec=spec):
-            inputs = read_race_inputs(ref)
+            inputs = read_race_inputs(ref, spec)
             return None if inputs is None else mutlib.check_race_lane(spec, label, *inputs)
 
         lane = _first_green(sid, [("%s:%s" % (r.source, r.run_id), r) for r in cands], check)

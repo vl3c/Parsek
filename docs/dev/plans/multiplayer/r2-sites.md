@@ -948,7 +948,7 @@ Logging (tag `RaceSites`, design section 10):
 - **The schedule row:** this task and T-50 (the race campaign generator) each name the other:
   whichever lands second adds the row of T-50's schedule table that puts player B at slot 2,
   so from MS-2 on the campaign's player B flies from a moved site (stage S3,
-  test-and-harness section 4b). The generated specs do not change.
+  test-and-harness section 4b). Done by T-50 (2026-12-23): its first table has player B at slot 2.
 - **Sample points:** this task extends T-07's sample-point table of `ListHandles kind=sites`
   with the four patches of `SiteTable` (T-07 ships only the KSC pad and runway ends), and
   re-pins RACE-0's expected lines for the added points.

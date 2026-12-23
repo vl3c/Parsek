@@ -432,7 +432,7 @@ went.
 | T-47 | Rival fixture content for hosted cells | M | T-16 | - | T-59, R3W-09 (the flown folder, a second pull request) | - | in-game (the flown folder) | - | 0 |
 | T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 0 (staging half merged #3483; writer in review, branch `mp/lead-join-2026-12-23`) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
-| T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 1 |
+| T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 1 (built, branch `mp/t-50-campaign-generator`) |
 | T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 1 |
 | T-52 | Real-ledger board, headless | S | R3E-11, R4-04 | - | - | - | no | R3E-11 | merged #3541 |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | M | T-48, T-59, T-19, T-30, R4-04, T-50, T-60 | - | T-20 (`kind=rivals` steps), R4-07 (holder-change line) | - | flight | - | 2 |
@@ -634,7 +634,7 @@ tasks in order. "The join" is the branch `mp/lead-join-2026-12-23`.
 |---|---|---|---|---|
 | Sharing | R3E-19 (#3565); R3E-21, R3E-29 (#3568) | - | R3E-20 after both; R3E-24 | no |
 | Facts and rules | R6-02, R6-03, R6-07, R6-08 (#3568) | the test tooling of R3E-15 and R6-05 | R3E-09 and the debug completions of R6-01 after S9's report; R6-06; R3E-25; R6-12 | R3E-09 one batch |
-| Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join); T-31 (#3568) | T-35, T-36, T-46, T-47 | T-50 (the chain), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
+| Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join); T-31 (#3568) | T-35, T-36, T-46, T-47 | T-53's flights (T-50 is built), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
 | Rival world | R3W-11, R3W-12, R3W-22 to R3W-25 (#3567) | - | R3W-29, R3W-30 | in-game cells |
 | Space centers | R1-27 (the join) | - | - | SITES-2, RACE-16, RACE-17 |
 | Board | - | Sync now of R4-09 | T-51 after T-21 | - |
@@ -1099,8 +1099,8 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-24 | Lane RACE-2-import-generator-folder | 1 |
 | T-26 | Lane RACE-3-rival-ghosts-flight | 1 |
 | T-28 | Lane RACE-6-two-saves-in-turn | 1 (board row in review, branch `mp/lead-join-2026-12-23`; the rest left) |
-| T-50 | Race campaign spec generator (RCA-k / RCB-k) | 1 |
-| T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | 2 |
+| T-50 | Race campaign spec generator (RCA-k / RCB-k) | 1 (built, branch `mp/t-50-campaign-generator`) |
+| T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | 2 (specs written by T-50; not flown) |
 
 ### F.5 MS-1e Two people, two PCs, one evening (14 tasks, 11 merged; left: waves 0 to 0)
 
@@ -1147,8 +1147,7 @@ Exit proof: lanes SITES-1 (R2-12), SITES-2 with its comparisons against RACE-0 (
 SITES-3 (R2-14), compared through T-46's tolerance comparator; R2-15's fold into the design with
 `test_doc_spec_sync.py` green; lane RACE-11-ts-batch with `RaceSitesTrackingStation` (T-36);
 the refused-load lanes RACE-16 and RACE-17 (T-42); R1-27's slot tests and its reconcile line on
-RACE-9; stage S3, the schedule row that whichever of
-R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 2).
+RACE-9; stage S3, player B at slot 2 in T-50's schedule. S3 flies with T-53 (wave 2).
 
 | Id | Title | Wave |
 |---|---|---|
