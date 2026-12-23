@@ -6052,10 +6052,15 @@ with no SourceChanged flip. It cannot re-commit the route's own tree: the host's
 xUnit-proven. `ListHandles kind=routes` gained `sources` / `sourceIds` / `sourceEpochs` (captured/live) /
 `sourceDrift` (read-only `RouteStore.DescribeSourceState`) so the lane compares the source set
 taken at creation with the one after the merge, the F9 and the cycle by regex backreference.
-Known remaining case (review 2026-11-16, fails safe): `SessionMerger.MergeTree` still runs
+Known remaining case (review 2026-11-16), CLOSED 2026-12-23 (GAP3-3 of PROJECT-REVIEW-2026-12-22,
+branch `other-ship-breakup`): `SessionMerger.MergeTree` ran
 `EnsureCheckpointSectionsForTopLevelOrbitSegments(markDirty: true)` on every member after the
-unchanged set is collected, so an orbital source that lacks checkpoint sections would still be
-rewritten and pause its route. It errs toward pausing, never toward replaying changed data.
+unchanged set was collected, so an orbital source that lacks checkpoint sections was still
+rewritten and paused its route. `MergeTree` now takes the kept ids and skips them before that
+step (`RouteSourceEpochMetadataRewriteTests.ReCommitOfRouteTree_KeptOrbitalSourceWithoutCheckpointSections_IsNotTouched`).
+The optimizer pass runs the same ensure on committed rows, but only on rows it may still organize:
+such a row got its checkpoint sections at the pass after its own commit, before a route could read
+it, and an organized version-4 row (the commit's kept later-flight rows) is never touched there.
 
 ---
 
@@ -12604,5 +12609,16 @@ Rule (owner ruling 2026-12-23; the resource scan ruling of 2026-10-06 applied to
 Shape: ledger action `ModProgress` (46) with the mod, a key and packed data; `ModProgressKeeper` polls each `IModProgressAdapter`, files what is new and writes what is due. The rows carry no money and ask for no recalculation. A mod is one adapter.
 
 Two decisions that go a little past the wording of the ruling, told to the owner on 2026-12-23: an undone Re-Fly that reloads the world drops the rows it made; and maps a save already holds when Parsek first sees them are filed at that date, not at the unknown date they were made.
+
+---
+
+## ~~RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS~~: in a young career a plane left on its runway start spot comes back as a real ship [FOUND by SITES-1 on the `multiplayer` branch and FIXED 2026-12-23 (1.0.6); career, low]
+
+- Closed 2026-12-23: LS-3 `2026-12-23_1208` PASS on all three levels; on the old build the first level's ship came back and blocked the Runway. RLH-6 and BAY-1 green on the same build.
+- What a player saw: with the runway at its first or second level, a plane that never left its start spot stood on the runway as a real ship after its replay, instead of being put away like on the full runway (owner ruling 2026-12-22) or on the launch pad.
+- Cause: stock starts a plane at a different place on each level (measured 2026-12-23, lat / lon: first -0.048904 / -74.710160, second -0.048549 / -74.713163, full -0.048600 / -74.724472). KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT measured only the full one, 150 m and 119 m away, and the circle is 50 m.
+- Fix: a lower level's spot counts for a flight that began on it, read from the first recording of its tree (`LaunchSiteExclusionZones.WithOwnRunwayStart`), for the retirement, the crew and the hidden ghost alike. Not every spot for every flight: on a full runway the lower spots are mid-runway, and a plane that taxied there (BAY-1 rolls 171 m) must stay. Not the level that stands now: the answer for a flown flight must not change with an upgrade.
+- Left as it is: on a Space Center a mod moved (KSC Switcher), only the start spot of the runway level that stands counts; and a recording started by hand on a plane that already stood on a lower-level spot counts as a flight that began there.
+- Tests: `KscPadRetirementTests` (both spots, taxied or landed there, a kerbal stepping out there, rolled off, the overlap of the two circles, a moved KSC), `LaunchSiteOnlyGhostTests`; lane `LS-3-runway-start-every-level` flies all three levels.
 
 ---
