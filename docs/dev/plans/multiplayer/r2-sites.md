@@ -1008,6 +1008,16 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** yes.
 - **Risk:** low.
 
+- **As built** (2026-12-23, never flown): it needs a committed race content table (R1-19); until then a race
+  names none and nothing is compared. Where it differs from the text above:
+  - "Unchanged `persistent.sfs`" is not read: the seam's `LoadGame` writes that file before it starts the
+    game. The lane proves that the refusal comes with no site applied, and that Bob's game still opens.
+  - The two refused creates come first, on the empty folder that the real one needs.
+  - Bob's game is loaded once more while it runs, without an answer: no question, nothing moved.
+  - Of the launch points only the pad is compared, at either building level: stock remembers the point of
+    the model that stood when it last placed the space center (4.8 m apart).
+  - Every load but the first is the player's own (`playerLoad=true`).
+
 #### R2-14 Harness lane SITES-3: launch rules and the alternate sites setting
 
 - **Change:** `harness/scenarios/SITES-3-launch-rules.toml` on `stock-tree` (as SITES-1): one race

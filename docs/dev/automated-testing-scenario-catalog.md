@@ -143,6 +143,8 @@ report; headline values only here.
   race save it makes, at slot 1). SITES-1 (R2-12)
   claims `player-sites`: the same reading in a race save of each of the four sites,
   before a launch, in the flight and after a full-value recovery at the player's own pad.
+  SITES-2 (R2-13) claims `content-check` (the question on an install that differs) and reads stock
+  Kerbin and the sites again after every way from one game to the next.
   SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with
   and without the other launch sites.
 

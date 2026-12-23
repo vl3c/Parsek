@@ -2046,7 +2046,8 @@ Decided in it:
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
 pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
-turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2. Lane
+turned back at the main menu. Lanes that host them: RACE-9 and SITES-2 (R2-13, its first flight is owed);
+RACE-10 and RACE-11 will. Lane
 SITES-1 (R2-12), green the same day, launches, recovers and visits the Space Center at all four sites.
 
 S1b's scan of the same day moved site 3 from 162.3 W to 166.56 W, 716 m, after those flights; sites 1 and 2
