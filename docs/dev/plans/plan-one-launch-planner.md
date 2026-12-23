@@ -109,7 +109,6 @@ Every step that changes a time follows the owner's order: simulator, design docs
   `ReaimKeptFirstLegLaneSpecTests`, and the lanes AT-1, TP-4, TP-9, V25M and LH-1 (`olderClock=true`).
 - To check in steps 3 and 7, read in the code and never seen in a flight: with two copies in the air, the
   marker of an early second copy takes the turn of the launch that is flying.
-- Step 6 waits for the owner's answer on how far the planets may be off.
 
 ### 4.2 Open bugs of this area
 
@@ -192,7 +191,9 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons
   rarely line up waits at most 20 years for a clean launch, 30 for Eeloo, else it flies the best one of
   those years (owner, 2026-12-23 23:20Z and 23:21Z, replaces the 10 years of 22:23Z). Clean: corners of at
-  most 10 degrees and speeds that differ by at most 1,000 m/s in all (23:15Z).
+  most 10 degrees and speeds that differ by at most 1,000 m/s in all (23:15Z). The years count for every
+  trip; corner and speeds only for flights that pass another planet or moon on the way. A direct landing
+  flies every window, whatever its corner (item 1 of 4.3).
 - Step 7: a mission longer than its window launches at every window (row S7: Dres is every 2nd
   today, Jool every 3rd, Eeloo every 5th). It is a large build in all three scenes. Then moon tours
   (row S9), with new paths aimed between the moons
@@ -284,6 +285,10 @@ The four questions asked by card on 2026-12-23 are all answered (21:04 to 21:05Z
    replaces the ruling of 2026-11-07 against it.
 4. 21:05Z, "Yes, keep the flown path": a wasteful flight up to a station is replayed as it was
    flown, which is what is built. No cleaner path is drawn; laps, waits and small burns may change.
+
+Fourteen more cases without a clear rule, each with a proposal and none decided, are in
+`docs/dev/research/route-and-loop-edge-cases-2026-12-23.md` part B2 (comes to main with PR 3594). Ask the
+owner about one when its step starts.
 
 Asked when their step starts: the ceiling for a
 pushed station (4.2), what the 2% is measured on, what an aimed path may cost before Parsek falls back

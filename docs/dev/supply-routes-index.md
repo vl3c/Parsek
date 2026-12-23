@@ -280,7 +280,8 @@ decisions behind it.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 23:15 to
   23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo, then flies the best one of
-  those years; clean is corners of at most 10 degrees and speeds within 1,000 m/s.
+  those years. For flights that pass another planet or moon, clean is corners of at most 10 degrees and
+  speeds within 1,000 m/s; a direct landing flies every window, whatever its corner.
 - 12-23 23:15 from a level orbit a ship lands within one lap, on the first pass over its landing place.
 - 12-23 21:33, 21:49 ("35-38 look good", examples 35 to 38) from a moon of one planet to a moon of
   another: leave when the first moon is back in place, aim so that the second is in place on arrival. A
