@@ -643,7 +643,20 @@ select:focus-visible {
   height: 22px;
   accent-color: var(--ship);
 }
-#rex,
+#rex {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 20px;
+  margin-top: 6px;
+}
+.exg {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+.exg button {
+  text-align: left;
+}
 #rvw {
   display: flex;
   flex-wrap: wrap;
@@ -715,4 +728,11 @@ select:focus-visible {
 .steps li {
   max-width: 70ch;
   margin-bottom: 8px;
+}
+.how th,
+.how td {
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  min-width: 150px;
 }

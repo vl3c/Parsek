@@ -30,6 +30,7 @@ def build():
         # The two views name their own things alike, so the route view gets its own scope.
         "(() => {",
         text("route.js"),
+        text("methods.js"),
         text("routes-view.js"),
         "})();",
     ])

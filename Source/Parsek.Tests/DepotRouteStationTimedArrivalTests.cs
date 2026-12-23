@@ -12,17 +12,13 @@ using L = Parsek.Tests.LoopedDockFlightFixTests;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The pre-flight model of harness lane V18T (todo V18T-REAIM-STATION-TIMED-ROUTE), over the
-    /// committed `depot-route-recorded` fixture. Since the looped station dock work (#3150) the
-    /// depot route's backing mission launches only when the live `Depot` is inside its phase
-    /// tolerance, and a seam `TimeJump` is an epoch-shift jump that freezes every vessel, so a
-    /// jump of D seconds leaves the Depot D seconds behind its natural motion. The lane jumps by
-    /// whole Depot orbits plus 5 s (`deltaSeconds`), which leaves the Depot's phase 5 s behind the
-    /// fixture's whatever time the scene spends between steps, the middle of the band in which the
-    /// fixture's first launch (22969.67) still stands; this class pins that such a jump keeps the
-    /// route live at the Tracking Station arrival, with the route member the lane pins
-    /// (recIndex 21, `a85a7ae0`) inside its loop window and sampled from a recorded orbit segment,
-    /// and that the old absolute targets (38600, 50200) do not.
+    /// The pre-flight model of harness lane V18T, over the committed `depot-route-recorded`
+    /// fixture: the pad-to-Depot route leaves on the first pass of the Depot after the load
+    /// (<see cref="StationOverhead"/>, launch 37087.66), and the lane's two seam jumps (`TimeJump`,
+    /// `deltaSeconds`) end while that run flies its parking orbit, with the route member the lane
+    /// pins (recIndex 21, `a85a7ae0`) sampled from a recorded orbit segment. A `TimeJump` freezes
+    /// every vessel, so the lane jumps by whole Depot orbits: the Depot ends each jump at the
+    /// fixture's own phase and the launches keep their times.
     /// </summary>
     [Collection("Sequential")]
     public class DepotRouteStationTimedArrivalTests : IDisposable
@@ -79,6 +75,7 @@ namespace Parsek.Tests
         {
             public L.LoadedFixture Fixture;
             public Route Route;
+            public long SavedCursor;
             public StationLiveOrbit DepotAsSaved;
             public double DepotPeriod;
         }
@@ -99,6 +96,7 @@ namespace Parsek.Tests
             {
                 Fixture = f,
                 Route = route,
+                SavedCursor = route.LastObservedLoopCycleIndex,
                 DepotAsSaved = depot,
                 DepotPeriod = 2.0 * Math.PI * Math.Sqrt(a * a * a / StationMeetingPointTests.KerbinMu),
             };
@@ -108,24 +106,16 @@ namespace Parsek.Tests
         /// The Tracking Station startup read at <paramref name="arrivalUT"/> after the jumps froze
         /// the Depot for <paramref name="frozenSeconds"/> in all: the backing mission built the way
         /// <c>GhostMapPresence.BuildStartupTrackingStationLoopUnits</c> builds it, its live view, and
-        /// the arrival member's sample UT and orbit source.
+        /// the arrival member's sample UT and orbit source. The route first ticks in flight, at the
+        /// load and after the first jump, and keeps the chain it records there.
         /// </summary>
-        private static Arrival Evaluate(Model m, double frozenSeconds, double arrivalUT)
+        private static Arrival Evaluate(Model m, double frozenSeconds, double arrivalUT, double firstJump)
         {
-            StationLaunchCommitment.ResetForTesting();
-            StationLockMemo.ResetForTesting();
-            StationLoopCancel.ResetForTesting();
-            // An epoch-shift jump keeps position and velocity: the Depot is where natural motion
-            // would have put it frozenSeconds earlier.
-            L.SetStation(m.Fixture, DepotPid, m.DepotPeriod, -frozenSeconds, m.DepotAsSaved);
-
-            Mission mission = RouteBackingMission.BuildMission(m.Route, arrivalUT);
-            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
-                new List<Mission> { mission }, new[] { m.Fixture.Tree }, m.Fixture.Committed,
-                LoopTiming.DefaultLoopIntervalSeconds, m.Fixture.Source,
-                ParsekSettings.LandingBodyAlignmentMode, false)
-                .WithFallCopies();
-            Assert.Equal(1, set.Count);
+            m.Route.ClearLadderBase();
+            m.Route.LastObservedLoopCycleIndex = m.SavedCursor;
+            Tick(m, 0.0, m.Fixture.SaveUT + 0.5);
+            Tick(m, firstJump, m.Fixture.SaveUT + 1.0 + firstJump);
+            GhostPlaybackLogic.LoopUnitSet set = BuildUnits(m, frozenSeconds, arrivalUT);
             GhostPlaybackLogic.LoopUnit unit = set.UnitsByOwner.Values.Single();
             GhostPlaybackLogic.LoopUnitSet live = set.LiveAt(arrivalUT);
 
@@ -150,6 +140,29 @@ namespace Parsek.Tests
             };
         }
 
+        private static GhostPlaybackLogic.LoopUnitSet BuildUnits(Model m, double frozenSeconds, double ut)
+        {
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            // An epoch-shift jump keeps position and velocity: the Depot is where natural motion
+            // would have put it frozenSeconds earlier.
+            L.SetStation(m.Fixture, DepotPid, m.DepotPeriod, -frozenSeconds, m.DepotAsSaved);
+
+            Mission mission = RouteBackingMission.BuildMission(m.Route, ut);
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { m.Fixture.Tree }, m.Fixture.Committed,
+                LoopTiming.DefaultLoopIntervalSeconds, m.Fixture.Source,
+                ParsekSettings.LandingBodyAlignmentMode, false)
+                .WithFallCopies();
+            Assert.Equal(1, set.Count);
+            return set;
+        }
+
+        private static void Tick(Model m, double frozenSeconds, double ut)
+            => RouteOrchestrator.ReconcileCursorClock(
+                m.Route, BuildUnits(m, frozenSeconds, ut).UnitsByOwner.Values.Single(), ut);
+
         private static string Fmt(double v) => v.ToString("R", CultureInfo.InvariantCulture);
 
         private void Report(string label, double frozen, double arrivalUT, Arrival a)
@@ -159,34 +172,37 @@ namespace Parsek.Tests
                 + " hidden=" + a.Hidden + " segment=[" + Fmt(a.SegmentStartUT) + "," + Fmt(a.SegmentEndUT) + "]");
         }
 
-        private static string SpecPath()
+        private static string SpecPath(string spec)
             => Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                "..", "..", "..", "..", "..", "harness", "scenarios", "V18T-depot-route-ts-arrival.toml"));
+                "..", "..", "..", "..", "..", "harness", "scenarios", spec));
 
         /// <summary>The lane's seam TimeJump deltas, read off the committed spec (uncommented
         /// step lines only), so a re-aimed jump that leaves the band reds here before a flight.</summary>
-        private static List<double> SpecJumpDeltas()
+        private static List<double> SpecJumpDeltas(string spec = "V18T-depot-route-ts-arrival.toml")
         {
             var deltas = new List<double>();
             var re = new System.Text.RegularExpressions.Regex(
                 "^\\s*\\{\\s*cmd\\s*=\\s*\"TimeJump\",\\s*args\\s*=\\s*\\{\\s*(\\w+)\\s*=\\s*\"([^\"]+)\"");
-            foreach (string line in File.ReadAllLines(SpecPath()))
+            foreach (string line in File.ReadAllLines(SpecPath(spec)))
             {
                 var m = re.Match(line);
                 if (!m.Success)
                     continue;
                 Assert.True(m.Groups[1].Value == "deltaSeconds",
-                    "V18T's TimeJumps must be deltaSeconds jumps (an absolute ut target moves the Depot's phase by the scene time): " + line.Trim());
+                    spec + ": its TimeJumps must be deltaSeconds jumps (an absolute ut target moves the Depot's phase by the scene time): " + line.Trim());
                 deltas.Add(double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture));
             }
             return deltas;
         }
 
-        // catches: a V18T jump shape whose total freeze puts the frozen Depot outside the
-        // station-timed launch band, so the Tracking Station creates no route ghost (the
-        // 2026-12-13 failure: the absolute 38600 / 50200 targets).
+        // The first launch after the load: the Depot's thirteenth pass since the recorded flight.
+        private const double FirstLaunchUT = 37087.66;
+
+        // catches: a V18T jump shape that ends before the launch, past the parking orbit or, by a
+        // Depot left out of phase, on another launch, so the Tracking Station draws no route ghost
+        // where the lane looks for it.
         [Fact]
-        public void LaneJumps_KeepTheRouteLiveAtTheTrackingStationArrival()
+        public void LaneJumps_EndInsideTheRunThatLeftOnTheFirstPass()
         {
             Model m = LoadModel();
             Assert.True(m != null, "the committed " + Leaf + " fixture is missing");
@@ -194,53 +210,73 @@ namespace Parsek.Tests
             List<double> deltas = SpecJumpDeltas();
             Assert.Equal(2, deltas.Count);
             double frozen = deltas.Sum();
-            double remainder = frozen - Math.Round(frozen / m.DepotPeriod) * m.DepotPeriod;
-            output.WriteLine("depotPeriod=" + Fmt(m.DepotPeriod) + " frozen=" + Fmt(frozen)
-                + " stationLagBeyondWholeOrbits=" + Fmt(remainder));
+            foreach (double delta in deltas)
+                Assert.InRange(delta - Math.Round(delta / m.DepotPeriod) * m.DepotPeriod, -0.01, 0.01);
 
             // The scene time moves the arrival, never the Depot's phase; the margin cells move the
-            // phase both ways by MarginSeconds around the lane's own value.
+            // phase both ways by MarginSeconds.
             foreach (double scene in SceneSeconds)
-            {
-                double arrivalUT = saveUT + scene + frozen;
-                AssertArrives(m, "lane scene=" + Fmt(scene), frozen, arrivalUT, saveUT);
-            }
+                AssertArrives(m, "lane scene=" + Fmt(scene), frozen, saveUT + scene + frozen, deltas[0]);
             foreach (double margin in new[] { -MarginSeconds, MarginSeconds })
-            {
-                double arrivalUT = saveUT + 3.0 + frozen;
-                AssertArrives(m, "margin=" + Fmt(margin), frozen + margin, arrivalUT, saveUT);
-            }
+                AssertArrives(m, "margin=" + Fmt(margin), frozen + margin, saveUT + 3.0 + frozen, deltas[0]);
         }
 
-        // The phase slack checked on each side of the lane's 5 s station lag. Measured around
-        // whole orbits: the route is live with recIndex 21 drawn from the Depot 25 s behind to
-        // 15 s ahead, and the fixture's own first launch (22969.67) stands from 22 s behind to
-        // 15 s ahead; 17 s each way stays inside the second.
         private const double MarginSeconds = 17.0;
 
-        private void AssertArrives(Model m, string label, double frozen, double arrivalUT, double saveUT)
+        private void AssertArrives(Model m, string label, double frozen, double arrivalUT, double firstJump)
         {
-            Arrival a = Evaluate(m, frozen, arrivalUT);
+            Arrival a = Evaluate(m, frozen, arrivalUT, firstJump);
             Report(label, frozen, arrivalUT, a);
             Assert.True(a.Live, label + ": the route unit must be live at the arrival");
             Assert.False(a.Hidden, label + ": recIndex 21 must be inside its loop window at the arrival");
             Assert.False(double.IsNaN(a.SegmentStartUT), label + ": recIndex 21 must sample inside a recorded orbit segment");
-            Assert.True(a.PhaseAnchorUT < saveUT, label + ": the first launch is the fixture's own, before the save clock");
+            Assert.Equal(FirstLaunchUT, a.PhaseAnchorUT, 2);
+            // Well inside the parking orbit, on both sides.
+            Assert.InRange(a.EffUT, a.SegmentStartUT + 1000.0, a.SegmentEndUT - 1000.0);
         }
 
-        // catches: the model losing the failure it was written for. The old absolute targets
-        // froze the Depot 14061.9 s, about 541 s off its phase, and the first accepted launch
-        // moved past the arrival.
+        // catches: LSD-19's jump or waits outside the stretches they are for: the transfer orbit
+        // at the first look, the closing burns at the second, the dock between the last two waits.
         [Fact]
-        public void OldAbsoluteTargets_LeaveTheRouteNotLive()
+        public void LaneLsd19_LooksAtTheTransferOrbitTheApproachAndTheDock()
+        {
+            const string spec = "LSD-19-route-ground-launch-turned.toml";
+            Model m = LoadModel();
+            Assert.True(m != null, "the committed " + Leaf + " fixture is missing");
+            double jump = Assert.Single(SpecJumpDeltas(spec));
+            Assert.Equal(6.0 * m.DepotPeriod, jump, 2);
+            Arrival orbit = Evaluate(m, jump, m.Fixture.SaveUT + 3.0 + jump, jump);
+            Report("orbit look", jump, m.Fixture.SaveUT + 3.0 + jump, orbit);
+            Assert.True(orbit.Live);
+            Assert.Equal(FirstLaunchUT, orbit.PhaseAnchorUT, 2);
+            Assert.Equal(15030.99, orbit.SegmentStartUT, 2);
+            Assert.Equal(17208.72, orbit.SegmentEndUT, 2);
+
+            List<double> waits = System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(SpecPath(spec)),
+                    "cmd = \"WarpToUT\",\\s*args = \\{ ut = \"([0-9.]+)\"")
+                .Cast<System.Text.RegularExpressions.Match>()
+                .Select(x => double.Parse(x.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+            Assert.Equal(3, waits.Count);
+            double offset = orbit.PhaseAnchorUT - 1420.246738452149;
+            double dockUT = offset + m.Route.RecordedDockUT;
+            Assert.Equal(53145.66, dockUT, 2);
+            Assert.InRange(waits[0] - offset, 17208.72 + 20.0, 17478.25 - 60.0);
+            Assert.InRange(waits[1], waits[0], dockUT - 10.0);
+            Assert.InRange(waits[2], dockUT + 4.0, dockUT + 60.0);
+        }
+
+        // catches: a run under way dropped or moved when the Depot is no longer where the launch
+        // expected it (a jump of half a lap): the ship left, and it arrives.
+        [Fact]
+        public void ARunUnderWay_KeepsItsLaunch_WhenTheDepotFallsBehind()
         {
             Model m = LoadModel();
             Assert.True(m != null, "the committed " + Leaf + " fixture is missing");
-            double frozen = 50200.0 - m.Fixture.SaveUT;
-            Arrival a = Evaluate(m, frozen, 50200.0);
-            Report("old", frozen, 50200.0, a);
-            Assert.False(a.Live);
-            Assert.True(a.PhaseAnchorUT > 50200.0);
+            double frozen = 4.5 * m.DepotPeriod;
+            Arrival a = Evaluate(m, frozen, m.Fixture.SaveUT + 3.0 + frozen, m.DepotPeriod);
+            Report("half a lap", frozen, m.Fixture.SaveUT + 3.0 + frozen, a);
+            Assert.True(a.Live);
+            Assert.Equal(FirstLaunchUT, a.PhaseAnchorUT, 2);
         }
     }
 }

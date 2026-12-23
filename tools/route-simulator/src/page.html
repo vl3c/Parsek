@@ -72,34 +72,39 @@
         </div>
         <svg id="rtl" role="img" aria-label="Timeline of the launches under both ways of timing"></svg>
         <p class="note" style="margin-top: 8px">Click a timeline to jump to that moment.</p>
+        <h2 style="margin-top: 44px">How each trip is timed</h2>
+        <div class="scroll"><table id="rhow" class="how"></table></div>
       </section>
       <section class="band sea">
         <h2>The two ways to time a route</h2>
         <div class="two">
           <p>
             <span
-              ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
-              circles until the next stop is in place, right after it leaves or near the height of the next stop. It may
-              use up to 2% extra fuel for it. A planet and its own
+              ><b>Optimized.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
+              circles until the next stop is in place. It may use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
               turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
               Laythe, Vall and Tylo. Moons with a tilted or stretched orbit, such as Minmus, have to come back to their
-              recorded place first.</span
+              recorded place first. From the ground to a station, launch and climb are flown as recorded. Then the ship
+              goes straight up to the station, also when the recorded flight waited in a low orbit before. That new path is
+              planned, not built.</span
             >
           </p>
           <p>
             <span
               ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
-              the ship circles as in the planned rules, and again on the way to a third station. On every other route
+              the ship circles as in the optimized view, and again on the way to a third station. From the ground to a
+              station round the same body the whole path is turned with the ground, as in the optimized view, unless the
+              route has a second station, a stop on the ground on the way, or leaves that body. On every other route
               the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
               recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
-              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In six
-              more, between two stations, the launches the game planned, the circling laps
-              and the docks are the same when the page gets their real orbits.
-              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ, because this view draws
-              every station orbit round. <b>Looped missions</b> do not circle between two stations yet: they wait until
-              both stations stand as recorded.</span
+              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In five
+              more, between two stations, the launches the game planned and the number of laps
+              are the same when the check uses the real orbits of the stations.
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
+              every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle and are not turned with the ground: between two stations they wait until
+              Station B is back at its recorded place, and the ship can leave where Station A is not. They keep the path as it was flown; only supply routes get the optimized one.</span
             >
           </p>
           <p>
@@ -210,7 +215,7 @@
         <div class="two">
           <p>
             <span
-              ><b>Around one body.</b> Only the two stations matter. The ship circles on its way until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+              ><b>Around one body.</b> Only the two stations matter. The ship circles until B is in place. That takes hours or a few days, unless both orbits are almost equally high.</span
             >
           </p>
           <p>
@@ -221,8 +226,8 @@
           </p>
           <p>
             <span
-              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies, as the game
-              does for planets today. There is one departure each time the two bodies are in the right position to each
+              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies. The game
+              does this for planets today. Between two moons it still waits until both are back at their recorded places. There is one departure each time the two bodies are in the right position to each
               other.</span
             >
           </p>
@@ -247,17 +252,19 @@
         <ul class="steps">
           <li>
             <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. "Whole routes" shows them with the planned rules.
+            moon is back in its place. "Whole routes" shows them under "Optimized".
           </li>
           <li>
-            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is what supply routes do today, for one body. Looped missions do not circle yet.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
+            what supply routes do today, for one body. Looped missions do not circle.
           </li>
           <li>
-            <b>From the ground:</b> "Exact window" is what the game does today, "Turned path" is planned and not in the
-            game yet. The whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay
-            exactly where they were. A stretched or tilted orbit never passes at quite the same place, so the ship is
-            moved over a little on the last quarter lap, like a small course correction. Where that would need more
-            than 2% of the station's speed, the ship waits for a later pass. The launch site lies on the equator here.
+            <b>From the ground:</b> "Turned path" is what the game does today, "Exact window" is what it did before. The
+            whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay exactly where they
+            were. A stretched or tilted orbit never passes at quite the same place, so the ship is moved over a little
+            on the last quarter lap, like a small course correction. Where that would need more than 2% of the station's
+            speed, the ship waits for a later pass. The game takes as long for it as the recorded approach took. The
+            launch site lies on the equator here.
           </li>
           <li>
             <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and

@@ -29,13 +29,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True for a loop whose every launch flies the whole recorded flight turned with the
+        /// planet (<see cref="MissionRelaunchSchedule.TurnsWithGround"/>): its body-fixed samples
+        /// keep their places over the ground and every conic turns by the replay offset, the
+        /// recorded coasts and orbits as well as a fall (owner ruling 2026-12-23). Set once, by
+        /// GhostPlaybackLogic.ResolveLoopTurnBackBodies.
+        /// </summary>
+        internal bool TurnsWithGround { get; set; }
+
+        /// <summary>The set of a position read that has no ghost state of such a loop: it stays at
+        /// one body, so there is nothing else to know of it.</summary>
+        internal static readonly LoopTurnBackBodies GroundTurned =
+            new LoopTurnBackBodies(null, null, null) { TurnsWithGround = true };
+
+        /// <summary>
         /// True when a body-fixed stretch on <paramref name="bodyName"/> is turned back in a
         /// loop: the set never lands on it nor flies through its air. A null or empty name is
         /// never orbit-only. Pure.
         /// </summary>
         internal bool IsOrbitOnly(string bodyName)
         {
-            return !string.IsNullOrEmpty(bodyName) && !surfaceCoupled.Contains(bodyName);
+            return !TurnsWithGround && !string.IsNullOrEmpty(bodyName) && !surfaceCoupled.Contains(bodyName);
         }
 
         // Recording id -> the turn-back bodies that recording is drawn with: every member of this
@@ -159,6 +173,9 @@ namespace Parsek
         /// (GhostPlaybackLogic.HasCircledAwayFromStation): a Relative section is placed from its
         /// body-fixed shadow, turned like an Absolute one.</summary>
         public bool ShadowSections;
+        /// <summary>True when every conic of the replay turns with the planet
+        /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>).</summary>
+        public bool TurnsWithGround;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
@@ -195,6 +212,7 @@ namespace Parsek
         {
             ReplayOffsetSeconds = replayOffsetSeconds;
             Bodies = bodies;
+            TurnsWithGround = bodies != null && bodies.TurnsWithGround;
         }
 
         // Composed once per pid: the positioner asks every frame.

@@ -57,13 +57,12 @@ own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.m
 > - "Overlap rarely engages": a mission round one body that is longer than that body's day can
 >   overlap itself, and so can every mission without a window (period below span).
 >
-> **Loops and supply routes follow the same rules (owner ruling 2026-12-23, "loops and route
-> should always use the same rules by default, because routes are built on loops").** What a
-> route does to meet a station or a moon (`docs/parsek-logistics-supply-routes-design.md` 8.3
-> and 8.4: circling for at most 2% extra speed, a path turned to where the moon is, a launch
-> from the ground when the station passes over the pad), a looped mission does too, with no
-> fuel charge. A difference between the two needs a stated reason. Built for routes first; a
-> looped mission today still waits until everything stands as recorded.
+> **Loops and supply routes share one launch planner, but not every rule (owner, 2026-12-23
+> 19:09 to 19:15, replacing his "same rules" of 17:36).** A looped mission keeps the shape
+> that was flown and is only shifted or turned to fit; a supply route may get a cleaner path
+> within 2%. The rules per situation, with what is still open, are in
+> `docs/dev/route-and-loop-rules.md`. A looped mission today still waits until everything
+> stands as recorded.
 >
 > **Leaving the launch planet (owner rulings 2026-12-22, not built):** no jump at the edge of
 > the launch planet's sphere of influence, on every window. Text and state: missions doc 7.5.

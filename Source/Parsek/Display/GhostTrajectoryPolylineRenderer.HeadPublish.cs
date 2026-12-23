@@ -135,16 +135,15 @@ namespace Parsek.Display
                 segs, leg.bodyName, leg.startUT, leg.endUT, out int beforeIdx, out int afterIdx);
             if (beforeIdx < 0 || afterIdx < 0)
                 return false;
-            if (!TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "head-publish"),
-                    body, bodyPos, leg.startUT, ref conicBefore, out Vector3d seamStart)
+            OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "head-publish");
+            if (!TryConicBodyRelativeAtUT(drawnBefore, body, bodyPos, leg.startUT, ref conicBefore, out Vector3d seamStart)
                 || !TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "head-publish"),
                     body, bodyPos, leg.endUT, ref conicAfter, out Vector3d seamEnd))
                 return false;
 
             double liveUT = Planetarium.GetUniversalTime();
             double rotationPeriod = body.rotationPeriod;
-            double poleTurn = anchorSegments != null
-                ? AnchorPoleTurnDegrees(rec, segs[beforeIdx]) : 0.0;
+            double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segs[beforeIdx], drawnBefore);
             Vector3d first = InertialBodyRelative(body, bodyPos, leg, 0, liveUT, rotationPeriod, turnBack, poleTurn);
             Vector3d last = InertialBodyRelative(body, bodyPos, leg, m - 1, liveUT, rotationPeriod, turnBack, poleTurn);
             if (!PolylineHeadMath.AnchorAcceptsRadii(first.magnitude, last.magnitude,

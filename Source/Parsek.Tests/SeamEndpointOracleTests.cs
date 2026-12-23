@@ -520,6 +520,23 @@ namespace Parsek.Tests
                 MapRenderProbe.ResolveNextRecordingSeam(rec, "Kerbin", null, out _));
         }
 
+        // catches: V18T's ship, which docks at a station of the body it orbits: the docked stack's
+        // recording has no orbit, and no change of body is waiting at its start.
+        [Theory]
+        [InlineData("Kerbin", "next-recording-same-body")]
+        [InlineData("Mun", "next-recording-no-orbit")]
+        [InlineData(null, "next-recording-no-orbit")]
+        public void ANextRecordingWithNoOrbit_IsAroundTheBodyOfItsFirstPoint(string body, string expected)
+        {
+            var rec = new Recording
+            {
+                OrbitSegments = new System.Collections.Generic.List<OrbitSegment> { Seg("Kerbin", 0.0, 20.0) },
+            };
+            var next = new Recording { OrbitSegments = new System.Collections.Generic.List<OrbitSegment>() };
+            next.Points.Add(new TrajectoryPoint { ut = 21.0, bodyName = body });
+            Assert.Equal(expected, MapRenderProbe.ResolveNextRecordingSeam(rec, "Kerbin", next, out _));
+        }
+
         [Fact]
         public void TheSuccessorWalkSkipsSameBodyCutsAndStopsAtTheBodyChange()
         {

@@ -5,21 +5,21 @@ when a looped flight launches, how it waits and how its path is turned, for loop
 supply routes alike. The rules of every situation are in `docs/dev/route-and-loop-rules.md`, kept
 with the simulator; this page is how the code gets there.
 
-## 1. Rulings of 2026-12-23
+## 1. The decision (owner, 2026-12-23)
 
-- Two styles, named by the owner: **as flown** and **optimized**. A loop is as flown and a route is
-  optimized by default. The style is a setting of the trip, never tied to being a loop or a route:
-  "if we build both, separately but coordinated, we can choose between them later (maybe we want
-  the mission loop for a certain route instead of the ideal one)" (19:23Z). No control for the
-  choice is decided.
-- As flown: the recorded mission, with waits added or trimmed, moved in time or turned to fit. A
-  long wait is cut to about one lap, for every kind of wait (card 19:16Z). Round the Sun only the
-  last part turn stays, and a ship that stands landed keeps about 10 s. More stays only where a
-  landing, a dock or a launch window needs it.
-- As flown, between two stations: the ship waits until both stand as they did in the flight, then
-  the whole flight is turned to them (card 19:15Z). No circling.
-- Optimized: a cleaner path than the flown one for at most 2% extra, where the 2% counts what the
-  style itself adds. Launches, docks and landings stay exact (19:12Z).
+One planner, two styles, named by the owner:
+
+- **As flown**, the default for looped missions: the recorded mission, moved in time or turned to
+  fit, with waits added or trimmed.
+- **Optimized**, the default for supply routes: a path made for steady deliveries, for at most 2%
+  extra. Launches, docks and landings stay exact.
+
+The rules of each situation, with their dates and what is still open, are in
+`docs/dev/route-and-loop-rules.md` and only there. For the code this means:
+
+- The style is a setting of the trip, never "is a route" or "is a loop": "if we build both,
+  separately but coordinated, we can choose between them later (maybe we want the mission loop for
+  a certain route instead of the ideal one)" (19:23Z). No control for the choice is decided.
 - Fuel, cargo, holding a run and the announced launch belong to the route, whatever its style. A
   loop pays no fuel.
 - Loops switched on before 1.0.6 and routes without the new key keep their transfer windows.
@@ -50,13 +50,14 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 
 | Step | Work | What the player sees | State |
 |---|---|---|---|
-| 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | in flight |
+| 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | BUILT 2026-12-23 |
-| 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | after step 0 |
+| 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | open |
 | 2 | the planner and its table; as flown trips get the turned ground launch and the line-up of two stations | newly switched on loops launch from the right place | open |
 | 3 | routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
 | 4 | one result per launch between planets too; about 30 files read the two schedules | nothing | open |
 | 5 | new rules: turned Mun paths, planet trips from the real start station, exact landings after added laps, shorter waits | per rule | open |
+| 6 | optimized trips get newly made paths, first from the parking orbit to the station (`ground-to-station` in the rules file) | shorter, cleaner route flights | open, the largest one |
 
 Every step that changes a time follows the owner's order: simulator, design docs, game.
 
@@ -99,4 +100,8 @@ Known limits:
 - Do loops round one planet that are already switched on take the new rules at once, or keep their
   clock until they are switched off and on? This plan assumes they keep it. Asked before step 2.
 - How the player picks a style for a route. Asked when both exist.
-- Moon to moon and a flight on to a third station have no as flown rule yet.
+- What the 2% is measured on. Proposal, not confirmed: only what the optimized style adds by
+  itself. The same trip in another transfer window can cost much more than 2% (roughly +5% to Duna
+  and +27% to Dres as the median of ten windows), so a strict limit would stop most planet routes.
+- Does the new path round the Sun fit the as flown style? Without it the ship misses the planet.
+- The other open rows are in the rules file.

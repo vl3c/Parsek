@@ -545,7 +545,11 @@ namespace Parsek
                     routeFocus.IsSet, originRead, mission, tree, extraction, originLock, stationLock,
                     memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
                     referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock);
+                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock)
+                    || TryApplyStationOverhead(
+                        mission, tree, extraction, stationLock, committed, memberIndices,
+                        dockedCuts != null && dockedCuts.Count > 0, referenceUT, bodyInfo, cadence, span,
+                        ref relaunchSchedule, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
                 if (!phaseLocked && SolveLocksPhase(solution))
                 {
                     phaseAnchorUT = solution.NextWindowUT;
@@ -3571,7 +3575,7 @@ namespace Parsek
                             // A two-station route's ladder chain base (lock plan 4.6 item 5): the
                             // unit rebuilds when the base is set, cleared or deferred, and every
                             // 4096 cycles, re-based near now.
-                            if (routeFocus.IsSet && StationOriginLock.HasOriginStation(m))
+                            if (routeFocus.IsSet && (m.RouteLaunchesFromGround || StationOriginLock.HasOriginStation(m)))
                                 sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                             // A round trip's return dock: a route that starts or stops coming
                             // back to its start station rebuilds.

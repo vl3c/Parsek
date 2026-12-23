@@ -4278,14 +4278,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
         # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
         # burst of rows is not worked out again per row, joins: 514.
+        # The passes of a station over a launch from the ground (StationOverhead,
+        # ROUTE-GROUND-LAUNCH-WAITS-DAYS), which reads the station lock and which the ladder
+        # input carries, joins: 516.
         # The trip a loop-unit build reads from the recording (MissionTrip, its start, stop and
-        # station types and MissionTripReader, plan-one-launch-planner.md step 1) joins: 520.
+        # station types and MissionTripReader, plan-one-launch-planner.md step 1) joins: 521.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [520, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [521, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4574,12 +4577,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # PostWalkActionReconciler.PassAnswers sits on the uncut side of all four
         # (514 -> 478, 478 -> 447, 447 -> 424, 424 -> 406), and so does RouteCirclingFuel
         # (515 -> 479, 479 -> 448, 448 -> 425, 425 -> 407).
+        # StationOverhead (see above) goes with the ghost playback cut (516 -> 480, 480 -> 448).
         # The five trip types stay after the first cut; the playback cut takes three of them
-        # (520 -> 484, 484 -> 450, 450 -> 427, 427 -> 409).
+        # (521 -> 485, 485 -> 450, 450 -> 427, 427 -> 409).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 520)
-        self.assertEqual(first["sizeAfter"], 484)
+        self.assertEqual(first["sizeBefore"], 521)
+        self.assertEqual(first["sizeAfter"], 485)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4587,7 +4591,7 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 484)
+        self.assertEqual(second["sizeBefore"], 485)
         self.assertEqual(second["sizeAfter"], 450)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])

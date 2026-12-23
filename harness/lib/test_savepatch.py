@@ -1483,6 +1483,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station
         ),
+        # LSD-19 empties the Depot far enough for the route's whole cargo.
+        "depot-route-recorded": (
+            3620499050,   # `Depot`, the station round Kerbin
+        ),
         "rover-route-recorded": (
             2123618197,   # `rover fuel 0`, the window's transferTargetPid
             2875537755,   # `A`, the rover that physically docked
@@ -1780,6 +1784,72 @@ class SyntheticPartResourceTests(unittest.TestCase):
         self.assertIn("liveState: vessel 'Depot' carries 2 Oxidizer RESOURCE "
                       "node(s), expected exactly 1 - the patch would have to "
                       "decide how to split 1 across them", msg)
+
+
+class AddTanksTests(unittest.TestCase):
+    """`addTanks`: a RESOURCE node on a part whose recorded craft has no tank for it."""
+
+    ITEM = {"part": "probeCoreOcto.v2", "resource": "MonoPropellant",
+            "amount": 50, "maxAmount": 100}
+    STATION_A = 2710512000
+
+    def setUp(self):
+        path = os.path.join(HARNESS_ROOT, "fixtures", "saves",
+                            "bdock-redock-transfer-recorded", "persistent.sfs")
+        with open(path, "r", encoding="utf-8", newline="") as f:
+            self.text = f.read()
+
+    def _apply(self, *items):
+        return savepatch.apply_live_state(
+            self.text, [{"pid": self.STATION_A, "addTanks": list(items)}])
+
+    def _errs(self, items, **more):
+        return savepatch.validate_live_state(
+            {"liveState": [dict(more, pid=5, addTanks=items)]})
+
+    def test_the_part_gains_one_tank_and_nothing_else_moves(self):
+        patched, notes = self._apply(self.ITEM)
+        self.assertIn("resources=[probeCoreOcto.v2/MonoPropellant none->50]", notes[0])
+        old, new = self.text.splitlines(True), patched.splitlines(True)
+        self.assertEqual(len(old) + 11, len(new))
+        at = next(i for i, (a, b) in enumerate(zip(old, new)) if a != b)
+        # The new node closes with the same brace the next old line has, so the first
+        # differing line may sit one brace into it; the lines around it are untouched.
+        self.assertEqual(sorted(old), sorted(new[:at] + new[at + 11:]))
+        lines = patched.replace("\r\n", "\n").split("\n")
+        span = [s for _, pid, s in savepatch.flightstate_vessels(lines)
+                if pid == str(self.STATION_A)][0]
+        part = [p for p in savepatch.child_nodes(lines, span, "PART")
+                if savepatch.get_value(lines, p, "name") == self.ITEM["part"]][0]
+        tanks = savepatch.child_nodes(lines, part, "RESOURCE")
+        self.assertEqual(["ElectricCharge", "MonoPropellant"],
+                         [savepatch.get_value(lines, r, "name") for r in tanks])
+        # The same keys at the same depth as the tank KSP wrote beside it.
+        keys = [[ln.split(" = ")[0] for ln in lines[a:b]] for a, b in tanks]
+        self.assertEqual(keys[0], keys[1])
+
+    def test_a_tank_that_is_there_or_cannot_be_placed_is_refused(self):
+        for item in (dict(self.ITEM, resource="ElectricCharge"),
+                     dict(self.ITEM, part="RadialOreTank"),
+                     dict(self.ITEM, part="noSuchPart"),
+                     dict(self.ITEM, amount=101)):
+            with self.assertRaises(savepatch.LiveStatePatchError):
+                self._apply(item)
+        with self.assertRaises(savepatch.LiveStatePatchError):
+            self._apply(self.ITEM, self.ITEM)
+
+    def test_the_spec_shape(self):
+        self.assertEqual([], self._errs([self.ITEM]))
+        self.assertEqual([], self._errs([self.ITEM, dict(self.ITEM, part="t")]))
+        for bad in ([], self.ITEM, ["t"], [dict(self.ITEM, slots=1)], [{"part": "t"}],
+                    [dict(self.ITEM, part=" ")], [dict(self.ITEM, resource=3)],
+                    [dict(self.ITEM, amount=-1)], [dict(self.ITEM, amount="1")],
+                    [dict(self.ITEM, amount=101)], [dict(self.ITEM, amount=0, maxAmount=0)],
+                    [self.ITEM, self.ITEM]):
+            self.assertNotEqual([], self._errs(bad), bad)
+        errs = self._errs([self.ITEM], remove=True)
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("cannot be combined", errs[0])
 
 
 class ValidatePartResourcesTests(unittest.TestCase):
