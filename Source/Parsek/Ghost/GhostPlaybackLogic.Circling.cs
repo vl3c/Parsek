@@ -72,6 +72,16 @@ namespace Parsek
                         && units.TryGetUnitForMember(traj.LoopSyncParentIdx, out unit)));
         }
 
+        /// <summary>Whether the launch active now has a circling wait that member
+        /// <paramref name="memberIndex"/> could ride: the cheap gate in front of
+        /// <see cref="TryGetCirclingOrbit(int, IPlaybackTrajectory, double, double, LoopUnitSet, out LoopCircling, CoastLeadClock)"/>
+        /// for a reader with no sample yet. The copies of an overlapping loop have clocks of their own
+        /// and never ride one. Pure.</summary>
+        internal static bool MayCircleNow(int memberIndex, double currentUT, LoopUnitSet units)
+            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
+                && !UnitMemberOverlaps(unit)
+                && TryFindCirclingWait(unit, currentUT, double.NaN, out _);
+
         // The circling wait of the launch active now: the one at loopUT, or, with loopUT NaN, the first.
         private static bool TryFindCirclingWait(
             in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
@@ -199,7 +209,7 @@ namespace Parsek
                 currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
                 unit.RelaunchSchedule, null, 0.0);
             return frame.Resolved
-                && (frame.LoopUT > insert.AtUT + CoastLeadAgreeSeconds
+                && (frame.LoopUT > insert.AtUT
                     || (frame.LoopUT >= insert.AtUT - CoastLeadAgreeSeconds && frame.CoastLeadSeconds != 0.0));
         }
 

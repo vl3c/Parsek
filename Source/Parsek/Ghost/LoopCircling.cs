@@ -48,14 +48,15 @@ namespace Parsek
             return samples.WithSeconds(samples.Seconds - turnBack.ReplayOffsetSeconds);
         }
 
-        /// <summary>The log line of a ghost drawn while it circles, one form for every scene. Pure.</summary>
+        /// <summary>The log line of a ghost drawn while it circles, one form for every scene.
+        /// <paramref name="radiusMeters"/> is its distance from the body's centre. Pure.</summary>
         internal static string FormatDrawn(
-            string scene, string recordingId, LoopCircling circling, double altitudeMeters)
+            string scene, string recordingId, LoopCircling circling, double radiusMeters)
         {
             return string.Format(CultureInfo.InvariantCulture,
-                "circling: scene={0} rec={1} holdUT={2:F2} leadS={3:F2} lap={4:F3} alt={5:F0}",
+                "circling: scene={0} rec={1} holdUT={2:F2} leadS={3:F2} lap={4:F3} radius={5:F0}",
                 scene, recordingId, circling.HoldUT, circling.LeadSeconds,
-                circling.LapSeconds > 0.0 ? circling.LeadSeconds / circling.LapSeconds : 0.0, altitudeMeters);
+                circling.LapSeconds > 0.0 ? circling.LeadSeconds / circling.LapSeconds : 0.0, radiusMeters);
         }
     }
 

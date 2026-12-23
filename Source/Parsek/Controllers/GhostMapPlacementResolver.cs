@@ -670,8 +670,7 @@ namespace Parsek
                 return world;
             if (ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseRateLimited(logTag, keyPrefix + "circling-" + rec.RecordingId,
-                    LoopCircling.FormatDrawn(logPrefix, rec.RecordingId, circling,
-                        carry.Radius - body.Radius), 5.0);
+                    LoopCircling.FormatDrawn(logPrefix, rec.RecordingId, circling, carry.Radius), 5.0);
             return carry.Place(body.position, world);
         }
 

@@ -241,6 +241,9 @@ namespace Parsek
                 LoopInsert hold = inserts[i];
                 if (!hold.Holds || !hold.Applies || !(hold.AtUT >= segmentStartUT && hold.AtUT <= segmentEndUT))
                     continue;
+                // The circling orbit's own map segment spans its wait already.
+                if (hold.Circling && Math.Abs(segmentEndUT - (hold.AtUT + hold.Seconds)) <= CoastLeadAgreeSeconds)
+                    continue;
                 if (loopUT > hold.AtUT + CoastLeadAgreeSeconds)
                     startUT -= hold.Seconds;
                 else

@@ -30,8 +30,7 @@ namespace Parsek
             pose.WorldRot = carry.Turn(pose.WorldRot);
             if (ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseRateLimited("KSCGhost", "ksc-circling-" + rec.RecordingId,
-                    LoopCircling.FormatDrawn("ksc", rec.RecordingId, circling,
-                        (pose.WorldPos - bodyPos).magnitude), 5.0);
+                    LoopCircling.FormatDrawn("ksc", rec.RecordingId, circling, carry.Radius), 5.0);
             return true;
         }
 

@@ -24,11 +24,11 @@ namespace Parsek
             state.ghost.transform.rotation = carry.Turn(state.ghost.transform.rotation);
             RegisterBodyFixedPoseEntry(state.ghost, body, worldPos, traj.RecordingId, ut,
                 attitudeAligned: false, coast: default(GhostCoastPlacement));
-            double altitude = carry.Radius - body.Radius;
-            state.SetInterpolated(new InterpolationResult((Vector3)carry.Velocity, body.bodyName, altitude));
+            double radius = carry.Radius;
+            state.SetInterpolated(new InterpolationResult((Vector3)carry.Velocity, body.bodyName, radius - body.Radius));
             if (ParsekLog.WritesVerbose)
                 ParsekLog.VerboseRateLimited("Playback", "circling|flight|" + (traj.RecordingId ?? "<no-rec>"),
-                    () => LoopCircling.FormatDrawn("flight", ShortRecordingId(traj.RecordingId), circling, altitude), 5.0);
+                    () => LoopCircling.FormatDrawn("flight", ShortRecordingId(traj.RecordingId), circling, radius), 5.0);
         }
 
         private static bool TryResolveCirclingCarry(
