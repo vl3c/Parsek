@@ -10,6 +10,7 @@ shared folder").
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(false)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
+| `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
 | `pair-handshake` | One token file for the paired lanes; no race | by hand |
 | `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |
 | `three-rivals` | Ada, Bela and Cora with eight flights; Bela and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |

@@ -3313,7 +3313,7 @@ In a race with an end date, a game that took an edited standing as its first sig
 
 Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
 `rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
-arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
+arm the `witness` facet of `raceparse.py`, report-only today).
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),
 `RaceSyncSimulatorTests` (rule `accused`), `test_raceparse.WitnessFacetTests`.

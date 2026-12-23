@@ -180,6 +180,7 @@ namespace Parsek.Tests
 
         /// <summary>What Settings says of the sharing once the last look is over.</summary>
         private string line;
+        private RaceBoard board;
 
         /// <summary>So many looks at the shared folder, each stayed in until everything is done.</summary>
         private void Poll(int polls = 1, int secondsApart = 60)
@@ -195,6 +196,7 @@ namespace Parsek.Tests
                 }
                 last = RaceSimMachine.ResultOf(driver);
                 line = RaceSettingsText.Sync(driver.Report, clock.UtcNow);
+                board = driver.Board;
                 driver.Stop();
                 clock.AdvanceReal(TimeSpan.FromSeconds(secondsApart));
                 AssertCacheIsSound();
