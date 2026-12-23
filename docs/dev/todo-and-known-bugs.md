@@ -3194,6 +3194,8 @@ Log: `rival's standing refused: ... reason=`, `rival's standing withdrawn: ... f
 Known limits: an edit made during a visit after the check is noticed at the next load. In a race of two, a game that joined on a changed
 file keeps it, unmarked, until the writer has shared once or twice more: nobody else has a receipt. A download that stops half way for
 minutes, under the file's own name, marks its player until the rest is there.
+In a race with an end date, a game that took an edited standing as its first sight of that number keeps the marks `two-versions` and
+`chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
 
 Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
 `rivals/`); the Space Race window's sentence for a mark and for a disagreement (7.15), which no task of the plan names yet; T-37 (the changed-file scenario on the simulator); T-21 (windows to

@@ -590,6 +590,62 @@ namespace Parsek.Tests
             Assert.Equal("Applied 4", Said(Ana));
         }
 
+        /// <summary>A bad file that takes a standing out of effect takes no other flight's files with it.</summary>
+        [Theory]
+        [InlineData("tree-ana1.", 1)]
+        [InlineData("tree-ana1.", 3)]
+        [InlineData("tree-ana3.", 2)]
+        public void WhenTheBadFileIsRepaired_EveryFlightsFilesArrive_InTheSameGame(string part, int more)
+        {
+            Deliver();
+            Spoil(part);
+            Poll(2);
+            for (int next = 4; next < 4 + more; next++)
+                FliesAndShares(ana, next);
+            Deliver();
+            Spoil(part);
+            Poll(3);
+            Deliver();
+            Poll(4);
+            RivalStandingVerdict verdict = me.VerdictOf(Ana).Value;
+            Assert.Equal("Applied " + (3 + more), Said(Ana));
+            Assert.Equal(3 * (3 + more), verdict.FilesTotal);
+            Assert.Equal(verdict.FilesTotal, verdict.FilesDone);
+        }
+
+        /// <summary>A standing with an edited proof is looked at in every poll, and takes no file from the one in effect.</summary>
+        [Fact]
+        public void AWrongProofOfAnOlderFlight_TakesNoFile_FromTheStandingInEffect()
+        {
+            Deliver();
+            Poll();
+            FliesAndShares(ana, 4);
+            Deliver();
+            byte[] bytes;
+            Standing fourth = null;
+            Assert.True(store.TryReadCloud(AnaStandings + "000004.pstd", out bytes) && StandingCodec.TryRead(bytes, out fourth, out _));
+            int at = fourth.Trees.FindIndex(t => t.Id == "tree-ana2");
+            StandingTree tree = fourth.Trees[at];
+            tree.Proof = RaceHash.Proof256(new byte[] { 9 });
+            fourth.Trees[at] = tree;
+            store.ForeignEdit(AnaStandings + "000004.pstd", StandingCodec.Write(fourth, 1));
+            store.RunUntilQuiet();
+            Poll(5);
+            me.NewGame();
+            for (int poll = 0; poll < 3; poll++)
+            {
+                Poll();
+                RivalStandingVerdict verdict = me.VerdictOf(Ana).Value;
+                Assert.Equal("KeptPrevious 3 changed", Said(Ana));
+                Assert.Equal(verdict.FilesTotal, verdict.FilesDone);
+            }
+            Spoil("tree-ana2.");
+            me.Files.Files.Remove(me.Files.Files.Keys.Single(p => p.Contains("/trees/tree-ana2.")));
+            me.NewGame();
+            Poll(5);
+            Assert.Equal("KeptPrevious 1 changed", Said(Ana));
+        }
+
         /// <summary>One that comes together with the repaired file does not wait for another poll.</summary>
         [Fact]
         public void ALaterStandingThatComesWithTheRepair_IsTakenAtOnce()

@@ -139,6 +139,8 @@ namespace Parsek
                 rival.PlayerId, standing.Seq, file, failed ?? word));
             rival.CacheRead = false;
             ReadCache(rival);
+            // What it wanted is not wanted by another one as well. The files are gone through again when the walk is over.
+            rival.StopAsking();
         }
 
         /// <summary>
