@@ -249,7 +249,7 @@ went.
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
 | R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | merged #3466 |
-| R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 |
+| R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 (in review) |
 | R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | 1 |
 | R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | 2 |
 | R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | 3 |

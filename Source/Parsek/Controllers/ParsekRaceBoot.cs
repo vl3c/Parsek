@@ -245,9 +245,50 @@ namespace Parsek
         /// </summary>
         internal static SitesState WantedSites()
         {
-            return RaceGate.HasRaceMark
-                ? new SitesState(RaceGate.CurrentLink.SiteTableId, RaceGate.CurrentLink.SiteSlot)
-                : SitesState.Stock;
+            return RaceGate.HasRaceMark ? SitesOf(RaceGate.CurrentLink) : SitesState.Stock;
+        }
+
+        private static SitesState SitesOf(RaceLink link) => new SitesState(link.SiteTableId, link.SiteSlot);
+
+        /// <summary>
+        /// Whether stock may start this game, asked before it does (<c>Patches.RaceLoadGatePatch</c>).
+        /// A race save that cannot have its sites is turned back with one message: no scene of it is
+        /// built, so nothing is written to it. From the main menu the player stays there; from inside a
+        /// game they go there, because the scene they are in belongs to a game that is gone. A game
+        /// without a race mark passes without a log line.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool AllowsStart(Game game)
+        {
+            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString());
+            if (reason == null)
+                return true;
+            GameScenes from = HighLogic.LoadedScene;
+            ParsekLog.Warn(Tag, "Race load refused: reason=" + reason + " path=" + from + "->" + game.startScene
+                + " save=" + HighLogic.SaveFolder);
+            ParsekLog.ScreenMessage(RaceLoadRefusal.MessageFor(reason), RaceLoadRefusal.MessageSeconds);
+            if (from == GameScenes.MAINMENU)
+                HighLogic.CurrentGame = null;
+            else
+                HighLogic.LoadScene(GameScenes.MAINMENU);
+            return false;
+        }
+
+        /// <summary>
+        /// Why <paramref name="game"/> must not start, or null. Sets up its sites already, so that a
+        /// step that fails is known before the first scene; the scene request then finds nothing left
+        /// to do. A mark that does not read (a newer build's, a damaged one) is refused as well: where
+        /// its home site is nobody can tell.
+        /// </summary>
+        internal static string RefuseStart(GameFacts game, string scene)
+        {
+            if (game.RaceNode == null || !game.ActiveGameMode)
+                return null;
+            RaceGateDecision gate = DecideFor(game);
+            if (gate.Link == null)
+                return gate.Reason;
+            SitesDecision sites = RaceSites.Reconcile(SitesOf(gate.Link), "start-" + scene);
+            return sites.Action == SitesAction.Refuse ? sites.Reason : null;
         }
 
         private void DecideGateAtRequest(GameScenes scene, GameFacts game)

@@ -28,6 +28,8 @@ namespace Parsek
         /// <summary>The <see cref="RaceDifficulty"/> keys with their values, in order.</summary>
         internal ConfigNode Difficulty;
         internal string[] PartSets;
+        /// <summary>How Kerbin differs from stock's; null: it does not.</summary>
+        internal string KerbinDifference;
         internal bool KerbinDays;
         internal string ParsekVersion;
         internal ConfigNode ModList;
@@ -98,7 +100,7 @@ namespace Parsek
                 ParsekVersion = install.ParsekVersion,
                 ModList = install.ModList,
             };
-            bad = RaceInstallCheck.Check(race, Array.IndexOf(install.PartSets, RacePartSets.MakingHistory) >= 0);
+            bad = RaceInstallCheck.Check(race, install);
             if (bad != null)
                 return Refuse(bad, out reason);
 

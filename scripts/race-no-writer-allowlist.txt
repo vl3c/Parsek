@@ -111,6 +111,7 @@ allow Source/Parsek/Controllers/ParsekRaceSetup.cs ProtoScenarioModule the race 
 allow Source/Parsek/Controllers/ParsekRaceSetup.cs GamePersistence writes that new save's persistent.sfs again, with the race mark in it
 allow Source/Parsek/Controllers/ParsekRaceBoot.cs FactCapture turns the race-only facts on and off for the loaded save; the switch is not in the save
 allow Source/Parsek/RaceWorld/RaceScenery.cs PQSCity read only: the object a scenery copy is taken from
+allow Source/Parsek/RaceWorld/RaceSitesWorld.Kerbin.cs PQSCity read only: where the stock space center stands, for the check that Kerbin is stock
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs PQSCity the stock space center object stood at the race site and back (design 15.4)
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs SpaceCenter the same, the space center's cached position
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Scenery.cs PQSCity read only: handed to RaceScenery as what the copies are taken from

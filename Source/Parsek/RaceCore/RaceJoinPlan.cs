@@ -150,7 +150,7 @@ namespace Parsek
             RaceManifest race = view.Race;
             string folder;
             string bad = CheckFolderPath(request.SharedFolderPath, out folder)
-                ?? RaceInstallCheck.Check(race, Array.IndexOf(install.PartSets, RacePartSets.MakingHistory) >= 0);
+                ?? RaceInstallCheck.Check(race, install);
             if (bad != null)
                 return Refuse(bad, out reason);
 

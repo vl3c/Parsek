@@ -23,6 +23,10 @@ namespace Parsek.Tests
         internal string Fails;
         internal bool Throws;
 
+        internal KerbinReading Kerbin = KerbinFingerprintTests.Stock();
+
+        public KerbinReading ReadKerbin() => Kerbin;
+
         public string AddGround(IReadOnlyList<SiteRow> sites)
         {
             Steps.Add("add-ground");

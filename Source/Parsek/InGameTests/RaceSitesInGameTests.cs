@@ -434,6 +434,22 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,
+            Description = "This Kerbin is the stock one a race needs: its size, turn and gravity, the place of the "
+                + "space center, and the ground heights at the launch pad and at eight points far from every site.")]
+        public void KerbinIsStock()
+        {
+            if (RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a single-player save");
+                return;
+            }
+            KerbinReading kerbin = new RaceSitesWorld().ReadKerbin();
+            ParsekLog.Info(Tag, "KerbinIsStock: " + kerbin);
+            InGameAssert.IsTrue(KerbinFingerprint.FindDifference(kerbin) == null,
+                "a race would refuse this Kerbin: " + KerbinFingerprint.FindDifference(kerbin));
+        }
+
+        [InGameTest(Category = "RaceSitesStock", Scene = GameScenes.SPACECENTER,
             Description = "A single-player save has no scenery copy of the space center, whatever was played before it.")]
         public void NoCopiesWhenStock()
         {
