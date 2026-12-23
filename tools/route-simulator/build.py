@@ -24,6 +24,7 @@ def build():
     )
     script = "\n".join([
         text("model.js"),
+        text("ground.js"),
         "const PAIRS = " + text("pairs.json").strip() + ";",
         text("stations-view.js"),
         # The two views name their own things alike, so the route view gets its own scope.

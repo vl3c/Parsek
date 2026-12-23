@@ -1,26 +1,4 @@
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
-const TROT = {
-  Sun: 432000,
-  Moho: 1210000,
-  Eve: 80500,
-  Gilly: 28255,
-  Kerbin: 21549.425,
-  Mun: 138984.4,
-  Minmus: 40400,
-  Duna: 65517.859,
-  Ike: 65517.862,
-  Dres: 34800,
-  Jool: 36000,
-  Laythe: 52980.88,
-  Vall: 105962.09,
-  Tylo: 211926.36,
-  Bop: 544507.43,
-  Pol: 901902.62,
-  Eeloo: 19460,
-};
-const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
-  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
-  hasGround = (b) => b != "Sun" && b != "Jool";
 const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
