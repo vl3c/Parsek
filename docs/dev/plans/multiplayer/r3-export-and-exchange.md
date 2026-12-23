@@ -1846,7 +1846,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `TakeNext` passes it over where the shared folder lost it. To put it back it must go out without them.
 - **As built, what this PC keeps of the rivals (2026-12-23, `RivalImport.Prune.cs`):**
   - **When:** once per poll, after the import has concluded for every rival, never in a flight and never while
-    `RaceFreeze` holds the writes. No three days here: nobody is on the way to a file of the own cache. At most
+    `RaceFreeze` holds the writes or `race.cfg` does not read (it says whether there is an end). No three days here: nobody is on the way to a file of the own cache. At most
     100 files a poll, for all rivals together.
   - **The same `KeepRule`**, over the standings up to the one in effect. The standing that counts at the end stays
     with its files, also when it is much older than the 3 newest.

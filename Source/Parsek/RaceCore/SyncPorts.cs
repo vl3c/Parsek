@@ -116,8 +116,6 @@ namespace Parsek
         internal RaceTold Told;
         /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
         internal bool? FirstImportDone;
-        /// <summary>Null: the race has no end date.</summary>
-        internal DateTime? EndRealTime;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>
         internal OwnMirrorState Mirror;
         internal SyncMemory Memory;

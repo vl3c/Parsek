@@ -18,7 +18,7 @@ namespace Parsek
         private void Prune()
         {
             isPruned = true;
-            if (!RaceFreeze.WritesAllowed(out _))
+            if (!self.HasRules || !RaceFreeze.WritesAllowed(out _))
                 return;
             int left = MostDeleted;
             foreach (RivalState rival in rivals.Values)
@@ -93,7 +93,7 @@ namespace Parsek
             seqs.RemoveAll(seq => seq > rival.AppliedSeq);
             seqs.Sort();
             int beforeEnd = LastBeforeEnd(rival)?.Seq ?? 0;
-            // Standings never change, so the same ones give the same answer without being read again.
+            // The same standings give the same answer without being read again; Keep forgets it for a new one.
             string of = string.Join(" ", seqs) + "/" + beforeEnd.ToString(CultureInfo.InvariantCulture);
             if (rival.KeptOf != of)
                 rival.Kept = KeepRule.For(seqs, beforeEnd, seq => KeptOf(rival, seq));

@@ -37,6 +37,8 @@ namespace Parsek.Tests
         private SyncResult last;
         /// <summary>By the test, until the import has made it good.</summary>
         private bool cacheIsDamaged;
+        /// <summary>The save's own <c>race.cfg</c> does not read.</summary>
+        private bool withoutRaceFile;
 
         public RaceSyncImportTests()
         {
@@ -68,13 +70,13 @@ namespace Parsek.Tests
         }
 
         /// <summary>Ana has shared three times, three missions of four flights in all; Bo twice.</summary>
-        private static RaceFolderBuilder TwoPlayers()
+        private static RaceFolderBuilder TwoPlayers(string third = "a4")
         {
             var race = new RaceFolderBuilder();
             race.Player("Ana")
                 .Fly(RaceFolderBuilder.Flight("a1", 100, 150, "Hopper")).Share("2026-12-22T18:30:00Z")
                 .Fly(RaceFolderBuilder.Flight("a2", 200, 260, "Lander"), RaceFolderBuilder.Flight("a3", 210, 250)).Share("2026-12-22T19:00:00Z")
-                .Fly(RaceFolderBuilder.Flight("a4", 300, 400, "Orbiter").WithTerminalOrbit("Kerbin", 700000, 0.01, 0, 0, 0, 0, 400))
+                .Fly(RaceFolderBuilder.Flight(third, 300, 400, "Orbiter").WithTerminalOrbit("Kerbin", 700000, 0.01, 0, 0, 0, 0, 400))
                 .Share("2026-12-22T19:30:00Z");
             race.Player("Bo")
                 .Fly(RaceFolderBuilder.Flight("b1", 90, 120)).Share("2026-12-22T18:40:00Z")
@@ -169,10 +171,10 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
-                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory,
+                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = withoutRaceFile ? 0 : 1, Memory = memory,
                 Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
-                LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, EndRealTime = race.Manifest.EndRealTime,
-                Race = race.Manifest, InFlight = inFlight,
+                LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, Told = RaceTold.Read(local.Told),
+                Race = withoutRaceFile ? null : race.Manifest, InFlight = inFlight,
             });
             return driver;
         }
@@ -781,6 +783,80 @@ namespace Parsek.Tests
             Assert.Contains("000002", CachedStandings());
             Assert.Equal(21, CachedStandings().Length);
             Assert.Contains(Cached(AnaCache), p => p.StartsWith("payload/a2.") && p.EndsWith(".prec"));
+        }
+
+        /// <summary>
+        /// The save's race file is damaged, and the shared one takes its place or is out of reach. What is not
+        /// known then deletes nothing, and the final board is the right one as soon as there is one.
+        /// </summary>
+        [Theory]
+        [InlineData("cached", 1)]
+        [InlineData("cached", 23)]
+        [InlineData("offline", 1)]
+        [InlineData("newpc", 1)]
+        public void WithoutTheRaceFile_NothingWrongIsToldOrDeleted(string how, int more)
+        {
+            race = new RaceFolderBuilder();
+            race.Player("Ana")
+                .Fly(RaceFolderBuilder.Flight("a1", 100, 150, "Hopper")).Share("2026-12-22T18:30:00Z")
+                .Fly(RaceFolderBuilder.Flight("a2", 200, 260, "Lander")).Reaches("Mun/Landing", 220, "a2").Share("2026-12-22T19:00:00Z")
+                .Fly(RaceFolderBuilder.Flight("a4", 300, 400, "Orbiter")).Share("2026-12-22T19:30:00Z");
+            race.Player("Bo")
+                .Fly(RaceFolderBuilder.Flight("b1", 90, 120)).Share("2026-12-22T18:40:00Z")
+                .Fly(RaceFolderBuilder.Flight("b2", 230, 270)).Reaches("Mun/Landing", 250, "b2").Share("2026-12-22T18:50:00Z");
+            race.EndsAt("2026-12-22T19:10:00Z");
+            WriteShared();
+            if (how != "newpc")
+                Poll();
+            AnaFliesOn(0, more, how != "newpc");
+            WriteShared();
+            StartGame();
+            withoutRaceFile = true;
+            transport.Missing = how == "offline";
+            Poll();
+            withoutRaceFile = transport.Missing = false;
+            for (int i = 0; i < 2; i++)
+            {
+                if (how != "offline" || i > 0)
+                {
+                    Assert.Equal(2, VerdictOf(Ana).BeforeEnd.Seq);
+                    Assert.StartsWith("winners=" + Ana + " cutoffs=" + Ana + ":2,", last.Final.Describe());
+                }
+                Assert.Contains("000002", how == "newpc" && i == 0 ? new[] { "000002" } : CachedStandings());
+                Poll();
+            }
+            Assert.Contains(Cached(AnaCache), p => p.StartsWith("payload/a2."));
+            Assert.Single(messages, m => m.StartsWith("The race is over"));
+            Assert.Contains(messages, m => m.Contains("Ana wins"));
+            Assert.DoesNotContain(messages, m => m.Contains("changed the final board"));
+        }
+
+        /// <summary>A number comes back with other bytes after its first standing was withdrawn: its files are not old ones.</summary>
+        [Fact]
+        public void AStandingWrittenAnew_KeepsItsFiles()
+        {
+            race = new RaceFolderBuilder();
+            race.Player("Ana")
+                .Fly(RaceFolderBuilder.Flight("a1", 100, 150, "Hopper")).Share("2026-12-22T18:30:00Z")
+                .Fly(RaceFolderBuilder.Flight("a2", 200, 260, "Lander"), RaceFolderBuilder.Flight("a3", 210, 250)).Share("2026-12-22T19:00:00Z");
+            race.Player("Bo").Fly(RaceFolderBuilder.Flight("b1", 90, 120)).Share("2026-12-22T18:40:00Z");
+            WriteShared();
+            Poll();
+            race = TwoPlayers();
+            WriteShared();
+            string path = AnaNewest(".prec");
+            byte[] bad = (byte[])SharedBytes(path).Clone();
+            bad[bad.Length / 2] ^= 1;
+            Put(path, bad);
+            Poll(4);
+            Assert.StartsWith("KeptPrevious 2 ", Said(Ana));
+            race = TwoPlayers("a9");
+            WriteShared();
+            Poll(3);
+            logLines.Clear();
+            Poll(4);
+            Assert.Contains(Cached(AnaCache), p => p.StartsWith("payload/a9."));
+            Assert.DoesNotContain(logLines, l => l.Contains("old files deleted"));
         }
 
         /// <summary>An update of a rival's Parsek, or a file that nobody knows, does not stop it; and a copy that is still made is no old file.</summary>

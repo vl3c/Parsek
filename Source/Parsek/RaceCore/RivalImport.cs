@@ -12,6 +12,8 @@ namespace Parsek
         internal StandingLook Look;
         /// <summary>Of a game that joined and does not know yet what the others shared: they are not news to it.</summary>
         internal bool IsNewcomer;
+        /// <summary>The race's own file was read. Without it nobody knows whether there is an end.</summary>
+        internal bool HasRules;
         /// <summary>Null: the race has no end date.</summary>
         internal DateTime? EndRealTime;
         internal OwnMirrorState Mirror;
@@ -110,6 +112,15 @@ namespace Parsek
         private void ReadKnown(SyncPorts syncPorts, ImportingPlayer player)
         {
             ports = syncPorts;
+            // The race's file was put back since: which standing is the last before the end was not known.
+            if (self != null && self.EndRealTime != player.EndRealTime)
+            {
+                foreach (RivalState rival in rivals.Values)
+                {
+                    rival.AfterEnd.Clear();
+                    rival.CacheRead = false;
+                }
+            }
             self = player;
             ReadIndex(ports.Local);
             foreach (KeyValuePair<string, string> known in folders)
@@ -449,6 +460,9 @@ namespace Parsek
             if (ports.Local.Delete(kept, out reason) && ports.Local.Move(path, kept, out reason))
             {
                 rival.Cached.Add(seq);
+                // One under the same number may have said something else.
+                rival.Older.Remove(seq);
+                rival.KeptOf = null;
                 return true;
             }
             rival.Failed = true;

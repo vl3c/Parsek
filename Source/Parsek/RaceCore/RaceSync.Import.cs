@@ -34,7 +34,7 @@ namespace Parsek
             return new ImportingPlayer
             {
                 PlayerId = inputs.PlayerId, RaceId = inputs.RaceId, Look = inputs.Look, IsNewcomer = inputs.FirstImportDone == false,
-                EndRealTime = inputs.EndRealTime, Mirror = inputs.Mirror,
+                HasRules = inputs.Race != null, EndRealTime = inputs.Race?.EndRealTime, Mirror = inputs.Mirror,
                 HadShared = new List<int>(inputs.Mirror.Standings.Keys).Exists(seq => inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(seq))),
             };
         }

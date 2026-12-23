@@ -111,7 +111,6 @@ namespace Parsek
                 LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,
-                EndRealTime = Manifest?.EndRealTime,
                 Memory = memory,
             });
         }
