@@ -858,7 +858,7 @@ namespace Parsek.Tests
                 for (int i = 0; i < 30; i++)
                     driver.Step();
                 Assert.Equal(applied, Applied());
-                Assert.InRange(Cached(AnaCache).Length, cached, cached + 1);
+                Assert.Equal(cached, Cached(AnaCache).Length);
                 stoppedShort += cached < 13 ? 1 : 0;
 
                 source.Pending = false;
@@ -875,6 +875,47 @@ namespace Parsek.Tests
                 logLines.Clear();
             }
             Assert.InRange(stoppedShort, 8, 15);
+        }
+
+        /// <summary>
+        /// A scene that ends while rivals' files are on their way leaves nothing behind that the next one waits
+        /// for: with the shared folder away, that one would be at work for ever and never ask again.
+        /// </summary>
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(5)]
+        [InlineData(int.MaxValue)]
+        public void ASceneThatEndsInTheMiddle_DoesNotKeepTheNextOneFromAskingAgain(int perStep)
+        {
+            WriteShared();
+            for (int frames = 1; frames < 30; frames += 2)
+            {
+                foreach (string path in folder.Files.Keys.Where(p => p.StartsWith("rivals/")).ToArray())
+                    folder.Files.Remove(path);
+                StartGame();
+                transport.PerStep = perStep;
+                RaceSyncDriver driver = Begin();
+                for (int i = 0; i < frames; i++)
+                    driver.Step();
+                driver.Stop();
+
+                // Each scene has its own.
+                transport = new FakeRaceTransport(store, Pc, folder) { Missing = true };
+                driver = Begin();
+                for (int i = 0; driver.Step(); i++)
+                    Assert.True(i < 1000, "at work for ever after " + frames + " frames");
+                transport.Missing = false;
+                int polls = transport.Polls;
+                clock.AdvanceReal(TimeSpan.FromSeconds(61));
+                for (int i = 0; driver.Step(); i++)
+                    Assert.True(i < 1000);
+                Assert.Equal(polls + 1, transport.Polls);
+                last = ResultOf(driver);
+                driver.Stop();
+                Assert.Equal("Applied 3 11/11", Said(Ana));
+            }
         }
 
         [Fact]

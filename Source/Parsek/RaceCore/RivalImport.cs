@@ -74,7 +74,7 @@ namespace Parsek
             // The cache would change under a Mission Rewatch, which puts the save's folder back at its end.
             if (!RaceFreeze.WritesAllowed(out _))
                 return;
-            Pause();
+            LetGo();
             Poll = poll;
             offline = playersSettled = isConcluded = false;
             waitsForPlayers = true;
@@ -89,6 +89,14 @@ namespace Parsek
         /// <see cref="Begin"/> asks anew, and what is in the cache by then is not copied twice.
         /// </summary>
         internal void Pause()
+        {
+            // The transport would bring into the cache what nobody waits for any more.
+            foreach (string asked in open.Keys)
+                ports.Transport.Forget(asked);
+            LetGo();
+        }
+
+        private void LetGo()
         {
             Poll = null;
             open.Clear();

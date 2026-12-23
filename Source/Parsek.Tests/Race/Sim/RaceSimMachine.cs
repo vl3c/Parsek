@@ -370,6 +370,11 @@ namespace Parsek.Tests.Race.Sim
                     real.RequestCopy(request);
             }
 
+            public void Forget(string sharedPath)
+            {
+                real.Forget(sharedPath);
+            }
+
             public List<RaceArrival> Drain()
             {
                 List<RaceArrival> all = real.Drain();

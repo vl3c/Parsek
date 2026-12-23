@@ -306,6 +306,8 @@ namespace Parsek
             derivedToken = null;
             derive = null;
             last = null;
+            // Before the transport: its import would wait for answers that nobody gives.
+            inputs.Memory.Rivals.Pause();
             ports.Transport?.Stop();
         }
 

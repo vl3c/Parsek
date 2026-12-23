@@ -1301,7 +1301,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     answered later and copy from file to file cannot do that, and the worker would have to carry the
     setup's members for nothing. The two share `RaceFolder`'s path checks and listing.
   - **The port:** `BeginPoll()`, `RequestListing(directory, maxEntries)`,
-    `RequestCopy(RaceCopyRequest)`, `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
+    `RequestCopy(RaceCopyRequest)`, `Forget(path)` (R3E-18), `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
     bytes it takes and the proof the file must have, or, where that is not known, the 64-bit hash in its
     name (`Name64`); it is checked before the file gets its name, so a file under its name is whole and
     right. The second is for a flight's file of an older standing after `own/index.cfg` was lost: the
@@ -1654,8 +1654,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `RivalState` per rival; it lives in `SyncMemory`, for a visit of the save. `RivalStandingCheck.Judge`
     is the pure verdict over a standing's bytes, `RivalFile` the list of what a standing names.
   - **With R3E-17's holds:** no step runs while `SyncResult.ImportHold` says no, and a run that sets it drops
-    what was asked for (`RivalImport.Pause`), so an answer that comes meanwhile is not looked at. The next
-    step after the hold asks anew and copies only what is not here. `first-import` and `no-seat` do not hold
+    what was asked for (`RivalImport.Pause`), in the transport too (`IRaceTransport.Forget`): nothing more
+    reaches the cache. The next step after the hold asks anew and copies only what is not here. The end of
+    a scene drops it the same way, or the next scene would wait for answers of a transport that is gone. `first-import` and `no-seat` do not hold
     the import: they end by it.
   - **The board and R4-07's news** are worked out again when the import of a poll is through
     (`IsConcludedAt`); before that a run's board stands on the cache, and nothing is told.

@@ -17,7 +17,7 @@ namespace Parsek.Tests.Race.Sim
         private const int LinesPerScene = 12;
         /// <summary>For each thing the player does in it.</summary>
         private const int LinesPerDoing = 4;
-        /// <summary>For each standing that is written or goes out.</summary>
+        /// <summary>For each standing that is written, goes out or comes in of a rival.</summary>
         private const int LinesPerStanding = 3;
 
         /// <summary>What one PC did so far.</summary>
@@ -396,7 +396,7 @@ namespace Parsek.Tests.Race.Sim
                     r.NotShared = line.Substring(reason + NotSharedLine.Length);
                 else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
                     r.NotShared = null;
-                if (line.Contains("copied out seq=") || line.Contains("standing passed over"))
+                if (line.Contains("copied out seq=") || line.Contains("standing passed over") || line.Contains("rival's standing applied: "))
                     r.MayWrite += LinesPerStanding;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);
