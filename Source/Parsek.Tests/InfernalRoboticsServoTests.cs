@@ -256,6 +256,31 @@ namespace Parsek.Tests
                 logLines.Any(l => l.Contains("[GhostVisual]") && l.Contains("saved ModuleIRVariant size rejected")));
         }
 
+        // TweakScale Rescaled adds its module to every Infernal Robotics part and saves 1 on one the
+        // player never resized.
+        [Theory]
+        [InlineData("0.25", "1", (int)GhostPartScaleStatus.Applied, 0.25f)]
+        [InlineData("0.25", "2", (int)GhostPartScaleStatus.Applied, 0.5f)]
+        [InlineData("1", "2", (int)GhostPartScaleStatus.Applied, 2f)]
+        [InlineData("0.5", "2", (int)GhostPartScaleStatus.None, 1f)]
+        [InlineData("1", "1", (int)GhostPartScaleStatus.None, 1f)]
+        [InlineData("-1", "2", (int)GhostPartScaleStatus.Applied, 2f)]
+        [InlineData("0.25", "-3", (int)GhostPartScaleStatus.Applied, 0.25f)]
+        [InlineData("-1", "1", (int)GhostPartScaleStatus.Rejected, 1f)]
+        public void ThePartSizeAndTweakScaleMultiply(string size, string tweak, int status, float factor)
+        {
+            ConfigNode part = Sized(size);
+            ConfigNode module = part.AddNode("MODULE");
+            module.AddValue("name", "TweakScale");
+            module.AddValue("currentScaleFactor", tweak);
+
+            GhostPartScaleResult result = GhostPartScale.Resolve(part);
+
+            Assert.Equal((GhostPartScaleStatus)status, result.Status);
+            Assert.Equal(factor, result.Factor);
+            Assert.Equal(GhostPartScaleFork.Rescaled, result.Fork);
+        }
+
         [Fact]
         public void ServoModulesAreFoundByTheirRoboticOrdinal()
         {

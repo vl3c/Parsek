@@ -25,6 +25,7 @@ namespace Parsek.InGameTests
         // Half way the arm moves while it is read, the recorder keeps four samples a second.
         private const float MovingMeters = 0.12f;
         private const float MovingDegrees = 4f;
+        private const float ScaleTolerance = 0.01f;
         private const float MoveTimeoutSeconds = 45f;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
@@ -50,6 +51,7 @@ namespace Parsek.InGameTests
         {
             public Vector3 position;
             public Quaternion rotation;
+            public float scale;
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
@@ -275,7 +277,12 @@ namespace Parsek.InGameTests
         private static Pose Seen(Transform root, Transform t)
         {
             Quaternion inverse = Quaternion.Inverse(root.rotation);
-            return new Pose { position = inverse * (t.position - root.position), rotation = inverse * t.rotation };
+            return new Pose
+            {
+                position = inverse * (t.position - root.position),
+                rotation = inverse * t.rotation,
+                scale = t.lossyScale.magnitude / root.lossyScale.magnitude,
+            };
         }
 
         private static void CompareAt(GhostCoOrbitalRig.LiveGhost ghost, double ut,
@@ -314,9 +321,10 @@ namespace Parsek.InGameTests
                     float turned = Quaternion.Angle(shown.rotation, expected.rotation);
                     worstMetres = Mathf.Max(worstMetres, off);
                     worstDegrees = Mathf.Max(worstDegrees, turned);
-                    if (off > metres || turned > degrees)
-                        misses.Add(string.Format(IC, "{0} off {1:F3} m {2:F1} deg (ghost {3} live {4})", pair.Key, off, turned,
-                            shown.position.ToString("F3"), expected.position.ToString("F3")));
+                    if (off > metres || turned > degrees || Mathf.Abs(shown.scale / expected.scale - 1f) > ScaleTolerance)
+                        misses.Add(string.Format(IC, "{0} off {1:F3} m {2:F1} deg (ghost {3} live {4}, scale {5:F3} live {6:F3})",
+                            pair.Key, off, turned, shown.position.ToString("F3"), expected.position.ToString("F3"),
+                            shown.scale, expected.scale));
                 }
             }
             ParsekLog.Info(LogTag, string.Format(IC, "InfernalRobotics {0}: worst {1:F3} m {2:F2} deg, misses={3} {4}",

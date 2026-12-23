@@ -5224,13 +5224,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
-    # PP-47-part-parity-kas-ir-states ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY and
-    # KAS-LINK-READS-AS-DOCK: the InfernalRobotics category, `total=1`, and KasLinks, `total=3`,
-    # both splits regexed; 1 / 0 and 3 / 0 predicted). It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
-        "PP-47-part-parity-kas-ir-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -8214,6 +8210,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "GhostCommNetLive": 3,
             "Watch": 3,
         }),
+        "PP-47-part-parity-kas-ir-states": ("FLIGHT", {
+            "InfernalRobotics": 1,
+            "KasLinks": 3,
+        }),
     }
 
     # Members whose split has NOT been measured yet, mirroring the two sibling
@@ -8228,7 +8228,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # every appended cell with zero skips and both specs pinned every line whole.
     # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; flown that day, red
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK).
+    INTERIM_PIN_IDS: set = {"PP-47-part-parity-kas-ir-states"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned

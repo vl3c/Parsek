@@ -270,30 +270,41 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The size of a snapshot PART node (null and a part without the module: the prefab size). A
-        /// rejected value is logged once per part; every reader of one part (the build, the splash
-        /// box, the spawn bounds) shares that line.
+        /// The size of a snapshot PART node (null and a part without either module: the prefab size).
+        /// A part can carry both: Infernal Robotics sets the model's size in <c>OnLoad</c> and
+        /// TweakScale Rescaled, whose backstop patch adds its module to every such part, multiplies
+        /// what it finds in <c>OnStart</c>, so the factors multiply and a TweakScale size of 1 changes
+        /// nothing. A rejected value counts as 1 and is logged once per part; every reader of one part
+        /// (the build, the splash box, the spawn bounds) shares that line.
         /// </summary>
         internal static GhostPartScaleResult Resolve(ConfigNode snapshotPart)
         {
-            string moduleName = GhostPartScaleFields.ModuleName;
-            ConfigNode saved = FindModule(snapshotPart, moduleName);
-            GhostPartScaleRead read = saved != null ? GhostPartScaleFields.ReadSaved(saved) : new GhostPartScaleRead();
-            if (saved == null)
-            {
-                saved = FindModule(snapshotPart, InfernalRoboticsServo.SizeModuleName);
-                if (saved != null)
-                {
-                    moduleName = InfernalRoboticsServo.SizeModuleName;
-                    read = GhostPartScaleFields.ReadSavedInfernalSize(saved);
-                }
-            }
+            ConfigNode tweak = FindModule(snapshotPart, GhostPartScaleFields.ModuleName);
+            ConfigNode infernal = FindModule(snapshotPart, InfernalRoboticsServo.SizeModuleName);
+            GhostPartScaleResult result = tweak == null ? Classify(new GhostPartScaleRead())
+                : ClassifyLogged(snapshotPart, GhostPartScaleFields.ModuleName, GhostPartScaleFields.ReadSaved(tweak));
+            if (infernal == null) return result;
+
+            GhostPartScaleResult size = ClassifyLogged(snapshotPart, InfernalRoboticsServo.SizeModuleName,
+                GhostPartScaleFields.ReadSavedInfernalSize(infernal));
+            if (size.Status == GhostPartScaleStatus.None) return result;
+            GhostPartScaleFork fork = result.Fork;
+            if (result.Status == GhostPartScaleStatus.Applied && size.Status == GhostPartScaleStatus.Applied)
+                size = Classify(new GhostPartScaleRead { HasFactor = true, Factor = (double)result.Factor * size.Factor });
+            else if (result.Status == GhostPartScaleStatus.Applied)
+                return result;
+            size.Fork = fork;
+            return size;
+        }
+
+        private static GhostPartScaleResult ClassifyLogged(ConfigNode snapshotPart, string moduleName, GhostPartScaleRead read)
+        {
             GhostPartScaleResult result = Classify(read);
             if (result.Status == GhostPartScaleStatus.Rejected)
             {
                 string partName = snapshotPart.GetValue("name") ?? snapshotPart.GetValue("part");
                 string pid = snapshotPart.GetValue("persistentId");
-                ParsekLog.WarnRateLimited("GhostVisual", "part-scale-rejected|" + partName + "|" + pid,
+                ParsekLog.WarnRateLimited("GhostVisual", "part-scale-rejected|" + moduleName + "|" + partName + "|" + pid,
                     $"Part '{partName}' pid={pid}: saved {moduleName} size rejected " +
                     $"({result.Reason}); the ghost keeps the prefab size", OncePerSessionSeconds);
             }

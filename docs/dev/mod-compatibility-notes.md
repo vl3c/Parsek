@@ -331,7 +331,8 @@ Todo KAS-LINK-READS-AS-DOCK, version 1.12, read 2026-12-23 from its source. A li
 | --- | --- | --- |
 | Links a pipe, winch or hose between two ships ("attached") | a physics joint: no `Part.Couple`, no event, still two ships | nothing |
 | Sets a link to "docked" (or docks a winch connector) | stock `Part.Couple`: one ship. KAS lets the higher vessel type own it, then the heavier | a dock of kind `Unknown` |
-| Sets it back, or breaks it | stock `Part.Undock`: two ships | an undock, each ship in its own recording |
+| Shoots a harpoon into an asteroid, or a grappling hook onto a ship | stock `Part.Couple` of the hook head (`KASModuleDart.WaitAndCouple`) | a dock of kind `Unknown`; read from the code, not flown |
+| Sets a docked link back, or breaks it | stock `Part.Undock`: two ships | an undock, each ship in its own recording |
 | Undocks one of two docked links | an undock, and at the end of the same frame KAS couples the ships again through the other link | nothing: the recording goes on (`DeferredUndockBranch` finds no ship that left) |
 
 Three link sources never dock (`allowCoupling = false`): `KAS.TB60`, `KAS.PCB1` and `KAS.CH1`.
@@ -358,11 +359,11 @@ A Breaking Ground servo turns a transform inside its part. An Infernal Robotics 
 
 - The joint value. The mod builds its joint straight each time it loads and moves `commandedPosition` into `correction_0` or `correction_1`. Their combination, `JointValue`, is the same before and after, so it is what is recorded: degrees for a rotator, metres for a piston, in the stock robotic events.
 - `swap`. A servo attached by the half that normally moves turns its part the other way; the mod sets it in flight from the attach node.
-- `ModuleIRVariant.currentFactor` is the part size picked in the editor. The ghost scales the model by it, as it does for TweakScale; the two multiply.
+- `ModuleIRVariant.currentFactor` is the part size picked in the editor. The ghost scales the model by it, as it does for TweakScale. TweakScale Rescaled puts its own module on every such part, so both are read and the two factors multiply (`GhostPartScale.Resolve`).
 - On the ghost the servo gets a joint frame at the part's snapshot pose. The part and all parts below it follow that frame through the machinery of the stock servos (`ServoFollowerPlanner`).
 - A locked, stalled or free servo needs nothing of its own: `commandedPosition` is what the mod itself places the parts by.
 
-Known gaps. A rotor that spins fast is sampled at the robotic poll's four times a second. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part has no parent to move against and stands still. The latching parts of IR-ConnectionSystem were not tested. The old Infernal Robotics (`MuMechToggle`) is another module and is not covered.
+Known gaps. A servo in rotor mode is recorded as positions four times a second for as long as it spins, not as a speed: a fast one looks wrong and its recording grows. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part has no parent to move against and stands still. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The latching parts of IR-ConnectionSystem were not tested. The old Infernal Robotics (`MuMechToggle`) is another module and is not covered.
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-46.
 
