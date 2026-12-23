@@ -143,7 +143,7 @@ namespace Parsek
             Popup = null;
             Page = to;
             // An answer is about the page it was asked on, as that page stood.
-            createAnswer = joinAnswer = changeAnswer = " ";
+            ForgetAnswers();
             if (to == RaceSetupPage.Closed)
             {
                 try

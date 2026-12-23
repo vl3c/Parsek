@@ -3919,8 +3919,9 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
                  "preset", "scrollY"),
     "missions": ("archived", "scrollX"),
     # What the Multiplayer section shows (T-43). READ ONLY: `value=` is what the lane
-    # expects to stand there, and another text is ERROR `state-not-applied`.
-    "settings": ("raceFolder", "raceStatus", "racePlayer"),
+    # expects to stand there, and another text is ERROR `state-not-applied`. `scrollY` moves
+    # the sections of a window too tall for the screen, and reads back 0 where it fits.
+    "settings": ("raceFolder", "raceStatus", "racePlayer", "scrollY"),
 }
 
 # Which half of `op=state`'s two-shaped grammar each key takes. A BOOL key takes
