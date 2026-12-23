@@ -370,7 +370,11 @@ Click the "Kerbals" button in the main Parsek window to open the Kerbals window.
   - **One row per mission**, not one per recorded flight segment: a mission flown across several segments (a launch, a docking, a landing) is one row. Rows carry the mission's launch **Date** (calendar time, the same form the Timeline uses), the **Mission** name (followed by `(flown by <kerbal>)` when a stand-in flew that seat instead of its owner), and its final **Outcome** (`Recovered`, `Lost`, `Still aboard`, or `Outcome unknown` when the mission has no recorded ending). Hovering the Outcome cell lists every segment and how each one ended; hovering the Mission cell names the underlying recording.
   - **Click any row to scroll the Timeline window to that flight's start.** It opens the Timeline if it is closed, and clears a filter or time range that hides the flight.
 
-When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. Trying to dismiss a kerbal Parsek manages (reserved, standing in, or retired) shows an "Action Blocked" dialog explaining why. In the Astronaut Complex and the VAB/SPH crew dialog, a reserved kerbal's row and tooltip use the same words as this window.
+When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. Trying to dismiss a kerbal Parsek manages (reserved or standing in) shows an "Action Blocked" dialog explaining why.
+
+When the original kerbal is back, a stand-in who never flew leaves. One who flew a recorded mission stays in the Astronaut Complex as `Retired`: he cannot fly, takes no crew place, and does not make the next hire dearer. Dismiss him there whenever you like. He leaves for good: he does not join the applicants, so you cannot hire him back. The dismissal stays on your timeline: rewind to before it and he is back until that date.
+
+In the Astronaut Complex and the VAB/SPH crew dialog, a reserved kerbal's row and tooltip use the same words as this window.
 
 The window is draggable and resizable down to 586 x 150. It keeps its tab and its folds when you close and reopen it; the folds reset on a scene change.
 

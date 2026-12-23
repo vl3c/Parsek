@@ -1255,7 +1255,8 @@ namespace Parsek
 
         /// <summary>
         /// The live half of the dismissal pass: plans against the kerbal walk's clock (raised to
-        /// the held-through UT) and puts each named kerbal back among the applicants.
+        /// the held-through UT), takes each named stand-in off the roster and puts every other
+        /// named kerbal back among the applicants.
         /// </summary>
         private static void ApplyReachedCommittedDismissals(
             IReadOnlyList<GameAction> actions, KerbalsModule kerbals)
@@ -1274,8 +1275,10 @@ namespace Parsek
                     " walkClockUT=" + clockUT.ToString("R", CultureInfo.InvariantCulture));
                 return;
             }
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            kerbals?.RemoveDismissedStandIns(roster, names);
             if (names.Count > 0)
-                KerbalsModule.ApplyReachedCommittedDismissals(HighLogic.CurrentGame?.CrewRoster, names);
+                KerbalsModule.ApplyReachedCommittedDismissals(roster, names);
         }
 
         private static bool HasDismissalRow(IReadOnlyList<GameAction> actions)

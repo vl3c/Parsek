@@ -103,16 +103,37 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OwnerBackInHisSeat_DisplacedStandInStillCounts()
+        public void OwnerBackInHisSeat_RetiredStandInCostsNoPlace_ADisplacedOneStillCounts()
         {
-            // Mirror direction: the hold ended (release UT passed / recovery), the owner is
-            // the active occupant again, and the displaced or retired stand-in counts as
-            // stock counts him.
+            // Mirror direction: the hold ended (release UT passed / recovery) and the owner is
+            // the active occupant again, so there is no pair. Owner ruling 2026-12-22 replaces
+            // the pin this test held (OwnerBackInHisSeat_DisplacedStandInStillCounts, where the
+            // retired one counted as stock counts him): a retired stand-in cannot fly and costs
+            // no crew place. A displaced one who never flew (seated on a live ship) still counts.
             var slots = new[] { Slot("Bill Kerman", "Leoly Kerman") };
-            Pairs(slots, Set(), Set("Bill Kerman", "Leoly Kerman"), out int n);
+            Func<string, bool> counted = Set("Bill Kerman", "Leoly Kerman");
+            var pairs = Pairs(slots, Set(), counted, out int n);
 
             Assert.Equal(0, n);
-            Assert.Equal(6, StandInSeatCount.ApplySeatSharing(6, n));
+            int retired = StandInSeatCount.CountRetired(new[] { "Leoly Kerman" }, counted, pairs);
+            Assert.Equal(1, retired);
+            Assert.Equal(5, StandInSeatCount.ApplySeatSharing(6, n, retired));
+            Assert.Equal(6, StandInSeatCount.ApplySeatSharing(6, n,
+                StandInSeatCount.CountRetired(new string[0], counted, pairs)));
+        }
+
+        [Fact]
+        public void ARetiredStandIn_IsSubtractedOnce_AndOnlyWhenStockCountsHim()
+        {
+            var retired = new[] { "Hanley", "Kirrim" };
+            // Dead, an applicant, or deleted by an older build: stock does not count him.
+            Assert.Equal(1, StandInSeatCount.CountRetired(retired, Set("Hanley"), null));
+            // A damaged save lists Hanley in two chains, active in one: his pair took him already.
+            var pairs = new List<StandInSeatCount.SeatPair>
+                { new StandInSeatCount.SeatPair { Owner = "Jeb", StandIn = "Hanley" } };
+            Assert.Equal(1, StandInSeatCount.CountRetired(retired, Set("Hanley", "Kirrim"), pairs));
+            Assert.Equal(3, StandInSeatCount.ApplySeatSharing(5, 1, 1));
+            Assert.Equal(0, StandInSeatCount.ApplySeatSharing(1, 1, 1));
         }
 
         [Fact]
@@ -214,7 +235,7 @@ namespace Parsek.Tests
                 Slot("Bill Kerman", "Leoly Kerman"),
                 Slot("Bob Kerman", "Kirrim Kerman")
             };
-            // Bob is back in his seat; Kirrim is displaced and counts.
+            // Bob is back in his seat; Kirrim is displaced, never flew, and counts.
             var counted = Set("Jebediah Kerman", "Debwig Kerman", "Bill Kerman", "Leoly Kerman",
                 "Bob Kerman", "Kirrim Kerman", "Valentina Kerman");
             Pairs(slots, Set("Jebediah Kerman", "Bill Kerman"), counted, out int n);
@@ -284,6 +305,8 @@ namespace Parsek.Tests
         {
             Assert.Equal("Active crew count: raw=6 seatSharingPairs=1 result=5",
                 StandInSeatCount.FormatCountLine(6, 1, 5));
+            Assert.Equal("Active crew count: raw=5 seatSharingPairs=0 result=4 retired=1",
+                StandInSeatCount.FormatCountLine(5, 0, 4, 1));
         }
 
         // ---------------- the tooltip sentence ----------------

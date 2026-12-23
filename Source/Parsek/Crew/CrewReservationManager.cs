@@ -700,8 +700,9 @@ namespace Parsek
 
         /// <summary>
         /// Drops the stand-in mapping of a kerbal named in <paramref name="snapshot"/> and
-        /// removes his stand-in from the roster when he is unused: Available, not seated in the
-        /// snapshot and aboard no ship. The status alone does not say that: a rewind frees
+        /// removes his stand-in from the roster when he is unused: Available, in no committed
+        /// flight, not seated in the snapshot and aboard no ship.
+        /// The status alone does not say that: a rewind frees
         /// everybody (<see cref="RescueOrphanedCrew"/>), and stock makes the crew of a ship
         /// created outside the launch flow Assigned only at the next save
         /// (KerbalRoster.ValidateAssignments). A seated kerbal who leaves the roster is a null in
@@ -747,9 +748,11 @@ namespace Parsek
 
             string seat = null;
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available)
-                seat = ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
-                    ? "seated in this snapshot"
-                    : DescribeShipCarrying(replacementName);
+                seat = LedgerOrchestrator.Kerbals?.IsKerbalInAnyRecording(replacementName) == true
+                    ? "flew a committed flight"
+                    : ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
+                        ? "seated in this snapshot"
+                        : DescribeShipCarrying(replacementName);
 
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available && seat == null)
             {
@@ -1131,7 +1134,8 @@ namespace Parsek
             // ELS = ledger minus tombstones (design §3.2). This is the only
             // source of truth for "which kerbal actions are still effective."
             // Feed roster-creation rows as well as assignments so tombstoned
-            // roster cleanup can preserve kerbals still created by surviving ELS.
+            // roster cleanup can preserve kerbals still created by surviving ELS,
+            // and dismissals so a dismissed stand-in stays out of his chain.
             // VesselTerminated rows end the terminated vessel's crew holds
             // (KerbalsModule.CollectTerminationClosures).
             var els = EffectiveState.ComputeELS();
@@ -1146,6 +1150,7 @@ namespace Parsek
                         && a.Type != GameActionType.KerbalHire
                         && a.Type != GameActionType.KerbalRescue
                         && a.Type != GameActionType.KerbalStandIn
+                        && a.Type != GameActionType.KerbalDismissal
                         && a.Type != GameActionType.KerbalRecovered
                         && a.Type != GameActionType.VesselTerminated)
                         continue;
