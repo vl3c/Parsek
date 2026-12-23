@@ -84,6 +84,23 @@ counts the lead, as today; the ship's place is `Orbit` at `P + lead`. Unset on e
 - Station A's own recorded piece at P is hidden while the ship circles, and a section anchored to it is placed by its
   body-fixed shadow after P, turned with the added seconds.
 
+As built (G3; `GhostPlaybackLogic.Circling.cs`, `LoopCircling.cs`, one `.Circling.cs` partial per scene, cells
+`CirclingOrbitDrawingTests`):
+
+- Every scene draws the ship at its recorded place at P and then carries it round (`LoopCirclingCarry`: the move along the
+  orbit plus a turn about its normal by as much as the velocity turned). At lead 0 and after whole laps the carry is no move
+  at all, so the small error between the samples and the orbit never shows as a step, the attitude is held against velocity
+  and radial, and debris keeps its place beside the ship.
+- The ship is the member recorded within metres of the orbit's state at P (`TryGetCirclingOrbit`); other members keep the
+  coast lead. Debris on the ship's clock rides.
+- From the stop of the clock to the start of the approach's section, a Relative section is read from its body-fixed shadow
+  and turned like the rest of the flight (`LoopTurnBack.ShadowSections`): the real station A is laps away by then. Station
+  A's recorded piece, known by its recorded vessel pid, is hidden from the same instant to the end of the launch.
+- The map vessel leaves the Placed mode for the wait (`GhostMapPresence.RunCirclingMapPass`, every frame, because both burns
+  can fall between two lifecycle ticks) and is handed back when the clock runs. The Director's chain key takes a digest of
+  the circling list.
+- An overlapping loop's extra copies do not circle.
+
 ## 5. Fuel
 
 Only a lap with a cost is charged; the recorded flight's own fuel stays free, as today. `v_e` = vacuum Isp (from the
