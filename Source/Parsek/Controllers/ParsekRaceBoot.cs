@@ -28,6 +28,9 @@ namespace Parsek
     /// two points, and asks there and at the main menu, so the log dates the freeze even when no
     /// race file was about to be written.</para>
     ///
+    /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
+    /// plan R2-08).</para>
+    ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
@@ -81,6 +84,8 @@ namespace Parsek
             GameEvents.onGameSceneLoadRequested.Add(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Add(HandleLevelLoaded);
             GameEvents.onGameStatePostLoad.Add(HandleGameAnnounced);
+            GameEvents.OnDifficultySettingsShown.Add(HandleDifficultyShown);
+            GameEvents.OnDifficultySettingsDismiss.Add(HandleDifficultyClosed);
         }
 
         public void OnDestroy()
@@ -88,6 +93,20 @@ namespace Parsek
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Remove(HandleLevelLoaded);
             GameEvents.onGameStatePostLoad.Remove(HandleGameAnnounced);
+            GameEvents.OnDifficultySettingsShown.Remove(HandleDifficultyShown);
+            GameEvents.OnDifficultySettingsDismiss.Remove(HandleDifficultyClosed);
+        }
+
+        private void HandleDifficultyShown(DifficultyOptionsMenu menu)
+        {
+            if (RaceGate.HasRaceMark)
+                ParsekRaceLaunchHold.GreyOption();
+        }
+
+        private void HandleDifficultyClosed(DifficultyOptionsMenu menu, bool applied)
+        {
+            if (RaceGate.HasRaceMark)
+                ParsekRaceLaunchHold.Hold("difficulty-window");
         }
 
         private void OnSceneRequest(GameScenes scene)
