@@ -69,11 +69,11 @@ namespace Parsek
         /// <summary>
         /// Whether a route that flies on from its destination to one more station waits docked at
         /// the destination until that station lines up. Off: its later docks are flown as recorded.
-        /// It needs a second station approach: a unit closes its ghost on the live destination
-        /// only, so with this on the ship would dock up to 3 degrees of orbit beside the last
-        /// station (plan-one-wait-schedule.md 4.4 lists what is missing).
+        /// It leans on the unit's second station approach (<see cref="LoopStationApproachPlan.Next"/>):
+        /// the wait brings the run within 3 degrees of that station's orbit, and the approach closes
+        /// the rest (plan-one-wait-schedule.md 4.4).
         /// </summary>
-        internal const bool NextStationWaitsEnabled = false;
+        internal const bool NextStationWaitsEnabled = true;
 
         /// <summary>The most whole laps a run stays docked beyond the recording.</summary>
         internal const long MaxExtraDockedLaps = 1024;

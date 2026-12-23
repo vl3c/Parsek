@@ -16,9 +16,9 @@ namespace Parsek.Tests
     public class StationLadderStayTests : IDisposable
     {
         private const double TS = 2000.0;
-        private const double Span = 20000.0;
-        private const double DockB = 5000.0, StayStart = 5010.0, StayEnd = 15900.0; // 5.4 laps of 2000
-        private const double DockA = 19000.0;
+        internal const double Span = 20000.0;
+        internal const double DockB = 5000.0, StayStart = 5010.0, StayEnd = 15900.0; // 5.4 laps of 2000
+        internal const double DockA = 19000.0;
         private readonly List<string> logLines = new List<string>();
 
         public StationLadderStayTests()
@@ -47,7 +47,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static List<PhaseConstraint> RoundTrip(
+        internal static List<PhaseConstraint> RoundTrip(
             double tB = TS, double biasB = 0.0, double tolB = 1.0, double biasBack = 0.0, double tolBack = 1.0, double tA = TS)
         {
             return new List<PhaseConstraint>
@@ -58,7 +58,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static StationLadderStay Stay(double lap = TS, double start = StayStart, double end = StayEnd)
+        internal static StationLadderStay Stay(double lap = TS, double start = StayStart, double end = StayEnd)
             => new StationLadderStay { StationPid = 200u, StartUT = start, EndUT = end, LapSeconds = lap, SpanSeconds = Span };
 
         private static StationLadderCoast Coast(double lap = 1990.0)
@@ -75,7 +75,7 @@ namespace Parsek.Tests
             RunStartUT = 1000.0, RunEndUT = 4900.0, PeriodSeconds = 1290.0, RecordedRevs = 3, SpanSeconds = Span,
         }, undockUT: 100.0);
 
-        private static MissionRelaunchSchedule Build(
+        internal static MissionRelaunchSchedule Build(
             List<PhaseConstraint> constraints, StationLadderStay stay, StationLadderCoast coast = null,
             double minSpacing = 2 * Span, StationLadderBase ladderBase = default,
             IReadOnlyList<StationCommittedLaunch> committed = null, double now = double.NaN, StationLadderCoast back = null)
@@ -88,7 +88,7 @@ namespace Parsek.Tests
             return s;
         }
 
-        private static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
+        internal static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
         {
             Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l), "cycle " + cycle + " resolves");
             return l;

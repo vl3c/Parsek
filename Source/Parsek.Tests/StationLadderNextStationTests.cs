@@ -10,16 +10,16 @@ namespace Parsek.Tests
     /// <summary>
     /// A route from Station A to Station B and on to Station C (docs/dev/plans/plan-one-wait-schedule.md
     /// 4.4): the ship waits docked at B, and on the coast after it, until C lines up. The numbers
-    /// are the plan's case 3. Pure entry points; the product hands no such run in yet
-    /// (<see cref="StationLadder.NextStationWaitsEnabled"/>).
+    /// are the plan's case 3. Pure entry points; the approach at C is in
+    /// StationApproachSecondDockTests.
     /// </summary>
     [Collection("Sequential")]
     public class StationLadderNextStationTests : IDisposable
     {
-        private const double TA = 1957.1271, TB = 1894.1222, UT0 = 2952.55, DockB = 8394.93, BiasB = -0.18;
-        private const double TC = 2435.48, CoastC = 2159.0;
-        private const double StayStart = 8400.0, StayEnd = 9340.0, DockC = 13341.99, Span = DockC - UT0;
-        private const uint A = 100u, B = 200u, C = 300u;
+        internal const double TA = 1957.1271, TB = 1894.1222, UT0 = 2952.55, DockB = 8394.93, BiasB = -0.18;
+        internal const double TC = 2435.48, CoastC = 2159.0;
+        internal const double StayStart = 8400.0, StayEnd = 9340.0, DockC = 13341.99, Span = DockC - UT0;
+        internal const uint A = 100u, B = 200u, C = 300u;
         private const double Floor = 20000.0;
         private readonly List<string> logLines = new List<string>();
 
@@ -58,7 +58,7 @@ namespace Parsek.Tests
             };
 
         // Null period: C gone, moved or unread, the way the loop builder appends it.
-        private static List<PhaseConstraint> Ladder(double? tC, double biasC = 0.0)
+        internal static List<PhaseConstraint> Ladder(double? tC, double biasC = 0.0)
         {
             var x = new ConstraintExtraction
             {
@@ -77,12 +77,12 @@ namespace Parsek.Tests
             return x.Constraints;
         }
 
-        private static StationLadderStay Stay(double hold = 8870.0) => new StationLadderStay
+        internal static StationLadderStay Stay(double hold = 8870.0) => new StationLadderStay
         {
             StationPid = B, StartUT = StayStart, EndUT = StayEnd, LapSeconds = TB, SpanSeconds = Span, HoldUT = hold,
         };
 
-        private static StationLadderCoast OnToC(double lap = CoastC) => new StationLadderCoast
+        internal static StationLadderCoast OnToC(double lap = CoastC) => new StationLadderCoast
         {
             StartUT = 9500.0, EndUT = 11000.0, PeriodSeconds = lap, HoldUT = 10250.0, SpanSeconds = Span,
         };
@@ -94,7 +94,7 @@ namespace Parsek.Tests
                 constraints, Support.Supported, UT0, Floor, null, out s, Span, committedLaunches: pins,
                 ladderBase: ladderBase, ladderTag: "m-next", ladderBuildUT: now, ladderStay: stay, ladderCoastBack: onToC);
 
-        private static MissionRelaunchSchedule Build(List<PhaseConstraint> constraints, StationLadderCoast onToC,
+        internal static MissionRelaunchSchedule Build(List<PhaseConstraint> constraints, StationLadderCoast onToC,
             StationLadderBase ladderBase = default, IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN)
         {
             Assert.True(TryBuild(constraints, out MissionRelaunchSchedule s, Stay(), onToC, ladderBase, pins, now));
@@ -102,7 +102,7 @@ namespace Parsek.Tests
             return s;
         }
 
-        private static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
+        internal static LadderLaunch Get(MissionRelaunchSchedule s, long cycle)
         {
             Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l), "cycle " + cycle + " resolves");
             return l;
@@ -282,7 +282,7 @@ namespace Parsek.Tests
         // it, at B again at 958.55: that second dock stands for C here.
         private const double SecondDockUT = 958.55;
 
-        private static Mission Backing(F.Loaded f, double nextDockUT, uint nextPid)
+        internal static Mission Backing(F.Loaded f, double nextDockUT, uint nextPid)
         {
             Route route = RouteStationLadderFixtureTests.Lsd6Route(f);
             route.DockMemberRecordingId = null;
@@ -300,7 +300,7 @@ namespace Parsek.Tests
             return m;
         }
 
-        private static GhostPlaybackLogic.LoopUnit Unit(F.Loaded f, Mission m)
+        internal static GhostPlaybackLogic.LoopUnit Unit(F.Loaded f, Mission m)
             => Assert.Single(MissionLoopUnitBuilder.Build(
                 new List<Mission> { m }, new[] { f.Tree }, f.Committed, 30.0, f.Source).UnitsByOwner.Values);
 

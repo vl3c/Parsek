@@ -379,11 +379,11 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(0L, stay.WholeLaps);
             Assert.Equal((1010.0 + undock - 10.0) / 2.0, stay.OnRailsHoldUT, 6);
 
-            // What the plan takes from it: nothing while the switch is off (every route of today),
-            // the station and the wait before it with it on.
+            // What the plan takes from it: nothing unless asked to, the station and the wait before
+            // it when asked, which is what the product does.
             var stays = new List<RouteDockedStay> { stay };
             RouteStayCutPlan off = RouteStayCuts.Plan(stays, 0.0, last, 1000.0);
-            Assert.False(StationLadder.NextStationWaitsEnabled);
+            Assert.True(StationLadder.NextStationWaitsEnabled);
             Assert.Null(off.NextStation);
             Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
             var untouched = new Mission();

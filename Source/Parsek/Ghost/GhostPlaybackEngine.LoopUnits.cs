@@ -643,7 +643,7 @@ namespace Parsek
             // station is read where the recording had it at the drawn UT (StartStationPhase), so
             // the ship docks at the live destination on every rung. Unset for every other member
             // and unit (the loop turn-back stamp cleared it this entry).
-            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i);
+            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i, ctx.currentUT);
             if (state != null)
                 state.startStationPhase = startStation;
 
@@ -659,7 +659,7 @@ namespace Parsek
             if (approachDraw)
             {
                 renderCtx.currentUT = approachFrame.PositionUT;
-                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), approachFrame);
+                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), approachFrame);
             }
             bool rendered;
             try

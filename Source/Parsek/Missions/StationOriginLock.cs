@@ -173,7 +173,7 @@ namespace Parsek
             };
             if (!StationMeetingDiagnostic.TryFindFocusedStation(
                     tree, timingWindows, committed, focus, out StationMeetingCandidate candidate,
-                    out _, out _, out string notFound))
+                    out StationMeetingCandidate dock, out _, out string notFound))
             {
                 result.State = StationLockState.NoStation;
                 result.Reason = notFound;
@@ -181,6 +181,8 @@ namespace Parsek
             }
             result.HaveCandidate = true;
             result.Candidate = candidate;
+            result.HaveDock = true;
+            result.Dock = dock;
             if (!StationMeetingDiagnostic.TryReadMeetingPoint(
                     candidate, source.BodyRotationOf, out StationMeetingPoint meeting))
             {
@@ -194,6 +196,11 @@ namespace Parsek
             result.LiveRead = true;
             result.Match = StationOrbitMatch.Classify(meeting, focus.StationGuid, live);
             result.StationName = live.Found ? live.VesselName : null;
+            // The approach's own lead only: the dock's tolerance does not read it.
+            if (result.Match.Class == StationOrbitClass.Match)
+                result.LeadSeconds = StationPhaseLock.ComputeLeadSeconds(
+                    timingWindows, committed, dock.StationPid, dock.StationGuid, meeting.BodyName,
+                    candidate.UT, result.Match.PeriodSeconds);
             result.State = result.Match.Class == StationOrbitClass.Match
                 ? StationLockState.NoConstraint : StationLockState.NotMatched;
             result.Reason = result.Match.Reason;

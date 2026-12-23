@@ -940,5 +940,35 @@ namespace Parsek
             leftoverSeconds = l.DestinationErrorSeconds;
             return true;
         }
+
+        // How far past its tolerance a later dock still counts as met: a station's reading moves
+        // by less over a run, so a rebuild on the way there does not drop its approach.
+        private const double LaterDockMetSlackSeconds = 1.0;
+
+        /// <summary>
+        /// The signed time error of cycle <paramref name="cycleIndex"/> at the dock its leg on from
+        /// the destination ends at (the next station, else back at the start station), by the
+        /// convention of <see cref="TryGetStationLeftoverSeconds"/>. False on every other schedule,
+        /// with no such dock timed, for an unresolved cycle, and for a launch that does not meet it
+        /// (the destination's grid, where no wait brought the way back in).
+        /// </summary>
+        internal bool TryGetLaterStationLeftoverSeconds(long cycleIndex, out double leftoverSeconds)
+        {
+            leftoverSeconds = double.NaN;
+            if (!TryGetLadderLaunch(cycleIndex, out LadderLaunch l))
+                return false;
+            StationRole role = double.IsNaN(l.NextErrorSeconds) ? StationRole.Return : StationRole.Next;
+            double error = role == StationRole.Next ? l.NextErrorSeconds : l.ReturnErrorSeconds;
+            for (int j = 1; j < ladder.Strict.Length; j++)
+            {
+                if (ladder.Strict[j].Role != role)
+                    continue;
+                if (!(Math.Abs(error) <= ladder.Strict[j].ToleranceSeconds + LaterDockMetSlackSeconds))
+                    return false;
+                leftoverSeconds = error;
+                return true;
+            }
+            return false;
+        }
     }
 }

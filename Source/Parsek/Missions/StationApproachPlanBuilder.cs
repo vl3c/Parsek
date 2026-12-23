@@ -89,6 +89,61 @@ namespace Parsek
                 return null;
             }
 
+            return BuildForDock(
+                dock, candidate.StationPid,
+                !string.IsNullOrEmpty(candidate.StationGuid) ? candidate.StationGuid : dock.StationGuid,
+                stationLock.LeadSeconds, stationLock.RouteFocus, tree, memberWindows, committed, out reason);
+        }
+
+        /// <summary>
+        /// The approach at the dock a route's leg on from its destination ends at, or null with
+        /// <paramref name="reason"/>: <paramref name="reading"/> is that dock's own live reading
+        /// (<see cref="StationOriginLock.ReadDock"/>), whose station must match.
+        /// <paramref name="previous"/> is the approach at the destination, null when it has none.
+        /// Refused after it: a carrier that flies before that dock, or one its station hides (the
+        /// ship then kept that station's identity). Pure apart from the installed link rule.
+        /// </summary>
+        internal static LoopStationApproachPlan TryBuildLater(
+            in StationLockResult reading, LoopStationApproachPlan previous,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, out string reason)
+        {
+            if (!reading.HaveDock || reading.Match.Class != StationOrbitClass.Match || !reading.LiveRead)
+            {
+                reason = "the later dock's station does not match (" + reading.State.ToString() + ")";
+                return null;
+            }
+            if (tree == null || memberWindows == null || committed == null)
+            {
+                reason = "no tree";
+                return null;
+            }
+            LoopStationApproachPlan plan = BuildForDock(
+                reading.Dock, reading.Dock.StationPid, reading.Dock.StationGuid, reading.LeadSeconds, true,
+                tree, memberWindows, committed, out reason);
+            if (plan == null)
+                return null;
+            if (previous != null
+                && (memberWindows[plan.CarrierIndex].StartUT < previous.DockUT - WindowEpsilonSeconds
+                    || previous.IsHiddenAfterDock(plan.CarrierIndex)))
+            {
+                reason = "the docking recording does not leave the previous station";
+                return null;
+            }
+            plan.IsLaterDock = true;
+            return plan;
+        }
+
+        // The approach at one dock with one station. `shipFliesOn`: a supply route's, whose ship
+        // is drawn again after its undock.
+        private static LoopStationApproachPlan BuildForDock(
+            in StationMeetingCandidate dock, uint stationPid, string stationGuid, double lead, bool shipFliesOn,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, out string reason)
+        {
+            reason = null;
             int carrierIndex = FindMemberIndex(memberWindows, committed, dock.Carrier?.RecordingId);
             if (carrierIndex < 0)
             {
@@ -98,13 +153,9 @@ namespace Parsek
             Recording carrier = committed[carrierIndex];
             GhostPlaybackLogic.LoopUnit.MemberWindow win = memberWindows[carrierIndex];
             double dockUT = Math.Min(dock.UT, win.EndUT);
-            string stationGuid = !string.IsNullOrEmpty(candidate.StationGuid)
-                ? candidate.StationGuid
-                : dock.StationGuid;
-
             var plan = new LoopStationApproachPlan
             {
-                StationPid = candidate.StationPid,
+                StationPid = stationPid,
                 StationGuid = stationGuid,
                 CarrierIndex = carrierIndex,
                 CarrierRecordingId = carrier.RecordingId,
@@ -157,7 +208,6 @@ namespace Parsek
                 plan.MeetingUT = dockUT;
             }
 
-            double lead = stationLock.LeadSeconds;
             double rampStart = !double.IsNaN(lead) && !double.IsInfinity(lead) && lead > 0.0
                 ? plan.MeetingUT - lead
                 : win.StartUT;
@@ -170,7 +220,7 @@ namespace Parsek
 
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
                 tree, dock.BranchPointId, memberWindows, committed, carrierIndex,
-                stationLock.RouteFocus, plan.StationPid, stationGuid);
+                shipFliesOn, plan.StationPid, stationGuid);
             return plan;
         }
 

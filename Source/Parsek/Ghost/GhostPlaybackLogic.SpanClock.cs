@@ -739,11 +739,17 @@ namespace Parsek
             /// The station approach of a station-locked mission (looped station dock step 5,
             /// <see cref="LoopStationAnchor"/>): which member docks with the station outside the
             /// mission, its lead / hand-over / dock instants, and the members left undrawn after
-            /// the dock while the live station exists. Null on every other unit. Only the flight
-            /// engine reads it: the map, Tracking Station and Space Center draw the unit exactly as
-            /// before. Runtime-only, never persisted.
+            /// the dock while the live station exists. Null on every other unit. A run that docks
+            /// at two live-read stations links the later approach to it
+            /// (<see cref="LoopStationApproachPlan.Next"/>). Runtime-only, never persisted.
             /// </summary>
             internal LoopStationApproachPlan StationApproach { get; }
+
+            /// <summary>The station approach in force for <paramref name="memberIndex"/>: the one it
+            /// flies as the carrier, else null
+            /// (<see cref="LoopStationApproachPlan.ForCarrier"/>). Pure.</summary>
+            internal LoopStationApproachPlan StationApproachOf(int memberIndex)
+                => LoopStationApproachPlan.ForCarrier(StationApproach, memberIndex);
 
             /// <summary>True only when this unit carries a fully-resolved descent trigger (a re-aim looped
             /// arrival with a non-empty descent member set, an early arrival, and valid periods).</summary>
@@ -1692,8 +1698,7 @@ namespace Parsek
             bool retimed = sched.LaunchRetimesCoast(launchCycle);
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
-            bool approachCarrier = unit.StationApproach != null
-                && unit.StationApproach.CarrierIndex == committedIndex;
+            bool approachCarrier = unit.StationApproachOf(committedIndex) != null;
             if (!retimed && !approachCarrier)
                 return 0.0;
             double shift = ComputeScheduledBodyFixedShiftSeconds(
@@ -3089,23 +3094,24 @@ namespace Parsek
             if (decision == UnitMemberRenderDecision.Render
                 && unit.StationApproach != null
                 && IsUnitMemberHiddenByStationApproach(
-                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery))
+                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery,
+                    out LoopStationApproachPlan hidingApproach))
             {
-                LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                LogSceneStationApproachHide(i, hidingApproach, unitCycle, loopUT);
                 renderHidden = true;
                 return liveUT;
             }
 
             // The docking ship itself is drawn on the approach clock, where the flight ghost meets the
             // live station (ResolveStationApproachMapUT). Inert on a unit with no plan.
-            if (decision == UnitMemberRenderDecision.Render
-                && unit.StationApproach != null && unit.StationApproach.CarrierIndex == i)
+            LoopStationApproachPlan carriedApproach = unit.StationApproachOf(i);
+            if (decision == UnitMemberRenderDecision.Render && carriedApproach != null)
             {
                 double approachUT = ResolveStationApproachMapUT(
                     unit, i, liveUT, loopUT, SceneStationApproachLiveQuery, out bool docked, out _);
                 if (docked)
                 {
-                    LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                    LogSceneStationApproachHide(i, carriedApproach, unitCycle, loopUT);
                     renderHidden = true;
                     return liveUT;
                 }

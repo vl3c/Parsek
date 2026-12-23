@@ -430,6 +430,7 @@ namespace Parsek
             string stationConstraintState = "skipped";
             uint emittedStationPid = 0;
             StationLockResult stationLock = default;
+            StationLockResult laterDockLock = default;
             // What the departure turn reads of the extraction (step 7h): the mission's launch body and
             // its constraints. The transfer row of a moon launch names the planet.
             ConstraintExtraction departureExtraction = default;
@@ -539,7 +540,7 @@ namespace Parsek
                     routeFocus.IsSet, originRead, mission, tree, extraction, originLock, stationLock,
                     memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
                     referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
+                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock);
                 if (!phaseLocked && SolveLocksPhase(solution))
                 {
                     phaseAnchorUT = solution.NextWindowUT;
@@ -715,6 +716,8 @@ namespace Parsek
                             $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} no station approach: " +
                             (approachReason ?? "?"));
                 }
+                stationApproach = AddLaterApproach(
+                    stationApproach, laterDockLock, mission, tree, memberWindowByIndex, committed);
             }
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
@@ -1434,7 +1437,8 @@ namespace Parsek
         /// (<see cref="Mission.RouteLadderBaseDeferred"/>) is not put on the ladder this build.
         /// Only a route-focused unit (<paramref name="destinationLocked"/>) whose start station
         /// was read (<paramref name="originRead"/>) is tried; any other unit returns false at
-        /// once, with no line.
+        /// once, with no line. <paramref name="laterDockLock"/> is the reading of the dock the run
+        /// flies on to from its destination, when the ladder times one.
         /// </summary>
         private static bool TryApplyStationLadder(
             bool destinationLocked, bool originRead, Mission mission, RecordingTree tree, ConstraintExtraction extraction,
@@ -1444,8 +1448,9 @@ namespace Parsek
             double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo,
             double cadence, double span, TransitedBodyRotationMode transitedBodyRotationMode,
             ref MissionRelaunchSchedule relaunchSchedule, ref double phaseAnchorUT,
-            ref double effectiveCadence, ref double effectiveOverlapCadence)
+            ref double effectiveCadence, ref double effectiveOverlapCadence, out StationLockResult laterDockLock)
         {
+            laterDockLock = default;
             if (!destinationLocked || !originRead)
                 return false;
             var ic = CultureInfo.InvariantCulture;
@@ -1516,6 +1521,7 @@ namespace Parsek
                         if (!double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                         relaunchSchedule = sched;
+                        laterDockLock = fliesOn ? nextLock : returnStrict ? returnLock : default;
                         // No launch that meets the next station found yet: the unit parks like a
                         // station-locked one with none.
                         phaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;

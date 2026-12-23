@@ -61,8 +61,8 @@ namespace Parsek
             out double leadSeconds)
         {
             leadSeconds = 0.0;
-            if (clock == CoastLeadClock.Plain || unit.StationApproach == null
-                || unit.StationApproach.CarrierIndex != memberIndex || UnitMemberOverlaps(unit)
+            if (clock == CoastLeadClock.Plain || unit.StationApproachOf(memberIndex) == null
+                || UnitMemberOverlaps(unit)
                 || !TryGetActiveCoastHolds(unit, currentUT, out _))
                 return false;
             SpanLoopFrame span = ComputeScheduledSpanLoopFrame(

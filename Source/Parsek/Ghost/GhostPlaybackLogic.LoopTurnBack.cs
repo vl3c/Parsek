@@ -403,7 +403,7 @@ namespace Parsek
 
         /// <summary>
         /// Maps the live stations a loop unit is timed to meet to <paramref name="built"/>: the
-        /// unit's station approach station (its pid and the pid each section of the approach run
+        /// station of each of its approaches (its pid and the pid each section of the approach run
         /// names) and its station ladder's start station. The unit launches when such a station
         /// stands where the recording had it in space, so a stretch recorded beside it is drawn
         /// where it was in space, like the coast before it, and not over the ground it flew over.
@@ -419,23 +419,30 @@ namespace Parsek
             {
                 if (!units.TryGetUnitForMember(members[k], out LoopUnit unit))
                     continue;
-                LoopStationApproachPlan plan = unit.StationApproach;
-                if (plan == null)
+                if (unit.StationApproach == null)
                     continue;
-                MapLockedStation(plan.StationPid, built, map);
                 if (unit.RelaunchSchedule != null
                     && unit.RelaunchSchedule.TryGetLadderStartStation(out uint startPid, out _, out _))
                     MapLockedStation(startPid, built, map);
-                if (plan.IsReanchored || plan.CarrierIndex < 0 || plan.CarrierIndex >= trajectories.Count)
-                    return;
-                List<TrackSection> run = UnwrapForTurnBack(trajectories[plan.CarrierIndex])?.TrackSections;
-                if (run == null)
-                    return;
-                for (int s = Math.Max(0, plan.SectionIndex); s <= plan.RunLastSectionIndex && s < run.Count; s++)
-                    if (run[s].referenceFrame == ReferenceFrame.Relative)
-                        MapLockedStation(run[s].anchorVesselId, built, map);
+                for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                    MapApproachStation(plan, built, trajectories, map);
                 return;
             }
+        }
+
+        private static void MapApproachStation(
+            LoopStationApproachPlan plan, LoopTurnBackBodies built, IReadOnlyList<IPlaybackTrajectory> trajectories,
+            Dictionary<string, LoopTurnBackBodies> map)
+        {
+            MapLockedStation(plan.StationPid, built, map);
+            if (plan.IsReanchored || plan.CarrierIndex < 0 || plan.CarrierIndex >= trajectories.Count)
+                return;
+            List<TrackSection> run = UnwrapForTurnBack(trajectories[plan.CarrierIndex])?.TrackSections;
+            if (run == null)
+                return;
+            for (int s = Math.Max(0, plan.SectionIndex); s <= plan.RunLastSectionIndex && s < run.Count; s++)
+                if (run[s].referenceFrame == ReferenceFrame.Relative)
+                    MapLockedStation(run[s].anchorVesselId, built, map);
         }
 
         private static void MapLockedStation(

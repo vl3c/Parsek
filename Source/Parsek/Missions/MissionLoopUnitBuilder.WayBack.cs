@@ -130,6 +130,27 @@ namespace Parsek
             return true;
         }
 
+        // The unit's approaches with the one at the dock the run flies on to after `first`, when
+        // the ladder read one (`reading`, else default).
+        private static LoopStationApproachPlan AddLaterApproach(
+            LoopStationApproachPlan first, in StationLockResult reading, Mission mission, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
+        {
+            if (!reading.HaveCandidate)
+                return first;
+            LoopStationApproachPlan later = StationApproachPlanBuilder.TryBuildLater(
+                reading, first, tree, memberWindowByIndex, committed, out string reason);
+            if (!SuppressLogging)
+                ParsekLog.Info(LoopStationAnchor.Tag,
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} " +
+                    (later != null ? "station approach plan: " + later.Describe()
+                        : "no approach at the later dock: " + (reason ?? "?")));
+            if (first == null)
+                return later;
+            first.Next = later;
+            return first;
+        }
+
         // The signature token of a run on to a next station: everything of it that comes with the
         // mission, and the live station's class and bias from the last build's reading.
         private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)

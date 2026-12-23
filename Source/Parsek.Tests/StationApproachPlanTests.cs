@@ -496,9 +496,13 @@ namespace Parsek.Tests
         // The schedule's first launch is UT 21600 at span start 1000: loopUT L is UT 21600 + (L - 1000).
         private void Drive(GhostPlaybackEngine engine, int i, IPlaybackTrajectory traj,
             IReadOnlyList<IPlaybackTrajectory> trajs, double loopUT)
+            => DriveAt(engine, i, traj, trajs, PadPeriod + (loopUT - 1000.0));
+
+        private void DriveAt(GhostPlaybackEngine engine, int i, IPlaybackTrajectory traj,
+            IReadOnlyList<IPlaybackTrajectory> trajs, double currentUT)
         {
             ParsekLog.ResetRateLimitsForTesting();
-            var ctx = new FrameContext { currentUT = PadPeriod + (loopUT - 1000.0), warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
+            var ctx = new FrameContext { currentUT = currentUT, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 };
             GhostPlaybackState state = null;
             bool ghostActive = false;
             bool hasPoints = traj.Points != null && traj.Points.Count > 0;

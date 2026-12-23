@@ -211,15 +211,13 @@ Not in the core: reading places from a recording, the clock, the save, the annou
   and 248 ms at worst with both coasts; laps of 1957 / 1894 s and 1957 / 2349 s at most 12 ms. Both stations were met
   on every launch of the last two pairs; on the first pair, whose line-ups hardly move, on 72 of 96 launches with
   the coast back and 24 of 96 with none. The rest are rung 4: the destination is met and the return is not.
-- One station approach per unit is still drawn against the live station: the one at the destination. The return dock
-  is met by timing alone, within the ladder's tolerance, until R8 brings the second approach.
+- The ship closes on the live start station at the return dock too, on every launch that meets it (4.4).
 
-### 4.4 A to B to a different C: the timing, built and off (R8, first half, 2026-12-23)
+### 4.4 A to B to a different C, and the second approach (R8, as built 2026-12-23)
 
-Built end to end up to the ship's clock, and switched off by one constant, `StationLadder.NextStationWaitsEnabled`
-(read once, by `RouteBackingMission.ResolveStayCutPlan`). With it off `Mission.RouteNextStation` is never set and every
-route builds as before. It stays off because a unit closes its ghost on one live station only: C would be met by
-timing alone, within 3 degrees of its orbit, so the ship would dock up to tens of kilometres beside it.
+Built and on. `StationLadder.NextStationWaitsEnabled` (read once, by `RouteBackingMission.ResolveStayCutPlan`) is the
+switch: with it off `Mission.RouteNextStation` is never set and the later docks are flown as recorded. Proven headless
+only: no lane has flown it.
 
 - Shape. `RouteDockedStays` tells `RouteDockedStay.NextStation` for a stay in orbit whose next dock at another vessel is
   the run's last one, in orbit round the same body, at a vessel with a pid and a launch guid. A re-dock at the stay's own
@@ -246,26 +244,30 @@ orbit it was recorded on. When C is destroyed or moved, no new run leaves, the c
 pauses with the same message and status line as for A and B, naming C. The hold is theirs too: the ship is not drawn
 while it lasts, and a dock that falls due then delivers nothing. When C is back on its orbit, the route goes on by itself. While C is there, cargo for B never waits for C's sake.
 
-**What the second half needs (the approach at C):**
+**The second approach.** A unit closes its ghost on every live station its ship is timed to: the destination, then the
+next station C, or the start station on a way back (4.3).
 
-| File | Member | Why |
-|---|---|---|
-| `Missions/StationApproachPlanBuilder.cs` | `TryBuild` | plans one dock, the lock's (`StationLockResult.Dock`); needs a plan from C's reading (`StationNextLock.Read`) as well, with C's own carrier and window |
-| `Missions/MissionLoopUnitBuilder.cs` | the one call of `TryBuild` (`stationApproach`) | C's reading ends in `AppendNextStation`; it has to reach that call |
-| `Ghost/GhostPlaybackLogic.SpanClock.cs` | `LoopUnit.StationApproach` | one plan per unit; needs one per dock, picked by member and by the clock |
-| `Missions/MissionRelaunchSchedule.Ladder.cs` | `LadderTryGetLeftover` | hands the approach the destination's error only; C's is `LadderLaunch.NextErrorSeconds` |
-| `Ghost/GhostPlaybackLogic.SpanClock.cs` | `ComputeStationApproachFrame`, `ResolveLaunchApproachTimeline` | the time correction is per launch for one meeting; the second one must start after the undock from B and after the waits before C |
-| `Ghost/GhostPlaybackEngine.StationApproach.cs` | every read of `unit.StationApproach` | places, hides and logs the carrier of one plan |
-| `Ghost/GhostPlaybackLogic.StationApproachHide.cs` | `IsUnitMemberHiddenByStationApproach`, `ResolveStationApproachMapUT` | "docked, so hidden" and the map's clock belong to one dock; at B the ship flies on |
-| `Ghost/GhostPlaybackLogic.CoastLead.cs` | `TryGetApproachCarrierCoastLead` | takes the carrier's lead from the one plan; the coast to C is flown by another member |
-| `Ghost/GhostPlaybackLogic.LoopTurnBack.cs` | the `MapLockedStation(plan.StationPid, ...)` call | C has to be a locked station on the map too |
-| `Ghost/LiveStationVessels.cs` | the lookup by `plan.StationPid` / `StationGuid` | finds the live vessel of one plan |
-| `Controllers/ParsekKSC.cs` | the read of `unit.StationApproach` | the Space Center's hide asks the one plan |
-| `Missions/StationLadderStay.cs` | `NextStationWaitsEnabled` | set to true with the above, plus the CHANGELOG entry |
+- Shape: `LoopStationApproachPlan.Next` links the later dock's plan behind the first one, in recorded order;
+  `IsLaterDock` marks it. `StationApproachPlanBuilder.TryBuildLater` builds it from that dock's own live reading
+  (`StationOriginLock.ReadDock`), refused when its station does not match or its ship never left the station before.
+- In force: the member decides (`LoopUnit.StationApproachOf`). A Dock ends the recording that flies to it, so no member
+  flies two approaches and no recorded UT is needed. Every reader asks it: placing, hiding, the log, the map and
+  Tracking Station clock, the coast lead, the Space Center.
+- Time correction: the later dock's own error (`MissionRelaunchSchedule.TryGetLaterStationLeftoverSeconds`:
+  `NextErrorSeconds`, else `ReturnErrorSeconds`). Its ramp starts at the lead before that meeting, never before the
+  undock from B, on the launch's own clock, so the waits before the leg lie outside it.
+- A launch that does not meet the return dock (rung 4) has no approach there: ship and docked pair are drawn as recorded.
+- Hidden after a dock: by member too, not by the plan in force at the clock. B's own piece, left behind by the undock,
+  stays hidden beside live B while the ship flies on; each docked pair asks its own station only.
+- Log: the first plan's lines are unchanged. The later one has its own `station approach plan:` line, and its
+  `dock reached:` line ends in ` station=<pid>`; a refused one says `no approach at the later dock: <reason>`.
 
-The return dock of a round trip (4.3) has the same gap and takes the same plan. Owed with it: the lane T2.6 on the
-fixture of STY-1 (T5.0b, never flown), and a look at the docked pair beside live Station B during a wait whose
-clock holds (a stay under one lap), which no flight has shown.
+Limits: at the undock from B the ship is drawn where the recording had it, off live B by what the launch missed B by.
+On a leg too short to absorb C's whole error at 5 percent the rest closes in the hand-over.
+
+Owed: the lane T2.6 on the fixture of STY-1 (T5.0b, never flown); a route lane on `station-stay-recorded` (T5.0c) for
+the return dock; a look at the docked pair beside live Station B during a wait whose clock holds (a stay under one
+lap), which no flight has shown.
 
 ## 5. What is saved
 
