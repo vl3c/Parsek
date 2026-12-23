@@ -80,11 +80,17 @@ namespace Parsek
         internal static bool MayCircleNow(int memberIndex, double currentUT, LoopUnitSet units)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
                 && !UnitMemberOverlaps(unit)
-                && TryFindCirclingWait(unit, currentUT, double.NaN, out _);
+                && TryFindCirclingWait(unit, currentUT, double.NegativeInfinity, double.PositiveInfinity, out _);
 
-        // The circling wait of the launch active now: the one at loopUT, or, with loopUT NaN, the first.
         private static bool TryFindCirclingWait(
             in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
+            => TryFindCirclingWait(
+                unit, currentUT, loopUT - CoastLeadAgreeSeconds, loopUT + CoastLeadAgreeSeconds, out insert);
+
+        // The first circling wait of the launch active now that lies between the two recorded instants
+        // (a NaN end bounds nothing).
+        private static bool TryFindCirclingWait(
+            in LoopUnit unit, double currentUT, double fromUT, double untilUT, out LoopInsert insert)
         {
             insert = default(LoopInsert);
             if (unit.RelaunchSchedule == null
@@ -92,7 +98,7 @@ namespace Parsek
                 return false;
             for (int i = 0; i < inserts.Count; i++)
                 if (inserts[i].Circling && inserts[i].Holds && inserts[i].Applies
-                    && (double.IsNaN(loopUT) || Math.Abs(inserts[i].AtUT - loopUT) <= CoastLeadAgreeSeconds))
+                    && !(inserts[i].AtUT < fromUT) && !(inserts[i].AtUT > untilUT))
                 {
                     insert = inserts[i];
                     return true;
@@ -185,25 +191,33 @@ namespace Parsek
             => (CirclingBodyForTesting ?? CoastBridgePlayback.LiveBodies)(bodyName);
 
         /// <summary>
-        /// True from the first moment a launch circles up to the first station approach, for a draw at
-        /// <paramref name="loopUT"/>: the ship is no longer beside the start station,
-        /// which is laps on by now, so a section recorded relative to it is drawn from its body-fixed
-        /// shadow, turned like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>), and
-        /// the station's own recorded piece is not drawn.
+        /// True from the first moment a launch circles on the leg drawn at <paramref name="loopUT"/> up
+        /// to that leg's station approach: the ship is no longer beside the station it left, which is
+        /// laps on by now, so a section recorded relative to it is drawn from its body-fixed shadow,
+        /// turned like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>), and the start
+        /// station's own recorded piece is not drawn. A leg starts at the dock before it, so a circling
+        /// on the way out says nothing about the way back.
         /// </summary>
-        internal static bool HasCircledAwayFromStart(in LoopUnit unit, double currentUT, double loopUT)
+        internal static bool HasCircledAwayFromStation(in LoopUnit unit, double currentUT, double loopUT)
         {
+            double legStart = double.NegativeInfinity;
             LoopStationApproachPlan plan = unit.StationApproach;
+            while (plan != null && loopUT >= plan.DockUT)
+            {
+                legStart = plan.DockUT;
+                plan = plan.Next;
+            }
             double until = plan == null ? double.NaN
                 : double.IsNaN(plan.SectionStartUT) ? plan.DockUT : plan.SectionStartUT;
-            return !(loopUT >= until) && HasBegunCircling(unit, currentUT);
+            return !(loopUT >= until) && HasBegunCircling(unit, currentUT, legStart, until);
         }
 
-        // Read from the launch's own clock, never from the drawn instant: a station approach draws its
-        // ship a few seconds beside the clock.
-        private static bool HasBegunCircling(in LoopUnit unit, double currentUT)
+        // Whether the launch has begun a circling that lies between the two recorded instants. Read from
+        // the launch's own clock, never from the drawn instant: a station approach draws its ship a few
+        // seconds beside the clock.
+        private static bool HasBegunCircling(in LoopUnit unit, double currentUT, double fromUT, double untilUT)
         {
-            if (!TryFindCirclingWait(unit, currentUT, double.NaN, out LoopInsert insert))
+            if (!TryFindCirclingWait(unit, currentUT, fromUT, untilUT, out LoopInsert insert))
                 return false;
             SpanLoopFrame frame = ComputeScheduledSpanLoopFrame(
                 currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
@@ -213,11 +227,11 @@ namespace Parsek
                     || (frame.LoopUT >= insert.AtUT - CoastLeadAgreeSeconds && frame.CoastLeadSeconds != 0.0));
         }
 
-        /// <summary><see cref="HasCircledAwayFromStart"/> for a member or the debris on its clock.</summary>
-        internal static bool HasCircledAwayFromStart(
+        /// <summary><see cref="HasCircledAwayFromStation(in LoopUnit, double, double)"/> for a member or the debris on its clock.</summary>
+        internal static bool HasCircledAwayFromStation(
             int committedIndex, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units)
             => TryGetUnitOrParentUnit(committedIndex, traj, units, out LoopUnit unit)
-                && HasCircledAwayFromStart(unit, currentUT, loopUT);
+                && HasCircledAwayFromStation(unit, currentUT, loopUT);
 
         /// <summary>
         /// True when member <paramref name="memberIndex"/> is the start station's own recorded piece
@@ -228,7 +242,7 @@ namespace Parsek
         internal static bool IsStartStationPieceHiddenByCircling(
             in LoopUnit unit, int memberIndex, double currentUT, double loopUT)
         {
-            if (!HasBegunCircling(unit, currentUT)
+            if (!HasBegunCircling(unit, currentUT, double.NegativeInfinity, double.PositiveInfinity)
                 || unit.StationApproachOf(memberIndex) != null
                 || !unit.RelaunchSchedule.TryGetLadderStartStation(out uint pid, out _, out _)
                 || (CirclingMemberPidForTesting ?? CommittedVesselPid)(memberIndex) != pid)

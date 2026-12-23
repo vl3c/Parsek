@@ -104,12 +104,13 @@ namespace Parsek.Tests
         private static MissionRelaunchSchedule Build(
             List<PhaseConstraint> stations, CirclingDeparture table, double spacing, double floor = 0.0,
             StationLadderBase chainBase = default, IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN,
-            StationLadderCoast coast = null, StationLadderStay stay = default, StationLadderCoast back = null)
+            StationLadderCoast coast = null, StationLadderStay stay = default, StationLadderCoast back = null,
+            CirclingDeparture tableBack = null)
         {
             Assert.True(MissionPeriodicity.TryBuildRelaunchSchedule(
                 stations, Support.Supported, 0.0, floor, null, out MissionRelaunchSchedule s, spacing,
                 committedLaunches: pins, ladderBase: chainBase, ladderTag: "m-circle", ladderCoast: coast, ladderBuildUT: now,
-                ladderStay: stay, ladderCoastBack: back, ladderCircling: table));
+                ladderStay: stay, ladderCoastBack: back, ladderCircling: table, ladderCirclingBack: tableBack));
             return s;
         }
 
@@ -509,6 +510,158 @@ namespace Parsek.Tests
                 }
             }
             Assert.True(circled > 20 && waited > 20, circled + " circled, " + waited + " waited");
+        }
+
+        // ---------------- circling on the way on ----------------
+
+        // k3 there, the same hop back: the leg after the docked wait has a departure burn of its own.
+        private sealed class RoundTrip
+        {
+            public readonly Hop Out = Named("k3"), Home = Named("k4");
+            public readonly double DockB, StayEnd, BurnBack, DockA, Span;
+            public readonly StationLadderStay Stay;
+            public readonly CirclingDeparture TableBack;
+
+            public RoundTrip()
+            {
+                DockB = BurnUT + Out.Flight;
+                StayEnd = DockB + 10.0 + 6.4 * Out.TB;
+                BurnBack = StayEnd + 500.0;
+                DockA = BurnBack + Home.Flight;
+                Span = DockA + 100.0;
+                Stay = new StationLadderStay
+                {
+                    StationPid = 200u, StartUT = DockB + 10.0, EndUT = StayEnd, LapSeconds = Out.TB, SpanSeconds = Span,
+                };
+                TableBack = D.FromInstants(
+                    D.Burn(StationMeetingPointTests.Kerbin, Home.Radius, Home.StationSpeed, Home.TransferSpeed, BurnBack),
+                    StationMeetingPointTests.Kerbin, StationLadderDirectCoastTests.Kerbin(), Home.TA, Span, out CirclingRefusal why);
+                Assert.True(TableBack != null, why.ToString());
+            }
+
+            // Phase: how far B is on at the start, in laps; biasA: how late the ship is at A as recorded.
+            public MissionRelaunchSchedule At(double phase, double biasA, bool circlesBack = true, StationLadderBase chain = default,
+                IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN, bool circlesOut = true, bool timesHome = true)
+            {
+                List<PhaseConstraint> stations = Pair(Out, Out.Flight - phase * Out.TB);
+                if (timesHome)
+                    stations.Add(Station(StationRole.Return, Out.TA, DockA, biasA, Out.TA * 3.0 / 360.0, 100u));
+                return Build(stations, circlesOut ? Out.Table() : null, Span, chainBase: chain, pins: pins, now: now, stay: Stay,
+                    tableBack: circlesBack ? TableBack : null);
+            }
+        }
+
+        // The leg home fills what whole docked laps leave: every run meets both stations, home exactly
+        // where it circled, never later than by docked laps alone, and mostly many laps sooner.
+        [Fact]
+        public void TheWayBack_Circles_WhereDockedLapsAloneTakeLonger()
+        {
+            var trip = new RoundTrip();
+            int back = 0;
+            double with = 0.0, without = 0.0;
+            for (double phase = 0.0; phase < 1.0; phase += 0.17)
+            for (double biasA = -0.4 * trip.Out.TA; biasA < 0.5 * trip.Out.TA; biasA += 0.23 * trip.Out.TA)
+            {
+                MissionRelaunchSchedule s = trip.At(phase, biasA), plain = trip.At(phase, biasA, circlesBack: false);
+                LadderLaunch first = Get(s, 0), alone = Get(plain, 0);
+                Assert.True(first.LaunchUT + s.LadderExtraSeconds(0) <= alone.LaunchUT + plain.LadderExtraSeconds(0) + 1e-6, "later at " + phase + " " + biasA);
+                with += s.LadderExtraSeconds(0);
+                without += plain.LadderExtraSeconds(0);
+                for (long c = 0; c < 4; c++)
+                {
+                    LadderLaunch l = Get(s, c);
+                    string where = $"phase {phase} home {biasA} cycle {c}: rung {l.Rung} [{l.Circling}] [{StationLadder.FormatWaits(l.Later)}] back [{l.CirclingBack}]";
+                    double atHome = l.LaunchUT + s.LadderExtraSeconds(c) + biasA;
+                    Assert.True(Math.Abs(Wrap(atHome, trip.Out.TA)) <= (l.CirclingBack != null ? 1e-3 : trip.Out.TA * 3.0 / 360.0 + 1e-6), where);
+                    Assert.Equal(Wrap(atHome, trip.Out.TA), l.ReturnErrorSeconds, 4);
+                    if (c > 0)
+                        Assert.True(l.LaunchUT >= Get(s, c - 1).LaunchUT + trip.Span + s.LadderExtraSeconds(c - 1) - 1e-6, where);
+                    if (l.CirclingBack == null)
+                        continue;
+                    back++;
+                    Assert.InRange(l.CirclingBack.AtUT, trip.StayEnd, trip.DockA);
+                    Assert.InRange(l.CirclingBack.DeltaV, 0.0, 0.02 * trip.Home.StationSpeed);
+                    Assert.True(s.LaunchRetimesCoast(c) && s.TryGetLaunchTiming(c, out var timing) && timing.Inserts.Last().Circling
+                        && timing.Inserts.Last().Seconds == l.CirclingBack.Seconds, where);
+                    // The seconds count for what lies past P, not before it.
+                    Assert.Equal(l.CirclingBack.Seconds,
+                        s.LadderEventShiftSeconds(l, trip.DockA) - s.LadderEventShiftSeconds(l, trip.StayEnd), 6);
+                }
+            }
+            Assert.True(back > 20, back + " circled back");
+            Assert.True(with < 0.5 * without, with + " against " + without);
+        }
+
+        // Also after a launch the rungs without circling pick.
+        [Fact]
+        public void TheWayBack_Circles_AfterALaunchThatDoesNot()
+        {
+            var trip = new RoundTrip();
+            LadderLaunch l = Get(trip.At(0.0, 0.3 * trip.Out.TA, circlesOut: false), 0);
+            Assert.True(l.Circling == null && l.CirclingBack != null, l.Rung + " [" + l.CirclingBack + "]");
+            Assert.InRange(Math.Abs(l.ReturnErrorSeconds), 0.0, 1e-3);
+        }
+
+        // Ticked, saved, loaded and rebuilt every 1700 s: the runs are those of one long tick, and one
+        // under way keeps its way home whatever A does.
+        [Fact]
+        public void TheWayBack_ComesBackFromTheSave_AndAnAnnouncedRunFollowsA()
+        {
+            var trip = new RoundTrip();
+            double biasA = 0.3 * trip.Out.TA;
+            MissionRelaunchSchedule whole = trip.At(0.35, biasA);
+            var route = new Route { Id = "r-circle", Stops = new List<RouteStop> { new RouteStop() } };
+            int circled = 0;
+            for (double now = 1.0; now < Get(whole, 4).LaunchUT; now += 1700.0)
+            {
+                MissionRelaunchSchedule s = trip.At(0.35, biasA, chain: RouteLadderChain.StoredBase(route), pins: NextOf(route), now: now);
+                RouteOrchestrator.RecordLadderBase(route, s, now);
+                var node = new ConfigNode("ROUTE");
+                RouteCodec.SerializeInto(route, node);
+                route = RouteCodec.DeserializeFrom(node);
+                route.LastObservedLoopCycleIndex = route.HasLadderBase ? route.LadderBaseCycle : -1;
+                if (!whole.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch flown))
+                    continue;
+                LadderLaunch again = Get(s, flown.Cycle);
+                AssertSame(flown, again, "under way at " + now);
+                Assert.True(LadderCircling.Same(flown.CirclingBack, again.CirclingBack) && again.CirclingBack?.Orbit.bodyName == flown.CirclingBack?.Orbit.bodyName);
+                circled += flown.CirclingBack != null ? 1 : 0;
+            }
+            Assert.True(circled > 0);
+
+            LadderLaunch was = Get(whole, 0);
+            Assert.NotNull(was.CirclingBack);
+            IReadOnlyList<StationCommittedLaunch> pins = whole.ResolvedStationLaunches;
+            LadderLaunch followed = Get(trip.At(0.35, biasA + 5.0, pins: pins), 0);
+            Assert.Equal(LadderLaunchSource.Commitment, followed.Source);
+            Assert.Equal(was.CirclingBack.Laps, followed.CirclingBack.Laps);
+            Assert.InRange(followed.CirclingBack.LapSeconds - (was.CirclingBack.LapSeconds - 5.0 / was.CirclingBack.Laps), -1e-6, 1e-6);
+            Assert.InRange(Math.Abs(followed.ReturnErrorSeconds), 0.0, 1e-6);
+            LadderLaunch flying = Get(trip.At(0.35, biasA + 300.0, pins: pins, now: was.LaunchUT + 10.0), 0);
+            Assert.True(LadderCircling.Same(was.CirclingBack, flying.CirclingBack));
+
+            // The dock at A is not timed at one build: a run under way and an announced one keep their laps.
+            foreach (MissionRelaunchSchedule untimed in new[]
+            {
+                trip.At(0.35, biasA, chain: At(was), now: was.LaunchUT + 10.0, timesHome: false),
+                trip.At(0.35, biasA, pins: pins, now: was.LaunchUT - 10.0, timesHome: false),
+            })
+            {
+                Assert.True(LadderCircling.Same(was.CirclingBack, Get(untimed, 0).CirclingBack));
+                Assert.Equal(whole.LadderExtraSeconds(0), untimed.LadderExtraSeconds(0), 6);
+            }
+
+            // No departure left on the way home: a run under way is flown as recorded there, one Warn,
+            // and the route keeps its numbers.
+            logLines.Clear();
+            MissionRelaunchSchedule without = trip.At(0.35, biasA, circlesBack: false, chain: At(was), now: was.LaunchUT + 10.0);
+            LadderLaunch gone = Get(without, 0);
+            Assert.Null(gone.CirclingBack);
+            Assert.Equal(was.LaunchUT, gone.LaunchUT);
+            Assert.Contains(logLines, x => x.Contains("[WARN]") && x.Contains("cannot fly the circling orbit of its way on"));
+            route = new Route { Id = "r-gone", Stops = new List<RouteStop> { new RouteStop() } };
+            RouteOrchestrator.RecordLadderBase(route, without, was.LaunchUT + 10.0);
+            Assert.True(StationLadder.SameWaits(was.Later, route.LadderBaseWaits));
         }
 
         // No wait at B meets the way back (one lap of B is one of A, and the way back is off): the

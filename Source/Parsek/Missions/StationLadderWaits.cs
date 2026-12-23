@@ -55,8 +55,8 @@ namespace Parsek
         internal const string WaitOutOfLimits = "more laps than the place takes";
 
         /// <summary>The changed laps of a launch as it saves them: one entry per place whose laps
-        /// differ from the recording, null for none. Pure.</summary>
-        internal static LadderWait[] ToWaits(LadderPlace[] places, long[] steps)
+        /// differ from the recording, then the circling of the leg after them; null for none. Pure.</summary>
+        internal static LadderWait[] ToWaits(LadderPlace[] places, long[] steps, LadderCircling back = null)
         {
             List<LadderWait> waits = null;
             for (int i = 0; steps != null && i < places.Length; i++)
@@ -69,14 +69,34 @@ namespace Parsek
                     Kind = places[i].Kind, AtUT = places[i].StartUT, Steps = steps[i], StepSeconds = places[i].LapSeconds,
                 });
             }
+            if (back != null)
+            {
+                waits = waits ?? new List<LadderWait>();
+                waits.Add(new LadderWait
+                {
+                    Kind = WaitKind.CirclingLaps, AtUT = back.AtUT, Steps = back.Laps, StepSeconds = back.LapSeconds,
+                });
+            }
             return waits?.ToArray();
+        }
+
+        /// <summary>The circling of the leg after the docked wait among saved <paramref name="waits"/>,
+        /// null for none; its orbit and fuel are found again from the recording. Pure.</summary>
+        internal static LadderCircling ReadCirclingBack(IReadOnlyList<LadderWait> waits)
+        {
+            for (int w = 0; w < (waits?.Count ?? 0); w++)
+                if (waits[w].Kind == WaitKind.CirclingLaps
+                    && LadderCircling.IsValid(waits[w].AtUT, waits[w].Steps, waits[w].StepSeconds))
+                    return new LadderCircling(waits[w].AtUT, waits[w].Steps, waits[w].StepSeconds, 0.0);
+            return null;
         }
 
         /// <summary>
         /// The laps of saved <paramref name="waits"/> per place, 0 for a place none names. A wait
         /// that cannot be flown (its place is gone, its lap is another one, or it is outside the
         /// place's limits) leaves its place as recorded and is named in <paramref name="problem"/>,
-        /// null when every wait was read. Pure.
+        /// null when every wait was read. A circling is not
+        /// asked here (<see cref="ReadCirclingBack"/>). Pure.
         /// </summary>
         internal static long[] ReadWaits(LadderPlace[] places, IReadOnlyList<LadderWait> waits, out string problem)
         {
@@ -85,6 +105,8 @@ namespace Parsek
             for (int w = 0; w < (waits?.Count ?? 0); w++)
             {
                 LadderWait wait = waits[w];
+                if (wait.Kind == WaitKind.CirclingLaps)
+                    continue;
                 string why = WaitPlaceGone;
                 for (int i = 0; i < places.Length; i++)
                 {
