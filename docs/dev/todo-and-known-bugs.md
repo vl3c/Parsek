@@ -2044,6 +2044,8 @@ Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 202
 another such part, which no lane has.
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
+- A kerbal in a command seat is a part of the ship and has no row in `race-content-1`: stock's kerbal parts and
+  the flag count by name (`UncountedParts.IsBuiltIn`), so driving off with one no longer says the flight will not score.
 
 ## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; live since the content table `race-content-1` (2026-12-23); the refusal and the question owe their in-game proof]
 

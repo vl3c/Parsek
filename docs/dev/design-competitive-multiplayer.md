@@ -1384,8 +1384,8 @@ nodes, so there's no cheating". It holds:
   each stock part upgrade;
 - every part of the base game, Making History, Breaking Ground and ReStock+: its runtime name
   (dots, not underscores), its set, and for each version of it a player may have (stock's,
-  ReStock's, ReStock+'s) its node, its entry cost and a fingerprint of its gameplay values (below). The base set also holds the kerbal EVA parts in every suit, the
-  flag and the stock asteroid and comet parts;
+  ReStock's, ReStock+'s) its node, its entry cost and a fingerprint of its gameplay values (below). The base set also holds the stock asteroid and comet parts. Stock's
+  kerbal EVA parts in every suit and the flag count in every race without a row: KSP has no part config of them to list;
 - every stock resource's density, unit cost, specific heat, and how it flows and is pumped, because
   they are part of every tank and engine without standing in one;
 - the science value of every experiment (base value, cap, data scale) and each body's
