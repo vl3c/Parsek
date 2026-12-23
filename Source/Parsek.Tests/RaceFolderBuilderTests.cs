@@ -230,7 +230,8 @@ namespace Parsek.Tests
             Assert.NotEqual(first, all[2].Recordings[0].Prec);
             Assert.True(all[2].ExportedRealTime < all[1].ExportedRealTime);
             Assert.Equal("Ana Ana II", all[2].Look.DisplayName + " " + all[3].Look.DisplayName);
-            Assert.Equal("Ana", RacePlayerFolders.Read(folder, InMemoryRaceFolder.RaceId).Players.Single().DisplayName);
+            // Who joins sees him by the name he has now.
+            Assert.Equal("Ana II", RacePlayerFolders.Read(folder, InMemoryRaceFolder.RaceId).Players.Single().DisplayName);
         }
 
         [Fact]
