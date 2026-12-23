@@ -1,0 +1,49 @@
+schema = 1
+id = "R2F-7-terrain-bands"
+# Scratch lane, branch mp/flight-r2-03-04 only, never merged. Fill the save first: python tools/make_race_site_saves.py
+tier = "operator"
+description = "Spike S1b: reads the ground heights around the four places in a single-player save"
+instanceProfile = "stock-tree"
+tags = ["R2F-7-terrain-bands", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/race-site-9"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "normal", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "ScratchTerrainScan" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScratchTerrainScan scene=SPACECENTER",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one process must see the race's Kerbin and stock's, before and after launches; each batch has its own pin"
+forbidden = [
+  "Sites applied: ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
