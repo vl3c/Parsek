@@ -158,8 +158,7 @@ wrong.
    from wave 7 (`RaceSitesStock` in SITES-2, R2-13; `RaceSitesEditor` in SITES-3, R2-14). RACE-9
    creates and joins its own race at slot 1; RACE-10 and RACE-11 move onto the staged race when the
    rival categories need rivals (R3W-09, R3W-20). A spec that does not pin a category yet needs no
-   re-pin when a test is added to it (R5-14's `RaceLooks` cell re-pins RACE-20, which has run
-   `RaceLooks` since R5-11, and RACE-9 if that has landed); once a spec pins it, a test added to it
+   re-pin when a test is added to it (R5-14's `RaceLooks` cell re-pins RACE-9 if that has landed); once a spec pins it, a test added to it
    re-pins that spec's tally in the same pull request. A cell that needs no race save goes into an
    existing category on its existing host instead (`GhostVisuals` on H15; `GhostMap` on S1.6 in
    FLIGHT and H44 in TRACKSTATION, both re-pinned for a new cell), so it flies the day it lands;

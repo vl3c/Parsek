@@ -1818,7 +1818,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   `KerbalEVA.SetDefaultTextures`).
 - Inside the cockpit and on the crew portraits stock shows no such color:
   `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
-  KSP 1.12.5). There Parsek paints the suit itself, if the model inside can carry it (R5-11).
+  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS).
 
 **Applying the look.**
 

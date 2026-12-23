@@ -50,6 +50,9 @@ namespace Parsek
         /// </summary>
         internal string FolderSeen { get; private set; }
 
+        /// <summary>Set once, by <see cref="Open"/>.</summary>
+        internal RaceLooks Looks { get; private set; }
+
         /// <summary>The name, look and site as they are shared.</summary>
         internal StandingLook PublicLook
         {
@@ -103,6 +106,7 @@ namespace Parsek
         internal static RaceSession Open(RaceLink link, IRaceFolder folder)
         {
             var session = new RaceSession(link, folder);
+            session.Looks = new RaceLooks(session.Look);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Session: raceId={0} folder={1} name={2} look={3}",
                 link.RaceId, session.HasFolder ? "set" : "missing", session.DisplayName ?? "", session.Look));
@@ -110,7 +114,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// <c>local.cfg</c> was written again with <paramref name="local"/>. The race mark is fixed for the scene.
+        /// <c>local.cfg</c> was written again with <paramref name="local"/>. The race mark is fixed for the scene, and the
+        /// player's own kerbals keep the old look until the next one (design 7.4).
         /// </summary>
         internal void UseLocal(RaceLocal local)
         {
@@ -141,14 +146,18 @@ namespace Parsek
             return own != null;
         }
 
+        /// <summary>Makes this the running session. Its scene's kerbals are in the roster by now.</summary>
         internal void Attach()
         {
+            Current?.Looks.Stop();
             Current = this;
+            Looks.Start();
         }
 
         /// <summary>Drops this session if it is still the attached one; a later one stays.</summary>
         internal void Detach()
         {
+            Looks.Stop();
             if (Current == this)
                 Current = null;
         }
