@@ -118,6 +118,10 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
+  with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
+  open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of

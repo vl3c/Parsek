@@ -55,7 +55,7 @@ id = "V49G-minmus-ground-duna-player-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT GREEN YET (2026-12-23_1045 stopped after launch 0 on a watch since removed). Loops B49G's recorded flight from the ground of Minmus to Duna (minmus-ground-duna-recorded): each launch lifts off where it was flown, when the ground and Minmus have turned alike, and never waits. Stops on the ground and in the climb, on the burn out of Minmus orbit and around each sphere change of launch 0 and 1. No edge may show a step."
+description = "LIVE-PROVEN 2026-12-23 (2026-12-23_1207). Loops B49G's recorded flight from the ground of Minmus to Duna (minmus-ground-duna-recorded): each launch lifts off where it was flown, when the ground and Minmus have turned alike, and never waits. Stops on the ground and in the climb, on the burn out of Minmus orbit and around each sphere change of launch 0 and 1. No edge may show a step."
 instanceProfile = "stock-minimal"
 tags = ["V49G", "player-loop", "loop-playback", "re-aim", "moon-launch", "ground-start", "seam-census", "minmus", "kerbin", "duna", "map-render", "far-watch", "flown"]
 
@@ -131,7 +131,8 @@ steps = [
 ]
 
 [dimensionsCovered]
-# None until it has flown green.
+D9  = ["fast-forward"]
+D14 = ["minmus", "kerbin", "duna", "scene-flight", "sandbox"]
 
 [expectations]
 allowedAnomalies = []

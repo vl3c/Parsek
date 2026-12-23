@@ -3,8 +3,8 @@
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
 (and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
 since, green 2026-12-23. Step 5 (from Minmus's ground) is BUILT and on since 2026-12-23, and since the same day
-turns with the ground and waits only as a fallback (section 14); its loop lane V49G flew red on the older design, then INVALID with every edge clean, and
-is owed a flight. Step 6 is closed. Step 7 (the turn: no jump at
+turns with the ground and waits only as a fallback (section 14); its loop lane V49G is green
+(`2026-12-23_1207`). Step 6 is closed. Step 7 (the turn: no jump at
 Kerbin's edge) is BUILT 2026-12-23 for the Mun and for Minmus from orbit, their flights owed (section 13).
 Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
 what the recorded flights corrected.
@@ -222,7 +222,7 @@ was left out for four reasons:
    within half a parking revolution (0.27 SOI for the Mun, 0.19 for Minmus).
 5. **Minmus from its ground.** DONE 2026-12-23 and checked on the recorded flight
    (`minmus-ground-duna-recorded`, section 12, "From the ground of Minmus"). Since then only the
-   fallback of section 14; the loop lane V49G is owed a green flight.
+   fallback of section 14; the loop lane V49G is green.
    The pad is on a whole Minmus day and the ship then makes whole extra revolutions in its parking
    orbit, so that the exit falls near a whole Minmus orbit. The last whole day that leaves room is
    taken unless it leaves Minmus more than 0.18 SOI out of place; then a day up to three earlier is.

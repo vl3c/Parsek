@@ -323,6 +323,29 @@ class PinnedModArtifactTests(unittest.TestCase):
         self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml"},
                          holders)
 
+    def test_the_procedural_part_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
+        want = {
+            "proceduralparts": ("2.8.0.0", "2a306673f3094f431f855ce8ad738061b7cfd85183492938b905ff32ee12b45e",
+                                ["ProceduralParts"]),
+            "proceduralfairings": ("6.8.1.0", "30d8378086d62153ef7e2daad9b5e5f47063e1055117bbb861cadee7d63457f4",
+                                   ["ProceduralFairings"]),
+            "b9proceduralwings": ("0.46.1", "a6e5c36b2f4b4f097ed2186b607ba261c6dbc276809ad1478d8bc7c0f998e458",
+                                  ["B9_Aerospace_ProceduralWings"]),
+            "routils": ("1.2.0.0", "3118abbe9cbf61cbaa6f395d3bf0786ed402a8eaa54833799869dd57fdc99d39",
+                        ["ROUtils"]),
+            "serializationfix": ("1.0.1", "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445",
+                                 ["000_SerializationFix"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-procedural.toml"}, holders)
+
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
         want = {

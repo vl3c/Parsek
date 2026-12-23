@@ -2,8 +2,8 @@
 
 Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 to 3 are BUILT 2026-12-23 and on for loops
 switched on in 1.0.6 whose flight ends in orbit; no released version writes the key that says so
-(`loopTrueWindowsFromUT`). V20M flew green once (`2026-12-23_1051`); a re-flight for the ship's attitude and the
-flights of V20T, V20K and OC-2 are owed (section 8). Step S5 of
+(`loopTrueWindowsFromUT`). V20M flew green on both launches with the ship's attitude in the burn
+(`2026-12-23_1202`), V20K and OC-2 green the same day; V20T is owed (section 8). Step S5 of
 `plan-1-0-6-loops-and-routes-sequence.md`, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, weaknesses W3b, W3c and W3d
 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`.
 

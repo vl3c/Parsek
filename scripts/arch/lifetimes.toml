@@ -623,6 +623,11 @@ name = "Parsek.SpaceObjectGhostVisual"
 default = "process"
 reason = "generated asteroid / comet ghost meshes keyed on part, prefab URL, seed and state (a pure function of the key), and the comet prefabs already warmed"
 
+[[type]]
+name = "Parsek.ProceduralPartCopy"
+default = "process"
+reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
