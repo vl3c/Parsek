@@ -301,7 +301,7 @@ Measured headless on the recorded flights to other planets, windows 0 to 2, thro
 
 ---
 
-## LOOP-REPLAY-OFFERS-WARP-TO-SPAWN: the ghost of a looped mission or supply route could be turned into a second real ship [FILED and BUILT 2026-12-23 from the owner's request of 13:48Z; ghosts, loops, routes; owes the first green flight of H23's new cell and of RSC-4]
+## ~~LOOP-REPLAY-OFFERS-WARP-TO-SPAWN~~: the ghost of a looped mission or supply route could be turned into a second real ship [DONE 2026-12-23, PR #3564, from the owner's request of the same day; ghosts, loops, routes; H23 `_1431`, RSC-4 `_1440` and RSC-1 `_1432` PASS]
 
 - Owner, 2026-12-23: for looped missions and routes, a case that spawns no real vessel at the end of its recordings must not offer to; Set As Target may stay for a player who wants to approach the ghost.
 - Tracking Station: Warp to Spawn read only the recording's own end. Once the first run was over and its ship was not in the game any more (lost or removed outside a recorded flight), the button was live on every later replay, and pressing it made a new ship at the recorded end. The automatic spawn pass already refused this; the button skips that gate on purpose.
