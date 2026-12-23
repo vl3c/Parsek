@@ -12,7 +12,7 @@ At a dock / undock event there are three distinct entities Parsek tracks:
 
 1. **The two physical KSP vessels.** Each has a `persistentId` (PID). Pre-dock there are two; post-dock there is one merged vessel; post-undock there are two again (often with a different PID for the half that emerged from the docking port).
 2. **Recordings.** A `Recording` is a flat time-series of trajectory points + structural events + snapshots for a single vessel identity. Each carries `VesselPersistentId`, `ExplicitStartUT`, `ExplicitEndUT`, and (since v0 logistics) optional `RouteConnectionWindows`.
-3. **Branch points.** A `BranchPoint` (declared in `Source/Parsek/Core/BranchPoint.cs`) is the tree-topology node that connects parent recording(s) to child recording(s) at a structural event. The `Type` enum distinguishes `Dock`, `Undock`, `EVA`, `Breakup`, `Board`, `Terminal`, `VesselSwitchContinuation`. Dock and Board are "merge" branch points (N parents → 1 child); Undock and EVA are "split" branch points (1 parent → N children).
+3. **Branch points.** A `BranchPoint` (declared in `Source/Parsek/Core/BranchPoint.cs`) is the tree-topology node that connects parent recording(s) to child recording(s) at a structural event. The `Type` enum distinguishes `Undock`, `EVA`, `Dock`, `Board`, `JointBreak`, `Launch`, `Breakup`, `Terminal` (never written), `VesselSwitchContinuation`, `GroundPartPlaced`, `InventoryTransfer`. Dock and Board are "merge" branch points (N parents -> 1 child); Undock and EVA are "split" branch points (1 parent -> N children).
 
 These three layers are independent but coupled through ids: branch points reference recording ids in `ParentRecordingIds` / `ChildRecordingIds`, and each recording stores its own `ParentBranchPointId` / `ChildBranchPointId` so the tree can be traversed in either direction.
 
@@ -41,7 +41,7 @@ This timing window is why we capture the pre-couple partner snapshot at the top 
 KSP fires `GameEvents.onPartUndock(undockedPart)` where `undockedPart` is the docking port that decoupled.
 
 - At the moment `onPartUndock` fires, the parts of the un-decoupled half are typically still owned by the original merged vessel (`undockedPart.vessel.persistentId == mergedPid`). KSP creates the new vessel object for the separated half asynchronously, usually within the same frame but after `onPartUndock` returns.
-- KSP **may** fire `onPartUndock` a second time with the new PID once the split is complete, and **may also not**. In the 2026-05-18 playtest, KSP fired `onPartUndock` exactly once with the transient (pre-reparent) PID. The follow-up that always arrives, however, is a different event: `GameEvents.onVesselsUndocking(oldVessel, newVessel)`, fired at the END of the same `Part.Undock()` call with both vessels fully split and carrying their final persistentIds.
+- KSP fires `onPartUndock` once, with the transient (pre-reparent) PID. The follow-up that always arrives is a different event: `GameEvents.onVesselsUndocking(oldVessel, newVessel)`, fired at the END of the same `Part.Undock()` call with both vessels fully split and carrying their final persistentIds.
 - **Authoritative handler (main PR #943, merged 2026-05-21):** Parsek subscribes to `onVesselsUndocking` and authors the Undock branch there via `DeferredUndockBranch`. `OnPartUndock` no longer drives the split or schedules discovery; it only captures the `Undock` structural-event snapshot plus a pre-split origin seed (`pendingUndockRootPartSeed`) for `OnVesselsUndocking` to consume. The earlier transient-state deferred-discovery coroutine (`DeferredHandleTransientUndock`) was removed in that merge, because it conflated "no follow-up `onPartUndock`" with "no follow-up event" and worked around the un-updated PID instead of using the correct event. The transient-state subsections below (§6.4 and the §7.3 walkthrough) describe that superseded approach and are kept for historical context only.
 
 **Verified KSP event contract (decompiled `Part.Undock(DockedVesselInfo)`, KSP 1.12.5).** Inside one `Part.Undock()` call, in order:
@@ -95,7 +95,7 @@ Both parent recordings get:
 - `ChildBranchPointId = BP.Id` — back-link to the branch point.
 - `MarkFilesDirty()` — sidecars need to be re-saved.
 
-If only one of the two pre-dock vessels was Parsek-tracked (the cross-tree case yesterday's fix handled), the absorbed/foreign side has no recording to close. In that case the branch point has only one `ParentRecordingIds` entry — the active side — and the merged child still proceeds normally. See `Source/Parsek/Controllers/ParsekFlight.cs:5207-5208`.
+If only one of the two pre-dock vessels was Parsek-tracked (the cross-tree case), the absorbed/foreign side has no recording to close. In that case the branch point has only one `ParentRecordingIds` entry - the active side - and the merged child still proceeds normally. See `CreateMergeBranch` in `Source/Parsek/Controllers/ParsekFlightSplitBrancher.cs`.
 
 The branch point's `targetVesselPid` (`BranchPoint.TargetVesselPersistentId`) carries the couple-event partner identity UNCONDITIONALLY for Dock merges (except when the partner is an EVA kerbal, a claw grab; a kerbal taking an external seat stamps the seat's vessel): since the stamp decoupling (`docs/dev/design-dock-event-graph.md` section 6.1) it is stamped independently of route eligibility via `ResolveBranchPartnerStampPid` -> `pendingDockPartnerPid` -> `BuildMergeBranchData`'s `branchPartnerPid` parameter, so a route-ineligible dock (partner with neither a pre-couple snapshot nor a known recording) still names who it docked with — derivable retroactively once the partner's tree commits. The route surfaces (`TransferTargetVesselPid` / `TransferKind` below, the route window, the phantom-spawn supersede) keep reading the route-eligibility-GATED pid. Board merges are not stamped in v1 (design Q1).
 
@@ -200,7 +200,7 @@ There are five distinct kinds of "snapshot" in the dock/undock pipeline. Don't c
 
 **Why:** mirrors the couple-side rationale. Required for `Trajectory-Anchor` candidate detection and visual continuity.
 
-**Transient-state path coverage (post-fix):** the structural-event snapshot is also written in the transient-state branch of `OnPartUndock` (`newPid == recorder.RecordingVesselId`), BEFORE the recorder is stopped and the deferred coroutine is scheduled. The transient path now mirrors the normal path: write the structural snapshot, stop the recorder, set `pendingSplitInProgress`, schedule `DeferredHandleTransientUndock` (which next frame discovers the un-decoupled half by part-pid lookup and dispatches through `CreateSplitBranch(BranchPointType.Undock, ...)` — same call the normal chain-split path uses). Ghost playback gets a flagged boundary at the undock UT regardless of whether KSP fires onPartUndock once or twice.
+**What follows:** `OnPartUndock` writes this point before the split; `OnVesselsUndocking` then stops the recorder and queues the branch (section 6.3).
 
 ### 5.5 Route window snapshots (dock-side and undock-side)
 
@@ -224,7 +224,7 @@ Fields populated at dock:
 | `DockUT` | merge UT | The structural-event UT |
 | `UndockUT` | `double.NaN` | Sentinel — overwritten at undock |
 | `TransferTargetVesselPid` | partner PID from event | The endpoint vessel |
-| `TransferKind` | `DockingPort` | v0 only kind |
+| `TransferKind` | `DockingPort` or `Grapple` | A docking port, or a claw |
 | `TransportPartPersistentIds` | from `transportSnapshot` parts | Recorder vessel's pre-dock parts |
 | `EndpointPartPersistentIds` | from pre-couple partner snapshot (preferred) / `bgParentRec.VesselSnapshot` / committed recording | Partner's pre-dock parts only |
 | `DockTransportResources` | `ExtractResourceManifest(mergedSnapshot, transportPids)` | Filtered to transport parts |
@@ -355,7 +355,7 @@ Next frame:
 7. Verifies it's trackable (passes `IsTrackableVessel`), passes branch dedup, then calls `CreateSplitBranch(BranchPointType.Undock, activeVessel=mergedChild side, newVessel=3077499886, branchUT=144.76, stoppedRecorder)`.
 8. `CreateSplitBranch` runs the normal Undock pipeline:
    - Closes `5b385a6f`'s `ExplicitEndUT = 144.76` and sets `ChildBranchPointId`.
-   - Creates Undock `BranchPoint` (type=3) with parent `5b385a6f`, children = two new recordings.
+   - Creates Undock `BranchPoint` (type=0) with parent `5b385a6f`, children = two new recordings.
    - Snapshots both halves.
    - Creates new active-side recording (continues on survivor pid 3965530352) and background-side recording (transport pid 3077499886).
    - Calls `RouteProofCapture.TryCompleteLatestRouteConnectionWindow(parentRec=5b385a6f, ...)` → writes `UndockUT = 144.76`, `UndockTransportResources[LiquidFuel] = 400/400`, `UndockEndpointResources[LiquidFuel] = 0/400`.
@@ -372,7 +372,7 @@ The recording tree now reflects the undock split correctly. Both halves have con
 
 ### 7.4 At commit (UT 154.56)
 
-Player commits the tree. `5b385a6f` gets `ExplicitEndUT = 154.56`, terminal classification, sidecars written. `RouteAnalysisEngine.AnalyzeTree(40f429f8)` walks the source path (via `CollectSourcePathRecordingIds`), finds `5b385a6f.RouteConnectionWindows[0]` is complete, accepts the candidate, computes the delivery manifest from `UndockTransportResources - DockTransportResources` (and the endpoint side), and posts the "Create Supply Route?" dialog.
+Player commits the tree. `5b385a6f` gets `ExplicitEndUT = 154.56`, terminal classification, sidecars written. `RouteAnalysisEngine.AnalyzeTree(40f429f8)` walks the source path (via `CollectSourcePathRecordingIds`), finds `5b385a6f.RouteConnectionWindows[0]` is complete, accepts the candidate, computes the delivery manifest from `UndockTransportResources - DockTransportResources` (and the endpoint side). The flight then shows up as a route candidate in the Logistics window; no dialog opens.
 
 ---
 
@@ -384,7 +384,7 @@ For a save authored after a dock/undock cycle:
 RECORDING_TREE
   id = ...
   rootRecordingId = <pre-dock recording id>
-  activeRecordingId = <merged child id>          # in the transient-only case, no split
+  activeRecordingId = <merged child id>          # while they are still docked
   RECORDING <pre-dock>                            # parent A
     explicitEndUT, terminalState=Docked, childBranchPointId
   RECORDING <merged-child>                        # the dock branch's child
@@ -405,9 +405,9 @@ RECORDING_TREE
     parentId, childId, mergeCause=DOCK, targetVesselPid
 ```
 
-If an Undock branch was created (the non-transient case), there are additional entries:
+After an undock there are additional entries:
 - The merged child gets `childBranchPointId` set, `explicitEndUT` advanced to the undock UT.
-- A new BRANCH_POINT with `type=3` (Undock), parents the merged child, children the two post-undock halves.
+- A new BRANCH_POINT with `type=0` (Undock), parents the merged child, children the two post-undock halves.
 - Two new RECORDING nodes for the halves, each with `parentBranchPointId` set.
 
 ---
@@ -439,6 +439,6 @@ When modifying any code in this area, do not violate:
 | `Source/Parsek/Recording/Recording.cs` | `Recording` type with `ParentBranchPointId` / `ChildBranchPointId` / `RouteConnectionWindows` |
 | `Source/Parsek/Recording/RecordingTree.cs` | `RecordingTree.Recordings`, `BranchPoints`, `BackgroundMap`, `ActiveRecordingId`, `RootRecordingId` |
 | `Source/Parsek/Recording/FlightRecorder.cs` | `AppendStructuralEventSnapshot`, `StopRecordingForChainBoundary`, recorder lifecycle |
-| `Source/Parsek/Controllers/VesselSpawner.cs` | `TryBackupSnapshot` |
+| `Source/Parsek/Recording/FlightRecorder.LiveSnapshot.cs` | `TryBackupSnapshot` |
 | `Source/Parsek/Core/VesselSnapshotOps.cs` | `ExtractResourceManifest`, `ExtractInventoryPayloadItems`, `CollectPartPersistentIds` |
 | `Source/Parsek/Logistics/RouteAnalysisEngine.cs` | `AnalyzeTree`, `AnalyzeWindows` (the gate orchestrator; one private step per gate), `CollectSourcePathRecordingIds`, the eligibility gates |
