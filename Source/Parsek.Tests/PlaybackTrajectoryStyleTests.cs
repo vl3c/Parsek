@@ -106,15 +106,15 @@ namespace Parsek.Tests
         public void Style_ColorsTheSphere()
         {
             var color = new Color(0.1f, 0.2f, 0.3f, 0.4f);
-            Assert.Equal(color, GhostPlaybackEngine.ResolveSphereColor(new PlaybackTrajectoryStyle(color, "Ana - ")));
+            Assert.Equal(color, GhostPlaybackEngine.ResolveSphereColor(new PlaybackTrajectoryStyle(color, "Ana: ")));
         }
 
         [Fact]
         public void Style_HoldsWhatItWasGiven_AndCannotChange()
         {
-            var style = new PlaybackTrajectoryStyle(Color.red, "Ana - ");
+            var style = new PlaybackTrajectoryStyle(Color.red, "Ana: ");
             Assert.Equal(Color.red, style.Color);
-            Assert.Equal("Ana - ", style.LabelPrefix);
+            Assert.Equal("Ana: ", style.LabelPrefix);
             Assert.All(typeof(PlaybackTrajectoryStyle).GetFields(All), f => Assert.True(f.IsInitOnly, f.Name));
             Assert.True(typeof(PlaybackTrajectoryStyle).IsSealed);
         }

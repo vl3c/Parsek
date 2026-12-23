@@ -184,6 +184,22 @@ namespace Parsek.Tests
             Assert.Equal("___hover", ps[2].Name);
         }
 
+        /// <summary>The color of a rival's list icon goes on the one image stock's row draws, and a rival's ghost carries it.</summary>
+        [Fact]
+        public void ARivalsRow_HasStocksIconImage_AndTheOwnerItsStyle()
+        {
+            Assert.Equal("UnityEngine.UI.Image", GhostTrackingRowColorPatch.IconImage?.FieldType.FullName);
+            Assert.NotNull(AccessTools.Method(typeof(TrackingStationWidget), nameof(TrackingStationWidget.SetVessel)));
+            var style = new PlaybackTrajectoryStyle(new UnityEngine.Color(1f, 0.5f, 0f), "Ana: ");
+            GhostMapVessels.Register(9091u, new GhostMapVesselOwner("ana", "rec", style));
+            GhostMapVessels.Register(9092u, GhostMapVesselOwner.OwnTimeline);
+            Assert.True(GhostMapVessels.TryGetForeignOwner(9091u, out GhostMapVesselOwner owner));
+            Assert.Same(style, owner.Style);
+            Assert.False(GhostMapVessels.TryGetForeignOwner(9092u, out _));
+            GhostMapVessels.Unregister(9091u);
+            GhostMapVessels.Unregister(9092u);
+        }
+
         /// <summary>A rival's map vessel stands in none of the own lists, so the strip needs a call of its own for it.</summary>
         [Fact]
         public void TheStripBeforeStockIndexOf_TakesTheRivalsToo()

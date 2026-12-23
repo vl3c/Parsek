@@ -205,7 +205,7 @@ namespace Parsek.Tests
             Tick(map, 130);
             Assert.Equal(new[] { "create rec1 Sample" }, Called());
             uint pid = map.PidOf(flight);
-            Assert.Equal("ANA - ", vessels.Styles[pid].LabelPrefix);
+            Assert.Equal("ANA: ", vessels.Styles[pid].LabelPrefix);
             Tick(map, 250);
             Tick(map, 260);
             Tick(map, 350);
@@ -368,7 +368,7 @@ namespace Parsek.Tests
         [Fact]
         public void OnlyAStyledGhostWithAnotherColor_IsColored()
         {
-            var style = new PlaybackTrajectoryStyle(new Color(0.2f, 0.4f, 0.6f, 1f), "Ana - ");
+            var style = new PlaybackTrajectoryStyle(new Color(0.2f, 0.4f, 0.6f, 1f), "Ana: ");
             Assert.True(GhostMapVessels.NeedsOrbitColor(new Color(0.71f, 0.71f, 0.71f, 1f), style));
             Assert.False(GhostMapVessels.NeedsOrbitColor(style.Color, style));
             Assert.False(GhostMapVessels.NeedsOrbitColor(Color.grey, null));

@@ -1031,7 +1031,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   engine through R5-03's
   argument, to `RivalMapPresence` (R3W-18) and to the flight labels (R3W-16). The own lane
   passes no source, so every own site keeps its present color.
-- **Proof:** xUnit `RivalStyleSourceTests`: one style per player, the prefix `Ana - ` for
+- **Proof:** xUnit `RivalStyleSourceTests`: one style per player, the prefix `Ana: ` for
   display name `Ana`, the placeholder color while no look color is supplied, the same
   instance for two flights of one player.
 - **Registers:** `design-gui-inventory.md` note that rival objects carry the prefix and are
@@ -1142,7 +1142,7 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   ended rival this type removes the map vessel. `TryGetPose` runs every frame and must not allocate.
   The style comes from R3W-15's source: the name is composed by
   `GhostMapPresence.ComposeGhostVesselName` (R5-04, beside `GhostVesselNamePrefix`; live through
-  the own path), giving `Ghost: Ana - Kerbal X`, and passed to the service finished (P3-04's
+  the own path), giving `Ana: Kerbal X`, and passed to the service finished (P3-04's
   reading, OV-44); the orbit color is set by this tick through
   `GhostMapVessels.ApplyOrbitStyle(Vessel, PlaybackTrajectoryStyle)` and its pure
   `NeedsOrbitColor`. This task's pull request adds `GhostMapVessels.ApplyOrbitStyle` and
@@ -1219,8 +1219,8 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Risk:** low.
 
 - **As built** (branch `mp/r3w-19-whose-ghost`), smaller than planned:
-  - No provider and no slot: a rival's map vessel is already named `Ghost: Ana - Kerbal X`, so the text is
-    `Ana - Kerbal X is a rival's ghost and cannot be flown.` (`ForeignLaneGhostRefusal.RefusedText`; also deleted,
+  - No provider and no slot: a rival's map vessel is already named `Ana: Kerbal X`, so the text is
+    `Ana: Kerbal X is a rival's ghost and cannot be flown.` (`ForeignLaneGhostRefusal.RefusedText`; also deleted,
     recovered, renamed) and the owner record alone decides.
   - The map click on a rival's ghost opens the ghost menu with Focus and Set As Target and without Watch.
     P3-05 had it do nothing, and stock's own target menu is held back for every ghost, so a rival could not be
@@ -1626,7 +1626,7 @@ Hot files that force an order:
 | xUnit | `RecordingPlaybackCatalogTests` (cells added by R3W-09) | `RecordingPlaybackCatalog.None` answers "none" to every lookup | no |
 | xUnit | `RivalPlaybackPolicyTests`, `RivalLaneFrameTests`, `GhostPlaybackSkipReasonTests` | no spawn, no chain, no hold; flags never ask for a spawn; skip path fires no completion | no |
 | xUnit | `RivalLeftoverTests` | orbit tail and endpoint hold inside the leftover window | no |
-| xUnit | `PlaybackGhostBudgetTests`, `RivalStyleSourceTests`, `RivalMapPresenceDecideTests` | own ghosts never limited; one style per player with the `Ana - ` prefix; map decisions and the map create throttle | no |
+| xUnit | `PlaybackGhostBudgetTests`, `RivalStyleSourceTests`, `RivalMapPresenceDecideTests` | own ghosts never limited; one style per player with the `Ana: ` prefix; map decisions and the map create throttle | no |
 | xUnit | `RivalLaneWiringGateTests`, `GrepAudit_RivalStore*` (plus R1-06's loader arch cell over the rival entries) | the left-out calls and bare-id caches stay left out; store names stay in their files; the loader boundary | no |
 | xUnit | `RivalIsolationByteIdentityTests` | an empty and a full rival cache give the same ledger and save bytes; rival flags plan no flag vessel | no |
 | In-game | `RaceRivalLane.*` (FLIGHT, host RACE-10) | the per-task cells that keep R3W-02 to R3W-08, R3W-17 and R3W-23 live; the ghost plays (R3W-09), lazy open, leftovers, map vessels guarded, labels, flags, plaque, watch, frame cost | yes |
@@ -1827,4 +1827,4 @@ Changed by the review of 2026-12-22 (the merged main read against this plan):
    floating label in flight reads `Ana - Kerbal X` and the map and Tracking Station name
    `Ghost: Ana - Kerbal X`. Merged with r5's label question (OV-45, OV-58).
    Answered (owner, 2026-11-15): (a), the owner's name and color on the label and the
-   `Ghost: Ana - Kerbal X` name on the map and in the Tracking Station.
+   `Ghost: Ana - Kerbal X` name on the map and in the Tracking Station. Since 2026-12-23 all of them read `Ana: Kerbal X`.

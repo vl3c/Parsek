@@ -975,12 +975,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void GhostVesselName_WithAStylePutsTheLabelPrefixAfterTheGhostPrefix()
+        public void GhostVesselName_WithAStyleHasItsPrefixInTheGhostPrefixesPlace()
         {
-            var ana = new PlaybackTrajectoryStyle(UnityEngine.Color.red, "Ana - ");
+            var ana = new PlaybackTrajectoryStyle(UnityEngine.Color.red, "Ana: ");
 
-            Assert.Equal("Ghost: Ana - Kerbal X", GhostMapPresence.ComposeGhostVesselName("Kerbal X", ana));
-            Assert.Equal("Ghost: Ana - Unknown", GhostMapPresence.ComposeGhostVesselName(null, ana));
+            Assert.Equal("Ana: Kerbal X", GhostMapPresence.ComposeGhostVesselName("Kerbal X", ana));
+            Assert.Equal("Ana: Unknown", GhostMapPresence.ComposeGhostVesselName(null, ana));
             Assert.Equal("Ghost: Kerbal X", GhostMapPresence.ComposeGhostVesselName(
                 "Kerbal X", new PlaybackTrajectoryStyle(UnityEngine.Color.red, null)));
         }

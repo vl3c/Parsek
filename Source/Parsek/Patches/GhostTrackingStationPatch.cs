@@ -977,6 +977,34 @@ namespace Parsek.Patches
     }
 
     /// <summary>
+    /// A rival's row in the Tracking Station list has its vessel icon in the rival's color, as the icon
+    /// on the map has (owner ruling 2026-12-23 12:27). Decompiled KSP 1.12.5: each list build makes new
+    /// rows (<c>SpaceTracking.ConstructUIList</c>), <c>SetVessel</c> runs once for each, and
+    /// <c>VesselIconSprite</c> only ever swaps the image's sprite, so the color stays as long as the row.
+    /// An own ghost's and a real vessel's icon keep stock's color.
+    /// </summary>
+    [HarmonyPatch(typeof(TrackingStationWidget), nameof(TrackingStationWidget.SetVessel))]
+    internal static class GhostTrackingRowColorPatch
+    {
+        internal static readonly System.Reflection.FieldInfo IconImage = AccessTools.Field(typeof(VesselIconSprite), "image");
+
+        static void Postfix(TrackingStationWidget __instance, Vessel v)
+        {
+            if (v == null || !GhostMapVessels.TryGetForeignOwner(v.persistentId, out GhostMapVesselOwner owner) || owner.Style == null)
+                return;
+            var icon = IconImage?.GetValue(__instance.iconSprite) as UnityEngine.UI.Image;
+            if (icon == null)
+            {
+                ParsekLog.WarnRateLimited("GhostMap", "row-color", "Tracking Station row icon not found, it keeps stock's color");
+                return;
+            }
+            icon.color = owner.Style.Color;
+            ParsekLog.VerboseRateLimited("GhostMap", "row-color-" + v.persistentId.ToString(CultureInfo.InvariantCulture),
+                string.Format(CultureInfo.InvariantCulture, "Tracking Station row colored: pid={0} color={1}", v.persistentId, icon.color));
+        }
+    }
+
+    /// <summary>
     /// A second click on the same ghost list row opens the popup again. Decompiled KSP
     /// 1.12.5 <c>TrackingStationWidget.onToggle(bool st)</c> invokes the row's click handler
     /// only when the widget is not yet <c>selected</c> and the mouse is over it, then sets

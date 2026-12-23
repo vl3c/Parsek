@@ -68,7 +68,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsTrue(GhostMapVessels.IsGhostMapVessel(pid), "It is a guarded ghost");
                 InGameAssert.IsTrue(GhostMapVessels.TryGetForeignOwner(pid, out GhostMapVesselOwner owner)
                     && owner.LaneId == playerId && owner.RecordingId == flight.RecordingId, "It is the rival's");
-                InGameAssert.AreEqual("Ghost: Rival - " + flight.VesselName, ghost.vesselName, "Its name");
+                InGameAssert.AreEqual("Rival: " + flight.VesselName, ghost.vesselName, "Its name");
                 InGameAssert.IsTrue(ghost.connection == null || ghost.connection.Comm == null || ghost.connection.Comm.Net == null,
                     "It is no node of the network");
 

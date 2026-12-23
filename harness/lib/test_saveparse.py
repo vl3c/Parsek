@@ -6959,6 +6959,13 @@ class StockLoadabilityTests(unittest.TestCase):
         self.assertEqual({saveparse.STOCK_LOAD_GHOST_VESSEL: 1}, facet["kinds"])
         self.assertEqual(1, len(facet["first"]))
 
+    def test_a_rivals_ghost_map_vessel_is_found(self):
+        # Named after its player in place of "Ghost" (multiplayer).
+        self.assertEqual([saveparse.STOCK_LOAD_GHOST_VESSEL], self._kinds(
+            _stock_load_save(_vessel("Ana: Kerbal X", ["sensorBarometer"]))))
+        self.assertEqual([], self._kinds(_stock_load_save(
+            _vessel("Ana: Kerbal X", ["probeCoreSphere"]))))
+
     def test_player_craft_named_ghost_is_not_a_ghost(self):
         # The prefix alone is a player's choice; the ghost is the prefix AND the
         # lone barometer part.
