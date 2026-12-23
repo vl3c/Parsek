@@ -677,7 +677,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Risk:** low; an arm before the reset would silently disarm, which the wiring test catches.
 - **As built** (in review; todo id `MP-FACT-CAPTURE`): the one arm call is the first line of
   `ParsekRaceBoot.ReconcileSession` and passes `RaceGate.IsRaceActive`, so capture is off while
-  Parsek is off in a race save. Three things for the tasks that build on it:
+  Parsek is off in a race save. Four things for the tasks that build on it:
   - The race module can load before `ParsekScenario` runs the Cold reset (stock loads the modules
     in the save's node order). The host's pass one frame after every load arms again, so the
     switch is right from there on, not earlier.
@@ -686,6 +686,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     the process and mark the save when the switch arms.
   - R3E-15: for the same reason as the first point, a `RACE_FACTS` child restored in the race
     module's `OnLoad` can be wiped by the Cold reset. Its restore must hold in both orders.
+  - R3E-08 and R3E-13: leaving for the main menu disarms in the race host's own handler of the scene
+    request, which is among the first to run. A fact noted by a later handler of that event is dropped.
 
 ### R3E-07 The tool-use fact on a recording (A3 data)
 
