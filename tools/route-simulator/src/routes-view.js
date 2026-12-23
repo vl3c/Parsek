@@ -622,7 +622,7 @@ function stepR(n) {
     p = T < r.L ? null : phase(r, T),
     a = p ? p.a : Math.max(T0, ...Q.filter((z) => z.end < r.L).map((z) => z.end)),
     b = p ? p.b : r.L,
-    z = p ? PT[p.k] || Math.min(8, 2.2 * (p.k == "circ" ? p.r.n : p.r.nb || 1)) : 1.8;
+    z = p ? PT[p.k] || Math.min(8, 2.2 * ((p.k == "circ" ? p.r.n : p.r.nb) || 1)) : 1.8;
   let x = T + (Math.min(0.1, (n - lt) / 1000) * Math.max(1, b - a)) / z;
   if (x >= b) x = b + 0.01;
   T = x;

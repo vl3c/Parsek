@@ -14,8 +14,10 @@ How to read it:
   recorded mission, with waiting added or trimmed at certain points. Looped missions use it.
   **Optimized**: paths made for the resources delivered and a steady cadence, less for showing the exact
   flown path. Supply routes use it. Both are built, separately but coordinated: "we can choose between
-  them later (maybe we want the mission loop for a certain route instead of the ideal one)". How that
-  choice is made in the game is not decided. The simulator shows **Optimized** and **Today's game**.
+  them later (maybe we want the mission loop for a certain route instead of the ideal one)". Every route
+  gets a drop-down with the two, **Optimized** and **As flown**, and "leave it up to the player to choose;
+  each will have their own separate cadence probably" (12-23 19:49). Planned, not built; which one a new
+  route starts with is not decided. The simulator shows **Optimized** and **Today's game**.
 
 ## Rules for every situation
 

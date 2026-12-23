@@ -132,7 +132,7 @@ function build(stops, back, wl = waits(stops), at = null) {
 }
 // a trip from a station to another planet, where two ways are open: circle beside the station until the window opens, or leave
 // up to one lap early and wait far out
-const early = (l) => l.kind == "cross" && l.c.anc == "Sun" && !l.c.m1 && !l.X.g;
+const early = (l) => l.kind == "cross" && l.c.anc == "Sun" && l.c.k1 && !l.c.m1 && !l.X.g;
 function leaveEarly(R, on) {
   for (const l of [...R.legs, ...(R.best ? R.best.legs : [])]) if (early(l)) l.x.edge = on;
 }
@@ -246,7 +246,8 @@ function runsNew(R0, N = 12) {
     g = -1;
     if (R.cr >= 0 && r.end - r.L > R.legs[R.cr].c.P) {
       d = r.L + 1;
-      g = r.o[R.cr].G + 1;
+      // past the 1 s that crossGen allows, or the same launch window comes back
+      g = r.o[R.cr].G + 60;
       R0.over = true;
     }
   }
@@ -401,9 +402,9 @@ function runsOld(R, N = 12) {
           R.legs.map((l) => ({
             l,
             L: l.s0 + sh,
-            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up + l.w),
+            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up) + (l.w || 0),
             dock: l.e0 + sh,
-            n: l.w ? Math.round(l.w / lap) : 0,
+            n: Math.round((l.w || 0) / lap),
             Tp: lap,
             nb: 0,
             x: 0,
