@@ -190,6 +190,9 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                     return "Vessel terminated: " + ResolveRecoveredVesselDisplayName(action);
 
+                case GameActionType.VesselDestroyed:
+                    return "Vessel destroyed: " + ResolveRecoveredVesselDisplayName(action);
+
                 case GameActionType.MilestoneKindAchieved:
                     return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
                         (action.MilestoneId ?? "unknown");
@@ -610,14 +613,18 @@ namespace Parsek
         /// pass keeps equal to the player's name decision), else the stored
         /// <see cref="GameAction.RecoveredVesselName"/>, else <c>"unknown"</c>. The stored value
         /// is never rewritten (design-vessel-and-mission-names.md 7.11), so a cache that bakes
-        /// this text keys on <see cref="DisplayNames.Version"/>.
+        /// this text keys on <see cref="DisplayNames.Version"/>. A
+        /// <see cref="GameActionType.VesselDestroyed"/> row's ship is its
+        /// <see cref="GameAction.LostRecordingId"/>'s.
         /// </summary>
         internal static string ResolveRecoveredVesselDisplayName(GameAction action)
         {
             if (action == null) return "unknown";
-            Recording owner = string.IsNullOrEmpty(action.RecordingId)
+            string ownerId = action.Type == GameActionType.VesselDestroyed
+                ? action.LostRecordingId : action.RecordingId;
+            Recording owner = string.IsNullOrEmpty(ownerId)
                 ? null
-                : RecordingStore.FindRecordingById(action.RecordingId);
+                : RecordingStore.FindRecordingById(ownerId);
             if (owner != null && !string.IsNullOrEmpty(owner.VesselName))
                 return owner.VesselName;
             return action.RecoveredVesselName ?? "unknown";

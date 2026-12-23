@@ -13,9 +13,9 @@ tier = "nightly"
 # WHAT "MINE AGAIN" CAN MEAN AFTER A REWIND. Rewind-to-Launch strips the recorded rover out
 # of the rewound world: its recording is the vessel until the recording's end, marked
 # `SpawnSuppressedByRewind` reason `same-recording` (ParsekScenario.cs:7550-7640). The
-# block is lifted only for a standalone rewind target with NO live same-craft vessel
-# (GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence, GhostPlaybackLogic.cs:8637-8682);
-# a live vessel sharing the pid (a re-flight) HOLDS it. A rover that was never launched from
+# block is lifted for a standalone rewind target whose own ship is not in the world
+# (GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence); only that ship itself
+# (same pid, same launch guid) HOLDS it, a relaunch of the craft does not. A rover that was never launched from
 # the editor has no re-flight: the rewound save holds no copy of it, and Re-Fly
 # (rewind-to-separation) is for vessel separations only. So the player cannot drive the same
 # rover again over the same span. The closest valid shape, and the one a player takes, is:
@@ -162,8 +162,8 @@ required = [
   "MISSIONMARK label=mine13-committed-1-[0-9a-f]{32} ",
   "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
   # --- The rover comes back ---
-  # The rewind's same-recording block is lifted because nothing live shares the rover's pid
-  # (GhostPlaybackLogic.cs:8656-8662).
+  # The rewind's same-recording block is lifted because the rover itself is not in the world
+  # (GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence).
   "same-recording spawn suppression lifted for standalone rewind target rec=[0-9a-f]{32} vessel=\"Mining Rover RC\" pid=110406740 ",
   "realspawn complete rec=[0-9a-f]{32} pid=[0-9]+ vessel=Mining Rover RC loaded=(?:true|false) ",
   "MISSIONMARK label=mine13-rsc-spawned-true-[0-9]+ ",
@@ -220,8 +220,7 @@ forbidden = [
   "Spawn FAILED",
   "uidCollisions=[1-9]",
   "Within-segment breakage",
-  # GhostPlaybackLogic.cs:8672-8679: before session 2, a live vessel sharing the pid would
-  # hold the spawn. (After the re-commit the HELD line is the RIGHT answer: the live rover
+  # Before session 2, only the recorded rover itself being live would hold the spawn. (After the re-commit the HELD line is the RIGHT answer: the live rover
   # is that recording's vessel, so its end must not spawn a second one.)
   "(?s)invokerewindtolaunch complete .*?same-recording spawn suppression HELD.*?MISSIONMARK label=mine13-switch-to-spawn ",
   # ParsekFlight.cs:16005-16007 / :16018-16020, :4473-4475: the take-back failed.

@@ -507,7 +507,7 @@ Example: a committed flight recovers goo at UT 1000 (cap 3.9, stock paid 3). Aft
 | Strategy setup | strategy + activation | once per activation; a one-time exchanger is never switched on again (3.14) |
 | Strategy conversion leg | its cause row | follows its cause (step 7) |
 | Reputation | rides its source row | nominal stored, stock's curve re-run in the walk (section 8) |
-| Science lab payout | none; the lab's own data bounds it, on one timeline only | as recorded (known gap: a rewind restores the lab's data, so a payout of a visit that was not committed is paid again, see todo DESIGN-REVIEW-2026-12-23) |
+| Science lab payout | none; the lab's own data bounds it, on one timeline only | as recorded. A visit in which a lab paid science is never dropped as "nothing changed" (`SwitchSegmentNoOpClassifier`), so the payout has a saved flight behind it: a rewind holds the lab's ship until that flight's date and gives it back with the lab already emptied (known gap: a rewind restores the lab's data, so a payout made in a flight the player discarded, or with nothing recording, is paid again, see todo DESIGN-REVIEW-2026-12-23) |
 | Income with no ledger channel | reason + event UT | live-only (item 9): Parsek's own time travel keeps it; mission and mod income is counted once per reason and currency |
 | Seeds (`*Initial`) | not events | starting value |
 
@@ -1377,6 +1377,8 @@ Both producers read stock's `FundsChanged(VesselRecovery)` event, and only stock
 
 **Implementation note: the `VesselTerminated` row (2026-11-17).** A Tracking Station Terminate or Delete (stock fires `onVesselTerminated` only from `SpaceTracking.OnVesselDeleteConfirm`, never from a recovery) of a vessel that continues a committed recording writes one `VesselTerminated` row per owner (`LedgerOrchestrator.OnRealVesselTerminated`), built exactly like the `VesselRecovered` row above: same owners, same keys, same suppression, dedup, supersede retirement and no Timeline entry, and no pool moves. It is read by `RecoveredRecordingEvidence.IsTerminatedByLedgerRow` (no UT filter): the spawn decision rejects the recording and `RunSpawnDeathChecks` clears its spawn claim without counting a death, so the vessel is not spawned again. It is NOT recovery evidence. Its crew side is the termination closure in 9.3. Todo SPAWNED-VESSEL-TERMINATED-RESPAWNS.
 
+**Implementation note: the `VesselDestroyed` row (2026-12-23, S2-G1).** A ship a committed recording left in the world that another flight destroys gets one `VesselDestroyed` row per owner recording, read as the same evidence as a `VesselTerminated` row (`RecoveredRecordingEvidence.IsTerminatedByLedgerRow`): never spawned again, held as a ghost until the row's UT after a rewind. Unlike the two rows above, its `recordingId` is the recording of the ship that DID it (the running flight's nearest one, not the one the player controls) and `lostRecordingId` names the lost ship's own recording, so the row follows that ship's flight: a revert or a dropped flight never files it and a Re-Fly of the ship that did it retires it. No row while a piece of the lost ship with crew or a command part stands. It comes from a tagged `VesselDestroyed` game-state event through the ordinary commit; with nothing recording and no flight awaiting its merge it is written at once (`LedgerOrchestrator.OnUnrecordedFlightDestroyedVessel`). An optimizer or Re-Fly split and a merge of the lost ship's recording move `lostRecordingId` with the piece that holds the ending (`Ledger.RetagLostRecordingId`). No Timeline entry, no pool moves, and it closes no crew hold of the lost ship. The rule and what counts as a loss: `parsek-flight-recorder-design.md` section 12.9.6.
+
 So the ledger, not the terminal state, is the one surface that records every recovery. Anything that asks "was this recording's vessel recovered after UT X" must accept either the `Recovered` terminal or a recovery row after X. The Re-Fly invoke hold (`ReFlyInvokeHold.Classify`, Step 3b of `RewindInvoker`, rewind design section 2.12 Rule 3) reads exactly that evidence: a vessel the Re-Fly puts back in the world whose recording (POSITIVELY the survivor's launch: pid and both launch guids) ended `Recovered` after the rewind cutoff, or carries a recovery row after it on a terminal that left the vessel in the world (not Destroyed / Docked / Boarded / Disassembled), is held back until that recovery, and its recovery rows stay. Before 2026-10-20 the same evidence drove `ResurrectionRetirementEligibility.Classify`, which tombstoned the recovery at invoke (todo REFLY-RESURRECTED-RECOVERY-STAYS-BANKED); that retirement ran outside any merge and outlived a Discard, and is gone, and the classifier with it (2026-10-31, REFLY-RETIREMENT-LEFTOVERS); `ResurrectionRetirementEligibility` now holds only the shared `VesselOutlivedTerminal` and `IsPositivelySameLaunch` predicates.
 
 ### 15.12 Verified scenarios
@@ -1951,6 +1953,12 @@ KSP generates contract offerings procedurally. After a rewind, KSP may generate 
 
 This means: if the player accepted a part test, a science collection, an exploration contract, a pioneering plant flag or a comet sample in a previous commit, it won't be re-offered after rewind because Parsek patches it as accepted and keeps its twins out. KSP generates other contracts instead. A repeatable contract (tourism, rescue, a commercial plant flag, the FinePrint station / base / satellite / survey and the rest) can be offered again, as stock would offer it.
 
+**Contracts that ask for a new ship (built, todo DESIGN-REVIEW-2026-12-23, X2-G2).** Game rule for the player: a contract that asks for a new station, base or satellite wants one you launched after you took it, and a rewind does not change which ships those are.
+- Stock counts launches, not dates. The game keeps a launch counter (`Game.launchID`, in the save), every launch stamps it on the ship's parts, the contract notes it at the accept, and a ship is new when every part's number is at least the contract's (`VesselUtilities.VesselLaunchedAfterID`). A contract the timeline accepts again comes back with the number it noted.
+- So the counter never goes back with Parsek's own time travel: a Rewind to Launch, Warp to game start, a Mission Rewatch's start, a Re-Fly start and a Discard Re-fly go on from the higher of the save's counter and the one before the load (`LaunchCounterCarry`). F9, the Load menu, the return from a rewatch and a stock revert keep the save's own, as stock does.
+- A ship the timeline brings back at the end of its flight keeps the launch numbers of its parts (`VesselSnapshotOps.RegeneratePartIdentities`), so a ship launched before the accept is not new and one launched after it is.
+- Accepted: a ship launched after the rewind but before the contract's own date counts as new. A contract an older version already left with a number above the counter needs that many launches first.
+
 **Twins (built, section 3.15 item 8).**
 - Stock can generate the same goal again under a new guid before the committed accept's UT, either as an offer or as a contract the clock accepts on its own (`AutoAccept`).
 - The committed-future contract keeps such a twin out of the offer pool.
@@ -2241,6 +2249,16 @@ VesselRecovered (ledger action written at a player recovery of a real vessel; ow
   vesselPid:      uint - the recovered live vessel's persistentId (diagnostic)
   effect:         spawn evidence only: RecoveredRecordingEvidence reads the recording as
                   recovered, so its vessel is never spawned again; moves no pool
+
+VesselDestroyed (ledger action of a flight that destroyed another recording's ship; 2026-12-23)
+  ut:              double - the moment the ship was lost
+  recordingId:     string - the flight that destroyed it; empty when nothing was recording
+  lostRecordingId: string - the committed recording that left the ship in the world (one row per owning tree)
+  lostVesselGuid:  string - the lost ship's launch guid
+  vesselName:      string - the lost ship's name (diagnostic)
+  vesselPid:       uint - the lost live vessel's persistentId (with the guid, finds it in a restored world)
+  effect:          spawn evidence only: the lost ship is never spawned again, and after a rewind
+                   to before ut it is a ghost until then; moves no pool
 
 ResourceScanUnlocked (ledger action written when a resource scan unlocks a body or biome; owner ruling 2026-10-06)
   ut:             double - the unlock instant
