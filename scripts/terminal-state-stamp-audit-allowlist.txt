@@ -61,6 +61,9 @@ Source/Parsek/Recording/SplitRuleV4.cs | TerminalStateValue = b.TerminalStateVal
 # MissionLeg display DTOs built fresh for the Missions UI; they carry no crew end states.
 Source/Parsek/Missions/MissionComposition.cs | TerminalStateValue = isLast ? lastLeg.TerminalStateValue : null,
 Source/Parsek/Missions/MissionStructure.cs | TerminalStateValue = rec.TerminalStateValue,
+# The copy a race's shared mission file is written from: never in a store, and it carries no crew
+# end states, which are private (design-competitive-multiplayer.md 4.3).
+Source/Parsek/RaceExport/RaceTreeProjection.cs | TerminalStateValue = rec.TerminalStateValue,
 
 # ── In-game test fixtures ──────────────────────────────────────────────────────
 # InGameTests builds recordings from scratch in object initializers; a fixture stating its

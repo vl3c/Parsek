@@ -115,3 +115,6 @@ allow Source/Parsek/RaceWorld/RaceSitesWorld.Kerbin.cs PQSCity read only: where 
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs PQSCity the stock space center object stood at the race site and back (design 15.4)
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Move.cs SpaceCenter the same, the space center's cached position
 allow Source/Parsek/RaceWorld/RaceSitesWorld.Scenery.cs PQSCity read only: handed to RaceScenery as what the copies are taken from
+allow Source/Parsek/RaceExport/RaceExportSource.cs MissionStore reads a mission's name to share it; writes nothing
+allow Source/Parsek/RaceExport/RaceExportSource.cs InertRecordingTrees reads which missions this build could not read at load, to say they are not shared; writes nothing
+allow Source/Parsek/RaceExport/RacePublicNames.cs CrewReservationManager reads the stand-ins and the crew in a snapshot, whose names are never shared (R3E-02)
