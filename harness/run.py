@@ -1383,6 +1383,9 @@ class SelectionContext:
         # --stage-from: the save stage_fixture copies instead of the template
         # (a campaign runner's chained stage), checked by _stage_from_refusal.
         self.stage_from: Optional[str] = None
+        # --race-from: the race folder an earlier campaign stage left, for
+        # sharedFolder = "handover" (multiplayer T-50), checked by _race_from_refusal.
+        self.race_from: Optional[str] = None
         # --pair-dir / --pair-shared (multiplayer T-54): a pair child's barrier folder
         # (results/parallel/<run>/pairs/<group>) and the pair's shared folder
         # (<umbrella>/automation/rs/<run>/<group>), checked by _pair_args_refusal.
@@ -2327,7 +2330,15 @@ def stage_race_shared(spec: Dict, instance_dir: str, logger: HarnessLogger) -> b
                               "staging)" % (os.path.realpath(target), instance_dir))
         return False
     src = None
-    if source != hlib.RACE_SHARED_EMPTY:
+    if (source == hlib.RACE_SHARED_HANDOVER) != (_CTX.race_from is not None):
+        logger.error("Stage", "race shared folder: sharedFolder=%r and --race-from=%s go "
+                              "together; a lane that starts from another lane's folder flies "
+                              "only through tools/campaign_runner.py; aborting pre-boot "
+                              "(INVALID staging)" % (source, _CTX.race_from))
+        return False
+    if source == hlib.RACE_SHARED_HANDOVER:
+        src = _CTX.race_from
+    elif source != hlib.RACE_SHARED_EMPTY:
         if not hlib.is_race_fixture_path(source):
             logger.error("Stage", "race shared folder: sharedFolder=%r is not %r or %s<name>; "
                                   "aborting pre-boot (INVALID staging)"
@@ -4841,16 +4852,17 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
             folder_errors.extend(problems)
             folder = None
     saves: List[raceparse.RaceSaveInput] = []
+    host_ids = raceparse.host_flight_ids(spec, HARNESS_ROOT)
     if os.path.isdir(save_dir):
         files, problems = raceparse.read_save_tree(save_dir)
-        saves.append(raceparse.RaceSaveInput(run_save_name, files, problems))
+        saves.append(raceparse.RaceSaveInput(run_save_name, files, problems, host_ids))
     else:
         saves.append(raceparse.RaceSaveInput(run_save_name, None, ("no produced save",)))
     for snapshot_save_name, _suffix in hlib.spec_snapshot_saves(spec, run_save_name):
         named_dir = os.path.join(instance_dir, "saves", snapshot_save_name)
         if os.path.isdir(named_dir):
             files, problems = raceparse.read_save_tree(named_dir)
-            saves.append(raceparse.RaceSaveInput(snapshot_save_name, files, problems))
+            saves.append(raceparse.RaceSaveInput(snapshot_save_name, files, problems, host_ids))
         else:
             saves.append(raceparse.RaceSaveInput(snapshot_save_name, None,
                                                  ("no produced save",)))
@@ -9309,6 +9321,10 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
                              "tools/campaign_runner.py chained stage (<run>/<chain>/<stage>/in "
                              "under results/campaign/, with the runner's handover marker); "
                              "--slot or --lease only, one lane")
+    parser.add_argument("--race-from",
+                        help="the shared race folder a lane with sharedFolder = \"handover\" "
+                             "starts from: a tools/campaign_runner.py stage's race/ folder, "
+                             "with the runner's marker; --slot or --lease only, one lane")
     parser.add_argument("--pair-dir",
                         help="a paired lane's barrier folder (results/parallel/<run>/pairs/"
                              "<group>), handed by tools/parallel_runner.py; --slot only, one "
@@ -9336,9 +9352,10 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
             parser.error("--slot and --instance-dir are mutually exclusive")
     if args.tests_prebuilt and slot is None:
         parser.error("--tests-prebuilt is accepted only with --slot")
-    if args.stage_from and slot is None and not args.lease:
-        parser.error("--stage-from is accepted only with --slot or --lease (a campaign "
-                     "runner's child)")
+    for flag, value in (("--stage-from", args.stage_from), ("--race-from", args.race_from)):
+        if value and slot is None and not args.lease:
+            parser.error("%s is accepted only with --slot or --lease (a campaign "
+                         "runner's child)" % flag)
     if bool(args.pair_dir) != bool(args.pair_shared):
         parser.error("--pair-dir and --pair-shared go together")
     if args.pair_dir and slot is None:
@@ -9520,6 +9537,13 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
             return 2
         _CTX.stage_from = real
         logger.info("Select", "campaign handover accepted: --stage-from %s" % real)
+    if _arg_str(args, "race_from") and not (_CTX.lease_requested and not _CTX.lease_mode):
+        refusal, real = _race_from_refusal(args.race_from, selected_ids, runtime)
+        if refusal:
+            logger.error("Select", "refusing --race-from: %s" % refusal)
+            return 2
+        _CTX.race_from = real
+        logger.info("Select", "campaign handover accepted: --race-from %s" % real)
 
     if _arg_str(args, "pair_dir"):
         refusal = _pair_args_refusal(args.pair_dir, args.pair_shared, selected, umbrella_root)
@@ -9614,8 +9638,22 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: R
     folder, the save's persistent.sfs). A slot child's runner holds the machine
     lock, checked at every boundary; a leased run's holds its own lock under
     ``results/campaign/``, checked here."""
+    return _handover_refusal(campaign.stage_from_refusal, campaign.HANDOVER_FILE,
+                             "persistent.sfs", stage_from, selected_ids, runtime, env)
+
+
+def _race_from_refusal(race_from: str, selected_ids: Sequence[str], runtime: Runtime,
+                       env: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str]:
+    """``_stage_from_refusal`` for ``--race-from``."""
+    return _handover_refusal(campaign.race_from_refusal, campaign.RACE_HANDOVER_FILE,
+                             "race.cfg", race_from, selected_ids, runtime, env)
+
+
+def _handover_refusal(decide, marker_file: str, needed_file: str, path: str,
+                      selected_ids: Sequence[str], runtime: Runtime,
+                      env: Optional[Dict[str, str]]) -> Tuple[Optional[str], str]:
     env = os.environ if env is None else env
-    real = os.path.realpath(stage_from)
+    real = os.path.realpath(path)
     root = os.path.realpath(os.path.join(RESULTS_DIR, campaign.CAMPAIGN_RESULTS_DIRNAME))
     if _CTX.lease_mode:
         runner = slotrun.decide_runner_token(
@@ -9625,7 +9663,7 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: R
         if not runner.ok:
             return "no live campaign_runner.py --lease behind it: %s" % runner.reason, real
     try:
-        with open(os.path.join(os.path.dirname(real), campaign.HANDOVER_FILE), "r",
+        with open(os.path.join(os.path.dirname(real), marker_file), "r",
                   encoding="utf-8") as fh:
             marker = json.load(fh)
     except (OSError, ValueError):
@@ -9634,10 +9672,10 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: R
     def norm(p: str) -> str:
         return os.path.normcase(p).replace(os.sep, "/")
 
-    refusal = campaign.stage_from_refusal(
+    refusal = decide(
         norm(real), norm(root), list(selected_ids), _CTX.slot_mode or _CTX.lease_mode,
         env.get(slotrun.RUNNER_TOKEN_ENV), marker,
-        os.path.isfile(os.path.join(real, "persistent.sfs")))
+        os.path.isfile(os.path.join(real, needed_file)))
     return refusal, real
 
 

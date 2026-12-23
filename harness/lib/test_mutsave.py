@@ -458,7 +458,7 @@ class RaceLeakMutatorTests(unittest.TestCase):
                 report = fh.read()
             self.assertIn("RACE-x", report)
             ref = mutation_check.discover([tmp])[0]
-            folder, saves = mutation_check.read_race_inputs(ref)
+            folder, saves = mutation_check.read_race_inputs(ref, spec)
             self.assertEqual([rid + "_save", rid + "_save-b"], [s.label for s in saves])
             lane = mutlib.check_race_lane(spec, "t", folder, saves)
             self.assertEqual(mutlib.BASELINE_GREEN, lane.baseline, lane.baseline_reasons)

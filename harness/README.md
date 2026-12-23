@@ -2747,6 +2747,16 @@ cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --n
   exits 2 before any lane flies, and the flag without `--slot` or `--lease` is a
   usage error. `stage_fixture` then copies
   that folder in place of the template, under the spec's own leaf.
+- **A race folder** passes the same way beside the save (multiplayer T-50). A stage whose spec has
+  `[fixture.race] sharedFolder = "handover"` names with `raceFrom = "<spec id>"` the lane, of any
+  chain, whose shared folder it starts from; key and spec go together or the ladder is refused, and
+  so are a source without a race folder and a range that leaves the source out. It waits for that
+  lane as for an `after`. The runner takes the folder from the run's own snapshot
+  (`results/<runId>_race`) through `harvest_bdock_station.write_race_folder`, so with every check
+  of `--race-folder`, into the source's `out-race/race/`; a folder it refuses breaks the chain
+  there. The waiting stage gets a copy as `race/` beside its `in/`, with the marker
+  `race-handover.json`, and its child runs `run.py ... --race-from <stage>/race`, accepted on the
+  same terms as `--stage-from` (`campaign.race_from_refusal`).
 - **A broken chain.** A stage that is not green, a green stage whose run left
   no snapshot, or a harvest gate that refuses breaks its chain there: later
   stages never fly, so none stages a stale save. `campaign.txt` (rewritten after
@@ -2786,6 +2796,8 @@ cd harness && python tools/campaign_runner.py run --lease --ladder cs-career --n
   chains. Past CS-6 a chained replay can red on count windows read off the
   committed hosts (todo CS-LADDER-CHAIN-PINS).
 
+- **The race ladder** `campaigns/race-mun.toml` is generated; see the next section.
+
 Decisions: `lib/campaign.py`; tests: `lib/test_campaign.py`, whose shell smoke
 drives the real runner, the real harvest and run.py's own `--stage-from` check
 and `stage_fixture` over a fake child (`lib/_fake_campaign_child.py`): the
@@ -2794,6 +2806,44 @@ snapshot, every snapshot and instance save overwritten mid-chain, and two
 chains on two slots. `lib/test_campaign_lease.py` flies the leased route through
 the real `run.py --lease` over the fake KSP (`lib/_fake_lease_child.py`), with
 the lease released, expired, re-pinned or refused at each point.
+
+#### The race campaign (`tools/build_race_campaign.py`, multiplayer T-50)
+
+Two scripted players fly the scripted career's own flights in one race, in turn on one install:
+`RCA-k` is Ana's (the stock space center), `RCB-k` Bob's (site 2). Nobody writes these specs. The
+schedule `campaigns/schedules/<name>.toml` says who flies which CS stages on which day, and the
+command writes one spec per lane and the ladder:
+
+```
+cd harness && python tools/build_race_campaign.py            # write what changed
+cd harness && python tools/build_race_campaign.py --check    # exit 1 when a file is old
+python tools/ksp_lease.py claim --owner <task> --profile stock-tree
+python provision/provision.py --profile stock-tree --lease
+python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
+```
+
+- **A lane** is its CS spec as that spec is today: steps, mission parameters, counts, log patterns.
+  Added are the race folder and the player's overlay; an exchange with the board read back after the
+  load (`<mark>-synced`) and after the flight's commit (`<mark>-shared`), and one before the save;
+  a `WarpToUT` in the Space Center to the launch day, before the editor; and, with `look`, a warp on
+  the pad to a moment of a rival's flight, whose ghost must be in the air (`<mark>-looked`). Stages
+  that only act in the Space Center are folded into the next lane that flies.
+- **A change** of a CS spec or of the schedule reds `lib/test_race_campaign.py`, which compares every
+  generated file byte for byte, until the command has run again. The keys are explained in the
+  schedule itself. A schedule is refused with every problem named, among them two dates for one row
+  less than a day apart, since who holds the row would then hang on the flight.
+- **The board patterns follow from the days**: who holds what at each exchange, and one `Holder
+  changed:` line for each row that is not as the player was last told. `gate` says up to which
+  exchange they are required.
+- **The leak scan is armed; the structure facets report.** The flights the campaign fixture already
+  holds are in both saves and both players share them, so they count as nobody's
+  (`raceparse.host_flight_ids`); a rival's own flight still reds.
+- **A lane that has not flown** (`status` holds NEVER FLOWN) requires `passed=[1-9][0-9]*` of its batch
+  and is in `INTERIM_PIN_IDS`; once the status in the schedule says otherwise the CS spec's own
+  split is written.
+
+xUnit `RaceCampaignLaneLogTests` matches every race pattern with lines the game's own code makes for
+the three turns, and proves that 15 kinds of defect turn a lane red.
 
 ### Reviewing a run
 
@@ -3743,7 +3793,7 @@ may name:
 
 ```toml
 [fixture.race]
-sharedFolder = "empty"                  # or "fixtures/race/<name>", or "pair"
+sharedFolder = "empty"                  # or "fixtures/race/<name>", "handover" or "pair"
 ```
 
 `"pair"` is for a paired lane only (see "Paired lanes" under "Parallel runs"):
@@ -3758,6 +3808,10 @@ the rest of this section's staging rules do not apply.
   is refused by the validator (`hlib.validate_race_fixture`, called from
   `validate_spec` with the committed set `run.list_race_fixtures()`). The folders,
   what is in each and how they are written again: `fixtures/race/README.md`.
+- `"handover"` copies the folder another lane of a campaign left ("Campaign chains", `raceFrom`),
+  which only `run.py --race-from` names, so such a lane flies only through the campaign runner;
+  by hand it ends `INVALID(staging)` before the game starts, and so does any other race lane
+  that is given a folder.
 - The placeholder `${raceShared}` is substituted as a WHOLE seam-step arg value
   with the absolute path of `<instance>/rs/0` (`hlib.race_shared_dir`). It is
   short on purpose (Windows path length), inside the target instance (the
@@ -4574,6 +4628,8 @@ added here in the same commit.
 `test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. It also reads the format numbers, `CreatorSlot`, the `copiedOut` note of `OwnMirrorIndex.cs` and the `MISSION` / `treeId` names the scan goes by. A new shared key is added there in the same commit.
 
 `test_racestructure.RaceSourceSyncTests` reads `StandingCodec*.cs`, `RaceManifest.cs`, `RaceLink.cs`, `RaceFormat.cs`, `RaceFileNames.cs`, `OwnMirror.cs` and `RaceLookTable.cs` under `Source/Parsek/RaceCore/` and `RaceExport/RaceExportSource.cs` for the names and limits `racestructure.py` reads a standing by; its other cells read the race and the save of `Source/Parsek.Tests/Fixtures/FormatGolden/v5`. A new race format updates the reader in the same commit.
+
+`RaceCampaignLaneLogTests` (xUnit) reads the generated `RCA-*` and `RCB-*` specs, so a race pattern changed in `lib/racecampaign.py` is held against the C# that writes its line.
 
 `test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
 

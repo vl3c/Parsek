@@ -791,6 +791,16 @@ class FilesOfOthersTests(_FolderCase):
         self.assert_clean(report)
         self.assertEqual(3, len(report.unjudged), report.unjudged)
 
+    # ----- players who start from one campaign fixture -----
+
+    def test_a_flight_of_the_host_fixture_is_every_players_own(self):
+        shared = folder(second_flight=FLIGHT, second_mission=MISSION)
+        bobs = rf.SaveFacts("s", BOB, committed=frozenset((FLIGHT, MISSION)))
+        self.assertEqual({rf.LEAK_RIVAL}, {f.leak for f in rf.scan_folder(shared, [bobs]).findings})
+        host = rf.SaveFacts("s", BOB, committed=frozenset((FLIGHT, MISSION)),
+                            host=frozenset((FLIGHT, MISSION)))
+        self.assert_clean(rf.scan_folder(shared, [host]))
+
     # ----- what a finding prints -----
 
     def test_no_finding_prints_the_private_value(self):

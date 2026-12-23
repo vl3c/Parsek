@@ -7,6 +7,7 @@ shared folder").
 
 | Folder | What it is | Made by |
 |---|---|---|
+| `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(false)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
@@ -18,6 +19,7 @@ shared folder").
 - The players have the sites and looks a race gives them: Ada, the creator, the stock space
   center (0) and the white suit, Bela 1, Cora 2. Each flight takes off from its player's own
   pad. A lane's own player joins as the next one and gets the next site.
+- Bob of `campaign-start` is the exception: the campaign's second player has site 2 and the look 1.
 - Every race is a test game. Its content facts are the ones of the test library, not those of an
   install.
 - Never edit a file here by hand. The builders are in

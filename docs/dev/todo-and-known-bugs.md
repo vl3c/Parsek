@@ -2780,6 +2780,25 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
+## MP-RACE-CAMPAIGN: two scripted careers in one race, lanes RCA-k and RCB-k [GENERATOR AND THE FIRST THREE LANES BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-50-campaign-generator`; multiplayer T-50, T-53; test only, no player-visible change]
+
+`harness/tools/build_race_campaign.py` writes the lanes and their ladder from a schedule and the CS
+specs (`harness/README.md` "The race campaign"). Ana orbits Kerbin on day 3, Bob on day 2, so both
+rows of that flight change hands, and Ana reads it at the start of her Mun flyby.
+
+Owed:
+
+- **The flights (T-53):** `campaign_runner.py run --lease --ladder race-mun --name <run>` on one leased
+  `stock-tree` copy, about 50 minutes (860 + 860 + 1195 s from the CS p50s, and the exchanges).
+  Watch for: Bob's money and science at site 2, whose margins were measured at site 0; stock's pad
+  name at the moved site; and the ghost read of RCB-1, 400 s after Ana's launch.
+- **Then:** a green lane's `status` in `campaigns/schedules/race-mun.toml` is changed, which writes the
+  CS spec's own batch split, and its id leaves `INTERIM_PIN_IDS`; the structure facets are armed after
+  two reading runs.
+- **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are rows of the schedule; RCA-2's
+  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys and T-55's
+  variants are flights the CS specs do not have, so the generator needs a step table for them first.
+
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana

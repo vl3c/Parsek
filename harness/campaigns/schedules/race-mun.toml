@@ -1,0 +1,80 @@
+# The race campaign: two players fly the scripted career's own flights in one race
+# (multiplayer T-50, docs/dev/plans/multiplayer/test-and-harness.md, section 4b).
+#
+# tools/build_race_campaign.py reads this table and the CS specs it names, and writes
+# scenarios/<lane id>.toml for each lane and the ladder campaigns/race-mun.toml. Change this
+# table or the CS spec, never a generated file, then run
+#
+#   cd harness && python tools/build_race_campaign.py
+#
+# lib/racecampaign.py holds the rules. The keys of a lane:
+#   player    whose turn it is; a player's lanes chain, each on the save of the one before
+#   from      CS stages in order. The last one flies; of those before it, which only act in
+#             the Space Center, the lane takes over what they do before their editor visit
+#   day       the Kerbin day of the launch, from 1, and `second` the time of that day: the
+#             host fixture's own, so the sun and the KSC stand as in the single-player lane.
+#             Rivals reach one first a day apart or more, so who holds it is exact
+#   folder    the shared folder the lane starts from: "start", or an earlier lane's
+#   takes     the rows of the ladder the flight reaches
+#   gate      up to where the race patterns are required: "synced" (what the player finds
+#             after loading) or "shared" (their own flight on the board as well)
+#   look      optional: seconds after the launch of a rival's lane to warp to on the pad,
+#             after the ground truth, and look for that rival's ghost in the air
+
+schema = 1
+name = "race-mun"
+description = "Two careers in one race on one install, in turn: Ana at the stock KSC, Bob at site 2."
+startFolder = "fixtures/race/campaign-start"
+overlay = "fixtures/race-overlay/cs-career"
+
+[harvest]
+keepParsek = true
+allowNoVessel = true
+expectMode = "CAREER"
+
+[[player]]
+name = "Ana"
+id = "p_11111111111111111111111111111111"
+slot = 0
+
+# Player B flies from a moved site (stage S3, multiplayer R2-12).
+[[player]]
+name = "Bob"
+id = "p_22222222222222222222222222222222"
+slot = 2
+
+[[lane]]
+id = "RCA-1-first-orbit"
+player = "Ana"
+from = ["CS-4-career-orbit-return"]
+day = 3
+second = 360
+folder = "start"
+takes = ["ReachedSpace", "Kerbin/Orbit"]
+gate = "shared"
+status = "AUTHORED 2026-12-23, NEVER FLOWN"
+
+[[lane]]
+id = "RCB-1-earlier-orbit"
+player = "Bob"
+from = ["CS-4-career-orbit-return"]
+day = 2
+second = 360
+folder = "RCA-1-first-orbit"
+takes = ["ReachedSpace", "Kerbin/Orbit"]
+gate = "shared"
+status = "AUTHORED 2026-12-23, NEVER FLOWN"
+# CS-4 is in orbit from 180 s to 580 s after its launch.
+look = { lane = "RCA-1-first-orbit", after = 400 }
+
+[[lane]]
+id = "RCA-2-mun-flyby"
+player = "Ana"
+from = ["CS-4b-career-tracking-station", "CS-5-career-mun-flyby"]
+day = 5
+second = 1400
+folder = "RCB-1-earlier-orbit"
+takes = ["Mun/Flyby"]
+# T-56 and T-57 need the rest: arming it is a change here.
+gate = "synced"
+status = "AUTHORED 2026-12-23, NEVER FLOWN"
