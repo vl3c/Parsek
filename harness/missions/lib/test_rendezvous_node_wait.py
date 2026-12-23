@@ -386,6 +386,16 @@ class RunnerTests(unittest.TestCase):
         c.perform(Action(mlib.ACTION_MJ_SET_NODE_AUTOWARP, 1.0))
         self.assertIs(True, ne.autowarp)
 
+    def test_set_docking_speed_leaves_the_autopilot_running(self):
+        c = mission_runner.KrpcMissionControl(use_mechjeb=True)
+        dk = types.SimpleNamespace(speed_limit=1.0, enabled=True)
+        c._mechjeb = types.SimpleNamespace(docking_autopilot=dk)
+        vessel = types.SimpleNamespace(control=types.SimpleNamespace())
+        c._conn = types.SimpleNamespace(
+            space_center=types.SimpleNamespace(active_vessel=vessel))
+        c.perform(Action(mlib.ACTION_MJ_SET_DOCKING_SPEED, 0.5))
+        self.assertEqual((0.5, True), (dk.speed_limit, dk.enabled))
+
     def test_closest_approach_read(self):
         c = mission_runner.KrpcMissionControl(use_mechjeb=True)
         tgt_orbit = object()

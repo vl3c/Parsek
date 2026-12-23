@@ -75,6 +75,8 @@ namespace Parsek.Tests
             int unit = body.IndexOf("TryResolveUnitMemberPlaybackUTForWatch", StringComparison.Ordinal);
             int loop = body.IndexOf("TryComputeLoopPlaybackUTForWatch", StringComparison.Ordinal);
             Assert.True(unit >= 0 && loop > unit);
+            // Of a mission's overlapping copies the state's own clock is read, not the newest one's.
+            Assert.Contains("currentState != null ? currentState.loopCycleIndex : -1", body);
         }
     }
 }

@@ -1,0 +1,159 @@
+schema = 1
+id = "MRW-19-rewatch-put-back-held-file"
+# =====================================================================================
+# A SAVE THAT A CRASHED REWATCH LEFT OPENS ONLY ONCE IT IS BACK.
+#
+# LIVE-PROVEN 2026-12-22 on its first flight (PASS attempt 1 on 1130ec69b; todo
+# REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START, docs/dev/design-mission-rewatch.md 6.4):
+# `Load refused folder=b1-pad-craft ... file=persistent.loadmeta held=True`, REJECTED, then
+# `Put-back finished ... result=PutBack refusedLoads=1`, careers equal. The old code 154399c47
+# read as below: INVALID, boot 2's first LoadGame answered OK in the rewound world (UT 3.6),
+# `Return restore failed ... Sharing violation`.
+#
+# THE CASE: KSP dies mid-rewatch, and at the next start another program (a sync tool, a virus
+# scan) has one of the save's files open. MRW-4's two-boot shape, with `relaunchHoldFile =
+# "persistent.loadmeta"`: run.py opens that file with no sharing between the boots and lets it
+# go once boot 2's first LoadGame has answered. The visit rewrites it (every save of
+# persistent.sfs writes it), so the put-back needs it, and it sorts before persistent.sfs.
+#
+# OLD CODE (red): the main menu's recovery stops at the held file and only logs it; the first
+# boot 2 LoadGame answers OK in the rewound world where this lane expects REJECTED, so the
+# attempt is INVALID at that step, and no `Load refused` line exists.
+#
+# NEW CODE (green):
+#   1. The recovery cannot put the save back yet: persistent.sfs is untouched (it goes last),
+#      the save waits (`recovery: folder=... is not back yet`).
+#   2. LoadGame at the main menu of a waiting save presses stock's own Load callback
+#      (MainMenu.OnLoadDialogFinished), where the gate's patch sits: refused with the one
+#      message, REJECTED rewatch-put-back-waiting, the menu stays. This is the only proof that
+#      the patch works in the game (the xUnit cells reach the gate, not the patched method).
+#   3. The file is free: the same LoadGame puts the save back first, then stock reads it, and
+#      it equals the save before the entry (careerCompare, gating).
+#
+# HOST and every step up to the abandon: MRW-4's (B1's pad hop on `b1-pad-craft`).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: MRW-4 cannot carry it, its recovery must finish at the menu with nothing held.
+#   2 no idle waits: none; the relaunch waits for the exit (bounded at 120 s).
+#   3 minimal dwells: no warp; the abandon follows the start.
+#   4/5 not applicable.
+#   6 fail fast: retry "none"; an unexpected OK stops the drive.
+#   7 tight windows: one refused load, the file and the folder pinned.
+#   8 tier: operator, like MRW-4 (488-705 s measured, two boots).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch crash recovery with a file in use on b1-pad-craft (two boots): B1's pad hop, Rewatch op=start then op=abandon quits mid-rewatch; run.py holds persistent.loadmeta open across the relaunch, so boot 2's main menu cannot put the save back and its Load is refused with one message (REJECTED rewatch-put-back-waiting); with the file free the next Load puts the save back first and opens it equal to the save before the entry (careerCompare). LIVE-PROVEN 2026-12-22."
+instanceProfile = "stock-minimal"
+tags = ["MRW-19", "rewatch", "two-boot", "relaunch", "crash-recovery", "save-compare", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: boot 1 LoadGame 240 + mission 900 + ExitToSpaceCenter 120 + SaveGame
+# 120 + Rewatch start 300 + status + abandon + the exit wait 120; boot 2's boot and
+# two LoadGames 600 + SaveGame 120 + FlushAndQuit; about 2600; runtime 3000.
+steps = [
+  # ---- boot 1 ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 900 },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # The reference save: the save as it stands before the entry.
+  { cmd = "SaveGame",          args = { name = "mrw19-ref" },                               expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },                   expect = "OK", budget = 300 },
+  # The start's OK is state=Watching with the drone adopted; status reads it once more.
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  # Boot 1 ends here: OK, then the game quits mid-rewatch keeping the return point.
+  { cmd = "Rewatch",           args = { op = "abandon" },                                  expect = "OK", relaunchAfter = "exit", relaunchHoldFile = "persistent.loadmeta" },
+  # ---- boot 2: the save is not back yet, so the main menu's Load refuses it ----
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "REJECTED", budget = 300 },
+  # run.py let the file go once that step answered: this Load finishes the put-back, then opens.
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",          args = { name = "mrw19-after" },                             expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 1400
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 360
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw19-ref", candidate = "mrw19-after" } ]
+# MRW-1's flights compared 5 kerbals, 1 vessel and 6 milestones on this host.
+minCompared = { kerbals = 5, vessels = 1, milestones = 6 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until a reading run matches it: the hop's one committed tree.
+gating         = false
+committedTrees = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # Boot 1.
+  "\\[Rewatch\\] Return point saved folder=b1-pad-craft files=[1-9][0-9]* bytes=[0-9]+ ms=[0-9]+ ",
+  "\\[Rewatch\\] Rewinding mission=[0-9a-z_]+ root=[0-9a-z_]+ save=parsek_rw_",
+  "\\[Rewatch\\] Entering drone=[0-9]+ body=Kerbin ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "rewatch abandon: OK, then the game quits mid-rewatch",
+  "\\[Rewatch\\] Quit state=[A-Za-z]+: the seam's abandon keeps the return point for the next start's recovery",
+  # Boot 2: not back at the main menu, one refused load, then put back and opened.
+  "\\[Rewatch\\] recovery: folder=b1-pad-craft is not back yet; it loads only once it is",
+  "\\[Rewatch\\] Load refused folder=b1-pad-craft from=menu-load try=1 file=persistent\\.loadmeta held=True",
+  "loadgame stock-load press refused save=b1-pad-craft stillWaiting=True",
+  "\\[Rewatch\\] Recovered unfinished rewatch folder=b1-pad-craft restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True",
+  "\\[Rewatch\\] Put-back finished folder=b1-pad-craft from=menu-load result=PutBack refusedLoads=1 lastTry=False",
+  "loadgame stock-load press accepted save=b1-pad-craft startScene=SPACECENTER",
+  # In this order, and nothing leaves the main menu between the refusal and the put-back.
+  "(?s)\\[Rewatch\\] Quit state=(?:(?!\\[Rewatch\\] (?:Leave reason=|Return restore )).)*?\\[harness\\] ---- relaunch: boot 2 .*?\\[Rewatch\\] Load refused folder=(?:(?!Scene Change : From MAINMENU to ).)*?\\[Rewatch\\] Put-back finished folder=.*?Scene Change : From MAINMENU to ",
+]
+forbidden = [
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  # The abandon bypasses the leave path, so boot 1 never leaves and never restores (the
+  # order above). Not forbidden: `Return restore failed` and one `verified=False` line, which
+  # the refused tries of boot 2 write.
+  "\\[Rewatch\\] Leave reason=",
+  "\\[Rewatch\\] Return restore folder=",
+  "\\[Rewatch\\] Quit restore done",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ phase=[A-Za-z]+ was written by this game session",
+  "\\[Rewatch\\] recovery: folder=[^ ]+ changed before the visit started",
+  "\\[Rewatch\\] recovery: unreadable return point",
+  "\\[Rewatch\\] recovery threw ",
+  # One refusal, never a second one, never the last try, never the scene gate's backstop.
+  "\\[Rewatch\\] Load refused [^\\n]* try=[2-9]",
+  "\\[Rewatch\\] Put-back finished [^\\n]* (?:lastTry=True|result=(?:PutBackPartly|KeptAside|Nothing))",
+  "\\[Rewatch\\] Scene load refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

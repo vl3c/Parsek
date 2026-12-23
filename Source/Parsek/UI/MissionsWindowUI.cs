@@ -720,6 +720,7 @@ namespace Parsek
         private string renamingMissionText = "";
         private bool renamingMissionFocused;
         private Rect activeMissionRenameRect;
+        private string missionRenameCommitQueuedFor;
         private string lastClickedMissionId;
         private float lastMissionClickTime;
         private const float DoubleClickThreshold = 0.3f;
@@ -731,6 +732,7 @@ namespace Parsek
         private string renamingVesselText = "";
         private bool renamingVesselFocused;
         private Rect activeVesselRenameRect;
+        private string vesselRenameCommitQueuedFor;
         private string lastClickedVesselKey;
         private float lastVesselClickTime;
 
@@ -1247,16 +1249,15 @@ namespace Parsek
                 CancelEditsForRewatch();
 
             // Click outside an active rename field -> commit (mirrors the recordings
-            // window's defocus handling).
-            if (Event.current.type == EventType.MouseDown && renamingMissionId != null
-                && activeMissionRenameRect.width > 0
-                && !activeMissionRenameRect.Contains(Event.current.mousePosition))
+            // window's defocus handling), on the next Layout pass: a new name re-sorts the
+            // mission blocks, which draw different numbers of rows.
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref missionRenameCommitQueuedFor, renamingMissionId, activeMissionRenameRect))
             {
                 CommitMissionRenameById(renamingMissionId);
             }
-            if (Event.current.type == EventType.MouseDown && renamingVesselKey != null
-                && activeVesselRenameRect.width > 0
-                && !activeVesselRenameRect.Contains(Event.current.mousePosition))
+            if (EditFieldClickAway.TakeCommitOnLayout(
+                    ref vesselRenameCommitQueuedFor, renamingVesselKey, activeVesselRenameRect))
             {
                 CommitVesselRowRename();
             }
@@ -1293,8 +1294,8 @@ namespace Parsek
                     CommitMissionLoopPeriodEdit(null);
                 }
             }
-            else if (Event.current.type == EventType.MouseDown && loopPeriodFocusedMissionId != null
-                && !loopPeriodEditRect.Contains(Event.current.mousePosition))
+            else if (loopPeriodFocusedMissionId != null
+                && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
             {
                 CommitMissionLoopPeriodEdit(FindMissionById(loopPeriodFocusedMissionId));
             }

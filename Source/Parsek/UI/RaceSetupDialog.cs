@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using KSP.Localization;
 using TMPro;
 using UnityEngine;
@@ -23,6 +24,9 @@ namespace Parsek
         /// <summary>What Start New did before ours: stock's own new game window, or another mod's.</summary>
         void OpenStockNewGame();
 
+        /// <summary>A search through this PC's saves for the Continue page.</summary>
+        RaceSaveScan FindSaves();
+
         /// <summary>False when this game version has no known way to open a save from here.</summary>
         bool CanContinue { get; }
 
@@ -43,7 +47,7 @@ namespace Parsek
     ///
     /// <para>If a page cannot be built, stock's own new game window opens in its place.</para>
     /// </summary>
-    internal sealed class RaceSetupDialog
+    internal class RaceSetupDialog
     {
         private const string Tag = "StartNew";
         internal const string LockId = "ParsekRaceSetup";
@@ -66,8 +70,11 @@ namespace Parsek
         private MenuNavigation keys;
         private DialogGUIButton firstKey;
         private bool multiplayerPicked;
-        /// <summary>Whether stock was asked for a window and has not returned it: a half-built one may stand.</summary>
-        private bool spawning;
+        /// <summary>
+        /// A window is being made. Stock's <c>SpawnPopupDialog</c> runs the new window's update before it
+        /// returns it, and what that update does must not replace the window under it.
+        /// </summary>
+        private bool opening;
         private RaceSaveScan scan;
         private RaceSaveRow picked;
 
@@ -84,8 +91,13 @@ namespace Parsek
         /// <summary>Whether the page still waits for something it shows.</summary>
         internal bool Busy => Page == RaceSetupPage.Continue && !scan.Done;
 
+        /// <summary>A save of a newer Parsek, or a broken one, is listed and never loads.</summary>
+        private bool CanLoad => picked != null && picked.Loads && host.CanContinue;
+
         internal void Press(RaceSetupAct act)
         {
+            if (act == RaceSetupAct.Load && !CanLoad)
+                return;
             RaceSetupPage from = Page, to = RaceSetupFlow.Next(from, act);
             if (to == from)
                 return;
@@ -112,21 +124,12 @@ namespace Parsek
                 }
                 return;
             }
-            try
+            if (to == RaceSetupPage.Continue)
             {
-                InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
-                if (to == RaceSetupPage.Continue)
-                {
-                    scan = RaceSaveScan.OfThisGame();
-                    picked = null;
-                }
-                Show();
+                scan = null;
+                picked = null;
             }
-            catch (Exception ex)
-            {
-                OpenStockInstead(ex);
-            }
-            Dismiss(old);
+            ShowOrStock(old);
         }
 
         /// <summary>Closes whatever is open, for a main menu that goes away.</summary>
@@ -135,17 +138,27 @@ namespace Parsek
             Press(RaceSetupAct.Cancel);
         }
 
-        private static void Dismiss(PopupDialog window)
+        /// <summary>
+        /// Shows the current page in place of <paramref name="old"/>; stock's window when that fails.
+        /// The old window goes either way: nothing on it leads anywhere any more.
+        /// </summary>
+        private void ShowOrStock(PopupDialog old)
         {
-            if (window != null)
-                window.Dismiss();
+            try
+            {
+                Show();
+            }
+            catch (Exception ex)
+            {
+                OpenStockInstead(ex, old);
+                return;
+            }
+            Dismiss(old);
         }
 
-        private void OpenStockInstead(Exception ex)
+        private void OpenStockInstead(Exception ex, PopupDialog old)
         {
             ParsekLog.Error(Tag, "Setup page " + Page + " could not be shown, stock's new game window opens: " + ex);
-            PopupDialog broken = Popup;
-            string name = NamePrefix + Page;
             Popup = null;
             Page = RaceSetupPage.Closed;
             try
@@ -155,9 +168,7 @@ namespace Parsek
             finally
             {
                 InputLockManager.RemoveControlLock(LockId);
-                Dismiss(broken);
-                if (spawning)
-                    PopupDialog.DismissPopup(name);
+                Dismiss(old);
             }
         }
 
@@ -167,12 +178,34 @@ namespace Parsek
         private void Show()
         {
             Popup = null;
-            spawning = false;
             keys = null;
             firstKey = null;
             typedText.Clear();
+            InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
             art = host.ReadArt();
+            if (Page == RaceSetupPage.Continue && scan == null)
+                scan = host.FindSaves();
+            opening = true;
+            try
+            {
+                Popup = OpenWindow();
+            }
+            finally
+            {
+                opening = false;
+            }
+        }
 
+        // The two moves only a running game can make; the xUnit suite puts its own in their place.
+
+        protected virtual void Dismiss(PopupDialog window)
+        {
+            if (window != null)
+                window.Dismiss();
+        }
+
+        protected virtual PopupDialog OpenWindow()
+        {
             string title;
             float height = 0f;
             List<DialogGUIBase> parts;
@@ -203,10 +236,23 @@ namespace Parsek
             var dialog = new MultiOptionDialog(NamePrefix + Page, "", title, art.Skin, new Rect(0.5f, 0.5f, Width, 100f), page);
             if (Busy)
                 dialog.OnUpdate = Search;
-            spawning = true;
-            PopupDialog window = PopupDialog.SpawnPopupDialog(centre, centre, dialog, false, art.Skin);
-            spawning = false;
-            Popup = window;
+            PopupDialog window;
+            try
+            {
+                window = PopupDialog.SpawnPopupDialog(centre, centre, dialog, false, art.Skin);
+                Finish(window);
+            }
+            catch
+            {
+                // A half-built window may stand, and stock has not handed it over.
+                PopupDialog.DismissPopup(dialog.name);
+                throw;
+            }
+            return window;
+        }
+
+        private void Finish(PopupDialog window)
+        {
             window.OnDismiss = () =>
             {
                 if (ReferenceEquals(Popup, window))
@@ -216,11 +262,31 @@ namespace Parsek
             // Names other people typed are shown as they are, never read as text styles.
             foreach (DialogGUILabel label in typedText)
                 label.text.richText = false;
+            // Unity's ToggleGroup.Start turns its first toggle on when none is, greyed or not.
+            foreach (ToggleGroup group in window.GetComponentsInChildren<ToggleGroup>(true))
+                group.allowSwitchOff = !group.AnyTogglesOn();
+            ListsToTop(window);
 
             keys = MenuNavigation.SpawnMenuNavigation(window.gameObject, Navigation.Mode.Automatic, hasText: true, limitCheck: true);
             // The first arrow key would land on the first button, also when it is greyed.
             if (firstKey != null)
                 keys.SetLastItemSelected(keys.selectableItems.IndexOf(firstKey.uiItem.GetComponent<Selectable>()));
+        }
+
+        /// <summary>
+        /// Stock puts a new list at its top before the rows have their size (decompiled KSP 1.12.5,
+        /// <c>DialogGUIScrollList.Create</c>), and the content then grows about its pivot, so the first
+        /// rows can end above the edge. Here it grows down from its top, and goes there once it has its size.
+        /// </summary>
+        private static void ListsToTop(PopupDialog window)
+        {
+            ScrollRect[] lists = window.GetComponentsInChildren<ScrollRect>(true);
+            foreach (ScrollRect list in lists)
+                list.content.pivot = new Vector2(list.content.pivot.x, 1f);
+            if (lists.Length > 0)
+                Canvas.ForceUpdateCanvases();
+            foreach (ScrollRect list in lists)
+                list.verticalNormalizedPosition = 1f;
         }
 
         /// <summary>The window went without us (the scene ended, or a mod closed every popup): a lock left behind would keep the menu dead.</summary>
@@ -275,8 +341,6 @@ namespace Parsek
                 parts.Add(WhiteLabel(NoGames));
             else
             {
-                if (picked == null)
-                    picked = scan.Rows.Find(row => row.Loads);
                 var rows = new DialogGUIToggle[scan.Rows.Count];
                 for (int i = 0; i < rows.Length; i++)
                     rows[i] = SaveRow(scan.Rows[i]);
@@ -288,26 +352,29 @@ namespace Parsek
                     parts.Add(WhiteLabel(UseResumeSaved));
             }
             DialogGUIButton load = Button("Load", RaceSetupAct.Load);
-            load.OptionInteractableCondition = () => picked != null && host.CanContinue;
+            load.OptionInteractableCondition = () => CanLoad;
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), load));
             return parts;
         }
 
         /// <summary>Runs in the window's own update, so it ends with the window.</summary>
-        private void Search()
+        internal void Search()
         {
-            if (!Busy)
+            if (!Busy || opening)
                 return;
             try
             {
                 scan.ReadNext();
-                if (scan.Done)
-                    Show();
+                if (!scan.Done)
+                    return;
+                picked = scan.Rows.Find(row => row.Loads);
             }
             catch (Exception ex)
             {
-                OpenStockInstead(ex);
+                OpenStockInstead(ex, Popup);
+                return;
             }
+            ShowOrStock(Popup);
         }
 
         private DialogGUIToggleButton SaveRow(RaceSaveRow row)
@@ -327,14 +394,23 @@ namespace Parsek
             return button;
         }
 
-        private void OnRow(RaceSaveRow row, bool on)
+        internal void OnRow(RaceSaveRow row, bool on)
         {
-            if (!on)
+            if (!on || !row.Loads)
                 return;
             picked = row;
-            // As in stock's Resume Saved list: a double click, or Enter on the row that is picked, loads.
-            if (host.CanContinue && (Mouse.Left.GetDoubleClick(true) || (keys != null && keys.SumbmitOnSelectedToggle())))
+            if (CanLoad && AskedToLoad())
                 Press(RaceSetupAct.Load);
+        }
+
+        /// <summary>
+        /// As in stock's Resume Saved list: a double click, or Enter on the row that is picked, loads.
+        /// Kept out of its caller, which a test runs without Unity.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private bool AskedToLoad()
+        {
+            return Mouse.Left.GetDoubleClick(true) || (keys != null && keys.SumbmitOnSelectedToggle());
         }
 
         internal static string DetailLine(RaceSaveRow row, Func<string, string> modeText)

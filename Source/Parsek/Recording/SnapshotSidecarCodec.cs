@@ -37,6 +37,12 @@ namespace Parsek
         private const string FallbackNodeName = "SNAPSHOT";
         private const int HeaderByteCount = 4 + sizeof(int) + sizeof(int) + sizeof(byte) + sizeof(int) + sizeof(int) + sizeof(uint);
         private const int MaxPayloadBytesLimit = 16 * 1024 * 1024;
+        internal const int MaxUntrustedDepth = 64;
+        internal const int MaxUntrustedNodes = 200000;
+        internal const int MaxUntrustedLines = 500000;
+        internal const int MaxUntrustedLineBytes = 1024 * 1024;
+        internal const int MaxUntrustedValuesPerNode = 2000;
+        internal const int MaxUntrustedReshapedLines = 100;
 
         internal static int CurrentVersion => CurrentFormatVersion;
         internal static string CurrentEncodingLabel => "DeflateV1";
@@ -122,9 +128,106 @@ namespace Parsek
         internal static bool TryLoad(string path, out ConfigNode node, out SnapshotSidecarProbe probe)
         {
             node = null;
+            return TryReadVerifiedPayload(path, out byte[] payload, out probe)
+                && TryParse(payload, out node, ref probe);
+        }
+
+        /// <summary>
+        /// <see cref="TryLoad"/> for a file another player wrote. Its text is measured before it is
+        /// parsed, because stock's <see cref="ConfigNode"/> parser cannot be: it recurses once per
+        /// nested node, so a small file nested deep enough overflows the stack, which ends the game
+        /// and which no catch sees, it keeps some 400 bytes per node, however short its text, and it
+        /// takes minutes over a few hundred kilobytes in a shape the writer never produces.
+        /// </summary>
+        internal static bool TryLoadUntrusted(string path, out ConfigNode node, out SnapshotSidecarProbe probe)
+        {
+            node = null;
             if (!TryReadVerifiedPayload(path, out byte[] payload, out probe))
                 return false;
+            probe.FailureReason = DescribeUnsafeText(payload);
+            return probe.FailureReason == null && TryParse(payload, out node, ref probe);
+        }
 
+        /// <summary>
+        /// Null when <paramref name="text"/> is safe to hand to the stock parser, else which limit it
+        /// passes. The parser skips a brace behind a comment sign, and finds that sign through characters
+        /// it ignores, so no brace may follow a slash on its line: which braces count would be a guess.
+        /// Two of the parser's costs grow with the square of the
+        /// text (decompiled ConfigNode, KSP 1.12.5): PreFormatConfig shifts its whole line list for every
+        /// brace that shares a line and for every blank or comment line, and ValueList.Add copies the
+        /// node's values for every tenth one. The writer puts every brace on a line of its own and
+        /// leaves no line blank but the last.
+        /// </summary>
+        internal static string DescribeUnsafeText(byte[] text)
+        {
+            var values = new int[MaxUntrustedDepth + 1];
+            int depth = 0;
+            int nodes = 0;
+            int lines = 0;
+            int reshaped = 0;
+            int lineStart = 0;
+            int braces = 0;
+            bool slashOnLine = false;
+            bool shown = false;
+            bool other = false;
+            for (int i = 0; i <= text.Length; i++)
+            {
+                byte c = i < text.Length ? text[i] : (byte)'\n';
+                switch (c)
+                {
+                    case (byte)'{':
+                        if (slashOnLine)
+                            return "a brace after a slash";
+                        braces++;
+                        nodes++;
+                        if (++depth > MaxUntrustedDepth)
+                            return "nested deeper than " + MaxUntrustedDepth;
+                        values[depth] = 0;
+                        break;
+                    case (byte)'}':
+                        if (slashOnLine)
+                            return "a brace after a slash";
+                        braces++;
+                        if (depth > 0)
+                            depth--;
+                        break;
+                    case (byte)'\n':
+                    case (byte)'\r':
+                        lines++;
+                        if (braces > 1 || braces == 1 && other)
+                            reshaped += braces;
+                        else if (braces == 0 && !shown)
+                            reshaped++;
+                        if (reshaped > MaxUntrustedReshapedLines)
+                            return "more than " + MaxUntrustedReshapedLines + " blank lines or shared brace lines";
+                        if (i - lineStart > MaxUntrustedLineBytes)
+                            return "a line over " + MaxUntrustedLineBytes + " bytes";
+                        lineStart = i + 1;
+                        braces = 0;
+                        slashOnLine = shown = other = false;
+                        break;
+                    case (byte)' ':
+                    case (byte)'\t':
+                        break;
+                    default:
+                        other = true;
+                        if (c == (byte)'/')
+                            slashOnLine = true;
+                        else if (c > (byte)' ' && c < 0x7F && !slashOnLine)
+                            shown = true;
+                        if (c == (byte)'=' && ++values[depth] > MaxUntrustedValuesPerNode)
+                            return "more than " + MaxUntrustedValuesPerNode + " values in a node";
+                        break;
+                }
+            }
+            if (nodes > MaxUntrustedNodes)
+                return "more than " + MaxUntrustedNodes + " nodes";
+            return lines > MaxUntrustedLines ? "more than " + MaxUntrustedLines + " lines" : null;
+        }
+
+        private static bool TryParse(byte[] payload, out ConfigNode node, ref SnapshotSidecarProbe probe)
+        {
+            node = null;
             try
             {
                 node = DeserializeWrappedPayload(payload, out string nodeName);

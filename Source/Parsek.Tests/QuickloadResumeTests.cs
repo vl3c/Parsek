@@ -661,6 +661,39 @@ namespace Parsek.Tests
                 l.Contains("envResyncTarget=Atmospheric"));
         }
 
+        // FLT-2: a save made while the kerbal held a part now carries the pose, and stock never
+        // restores the open placement, so the resume writes the release (once, and only for a
+        // hold still open there); a pose recorded after the save is trimmed first.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void PrepareQuickloadResumeStateIfNeeded_ClosesAHeldPart(bool open)
+        {
+            var tree = MakeTree("held_resume_tree", "Held Resume Tree", 1);
+            var rec = tree.Recordings[tree.ActiveRecordingId];
+            rec.Points.Clear();
+            rec.Points.Add(new TrajectoryPoint { ut = 100.0 });
+            rec.Points.Add(new TrajectoryPoint { ut = 180.0 });
+            rec.SegmentEvents.Add(HeldPartTrack.BuildPoseEvent(140.0, "sensor", null,
+                HeldPartTrack.SourceInventory, UnityEngine.Vector3.zero, new UnityEngine.Quaternion(0f, 0f, 0f, 1f)));
+            if (!open)
+                rec.SegmentEvents.Add(HeldPartTrack.BuildReleaseEvent(145.0, "sensor"));
+            rec.SegmentEvents.Add(HeldPartTrack.BuildPoseEvent(160.0, "sensor", null,
+                HeldPartTrack.SourceInventory, UnityEngine.Vector3.zero, new UnityEngine.Quaternion(0f, 0f, 0f, 1f)));
+
+            FlightRecorder.QuickloadResumeUTProviderForTesting = () => 150.0;
+            ParsekScenario.ConfigurePendingQuickloadResumeContext(tree, LoadKind.QuickloadFlight);
+            InvokePrepareQuickloadResumeStateIfNeeded(new FlightRecorder { ActiveTree = tree });
+
+            Assert.Equal(2, rec.SegmentEvents.Count);
+            SegmentEvent last = rec.SegmentEvents[1];
+            Assert.Equal(SegmentEventType.HeldPartReleased, last.type);
+            Assert.Equal(open ? 150.0 : 145.0, last.ut);
+            Assert.True(HeldPartTrack.TryParseRelease(last.details, out string part));
+            Assert.Equal("sensor", part);
+            Assert.Equal(open, logLines.Exists(l => l.Contains("reason=quickload-resume")));
+        }
+
         [Fact]
         public void PrepareQuickloadResumeStateIfNeeded_RunwaySurfaceTail_KeepsRealTakeoffBoundary()
         {

@@ -29,6 +29,9 @@ id = "RB-3-refly-hold-redrawn-after-reload"
 # Re-Fly rp_rb_root slot 1 (the Flea is held), wait for the attempt's recorder, F5, F9 with
 # playerLoad (a cold save-file load that keeps the session, as QL-5c), quit.
 # =====================================================================================
+# ABSORBED RB-2-rewind-readback-within-range 2026-12-22 (lane review): it flew this lane up to the
+# end of the invoke. Its read-back guard control (within-expected-range, never FLAGGED
+# DIVERGENCE) is read here before the F5 / F9. Its gates hold on this lane's last archived green.
 tier = "operator"
 description = "Re-Fly hold after reload (design 2.12 Rule 3): the Flea a later committed flight flies is held at the invoke; an F5 / F9 inside the session holds it again from the rewind point's save and redraws its hold ghost."
 instanceProfile = "stock-minimal"
@@ -68,7 +71,7 @@ steps = [
 throttle                 = 1.0
 apoapsisWindowMeters     = { min = 6000, max = 30000 }
 chuteArmMaxRateMps       = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations         = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds     = 90
 coastTimeoutSeconds      = 180
@@ -89,18 +92,36 @@ allowedAnomalies = []
 [expectations.logContracts]
 required = [
   "Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
-  "Strip heldForCommittedFuture v=2905720181 rec=\\S+ firstUT=[0-9.]+ evidence=flies sess=\\S+",
-  "Resurrected vessel hold: survivors=[0-9]+ held=[1-9][0-9]* notLive=[0-9]+ alreadyHeld=[0-9]+ matchedWithoutFuture=[0-9]+ cutoffUT=[0-9.]+ changeClaims=[0-9]+ claimsSkipped=[0-9]+ savedOnMarker=True",
+  "Resurrected vessel hold: survivors=[0-9]+ held=[1-9][0-9]* notLive=[0-9]+ alreadyHeld=[0-9]+ matchedWithoutFuture=[0-9]+ cutoffUT=[0-9.]+ changeClaims=[0-9]+ claimsSkipped=[0-9]+ [^\\r\\n]*savedOnMarker=True",
   "Claimed vessel hold ghost shown: pid=2905720181 [^\\r\\n]*chain=0",
   "Invocation complete",
   # THE CHECK: after the F9 the Flea is held again from the rewind point's save.
   "Held vessel tracked without a live vessel: pid=2905720181 name=",
   "Re-Fly invoke holds restored after reload: sess=\\S+ saved=1 restored=1 heldLive=0 alreadyHeld=0 claimPassed=0 otherLaunch=0 noSnapshot=0 UT=[0-9.]+ marker=save",
+  # ABSORBED from RB-2-rewind-readback-within-range (lane review 2026-12-22):
+  # Stock's recovery factor: 1 on the launch pad (4558), beside it 0.98 falling with the distance.
+  # With the canopy opening at 1400 m the hop lands beside the pad (4465 on `2026-12-22_1036`).
+  "VesselRecovery funds patched: vessel='Jumping Flea' amount=(?:446[0-9]|4558)",
+  # Design 2.12 Rule 3: the Flea is HELD, not retired (Phase 3 literals, NOT YET FLOWN).
+  # The evidence names the first claim found: the Flea's committed recording starts after
+  # the cutoff, so it reads `flies` (2026-10-20 flights); a recovery-first claim reads `recovery`
+  # (`2026-12-22_1705`: recovered 4.5 s after touchdown, under the 5 s a landing recording needs).
+  "Strip heldForCommittedFuture v=2905720181 rec=\\S+ firstUT=[0-9.]+ evidence=(?:flies|recovery) sess=\\S+",
+  "Resurrected vessel hold: survivors=[0-9]+ held=[1-9][0-9]* notLive=[0-9]+ alreadyHeld=[0-9]+ matchedWithoutFuture=[0-9]+ cutoffUT=[0-9.]+",
+  "Ghosting vessel: pid=2905720181 name=",
+  "Claimed vessel hold ghost shown: pid=2905720181 [^\\r\\n]*chain=0[^\\r\\n]*from=despawn",
+  "armed rewind read-back guard: eBeforeFunds=[0-9.]+ eRpFunds=[0-9.]+ ",
+  # A fraction in the stock recovery payout leaves a rounding delta a hair below zero
+  # (-0.00016 on `2026-12-22_1243`).
+  "within-expected-range resource=funds eBefore=[0-9.]+ eRp=[0-9.]+ floor=[0-9.]+ target=[0-9.]+ delta=(?:[0-9.]+|-0\\.0[0-9]+|-?[0-9.]+E-[0-9]+) tolerance=1",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "Resurrected-recovery retirement:",
   "Re-Fly invoke hold reload: rewind point save unreadable",
+  # ABSORBED from RB-2-rewind-readback-within-range (lane review 2026-12-22):
+  "FLAGGED DIVERGENCE",
+  "kscaction action=hire-kerbal",
 ]
 
 [runtime]

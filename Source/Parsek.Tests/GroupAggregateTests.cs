@@ -421,6 +421,44 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void GroupSortKey_Index_OrdersFoldersByTheirFirstRecording_BeforeRecordings()
+        {
+            var committed = new List<Recording> { MakeRec(1, 2), MakeRec(3, 4), MakeRec(5, 6) };
+            double first = RecordingsTableUI.GetGroupSortKey(new HashSet<int> { 2, 0 }, committed,
+                RecordingsTableUI.SortColumn.Index, 0);
+            double second = RecordingsTableUI.GetGroupSortKey(new HashSet<int> { 1 }, committed,
+                RecordingsTableUI.SortColumn.Index, 0);
+            Assert.True(first < second);
+            Assert.True(second < 0); // a recording row's key is its position, 0 and up
+        }
+
+        [Fact]
+        public void GroupSortName_LaunchSite_IsTheSiteTheFolderRowShows()
+        {
+            var committed = new List<Recording> { MakeRec(100, 200), MakeRec(150, 180) };
+            committed[0].LaunchSiteName = "Runway";
+            committed[1].LaunchSiteName = "Launch Pad";
+            var both = new HashSet<int> { 0, 1 };
+            int main = RecordingsTableUI.FindGroupMainRecordingIndex(both, committed);
+            Assert.Equal(committed[main].LaunchSiteName, RecordingsTableUI.GetGroupSortName(
+                "Aardvark", both, committed, RecordingsTableUI.SortColumn.LaunchSite));
+            Assert.Equal("Aardvark", RecordingsTableUI.GetGroupSortName(
+                "Aardvark", both, committed, RecordingsTableUI.SortColumn.Name));
+            Assert.Equal("", RecordingsTableUI.GetGroupSortName(
+                "Empty", new HashSet<int>(), committed, RecordingsTableUI.SortColumn.LaunchSite));
+        }
+
+        [Fact]
+        public void RootItems_OfOneLaunchSite_KeepTheirFolderNameOrder()
+        {
+            int Compare(string a, string b, bool asc) => RecordingsTableUI.CompareRootItemsForSort(
+                true, a, "Launch Pad", 0, true, b, "Launch Pad", 0,
+                RecordingsTableUI.SortColumn.LaunchSite, asc);
+            Assert.True(Compare("Alpha", "Beta", true) < 0);
+            Assert.True(Compare("Alpha", "Beta", false) > 0);
+        }
+
+        [Fact]
         public void GroupSortKey_Status_ReturnsStatusOrder()
         {
             var committed = new List<Recording>

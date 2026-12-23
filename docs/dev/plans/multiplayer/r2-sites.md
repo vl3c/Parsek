@@ -2,7 +2,7 @@
 
 Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
 on 2026-12-22 and passed: the space center moves at a scene change, and three full copies cost
-nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is built and in review; what it
+nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is merged (#3466); what it
 builds on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered:
 `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14 (science
 parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23, 24, 25, 26 and 31,
@@ -398,7 +398,7 @@ Logging (tag `RaceSites`, design section 10):
   launch-area rows only; R2-12 waits for it.
 - **PC:** yes, one look at the log in a race save and a single-player save.
 - **Risk:** low; log-only.
-- **As built** (`c3ffe7f30`, `c18513105`, in review; todo id `MP-RACE-SITES`):
+- **As built** (#3466; todo id `MP-RACE-SITES`):
   - **The wanted state comes from the game being ENTERED.** `HighLogic.CurrentGame` is not always it. A
     Space Center save quickloaded in game (F9, the load dialog) and a revert to the editor ask for the
     scene while the old game is still current, and stock announces the new one through

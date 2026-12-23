@@ -231,7 +231,7 @@ namespace Parsek.Tests
             var terminals = new List<PartEvent> { terminal };
 
             ParkedSplitSaveOverlay overlay = ParkedSplitSaveOverlay.Apply(
-                parent, bufPoints, new List<OrbitSegment>(), bufEvents, bufFlags, bufSections, terminals);
+                parent, bufPoints, new List<OrbitSegment>(), bufEvents, bufFlags, null, bufSections, terminals);
 
             Assert.Equal(5, parent.Points.Count);
             Assert.Equal(104, parent.Points[4].ut);
@@ -262,7 +262,7 @@ namespace Parsek.Tests
             var bufSections = new List<TrackSection> { new TrackSection { startUT = 102, endUT = 103 } };
 
             ParkedSplitSaveOverlay overlay = ParkedSplitSaveOverlay.Apply(
-                parent, bufPoints, null, bufEvents, null, bufSections, null);
+                parent, bufPoints, null, bufEvents, null, null, bufSections, null);
             overlay.Restore();
             overlay.Restore(); // idempotent
 

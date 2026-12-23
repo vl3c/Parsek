@@ -90,6 +90,11 @@ namespace Parsek
             kept();
         }
 
+        RaceSaveScan IRaceSetupHost.FindSaves()
+        {
+            return RaceSaveScan.OfThisGame();
+        }
+
         bool IRaceSetupHost.CanContinue => ResumeSaved != null;
 
         /// <summary>

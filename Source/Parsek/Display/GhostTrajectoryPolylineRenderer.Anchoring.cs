@@ -851,5 +851,76 @@ namespace Parsek.Display
             }
             return false;
         }
+
+        /// <summary>Where the marker of one overlap copy goes this frame.</summary>
+        internal enum OverlapCopyMarkerPlace
+        {
+            None = 0,
+            /// <summary>On the recording's drawn line, at the copy's own instant.</summary>
+            OnLine = 1,
+            /// <summary>At the copy's own recorded position; the line does not carry it.</summary>
+            RecordedPose = 2,
+        }
+
+        /// <summary>
+        /// PURE: a copy on a traced leg has a marker, on the line while the line is drawn at its
+        /// instant, at its own recorded place while it is not. The recording's copies share one
+        /// line, drawn where the recording's single head is, so a copy elsewhere (or a head past the
+        /// end, or in another member of the mission) has no line under it.
+        /// <paramref name="lineSkippedAFrame"/> keeps the marker off the recorded place for the few
+        /// frames an orbit-anchored line misses while the map pans: that line is drawn turned away
+        /// from the recorded place, so the marker would jump off it and back.
+        /// </summary>
+        internal static OverlapCopyMarkerPlace DecideOverlapCopyMarkerPlace(
+            bool rodeLine, bool placed, bool lineSkippedAFrame, bool mayMarkOffLine)
+        {
+            if (rodeLine)
+                return OverlapCopyMarkerPlace.OnLine;
+            return placed && mayMarkOffLine && !lineSkippedAFrame
+                ? OverlapCopyMarkerPlace.RecordedPose
+                : OverlapCopyMarkerPlace.None;
+        }
+
+        /// <summary>
+        /// The marker position of one overlap copy, for the flight map and the Tracking Station
+        /// alike (<see cref="DecideOverlapCopyMarkerPlace"/>). <paramref name="recordedPos"/> is the
+        /// placement resolver's position at the copy's own instant, meaningful only when
+        /// <paramref name="placed"/>. Call only from the marker draw, as the ride itself.
+        /// </summary>
+        internal static OverlapCopyMarkerPlace PlaceOverlapCopyMarker(
+            string recordingId, double headUT, bool placed, Vector3 recordedPos, bool mayMarkOffLine,
+            out Vector3 markerPos, out MapRenderTrace.MarkerRideReason rideReason, out int legIndex)
+        {
+            bool rode = TryAnchorMarkerToPolyline(
+                recordingId, headUT, out markerPos, out rideReason, out legIndex);
+            bool skipped = !rode
+                && rideReason == MapRenderTrace.MarkerRideReason.FallbackLegNotDrawnThisFrame
+                && WasLegDrawnRecently(recordingId, headUT, MapRenderTrace.CurrentFrameCount());
+            OverlapCopyMarkerPlace place =
+                DecideOverlapCopyMarkerPlace(rode, placed, skipped, mayMarkOffLine);
+            if (place == OverlapCopyMarkerPlace.RecordedPose)
+                markerPos = recordedPos;
+            return place;
+        }
+
+        /// <summary>
+        /// Was the cached leg holding <paramref name="headUT"/> drawn within
+        /// <see cref="LastGoodMaxFrameAge"/> frames of <paramref name="frame"/>? A leg never drawn
+        /// carries frame 0 and answers false.
+        /// </summary>
+        internal static bool WasLegDrawnRecently(string recordingId, double headUT, int frame)
+        {
+            if (string.IsNullOrEmpty(recordingId)
+                || !polylineCache.TryGetValue(recordingId, out var set) || set.legs == null)
+                return false;
+            for (int i = 0; i < set.legs.Length; i++)
+            {
+                LegPolyline leg = set.legs[i];
+                if (headUT < leg.startUT || headUT > leg.endUT)
+                    continue;
+                return leg.lastDrawnFrame > 0 && frame - leg.lastDrawnFrame <= LastGoodMaxFrameAge;
+            }
+            return false;
+        }
     }
 }

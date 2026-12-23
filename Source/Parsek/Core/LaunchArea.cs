@@ -54,6 +54,11 @@ namespace Parsek
         internal static LaunchArea Circle(double latitude, double longitude, double radiusMeters)
             => new LaunchArea(LaunchAreaKind.Circle, latitude, longitude,
                 latitude, longitude, 0.0, radiusMeters);
+
+        internal static LaunchArea Strip(double startLatitude, double startLongitude,
+            double endLatitude, double endLongitude, double halfWidthMeters, double marginMeters)
+            => new LaunchArea(LaunchAreaKind.Strip, startLatitude, startLongitude,
+                endLatitude, endLongitude, halfWidthMeters, marginMeters);
     }
 
     /// <summary>

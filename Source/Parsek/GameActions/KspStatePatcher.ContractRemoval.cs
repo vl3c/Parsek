@@ -518,7 +518,9 @@ namespace Parsek
 
         /// <summary>
         /// Files each removed Active contract the plan names into stock's finished list,
-        /// silently (<see cref="TryRetireContractSilently"/>), one Info line per move.
+        /// silently (<see cref="TryRetireContractSilently"/>), one Info line per move, and takes
+        /// back the part an experimental part test lent
+        /// (<see cref="ReturnExperimentalPartOfClosedContract"/>).
         /// </summary>
         internal static void ArchiveRetiredActiveContracts(
             List<Contract> removedCurrent,
@@ -551,6 +553,7 @@ namespace Parsek
                     $"{logPrefix}: filed ended contract {move.Id} '{c.Title ?? ""}' into stock's finished list " +
                     $"as {move.FinishedState} (outcome={move.Outcome}, " +
                     $"finishedUT={move.FinishedUT.ToString("R", IC)}) silently: no GameEvents, no reward or penalty");
+                ReturnExperimentalPartOfClosedContract(c, logPrefix);
             }
         }
 
@@ -705,6 +708,7 @@ namespace Parsek
                     $"PatchContracts: late-filed ended contract {f.Id} '{c.Title ?? ""}' into stock's finished list " +
                     $"as {f.FinishedState} (outcome={f.Outcome}, finishedUT={f.FinishedUT.ToString("R", IC)}): " +
                     $"it was in neither stock list; silently: no GameEvents, no reward or penalty");
+                ReturnExperimentalPartOfClosedContract(c, "PatchContracts");
             }
         }
 

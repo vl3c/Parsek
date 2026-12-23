@@ -3,7 +3,8 @@ id = "RACE-21-start-new-window"
 tier = "operator"
 # =====================================================================================
 # THE START NEW WINDOW (multiplayer R1-14, docs/dev/plans/multiplayer/r1-mode-and-setup.md).
-# AUTHORED 2026-12-22, NEVER FLOWN.
+# AUTHORED 2026-12-22. First flight 2026-12-22_2300 PARSEK-FAIL: the cell counted stock's own
+# "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed, the re-flight is owed.
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
@@ -25,7 +26,7 @@ tier = "operator"
 # (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0}; (8) operator, as
 # every race lane; (9) flight_efficiency.py is owed after the first flight.
 # =====================================================================================
-description = "The window behind Start New (multiplayer R1-14, AUTHORED, NEVER FLOWN): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer and Continue pages, every way out and UI scale 1.5 and 2, each page photographed."
+description = "The window behind Start New (multiplayer R1-14, no green flight yet): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer and Continue pages, every way out and UI scale 1.5 and 2, each page photographed."
 instanceProfile = "stock-minimal"
 tags = ["race", "RACE-21", "main-menu", "ui", "screenshots", "pending-flight"]
 

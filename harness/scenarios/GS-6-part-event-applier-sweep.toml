@@ -366,7 +366,9 @@ allowedAnomalies = []
 # controlled-decoupled core child). The sweep adds part EVENTS, not recordings, so the
 # census should not move - but this lane has never flown, so it is a FLOOR here rather
 # than GS-4's exact pin, and the reading run re-pins it.
-count = { min = 8 }
+# RE-PINNED 2026-12-22 (lane review) from {8, none}: the last archived PASS
+# `2026-12-13_0708` read 8; this window holds on its last 6 PASS runs.
+count = { min = 8, max = 9 }
 
 [expectations.logContracts]
 # GROUPS 1-5 are GS-4's, verbatim and for the same reasons; group 6 is this lane's own.

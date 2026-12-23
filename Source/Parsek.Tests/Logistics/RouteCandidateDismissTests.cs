@@ -132,12 +132,12 @@ namespace Parsek.Tests.Logistics
             // Un-seal one recording so the undismissed tree WOULD be a near-miss.
             tree.Recordings["mid"].MergeState = MergeState.CommittedProvisional;
 
-            var withoutDismiss = RouteCandidateFinder.DeriveNearMisses(
+            var withoutDismiss = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree });
             Assert.Single(withoutDismiss);
 
             var dismissed = new HashSet<string>(StringComparer.Ordinal) { "t-nm" };
-            var withDismiss = RouteCandidateFinder.DeriveNearMisses(
+            var withDismiss = NearMissDerivation.Derive(
                 new List<RecordingTree> { tree }, dismissed);
 
             Assert.Empty(withDismiss);

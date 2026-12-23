@@ -21,6 +21,15 @@ namespace Parsek.InGameTests
         private const string Tag = "RaceSetupMenuInGame";
         private const string ProbePrefix = "parsek-r114-probe-";
         private const string StockWindow = "CreateNewGame", StockLock = "newGameDialog";
+        private const string FocusLock = "applicationFocus";
+
+        /// <summary>
+        /// Stock's own locks that come and go whatever our window does (decompiled KSP 1.12.5). Every
+        /// window with keyboard navigation shares the one name: <c>MenuNavigation.Start</c> sets it and
+        /// <c>OnDestroy</c> removes it, also when another window set it, and stock's new game window does
+        /// the same. The other follows the focus of the game's window (<c>MainMenu.OnApplicationFocus</c>).
+        /// </summary>
+        private static readonly string[] StocksOwnLocks = { "MenuNavigation", FocusLock };
 
         private static ParsekRaceMenu Ours => UnityEngine.Object.FindObjectOfType<ParsekRaceMenu>();
         private static MainMenu Menu => UnityEngine.Object.FindObjectOfType<MainMenu>();
@@ -34,7 +43,7 @@ namespace Parsek.InGameTests
             yield return WaitFor(() => Ours != null && Ours.Installed, "Parsek to take Start New");
             RaceSetupDialog dialog = Ours.Dialog;
             InGameAssert.AreEqual(RaceSetupPage.Closed, dialog.Page, "no page before Start New");
-            string lockBefore = InputLockManager.lockStack.Count + " locks";
+            string lockBefore = Locks();
             WriteProbes();
             try
             {
@@ -63,6 +72,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsGreaterThan(rows.Count, 2, "the three probe saves are listed");
                 InGameAssert.IsTrue(rows.Any(r => !r.toggle.interactable), "the save of a newer Parsek is greyed");
                 InGameAssert.IsTrue(Live("Load"), "Load is live with a save picked");
+                CheckList(rows);
                 CheckFits();
                 yield return Shot("r114-continue");
 
@@ -133,6 +143,7 @@ namespace Parsek.InGameTests
             yield return WaitFor(() => !dialog.Busy, "the saves to be read");
             yield return Frames(5);
             CheckFits();
+            CheckList(Parts(dialog.Popup).OfType<DialogGUIToggleButton>().ToList());
             yield return Shot("r114-continue" + suffix);
             yield return Click(Cancel);
         }
@@ -219,12 +230,38 @@ namespace Parsek.InGameTests
 
         // ---- checks ----
 
+        private static string Locks()
+        {
+            return "[" + string.Join(", ", InputLockManager.lockStack.Keys.Except(StocksOwnLocks).OrderBy(id => id).ToArray()) + "]";
+        }
+
+        /// <summary>The list opens at its first row, and only a row that loads is the picked one.</summary>
+        private static void CheckList(List<DialogGUIToggleButton> rows)
+        {
+            ScrollRect list = Ours.Dialog.Popup.GetComponentInChildren<ScrollRect>();
+            GameObject frame = list.viewport != null ? list.viewport.gameObject : list.gameObject;
+            float top = Corner(rows[0].uiItem, 1).y, height = top - Corner(rows[0].uiItem, 0).y;
+            float hidden = (top - Corner(frame, 1).y) / height;
+            ParsekLog.Info(Tag, "list of " + rows.Count + " rows: hidden of the first " + hidden);
+            InGameAssert.IsTrue(hidden < 0.05f, "the first row is cut off at the top, hidden=" + hidden);
+            InGameAssert.IsTrue(rows.All(r => !r.toggle.isOn || r.toggle.interactable), "a greyed row is not picked");
+        }
+
+        private static Vector3 Corner(GameObject part, int index)
+        {
+            var corners = new Vector3[4];
+            part.GetComponent<RectTransform>().GetWorldCorners(corners);
+            return corners[index];
+        }
+
         private static void CheckAwake(string way, string lockBefore)
         {
             InGameAssert.AreEqual(RaceSetupPage.Closed, Ours.Dialog.Page, "after " + way);
             InGameAssert.IsFalse(Holds(RaceSetupDialog.LockId) || Holds(StockLock), "a lock is left after " + way);
-            InGameAssert.AreEqual(lockBefore, InputLockManager.lockStack.Count + " locks", "locks after " + way);
-            InGameAssert.IsFalse(Menu.newGameBtn.IsButtonLocked(), "Start New is dead after " + way);
+            InGameAssert.AreEqual(lockBefore, Locks(), "locks after " + way + ": " + Locks() + ", before Start New: " + lockBefore
+                + ", with stock's own: " + string.Join(", ", InputLockManager.lockStack.Keys.ToArray()));
+            // Without the focus stock itself keeps the whole menu locked.
+            InGameAssert.IsTrue(Holds(FocusLock) || !Menu.newGameBtn.IsButtonLocked(), "Start New is dead after " + way);
         }
 
         private static void CheckFits()

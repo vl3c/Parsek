@@ -93,7 +93,9 @@ allowedAnomalies = []
 [expectations.recordings]
 # 22 in the fixture; each merge adds the re-flown probe's provisional (and may split a
 # recording that spans the rewind UT), so the window is loose: the lane is about tanks.
-count = { min = 22, max = 40 }
+# RE-PINNED 2026-12-22 (lane review) from {22, 40}: the last archived PASS
+# `2026-11-24_0646` read 23; this window holds on its last 5 PASS runs.
+count = { min = 23, max = 40 }
 
 [expectations.logContracts]
 # Each read is pinned between its own `exec ... start` line and the next read's, so a clean

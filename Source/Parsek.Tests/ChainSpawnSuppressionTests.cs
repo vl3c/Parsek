@@ -65,6 +65,53 @@ namespace Parsek.Tests
 
         #endregion
 
+        #region Committed fixtures
+
+        /// <summary>
+        /// todo TS-FLY-SKIPS-SCENE-SETUP: on these recorded saves the end row of a ship a later
+        /// mission docks to carries no dock mark, so the evaluated ghost chains are the only thing
+        /// that stops it from turning real at its end. A flight entry that evaluates no chains
+        /// (null) lets it spawn.
+        /// </summary>
+        [Theory]
+        [InlineData("depot-route-recorded", "ed43b6fbd97b438895d9cfbaf3bf1c9b")]
+        [InlineData("rover-relay-c-recorded", "4a31577192894f9ab7390db3f00bfc35")]
+        [InlineData("interbody-route-recorded", "58130506e8f84025b78a95d2497534ab")]
+        public void ClaimedShipOfARecordedSave_OnlyTheChainsStopItsSpawn(string fixture, string recordingId)
+        {
+            string saveDir = System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
+            var trees = new List<RecordingTree>();
+            foreach (ConfigNode treeNode in FixtureCorpus.ScenarioNode(saveDir).GetNodes("RECORDING_TREE"))
+                trees.Add(RecordingTree.Load(treeNode));
+            Recording rec = null;
+            RecordingTree owner = null;
+            foreach (RecordingTree tree in trees)
+                if (tree.Recordings.TryGetValue(recordingId, out rec))
+                {
+                    owner = tree;
+                    break;
+                }
+            Assert.NotNull(rec);
+            string sidecars = System.IO.Path.Combine(saveDir, "Parsek", "Recordings");
+            FixtureCorpus.LoadSnapshotSidecars(rec,
+                System.IO.Path.Combine(sidecars, recordingId + "_vessel.craft"),
+                System.IO.Path.Combine(sidecars, recordingId + "_ghost.craft"));
+            // As after a rewind: the replay has not spawned it yet.
+            rec.VesselSpawned = false;
+            rec.SpawnedVesselPersistentId = 0;
+
+            Assert.True(string.IsNullOrEmpty(rec.TerminalSpawnSupersededByRecordingId));
+            var (needsSpawn, why) = GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
+                rec, isActiveChainMember: false, treeContext: owner);
+            Assert.True(needsSpawn, why);
+            Assert.False(GhostPlaybackLogic.ShouldSuppressSpawnForChain(null, rec).suppressed);
+
+            var chains = GhostChainWalker.ComputeAllGhostChains(trees, 0.0);
+            Assert.True(GhostPlaybackLogic.ShouldSuppressSpawnForChain(chains, rec).suppressed);
+        }
+
+        #endregion
+
         #region ShouldSuppressSpawnForChain
 
         /// <summary>

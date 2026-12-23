@@ -147,6 +147,15 @@ namespace Parsek
             = new Dictionary<string, double>();
 
         /// <summary>
+        /// Contract IDs whose only end in this walk is a deadline fail the pre-pass injected:
+        /// no complete, fail or cancel row of the lifecycle is in the walked actions. Nothing
+        /// has charged the penalty yet, so the KSP patcher leaves such a contract to stock
+        /// (<see cref="GetUnchargedDeadlineFails"/>). Value = the lifecycle's accept UT.
+        /// </summary>
+        private readonly Dictionary<string, double> unchargedDeadlineFails
+            = new Dictionary<string, double>();
+
+        /// <summary>
         /// Mission Control slot limit. Determined by building level.
         /// Default 2 for level 1 (KSP stock).
         /// </summary>
@@ -288,6 +297,7 @@ namespace Parsek
             deadlineExpiredContracts.Clear();
             explicitlyResolvedContracts.Clear();
             prepassExplicitResolutionUT.Clear();
+            unchargedDeadlineFails.Clear();
             implausibleDeadlineWarned.Clear();
 
             ParsekLog.Verbose(Tag,
@@ -337,7 +347,9 @@ namespace Parsek
             // Track accepted contracts with deadlines: contractId -> accept action
             var tracked = new Dictionary<string, GameAction>();
             var activeAcceptUT = new Dictionary<string, double>();
+            var completedLate = new HashSet<string>();
             prepassExplicitResolutionUT.Clear();
+            unchargedDeadlineFails.Clear();
 
             // Walk all actions to find unresolved contracts with deadlines
             for (int i = 0; i < actions.Count; i++)
@@ -350,6 +362,7 @@ namespace Parsek
                         if (id != null)
                         {
                             activeAcceptUT[id] = action.UT;
+                            completedLate.Remove(id);
                             prepassExplicitResolutionUT.Remove(id);
                             if (!double.IsNaN(action.DeadlineUT))
                                 tracked[id] = action;
@@ -367,6 +380,10 @@ namespace Parsek
                                 // A takeover row dates at the reinstall what stock already
                                 // settled in the gap (penalty included): never a synthetic fail.
                                 tracked.Remove(id);
+                            }
+                            else
+                            {
+                                completedLate.Add(id);
                             }
                         }
                         break;
@@ -435,6 +452,8 @@ namespace Parsek
                     };
                     actions.Add(syntheticFail);
                     injected++;
+                    if (accept.ContractId != null && !completedLate.Contains(accept.ContractId))
+                        unchargedDeadlineFails[accept.ContractId] = accept.UT;
 
                     ParsekLog.Info(Tag,
                         $"PrePass: injected synthetic ContractFail for contractId='{accept.ContractId}' " +
@@ -1100,6 +1119,18 @@ namespace Parsek
         internal IReadOnlyDictionary<string, ContractTerminalOutcome> GetTerminalContractOutcomes()
         {
             return terminalContractOutcomes;
+        }
+
+        /// <summary>
+        /// The contracts this walk ended by an injected deadline fail alone, with the UT each
+        /// was accepted at. That row moves no
+        /// pool because stock files its own fail row when it charges the penalty, so a live one
+        /// must stay in stock's list until stock expires it (design 8.6;
+        /// <see cref="KspStatePatcher.AddUnchargedDeadlineKeeps"/>).
+        /// </summary>
+        internal IReadOnlyDictionary<string, double> GetUnchargedDeadlineFails()
+        {
+            return unchargedDeadlineFails;
         }
 
         /// <summary>

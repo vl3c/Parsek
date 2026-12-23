@@ -231,18 +231,20 @@ namespace Parsek
         /// <summary>
         /// Pure: each subject's committed science at <paramref name="clockUT"/> (subject units,
         /// capped in walk order by <see cref="LedgerOrchestrator.BuildCommittedScienceSubjectCredits"/>,
-        /// the walk's own cap rule).
+        /// the walk's own cap rule), on top of what <paramref name="seed"/> says the subject held
+        /// before Parsek.
         /// </summary>
         internal static Dictionary<string, double> CollectCommittedSubjectScienceAtOrBefore(
             IEnumerable<GameAction> actions, double clockUT,
-            ICollection<string> excludedRecordingIds, out int excludedRows)
+            ICollection<string> excludedRecordingIds, out int excludedRows,
+            PreLedgerSubjectSeed seed = null)
         {
             var result = new Dictionary<string, double>(StringComparer.Ordinal);
             List<GameAction> rows = CollectRowsAtOrBefore(actions, clockUT, excludedRecordingIds,
                 IsSubjectScienceRow, out excludedRows);
             if (rows.Count == 0)
                 return result;
-            var pairs = LedgerOrchestrator.BuildCommittedScienceSubjectCredits(rows, out int _);
+            var pairs = LedgerOrchestrator.BuildCommittedScienceSubjectCredits(rows, out int _, seed);
             for (int i = 0; i < pairs.Count; i++)
                 result[pairs[i].Key] = pairs[i].Value;
             return result;
@@ -900,7 +902,7 @@ namespace Parsek
             Dictionary<string, int> recordCounts = CollectCommittedRecordCountsAtOrBefore(
                 rows, clockUT, suppressed, ResolveSeedRecordCounts(), out int excludedRecord);
             Dictionary<string, double> subjectScience = CollectCommittedSubjectScienceAtOrBefore(
-                rows, clockUT, suppressed, out int excludedScience);
+                rows, clockUT, suppressed, out int excludedScience, Ledger.SubjectSeed);
             List<CreditedContractParameter> parameters = CollectCommittedParametersAtOrBefore(
                 rows, clockUT, suppressed, out int excludedParameters);
             List<CommittedContractOutcome> outcomes = CollectCommittedContractOutcomesAtOrBefore(
