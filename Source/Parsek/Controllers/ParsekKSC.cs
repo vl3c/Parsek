@@ -1145,12 +1145,7 @@ namespace Parsek
                     GhostPlaybackLogic.ApplyFlagEvents(state, rec, targetUT);
                 }
                 if (positioned)
-                {
-                    if (suppressVisualFx)
-                        GhostPlaybackLogic.StopAllRcsEmissions(state);
-                    else
-                        GhostPlaybackLogic.RestoreAllRcsEmissions(state);
-                }
+                    ApplyKscFrameFx(state, suppressVisualFx);
 
                 bool shouldTriggerExplosion = GhostPlaybackLogic.ShouldTriggerExplosionAtPlaybackUT(rec, targetUT);
 
@@ -1400,7 +1395,7 @@ namespace Parsek
             // dock, or a timing-only carrier docked early, stays undrawn while the live station
             // exists, the rule the flight engine and the map / Tracking Station read.
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
-                && unit.StationApproach != null
+                && GhostPlaybackLogic.StationMayHideMembers(unit, currentUT)
                 && GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
                     unit, i, currentUT, spanLoopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery,
                     out LoopStationApproachPlan hidingApproach))
@@ -2745,6 +2740,10 @@ namespace Parsek
                     RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
                     CoastLeadClock.Plain)
                 : default(LoopTurnBack);
+            if (state != null)
+                state.circling = loopTurnBack.Circling;
+            if (recIdx >= 0)
+                circlingLog.Note(rec?.RecordingId, loopTurnBack.Circling);
             if (!TryInterpolateKscPlaybackPose(
                     rec,
                     ref cachedIndex,

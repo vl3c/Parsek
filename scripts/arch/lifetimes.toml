@@ -835,6 +835,7 @@ overlapScheduleFrame = "process: the frame overlapScheduleByIndex was filled in"
 lastOverlapSweepGameSeconds = "scene: the game seconds the last overlap sweep spanned, written by every sweep; zeroed by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
 mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
+circlingMap = "scene: the map vessels on a route ship's circling orbit by committed index and the segment lists they are drawn from; an entry goes with its map vessel, all of it cleared by ClearFlightMapPresenceState, RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting, the vessels shifted with the committed list"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
 [[type]]
@@ -1092,6 +1093,8 @@ frameBlasts = "process: the copies spawned in the current frame, for the FXMonge
 name = "Parsek.GhostPlaybackLogic"
 reason = "the ghost playback rules; only the statics below are tagged, the rest stay in the untagged pin set"
 [type.fields]
+CirclingBodyForTesting = "test-hook: a body's constants in place of the live game's; only ResetForTesting writes it in production"
+CirclingMemberPidForTesting = "test-hook: a loop member's recorded vessel pid; only ResetForTesting writes it in production"
 splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
 sceneStationHideLogKeys = "process: composed rate-limit keys of the scene station hide line, one per member index, built once (a log key, no state)"
 

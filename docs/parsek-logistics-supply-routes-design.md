@@ -1663,7 +1663,7 @@ Each owner rule below is pinned in several layers (store, gate, fire, commit). A
 | A pause between two stops lets the run finish (section 6.6). | `RouteFillUntilFullTests` | - |
 | A route is fixed to the recordings it was created from. Later flights of its real vessels stay separate, and only a real change to a source pauses it (section 10.16). | `RouteSourceEpochMetadataRewriteTests` (re-commit of the route's tree keeps unchanged sources clean; continuations never join the source set; a real change still pauses), `RouteSourceOptimizerTests` (the optimizer never merges, splits or trims a source), `RouteLoadTimeSidecarEpochTests` (a load or memory-only repair does not move an epoch), `RouteStoreValidationTests` (missing, replaced or changed source pauses, and the pause never lifts by itself), `RouteSourceRefTests` (source identity) | RSF-1 (fly the transport again, merge, F5 / F9), MINE-4, IR-3, H58 (rewind and Re-Fly of a route's flight) |
 
-Known gap: `EnsureCheckpointSectionsForTopLevelOrbitSegments(markDirty: true)` can still pause an orbital source that lacks checkpoint sections. It fails safe (a pause, never a wrong delivery) and is tracked under ROUTE-SOURCE-EPOCH-ON-METADATA-REWRITE in `docs/dev/todo-and-known-bugs.md`.
+An orbital source that lacks checkpoint sections stays clean on a re-commit too: `SessionMerger.MergeTree` skips the recordings the commit keeps unchanged before it adds missing checkpoint sections (todo GAP3-3, `SessionMergerKeptRecordingsTests`). The optimizer runs the same step only on rows it may still organize, which got their sections at the pass after their own commit, before a route could read them.
 
 ---
 

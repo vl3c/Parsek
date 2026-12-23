@@ -57,6 +57,8 @@ namespace Parsek
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
                 CoastLeadSeconds = state.coastLeadSeconds,
+                Circling = state.circling,
+                ShadowSections = state.shadowSections,
                 TurnedConicBody = TurnedConicBodyOf(state),
             }.WithLaunchTurn(state.launchCut, drawnUT);
         }
@@ -77,6 +79,8 @@ namespace Parsek
             state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
             state.coastLeadSeconds = 0.0;
+            state.circling = null;
+            state.shadowSections = false;
             state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
@@ -92,6 +96,8 @@ namespace Parsek
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
                     CoastLeadSeconds = state.coastLeadSeconds,
+                    Circling = state.circling,
+                    ShadowSections = state.shadowSections,
                     TurnedConicBody = TurnedConicBodyOf(state),
                 }.WithLaunchTurn(state.launchCut, state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds);
         }
@@ -517,8 +523,14 @@ namespace Parsek
             LoopTurnBack turnBack = bodies == null
                 ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
             if (trajectories != null && index >= 0 && index < trajectories.Count)
+            {
                 turnBack.CoastLeadSeconds = ComputeUnitMemberCoastLeadSeconds(
                     index, liveUT, sampleUT, units, trajectories[index], clock);
+                TryGetCirclingOrbit(
+                    index, trajectories[index], liveUT, sampleUT, units, out turnBack.Circling, clock);
+                turnBack.ShadowSections = HasCircledAwayFromStart(
+                    index, trajectories[index], liveUT, sampleUT, units);
+            }
             return turnBack;
         }
 

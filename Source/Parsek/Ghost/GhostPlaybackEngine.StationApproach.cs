@@ -318,6 +318,14 @@ namespace Parsek
                 LastSectionIndex = -1,
                 DockUT = double.NaN,
             };
+            // The start station's own piece once the ship circles away from it, whatever the plan.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && !GhostPlaybackLogic.UnitMemberOverlaps(unit)
+                && GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, ctx.currentUT, spanLoopUT))
+            {
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                return frame;
+            }
             if (unit.StationApproach == null)
                 return frame;
 

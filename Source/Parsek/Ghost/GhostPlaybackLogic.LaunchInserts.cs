@@ -20,6 +20,14 @@ namespace Parsek
         /// orbit (no whole lap was recorded to repeat, <see cref="StationLadderCoast.HoldUT"/>);
         /// false when it repeats the recorded lap that starts there.</summary>
         public bool Holds;
+        /// <summary>True when the ship circles on <see cref="Orbit"/> while the clock waits (a
+        /// route ship between the two parts of its departure burn, plan-route-catch-up-hop.md);
+        /// always together with <see cref="Holds"/>.</summary>
+        public bool Circling;
+        /// <summary>The orbit flown while <see cref="Circling"/>, in the recording's stored element
+        /// frame, from <see cref="AtUT"/> for <see cref="Seconds"/>: at AtUT it is at the ship's
+        /// recorded position, moving along its recorded velocity. Unset on every other wait.</summary>
+        public OrbitSegment Orbit;
 
         // A wait with no length, no place or no lap to repeat adds nothing.
         internal bool Applies => Seconds > 0.0 && !double.IsNaN(AtUT)

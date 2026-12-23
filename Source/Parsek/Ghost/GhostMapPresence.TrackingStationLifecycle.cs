@@ -173,6 +173,7 @@ namespace Parsek
             NoteMapLoopUnits(loopUnits);
             RefreshGhostProtoNamesIfDisplayNamesMoved("trackstation");
             double currentUT = CurrentUTNow();
+            RunCirclingMapPass(currentUT, loopUnits, trackingStation: true);
             var committed = RecordingStore.CommittedRecordings;
             bool hasCommittedRecordings = committed != null && committed.Count > 0;
             int createdBefore = lifecycleCreatedThisTick;
@@ -554,6 +555,9 @@ namespace Parsek
             }
             if (teardownReason != null)
                 return teardownReason;
+
+            if (IsCirclingMapVessel(idx))
+                return null; // RunCirclingMapPass drives it
 
             // Map icons step 8: a Placed vessel is re-resolved, not refreshed as a conic.
             if (trackingStationPlacedTrajectories.ContainsKey(idx))

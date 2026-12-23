@@ -449,16 +449,15 @@ namespace Parsek
         /// Merges overlapping data sources into the tree's recordings in-place.
         /// Strategy: start from the original recording (preserves ALL fields by default),
         /// then overwrite only the merge-produced fields. A recording in
-        /// <paramref name="keepUnchangedIds"/> keeps its committed content as it is.
+        /// <paramref name="keepUnchangedIds"/> keeps its committed content as it is: the merge
+        /// skips it before it could add checkpoint sections or mark it dirty.
         /// </summary>
         private static void ApplySessionMergeToRecordings(
             RecordingTree tree, ICollection<string> keepUnchangedIds = null)
         {
-            var mergedRecordings = SessionMerger.MergeTree(tree);
+            var mergedRecordings = SessionMerger.MergeTree(tree, keepUnchangedIds);
             foreach (var kvp in mergedRecordings)
             {
-                if (keepUnchangedIds != null && keepUnchangedIds.Contains(kvp.Key))
-                    continue;
                 Recording original;
                 if (tree.Recordings.TryGetValue(kvp.Key, out original))
                 {

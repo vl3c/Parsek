@@ -1649,7 +1649,8 @@ namespace Parsek
             double ladderBuildUT = double.NaN,
             StationLadderStay ladderStay = default,
             StationLadderCoast ladderCoastBack = null,
-            MissionRelaunchSchedule.StayCuts stayCuts = null)
+            MissionRelaunchSchedule.StayCuts stayCuts = null,
+            CirclingDeparture ladderCircling = null)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1665,7 +1666,7 @@ namespace Parsek
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
                     committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay,
-                    ladderCoastBack);
+                    ladderCoastBack, ladderCircling);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -3314,12 +3315,12 @@ namespace Parsek
         /// (0 elsewhere).</summary>
         public long Cycle;
 
-        /// <summary>Station ladder only: the rung the launch was taken on (1, 2 or 4; 0 on
+        /// <summary>Station ladder only: the rung the launch was taken on (1 to 4; 0 on
         /// every other schedule).</summary>
         public byte Rung;
 
         /// <summary>Station ladder only: the origin UT of the grid the launch sits on (the
-        /// start station's for rungs 1 and 2, the destination's for rung 4) when it was
+        /// start station's for rungs 1 to 3, the destination's for rung 4) when it was
         /// resolved, so a rebuild can tell a bias change from a moved launch. Read only when
         /// <see cref="GridOriginKnown"/> is set.</summary>
         public double GridOriginUT;
@@ -3335,6 +3336,9 @@ namespace Parsek
         /// <summary>Station ladder only: the launch's waits after its first dock, null for
         /// none.</summary>
         public LadderWait[] Later;
+
+        /// <summary>Station ladder only: the launch's circling, null for none.</summary>
+        public LadderCircling Circling;
     }
 
     /// <summary>
@@ -4143,13 +4147,14 @@ namespace Parsek
 
         /// <summary>True when launch <paramref name="cycleIndex"/> flies more or fewer laps than
         /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
-        /// and a station ladder launch that changes the laps of a coast or of its docked wait. The body-fixed shift is computed only
+        /// and a station ladder launch that circles or changes the laps of a coast or of its docked
+        /// wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Later != null));
+                    && (l.Laps != 0 || l.Circling != null || l.Later != null));
         }
 
         /// <summary>

@@ -1067,6 +1067,7 @@ namespace Parsek.Logistics
             double nextLap = haveNext ? next.CoastLapSeconds : 0.0;
             LadderWait[] baseWaits = b.Set ? b.Later : null;
             LadderWait[] nextWaits = haveNext ? next.Later : null;
+            LadderCircling baseCircling = b.Set ? b.Circling : null, nextCircling = haveNext ? next.Circling : null;
             // With no base the route waits for its first launch, which is announced all the same:
             // a load must not derive it again from the floor, before the clock.
             if (b.Set && !Route.IsValidLadderPoint(baseCycle, baseUT, baseRung, true))
@@ -1074,6 +1075,7 @@ namespace Parsek.Logistics
                 baseCycle = -1; baseUT = double.NaN; baseRung = 0; baseLaps = 0; baseLap = 0.0;
                 nextCycle = -1; nextUT = double.NaN; nextRung = 0; nextLaps = 0; nextLap = 0.0;
                 baseWaits = null; nextWaits = null;
+                baseCircling = null; nextCircling = null;
             }
             bool same = route.LadderBaseCycle == baseCycle && SameUT(route.LadderBaseUT, baseUT)
                 && route.LadderBaseRung == baseRung && route.LadderBaseLaps == baseLaps
@@ -1081,7 +1083,9 @@ namespace Parsek.Logistics
                 && route.LadderNextRung == nextRung && route.LadderNextLaps == nextLaps
                 && route.LadderBaseCoastLapSeconds == baseLap && route.LadderNextCoastLapSeconds == nextLap
                 && StationLadder.SameWaits(route.LadderBaseWaits, baseWaits)
-                && StationLadder.SameWaits(route.LadderNextWaits, nextWaits);
+                && StationLadder.SameWaits(route.LadderNextWaits, nextWaits)
+                && LadderCircling.Same(route.LadderBaseCircling, baseCircling)
+                && LadderCircling.Same(route.LadderNextCircling, nextCircling);
             if (same)
                 return false;
             string was = RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung,
@@ -1098,12 +1102,17 @@ namespace Parsek.Logistics
             route.LadderNextCoastLapSeconds = nextLap;
             route.LadderBaseWaits = baseWaits;
             route.LadderNextWaits = nextWaits;
+            route.LadderBaseCircling = baseCircling;
+            route.LadderNextCircling = nextCircling;
             ParsekLog.Verbose(Tag,
                 $"Route ladder base: route {ShortIdForLog(route)} base " +
                 $"{RouteLadderChain.Format(baseCycle, baseRung, baseLaps, baseUT)} (was {was}) " +
                 $"next {RouteLadderChain.Format(nextCycle, nextRung, nextLaps, nextUT)} " +
                 (baseWaits != null || nextWaits != null
                     ? $"waits base=[{StationLadder.FormatWaits(baseWaits)}] next=[{StationLadder.FormatWaits(nextWaits)}] "
+                    : "") +
+                (baseCircling != null || nextCircling != null
+                    ? $"circling base=[{LadderCircling.Format(baseCircling)}] next=[{LadderCircling.Format(nextCircling)}] "
                     : "") +
                 $"consumed={RouteLadderChain.ConsumedCursor(route).ToString(IC)} " +
                 $"at ut={currentUT.ToString("R", IC)}");
