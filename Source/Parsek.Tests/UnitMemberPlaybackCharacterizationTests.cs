@@ -392,12 +392,14 @@ namespace Parsek.Tests
             Member(engine, 5, trajs[5], Ctx(DescentEntryUT + 10, 1000f), trajs, true, null, false, "transfer-loiter");
             Member(engine, 49, trajs[49], Ctx(DescentEntryUT - 1, 1000f), trajs, true, null, false, "descent-inert");
             Member(engine, 7, trajs[7], Ctx(trigger + 400, 1000f), trajs, true, null, false, "ride-along");
+            Assert.Contains(transcript, l => l.Contains("engine transfer/loiter member=7 cycle=0 unitDescentPhase=Descent")
+                && l.Contains("-> kept (loiter/normal ghost)"));
             // At normal rate the render path shows the clock each member is driven at (the re-anchored
             // descent head, the wrapped loiter head) before the ghost build is refused.
             Member(engine, 49, trajs[49], Ctx(trigger + 400, 1f), trajs, false, null, false, "descent-render-live");
             Member(engine, 5, trajs[5], Ctx(DescentEntryUT + 10, 1f), trajs, false, null, false, "transfer-loiter-live");
 
-            AssertGolden("7803BBB6DAF9CB5A", 64);
+            AssertGolden("063804C88E43175C", 63);
         }
 
         // ------------------------------------------------------------------
