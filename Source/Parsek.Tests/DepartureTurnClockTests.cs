@@ -706,9 +706,11 @@ namespace Parsek.Tests
             // 137 since the three flights that start at a moon (minmus-duna, minmus-kpark-duna, mun-duna), a
             // unit each, none of which may turn: the pad-snapped and the held units are as they were.
             // 138 since career-earned-ksc-jeb-home (one pad flight).
+            // 139 since minmus-ground-duna-recorded (a launch from a moon, which does not turn either).
             // 140 since the derived fixture depot-route-ground-stop-derived (its two trees, a unit each, neither may turn).
             // 144 since the four recorded station round trips (origin re-dock, station-flown re-dock, stay, trio), a unit each.
-            Assert.Equal("144 units, 10 pad-snapped (uniform 2), 10 held",
+            // 147 since duna-aerocapture-recorded and duna-long-park-landing-recorded (both pad-snapped, both turn).
+            Assert.Equal("147 units, 12 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
@@ -732,7 +734,7 @@ namespace Parsek.Tests
         }
 
         private static readonly string[] MoonFixtures =
-            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded" };
+            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded", "minmus-ground-duna-recorded" };
 
         // turns null: the windows are the resolver's own, solved.
         private static void CheckCommittedUnits(Func<long, double> turns)
@@ -808,11 +810,11 @@ namespace Parsek.Tests
                     rows.Add(on[i].Name);
                 }
             }
-            Assert.Equal(20, rows.Count);
+            Assert.Equal(22, rows.Count);
             Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
-                Assert.Equal(20 * ((int)Windows + 1), asked);
+                Assert.Equal(22 * ((int)Windows + 1), asked);
                 Assert.Equal(asked, turned); // with one arc Dres window 18 declines; its fold turns it
             }
         }
@@ -935,6 +937,7 @@ namespace Parsek.Tests
             const long last = 100;
             var rows = new List<string>();
             var later = new List<string>();
+            var aimed = new List<string>();
             int others = 0;
             using (new StockReaimBodies())
                 foreach (string fx in FixtureCorpus.FixturesWithTrees())
@@ -947,6 +950,13 @@ namespace Parsek.Tests
                         if (a.ArrivalTurnSource == null || !a.ArrivalTurnSource.UnturnedLaunchIsAligned)
                         {
                             others++;
+                            // Aimed from its burn round the Sun, for a new loop only (ReaimKeptFirstLegTests has its clock).
+                            if (!a.IsReaim && u.IsReaim)
+                            {
+                                Assert.NotNull(u.ReaimPlan.Value.KeptLeg);
+                                aimed.Add(now[i].Name);
+                                continue;
+                            }
                             // Here the first launch of the older loop stands before the flight's own end; the new one
                             // takes a later window (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
                             if (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(a) < a.SpanEndUT && a.IsReaim)
@@ -998,11 +1008,14 @@ namespace Parsek.Tests
                 }
             Assert.True(others > 100, "others " + others);
             Assert.Equal(new[] { "duna-park-recorded ced78481" }, later);
+            Assert.Equal(new[] { "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
+                "duna-aerocapture-recorded 70723b19 13.5",
                 "duna-direct-landing-recorded d7c1c298 13.5", "duna-direct-recorded ccb5e4af 13.5", "duna-ike-recorded ccb5e4af 13.5",
-                "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-one-recorded 1ccdb192 13.5",
+                "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-long-park-landing-recorded 5d738093 13.5",
+                "duna-one-recorded 1ccdb192 13.5",
                 "eve3-landing-stock 2361705a 23.7", "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
                 "moho-orbit-recorded da917056 -113.2",
             }, rows);

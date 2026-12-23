@@ -260,6 +260,43 @@ namespace Parsek.Tests
             }
         }
 
+        // The recorded parking orbit of B49G is long (4,587 s), so half a revolution is 0.28 of Minmus's SOI.
+        // A launch one or two days earlier ends its whole revolutions elsewhere.
+        // catches: the exit off by up to half a revolution, whatever the orbit; an earlier day taken when the
+        // last one is good enough.
+        [Fact]
+        public void APadLaunch_GoesADayEarlier_OnlyWhenTheExitWouldBeTooFarOff()
+        {
+            const double day = 40400.0, park = 4587.2148854280031, most = 1476.0;
+            var bounded = new MoonPadWait(day, park, 5000.0, 9000.0, most);
+            var free = new MoonPadWait(day, park, 5000.0, 9000.0);
+            double Miss(MoonPadWait pad, double exit, out double shift)
+            {
+                shift = MoonLaunchTiming.PadLaunchShiftSeconds(pad, exit, out long revs, out double wait);
+                Assert.Equal(revs * park, wait);
+                Assert.True(revs >= 0);
+                Assert.Equal(Math.Round(shift / day), shift / day, 9);
+                return Math.Abs(exit - shift - wait);
+            }
+            int earlier = 0;
+            var back = new HashSet<long>();
+            for (int i = 0; i < 4040; i++)
+            {
+                double exit = 1000 * day + 10.0 * i;
+                double before = Miss(free, exit, out double lastDay), now = Miss(bounded, exit, out double taken);
+                Assert.True(now <= most, exit + ": " + now);
+                Assert.Equal(before <= most, taken == lastDay);
+                if (taken != lastDay) earlier++;
+                back.Add((long)Math.Round((lastDay - taken) / day));
+            }
+            Assert.InRange(earlier, 1000, 2000);
+            Assert.Equal(new long[] { 0, 1, 2 }, back.OrderBy(x => x));
+            // An orbit that fits a whole number of times into the day ends at the same place on every day.
+            var locked = new MoonPadWait(day, day / 8.0, 5000.0, 9000.0, most);
+            MoonLaunchTiming.PadLaunchShiftSeconds(locked, 1000 * day + day / 16.0, out long turns, out _);
+            Assert.InRange(turns, 0, 1);
+        }
+
         [Fact]
         public void Plan_WithAPad_KeepsRoomForTheWait_AndRefusesADegenerateOne()
         {
@@ -279,7 +316,7 @@ namespace Parsek.Tests
                     + (dep - spanStart) - 700.0, s.DepartureUTForWindow(k), 3);
             }
             // A span that leaves the moon's orbit of room but not the wait's skips a window.
-            double tight = spanStart + s.SynodicPeriodSeconds - MinmusOrbit - day;
+            double tight = spanStart + s.SynodicPeriodSeconds - MinmusOrbit - (1 + 2 * MoonPadWait.MaxExtraDays) * day;
             Assert.Equal(s.SynodicPeriodSeconds, P(tight, null).CadenceSeconds, 3);
             Assert.Equal(2.0 * s.SynodicPeriodSeconds, P(tight, good).CadenceSeconds, 3);
             foreach (MoonPadWait bad in new[]
@@ -464,6 +501,7 @@ namespace Parsek.Tests
                 new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3001, 5000, 9000), MinmusOrbit),
                 new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5001, 9000), MinmusOrbit),
                 new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5000, 9001), MinmusOrbit),
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5000, 9000, 1000), MinmusOrbit),
             })
             {
                 sched.MoonLaunch = t;

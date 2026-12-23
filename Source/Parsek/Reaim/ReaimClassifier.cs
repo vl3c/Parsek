@@ -49,6 +49,11 @@ namespace Parsek.Reaim
         // is purely diagnostic so the ReaimDiag log shows WHY a Sun-predecessor mission engaged.
         public bool DepartedFromHeliocentricPark;
 
+        // Set on a flight that burned for its target on the way round the Sun (KeptFirstLeg, plan
+        // plan-reaim-two-arc-trips.md): the Sun orbits before that burn, flown as recorded.
+        // RecordedDepartureUT is then the burn. Null on every other plan.
+        public KeptFirstLeg KeptLeg;
+
         // True on a parking-orbit departure whose arrival no descent trigger times: the clock then plays the
         // arrival at its recorded times, so each window solves its transfer for the recorded flight time
         // first and the drawn arrival stays in step with it. Stamped by MissionLoopUnitBuilder
@@ -112,6 +117,10 @@ namespace Parsek.Reaim
         // (ReaimPlaybackResolver.SolveMoonTurnAt sets it on its own copy). Never on a unit's plan, so not in
         // the window digest.
         public double MoonStandsDegrees;
+
+        // On such a copy too: the launch time already fixes the turn (a launch from the ground of a turning
+        // moon), so the window is solved from where the ship leaves, not for the turn it would like.
+        public bool MoonTurnFixed;
 
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
@@ -192,8 +201,11 @@ namespace Parsek.Reaim
         /// Returns Supported=true only for a cross-parent single-hop mission with a recorded
         /// heliocentric (common-ancestor) leg, a parking orbit, and a direct-child arrival; every
         /// other shape returns Supported=false with a reason (caller keeps the faithful path).
+        /// With <paramref name="keepFirstLeg"/> a flight that burned for its target on the way round the Sun
+        /// is supported too, with its <see cref="ReaimMissionPlan.KeptLeg"/> set.
         /// </summary>
-        internal static ReaimMissionPlan Classify(IReadOnlyList<OrbitSegment> orbitSegments, IBodyInfo bodyInfo)
+        internal static ReaimMissionPlan Classify(
+            IReadOnlyList<OrbitSegment> orbitSegments, IBodyInfo bodyInfo, bool keepFirstLeg = false)
         {
             if (orbitSegments == null || bodyInfo == null)
                 return ReaimMissionPlan.Unsupported(null, "no segments / body info");
@@ -382,7 +394,11 @@ namespace Parsek.Reaim
                 && segs[transferStartIdx - 1].bodyName == commonAncestor;
             bool parkingDeparture = sunPredecessor
                 && IsHeliocentricParkingDeparture(segs, transferStartIdx, launchBody, commonAncestor, bodyInfo);
-            if (sunPredecessor && !parkingDeparture)
+            KeptFirstLeg keptLeg = sunPredecessor && !parkingDeparture && keepFirstLeg
+                ? KeptFirstLeg.From(segs, helioIdx, transferStartIdx, arrival.startUT, commonAncestor,
+                    bodyInfo.GravParameter(commonAncestor))
+                : null;
+            if (sunPredecessor && !parkingDeparture && keptLeg == null)
                 return ReaimMissionPlan.Unsupported(launchBody,
                     "transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful");
             return new ReaimMissionPlan
@@ -399,7 +415,8 @@ namespace Parsek.Reaim
                 RecordedArrivalUT = arrival.startUT,                    // target SOI entry
                 RecordedTransferTofSeconds = arrival.startUT - transferStart.startUT,
                 RecordedSoiExitUT = segs[helioIdx].startUT,             // launch-body SOI exit -> first heliocentric segment
-                DepartedFromHeliocentricPark = parkingDeparture
+                DepartedFromHeliocentricPark = parkingDeparture,
+                KeptLeg = keptLeg
             };
         }
 

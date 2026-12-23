@@ -50,6 +50,14 @@ line b2e446d00feb4ee299b7ceee65421a1a/50e561db57224634803214ad3c91d7bd rows=1 sp
 line b2e446d00feb4ee299b7ceee65421a1a/575fabef647347498e9a2972807fd3ec rows=3 span=[357.2,484.1]
   edge 467.9 Orbit > Docked row
   edge 474.1 Docked > Orbit row
+# harness/fixtures/saves/duna-aerocapture-recorded edges=6 on-row=3
+line 70723b19fd68431cba04d119167988c9/95dbb062f9864525b2f8ac5d41cb84dc rows=4 span=[4653504.3,9175849.1]
+  edge 4653505.3 Prelaunch > Ascent miss
+  edge 4653681.9 Ascent > Circularization row
+  edge 4653849.5 Circularization > Orbit row
+  edge 4655260.6 Orbit > Transfer miss
+  edge 9169427.0 Transfer > AtmospherePass row
+  edge 9169709.3 AtmospherePass > Orbit miss
 # harness/fixtures/saves/duna-direct-landing-recorded edges=8 on-row=5
 line d7c1c2982b1e4b4884034090503b8a87/2c56b1bc481e49f497172b234ca69bc6 rows=6 span=[4653504.3,9169648.2]
   edge 4653505.3 Prelaunch > Ascent miss
@@ -60,6 +68,16 @@ line d7c1c2982b1e4b4884034090503b8a87/2c56b1bc481e49f497172b234ca69bc6 rows=6 sp
   edge 9166056.8 Orbit > Deorbit row
   edge 9169373.8 Deorbit > Reentry row
   edge 9169527.0 Reentry > SurfaceStay row
+# harness/fixtures/saves/duna-long-park-landing-recorded edges=8 on-row=5
+line 5d73809386fa4376b3c9477f721b8279/85289d2462444f2491369f97e529deae rows=6 span=[4653504.3,9523349.1]
+  edge 4653505.3 Prelaunch > Ascent miss
+  edge 4653681.9 Ascent > Circularization row
+  edge 4653849.4 Circularization > Orbit row
+  edge 4655260.6 Orbit > Transfer miss
+  edge 9159726.0 Transfer > Orbit miss
+  edge 9519728.9 Orbit > Deorbit row
+  edge 9523068.9 Deorbit > Reentry row
+  edge 9523227.3 Reentry > SurfaceStay row
 # harness/fixtures/saves/duna3-landing-stock edges=8 on-row=5
 line 3b58b100326e4084bae00c66f682a19e/b6c01573d8874b4eb8e123a6693a9542 rows=6 span=[43734811.1,66372604.7]
   edge 43734813.4 Prelaunch > Ascent miss
@@ -86,6 +104,13 @@ line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 sp
 line d06940fec42d4e2b8c8818492293e80a/7ae45eb766c840029ca328a7c8e71238 rows=1 span=[5278500.1,11604894.3]
   edge 5281187.8 Orbit > Transfer miss
   edge 11604832.6 Transfer > Orbit miss
+# harness/fixtures/saves/minmus-ground-duna-recorded edges=4 on-row=1
+line 6a3e28e5dca84a378e7f79ce864be820/79330180febb4ca182aebc1562e2607e rows=3 span=[5280003.6,11778075.3]
+  edge 5280025.8 SurfaceStay > SuborbitalHop row
+  edge 5280639.9 SuborbitalHop > Orbit miss
+  edge 5291961.9 Orbit > Transfer miss
+  edge 11778014.1 Transfer > Orbit miss
+  off-edge 5280624.8
 # harness/fixtures/saves/minmus-kpark-duna-recorded edges=4 on-row=1
 line 3f26491310104b8c8b9364f744622899/49f4edd3d185452aaf942f60f03e133e rows=2 span=[5275600.1,11719814.3]
   edge 5278275.3 Orbit > Transfer miss

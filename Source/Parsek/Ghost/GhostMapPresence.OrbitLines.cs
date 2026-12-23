@@ -511,6 +511,42 @@ namespace Parsek
         };
 
         /// <summary>
+        /// Puts the ghost map vessels of the Tracking Station back into the vessel table. Parsek creates
+        /// them before stock's <c>SpaceTracking.Start</c> (its Awake prefix, or
+        /// <c>ParsekTrackingStation.Start</c>), and that Start loads the save, which empties the three
+        /// tables (decompiled KSP 1.12.5: <c>GamePersistence.LoadGame</c> calls
+        /// <c>FlightGlobals.ClearpersistentIdDictionaries</c>) and leaves the vessels alone. Called by the
+        /// <c>buildVesselsList</c> prefix, which that Start runs right after the load. Returns the rows added.
+        /// </summary>
+        internal static int RefillVesselIdTable()
+        {
+            if (ParsekProcess.IsApplicationQuitting)
+                return 0;
+            int added = RefillVesselIdTableCore();
+            if (added > 0)
+                ParsekLog.Info(Tag, FormatVesselIdRefill(added));
+            return added;
+        }
+
+        internal static string FormatVesselIdRefill(int added)
+            => "Ghost map vessels put back into KSP's vessel id table: added="
+                + added.ToString(ic)
+                + " (the Tracking Station's own save load emptied it)";
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static int RefillVesselIdTableCore()
+        {
+            if (FlightGlobals.fetch == null || ghostMapVesselPids.Count == 0)
+                return 0;
+            int added = 0;
+            foreach (Vessel vessel in FlightGlobals.Vessels)
+                if (vessel != null && IsGhostMapVessel(vessel.persistentId)
+                    && VesselIdTables.AddIfMissing(FlightGlobals.PersistentVesselIds, vessel.persistentId, vessel))
+                    added++;
+            return added;
+        }
+
+        /// <summary>
         /// Ensure all tracked ghost vessels have mapObject and orbitRenderer.
         /// During SpaceTracking.Awake prefix, MapView.fetch may not be initialized yet
         /// (Unity doesn't guarantee Awake ordering), causing Vessel.AddOrbitRenderer()

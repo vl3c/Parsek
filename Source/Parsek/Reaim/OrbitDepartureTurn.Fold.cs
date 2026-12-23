@@ -42,7 +42,7 @@ namespace Parsek.Reaim
                 TofSeconds = i.TofSeconds, Prograde = i.Prograde, TargetPos = i.TargetPos, TargetVel = i.TargetVel,
                 EntryPos = i.EntryPos, EntryVel = i.EntryVel, TargetPositionAtUT = i.TargetPositionAtUT,
                 Solver = i.Solver, ExitVel = i.ExitVel, Fold = i.Fold,
-                TurnDeparture = true, ExitPos = i.ExitPos, LaunchPositionAtUT = i.LaunchPositionAtUT,
+                TurnDeparture = true, ExitFixed = i.ExitFixed, ExitPos = i.ExitPos, LaunchPositionAtUT = i.LaunchPositionAtUT,
             };
             if (!OrbitArrivalTurn.TryFold(shell, default(OrbitArrivalTurn.ShellResult),
                     out OrbitArrivalTurn.ShellResult f, out string refusal))

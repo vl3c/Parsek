@@ -57,7 +57,8 @@ namespace Parsek
         // REAIM-PAD-ALIGNED-WINDOWS-DRIFT): MissionStore.SetLoopEnabled stamps the enable's own
         // LoopAnchorUT here. It counts only while the two are equal, so a loop from before the key,
         // and one an older build switched on again (that build keeps this key and writes a new
-        // anchor), keeps the whole-day windows it already flies. NaN = never asked; saved sparse as
+        // anchor), keeps the whole-day windows it already flies. Code that moves the anchor of a running loop
+        // moves this with it while the two are equal (RestampLoopsAheadOfClock). NaN = never asked; saved sparse as
         // "loopTrueWindowsFromUT". A route's backing mission never carries it.
         public double LoopTrueWindowsFromUT = double.NaN;
         internal bool LoopFliesTrueWindows => LoopTrueWindowsFromUT == LoopAnchorUT;

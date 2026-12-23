@@ -288,7 +288,7 @@ may run between two refreshes, so the line and the icon stay lit; a wait
 moved under 30 s from the exit by such a burn may blink there above about 60x warp. Measured on seven flights, windows 0
 to 3 (`DepartureHoldSeamTests`): 0.997 to 1.000 spheres from the planet through the whole wait, one
 crossing, at D_k, with a gap of at most 1.5 km. Since 2026-12-23 the wait is the unit's, turned or not
-(todo REAIM-UNTURNED-WAIT-LEAVES-PLANET, its own commit, the owner's word open): a launch-held flight
+(todo REAIM-UNTURNED-WAIT-LEAVES-PLANET, owner ruling 2026-12-23: wait beside Kerbin, jump once): a launch-held flight
 that may not turn (eve-orbit, eve-gilly, duna-park) also waits beside its planet and jumps once, at D_k.
 A unit whose last minute has no orbit to wait on waits on the exit, as before; launch and arrival
 instants are the same in every case.
