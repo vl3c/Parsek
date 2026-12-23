@@ -1,0 +1,54 @@
+schema = 1
+id = "R2F-6-race-refused-then-normal"
+# Scratch lane, branch mp/flight-r2-03-04 only, never merged. Fill the save first: python tools/make_race_site_saves.py
+tier = "operator"
+description = "After a race save was turned back at the main menu another save loads and plays on stock Kerbin"
+instanceProfile = "stock-tree"
+tags = ["R2F-6-race-refused-then-normal", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/race-site-9"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "ERROR", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "refused-menu-2" }, expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "normal", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RunTests", args = { category = "RaceSitesStock" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "normal-after-refusal" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Race load refused: reason=unknown-site-table",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSitesStock scene=SPACECENTER",
+  "KerbinIsStock: mod=none ",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one process must see the race's Kerbin and stock's, before and after launches; each batch has its own pin"
+forbidden = [
+  "Sites applied: ",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

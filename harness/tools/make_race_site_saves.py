@@ -11,7 +11,7 @@ MARK = """	SCENARIO
 		raceId = flight_r2
 		playerId = player%d
 		siteSlot = %d
-		siteTableId = kerbin-equator-1
+		siteTableId = kerbin-equator-%d
 		ladderId = none
 		dateUnit = kerbin
 		calendar = kerbin
@@ -20,19 +20,22 @@ MARK = """	SCENARIO
 		difficultyDigest = none
 	}
 """
-for slot in (1, 2, 3):
-    dst = os.path.join(ROOT, "fixtures", "local-saves", "race-site-%d" % slot)
+for name, slot, table in ((1, 1, 1), (2, 2, 1), (3, 3, 1), (9, 1, 9)):
+    dst = os.path.join(ROOT, "fixtures", "local-saves", "race-site-%d" % name)
     shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(SRC, dst)
     path = os.path.join(dst, "persistent.sfs")
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
     eol = "\r\n" if "\r\n" in text else "\n"
-    at = text.index("\tSCENARIO" + eol)
-    text = text[:at] + (MARK % (slot, slot)).replace("\n", eol) + text[at:]
     for key in ("kscComplete", "editorComplete", "tsComplete"):
         assert text.count(key + " = False") == 1, key
         text = text.replace(key + " = False", key + " = True")
+    if name == 9:  # the same save without the mark, to load after the refusal
+        with open(os.path.join(dst, "normal.sfs"), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    at = text.index("\tSCENARIO" + eol)
+    text = text[:at] + (MARK % (slot, slot, table)).replace("\n", eol) + text[at:]
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     print("wrote", dst)

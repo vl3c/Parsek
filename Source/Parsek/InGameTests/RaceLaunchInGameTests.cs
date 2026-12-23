@@ -74,6 +74,11 @@ namespace Parsek.InGameTests
                 InGameAssert.IsNotNull(tooltip, "the switch's tooltip");
                 InGameAssert.IsTrue(!tooltip.RequireInteractable && tooltip.textString == RaceLaunchRules.OptionTooltip,
                     "the switch's tooltip reads '" + tooltip.textString + "'");
+                // Scratch flight branch only.
+                yield return new UnityEngine.WaitForSecondsRealtime(1.5f);
+                UnityEngine.ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(KSPUtil.ApplicationRootPath,
+                    TestCommands.TestCommandCaptureScreenshot.RelativePathFor("race-difficulty-window")));
+                yield return new UnityEngine.WaitForSecondsRealtime(1f);
 
                 // As a mod's own button could: the window edits the live values while it is open.
                 game.Parameters.Difficulty.AllowOtherLaunchSites = true;

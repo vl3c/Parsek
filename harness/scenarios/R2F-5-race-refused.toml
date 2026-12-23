@@ -1,0 +1,48 @@
+schema = 1
+id = "R2F-5-race-refused"
+# Scratch lane, branch mp/flight-r2-03-04 only, never merged. Fill the save first: python tools/make_race_site_saves.py
+tier = "operator"
+description = "A race save whose table of space centers this build does not know is turned back at the main menu, its file untouched"
+instanceProfile = "stock-tree"
+tags = ["R2F-5-race-refused", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/race-site-9"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "ERROR", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "refused-menu" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Race load refused: reason=unknown-site-table",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one process must see the race's Kerbin and stock's, before and after launches; each batch has its own pin"
+forbidden = [
+  "Sites applied: ",
+]
+
+[runtime]
+budgetSeconds = 3000
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
