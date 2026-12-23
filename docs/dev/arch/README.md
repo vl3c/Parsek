@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 358 | 1% | 0% | 1% | 16,651 | 2% | 0% | 0 |
+| RaceCore * | 370 | 1% | 0% | 1% | 17,250 | 2% | 0% | 0 |
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 317 | 9% | 5% | 3% | 12,849 | 12% | 8% |  |
 | RaceExport | 109 | 7% | 1% | 6% | 6,556 | 16% | 0% |  |
@@ -869,7 +869,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | GameActions | 2,748 | 19% | 9% | 10% | 195,919 | 30% | 16% |  |
 | Logistics | 1,538 | 17% | 6% | 11% | 139,901 | 31% | 10% |  |
 | Recording | 4,584 | 21% | 14% | 7% | 360,688 | 31% | 19% |  |
-| RaceWorld | 328 | 24% | 16% | 8% | 16,842 | 31% | 20% |  |
+| RaceWorld | 328 | 24% | 16% | 8% | 16,904 | 31% | 19% |  |
 | Reaim * | 400 | 9% | 4% | 6% | 27,560 | 32% | 15% | 42 |
 | SwitchIntent | 94 | 26% | 5% | 20% | 9,073 | 32% | 1% |  |
 | MapRender | 840 | 15% | 7% | 8% | 34,977 | 34% | 20% |  |
