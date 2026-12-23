@@ -880,7 +880,9 @@ RaceLink (the race mark; in the save, in a scenario node of its own, 7.1)
    display name and the
    look are NOT here: they are cosmetic, may change, and live in local.cfg and
    in the standings)
-  The same scenario node carries one child with the lifetime of the save:
+  The same scenario node carries two children with the lifetime of the save:
+  SHARED { through }: how many of this player's standings were in the shared folder
+  (7.2, 15.7), and
   RACE_FACTS (test tooling ran, the debug completions, the save marks; 7.12). A
   cold load and a quickload take it from the loaded save; a rewind, a Re-Fly start
   and a discarded Re-Fly keep what was known as well (15.7). No suit state is
@@ -2463,7 +2465,11 @@ Details the reviews asked for:
   covers an older unverified date, which the exporter does not produce.
 - **A missing `since` standing blocks nothing.** If the standing a player's entry names as
   `since` is neither applied nor kept, the receipts it carried cannot be read: the date is
-  not blocked, and its cell is marked "history incomplete".
+  not blocked, and its cell is marked "history incomplete". The rival's folder keeps those
+  standings for good (6.3), and in a race with this rule a PC that never had one fetches it, so a
+  player on a new PC has the board that the others have. They are asked for all at once, after the
+  newest one is in. The board and a newcomer's first share do not wait for them; a message that a
+  first changed hands does, so none is told that such a standing takes back a moment later.
 - **A dropped first can be lost for good.** A player who held a first, quickloads past its
   flight and flies it again has, by then, seen the rivals' claims. That is the rule working;
   the message after such a load (7.5) says a first left the race.
@@ -4083,6 +4089,7 @@ The sizes and the order of the prerefactors are in 15.11.
 |-------|-------|----------|------|
 | `RaceLink` | Its own scenario node in the save (6.2) | the save | Holds only identity and choices that never change (race id, player id, site, table ids, date unit; the site can change once, before the first launch, 7.3), and its own format number `raceLinkFormat` (the `race-link` row of `SaveFormat.cs`). So every load kind (cold, quickload, rewind, Re-Fly, revert) can take it from the loaded save with no special case; `LoadReconcilePolicy` gets one row saying so. The gate reads it from the game's scenario node list, which exists before any scene is built |
 | `RaceSession` | memory | one scene of the loaded save | Built by the race scenario module's load in each scene, from `RaceLink` and `local.cfg`, and dropped in its `OnDestroy`; its one static, `RaceSession.Current`, is tagged `scene` in `scripts/arch/lifetimes.toml` |
+| `SHARED { through }`, the highest number of this player's standings that were in the shared folder | the race scenario node, through the `IRaceScenarioChild` hook | the save | It only grows: every load takes the loaded save's number, and the exchange raises it to what this visit of the save has shared. A save that comes to another PC without its race directory waits by it for the sync program (7.2). |
 | The child of the race scenario node: `RACE_FACTS` (whether test tooling ran, `testTooling`; the debug-menu completions, `DEBUG_COMPLETION` rows; the save marks that no ledger row carries, 7.12) | the race scenario node, through the `IRaceScenarioChild` hook | the save | It has its own `LoadReconcilePolicy` row: a cold load and a quickload take the loaded save's copy; a plain rewind, a Re-Fly start and a discarded Re-Fly take the union of memory and the loaded save, because what the player did goes on through them and a mark must not get lost while its cause stays. A child the build does not know is kept verbatim. No suit state is kept: the suit is locked to the look and every load dresses the roster (7.4) |
 | Rival store | memory | the loaded save, rebuilt each scene | Replaced whole, never edited in place |
 | `RaceLocal`: folder location, display name and look, show toggles, last export digest, time of the last sync, whether the first import after joining is done, who held each first when the player was last told and which final result they were told (7.8, 7.10); local copies of `race.cfg` and of the own `player.cfg` | `Race/local.cfg`, `Race/race.cfg` and `Race/own/player.cfg` beside the save | the machine | Not in the save, so no load rolls a setting back; missing file means "ask for the folder again" and the name and look are read back from the newest standing of the own mirror, else from `Race/own/player.cfg` (the join record, never edited); the Settings folder change rebuilds the shared `race.cfg` and `player.cfg` from the local copies |

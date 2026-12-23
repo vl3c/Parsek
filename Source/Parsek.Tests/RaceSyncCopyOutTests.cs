@@ -49,6 +49,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -541,6 +542,9 @@ namespace Parsek.Tests
                 folder.Files[RacePaths.OwnStanding(seq)] = shared["standings/" + RaceFileNames.Standing(seq)];
             string[] there = store.List(Pc, "").Select(f => f.Path).ToArray();
 
+            // They do not come yet.
+            foreach (string standing in SharedStandings())
+                transport.Fails[Mine + "standings/" + standing] = "io:IOException";
             Session();
             Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] not shared: reason=shared-newer:000003.pstd"));
             AssertState("Held reason=shared-newer:000003.pstd left=" + ownStandings);
@@ -551,9 +555,7 @@ namespace Parsek.Tests
             // Its files are made already.
             Assert.Equal(2, source.Derived);
 
-            // What R3E-29 does: the own history comes back from the folder.
-            foreach (string standing in SharedStandings())
-                folder.Files["own/standings/" + standing] = shared["standings/" + standing];
+            transport.Fails.Clear();
             Session();
             Assert.Equal(2, source.Derived);
             Standing newest = OwnMirror.Scan(folder, Me).Latest;

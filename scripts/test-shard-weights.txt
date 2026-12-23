@@ -4,6 +4,7 @@
 # from a whole-suite run. Classes under 0.5 s are left out and weigh `default`,
 # the mean of the classes left out. Weights move only how even the shards are.
 default	0.023
+Parsek.Tests.SameFilesSameBoardPropertyTests	45.0
 Parsek.Tests.SplitRuleV4Phase0Tests	35.681
 Parsek.Tests.SplitRuleV4JudgmentTests	29.538
 Parsek.Tests.SplitRuleV4FactLayerPinTests	15.558

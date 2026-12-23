@@ -184,6 +184,10 @@ namespace Parsek.Tests.Race.Sim
         internal readonly FakeClock Clock;
         internal readonly InMemoryRaceFolder Files = new InMemoryRaceFolder().With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
         private readonly FakeSyncedStore store;
+        /// <summary>The race as this PC reads it; without an end, unless a test says another one.</summary>
+        internal RaceManifest Race;
+        /// <summary>The bodies of this PC's game; null: not known.</summary>
+        internal ICollection<string> KnownBodies;
 
         // The save.
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
@@ -220,6 +224,8 @@ namespace Parsek.Tests.Race.Sim
 
         // The game that runs.
         private SyncMemory memory;
+        /// <summary>What the save's SHARED node says: every save has what the game knew then or earlier.</summary>
+        internal int SharedThrough;
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
@@ -234,13 +240,19 @@ namespace Parsek.Tests.Race.Sim
             Name = name;
             PlayerId = playerId;
             Clock = new FakeClock(now);
+            RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out Race, out _);
+            Race.EndRealTime = null;
             NewGame();
         }
 
+        /// <summary>The player's look and space center: one of each to every player, so no two share one.</summary>
+        internal int Seat => Math.Max(0, "1234".IndexOf(PlayerId[PlayerId.Length - 1]));
         internal bool InScene => driver != null;
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
+        /// <summary>What the scene's last run of the exchange came to; null outside a scene.</summary>
+        internal SyncResult Result => driver != null ? ResultOf(driver) : null;
         /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
         internal string Share => memory.LoggedShare;
 
@@ -299,8 +311,9 @@ namespace Parsek.Tests.Race.Sim
             // As RaceSession.StartSync does.
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
-                Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
+                SharedThrough = SharedThrough,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                Look = new StandingLook { DisplayName = Name, Look = Seat, SiteSlot = Seat }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
             NoteRivals();
@@ -354,6 +367,7 @@ namespace Parsek.Tests.Race.Sim
         internal bool Frame()
         {
             bool goesOn = driver.Step();
+            SharedThrough = driver.SharedThrough;
             NoteRivals();
             return goesOn;
         }
@@ -401,6 +415,11 @@ namespace Parsek.Tests.Race.Sim
                     lies.Add(new RaceArrival { SharedPath = request.SharedPath, Proof = request.Proof });
                 else
                     real.RequestCopy(request);
+            }
+
+            public void RequestDeletion(string sharedPath)
+            {
+                real.RequestDeletion(sharedPath);
             }
 
             public void Forget(string sharedPath)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -31,6 +32,10 @@ namespace Parsek
         internal int AppliedSeq;
         /// <summary>The standing in effect; null with none.</summary>
         internal Standing Shared;
+        /// <summary>The last standing stamped before the race's end, which can be <see cref="Shared"/>; null with none, or without an end.</summary>
+        internal Standing BeforeEnd;
+        /// <summary>One of the rival's older standings by its number; null when it is not here.</summary>
+        internal Func<int, Standing> Kept;
         /// <summary>Of the files the standing in effect names: how many are here, and how many there are.</summary>
         internal int FilesDone;
         internal int FilesTotal;

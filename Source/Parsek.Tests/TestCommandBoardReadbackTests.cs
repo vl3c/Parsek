@@ -64,6 +64,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ARetake_NamesTheRivalsDate_AndWhatIsNotKnownOrTooLate_IsSaid()
+        {
+            var race = new BoardFixture { NoRetakes = true };
+            race.Of(Bogdan).Seq = 3;
+            RaceBoard board = race
+                .ReachedSince(Ana, "Mun/Orbit", 900, 3).Saw(Ana, 3, Bogdan, 1).Reached(Bogdan, "Mun/Orbit", 950.5)
+                .ReachedSince(Bogdan, "Mun/Flyby", 700, 2).Lost(Bogdan, 2).Reached(Bogdan, "Mun/Flyby", 990).Reached(Ana, "Mun/Flyby", 800).Board();
+            RaceFinal.NoteAfterTheEnd(board);
+            string[] lines = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).ToArray();
+            Assert.Equal("listhandles board row index=0 id=Mun/Flyby holders=bogdan names='Bogdan' ut=700 points=1.00 marks='ana@800:after-the-end "
+                + "bogdan@700:history-incomplete bogdan@700:after-the-end bogdan@990:after-the-end'", lines[2]);
+            Assert.Equal("listhandles board row index=1 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950.5 points=2.00 marks='ana@900:seen-first:bogdan@950.5 "
+                + "ana@900:after-the-end bogdan@950.5:after-the-end'", lines[3]);
+        }
+
+        [Fact]
         public void NoBoard_IsAnAnswerToo()
         {
             List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(null, null);

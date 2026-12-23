@@ -432,6 +432,9 @@ namespace Parsek.UI.Gallery
         private static void AppendSpaceRace(GuiMockSpaceRace mock, string tab, List<string> into)
         {
             Add(into, mock.Title);
+            // The winner line itself can be drawn shortened.
+            if (mock.View.Winners != null)
+                Add(into, SpaceRaceText.FinalBoard);
             foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock, tab))
                 Add(into, date.Value);
         }
