@@ -2,11 +2,14 @@
 
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
 (and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
-since, and their green flights are owed. Steps 5 to 7 are open. Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
+since, green 2026-12-23. Step 5 is built and switched off, step 6 is closed. Step 7 (the turn: no jump at
+Kerbin's edge) is BUILT 2026-12-23 for the Mun, its flight owed; for Minmus it is open (section 13).
+Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
 what the recorded flights corrected.
 
 **Owner ruling 2026-12-22** (18:04Z): a looped ship from Minmus leaves "when Minmus is back in place".
-Its launch may be up to 25 days off the best day, one launch per window.
+Its launch may be up to 25 days off the best day, one launch per window. And for every trip: a looped
+ship leaves its planet with "No jump".
 
 Todo REAIM-MOON-LAUNCH, weakness W3a (and W3g, section 9) of
 `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`. Every number in sections 1 to 7 is from
@@ -133,8 +136,8 @@ straight to escape has no wait place: pad and place cannot both be met, so it st
 | Either, with a Kerbin parking orbit | meets the planet; jumps by up to 9.8 (Mun) or 41 (Minmus) SOI radii on leaving the moon | the same as without one; no extra wait round Kerbin (step 6, closed) |
 | Minmus pad straight to escape | refused | refused, as today, with a reason that names the missing parking orbit |
 
-What stays, as for a Kerbin launch today: one jump of a Kerbin SOI radius at the Kerbin SOI edge, and
-an escape that leaves in the recorded direction. Step S3 removes that, see section 6.
+What stays from Minmus: one jump of a Kerbin SOI radius at the Kerbin SOI edge, and an escape that
+leaves in the recorded direction. From the Mun step 7 removed both (section 13).
 
 Reader surfaces. The moon and Kerbin segments stay body-relative and unchanged, so the map, the
 Tracking Station, flight and the watch draw them as they do now; the loop clock alone moves. What
@@ -239,12 +242,9 @@ was left out for four reasons:
    revolutions (50 days) round Kerbin before every departure, in a flight that recorded 2, and a second
    per-window wait in the window clock beside the loiter cuts of the same orbit. For the Mun the gain is
    at most 3.2 d. The owner accepted the 25 days on 2026-12-22.
-7. **Turn.** OPEN, not started. After S3: pick the shift by bearing instead of by whole orbits
-   (section 6). This, not step 6, is what takes the bend and the jump at Kerbin's edge away. It is not a
-   small step for Minmus: every stored orbit at Minmus and Kerbin needs a full rotation about Minmus's
-   orbit axis, and the shift is no longer a whole orbit, so the moon exit check of section 12 has to be
-   made against the turned place. The Mun alone (a node turn, bearing met to 0.1 degree, at most 3.2 d
-   off) is the cheap half and would reuse S3's turn with a launch shift in place of its wait.
+7. **Turn.** The Mun DONE 2026-12-23, its lane's flight owed; Minmus OPEN (section 13). The shift is
+   picked by bearing instead of by whole orbits (section 6). This, not step 6, is what takes the bend and
+   the jump at Kerbin's edge away.
 8. **Flights longer than a window** (Dres, Jool). DONE 2026-12-22 (the cadence takes the synodic
    multiple with room for the span and one moon orbit; the launch hold stays off); no recorded flight
    checks it. Choose among the windows the loop really flies. The
@@ -385,7 +385,12 @@ and runs each log pattern over the lines the code writes.
 | `V50M-mun-duna-player-loop` | the same for the Mun | the same with `moon=Mun` |
 
 Launch 1 is the one that shows the per-window offset: on even steps the moon would be out of place
-there. The jump of about one SOI radius at Kerbin's edge stays and is not gated.
+there. From Minmus the jump of about one SOI radius at Kerbin's edge stays and is not gated.
+
+Since step 7, V50M also stops 20,000 s before and 600 s after the Kerbin exit of launch 1 and must show, on
+launches 0 and 1: `moon turn ELIGIBLE (Mun): window 0 turn=`, `departure turn engaged member=.. window=0`
+and `window=1` with `moon=Mun offBest=`, and `from=Kerbin to=Sun verdict=clean`, beside the clean Mun exit it
+already had. It forbids `moon turn not eligible`, `departure turn declined` and a jump at Kerbin's edge.
 
 ## 12. What the recorded flights corrected, and what is built
 
@@ -482,3 +487,55 @@ turn-back. After the merge its launch hold and its departure turn must both stay
 `unit.MoonLaunch` is set (it declines `launch-moon` from the mission's launch body, which these flights
 have). S8 edits only the resolver, the assembler and the arrival turn; it reads the moved departure
 through `DepartureUTForWindow` and shares no line.
+
+## 13. The turned launches (step 7)
+
+**Measured** on the three recorded flights (real builder, stock bodies, the resolver's own solve), windows
+0 to 20. All 21 windows solve in every row and none needs the mid-course bend.
+
+| Flight | Launch chosen by | Gap at Kerbin's edge | Bend there (mean) | Gap at the moon's edge | Off the best day, at most |
+|---|---|---|---|---|---|
+| Mun (`mun-duna-recorded`) | whole Mun orbits (before) | 84,160 km | 9 to 179 deg (110) | 0 | 3.1 d |
+| | node turn, BUILT | under 1 m | 0 to 1.8 deg (0.9) | 0 (11 m as recorded) | 2.9 d |
+| Minmus (`minmus-duna-recorded`) | whole Minmus orbits (today) | 84,159 km | 4 to 172 deg (108) | 0 | 24.0 d |
+| | node turn | under 1 m | 0.3 to 3.8 deg (2.3) | up to 9,046 km | 23.7 d |
+| | full rotation about Minmus's orbit axis | under 1 m | 0.3 to 4.8 deg (2.6) | 0 | 23.7 d |
+| Minmus with a Kerbin parking orbit (`minmus-kpark-duna-recorded`) | whole Minmus orbits (today) | 84,160 km | 7 to 176 deg (107) | 0 | 24.8 d |
+| | node turn | under 1 m | 0.2 to 3.7 deg (2.2) | up to 8,980 km | 24.4 d |
+| | full rotation | under 1 m | 0.2 to 4.8 deg (2.7) | 0 | 24.4 d |
+
+So a node turn is exact for the Mun (orbit in Kerbin's equator, not eccentric) and wrong for Minmus: the
+ship would leave up to four SOI radii beside it, against the ruling.
+
+**Built for the Mun.**
+
+- `Reaim/MoonLaunchTurns.cs`: the launch time is the turn. The angle the window asks for moves with the
+  departure day and the day moves with the angle, so the two are settled together
+  (`MoonLaunchTurns.Settle`, a few rounds, 1e-4 s). The angle comes from a trial build of the very window
+  that is drawn later (`ReaimPlaybackResolver.SolveMoonTurnAt`), so the clock and the path cannot disagree.
+- `MoonLaunchTiming.WindowAt(k)` stays the one answer to launch and departure; it now adds the window's shift
+  and names its `TurnDegrees`. Window 0's shift moves the unit's anchor and first departure. There is no
+  early launch and no wait at the edge.
+- The recorded orbits round the Mun and Kerbin, those of dropped stages too, are handed out turned
+  (`OrbitDepartureTurn.LaunchTurnBodies`). Burns recorded as points over a body the flight only orbits take
+  the turn as a longitude (`LaunchSideTurn`, per launch on `LoopUnit.LaunchCutForCycle`), in flight, on the
+  map, in the Tracking Station and at the Space Center.
+- A launch from the Mun's ground needs no turn of its points: the Mun keeps one face to Kerbin, so the pad has
+  turned with the orbit.
+- A window whose solve declines or does not settle leaves on its whole Mun orbit, bit-identical to before, with
+  `departure turn declined: ... leaves Mun on a whole orbit of it this window`. A unit that may not turn says
+  `moon turn not eligible reason=...` once per build and keeps every bit.
+
+**What Minmus needs** (declined today, `reason=moon-orbit-tilted at=miss=9057.8km`).
+
+1. The stored orbits round Minmus and Kerbin turned about Minmus's orbit axis: inclination, node and argument
+   of periapsis together (today's assembler and pieces move the node only).
+2. The solve asked with the exit state already rotated by the launch shift and no node turn left over; the
+   settling is the same loop.
+3. The points recorded over the ground (burns of 16 to 300 s) re-placed by that tilted rotation. A longitude
+   shift, all the readers have now, puts them up to 6 degrees off their orbit. This is the large part: every
+   reader of `LoopTurnBack` in flight, map, Tracking Station and Space Center takes a longitude.
+4. From Minmus's ground (switched off) nothing: its pad wait is counted from whole orbits; it would keep them.
+
+A flight that returns to Kerbin after the planet declines too (`launch-data-after-exit`): its return leg would
+be turned with the launch.
