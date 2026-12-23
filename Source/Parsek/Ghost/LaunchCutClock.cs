@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
@@ -71,8 +72,7 @@ namespace Parsek
             double day = atPlanet ? planetDaySeconds : moonDaySeconds;
             double rotation = (atPlanet ? axis.PlanetInitialRotationDeg : axis.MoonInitialRotationDeg)
                 + (day != 0.0 ? 360.0 * (ut / day) : 0.0);
-            turn = TrajectoryMath.AxisTurn.About(
-                TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -rotation).Rotate(axis.Normal), Degrees);
+            turn = axis.Turn(Degrees, bodyName).InFrameAt(rotation);
             return true;
         }
 
@@ -90,6 +90,54 @@ namespace Parsek
     }
 
     /// <summary>
+    /// The mirror of the launch-side cut at the target (todo REAIM-LANDING-CAPTURE-BURN-STEP): a looped
+    /// landing skips whole revolutions of its parking orbit there and the hold stands the planet right for
+    /// the landing, so until the cut the planet has turned further than it had by the time still to be cut.
+    /// The recorded samples before the cut (the capture burn) are turned back by it, onto the orbits of the
+    /// window. Decided by <c>GhostPlaybackLogic.DecideArrivalCutShift</c>. Plain numbers, immutable.
+    /// </summary>
+    internal sealed class ArrivalCutShift
+    {
+        private readonly double[] cutEnds, cutLengths;
+        private readonly HashSet<int> untouched;
+
+        /// <summary>The recorded arrival in the target's sphere of influence: nothing is shifted before it.</summary>
+        internal double StartUT { get; }
+        /// <summary>The end of the last cut: nothing is shifted from here on.</summary>
+        internal double EndUT { get; }
+
+        /// <param name="untouched">Committed indices drawn on the unit's clock that this shift leaves alone:
+        /// they are on the ground or in the space of another body then. Null for none.</param>
+        internal ArrivalCutShift(double startUT, double[] cutEnds, double[] cutLengths, HashSet<int> untouched)
+        {
+            StartUT = startUT;
+            this.cutEnds = cutEnds;
+            this.cutLengths = cutLengths;
+            this.untouched = untouched;
+            EndUT = double.NegativeInfinity;
+            foreach (double end in cutEnds)
+                EndUT = Math.Max(EndUT, end);
+        }
+
+        /// <summary>False for a recording the shift leaves alone. Pure.</summary>
+        internal bool Covers(int index) => untouched == null || !untouched.Contains(index);
+
+        /// <summary>The time still to be cut at recorded time <paramref name="recordedUT"/> (seconds,
+        /// positive is back), 0 outside [<see cref="StartUT"/>, <see cref="EndUT"/>). Pure.</summary>
+        internal double ShiftAt(double recordedUT)
+        {
+            // The negated comparison also refuses a NaN time.
+            if (!(recordedUT >= StartUT && recordedUT < EndUT))
+                return 0.0;
+            double left = 0.0;
+            for (int i = 0; i < cutEnds.Length; i++)
+                if (cutEnds[i] > recordedUT)
+                    left += cutLengths[i];
+            return left;
+        }
+    }
+
+    /// <summary>
     /// The launch-side loiter cuts of a re-aimed loop as a function of recorded time (todo
     /// REAIM-CUT-PARKING-BURN-OFF-ORBIT; the rule and why are in GhostPlaybackLogic.LaunchCutShift.cs).
     /// One immutable object a loop unit (<c>LoopUnit.LaunchCut</c>, null on a unit with no such
@@ -101,12 +149,26 @@ namespace Parsek
         private readonly double[] cutEnds;
         private readonly double[] cutLengths;
 
-        /// <summary>The recorded sphere-of-influence exit: from here on nothing is shifted.</summary>
+        /// <summary>The recorded sphere-of-influence exit: from here on no launch-side cut shifts anything.</summary>
         internal double EndUT { get; }
+
+        /// <summary>The same shift at the target, null on every unit but a landing that cuts its parking
+        /// orbit there.</summary>
+        internal ArrivalCutShift ArrivalCut { get; set; }
+
+        private LaunchCutClock withoutArrivalCut;
+
+        /// <summary>This clock for committed index <paramref name="index"/>: without <see cref="ArrivalCut"/>
+        /// where that leaves the recording alone, else this object.</summary>
+        internal LaunchCutClock ForIndex(int index)
+            => ArrivalCut == null || ArrivalCut.Covers(index) ? this
+                : withoutArrivalCut ?? (withoutArrivalCut = new LaunchCutClock(cutEnds, cutLengths, EndUT)
+                    { InertialConicBody = InertialConicBody, Turn = Turn, ArrivalTurn = ArrivalTurn });
 
         /// <summary>Set on the clock of a wait round a launch moon: that moon, whose recorded orbits are
         /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBody</c>). The moon
-        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is.</summary>
+        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is. Set
+        /// too on a turned launch from that moon's ground, whose window hands its orbits out turned.</summary>
         internal string InertialConicBody { get; set; }
 
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
@@ -131,6 +193,7 @@ namespace Parsek
                 InertialConicBody = clock?.InertialConicBody,
                 Turn = clock?.Turn,
                 ArrivalTurn = arrivalTurn,
+                ArrivalCut = clock?.ArrivalCut,
             };
 
         /// <summary><paramref name="cutEnds"/> and <paramref name="cutLengths"/> are one entry a cut.
@@ -144,14 +207,14 @@ namespace Parsek
 
         /// <summary>
         /// The body-fixed shift (seconds) of recorded time <paramref name="recordedUT"/>: minus the loiter
-        /// time cut before it (a wait added at a launch moon is a cut of negative length), 0 before the first cut and from <see cref="EndUT"/> on.
-        /// Pure.
+        /// time cut before it (a wait added at a launch moon is a cut of negative length), 0 before the first cut and from <see cref="EndUT"/> on,
+        /// but for <see cref="ArrivalCut"/>. Pure.
         /// </summary>
         internal double ShiftAt(double recordedUT)
         {
             // The negated comparison also refuses a NaN time.
             if (!(recordedUT < EndUT))
-                return 0.0;
+                return ArrivalCut != null ? ArrivalCut.ShiftAt(recordedUT) : 0.0;
             double removed = 0.0;
             for (int i = 0; i < cutEnds.Length; i++)
                 if (cutEnds[i] <= recordedUT)

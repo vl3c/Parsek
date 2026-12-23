@@ -115,8 +115,9 @@ namespace Parsek.Tests
             string src = ReadBuilderSource();
             // The gate: re-aim engaged (inside the plan.Supported block) AND PadAlignLaunch did not apply AND
             // a valid SOI-exit boundary (where the delta_N repay coast hold is inserted), and not on a launch
-            // timed to a moon, which has no pad on the planet to align.
-            Assert.Contains("if (!pad.Applied && !moonLaunchEngaged && plan.Supported && soiExitValid)", src);
+            // timed to a moon, which has no pad on the planet to align, nor on one that starts in orbit and
+            // turns where it stands (KeptFirstLeg.TurnsInPlace).
+            Assert.Contains("if (!pad.Applied && !moonLaunchEngaged && !TurnsInPlace(plan) && plan.Supported && soiExitValid)", src);
             Assert.Contains("launchHoldEngaged = true", src);
             Assert.Contains("launchHoldRotationPeriod = launchRotationPeriod", src);
             Assert.Contains("launchHoldSoiExitUT = plan.RecordedSoiExitUT", src);

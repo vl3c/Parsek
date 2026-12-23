@@ -316,6 +316,30 @@ namespace Parsek.Tests
                 Row(null, c => c.In.LaunchDaySeconds = day);
         }
 
+        // catches: a stage escaping the target that refuses the loop; one that crosses beside the kept leg, or the
+        // way home, let through; the falling copies per launch of an ordinary aimed loop dropped.
+        [Fact]
+        public void AKeptFirstLeg_AllowsAStageLeavingTheTarget_AndAFallPastTheSpan()
+        {
+            void Kept(string expected, Action<Case> change, string detail = null)
+                => Row(expected, c => { c.In.KeepsFirstLeg = true; change(c); }, detail);
+            Kept(null, c => { });
+            Kept(null, c => c.Riders.Add(AtSun("late", true, Arrival + 10.0)));
+            Kept(KeptFirstLeg.ReasonOtherAtSun, c => c.Riders.Add(AtSun("early", true, Arrival - 10.0)), "early");
+            Kept(KeptFirstLeg.ReasonOtherAtSun, c => c.Members.Add(AtSun("home", false, Arrival + 10.0)), "home");
+            Kept(null, c => c.In.FallsPastSpan = true);
+            // Turned in place there is no hold, so the clock has no wait to draw the fall in.
+            Kept("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+        }
+
+        private static Recording AtSun(string id, bool debris, double startUT)
+        {
+            var r = new Recording { RecordingId = id, IsDebris = debris, LoopSyncParentIdx = 1, ExplicitStartUT = startUT };
+            r.OrbitSegments.Add(Seg("Duna", startUT, startUT + 50.0));
+            r.OrbitSegments.Add(Seg("Sun", startUT + 50.0, startUT + 110.0));
+            return r;
+        }
+
         [Fact]
         public void TheFirstFailingReason_InTheFixedOrder_IsTheOneNamed()
         {
@@ -382,11 +406,13 @@ namespace Parsek.Tests
         private static readonly string[] Census =
         {
             "dres-orbit-recorded f0c17a69 ELIGIBLE",
+            "duna-aerocapture-recorded 70723b19 ELIGIBLE",
             "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
             "duna-direct-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded-career ccb5e4af ELIGIBLE",
             "duna-ike-recorded-replay-scope ccb5e4af ELIGIBLE",
+            "duna-long-park-landing-recorded 5d738093 ELIGIBLE",
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 solar-park",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
@@ -404,6 +430,7 @@ namespace Parsek.Tests
             "jool-tylo-recorded 6ec68e87 ELIGIBLE",
             "jool-vall-recorded 6ec68e87 ELIGIBLE",
             "minmus-duna-recorded d06940fe launch-moon", // straight from Minmus
+            "minmus-ground-duna-recorded 6a3e28e5 launch-moon", // from the ground of Minmus
             "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
             "moho-orbit-recorded da917056 ELIGIBLE",
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun

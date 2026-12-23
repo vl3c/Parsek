@@ -1,0 +1,192 @@
+schema = 1
+id = "V3S-duna-sun-burn-landing-loop"
+# =====================================================================================
+# A LOOPED LANDING ON DUNA THAT LEAVES KERBIN WEAKLY, WAITS 27 DAYS ROUND THE SUN AND BURNS THERE FOR DUNA IS
+# AIMED FROM THAT BURN: NO JUMP AT KERBIN OR AT THE BURN, ONE STEP OF ONE SPHERE AT DUNA'S EDGE, AND IT LANDS.
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_1710`; `_1551` and `_1641` red on faults since fixed). Step 4 of docs/dev/plans/plan-reaim-two-arc-trips.md (section 8), todo
+# FLYBY-SEAM-CENSUS-MISSES-JUMPS.
+#
+# HOST: `duna3-landing-stock`, a recorded flight. It leaves Kerbin's sphere at UT 44070129.8 at 88 m/s, burns
+# 953 m/s round the Sun (engine 44653575.8 to 44653627.8, next orbit from 44653646.4), enters Duna's sphere at
+# 50708921.1, passes Ike, brakes over Duna until 50770869.7, circles it 328 times (the loop keeps 10) and lands at
+# 66369159.8. Its loop looked as recorded before: 20 ships at once, millions of km off at both planets.
+#
+# WHAT IT PROVES:
+#   1. The loop says it is aimed from the burn and why its arrival keeps its place (`arrival=moon-pass`: it passes
+#      Ike), and both launches say they are aimed.
+#   2. Launches 0 and 1 leave Kerbin with no jump, and the first leg meets the aimed arc at the burn.
+#   3. Duna's edge: one step of one sphere (`verdict=jump ratio=1.000`), as every aimed flight has whose arrival is
+#      refused. More, or a verdict `unmeasured`, fails.
+#   4. Beside the ship through the burn round the Sun: it moves, engines pushing the way the drawn path bends.
+#   5. Beside it through the capture burn and over the cut: the recorded burn stays on its orbit. And through the air
+#      to the touchdown, the watch going over to the later rows on the way.
+# WHAT IT DOES NOT PROVE: that it lands on the recorded spot (`ReaimKeptFirstLegLandingTests` does: 0.00000 degrees
+# off in 11 launches), the Tracking Station, the landing of launch 1.
+#
+# STOPS: seconds after the first launch (`${mc.phaseAnchorUt}`, UT 161608994.6 for a loop switched on at the save's own
+# clock, 149661214). `ReaimKeptFirstLegLaneSpecTests` recomputes each, flies the resolver's orbits past the crossing
+# census there and runs every pattern over the lines the code writes. As V20M: 12 s at 1x on the map at each stop,
+# and a body change is measured only between two stops under 600 s apart.
+#
+# CENSUS, read not pinned: crossings=6 measured=4 jumps=2 clean=2 unmeasured=2. Ike's two edges are crossed inside a
+# jump, off the map, and booked `not-drawn-after-seam` when the map opens again.
+#
+# FAST-LANE CHECKLIST (harness/README.md):
+#   1 reuse: V20M has no landing; no flown lane uses this host.   2 waits: explicit UTs, time jumps between them.
+#   3 dwells: 12 s on the map; 120 s at 1x in the burn, the other two watches at 10x.   4/5 not applicable.
+#   6 fail fast: retry "none", deterministic.   7 windows: recording count pinned.
+#   8 expected wall about 550 s (V20M: 274 s for one watch and no launch).   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "Loops a recorded landing on Duna that burned for Duna while it was circling the Sun (duna3-landing-stock). From a Jumping Flea on the pad, stops on both sides of Kerbin's edge, of that burn and of Duna's edge on two launches running, and far watches through the burn, the capture burn at Duna and the landing. Gates the loop aimed from the burn, no jump at Kerbin or at the burn, one step of one sphere at Duna and no jump beside the ship."
+instanceProfile = "stock-minimal"
+tags = ["V3S", "player-loop", "loop-playback", "re-aim", "kept-first-leg", "far-watch", "seam-census", "interplanetary", "duna", "kerbin", "sun", "map-render", "parking-orbit-cut", "editor-route"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/duna3-landing-stock"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "3b58b100326e4084bae00c66f682a19e", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "3b58b100326e4084bae00c66f682a19e" }, expect = "OK", budget = 300 },
+  # Launch 0, 60 s before leaving Kerbin.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+335259}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+335271}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 180 s after, on the turned first leg round the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+335499}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+335511}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 120 s before the end of the burn round the Sun (the engine runs from 71 to 19 s before it).
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+918715}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+918727}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Beside the ship through that burn.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+918745}" },  expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "3b58b100326e4084bae00c66f682a19e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+918865}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # 120 s after it, on the aimed arc.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+918955}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+918967}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Duna's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6974050}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6974062}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 180 s after it, in the wait beside Duna (194 s on launch 0).
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6974290}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6974302}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Beside the ship through the capture burn and over the cut parking orbit.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+7036162}" },  expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "3b58b100326e4084bae00c66f682a19e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+7036282}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Beside it again through the air to 38 s after the touchdown.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+7557334}" },  expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "3b58b100326e4084bae00c66f682a19e", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+7557724}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1, the same edges and the same burn, on the map.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+39626653}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+39626665}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+39626893}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+39626905}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+40210110}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+40210122}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+40210350}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+40210362}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+46265444}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+46265456}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+46265684}" },  expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+46265696}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["duna", "kerbin", "scene-flight", "scene-map", "scene-ksc", "scene-editor", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# 10 in the fixture and in both flights.
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "missionconfig applied: mission='[^']*' tree=3b58b100326e4084bae00c66f682a19e loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  # The loop, then each launch: aimed from the burn.
+  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=44070129\\.8 burnUT=44653646\\.4 [^\\r\\n]*arrival=moon-pass launch=early refusedLaunches=0/11",
+  "ENGAGED re-aim Kerbin->Duna via Sun; ",
+  "landing turn not eligible reason=moon-pass \\(Kerbin->Duna\\)",
+  "departure turn ELIGIBLE \\(Kerbin->Duna\\), launch pieces=1 ",
+  "kept first leg: member=\\S+ window=0 verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
+  "kept first leg: member=\\S+ window=1 verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
+  # Kerbin's edge joins, and Duna's edge is one step of one sphere, on both launches.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=jump ratio=(0\\.999[5-9]|1\\.000[0-4]) [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=jump ratio=(0\\.999[5-9]|1\\.000[0-4]) [^\\r\\n]*reaimed=true",
+  # The first leg meets the aimed arc at the burn, on both.
+  "seam-join pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m recordedUT=44653646\\.4 ",
+  "seam-join pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 body=Sun verdict=clean gap=[0-9]+m tol=1000m recordedUT=44653646\\.4 ",
+  # Beside the ship.
+  "\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#[0-9]+",
+  "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  # In the burn round the Sun it holds its recorded attitude against the path, nose first.
+  "Coast attitude: rec=[0-9a-f-]{32,36} run=\\[[0-9.]+,44653646\\.4\\] lead=engines-behind source=as-recorded cos=(1\\.00|0\\.9[0-9]) ",
+  # The capture burn over Duna's ground, turned back by the parking orbit the loop leaves out.
+  "target parking orbit cut by 15076857\\.0s: recorded samples before it shifted to stay on their orbit from arrival=50708921\\.1",
+  "\\[Engine\\] target side before a cut parking orbit: #[0-9]+ rec=[\\w-]+ cycle=0 bodyFixedShift=-?15076857\\.0s keeps the recorded samples on their orbit",
+  # The watch goes over to the row of the descent and to the landed one.
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=663688(6[89]|7[0-9])\\.",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=663691(59|6[0-9]|70)\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "warptout refused",
+  "kept first leg: [^\\r\\n]*(loop|verdict)=refused",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "departure turn declined: member=",
+  "seam-crossing pid=[^\\r\\n]*from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=unmeasured",
+  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=jump ratio=(?!0\\.999|1\\.000)",
+  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "maxGhostDevM=[0-9]{5,}",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "target parking orbit cut by [^\\r\\n]*drawn as before \\(",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -470,6 +470,65 @@ namespace Parsek.Tests
             Assert.Equal(9e9, conicPhase.Conic.semiMajorAxis);
         }
 
+        /// <summary>The child's own orbits turned with its window (a launch or a later piece) are drawn, and
+        /// the comparison with the assembler agrees; a Sun arc that is not its recorded one, or a list that is
+        /// not its own segment for segment, is refused as before, with the warning.</summary>
+        [Theory]
+        [InlineData("turned", true)]
+        [InlineData("tilted", true)]
+        [InlineData("sun-moved", false)]
+        [InlineData("sun-solved", false)]
+        [InlineData("resized", false)]
+        [InlineData("moved-along", false)]
+        [InlineData("retimed", false)]
+        [InlineData("dropped", false)]
+        public void ParentAnchoredChild_TakesItsOwnTurnedOrbits_AndNoGeneratedList(string change, bool taken)
+        {
+            var traj = new MockTrajectory
+            {
+                RecordingId = "rec-child",
+                ParentAnchorRecordingId = "rec-parent",
+                Points = new List<TrajectoryPoint>(),
+                OrbitSegments = new List<OrbitSegment>
+                {
+                    new OrbitSegment { startUT = 10, endUT = 30, bodyName = "Kerbin", semiMajorAxis = 700000, longitudeOfAscendingNode = 5 },
+                    new OrbitSegment { startUT = 30, endUT = 60, bodyName = "Sun", semiMajorAxis = 9e9, longitudeOfAscendingNode = 7 },
+                },
+            };
+            var drawn = new List<OrbitSegment>(traj.OrbitSegments);
+            OrbitSegment kerbin = drawn[0], sun = drawn[1];
+            kerbin.longitudeOfAscendingNode = 41;
+            switch (change)
+            {
+                case "tilted": kerbin.inclination = 3; kerbin.argumentOfPeriapsis = 12; break;
+                case "sun-moved": sun.longitudeOfAscendingNode = 43; break;
+                case "sun-solved": sun.semiMajorAxis = 7e9; break;
+                case "resized": kerbin.semiMajorAxis = 710000; break;
+                case "moved-along": kerbin.meanAnomalyAtEpoch = 0.1; break;
+                case "retimed": kerbin.endUT = 29; break;
+            }
+            drawn[0] = kerbin;
+            drawn[1] = sun;
+            if (change == "dropped") drawn.RemoveAt(1);
+
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = logLines.Add;
+            PhaseChain chain;
+            try
+            {
+                chain = PhaseFactory.BuildPhaseChain(traj, 0, 0, 0, 100, orbitSegmentsOverride: drawn, reaimAncestorBody: "Sun");
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+            Assert.Equal(taken ? 41.0 : 5.0, ((ConicPhase)chain.Phases[0]).Conic.longitudeOfAscendingNode);
+            Assert.Equal(9e9, ((ConicPhase)chain.Phases[1]).Conic.semiMajorAxis);
+            Assert.Equal(!taken, logLines.Exists(l => l.Contains("[WARN]") && l.Contains("handed a re-aimed segment override")));
+            if (taken)
+                AssertByteParity(traj, 0, 100, overrideSegs: drawn, ancestor: "Sun");
+        }
+
         [Fact]
         public void FaithfulParentAnchoredChild_WithTracedLeg_ByteMatchesAssembler()
         {

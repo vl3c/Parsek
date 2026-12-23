@@ -113,6 +113,8 @@ namespace Parsek.Tests
         [InlineData("V13A-jool-loop-arrival.toml", "jool-orbit-recorded", 0.0, 1, true)]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock", 149661400.0, 2, true)]
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded", 0.0, 2, false)]
+        [InlineData("V3A-duna-aerocapture-loop.toml", "duna-aerocapture-recorded", 0.0, 2, false)]
+        [InlineData("V3P-duna-long-park-landing-loop.toml", "duna-long-park-landing-recorded", 0.0, 2, false)]
         [InlineData("V2-loop-arrival-dwell.toml", "duna-direct-recorded", 0.0, 1, false)]
         [InlineData("V3R-flight-arrival-reaim.toml", "duna-direct-recorded", 0.0, 1, false)]
         public void TheLanesNumbersAndPatterns_AreTheLoopUnits(
@@ -186,6 +188,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock", 149661400.0)]
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded", 0.0)]
+        [InlineData("V3A-duna-aerocapture-loop.toml", "duna-aerocapture-recorded", 0.0)]
+        [InlineData("V3P-duna-long-park-landing-loop.toml", "duna-long-park-landing-recorded", 0.0)]
         [InlineData("V11-moho-player-loop.toml", "moho-orbit-recorded", 0.0)]
         public void TheLanesBuildLines_AreTheLoopUnits(string specName, string fixture, double loopAnchorUT)
         {
@@ -215,6 +219,8 @@ namespace Parsek.Tests
         [InlineData("V3R-flight-arrival-reaim.toml", "duna-direct-recorded")]
         [InlineData("V3L-eve3-landing-loop.toml", "eve3-landing-stock")]
         [InlineData("V3L2-duna-landing-loop.toml", "duna-direct-landing-recorded")]
+        [InlineData("V3A-duna-aerocapture-loop.toml", "duna-aerocapture-recorded")]
+        [InlineData("V3P-duna-long-park-landing-loop.toml", "duna-long-park-landing-recorded")]
         [InlineData("LH-1-reaim-first-launch-on-pad.toml", "duna-park-recorded")]
         [InlineData("LH-2-reaim-later-loop-launch-burns.toml", "dres-orbit-recorded")]
         [InlineData("LH-3-reaim-switched-on-after-launch.toml", "duna-park-recorded")]

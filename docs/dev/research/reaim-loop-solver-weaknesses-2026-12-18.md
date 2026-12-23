@@ -42,8 +42,10 @@ Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order 
 - W2: ruled 2026-12-20, build the overlapping copies in 1.0.6 (every window); step S7.
 - W3: open. W3a, the moon launch, is designed and measured (2026-12-22,
   `docs/dev/plans/plan-reaim-moon-launch.md`, todo REAIM-MOON-LAUNCH), not built. W3g is read and
-  tested (2026-12-22): aerocapture and direct entry ARE aimed, only the turns at the target's edge
-  pass an aerocapture by. The fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
+  tested (2026-12-22): aerocapture and direct entry ARE aimed; the jump of an aerocapture at the
+  target's edge is fixed 2026-12-23 (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP), its flight owed. The fly-by set is in `FLYBY-SEAM-CENSUS-MISSES-JUMPS`.
+  W3b, W3c and W3d: `docs/dev/plans/plan-reaim-two-arc-trips.md`, its steps 1 to 3 built 2026-12-23 (a hard burn round the Sun on a
+  flight that ends in orbit).
 - W4: open, one design pass with the supply route waits (S6, routes R7).
 - W5: done, #3308 (20 of 20 Moho and Eeloo windows on the planet).
 - W6: CLOSED 2026-12-22 by measurement (S8): the solver loses no window. On all 42 stock planet pairs at
@@ -170,7 +172,8 @@ The player sees "this mission loops un-aimed": the transfer replays where the ta
 - W3g. Arrival with no captured orbit (aerocapture, direct entry). Out of scope by decision
   in `design-mission-periodicity.md`. The docs say the classifier declines it; by my reading
   an on-rails approach hyperbola would still give an arrival leg, so which part declines is
-  unverified. Aerobraking at Duna is common play, so this deserves one reading lane.
+  unverified. Aerobraking at Duna is common play, so this deserves one reading lane. BUILT 2026-12-23
+  (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP).
   CHECKED 2026-12-22 (`ReaimMoonLaunchTests`): the reading is right. Both are accepted and take the
   rotation hold; the classifier declines only a ship that was never on rails inside the target's SOI.
 

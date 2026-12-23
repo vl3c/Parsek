@@ -265,8 +265,10 @@ namespace Parsek.Tests
             finally { OptimizerRepeatPassSweepTests.Reset(); }
             string found = string.Join(" ", counts.Select(c => c.Key + "=" + c.Value));
             // moho2-landing-stock adds six handing-over seams (58 before it), duna-direct-landing-recorded five,
-            // minmus-kpark-duna-recorded one (its only cut, at the Kerbin capture burn).
-            Assert.True(found == "none=70 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
+            // minmus-kpark-duna-recorded one (its only cut, at the Kerbin capture burn),
+            // minmus-ground-duna-recorded two (ground to climb, climb to space), duna-aerocapture-recorded three
+            // (the last into Duna's air), duna-long-park-landing-recorded five.
+            Assert.True(found == "none=80 predecessor-has-ending=6 time-gap=2 time-overlap=2", found);
         }
 
         // ---- the transfer in the engine ----

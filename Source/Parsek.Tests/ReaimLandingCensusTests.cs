@@ -54,11 +54,13 @@ namespace Parsek.Tests
         private static readonly string[] Expected =
         {
             "dres-orbit-recorded f0c17a69 direct trig=False T=none fence=- cad=22785808 reserved=False landingTurn=-",
+            "duna-aerocapture-recorded 70723b19 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-direct-landing-recorded d7c1c298 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-direct-recorded ccb5e4af direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
             "duna-ike-recorded ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-replay-scope ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
+            "duna-long-park-landing-recorded 5d738093 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=moon-pass",
             "duna-park-recorded ced78481 park trig=True T=65517.859 fence=- cad=39291398 reserved=False landingTurn=solar-park",
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
@@ -76,9 +78,10 @@ namespace Parsek.Tests
             "jool-tour-recorded 6ec68e87 direct trig=False T=211924.18 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
-            // The three flights that start at a moon leave when it is back in place, on the exact window
+            // The four flights that start at a moon leave when it is back in place, on the exact window
             // spacing (no snap to Kerbin's day); their arrivals are orbits.
             "minmus-duna-recorded d06940fe direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
+            "minmus-ground-duna-recorded 6a3e28e5 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
             "minmus-kpark-duna-recorded 3f264913 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
             "moho-orbit-recorded da917056 direct trig=False T=none fence=- cad=2909172 reserved=False landingTurn=-",
             "mun-duna-recorded 8ce4f418 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
@@ -195,6 +198,7 @@ namespace Parsek.Tests
 
         internal static readonly string[] MoonLaunchFixtures =
             { "minmus-duna-recorded", "minmus-kpark-duna-recorded", "mun-duna-recorded" };
+        private const string MoonGroundFixture = "minmus-ground-duna-recorded";
 
         /// <summary>
         /// W1 landings PR C (still true after PR E1, which turns only the landing-turn eligible units
@@ -212,9 +216,10 @@ namespace Parsek.Tests
         {
             Parsek.Reaim.OrbitDepartureTurn.SwitchOffForTesting = true;
             // Bank 0: every other unit. Bank 1: the flights that start at a moon, so a change made for
-            // them (plan-reaim-moon-launch.md) shows on its own and cannot hide one to the rest.
-            var digests = new[] { 14695981039346656037UL, 14695981039346656037UL };
-            var units = new int[2];
+            // them (plan-reaim-moon-launch.md) shows on its own and cannot hide one to the rest. Bank 2: the
+            // one from the ground of Minmus, which waits in orbit there.
+            var digests = new[] { 14695981039346656037UL, 14695981039346656037UL, 14695981039346656037UL };
+            var units = new int[3];
             int bank = 0;
             var turned = new List<string>();
             void Mix(double v)
@@ -234,7 +239,7 @@ namespace Parsek.Tests
             double B(bool v) => v ? 1.0 : 0.0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
-                bank = MoonLaunchFixtures.Contains(fx) ? 1 : 0;
+                bank = MoonLaunchFixtures.Contains(fx) ? 1 : fx == MoonGroundFixture ? 2 : 0;
                 OptimizerRepeatPassSweepTests.Reset();
                 OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
                 var trees = RecordingStore.CommittedTrees.ToList();
@@ -321,7 +326,8 @@ namespace Parsek.Tests
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch).
             Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));
-            Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
+            Assert.Equal("1 units digest=38f12490040b9432", Got(2));
+            Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded" }, turned.Distinct());
         }
     }
 }
