@@ -184,8 +184,8 @@ namespace Parsek
         private readonly Dictionary<uint, int> prevSampleFrame = new Dictionary<uint, int>();
         // Pids whose proto icon was SUPPRESSED on the PREVIOUS sample. While suppressed the proto is parked
         // at a clamped endpoint UT and HIDDEN; the first visible frame after suppression lifts re-propagates
-        // it to its live phase, a position delta the user never saw. The teleport + off-orbit checks are
-        // skipped on that one lift frame (mirrors justReset / bodyChanged). Cleared on scene change.
+        // it to its live phase. Read by the position check (off-orbit), which is skipped on that one lift
+        // frame; the motion checks read hiddenLastSample below. Cleared on scene change.
         private readonly HashSet<uint> suppressedLastSample = new HashSet<uint>();
 
         // Per-pid: the icon was not drawn at the previous sample, by the suppression flag or by
@@ -1086,7 +1086,8 @@ namespace Parsek
                 // Suppression-lift edge: while suppressed the proto is parked at a clamped endpoint UT and
                 // HIDDEN, so the first VISIBLE frame after suppression lifts re-propagates it to its live
                 // phase - a position delta (teleport) and an icon-vs-orbit angle (off-orbit) the user never
-                // saw. Skip both checks on that single lift frame (mirrors justReset / bodyChanged). That
+                // saw. The off-orbit check skips that single lift frame by this flag, the teleport check by
+                // iconRevealed below (both mirror justReset / bodyChanged). That
                 // reasoning holds only for a lift the drive placed THIS frame: one it did not place is
                 // compared with the Director's seed below instead of being skipped.
                 bool iconSuppressedNow = GhostMapPresence.IsIconSuppressed(pid);
