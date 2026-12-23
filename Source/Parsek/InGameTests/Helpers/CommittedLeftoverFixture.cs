@@ -33,10 +33,13 @@ namespace Parsek.InGameTests.Helpers
             InGameAssert.IsTrue(pid != 0, "the copy must spawn");
             float deadline = Time.realtimeSinceStartup + SettleTimeoutSeconds;
             Vessel found = null;
+            // The map object names its vessel only from its own Start, a frame after the spawn: selecting the
+            // copy before that breaks inside stock's PlanetariumCamera.SetTarget.
             while (Time.realtimeSinceStartup < deadline
-                && !(FlightGlobals.FindVessel(pid, out found) && found != null && !found.loaded && found.mapObject != null))
+                && !(FlightGlobals.FindVessel(pid, out found) && found != null && !found.loaded && IsOnTheMap(found)))
                 yield return null;
-            InGameAssert.IsTrue(found != null && !found.loaded, "the copy must stand in the world unloaded");
+            InGameAssert.IsTrue(found != null && !found.loaded && IsOnTheMap(found),
+                "the copy must stand in the world unloaded, with its map object started");
             Vessel = found;
 
             string guid = found.id.ToString("N");
@@ -53,6 +56,9 @@ namespace Parsek.InGameTests.Helpers
             };
             RecordingStore.AddRecordingWithTreeForTesting(Recording, name);
         }
+
+        private static bool IsOnTheMap(Vessel vessel)
+            => vessel.mapObject != null && vessel.mapObject.vessel != null;
 
         /// <summary>A circular orbit on the far side of the body from the launch site's meridian.</summary>
         internal static Orbit FarSideOrbit(CelestialBody body, double altitude, double ut)
@@ -91,6 +97,14 @@ namespace Parsek.InGameTests.Helpers
         private bool IsLossEvent(GameStateEvent evt)
             => evt.eventType == GameStateEventType.VesselDestroyed && evt.key == Recording.RecordingId;
 
+        /// <summary>The map camera hangs on what it looks at, and goes with it when that is destroyed.</summary>
+        private static void TakeMapCameraOff(Vessel vessel)
+        {
+            PlanetariumCamera camera = PlanetariumCamera.fetch;
+            if (camera != null && vessel.mapObject != null && camera.target == vessel.mapObject)
+                camera.SetTarget(vessel.mainBody.MapObject);
+        }
+
         internal void Cleanup()
         {
             if (Recording != null)
@@ -104,7 +118,10 @@ namespace Parsek.InGameTests.Helpers
                         GameStateStore.RemoveEvent(evt);
             }
             if (Vessel != null && Vessel.state != Vessel.State.DEAD)
+            {
+                TakeMapCameraOff(Vessel);
                 Vessel.Die();
+            }
         }
     }
 }

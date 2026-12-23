@@ -1208,11 +1208,11 @@ so it is flown last, and only in such a window (2026-12-22).
     boot, so it takes `batchVacuityOptOut` as RACE-20 does. A boot's tally keeps every cell it has run, so
     the second line reads 21, not 1.
   - Each cell writes one line after its last check and the lanes require those lines, so between them no
-    cell can be skipped unseen. RACE-23 flew green on 2026-12-23; RACE-24 still owes a green flight.
+    cell can be skipped unseen. Both flew green on 2026-12-23.
 - **As built, the race-save half (2026-12-23, branch `mp/t-26-rival-lanes`):** RACE-10-flight-batch, as planned: it creates
   and joins its own race and runs `SpaceRaceFlight`, `RaceFacts` and `RaceSitesFlight` on the player's own pad, then goes on
   to the Tracking Station (T-36). A step per category, since a lane with batches in two scenes may name only one category a
-  step. `RaceLooksFlight` has no cell yet.
+  step. `RaceLooksFlight` has no cell yet. Its first flight passed 12 of the 13 cells; a green one is owed.
 
 ### T-36 Lane RACE-11-ts-batch (the TRACKSTATION host)
 

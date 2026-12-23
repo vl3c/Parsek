@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE FLIGHT AND TRACKING STATION RACE CATEGORIES, RUN IN A REAL RACE SAVE AT SLOT 1
 # (multiplayer T-35 and T-36, docs/dev/plans/multiplayer/test-and-harness.md).
-# AUTHORED 2026-12-23, NEVER FLOWN.
+# FLOWN ONCE, 2026-12-23, NOT YET GREEN.
 #
 # WHAT IT IS. RACE-9's counterpart outside the Space Center: Ana creates a test game, Bob joins it (site 1,
 # so what R2 moves is moved), and Bob puts a Jumping Flea on his own pad. The categories that need a race
@@ -26,6 +26,10 @@ tier = "operator"
 # PREDICTED: 1 / 4 / 6 / 1 / 1 passed, nothing skipped. A boot's tally keeps every cell it has run, so the
 # lines read 1, 5, 11, 12 and 13. Until it has flown the splits are interim, and
 # each cell's own line is required below, so a skipped cell is red already.
+#
+# FIRST FLIGHT `2026-12-23_1814`: PARSEK-FAIL, 12 of the 13 passed, the lines read as predicted. The leftover's
+# delete cell selected its ship in the frame it was built in, before stock's map object knew its vessel; stock broke
+# off the selection and lost its map camera with the ship. CommittedLeftoverFixture waits for the map object since.
 #
 # WHAT ONLY THIS LANE SHOWS. A batch outside the Space Center puts the save's Parsek folder back and leaves
 # Parsek/Race/ where it is (`kept Parsek/Race/`), and the race runs on after it.
