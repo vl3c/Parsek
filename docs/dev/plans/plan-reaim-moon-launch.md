@@ -315,7 +315,7 @@ before it still cuts its parking orbit and has the same step (todo REAIM-LANDING
 raised orbit, a landing after it, and the first and last of these after an engine capture and a parking
 orbit; in one row and cut by the real commit; windows 0 to 5): the gap at Duna's edge goes from 47,922 km
 (one SOI radius) to at most 5 m; the ship is within 55 m of its recorded ground track between samples 5 s
-apart, within 6 m of the turned path in space, and the map's legs within 0.1 m. Four recorded arrivals whose
+apart, within 7 m of the turned path in space, and the map's legs within 0.1 m. Four recorded arrivals whose
 capture burn is read as an air pass (Duna direct, Minmus to Duna over Kerbin, Jool, Eve) join their turned
 approach within 100 m and stay on their ground track.
 

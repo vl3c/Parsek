@@ -77,7 +77,7 @@ namespace Parsek.MapRender
 
             // Loud-assertion carry-forward (RenderSegment.cs:94-98 / AnchorFrame.cs): a parent-anchored
             // child is NEVER handed a GENERATED segment list (a solved Sun arc). Keep that failure loud
-            // rather than silently body-framing it, so the §11.3 transfer-leg-debris fail-closed (Phase 7)
+            // rather than silently body-framing it, so the 11.3 transfer-leg-debris fail-closed (Phase 7)
             // degrades loudly. The factory/PlaybackResolver already skips IsDebris (it never reaches here),
             // but a controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render,
             // so guard it explicitly. Its own orbits turned with the window's launch or arrival
