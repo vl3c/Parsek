@@ -676,6 +676,32 @@ namespace Parsek
                 || (a.persistentId != 0u && a.persistentId == b.persistentId);
         }
 
+        /// <summary>
+        /// PURE: must the orbit of a ghost with <paramref name="style"/> be colored, given its
+        /// color now? Never without a style (every own ghost): stock's color stays.
+        /// </summary>
+        internal static bool NeedsOrbitColor(Color current, PlaybackTrajectoryStyle style)
+        {
+            return style != null && current != style.Color;
+        }
+
+        /// <summary>
+        /// Gives the orbit line and the icon of <paramref name="vessel"/> the style's color when they
+        /// do not have it. Stock colors a vessel's orbit once, in <c>OrbitRenderer.Start</c>, a frame
+        /// after the build, so a lane asks on every tick; the color is that renderer's own and
+        /// tints no other vessel.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static void ApplyOrbitStyle(Vessel vessel, PlaybackTrajectoryStyle style)
+        {
+            OrbitRenderer renderer = vessel != null ? vessel.orbitRenderer : null;
+            if (renderer == null || !NeedsOrbitColor(renderer.nodeColor, style))
+                return;
+            renderer.SetColor(style.Color);
+            ParsekLog.VerboseRateLimited(Tag, "orbit-color-" + vessel.persistentId.ToString(ic),
+                string.Format(ic, "Ghost orbit colored: pid={0} color={1}", vessel.persistentId, style.Color));
+        }
+
         internal static void RemoveGhostProtoVessel(ProtoVessel pv, bool nullSafeFlightState)
         {
             Unregister(pv.persistentId);
@@ -791,6 +817,14 @@ namespace Parsek
 
         /// <summary>The recorded-clock instant the pose was sampled at.</summary>
         public double SampleUT;
+
+        public ForeignGhostPose(GhostIconPoseKind kind, CelestialBody body, Vector3d bodyRelative, double sampleUT)
+        {
+            Kind = kind;
+            Body = body;
+            BodyRelative = bodyRelative;
+            SampleUT = sampleUT;
+        }
     }
 
     /// <summary>

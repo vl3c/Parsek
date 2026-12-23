@@ -63,6 +63,7 @@ namespace Parsek.Tests
         private sealed class InertPositioner : IGhostPositioner
         {
             private readonly List<string> sink;
+            internal bool Hide;
             internal InertPositioner(List<string> sink) { this.sink = sink; }
 
             public void InterpolateAndPosition(int index, IPlaybackTrajectory traj, GhostPlaybackState state, double ut, bool suppressFx)
@@ -93,7 +94,7 @@ namespace Parsek.Tests
             public ZoneRenderingResult ApplyZoneRendering(int index, GhostPlaybackState state, IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex)
             {
                 sink.Add("POS ApplyZoneRendering #" + index);
-                return default(ZoneRenderingResult);
+                return new ZoneRenderingResult { hiddenByZone = Hide };
             }
         }
 
@@ -416,6 +417,37 @@ namespace Parsek.Tests
 
             Assert.Equal(0, processed);
             Assert.Contains(transcript, l => l.Contains("reason=before-activation-start-ut"));
+        }
+
+        // The far ghost's build is not worked on. Under a limit it would hold a place until the flight ends.
+        [UnityEntryFact]
+        public void AHiddenGhost_UnderALimit_DropsItsUnfinishedBuild() => HideWithUnfinishedBuild(limit: true);
+
+        [UnityEntryFact]
+        public void AHiddenGhost_WithoutALimit_KeepsItsUnfinishedBuild() => HideWithUnfinishedBuild(limit: false);
+
+        private void HideWithUnfinishedBuild(bool limit)
+        {
+            var engine = new GhostPlaybackEngine(new InertPositioner(transcript) { Hide = true })
+            {
+                ResolvePlaybackDistanceOverride = (i, t, s, ut) => 5e6,
+                ResolvePlaybackActiveVesselDistanceOverride = (i, t, s, ut) => 5e6,
+            };
+            if (limit)
+                engine.MayBuildGhost = slot => true;
+            var trajs = new List<IPlaybackTrajectory> { Traj("e2", 100, 200) };
+            var state = new GhostPlaybackState { vesselName = "V", pendingVisualBuild = new PendingGhostVisualBuild() };
+            engine.ghostStates[0] = state;
+            int processed = 0;
+
+            engine.UpdatePlaybackEntry(0, trajs[0], Flags("e2", 200), trajs,
+                new FrameContext { currentUT = 150, warpRate = 1f, protectedIndex = -1 },
+                suppressGhosts: false, suppressVisualFx: false, ref processed);
+
+            Assert.Contains("POS ApplyZoneRendering #0", transcript);
+            Assert.Equal(limit, state.pendingVisualBuild == null);
+            Assert.Equal(limit ? 0 : 1, engine.CountBuiltGhosts(andBuilding: true));
+            Assert.Equal(0, engine.CountBuiltGhosts(andBuilding: false));
         }
 
         [UnityEntryFact]

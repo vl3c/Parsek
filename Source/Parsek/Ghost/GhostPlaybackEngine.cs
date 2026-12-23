@@ -311,6 +311,13 @@ namespace Parsek
         internal System.Func<int, bool> IsGhostHeld;
 
         /// <summary>
+        /// Set by a host that limits how many ghosts stand at once: asked, by slot, before a ghost is
+        /// built or built further, once the frame has a spawn left; no means it is asked again next frame.
+        /// Null builds them all (the player's own ghosts).
+        /// </summary>
+        internal System.Func<int, bool> MayBuildGhost;
+
+        /// <summary>
         /// Delegate set by the flight host: the slot is held before its start (the Mission Rewatch
         /// countdown, design-mission-rewatch.md 5.4 as built): inside the hold window before its
         /// activation start the ghost is drawn standing at its first point instead of being
@@ -1497,6 +1504,28 @@ namespace Parsek
                 return count;
             }
         }
+
+        /// <summary>
+        /// Ghosts that stand, the overlap instances of a loop among them.
+        /// </summary>
+        /// <param name="andBuilding">Those being built too. Only for an engine with
+        /// <see cref="MayBuildGhost"/>: without it a hidden ghost keeps its unfinished build, and nothing
+        /// of it is drawn.</param>
+        internal int CountBuiltGhosts(bool andBuilding)
+        {
+            int count = 0;
+            foreach (GhostPlaybackState state in ghostStates.Values)
+                if (andBuilding ? IsBuiltOrBuilding(state) : HasLoadedGhostVisuals(state))
+                    count++;
+            foreach (List<GhostPlaybackState> overlaps in overlapGhosts.Values)
+                foreach (GhostPlaybackState state in overlaps)
+                    if (andBuilding ? IsBuiltOrBuilding(state) : HasLoadedGhostVisuals(state))
+                        count++;
+            return count;
+        }
+
+        internal static bool IsBuiltOrBuilding(GhostPlaybackState state)
+            => HasLoadedGhostVisuals(state) || state?.pendingVisualBuild != null;
 
         /// <summary>Whether a ghost exists for the given recording index.</summary>
         internal bool HasGhost(int index) => ghostStates.ContainsKey(index);

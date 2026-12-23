@@ -404,6 +404,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Removes one map vessel of a foreign lane: the map camera off it, stock's
+        /// <c>Die</c> under the rules of <see cref="RemoveAllGhostVessels"/>, then what is kept per pid
+        /// outside this class's own lists, in which a foreign vessel never is.
+        /// </summary>
+        internal static void RemoveForeignGhostVessel(Vessel vessel, uint pid, string reason)
+        {
+            RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
+            BeginGhostTeardown();
+            try { DieGhostVesselsForRemoveAll(new List<Vessel> { vessel }, reason); }
+            finally { EndGhostTeardown(); }
+            GhostMapVessels.Unregister(pid);
+            ForgetGhostPidLogKeys(pid, reason);
+            ghostsWithSuppressedIcon.Remove(pid);
+            GhostIconPlacement.Forget(pid);
+        }
+
+        /// <summary>
         /// Remove all ghost vessels (rewind or scene cleanup). Before the Die loop the
         /// planetarium camera is moved off any ghost it targets
         /// (<see cref="RetargetPlanetariumCameraOffDyingGhosts"/>), except during a scene

@@ -54,6 +54,9 @@ namespace Parsek
         internal void OnVesselSwitchingToUnloaded(Vessel from, Vessel to)
         {
             GhostMapPresence.RemoveAllGhostVesselsBeforeFarSwitch(to);
+            // As there: a switch to a ghost is refused elsewhere, and none dies under stock's feet.
+            if (to != null && !GhostMapPresence.IsGhostMapVessel(to.persistentId))
+                rivalLane?.ClearMapForFarSwitch();
         }
 
         /// <summary>

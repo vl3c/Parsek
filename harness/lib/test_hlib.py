@@ -4351,9 +4351,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # boot, never a guard count.
         "H42-claw-couple":           ("ClawCouple", 2, "FLIGHT"),
         "H43-terrain-clearance":     ("TerrainClearance", 6, "FLIGHT"),
-        # H44 25 -> 29: P3-01's two GhostMapPrimitiveRuntimeTest cells (2026-11-16), the
-        # probe-lens cell (2026-12-04) and R3W-33's ForeignPoseIsDrawn (2026-12-22).
-        "H44-ghost-map-trackstation": ("GhostMap", 29, "TRACKSTATION"),
+        # H44 25 -> 30: P3-01's two GhostMapPrimitiveRuntimeTest cells (2026-11-16), the
+        # probe-lens cell (2026-12-04), R3W-33's ForeignPoseIsDrawn (2026-12-22) and R3W-18's
+        # StyledGhostMapVesselKeepsColor (2026-12-23).
+        "H44-ghost-map-trackstation": ("GhostMap", 30, "TRACKSTATION"),
         "H45-stock-ui-overlay":      ("StockUiOverlay", 14, "SPACECENTER"),
         "H46-settings":              ("Settings", 5, "FLIGHT"),
         "H71-resource-topbar-ksc":   ("ResourceTopBar", 2, "SPACECENTER"),
@@ -28415,10 +28416,11 @@ FLOWN_SCENE_SKIP_LINE_2026_11_16 = (
     " currentScene=FLIGHT byRequiredScene=TRACKSTATION:10")
 # DERIVED, NOT YET FLOWN: main added the probe-lens cell on 2026-12-04 (one FLIGHT pass;
 # main's own flight read 26 / 15 / 11), and R3W-33 added ForeignPoseIsDrawn on 2026-12-22
-# (one more FLIGHT pass), so all the additions together read 29 / 17 / 12.
+# (one more FLIGHT pass), and R3W-18 StyledGhostMapVesselKeepsColor on 2026-12-23 (one more),
+# so all the additions together read 30 / 18 / 12.
 # Replace this with the line of the first flight that carries them all.
 MEASURED_BATCH_LINE = (
-    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=29 passed=17 failed=0"
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=30 passed=18 failed=0"
     " skipped=12 category=GhostMap scene=FLIGHT")
 # The runner's own accounting for 10 of the 12 skips (the other 2 are documented
 # self-skips from the loop-icon warp cluster; see the spec header).
@@ -28472,20 +28474,20 @@ class RenderParityScenarioTests(unittest.TestCase):
         self.assertIsNotNone(re.search(pat, MEASURED_BATCH_LINE),
                              "the pinned tally must match the flown line")
         for bad, why in (
-                ("BATCH_COMPLETE v1 total=29 passed=0 failed=0 skipped=29 "
+                ("BATCH_COMPLETE v1 total=30 passed=0 failed=0 skipped=30 "
                  "category=GhostMap scene=FLIGHT", "an all-skip batch"),
-                ("BATCH_COMPLETE v1 total=29 passed=16 failed=0 skipped=13 "
+                ("BATCH_COMPLETE v1 total=30 passed=17 failed=0 skipped=13 "
                  "category=GhostMap scene=FLIGHT", "a test that flipped to Skip"),
-                ("BATCH_COMPLETE v1 total=30 passed=18 failed=0 skipped=12 "
+                ("BATCH_COMPLETE v1 total=31 passed=19 failed=0 skipped=12 "
                  "category=GhostMap scene=FLIGHT", "a newly added GhostMap test"),
                 ("BATCH_COMPLETE v1 total=25 passed=14 failed=0 skipped=11 "
                  "category=GhostMap scene=FLIGHT",
                  "the primitive cells and the probe-lens cell removed"),
-                ("BATCH_COMPLETE v1 total=28 passed=16 failed=0 skipped=12 "
+                ("BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 "
                  "category=GhostMap scene=FLIGHT", "one FLIGHT cell dropped"),
                 ("BATCH_COMPLETE v1 total=27 passed=16 failed=0 skipped=11 "
                  "category=GhostMap scene=FLIGHT", "the primitive cells dropped"),
-                ("BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 "
+                ("BATCH_COMPLETE v1 total=30 passed=18 failed=0 skipped=12 "
                  "category=GhostMap scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 

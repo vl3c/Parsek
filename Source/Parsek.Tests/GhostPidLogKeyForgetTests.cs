@@ -106,7 +106,7 @@ namespace Parsek.Tests
         }
 
         // The removal paths need a live Vessel, so the wiring is pinned on the source: every
-        // production ghost removal (single, per recording, overlap instance, ProtoVessel strip)
+        // production ghost removal (single, per recording, overlap instance, ProtoVessel strip, foreign lane)
         // forgets the pid right where it leaves the ghost set, and the remove-all forgets the
         // pids it collected. The between-test-run reset in GhostMapPresence.cs is not wired.
         [Fact]
@@ -130,7 +130,7 @@ namespace Parsek.Tests
                         name + ":" + (i + 1) + " removes a ghost pid without forgetting its log keys");
                 }
             }
-            Assert.Equal(4, removals);
+            Assert.Equal(5, removals);
 
             string lifecycle = SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(
                 System.IO.Path.Combine(ghostDir, "GhostMapPresence.ProtoVesselLifecycle.cs")));
