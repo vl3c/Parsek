@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 406
+bound = 399
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -472,13 +472,6 @@ keys = [
     "Parsek.VesselSpawner::ResolveLatestStoredOrbitSegmentEndUT(Parsek.Recording,string)",
     "Parsek.VesselSpawner::ShouldAllowExistingSourceDuplicateForReplay(uint32,uint32,uint32)",
     "Parsek.VesselSpawner::TryFindLatestCoastTrajectoryFrame(Parsek.Recording,string,Parsek.TrajectoryPoint&)",
-    "Parsek.WaitPlanSolver/Search::Describe(string)",
-    "Parsek.WaitPlanSolver/Search::OneWaitForTwoPeriods(Parsek.WaitPlanSolver/Leg)",
-    "Parsek.WaitPlanSolver/Search::Prepare(float64)",
-    "Parsek.WaitPlanSolver/Search::StartReads(Parsek.WaitPlace&)",
-    "Parsek.WaitPlanSolver/Search::WhyDropped(Parsek.WaitPlace&,int32,float64)",
-    "Parsek.WaitPlanSolver::EndOf(Parsek.WaitPlace&)",
-    "Parsek.WaitPlanSolver::TrySolve(Parsek.WaitPlanInput,float64,float64,float64,Parsek.WaitChoice&,float64&)",
     "Parsek.WatchModeController::CanRestoreMapFocus(uint32,bool,bool,bool,bool)",
     "Parsek.WatchOverlayBox::get_IsLockHeld()",
 ]

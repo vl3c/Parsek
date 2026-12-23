@@ -674,12 +674,12 @@ Owed before it can be switched on:
 2. The stay reader's row for "back to the start station" (`RouteDockedStays.ApplyRow`), which hands over the
    stretch it already measures (`OnRailsStartUT`, `OnRailsEndUT`, `OnRailsLapSeconds`), and `RouteStayCuts`
    passing it to `MissionLoopUnitBuilder.TryApplyStationLadder` instead of refusing a scheduled unit.
-3. The builder's spacing and the route's run length from the played run (`RouteStaySwitch` writes it from the
-   solved laps).
-4. The solved number kept with the run under way: it is read from the live stations at every rebuild, and
-   near the tolerance a small drift changes it, which would move a ghost already past its dock.
-5. A choice per launch when extra laps are flown on the way out (R7): today the number is solved for the run
-   without them, and a launch whose return then misses is not taken.
+3. DONE 2026-12-23 (`plan-one-wait-schedule.md` 4.2): the spacing and the next launch follow each run's played
+   length.
+4. DONE 2026-12-23: the waits of the run under way and of the announced launch are saved with the route
+   (`LADDER_WAIT`), so a drifting station cannot move a ghost already past its dock.
+5. DONE 2026-12-23: each launch picks its docked wait and the laps of the way back for itself, extra laps of the
+   way out included. `SolveStayLaps` and the one-number rule above are gone.
 
 Not in this step: whole body days for a landed stay before a flight to orbit, and ground stops on a scheduled
 route (still refused `scheduled-unit`, kept as recorded).

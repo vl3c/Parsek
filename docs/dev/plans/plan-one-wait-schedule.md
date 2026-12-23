@@ -1,8 +1,9 @@
 # R7 / S6: one up-front schedule over every place a loop can wait
 
-Status 2026-12-23: DESIGN; commit 1 of section 11 (the search) BUILT, INERT: `Missions/WaitPlan.cs`,
-`Missions/WaitPlanSolver.cs`, nothing in production calls it. What it does differently from the text below, and
-the measured cost, is section 4.1. Commits 2 to 6 open. Read at cc102e53 (`claude/instant-docks-local`). Covers sequence
+Status 2026-12-23: DESIGN; of section 11, commit 1 (the search), commit 2 (the clock) and the first half of
+commit 3 (the station ladder searches the docked wait and the way back per launch) are BUILT, INERT: no route hands
+a docked wait in yet. What they do differently from the text below is in sections 3.1, 4.1 and 4.2. The switch-on
+(3b) and commits 4 to 6 are open. Read at cc102e53 (`claude/instant-docks-local`). Covers sequence
 step R7 (T3.4, T5.0d) and solver step S6 (W4); R8 (A to B to C) and L5 (looped non-route missions) build on it.
 Rulings used: O1, O3, O4, O5, O6, O9, O10, O11 (plan-route-instant-docks.md 1), Q1, R-1, R-3, R-4
 (plan-route-destination-lock.md 2, 5.5). Labels: [read] = read in the code, [cell] = pinned by a test today,
@@ -88,11 +89,10 @@ One pair of functions maps both ways for every reader (`GhostPlaybackLogic.Launc
 `RemoveInsertsFromPhase`, `AddInsertsToPhase`); the span clock, the station approach's timeline, the end of a fall and
 the map's hold window go through it. The knob and the ladder still add at most one wait, so nothing plays differently
 yet; `LaunchInsertsTests` pins one wait bit for bit against the old mapping and runs two waits with a cut.
-Left for commit 3: hand the list over sorted, and keep every wait strictly off the cuts (a wait at a cut's start or
-inside it shares that place with the cut, so a dock there would read as after the wait, and the map's hold window
-would take the hold as already passed). Also the ladder's dock instant after a wait
-(`LadderEventShiftSeconds`) still knows one coast; it has to sum the waits before the event. A wait lies strictly
-after the dock and before the undock, so cargo still moves once.
+Since commit 3a the ladder hands the list over sorted by instant, with every wait off the cuts, and the dock instant
+after a wait (`LadderEventShiftSeconds`) sums every wait before the event. A wait at a cut's start or inside it would
+share that place with the cut: a dock there would read as after the wait. A wait lies strictly after the dock and
+before the undock, so cargo still moves once.
 
 ## 4. The search
 
@@ -171,6 +171,26 @@ The unreached-method pin (`scripts/arch/facts_pins.toml`) went from 399 to 406 f
 until commit 3 calls the search; lower it again there.
 
 Not in the core: reading places from a recording, the clock, the save, the announced launch (commits 2 and 3).
+
+### 4.2 The ladder as built (commit 3, first half: 3a, 2026-12-23)
+
+- `StationLadderStay` hands the ladder one stretch on rails at the destination with its lap, and
+  `StationLadderDirectCoast` or the recorded parking laps of the way back hand it a second place. Both are
+  `LadderPlace`s (`StationLadderStrict.LaterPlaces`). The search of section 4 runs only when a ladder has such a place;
+  every ladder without one keeps today's scan, untouched, so today's routes cannot move.
+- Per launch: the docked wait may lose all its recorded laps and gain up to 1024; the way back changes by the ladder's
+  own coast limits. The number is picked for that launch, extra laps of the way out included.
+- Rung 4 (no launch in the cap meets both stations): the destination is met, and the return is met when it can be.
+  When it cannot, nothing is waited for: every whole docked lap is left out and the way back is flown as recorded.
+- A run is as long as its own waits make it. The next launch is due after the played run, and the spacing scales with
+  the shorter run.
+- An announced launch keeps its departure and its first coast; only the later waits are solved again. A run under way
+  is drawn from its saved waits (`RouteLadderChain`, `LADDER_WAIT` nodes, `RouteCodec.LadderWaits.cs`).
+- A saved wait is not used, with one Warn that names why, when its place is gone, its lap changed, or its number lies
+  outside the limits: that place is then drawn as recorded.
+- `PhaseGrid` holds the three pure grid helpers the ladder and the search share, so neither the search nor its types
+  join the type knot.
+- The unreached-method pin fell back from 406 to 399.
 
 ## 5. What is saved
 
@@ -297,8 +317,8 @@ stay cut to 10 s; leg 2 = case 4's flight [assumed mix]). Due 20000.
 
 | Path today | After | Pin |
 |---|---|---|
-| Ladder rungs 1, 2, 4 (`MissionRelaunchSchedule.Ladder.cs`) | calls the solver; one leg = same scan order | `StationLadderScheduleTests`, `StationLadderExtraLapsTests.Chain_MatchesTheOracle`, `RouteStationLadder*FixtureTests` |
-| Stay core (`StationLadderStay.SolveStayLaps`) | deleted; a DockedLaps place | `TheMostLapsThatStillMeetTheStartStation` (table kept, now per launch) |
+| Ladder rungs 1, 2, 4 (`MissionRelaunchSchedule.Ladder.cs`) | calls the solver when a later place exists (3a); without one the old scan stays | `StationLadderScheduleTests`, `StationLadderExtraLapsTests.Chain_MatchesTheOracle`, `RouteStationLadder*FixtureTests` |
+| Stay core (`StationLadderStay.SolveStayLaps`) | DELETED in 3a; a DockedLaps place, per launch | `StationLadderStayTests`; the old table as literal numbers in `WaitPlanSolverTests` |
 | Direct hop laps (`StationLadderDirectCoast`) | a CoastLaps place with a hold | `RouteStationLadderDirectLaneTests` |
 | Lone station closed form | kept | `LoneStation_ClosedForm_ByteIdenticalToTheIteratedGrid_ForTheFirst8192Launches` |
 | Pad + moon / station scan, phasing knob | kept (order of case 4) | `ScheduleWindowScanTests.RandomShapes_EveryLaunch_IsTheOldScans`, `MissionLoiterKnobTests` |
@@ -319,10 +339,12 @@ Each is one PR with CHANGELOG, todo, plan rows, one clean-context review. "Route
    launches (the other "Kept" rows, pad scanner and arrival hold, only through cases 4 and 5: their comparison is owed
    before any of them is switched); tie-break, budget, 4-dock chain. No lane, nothing calls it.
    xUnit `WaitPlanSolverTests`, `WaitPlanOracleTests`.
-2. **Clock inserts** (Routes; shared file, Solver reviews). `LaunchTimingEntry.Inserts` and its readers (span
+2. **Clock inserts: BUILT 2026-12-23**, section 3.1 (Routes; shared file, Solver reviews). `LaunchTimingEntry.Inserts` and its readers (span
    clock, coast lead, map resolver, loop falls, dock instants). Tests: one insert is bit-identical to the old
    fields; two inserts with cuts between are continuous; cargo crosses once. Lanes LSD-11 and LSD-12 (12 must be green first).
-3. **A-B-A switched on** (Routes; needs `station-stay-recorded`, T5.0c). The ladder calls the solver; docked laps
+3. **A-B-A switched on** (Routes; needs `station-stay-recorded`, T5.0c). First half (3a: the ladder, the save, the
+   announced launch, the played length) BUILT 2026-12-23, inert, section 4.2; left (3b): the stay reader's row, handing
+   the stay to the builder, the lanes. The ladder calls the solver; docked laps
    and return coast per launch; stay reader row for "back to the start station"; `LADDER_WAIT`; per-run length
    in `RouteStaySwitch` / spacing. Closes 9.4 items 2 to 5. Tests: save and load mid-stay, an announced launch
    kept, station moved while docked, old save without nodes. Lanes: new LSD lane on that fixture (route created,
