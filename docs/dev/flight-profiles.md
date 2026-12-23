@@ -1047,7 +1047,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lan
 | ledger | 26 |
 | analyzer | 20 |
 | ghostLifecycle | 12 |
-| flightCensus | 9 |
+| flightCensus | 8 |
 | soak | 1 |
 | world | 1 |
 
@@ -1060,9 +1060,9 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 265 lan
 | ghostLifecycle | 9 |
 | partParity | 7 |
 | renderComposition | 7 |
+| flightCensus | 6 |
 | recordings.points | 5 |
 | recordings.sampling | 3 |
-| flightCensus | 1 |
 | soak | 1 |
 
 ## Dimension coverage (`dimensionsCovered`)

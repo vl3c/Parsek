@@ -21,7 +21,7 @@ id = "SLE-1-standalone-loop-shows-every-pass"
 # THE CHECK. The flight ghost census (harness/lib/flightcensus.py): from the second drawn
 # pass on, a ghost whose parts stay off reads `missing ... no-visible-parts` after the
 # census's 5 s grace. The dwell to UT 90 at 1x holds two whole passes after a hidden end for
-# the crash and one for the wait. The two reuse lines prove the passes went through the
+# each ship (the wait one is first built inside its pause). The two reuse lines prove the passes went through the
 # reuse path and not through a rebuilt ghost.
 # -------------------------------------------------------------------------------------
 tier = "nightly"
